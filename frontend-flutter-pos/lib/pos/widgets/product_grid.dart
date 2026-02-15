@@ -50,8 +50,9 @@ class ProductGrid extends ConsumerWidget {
           const SizedBox(height: 12),
           Expanded(
             child: GridView.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                // Max tile width; grid will adapt number of columns to available width
+                maxCrossAxisExtent: 240,
                 crossAxisSpacing: 32,
                 mainAxisSpacing: 48,
                 childAspectRatio: 0.7,
@@ -300,6 +301,40 @@ class ProductCard extends ConsumerWidget {
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            // Small Add button (increments qty)
+            if (!isOutOfStock)
+              Positioned(
+                bottom: 12,
+                right: 12,
+                child: Semantics(
+                  button: true,
+                  label: 'Add ${product.nameEn} to cart',
+                  child: GestureDetector(
+                    onTap: () => ref
+                        .read(cartItemsProvider.notifier)
+                        .addToCart(product, qty: 1),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: Colors.black.withAlpha((0.12 * 255).round()),
+                            blurRadius: 6,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      padding: const EdgeInsets.all(8),
+                      child: Icon(
+                        Icons.add_shopping_cart,
+                        color: AppConfig.primaryColor,
+                        size: 18,
                       ),
                     ),
                   ),

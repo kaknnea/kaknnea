@@ -1,0 +1,55 @@
+<div class="cart-item">
+  <div class="item-details">
+    <div class="product-info">
+      <h4 class="product-name">{{ item.productNameEn }}</h4>
+      <p class="product-sku">SKU: {{ item.productSku }}</p>
+      <p *ngIf="item.productNameKm" class="product-name-km">{{ item.productNameKm }}</p>
+    </div>
+
+    <div class="item-pricing">
+      <div class="price-row">
+        <span class="label">Unit Price:</span>
+        <span class="value">${{ item.unitPrice.toFixed(2) }}</span>
+      </div>
+      <div class="price-row" *ngIf="item.discountAmount > 0">
+        <span class="label">Discount:</span>
+        <span class="value discount">-${{ item.discountAmount.toFixed(2) }}</span>
+      </div>
+      <div class="price-row total">
+        <span class="label">Total:</span>
+        <span class="value">${{ item.totalPrice.toFixed(2) }}</span>
+      </div>
+    </div>
+
+    <div class="quantity-control">
+      <label for="qty-{{ item.id }}" class="qty-label">Qty:</label>
+      <button
+        class="qty-btn"
+        (click)="decrementQuantity()"
+        [disabled]="quantity <= 1">
+        −
+      </button>
+      <input
+        [id]="'qty-' + item.id"
+        type="number"
+        [(ngModel)]="quantity"
+        (change)="onQuantityChange()"
+        min="1"
+        max="10000"
+        class="qty-input">
+      <button
+        class="qty-btn"
+        (click)="incrementQuantity()"
+        [disabled]="quantity >= 10000">
+        +
+      </button>
+    </div>
+
+    <button
+      class="remove-btn"
+      (click)="onRemove()"
+      title="Remove item from cart">
+      ✕
+    </button>
+  </div>
+</div>

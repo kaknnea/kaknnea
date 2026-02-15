@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "KAKNNEA POS",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth Login",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": {"raw": "http://localhost:8080/api/auth/login", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","auth","login"]},
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"owner@kaknnea.local\",\n  \"password\": \"Password123!\",\n  \"terminalId\": \"POS-1\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Request Password Reset",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": {"raw": "http://localhost:8080/api/auth/request-reset", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","auth","request-reset"]},
+        "body": {
+          "mode": "raw",
+          "raw": "{\\n  \\\"email\\\": \\\"owner@kaknnea.local\\\"\\n}"
+        }
+      }
+    },
+    {
+      "name": "Reset Password",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": {"raw": "http://localhost:8080/api/auth/reset", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","auth","reset"]},
+        "body": {
+          "mode": "raw",
+          "raw": "{\\n  \\\"token\\\": \\\"<TOKEN_FROM_REQUEST_RESET>\\\",\\n  \\\"newPassword\\\": \\\"Password123!\\\"\\n}"
+        }
+      }
+    },
+    {
+      "name": "Products",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+        "url": {"raw": "http://localhost:8080/api/products", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","products"]}
+      }
+    },
+    {
+      "name": "List Permissions",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+        "url": {"raw": "http://localhost:8080/api/permissions", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","permissions"]}
+      }
+    },
+    {
+      "name": "Create Sale",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": {"raw": "http://localhost:8080/api/pos/sales", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","pos","sales"]},
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lines\": [\n    {\"productId\": 1, \"quantity\": 1, \"unitPrice\": 2.5, \"lineDiscount\": 0}\n  ],\n  \"invoiceDiscount\": 0,\n  \"taxRate\": 0\n}"
+        }
+      }
+    },
+    {
+      "name": "Customer History",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+        "url": {"raw": "http://localhost:8080/api/customers/1/history", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","customers","1","history"]}
+      }
+    },
+    {
+      "name": "Suppliers",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+        "url": {"raw": "http://localhost:8080/api/suppliers", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","suppliers"]}
+      }
+    },
+    {
+      "name": "Create Purchase",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": {"raw": "http://localhost:8080/api/purchases", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","purchases"]},
+        "body": {
+          "mode": "raw",
+          "raw": "{\\n  \\\"supplierId\\\": 1,\\n  \\\"taxRate\\\": 0.1,\\n  \\\"lines\\\": [\\n    {\\\"productId\\\": 1, \\\"quantity\\\": 10, \\\"unitCost\\\": 1.0}\\n  ]\\n}"
+        }
+      }
+    },
+    {
+      "name": "Stock Transfers",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+        "url": {"raw": "http://localhost:8080/api/inventory/transfers", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","inventory","transfers"]}
+      }
+    },
+    {
+      "name": "Monthly Report",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+        "url": {"raw": "http://localhost:8080/api/reports/monthly?year=2026", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","reports","monthly"], "query": [{"key":"year","value":"2026"}]}
+      }
+    }
+  ]
+}

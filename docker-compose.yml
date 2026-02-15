@@ -1,0 +1,20 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-kaknnea_pos}
+      MYSQL_USER: ${DB_USER:-kaknnea}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-kaknnea}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-kaknnea}
+    ports:
+      - "3310:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:

@@ -1,0 +1,347 @@
+<div class="dashboard-page animate-slideUp">
+  <!-- Enhanced Header with Welcome Message and Quick Stats -->
+  <div class="dashboard-header">
+    <div class="header-content">
+      <div class="welcome-section">
+        <h1 class="dashboard-title">
+          <span class="title-emoji">🏪</span>
+          Welcome back, {{ getCurrentUserName() }}!
+        </h1>
+        <p class="dashboard-subtitle">
+          {{ getGreetingMessage() }} • {{ currentDate | date:'EEEE, MMMM d, y' }}
+        </p>
+      </div>
+      <div class="header-stats">
+        <div class="stat-item">
+          <span class="stat-value">{{ todaysTransactions() }}</span>
+          <span class="stat-label">Today's Orders</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value">{{ totalCustomers() }}</span>
+          <span class="stat-label">Total Customers</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="action-btn primary" routerLink="/pos">
+        <span class="btn-icon">🛒</span>
+        <span class="btn-text">New Sale</span>
+      </button>
+      <button class="action-btn secondary" routerLink="/shifts" [class.disabled]="currentShift()?.status === 'OPEN'">
+        <span class="btn-icon">{{ currentShift()?.status === 'OPEN' ? '⏰' : '🔔' }}</span>
+        <span class="btn-text">{{ currentShift()?.status === 'OPEN' ? 'Manage Shift' : 'Open Shift' }}</span>
+      </button>
+      <button class="action-btn tertiary" routerLink="/inventory">
+        <span class="btn-icon">📦</span>
+        <span class="btn-text">Inventory</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Key Metrics Cards -->
+  <div class="metrics-section">
+    <div class="metrics-grid">
+      <!-- Today's Sales -->
+      <div class="metric-card sales-card">
+        <div class="metric-header">
+          <div class="metric-icon">
+            <span class="icon-emoji">💰</span>
+          </div>
+          <div class="metric-trend" [class]="getSalesTrendClass()">
+            <span class="trend-icon">{{ getSalesTrendIcon() }}</span>
+            <span class="trend-value">{{ getSalesTrendValue() }}%</span>
+          </div>
+        </div>
+        <div class="metric-content">
+          <div class="metric-value">${{ todaysSales() | number:'1.0-0' }}</div>
+          <div class="metric-label">Today's Sales</div>
+          <div class="metric-subtitle">vs yesterday</div>
+        </div>
+      </div>
+
+      <!-- Transactions -->
+      <div class="metric-card transactions-card">
+        <div class="metric-header">
+          <div class="metric-icon">
+            <span class="icon-emoji">🛒</span>
+          </div>
+          <div class="metric-trend positive">
+            <span class="trend-icon">↗️</span>
+            <span class="trend-value">8.2%</span>
+          </div>
+        </div>
+        <div class="metric-content">
+          <div class="metric-value">{{ todaysTransactions() }}</div>
+          <div class="metric-label">Transactions</div>
+          <div class="metric-subtitle">completed today</div>
+        </div>
+      </div>
+
+      <!-- Low Stock Alert -->
+      <div class="metric-card stock-card" [class.warning]="lowStockItems() > 0">
+        <div class="metric-header">
+          <div class="metric-icon" [class.alert]="lowStockItems() > 0">
+            <span class="icon-emoji">{{ lowStockItems() > 0 ? '⚠️' : '📦' }}</span>
+          </div>
+          <div class="metric-badge" *ngIf="lowStockItems() > 0">
+            <span class="badge-text">Action Needed</span>
+          </div>
+        </div>
+        <div class="metric-content">
+          <div class="metric-value">{{ lowStockItems() }}</div>
+          <div class="metric-label">Low Stock Items</div>
+          <div class="metric-subtitle">require attention</div>
+        </div>
+      </div>
+
+      <!-- Current Shift -->
+      <div class="metric-card shift-card">
+        <div class="metric-header">
+          <div class="metric-icon" [class]="getShiftStatusClass()">
+            <span class="icon-emoji">{{ currentShift()?.status === 'OPEN' ? '🟢' : '🔴' }}</span>
+          </div>
+          <div class="metric-status">
+            <span class="status-dot" [class]="getShiftStatusClass()"></span>
+            <span class="status-text">{{ getShiftStatusText() }}</span>
+          </div>
+        </div>
+        <div class="metric-content">
+          <div class="metric-value">{{ getShiftDuration() }}</div>
+          <div class="metric-label">Shift Duration</div>
+          <div class="metric-subtitle">{{ getShiftStatusText() }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Grid -->
+  <div class="content-section">
+    <div class="content-grid">
+
+      <!-- Recent Sales -->
+      <div class="content-card sales-card">
+        <div class="card-header">
+          <div class="card-title-section">
+            <h3 class="card-title">Recent Sales</h3>
+            <p class="card-subtitle">Latest transactions</p>
+          </div>
+          <button class="card-action-btn" routerLink="/sales">
+            <span>View All</span>
+            <span class="arrow">→</span>
+          </button>
+        </div>
+        <div class="card-content">
+          <div class="sales-list" *ngIf="recentSales().length > 0; else noRecentSales">
+            <div class="sale-item" *ngFor="let sale of recentSales(); trackBy: trackBySaleId; let i = index">
+              <div class="sale-avatar">
+                <span class="avatar-emoji">{{ getSaleTypeEmoji(sale) }}</span>
+              </div>
+              <div class="sale-info">
+                <div class="sale-primary">
+                  <span class="sale-id">#{{ sale.id }}</span>
+                  <span class="sale-time">{{ sale.createdAt | date:'shortTime' }}</span>
+                </div>
+                <div class="sale-secondary">
+                  <span class="sale-customer" *ngIf="sale.customerName">{{ sale.customerName }}</span>
+                  <span class="sale-mode">{{ getOrderModeText(sale.orderMode) }}</span>
+                </div>
+              </div>
+              <div class="sale-amount">
+                <div class="amount-value">${{ sale.grandTotal | number:'1.2-2' }}</div>
+                <div class="amount-method" *ngIf="sale.paymentMethod">{{ getPaymentMethodIcon(sale.paymentMethod) }}</div>
+              </div>
+            </div>
+          </div>
+          <ng-template #noRecentSales>
+            <div class="empty-state">
+              <div class="empty-visual">
+                <div class="empty-icon">🛒</div>
+                <div class="empty-illustration">
+                  <div class="illustration-line"></div>
+                  <div class="illustration-line"></div>
+                  <div class="illustration-line"></div>
+                </div>
+              </div>
+              <div class="empty-content">
+                <h4 class="empty-title">No Recent Sales</h4>
+                <p class="empty-description">Your sales will appear here once you start processing orders.</p>
+                <button class="empty-action-btn" routerLink="/pos">
+                  <span>Start First Sale</span>
+                  <span class="action-icon">→</span>
+                </button>
+              </div>
+            </div>
+          </ng-template>
+        </div>
+      </div>
+
+      <!-- Popular Products -->
+      <div class="content-card products-card">
+        <div class="card-header">
+          <div class="card-title-section">
+            <h3 class="card-title">Popular Products</h3>
+            <p class="card-subtitle">Best-selling items</p>
+          </div>
+          <button class="card-action-btn" routerLink="/products">
+            <span>View All</span>
+            <span class="arrow">→</span>
+          </button>
+        </div>
+        <div class="card-content">
+          <div class="products-list" *ngIf="popularProducts().length > 0; else noPopularProducts">
+            <div class="product-item" *ngFor="let product of popularProducts(); let i = index; trackBy: trackByProductId">
+              <div class="product-rank">
+                <span class="rank-number">{{ i + 1 }}</span>
+              </div>
+              <div class="product-info">
+                <div class="product-name">{{ product.nameEn }}</div>
+                <div class="product-details">
+                  <span class="product-category">{{ product.category?.nameEn }}</span>
+                  <span class="product-separator">•</span>
+                  <span class="product-stock" [class.low-stock]="product.stock <= 5">
+                    {{ product.stock }} in stock
+                  </span>
+                </div>
+              </div>
+              <div class="product-price">
+                <div class="price-value">${{ product.price | number:'1.2-2' }}</div>
+                <div class="price-trend" *ngIf="product.salesCount">
+                  <span class="trend-count">{{ product.salesCount }} sold</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <ng-template #noPopularProducts>
+            <div class="empty-state">
+              <div class="empty-visual">
+                <div class="empty-icon">📦</div>
+                <div class="empty-illustration">
+                  <div class="illustration-bar"></div>
+                  <div class="illustration-bar"></div>
+                  <div class="illustration-bar"></div>
+                </div>
+              </div>
+              <div class="empty-content">
+                <h4 class="empty-title">No Popular Products</h4>
+                <p class="empty-description">Popular products will appear here as you process more sales.</p>
+                <button class="empty-action-btn" routerLink="/products">
+                  <span>Manage Products</span>
+                  <span class="action-icon">→</span>
+                </button>
+              </div>
+            </div>
+          </ng-template>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="content-card actions-card">
+        <div class="card-header">
+          <div class="card-title-section">
+            <h3 class="card-title">Quick Actions</h3>
+            <p class="card-subtitle">Common tasks</p>
+          </div>
+        </div>
+        <div class="card-content">
+          <div class="actions-grid">
+            <button class="action-tile" routerLink="/customers">
+              <div class="action-icon">👥</div>
+              <div class="action-label">Customers</div>
+            </button>
+            <button class="action-tile" routerLink="/inventory">
+              <div class="action-icon">📊</div>
+              <div class="action-label">Reports</div>
+            </button>
+            <button class="action-tile" routerLink="/settings">
+              <div class="action-icon">⚙️</div>
+              <div class="action-label">Settings</div>
+            </button>
+            <button class="action-tile" routerLink="/users">
+              <div class="action-icon">👤</div>
+              <div class="action-label">Users</div>
+            </button>
+            <button class="action-tile" routerLink="/modifiers">
+              <div class="action-icon">🍕</div>
+              <div class="action-label">Modifiers</div>
+            </button>
+            <button class="action-tile" routerLink="/categories">
+              <div class="action-icon">🏷️</div>
+              <div class="action-label">Categories</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shift Summary -->
+      <div class="content-card shift-summary-card">
+        <div class="card-header">
+          <div class="card-title-section">
+            <h3 class="card-title">Shift Summary</h3>
+            <p class="card-subtitle">Current session overview</p>
+          </div>
+          <button class="card-action-btn" routerLink="/shifts">
+            <span>Manage</span>
+            <span class="arrow">→</span>
+          </button>
+        </div>
+        <div class="card-content">
+          <div class="shift-summary" *ngIf="currentShift(); else noActiveShift">
+            <div class="shift-metrics">
+              <div class="metric-item">
+                <div class="metric-icon">💰</div>
+                <div class="metric-data">
+                  <div class="metric-value">${{ currentShift()?.openingCash | number:'1.2-2' }}</div>
+                  <div class="metric-label">Opening Cash</div>
+                </div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-icon">🛒</div>
+                <div class="metric-data">
+                  <div class="metric-value">${{ currentShift()?.salesTotal | number:'1.2-2' }}</div>
+                  <div class="metric-label">Sales Total</div>
+                </div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-icon">💵</div>
+                <div class="metric-data">
+                  <div class="metric-value">${{ getExpectedCash() | number:'1.2-2' }}</div>
+                  <div class="metric-label">Expected Cash</div>
+                </div>
+              </div>
+            </div>
+            <div class="shift-progress">
+              <div class="progress-label">
+                <span>Shift Progress</span>
+                <span class="progress-time">{{ getShiftDuration() }}</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" [style.width.%]="getShiftProgress()"></div>
+              </div>
+            </div>
+          </div>
+          <ng-template #noActiveShift>
+            <div class="empty-state">
+              <div class="empty-visual">
+                <div class="empty-icon">⏰</div>
+                <div class="empty-illustration">
+                  <div class="illustration-clock">
+                    <div class="clock-hand"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="empty-content">
+                <h4 class="empty-title">No Active Shift</h4>
+                <p class="empty-description">Open a shift to start processing sales and track your performance.</p>
+                <button class="empty-action-btn" routerLink="/shifts">
+                  <span>Open Shift</span>
+                  <span class="action-icon">→</span>
+                </button>
+              </div>
+            </div>
+          </ng-template>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>

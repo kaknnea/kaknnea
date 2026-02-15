@@ -1,0 +1,15 @@
+{
+  "login.title": "Sign in",
+  "login.email": "Email",
+  "login.password": "Password",
+  "pos.title": "Point of Sale",
+  "pos.search": "Search products",
+  "pos.hold": "Hold",
+  "pos.pay": "Pay",
+  "products.title": "Products",
+  "inventory.title": "Inventory",
+  "customers.title": "Customers",
+  "shifts.title": "Shifts",
+  "reports.title": "Reports",
+  "settings.title": "Settings"
+}

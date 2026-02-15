@@ -1,0 +1,14 @@
+.pos-sidebar.sidebar-min {
+  width: 64px !important;
+  min-width: 64px !important;
+  max-width: 64px !important;
+  overflow-x: hidden;
+}
+
+.pos-sidebar.sidebar-min .sidebar-nav-link span.text-sm {
+  display: none;
+}
+
+.pos-sidebar.sidebar-min .sidebar-nav-link {
+  justify-content: center;
+}

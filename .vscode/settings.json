@@ -1,0 +1,31 @@
+{
+  "java.project.excludedFolders": ["**/target/**", "**/node_modules/**"],
+  "files.exclude": {
+    "**/target": true,
+    "**/node_modules": true
+  },
+  "chat.tools.terminal.autoApprove": {
+    "/^docker container prune -f && docker network prune -f && cd /Users/sotheakh/Documents/develop/kaknnea-pos && docker compose up --force-recreate -d 2>&1 \\| tail -20$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^cd frontend && npm test -- pos-page\\.component\\.spec\\.ts$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^cd frontend && ng test --watch=false --browsers=ChromeHeadless --include src/app/features/pos/pos-page\\.component\\.spec\\.ts$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^ng test --watch=false --browsers=ChromeHeadless --include src/app/features/pos/pos-page\\.component\\.spec\\.ts$/": {
+      "approve": true,
+      "matchCommandLine": true
+    }
+  },
+  "workbench.editor.autoLockGroups": {
+    "default": true,
+    "chatgpt.conversationEditor": true,
+    "workbench.editorinputs.searchEditorInput": true
+  },
+  "java.compile.nullAnalysis.mode": "disabled"
+}

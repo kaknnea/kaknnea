@@ -1,0 +1,15 @@
+{
+  "login.title": "ចូលប្រព័ន្ធ",
+  "login.email": "អ៊ីមែល",
+  "login.password": "ពាក្យសម្ងាត់",
+  "pos.title": "ការលក់ទូទៅ",
+  "pos.search": "ស្វែងរកផលិតផល",
+  "pos.hold": "រក្សាទុក",
+  "pos.pay": "ទូទាត់",
+  "products.title": "ផលិតផល",
+  "inventory.title": "ស្តុក",
+  "customers.title": "អតិថិជន",
+  "shifts.title": "វេន",
+  "reports.title": "របាយការណ៍",
+  "settings.title": "ការកំណត់"
+}

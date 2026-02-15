@@ -7,7 +7,7 @@ import 'dart:convert';
 
 void main() {
   group('Flutter Backend Integration Tests', () {
-    testWidgets('Backend Health Check', (WidgetTester tester) async {
+    testWidgets('Backend Health Check', (final WidgetTester tester) async {
       // Test backend health endpoint
       final response =
           await http.get(Uri.parse('http://localhost:8080/actuator/health'));
@@ -16,13 +16,17 @@ void main() {
       expect(data['status'], 'UP');
     });
 
-    testWidgets('Authentication API Test', (WidgetTester tester) async {
+    testWidgets('Authentication API Test', (final WidgetTester tester) async {
       // Test login endpoint
       final response = await http.post(
         Uri.parse('http://localhost:8080/api/auth/login'),
-        headers: {'Content-Type': 'application/json'},
+        headers: <String, String>{'Content-Type': 'application/json'},
         body: json.encode(
-            {'email': 'owner@kaknnea.local', 'password': 'Password123!'}),
+          <String, String>{
+            'email': 'owner@kaknnea.local',
+            'password': 'Password123!',
+          },
+        ),
       );
       expect(response.statusCode, 200);
       final data = json.decode(response.body);
@@ -31,13 +35,17 @@ void main() {
       expect(data['user']['email'], 'owner@kaknnea.local');
     });
 
-    testWidgets('Products API Test', (WidgetTester tester) async {
+    testWidgets('Products API Test', (final WidgetTester tester) async {
       // First login to get token
       final loginResponse = await http.post(
         Uri.parse('http://localhost:8080/api/auth/login'),
-        headers: {'Content-Type': 'application/json'},
+        headers: <String, String>{'Content-Type': 'application/json'},
         body: json.encode(
-            {'email': 'owner@kaknnea.local', 'password': 'Password123!'}),
+          <String, String>{
+            'email': 'owner@kaknnea.local',
+            'password': 'Password123!',
+          },
+        ),
       );
       final loginData = json.decode(loginResponse.body);
       final token = loginData['token'];
@@ -45,7 +53,7 @@ void main() {
       // Test products endpoint with authentication
       final response = await http.get(
         Uri.parse('http://localhost:8080/api/products'),
-        headers: {'Authorization': 'Bearer $token'},
+        headers: <String, String>{'Authorization': 'Bearer $token'},
       );
       expect(response.statusCode, 200);
       final data = json.decode(response.body);
@@ -54,13 +62,17 @@ void main() {
       expect(data['content'].length, greaterThan(0));
     });
 
-    testWidgets('Categories API Test', (WidgetTester tester) async {
+    testWidgets('Categories API Test', (final WidgetTester tester) async {
       // First login to get token
       final loginResponse = await http.post(
         Uri.parse('http://localhost:8080/api/auth/login'),
-        headers: {'Content-Type': 'application/json'},
+        headers: <String, String>{'Content-Type': 'application/json'},
         body: json.encode(
-            {'email': 'owner@kaknnea.local', 'password': 'Password123!'}),
+          <String, String>{
+            'email': 'owner@kaknnea.local',
+            'password': 'Password123!',
+          },
+        ),
       );
       final loginData = json.decode(loginResponse.body);
       final token = loginData['token'];
@@ -68,7 +80,7 @@ void main() {
       // Test categories endpoint with authentication
       final response = await http.get(
         Uri.parse('http://localhost:8080/api/categories'),
-        headers: {'Authorization': 'Bearer $token'},
+        headers: <String, String>{'Authorization': 'Bearer $token'},
       );
       expect(response.statusCode, 200);
       final data = json.decode(response.body);
@@ -77,7 +89,7 @@ void main() {
       expect(data[0]['nameEn'], isNotNull);
     });
 
-    testWidgets('Flutter App Loads', (WidgetTester tester) async {
+    testWidgets('Flutter App Loads', (final WidgetTester tester) async {
       // Test that the Flutter app can be built and run
       await tester.pumpWidget(const ProviderScope(child: PosApp()));
 
@@ -88,7 +100,8 @@ void main() {
       expect(find.byType(MaterialApp), findsOneWidget);
     });
 
-    testWidgets('Flutter App API Integration', (WidgetTester tester) async {
+    testWidgets('Flutter App API Integration',
+        (final WidgetTester tester) async {
       // This test verifies that the Flutter app can make API calls
       // We can't easily test the full UI flow without mocking, but we can verify
       // that the app structure is correct and API services are configured

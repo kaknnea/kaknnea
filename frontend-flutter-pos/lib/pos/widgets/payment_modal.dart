@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../models/cart_models.dart';
@@ -12,14 +13,15 @@ class PaymentModal extends ConsumerStatefulWidget {
 }
 
 class _PaymentModalState extends ConsumerState<PaymentModal> {
-  final Map<PaymentMethod, TextEditingController> _paymentControllers = {};
-  final Map<PaymentMethod, double> _paymentAmounts = {};
+  final Map<PaymentMethod, TextEditingController> _paymentControllers =
+      <PaymentMethod, TextEditingController>{};
+  final Map<PaymentMethod, double> _paymentAmounts = <PaymentMethod, double>{};
 
   @override
   void initState() {
     super.initState();
     // Initialize controllers for each payment method
-    for (final method in PaymentMethod.values) {
+    for (final PaymentMethod method in PaymentMethod.values) {
       _paymentControllers[method] = TextEditingController(text: '0.00');
       _paymentAmounts[method] = 0.0;
     }
@@ -27,26 +29,27 @@ class _PaymentModalState extends ConsumerState<PaymentModal> {
 
   @override
   void dispose() {
-    for (final controller in _paymentControllers.values) {
+    for (final TextEditingController controller in _paymentControllers.values) {
       controller.dispose();
     }
     super.dispose();
   }
 
-  double get totalAmount =>
-      ref.watch(cartTotalProvider((taxRate: 0.1, discount: 0)));
-  double get totalPaid =>
-      _paymentAmounts.values.fold(0, (sum, amount) => sum + amount);
+  double get totalAmount => ref.watch(
+        cartTotalProvider(<String, double>{'taxRate': 0.1, 'discount': 0.0}),
+      );
+  double get totalPaid => _paymentAmounts.values
+      .fold(0.0, (final double sum, final double amount) => sum + amount);
   double get change => totalPaid - totalAmount;
 
-  void _updatePaymentAmount(PaymentMethod method, String value) {
+  void _updatePaymentAmount(final PaymentMethod method, final String value) {
     final amount = double.tryParse(value) ?? 0.0;
     setState(() {
       _paymentAmounts[method] = amount;
     });
   }
 
-  void _quickPay(PaymentMethod method) {
+  void _quickPay(final PaymentMethod method) {
     final remaining = totalAmount - totalPaid + (_paymentAmounts[method] ?? 0);
     if (remaining > 0) {
       setState(() {
@@ -70,11 +73,15 @@ class _PaymentModalState extends ConsumerState<PaymentModal> {
     try {
       // Create payment lines
       final paymentLines = _paymentAmounts.entries
-          .where((entry) => entry.value > 0)
-          .map((entry) => PaymentLine(
-                method: entry.key,
-                amount: entry.value,
-              ))
+          .where(
+            (final MapEntry<PaymentMethod, double> entry) => entry.value > 0,
+          )
+          .map(
+            (final MapEntry<PaymentMethod, double> entry) => PaymentLine(
+              method: entry.key,
+              amount: entry.value,
+            ),
+          )
           .toList();
 
       // Here you would call the payment service
@@ -102,133 +109,134 @@ class _PaymentModalState extends ConsumerState<PaymentModal> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.8,
-      padding: const EdgeInsets.all(AppConfig.defaultPadding),
-      child: Column(
-        children: [
-          // Header
-          Row(
-            children: [
-              const Text(
-                'Payment',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-
-          const Divider(),
-
-          // Total amount
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppConfig.primaryColor.withOpacity(0.1),
-              borderRadius:
-                  BorderRadius.circular(AppConfig.defaultBorderRadius),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+  Widget build(final BuildContext context) => Container(
+        height: MediaQuery.of(context).size.height * 0.8,
+        padding: const EdgeInsets.all(AppConfig.defaultPadding),
+        child: Column(
+          children: <Widget>[
+            // Header
+            Row(
+              children: <Widget>[
                 const Text(
-                  'Total Amount:',
+                  'Payment',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Text(
-                  '\$${totalAmount.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppConfig.primaryColor,
-                  ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-          ),
 
-          const SizedBox(height: 16),
+            const Divider(),
 
-          // Payment methods
-          Expanded(
-            child: ListView(
-              children: PaymentMethod.values
-                  .map((method) => _buildPaymentMethod(method))
-                  .toList(),
-            ),
-          ),
-
-          const Divider(),
-
-          // Summary
-          Container(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Total Paid:'),
-                    Text('\$${totalPaid.toStringAsFixed(2)}'),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Change:',
-                      style: TextStyle(
-                        color: change >= 0
-                            ? AppConfig.successColor
-                            : AppConfig.errorColor,
-                      ),
-                    ),
-                    Text(
-                      '\$${change.toStringAsFixed(2)}',
-                      style: TextStyle(
-                        color: change >= 0
-                            ? AppConfig.successColor
-                            : AppConfig.errorColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Process payment button
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: totalPaid >= totalAmount ? _processPayment : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: totalPaid >= totalAmount
-                    ? AppConfig.successColor
-                    : Colors.grey,
+            // Total amount
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppConfig.primaryColor.withAlpha((0.1 * 255).round()),
+                borderRadius:
+                    BorderRadius.circular(AppConfig.defaultBorderRadius),
               ),
-              child: const Text('Process Payment'),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  const Text(
+                    'Total Amount:',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '\$${totalAmount.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppConfig.primaryColor,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildPaymentMethod(PaymentMethod method) {
+            const SizedBox(height: 16),
+
+            // Payment methods
+            Expanded(
+              child: ListView(
+                children: PaymentMethod.values
+                    .map(
+                      (final PaymentMethod method) =>
+                          _buildPaymentMethod(method),
+                    )
+                    .toList(),
+              ),
+            ),
+
+            const Divider(),
+
+            // Summary
+            Container(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: <Widget>[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      const Text('Total Paid:'),
+                      Text('\$${totalPaid.toStringAsFixed(2)}'),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Text(
+                        'Change:',
+                        style: TextStyle(
+                          color: change >= 0
+                              ? AppConfig.successColor
+                              : AppConfig.errorColor,
+                        ),
+                      ),
+                      Text(
+                        '\$${change.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          color: change >= 0
+                              ? AppConfig.successColor
+                              : AppConfig.errorColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Process payment button
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: totalPaid >= totalAmount ? _processPayment : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: totalPaid >= totalAmount
+                      ? AppConfig.successColor
+                      : Colors.grey,
+                ),
+                child: const Text('Process Payment'),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _buildPaymentMethod(final PaymentMethod method) {
     final controller = _paymentControllers[method]!;
     final amount = _paymentAmounts[method] ?? 0.0;
 
@@ -238,9 +246,9 @@ class _PaymentModalState extends ConsumerState<PaymentModal> {
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+          children: <Widget>[
             Row(
-              children: [
+              children: <Widget>[
                 Text(
                   _getMethodName(method),
                   style: const TextStyle(
@@ -260,11 +268,13 @@ class _PaymentModalState extends ConsumerState<PaymentModal> {
               controller: controller,
               decoration: const InputDecoration(
                 labelText: 'Amount',
-                prefixText: '\$',
+                prefixText: r'$',
                 border: OutlineInputBorder(),
               ),
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
-              onChanged: (value) => _updatePaymentAmount(method, value),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (final String value) =>
+                  _updatePaymentAmount(method, value),
             ),
             if (amount > 0)
               Padding(
@@ -282,7 +292,7 @@ class _PaymentModalState extends ConsumerState<PaymentModal> {
     );
   }
 
-  String _getMethodName(PaymentMethod method) {
+  String _getMethodName(final PaymentMethod method) {
     switch (method) {
       case PaymentMethod.CASH:
         return 'Cash';
@@ -293,5 +303,13 @@ class _PaymentModalState extends ConsumerState<PaymentModal> {
       case PaymentMethod.BANK_TRANSFER:
         return 'Bank Transfer';
     }
+  }
+
+  @override
+  void debugFillProperties(final DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DoubleProperty('totalAmount', totalAmount));
+    properties.add(DoubleProperty('totalPaid', totalPaid));
+    properties.add(DoubleProperty('change', change));
   }
 }

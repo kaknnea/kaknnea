@@ -22,7 +22,8 @@ public class AuthController {
     }
 
     @PostMapping("/request-reset")
-    public SecurityDtos.PasswordResetResponse requestReset(@Valid @RequestBody SecurityDtos.PasswordResetRequest request) {
+    public SecurityDtos.PasswordResetResponse requestReset(
+            @Valid @RequestBody SecurityDtos.PasswordResetRequest request) {
         return authService.requestPasswordReset(request);
     }
 

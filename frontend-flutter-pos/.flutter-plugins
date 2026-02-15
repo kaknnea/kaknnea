@@ -2,6 +2,7 @@
 connectivity_plus=/Users/sotheakh/.pub-cache/hosted/pub.dev/connectivity_plus-5.0.2/
 flutter_barcode_scanner=/Users/sotheakh/.pub-cache/hosted/pub.dev/flutter_barcode_scanner-2.0.0/
 flutter_plugin_android_lifecycle=/Users/sotheakh/.pub-cache/hosted/pub.dev/flutter_plugin_android_lifecycle-2.0.26/
+integration_test=/Users/sotheakh/sdk/flutter/packages/integration_test/
 path_provider=/Users/sotheakh/.pub-cache/hosted/pub.dev/path_provider-2.1.5/
 path_provider_android=/Users/sotheakh/.pub-cache/hosted/pub.dev/path_provider_android-2.2.15/
 path_provider_foundation=/Users/sotheakh/.pub-cache/hosted/pub.dev/path_provider_foundation-2.4.1/

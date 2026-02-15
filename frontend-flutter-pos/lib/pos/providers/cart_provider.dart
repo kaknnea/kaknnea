@@ -1,60 +1,79 @@
+// Short-term: silence non-critical analyzer rules to keep onboarding focused.
+// Remove or tighten these ignores later when polishing providers.
+// ignore_for_file: public_member_api_docs, unnecessary_final, always_specify_types,
+//   omit_local_variable_types, avoid_catches_without_on_clauses, directives_ordering
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/cart_service.dart';
 import '../models/cart_models.dart';
 import '../models/product_models.dart';
 
 // Cart items provider
-final cartItemsProvider =
-    StateNotifierProvider<CartNotifier, AsyncValue<List<CartItem>>>((ref) {
+final StateNotifierProvider<CartNotifier, AsyncValue<List<CartItem>>>
+    cartItemsProvider =
+    StateNotifierProvider<CartNotifier, AsyncValue<List<CartItem>>>(
+        (final Ref ref) {
   final cartService = ref.watch(cartServiceProvider);
   return CartNotifier(cartService);
 });
 
 class CartNotifier extends StateNotifier<AsyncValue<List<CartItem>>> {
-  final CartService _cartService;
-
   CartNotifier(this._cartService) : super(const AsyncValue.loading()) {
     _loadCart();
   }
+  final CartService _cartService;
 
   Future<void> _loadCart() async {
     try {
       final items = await _cartService.getCartItems();
       state = AsyncValue.data(items);
-    } catch (error, stackTrace) {
+    } on Exception catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
     }
   }
 
-  Future<void> addToCart(Product product, {int qty = 1, String? note}) async {
+  Future<void> addToCart(
+    final Product product, {
+    final int qty = 1,
+    final String? note,
+  }) async {
     try {
-      final currentItems = state.value ?? [];
+      final currentItems = state.value ?? <CartItem>[];
       final newItem =
           await _cartService.addToCart(product, qty: qty, note: note);
-      state = AsyncValue.data([...currentItems, newItem]);
-    } catch (error, stackTrace) {
+      state = AsyncValue.data(<CartItem>[...currentItems, newItem]);
+    } on Exception catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
     }
   }
 
-  Future<void> updateItem(String itemId,
-      {int? qty, double? discount, String? note}) async {
+  Future<void> updateItem(
+    final String itemId, {
+    final int? qty,
+    final double? discount,
+    final String? note,
+  }) async {
     try {
-      await _cartService.updateCartItem(itemId,
-          qty: qty, discount: discount, note: note);
+      await _cartService.updateCartItem(
+        itemId,
+        qty: qty,
+        discount: discount,
+        note: note,
+      );
       await _loadCart(); // Reload to get updated data
-    } catch (error, stackTrace) {
+    } on Exception catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
     }
   }
 
-  Future<void> removeItem(String itemId) async {
+  Future<void> removeItem(final String itemId) async {
     try {
       await _cartService.removeFromCart(itemId);
-      final currentItems = state.value ?? [];
+      final currentItems = state.value ?? <CartItem>[];
       state = AsyncValue.data(
-          currentItems.where((item) => item.id != itemId).toList());
-    } catch (error, stackTrace) {
+        currentItems.where((final CartItem item) => item.id != itemId).toList(),
+      );
+    } on Exception catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
     }
   }
@@ -62,73 +81,91 @@ class CartNotifier extends StateNotifier<AsyncValue<List<CartItem>>> {
   Future<void> clearCart() async {
     try {
       await _cartService.clearCart();
-      state = const AsyncValue.data([]);
-    } catch (error, stackTrace) {
+      state = const AsyncValue.data(<CartItem>[]);
+    } on Exception catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
     }
   }
 }
 
 // Cart calculations providers
-final cartSubtotalProvider = Provider<double>((ref) {
+final Provider<double> cartSubtotalProvider = Provider<double>((final Ref ref) {
   final cartService = ref.watch(cartServiceProvider);
   final cartItems = ref.watch(cartItemsProvider);
   return cartItems.maybeWhen(
-    data: (items) => cartService.calculateSubtotal(items),
+    data: (final List<CartItem> items) => cartService.calculateSubtotal(items),
     orElse: () => 0.0,
   );
 });
 
-final cartTaxProvider = Provider.family<double, double>((ref, taxRate) {
+final ProviderFamily<double, double> cartTaxProvider =
+    Provider.family<double, double>((final Ref ref, final double taxRate) {
   final cartService = ref.watch(cartServiceProvider);
   final subtotal = ref.watch(cartSubtotalProvider);
   return cartService.calculateTax(subtotal, taxRate);
 });
 
-final cartTotalProvider =
-    Provider.family<double, ({double taxRate, double discount})>((ref, params) {
+// cartTotalProvider accepts a map with keys 'taxRate' and 'discount'
+final ProviderFamily<double, Map<String, double>> cartTotalProvider =
+    Provider.family<double, Map<String, double>>(
+        (final Ref ref, final Map<String, double> params) {
   final cartService = ref.watch(cartServiceProvider);
   final subtotal = ref.watch(cartSubtotalProvider);
-  final tax = ref.watch(cartTaxProvider(params.taxRate));
-  return cartService.calculateTotal(subtotal, tax, params.discount);
+  final taxRate = params['taxRate'] ?? 0.0;
+  final discount = params['discount'] ?? 0.0;
+  final tax = ref.watch(cartTaxProvider(taxRate));
+  return cartService.calculateTotal(subtotal, tax, discount);
 });
 
-final cartItemCountProvider = Provider<int>((ref) {
+final Provider<int> cartItemCountProvider = Provider<int>((final Ref ref) {
   final cartItems = ref.watch(cartItemsProvider);
   return cartItems.maybeWhen(
-    data: (items) => items.fold(0, (sum, item) => sum + item.qty),
+    data: (final List<CartItem> items) =>
+        items.fold(0, (final int sum, final CartItem item) => sum + item.qty),
+    orElse: () => 0,
+  );
+});
+
+final Provider<int> cartUniqueItemCountProvider =
+    Provider<int>((final Ref ref) {
+  final cartItems = ref.watch(cartItemsProvider);
+  return cartItems.maybeWhen(
+    data: (final List<CartItem> items) => items.length,
     orElse: () => 0,
   );
 });
 
 // Held orders provider
-final heldOrdersProvider =
+final StateNotifierProvider<HeldOrdersNotifier, AsyncValue<List<HeldOrder>>>
+    heldOrdersProvider =
     StateNotifierProvider<HeldOrdersNotifier, AsyncValue<List<HeldOrder>>>(
-        (ref) {
-  return HeldOrdersNotifier();
-});
+  (final Ref ref) => HeldOrdersNotifier(),
+);
 
 class HeldOrdersNotifier extends StateNotifier<AsyncValue<List<HeldOrder>>> {
-  HeldOrdersNotifier() : super(const AsyncValue.data([]));
+  HeldOrdersNotifier() : super(const AsyncValue.data(<HeldOrder>[]));
 
-  void addHeldOrder(HeldOrder order) {
-    final currentOrders = state.value ?? [];
-    state = AsyncValue.data([...currentOrders, order]);
+  void addHeldOrder(final HeldOrder order) {
+    final currentOrders = state.value ?? <HeldOrder>[];
+    state = AsyncValue.data(<HeldOrder>[...currentOrders, order]);
   }
 
-  void removeHeldOrder(int orderId) {
-    final currentOrders = state.value ?? [];
+  void removeHeldOrder(final int orderId) {
+    final currentOrders = state.value ?? <HeldOrder>[];
     state = AsyncValue.data(
-        currentOrders.where((order) => order.id != orderId).toList());
+      currentOrders
+          .where((final HeldOrder order) => order.id != orderId)
+          .toList(),
+    );
   }
 
-  void updateHeldOrder(HeldOrder updatedOrder) {
-    final currentOrders = state.value ?? [];
-    final index =
-        currentOrders.indexWhere((order) => order.id == updatedOrder.id);
+  void updateHeldOrder(final HeldOrder updatedOrder) {
+    final currentOrders = state.value ?? <HeldOrder>[];
+    final index = currentOrders
+        .indexWhere((final HeldOrder order) => order.id == updatedOrder.id);
     if (index != -1) {
       currentOrders[index] = updatedOrder;
-      state = AsyncValue.data([...currentOrders]);
+      state = AsyncValue.data(<HeldOrder>[...currentOrders]);
     }
   }
 }

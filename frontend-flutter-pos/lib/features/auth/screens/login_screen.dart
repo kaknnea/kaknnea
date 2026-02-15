@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/config/app_config.dart';
 
@@ -12,10 +13,13 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: 'owner@kaknnea.local');
-  final _passwordController = TextEditingController(text: 'Password123!');
-  final _terminalIdController = TextEditingController(text: 'POS-1');
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _emailController =
+      TextEditingController(text: 'owner@kaknnea.local');
+  final TextEditingController _passwordController =
+      TextEditingController(text: 'Password123!');
+  final TextEditingController _terminalIdController =
+      TextEditingController(text: 'POS-1');
   bool _obscurePassword = true;
 
   @override
@@ -42,7 +46,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Login failed: ${error.toString()}'),
+            content: Text('Login failed: $error'),
             backgroundColor: AppConfig.errorColor,
           ),
         );
@@ -51,25 +55,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(final BuildContext context) {
     final authState = ref.watch(authProvider);
 
     return Scaffold(
-      body: Container(
+      body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
+            colors: <Color>[
               Color(0xFFecfeff), // cyan-50
               Color(0xFFffffff), // white
               Color(0xFFf8fafc), // slate-50
             ],
-            stops: [0.0, 0.45, 1.0],
+            stops: <double>[0, 0.45, 1],
           ),
         ),
         child: Stack(
-          children: [
+          children: <Widget>[
             // Background blur effects
             Positioned(
               right: -96,
@@ -112,7 +116,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1600),
                   child: Row(
-                    children: [
+                    children: <Widget>[
                       // Left column - Branding and features
                       Expanded(
                         flex: 6,
@@ -121,11 +125,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
+                            children: <Widget>[
                               // Cambodia-first badge
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 6),
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
                                   color:
                                       AppConfig.primaryColor.withOpacity(0.1),
@@ -163,7 +169,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 48),
                               // Feature cards
                               Column(
-                                children: [
+                                children: <Widget>[
                                   _buildFeatureCard(
                                     title: 'Fast checkout',
                                     description:
@@ -202,7 +208,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               color: const Color(0xFFe2e8f0)
                                   .withOpacity(0.7), // slate-200/70
                             ),
-                            boxShadow: [
+                            boxShadow: <BoxShadow>[
                               BoxShadow(
                                 color: Colors.black.withOpacity(0.05),
                                 blurRadius: 8,
@@ -214,7 +220,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             key: _formKey,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                              children: <Widget>[
                                 const Text(
                                   'Sign in',
                                   style: TextStyle(
@@ -235,7 +241,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 // Email field
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
+                                  children: <Widget>[
                                     const Text(
                                       'Email',
                                       style: TextStyle(
@@ -281,13 +287,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       ),
                                       keyboardType: TextInputType.emailAddress,
                                       textInputAction: TextInputAction.next,
-                                      validator: (value) {
+                                      validator: (final String? value) {
                                         if (value == null || value.isEmpty) {
                                           return 'Please enter your email';
                                         }
                                         if (!RegExp(
-                                                r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-                                            .hasMatch(value)) {
+                                          r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,}$',
+                                        ).hasMatch(value)) {
                                           return 'Please enter a valid email';
                                         }
                                         return null;
@@ -299,7 +305,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 // Password field
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
+                                  children: <Widget>[
                                     const Text(
                                       'Password',
                                       style: TextStyle(
@@ -358,7 +364,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       ),
                                       obscureText: _obscurePassword,
                                       textInputAction: TextInputAction.next,
-                                      validator: (value) {
+                                      validator: (final String? value) {
                                         if (value == null || value.isEmpty) {
                                           return 'Please enter your password';
                                         }
@@ -374,9 +380,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 // Terminal ID field
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
+                                  children: <Widget>[
                                     Row(
-                                      children: [
+                                      children: <Widget>[
                                         const Text(
                                           'Terminal ID',
                                           style: TextStyle(
@@ -389,10 +395,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 2),
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: const Color(
-                                                0xFFf1f5f9), // slate-100
+                                              0xFFf1f5f9,
+                                            ), // slate-100
                                             borderRadius:
                                                 BorderRadius.circular(12),
                                           ),
@@ -402,7 +411,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                               fontSize: 10,
                                               fontWeight: FontWeight.w500,
                                               color: Color(
-                                                  0xFF64748b), // slate-500
+                                                0xFF64748b,
+                                              ), // slate-500
                                             ),
                                           ),
                                         ),
@@ -444,7 +454,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         ),
                                       ),
                                       textInputAction: TextInputAction.done,
-                                      onFieldSubmitted: (_) => _login(),
+                                      onFieldSubmitted: (final _) => _login(),
                                     ),
                                   ],
                                 ),
@@ -472,7 +482,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                               strokeWidth: 2,
                                               valueColor:
                                                   AlwaysStoppedAnimation<Color>(
-                                                      Colors.white),
+                                                Colors.white,
+                                              ),
                                             ),
                                           )
                                         : const Text('Sign in'),
@@ -501,8 +512,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     padding: const EdgeInsets.only(top: 16),
                                     child: Text(
                                       authState.error.toString(),
-                                      style: TextStyle(
-                                          color: AppConfig.errorColor),
+                                      style: const TextStyle(
+                                        color: AppConfig.errorColor,
+                                      ),
                                       textAlign: TextAlign.center,
                                     ),
                                   ),
@@ -523,48 +535,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Widget _buildFeatureCard({
-    required String title,
-    required String description,
-    required String icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFe2e8f0).withOpacity(0.7), // slate-200/70
-        ),
-      ),
-      child: Row(
-        children: [
-          Text(icon, style: const TextStyle(fontSize: 24)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF0f172a), // slate-900
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748b), // slate-500
-                  ),
-                ),
-              ],
-            ),
+    required final String title,
+    required final String description,
+    required final String icon,
+  }) =>
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.7),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: const Color(0xFFe2e8f0).withOpacity(0.7), // slate-200/70
           ),
-        ],
-      ),
-    );
-  }
+        ),
+        child: Row(
+          children: <Widget>[
+            Text(icon, style: const TextStyle(fontSize: 24)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0f172a), // slate-900
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    description,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748b), // slate-500
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }

@@ -1,5 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
+// ignore_for_file: always_specify_types, prefer_final_parameters, unnecessary_null_checks, unnecessary_final, public_member_api_docs
+
 part of 'cart_models.dart';
 
 // **************************************************************************

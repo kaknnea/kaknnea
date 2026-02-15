@@ -33,8 +33,11 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login", "/api/auth/request-reset", "/api/auth/reset", "/swagger/**", "/api-docs/**", "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**").hasAnyRole("OWNER","MANAGER","CASHIER","ACCOUNTANT","ADMIN")
+                        // Permit both /auth/... and /api/auth/... since frontend may call either path
+                        .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**", "/actuator/health")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**")
+                        .hasAnyRole("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT", "ADMIN")
                         .anyRequest().authenticated());
         http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
@@ -53,10 +56,16 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:4200", "http://localhost"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        // Add common dev origins including Flutter web dev server on :3000
+        config.setAllowedOrigins(
+                List.of("http://localhost:4200", "http://localhost", "http://localhost:3000", "http://127.0.0.1:3000"));
+        // Also allow origin patterns for any localhost port (helps with dev servers)
+        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
+        // Expose Authorization header so frontend can read it if needed
+        config.setExposedHeaders(List.of("Authorization"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;

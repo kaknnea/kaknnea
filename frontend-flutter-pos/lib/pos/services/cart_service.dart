@@ -2,40 +2,41 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
-import '../../core/services/api_service.dart';
 import '../../core/config/app_config.dart';
 import '../models/cart_models.dart';
 import '../models/product_models.dart';
 
 class CartService {
-  final ApiService _apiService;
+  CartService();
   final Uuid _uuid = const Uuid();
-
-  CartService(this._apiService);
 
   Future<List<CartItem>> getCartItems() async {
     final prefs = await SharedPreferences.getInstance();
     final cartJson = prefs.getString(AppConfig.cartKey);
     if (cartJson != null) {
       final cartData = json.decode(cartJson) as List<dynamic>;
-      return cartData.map((item) => CartItem.fromJson(item)).toList();
+      return cartData.map((final item) => CartItem.fromJson(item)).toList();
     }
-    return [];
+    return <CartItem>[];
   }
 
-  Future<void> saveCartItems(List<CartItem> items) async {
+  Future<void> saveCartItems(final List<CartItem> items) async {
     final prefs = await SharedPreferences.getInstance();
-    final cartJson = json.encode(items.map((item) => item.toJson()).toList());
+    final cartJson =
+        json.encode(items.map((final CartItem item) => item.toJson()).toList());
     await prefs.setString(AppConfig.cartKey, cartJson);
   }
 
-  Future<CartItem> addToCart(Product product,
-      {int qty = 1, String? note}) async {
+  Future<CartItem> addToCart(
+    final Product product, {
+    final int qty = 1,
+    final String? note,
+  }) async {
     final items = await getCartItems();
 
     // Check if product already exists in cart
-    final existingIndex =
-        items.indexWhere((item) => item.product.id == product.id);
+    final existingIndex = items
+        .indexWhere((final CartItem item) => item.product.id == product.id);
 
     if (existingIndex != -1) {
       // Update quantity of existing item
@@ -67,10 +68,14 @@ class CartService {
     return items.last;
   }
 
-  Future<void> updateCartItem(String itemId,
-      {int? qty, double? discount, String? note}) async {
+  Future<void> updateCartItem(
+    final String itemId, {
+    final int? qty,
+    final double? discount,
+    final String? note,
+  }) async {
     final items = await getCartItems();
-    final index = items.indexWhere((item) => item.id == itemId);
+    final index = items.indexWhere((final CartItem item) => item.id == itemId);
 
     if (index != -1) {
       final existingItem = items[index];
@@ -89,31 +94,32 @@ class CartService {
     }
   }
 
-  Future<void> removeFromCart(String itemId) async {
+  Future<void> removeFromCart(final String itemId) async {
     final items = await getCartItems();
-    items.removeWhere((item) => item.id == itemId);
+    items.removeWhere((final CartItem item) => item.id == itemId);
     await saveCartItems(items);
   }
 
   Future<void> clearCart() async {
-    await saveCartItems([]);
+    await saveCartItems(<CartItem>[]);
   }
 
-  double calculateSubtotal(List<CartItem> items) {
-    return items.fold(0, (sum, item) => sum + item.totalPrice);
-  }
+  double calculateSubtotal(final List<CartItem> items) => items.fold(
+        0,
+        (final double sum, final CartItem item) => sum + item.totalPrice,
+      );
 
-  double calculateTax(double subtotal, double taxRate) {
-    return subtotal * taxRate;
-  }
+  double calculateTax(final double subtotal, final double taxRate) =>
+      subtotal * taxRate;
 
-  double calculateTotal(double subtotal, double tax, double discount) {
-    return subtotal + tax - discount;
-  }
+  double calculateTotal(
+    final double subtotal,
+    final double tax,
+    final double discount,
+  ) =>
+      subtotal + tax - discount;
 }
 
 // Provider
-final cartServiceProvider = Provider<CartService>((ref) {
-  final apiService = ref.watch(apiServiceProvider);
-  return CartService(apiService);
-});
+final Provider<CartService> cartServiceProvider =
+    Provider<CartService>((final Ref<CartService> ref) => CartService());

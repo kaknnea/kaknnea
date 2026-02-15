@@ -2,21 +2,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/api_service.dart';
 import '../models/product_models.dart';
 
+// Author: khetsothea
+// Date: 2026-02-15
+// Error handling: Let ApiService exceptions propagate to callers so the UI
+// can choose how to present errors (show retry, fallback, etc.). Do not
+// silently swallow network or parsing errors here.
 class ProductService {
+  ProductService(this._apiService);
   final ApiService _apiService;
 
-  ProductService(this._apiService);
-
   Future<List<Category>> getCategories() async {
-    final response = await _apiService.get<List<dynamic>>('/categories');
-    return response.map((json) => Category.fromJson(json)).toList();
+    final response = await _apiService.get<List<dynamic>>('/api/categories');
+    return response.map((final json) => Category.fromJson(json)).toList();
   }
 
   Future<List<Product>> getProducts({
-    String? query,
-    int? categoryId,
-    int page = 0,
-    int size = 100,
+    final String? query,
+    final int? categoryId,
+    final int page = 0,
+    final int size = 100,
   }) async {
     final params = <String, dynamic>{
       'page': page.toString(),
@@ -32,44 +36,47 @@ class ProductService {
     }
 
     final response = await _apiService.get<Map<String, dynamic>>(
-      '/products',
+      '/api/products',
       queryParameters: params,
     );
 
-    final content = response['content'] as List<dynamic>? ?? [];
-    return content.map((json) => Product.fromJson(json)).toList();
+    final content = response['content'] as List<dynamic>? ?? <dynamic>[];
+    return content.map((final json) => Product.fromJson(json)).toList();
   }
 
-  Future<List<Product>> getPopularProducts({int limit = 10}) async {
+  Future<List<Product>> getPopularProducts({final int limit = 10}) async {
     final response = await _apiService.get<List<dynamic>>(
-      '/products',
-      queryParameters: {
+      '/api/products',
+      queryParameters: <String, dynamic>{
         'page': '0',
         'size': limit.toString(),
         'sort': 'soldCount,desc',
       },
     );
-    return response.map((json) => Product.fromJson(json)).toList();
+    return response.map((final json) => Product.fromJson(json)).toList();
   }
 
   Future<List<Product>> getLowStockProducts() async {
     final response = await _apiService.get<Map<String, dynamic>>(
-      '/products',
-      queryParameters: {
+      '/api/products',
+      queryParameters: <String, dynamic>{
         'page': '0',
         'size': '100',
       },
     );
 
-    final products = (response['content'] as List<dynamic>? ?? [])
-        .map((json) => Product.fromJson(json))
+    final products = (response['content'] as List<dynamic>? ?? <dynamic>[])
+        .map((final json) => Product.fromJson(json))
         .toList();
 
-    return products.where((product) => (product.stock ?? 0) < 10).toList();
+    return products
+        .where((final Product product) => (product.stock ?? 0) < 10)
+        .toList();
   }
 }
 
 // Provider
-final productServiceProvider = Provider<ProductService>((ref) {
-  return ProductService(apiService);
-});
+final Provider<ProductService> productServiceProvider =
+    Provider<ProductService>(
+  (final Ref<ProductService> ref) => ProductService(apiService),
+);

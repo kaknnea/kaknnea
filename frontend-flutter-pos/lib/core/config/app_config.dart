@@ -1,41 +1,38 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AppConfig {
-  static const String appName = 'KAKNNEA POS';
-  static const String version = '1.0.0';
+  // App Info
+  static const String appName = 'Kaknnea POS';
 
   // API Configuration
-  static const String baseUrl = 'http://localhost:8080';
-  static const String apiBaseUrl = '$baseUrl/api';
+  // Note: Repositories typically append '/api/...', so we use the root here to avoid '/api/api/...'
+  static String get baseUrl {
+    if (kIsWeb) return 'http://localhost:8080';
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8080'; // Android Emulator host access
+    }
+    return 'http://localhost:8080'; // iOS Simulator / Desktop
+  }
 
-  // Storage keys
+  static String get apiBaseUrl => baseUrl; // Alias used by ApiService
+
+  // Storage Keys
   static const String authTokenKey = 'auth_token';
   static const String userKey = 'user_data';
   static const String cartKey = 'cart_items';
-  static const String settingsKey = 'app_settings';
-
-  // Database
-  static const String dbName = 'kaknnea_pos.db';
-  static const int dbVersion = 1;
-
-  // Cache settings
-  static const Duration cacheExpiry = Duration(hours: 24);
-  static const Duration syncInterval = Duration(minutes: 15);
 
   // UI Constants
-  static const double defaultPadding = 16.0;
-  static const double defaultBorderRadius = 8.0;
-  static const double defaultElevation = 4.0;
+  static const double defaultPadding = 16;
+  static const double defaultBorderRadius = 12;
 
-  // Colors
-  static const Color primaryColor = Color(0xFF1976D2);
-  static const Color secondaryColor = Color(0xFFDC004E);
-  static const Color successColor = Color(0xFF4CAF50);
-  static const Color warningColor = Color(0xFFFF9800);
-  static const Color errorColor = Color(0xFFF44336);
+  // Branding Colors
+  static const Color primaryColor = Color(0xFF0F766E); // Teal-700
+  static const Color secondaryColor = Color(0xFF14B8A6); // Teal-500
+  static const Color errorColor = Color(0xFFEF4444); // Red-500
+  static const Color successColor = Color(0xFF10B981); // Emerald-500
+  static const Color warningColor = Color(0xFFF59E0B); // Amber-500
 
-  static Future<void> initialize() async {
-    // Initialize any app-wide configurations here
-    WidgetsFlutterBinding.ensureInitialized();
-  }
+  // Initialization
+  static Future<void> initialize() async {}
 }

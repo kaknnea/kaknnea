@@ -4,36 +4,33 @@ import '../models/auth_models.dart';
 
 // Auth state
 class AuthState {
-  final User? user;
-  final bool isLoading;
-  final String? error;
-
   const AuthState({
     this.user,
     this.isLoading = false,
     this.error,
   });
+  final User? user;
+  final bool isLoading;
+  final String? error;
 
   AuthState copyWith({
-    User? user,
-    bool? isLoading,
-    String? error,
-  }) {
-    return AuthState(
-      user: user ?? this.user,
-      isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
-    );
-  }
+    final User? user,
+    final bool? isLoading,
+    final String? error,
+  }) =>
+      AuthState(
+        user: user ?? this.user,
+        isLoading: isLoading ?? this.isLoading,
+        error: error ?? this.error,
+      );
 }
 
 // Auth notifier
 class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
-  final AuthService _authService;
-
   AuthNotifier(this._authService) : super(const AsyncValue.loading()) {
     _initializeAuth();
   }
+  final AuthService _authService;
 
   Future<void> _initializeAuth() async {
     try {
@@ -44,10 +41,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
     }
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(
+    final String email,
+    final String password, {
+    final String? terminalId,
+  }) async {
     state = const AsyncValue.loading();
     try {
-      final authResponse = await _authService.login(email, password);
+      final authResponse =
+          await _authService.login(email, password, terminalId: terminalId);
       state = AsyncValue.data(authResponse.user);
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
@@ -70,24 +72,24 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
 }
 
 // Provider
-final authProvider =
-    StateNotifierProvider<AuthNotifier, AsyncValue<User?>>((ref) {
+final StateNotifierProvider<AuthNotifier, AsyncValue<User?>> authProvider =
+    StateNotifierProvider<AuthNotifier, AsyncValue<User?>>(
+        (final StateNotifierProviderRef<AuthNotifier, AsyncValue<User?>> ref) {
   final authService = ref.watch(authServiceProvider);
   return AuthNotifier(authService);
 });
 
 // Convenience providers
-final currentUserProvider = Provider<User?>((ref) {
-  return ref.watch(authProvider).maybeWhen(
-        data: (user) => user,
+final Provider<User?> currentUserProvider = Provider<User?>(
+  (final Ref<User?> ref) => ref.watch(authProvider).maybeWhen(
+        data: (final User? user) => user,
         orElse: () => null,
-      );
-});
+      ),
+);
 
-final isAuthenticatedProvider = Provider<bool>((ref) {
-  return ref.watch(currentUserProvider) != null;
-});
+final Provider<bool> isAuthenticatedProvider = Provider<bool>(
+  (final Ref<bool> ref) => ref.watch(currentUserProvider) != null,
+);
 
-final isLoadingProvider = Provider<bool>((ref) {
-  return ref.watch(authProvider).isLoading;
-});
+final Provider<bool> isLoadingProvider =
+    Provider<bool>((final Ref<bool> ref) => ref.watch(authProvider).isLoading);

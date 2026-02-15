@@ -1,25 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../models/product_models.dart';
 import '../providers/cart_provider.dart';
 
 class ProductGrid extends ConsumerWidget {
+  const ProductGrid({
+    required this.products,
+    super.key,
+  });
   final List<Product> products;
 
-  const ProductGrid({
-    super.key,
-    required this.products,
-  });
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (products.isEmpty) {
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    // Filter out products that are marked out of stock or have no stock.
+    // Respect `trackInventory`: if false (or null), treat product as available.
+    final visibleProducts = products.where((final Product p) {
+      if (p.outOfStock ?? false) return false;
+      final manages = p.trackInventory ?? false;
+      if (!manages) return true;
+      return (p.stock ?? 0) > 0;
+    }).toList();
+
+    if (visibleProducts.isEmpty) {
       return const Center(
-        child: Text('No products found'),
+        child: Text('No products available'),
       );
     }
-
     return Container(
       padding: const EdgeInsets.all(16),
       child: GridView.builder(
@@ -29,28 +37,34 @@ class ProductGrid extends ConsumerWidget {
           mainAxisSpacing: 48,
           childAspectRatio: 0.7,
         ),
-        itemCount: products.length,
-        itemBuilder: (context, index) {
-          final product = products[index];
+        itemCount: visibleProducts.length,
+        itemBuilder: (final BuildContext context, final int index) {
+          final product = visibleProducts[index];
           return ProductCard(product: product);
         },
       ),
     );
   }
+
+  @override
+  void debugFillProperties(final DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IterableProperty<Product>('products', products));
+  }
 }
 
 class ProductCard extends ConsumerWidget {
+  const ProductCard({
+    required this.product,
+    super.key,
+  });
   final Product product;
 
-  const ProductCard({
-    super.key,
-    required this.product,
-  });
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    final manages = product.trackInventory ?? false;
     final isOutOfStock =
-        product.outOfStock == true || (product.stock ?? 0) <= 0;
+        (product.outOfStock ?? false) || (manages && (product.stock ?? 0) <= 0);
 
     return Container(
       height: 224,
@@ -59,20 +73,20 @@ class ProductCard extends ConsumerWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
+          colors: <Color>[
             Colors.white,
-            Colors.blue.withOpacity(0.05),
-            Colors.blue.withOpacity(0.1),
+            Colors.blue.withAlpha((0.05 * 255).round()),
+            Colors.blue.withAlpha((0.1 * 255).round()),
           ],
         ),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Colors.blue.withOpacity(0.2),
+          color: Colors.blue.withAlpha((0.2 * 255).round()),
           width: 2,
         ),
-        boxShadow: [
+        boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withAlpha((0.1 * 255).round()),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -82,10 +96,10 @@ class ProductCard extends ConsumerWidget {
         onTap: isOutOfStock ? null : () => _addToCart(ref),
         borderRadius: BorderRadius.circular(12),
         child: Stack(
-          children: [
+          children: <Widget>[
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 // Product image
                 Expanded(
                   flex: 3,
@@ -107,16 +121,19 @@ class ProductCard extends ConsumerWidget {
                             child: Image.network(
                               product.imageUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Container(
-                                  color: Colors.grey[200],
-                                  child: const Icon(
-                                    Icons.image_not_supported,
-                                    size: 48,
-                                    color: Colors.grey,
-                                  ),
-                                );
-                              },
+                              errorBuilder: (
+                                final BuildContext context,
+                                final Object error,
+                                final StackTrace? stackTrace,
+                              ) =>
+                                  Container(
+                                color: Colors.grey[200],
+                                child: const Icon(
+                                  Icons.image_not_supported,
+                                  size: 48,
+                                  color: Colors.grey,
+                                ),
+                              ),
                             ),
                           )
                         : Container(
@@ -138,7 +155,7 @@ class ProductCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
+                      children: <Widget>[
                         // Product name
                         Text(
                           product.nameEn,
@@ -154,7 +171,7 @@ class ProductCard extends ConsumerWidget {
                         // Price
                         Text(
                           '\$${product.price.toStringAsFixed(2)}',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: AppConfig.primaryColor,
@@ -165,11 +182,13 @@ class ProductCard extends ConsumerWidget {
                         if (product.stock != null)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: (product.stock ?? 0) < 10
-                                  ? Colors.orange.withOpacity(0.1)
-                                  : Colors.green.withOpacity(0.1),
+                                  ? Colors.orange.withAlpha((0.1 * 255).round())
+                                  : Colors.green.withAlpha((0.1 * 255).round()),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -193,9 +212,9 @@ class ProductCard extends ConsumerWidget {
             // Out of stock overlay
             if (isOutOfStock)
               Positioned.fill(
-                child: Container(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.8),
+                    color: Colors.black.withAlpha((0.8 * 255).round()),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Center(
@@ -216,7 +235,13 @@ class ProductCard extends ConsumerWidget {
     );
   }
 
-  void _addToCart(WidgetRef ref) {
+  void _addToCart(final WidgetRef ref) {
     ref.read(cartItemsProvider.notifier).addToCart(product);
+  }
+
+  @override
+  void debugFillProperties(final DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DiagnosticsProperty<Product>('product', product));
   }
 }

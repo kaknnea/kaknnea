@@ -1,3 +1,7 @@
+// Short-term: silence non-critical analyzer rules for onboarding.
+// Remove or tighten these ignores when polishing models.
+// ignore_for_file: public_member_api_docs, unnecessary_final, always_specify_types, lines_longer_than_80_chars
+
 import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'product_models.dart';
@@ -12,12 +16,6 @@ enum PaymentMethod { CASH, KHQR, CARD, BANK_TRANSFER }
 
 @JsonSerializable()
 class ModifierSelectionItem extends Equatable {
-  final int groupId;
-  final String groupName;
-  final int optionId;
-  final String optionName;
-  final double priceDelta;
-
   const ModifierSelectionItem({
     required this.groupId,
     required this.groupName,
@@ -26,37 +24,54 @@ class ModifierSelectionItem extends Equatable {
     required this.priceDelta,
   });
 
-  factory ModifierSelectionItem.fromJson(Map<String, dynamic> json) =>
+  factory ModifierSelectionItem.fromJson(final Map<String, dynamic> json) =>
       _$ModifierSelectionItemFromJson(json);
+  final int groupId;
+  final String groupName;
+  final int optionId;
+  final String optionName;
+  final double priceDelta;
   Map<String, dynamic> toJson() => _$ModifierSelectionItemToJson(this);
 
   @override
   List<Object> get props =>
-      [groupId, groupName, optionId, optionName, priceDelta];
+      <Object>[groupId, groupName, optionId, optionName, priceDelta];
 }
 
 @JsonSerializable()
 class ModifierSelection extends Equatable {
-  final List<ModifierSelectionItem> selections;
-  final double totalDelta;
-  final String summary;
-
   const ModifierSelection({
     required this.selections,
     required this.totalDelta,
     required this.summary,
   });
 
-  factory ModifierSelection.fromJson(Map<String, dynamic> json) =>
+  factory ModifierSelection.fromJson(final Map<String, dynamic> json) =>
       _$ModifierSelectionFromJson(json);
+  final List<ModifierSelectionItem> selections;
+  final double totalDelta;
+  final String summary;
   Map<String, dynamic> toJson() => _$ModifierSelectionToJson(this);
 
   @override
-  List<Object> get props => [selections, totalDelta, summary];
+  List<Object> get props => <Object>[selections, totalDelta, summary];
 }
 
 @JsonSerializable()
 class CartItem extends Equatable {
+  const CartItem({
+    required this.id,
+    required this.product,
+    required this.qty,
+    required this.addedAt,
+    this.discount = 0,
+    this.unitPrice,
+    this.note,
+    this.modifiers,
+  });
+
+  factory CartItem.fromJson(final Map<String, dynamic> json) =>
+      _$CartItemFromJson(json);
   final String id;
   final Product product;
   final int qty;
@@ -65,20 +80,6 @@ class CartItem extends Equatable {
   final String? note;
   final ModifierSelection? modifiers;
   final int addedAt;
-
-  const CartItem({
-    required this.id,
-    required this.product,
-    required this.qty,
-    this.discount = 0,
-    this.unitPrice,
-    this.note,
-    this.modifiers,
-    required this.addedAt,
-  });
-
-  factory CartItem.fromJson(Map<String, dynamic> json) =>
-      _$CartItemFromJson(json);
   Map<String, dynamic> toJson() => _$CartItemToJson(this);
 
   double get totalPrice {
@@ -88,20 +89,20 @@ class CartItem extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [id, product, qty, discount, unitPrice, note, modifiers, addedAt];
+  List<Object?> get props => <Object?>[
+        id,
+        product,
+        qty,
+        discount,
+        unitPrice,
+        note,
+        modifiers,
+        addedAt,
+      ];
 }
 
 @JsonSerializable()
 class HeldOrder extends Equatable {
-  final int id;
-  final String code;
-  final OrderStatus status;
-  final double total;
-  final String createdAt;
-  final List<CartItem> items;
-  final String? tableName;
-
   const HeldOrder({
     required this.id,
     required this.code,
@@ -112,29 +113,35 @@ class HeldOrder extends Equatable {
     this.tableName,
   });
 
-  factory HeldOrder.fromJson(Map<String, dynamic> json) =>
+  factory HeldOrder.fromJson(final Map<String, dynamic> json) =>
       _$HeldOrderFromJson(json);
+  final int id;
+  final String code;
+  final OrderStatus status;
+  final double total;
+  final String createdAt;
+  final List<CartItem> items;
+  final String? tableName;
   Map<String, dynamic> toJson() => _$HeldOrderToJson(this);
 
   @override
   List<Object?> get props =>
-      [id, code, status, total, createdAt, items, tableName];
+      <Object?>[id, code, status, total, createdAt, items, tableName];
 }
 
 @JsonSerializable()
 class PaymentLine extends Equatable {
-  final PaymentMethod method;
-  final double amount;
-
   const PaymentLine({
     required this.method,
     required this.amount,
   });
 
-  factory PaymentLine.fromJson(Map<String, dynamic> json) =>
+  factory PaymentLine.fromJson(final Map<String, dynamic> json) =>
       _$PaymentLineFromJson(json);
+  final PaymentMethod method;
+  final double amount;
   Map<String, dynamic> toJson() => _$PaymentLineToJson(this);
 
   @override
-  List<Object> get props => [method, amount];
+  List<Object> get props => <Object>[method, amount];
 }

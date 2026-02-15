@@ -48,4 +48,26 @@ public class RoleController {
         }
         return roleRepository.save(role);
     }
+
+    @PutMapping("/{id}/permissions/grant-all")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    public Role grantAllPermissionsToRole(@PathVariable Long id) {
+        Role role = roleRepository.findById(id).orElseThrow();
+        var allPermissions = permissionRepository.findAll();
+        role.getPermissions().clear();
+        role.getPermissions().addAll(allPermissions);
+        return roleRepository.save(role);
+    }
+
+    @PutMapping("/permissions/grant-all")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    public java.util.List<Role> grantAllPermissionsToAllRoles() {
+        var allPermissions = permissionRepository.findAll();
+        var roles = roleRepository.findAll();
+        for (Role r : roles) {
+            r.getPermissions().clear();
+            r.getPermissions().addAll(allPermissions);
+        }
+        return roleRepository.saveAll(roles);
+    }
 }

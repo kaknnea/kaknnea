@@ -1,3 +1,77 @@
+# Frontend Flutter POS — Quick Start
+
+This README gives a concise developer-oriented onboarding for the `frontend-flutter-pos` app so new team members can get running quickly.
+
+Prerequisites
+
+- Flutter SDK (recommended: stable channel matching project)
+- Java (for Android emulator) or Xcode for iOS simulator
+- Docker & docker-compose (backend services)
+
+Repository layout (important)
+
+- `lib/` — Flutter app sources
+  - `lib/core/services` — HTTP client (`ApiService`), `AuthService`
+  - `lib/pos/screens` — top-level POS screens (entry: `pos_screen.dart`)
+  - `lib/pos/providers` — Riverpod providers and state notifiers
+  - `lib/pos/services` — domain service wrappers (products, customers, tables)
+  - `lib/pos/widgets` — reusable widgets (cart, product grid, dialogs)
+
+Quick setup
+
+1. Start the backend (from repo root):
+
+```bash
+docker-compose up --build
+```
+
+2. Install dependencies and run the app:
+
+```bash
+cd frontend-flutter-pos
+flutter pub get
+flutter run
+```
+
+Running tests & analysis
+
+```bash
+cd frontend-flutter-pos
+flutter analyze
+flutter test
+```
+
+Key developer notes
+
+- API requests attach the JWT token from `SharedPreferences` via `ApiService` interceptor. Login flows write token using `AuthService`.
+- Prefer using providers/state notifiers for data loading and avoid calling `ref` after async operations without checking `mounted` in widgets.
+- Services intentionally propagate `ApiService` exceptions so UI can show retry/fallback (see `product_service.dart`).
+
+Common tasks
+
+- Add a new provider: create a `StateNotifier` under `lib/pos/providers`, add tests in `test/` and register provider where used.
+- Add a new backend call: add typed method to `lib/core/services/api_service.dart` or use generic `get<T>(...)` with a `fromJson` mapper.
+
+Style & tooling
+
+- Run `dart fix --apply` and `dart format .` before committing.
+- Run `flutter analyze` and fix critical errors (warnings are OK but prefer to keep the critical errors zeroed).
+
+Where to look first
+
+- `lib/pos/screens/pos_screen.dart` — main entry for POS behavior.
+- `lib/core/services/api_service.dart` — HTTP client and token interceptor.
+- `lib/pos/providers` — patterns for state management and examples to follow.
+
+If you get stuck
+
+- Check backend logs (docker-compose) for 4xx/5xx responses.
+- If API calls return 403, ensure a valid token is present in SharedPreferences or use the provided seeded test user.
+
+Maintainers: add any team contact info here.
+
+Happy hacking — keep components small and add unit tests for logic you add.
+
 # Frontend Flutter POS
 
 A Flutter-based Point of Sale (POS) system that replicates the functionality of the Angular-based KAKNNEA POS system.

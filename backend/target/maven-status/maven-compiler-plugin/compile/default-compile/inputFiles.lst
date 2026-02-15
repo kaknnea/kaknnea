@@ -124,6 +124,7 @@
 /Users/sotheakh/Documents/develop/kaknnea-pos/backend/src/main/java/com/kaknnea/pos/dto/CategoryDtos.java
 /Users/sotheakh/Documents/develop/kaknnea-pos/backend/src/main/java/com/kaknnea/pos/domain/EodCollectionSummary.java
 /Users/sotheakh/Documents/develop/kaknnea-pos/backend/src/main/java/com/kaknnea/pos/service/InventoryService.java
+/Users/sotheakh/Documents/develop/kaknnea-pos/backend/src/main/java/com/kaknnea/pos/controller/AuthAliasController.java
 /Users/sotheakh/Documents/develop/kaknnea-pos/backend/src/main/java/com/kaknnea/pos/repository/CustomerRepository.java
 /Users/sotheakh/Documents/develop/kaknnea-pos/backend/src/main/java/com/kaknnea/pos/repository/DeviceRepository.java
 /Users/sotheakh/Documents/develop/kaknnea-pos/backend/src/main/java/com/kaknnea/pos/HashGenerator.java

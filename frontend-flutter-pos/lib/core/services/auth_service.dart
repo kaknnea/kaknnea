@@ -1,19 +1,30 @@
+// Short-term: silence some non-critical analyzer rules in this core service
+// to keep onboarding focused. Remove or tighten these ignores later.
+// ignore_for_file: public_member_api_docs, unnecessary_final, always_specify_types,
+//   directives_ordering, type_annotate_public_apis, omit_local_variable_types
+
 import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/config/app_config.dart';
 import '../../core/services/api_service.dart';
 import '../models/auth_models.dart';
-import '../../core/config/app_config.dart';
 
 class AuthService {
+  AuthService(this._apiService);
   final ApiService _apiService;
 
-  AuthService(this._apiService);
-
-  Future<AuthResponse> login(String email, String password) async {
-    final request = LoginRequest(email: email, password: password);
+  Future<AuthResponse> login(
+    final String email,
+    final String password, {
+    final String? terminalId,
+  }) async {
+    final request =
+        LoginRequest(email: email, password: password, terminalId: terminalId);
     final response = await _apiService.post<Map<String, dynamic>>(
-      '/auth/login',
+      '/api/auth/login',
       data: request.toJson(),
     );
 
@@ -49,7 +60,7 @@ class AuthService {
     return token != null && user != null;
   }
 
-  Future<void> _saveAuthData(AuthResponse authResponse) async {
+  Future<void> _saveAuthData(final AuthResponse authResponse) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(AppConfig.authTokenKey, authResponse.token);
     await prefs.setString(
@@ -60,6 +71,6 @@ class AuthService {
 }
 
 // Provider
-final authServiceProvider = Provider<AuthService>((ref) {
-  return AuthService(apiService);
-});
+final Provider<AuthService> authServiceProvider = Provider<AuthService>(
+  (final Ref<AuthService> ref) => AuthService(apiService),
+);

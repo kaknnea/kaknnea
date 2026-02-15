@@ -135,6 +135,21 @@ final Provider<int> cartUniqueItemCountProvider =
   );
 });
 
+// Quantity for a specific product in the cart (by product id)
+final ProviderFamily<int, int> cartQtyForProductProvider =
+    Provider.family<int, int>((final Ref ref, final int productId) {
+  final cartItems = ref.watch(cartItemsProvider);
+  return cartItems.maybeWhen(
+    data: (final List<CartItem> items) {
+      for (final item in items) {
+        if (item.product.id == productId) return item.qty;
+      }
+      return 0;
+    },
+    orElse: () => 0,
+  );
+});
+
 // Held orders provider
 final StateNotifierProvider<HeldOrdersNotifier, AsyncValue<List<HeldOrder>>>
     heldOrdersProvider =

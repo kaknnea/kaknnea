@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
+import '../models/cart_models.dart';
 import '../models/product_models.dart';
 import '../providers/cart_provider.dart';
 
@@ -30,18 +31,39 @@ class ProductGrid extends ConsumerWidget {
     }
     return Container(
       padding: const EdgeInsets.all(16),
-      child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 5,
-          crossAxisSpacing: 32,
-          mainAxisSpacing: 48,
-          childAspectRatio: 0.7,
-        ),
-        itemCount: visibleProducts.length,
-        itemBuilder: (final BuildContext context, final int index) {
-          final product = visibleProducts[index];
-          return ProductCard(product: product);
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                'Showing ${visibleProducts.length} items',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0f172a),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: GridView.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                crossAxisSpacing: 32,
+                mainAxisSpacing: 48,
+                childAspectRatio: 0.7,
+              ),
+              itemCount: visibleProducts.length,
+              itemBuilder: (final BuildContext context, final int index) {
+                final product = visibleProducts[index];
+                return ProductCard(product: product);
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -62,6 +84,9 @@ class ProductCard extends ConsumerWidget {
 
   @override
   Widget build(final BuildContext context, final WidgetRef ref) {
+    // Determine if this product already exists in the cart and show qty.
+    final orderedQty = ref.watch(cartQtyForProductProvider(product.id));
+
     final manages = product.trackInventory ?? false;
     final isOutOfStock =
         (product.outOfStock ?? false) || (manages && (product.stock ?? 0) <= 0);
@@ -97,6 +122,57 @@ class ProductCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         child: Stack(
           children: <Widget>[
+            // Quantity badge when this product is already in the cart
+            if (orderedQty > 0)
+              Positioned(
+                // Place badge inside the image area so it's clearly visible
+                top: 12,
+                right: 12,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (
+                    final Widget child,
+                    final Animation<double> animation,
+                  ) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: Semantics(
+                    container: true,
+                    label: 'In cart: $orderedQty',
+                    key: ValueKey<int>(orderedQty),
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppConfig.primaryColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: Colors.black.withAlpha((0.18 * 255).round()),
+                            blurRadius: 6,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        orderedQty > 99 ? '99+' : orderedQty.toString(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[

@@ -1,3 +1,6 @@
 /backend
 /backend-spring-boot/target/
 
+
+/frontend/.angular/cache/
+/admin-panel-angular/.angular/cache/

@@ -60,8 +60,8 @@ Generate these files:
 2. docker-compose.override.yml (dev)
 3. nginx/nginx.conf
 4. nginx/default.conf
-5. backend/Dockerfile
-6. frontend/Dockerfile
+5. backend-spring-boot/Dockerfile
+6. admin-panel-angular/Dockerfile
 7. .env.example
 8. scripts/backup.sh
 9. scripts/restore.sh

@@ -291,8 +291,8 @@ DELIVERABLES (MANDATORY)
 =====================================================
 Monorepo structure:
 /
-├ backend/
-├ frontend/
+├ backend-spring-boot/
+├── admin-panel-angular/
 ├ docker/
 ├ scripts/
 ├ docker-compose.yml

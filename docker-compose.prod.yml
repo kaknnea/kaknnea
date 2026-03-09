@@ -41,6 +41,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       QR_BASE_URL: ${QR_BASE_URL:-https://kpos001.kaknnea.com}
+      CORS_ALLOWED_ORIGINS: https://kpos001.kaknnea.com,http://38.242.243.27
     volumes:
       - uploads:/app/uploads
     networks:

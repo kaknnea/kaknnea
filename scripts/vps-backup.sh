@@ -26,7 +26,7 @@ echo "[$(date)] Starting backup → $BACKUP_FILE"
 
 docker compose -f docker-compose.prod.yml --env-file .env.prod \
   exec -T mysql \
-  mysqldump -u"${DB_USER}" -p"${DB_PASSWORD}" "${DB_NAME:-kaknnea_pos}" \
+  mysqldump --no-tablespaces -u"${DB_USER}" -p"${DB_PASSWORD}" "${DB_NAME:-kaknnea_pos}" \
   | gzip > "$BACKUP_FILE"
 
 echo "[$(date)] Backup complete: $(du -sh "$BACKUP_FILE" | cut -f1)"

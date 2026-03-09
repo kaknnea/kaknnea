@@ -1,0 +1,73 @@
+services:
+
+  # ────────────────────────────────────────────────
+  # MySQL 8.0 — persisted data volume
+  # ────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: kaknnea-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-kaknnea_pos}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - kaknnea
+
+  # ────────────────────────────────────────────────
+  # Spring Boot Backend — Java 21
+  # ────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend-spring-boot
+      dockerfile: Dockerfile
+    container_name: kaknnea-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-kaknnea_pos}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      QR_BASE_URL: ${QR_BASE_URL:-http://38.242.243.27}
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - kaknnea
+    # Port NOT exposed publicly — nginx proxies internally
+
+  # ────────────────────────────────────────────────
+  # Admin Panel — Angular, served by nginx
+  # nginx also reverse-proxies /api → backend
+  # ────────────────────────────────────────────────
+  admin:
+    build:
+      context: ./admin-panel-angular
+      dockerfile: Dockerfile.prod
+    container_name: kaknnea-admin
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    networks:
+      - kaknnea
+
+volumes:
+  db_data:
+  uploads:
+
+networks:
+  kaknnea:
+    driver: bridge

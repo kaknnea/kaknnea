@@ -2,17 +2,40 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AppConfig {
+  // ── Dev flags ────────────────────────────────────────────────────────────
+  // In debug builds all API-backed services are enabled automatically so you
+  // can develop against a running backend without manually flipping flags.
+  // In release builds everything defaults to false for safety.
+
+  /// When true the held-ticket queue is synced with the backend.
+  static bool enableHeldTicketSync = kDebugMode;
+
+  /// When true the cart is persisted on the backend instead of locally.
+  /// Useful for end‑to‑end testing and multi‑device workflows.
+  static bool useApiCartService = kDebugMode;
+
+  /// When true table operations go to the backend instead of using local
+  /// sample data.
+  static bool useApiTableService = kDebugMode;
+
+  // Queue key for offline held order operations
+  static const String heldOrderOpsQueueKey = 'held_order_ops_queue';
+
+  // Device ID (for offline queue tracking)
+  static const String defaultDeviceId = 'DEVICE-1';
   // App Info
   static const String appName = 'Kaknnea POS';
 
+  /// Key for storing held orders in SharedPreferences
+  static const String heldOrdersKey = 'held_orders';
   // API Configuration
   // Note: Repositories typically append '/api/...', so we use the root here to avoid '/api/api/...'
   static String get baseUrl {
-    if (kIsWeb) return 'http://localhost:8080';
+    if (kIsWeb) return 'http://localhost:8081';
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8080'; // Android Emulator host access
+      return 'http://10.0.2.2:8081'; // Android Emulator host access
     }
-    return 'http://localhost:8080'; // iOS Simulator / Desktop
+    return 'http://localhost:8081'; // iOS Simulator / Desktop
   }
 
   static String get apiBaseUrl => baseUrl; // Alias used by ApiService
@@ -32,6 +55,13 @@ class AppConfig {
   static const Color errorColor = Color(0xFFEF4444); // Red-500
   static const Color successColor = Color(0xFF10B981); // Emerald-500
   static const Color warningColor = Color(0xFFF59E0B); // Amber-500
+
+  // Default IDs
+  static const int defaultStoreId = 1;
+  static const String defaultTerminalId = 'T1';
+
+  /// Key for storing selected table number in preferences
+  static const String selectedTableKey = 'selected_table';
 
   // Initialization
   static Future<void> initialize() async {}

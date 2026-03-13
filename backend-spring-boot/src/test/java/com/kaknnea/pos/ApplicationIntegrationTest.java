@@ -1,4 +1,3 @@
-
 package com.kaknnea.pos;
 
 import org.junit.ClassRule;
@@ -24,9 +23,7 @@ class ApplicationIntegrationTest {
 
     @AfterClass
     public static void tearDown() {
-        if (mysql != null) {
-            mysql.close();
-        }
+        mysql.close();
     }
 
     @DynamicPropertySource

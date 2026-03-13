@@ -132,13 +132,15 @@ public class ReportDtos {
         private Long saleId;
         private String saleNumber;
         private LocalDate saleDate;
+        private Long customerId;
         private String customerName;
+        private Long cashierId;
+        private String cashierName;
         private BigDecimal grossAmount;
         private BigDecimal netAmount;
         private BigDecimal taxAmount;
         private BigDecimal discountAmount;
         private String paymentMethod;
-        private String cashierName;
         private List<SaleItemDetail> items;
     }
 
@@ -160,6 +162,51 @@ public class ReportDtos {
         private List<SalesDetail> sales;
         private List<PaymentBreakdown> paymentBreakdown;
         private List<TopProduct> topProducts;
+        private List<SalesSummaryFilterOption> customers;
+        private List<SalesSummaryFilterOption> cashiers;
+        private List<SalesSummaryFilterOption> paymentOptions;
+    }
+
+    @Data
+    public static class SalesSummaryFilterOption {
+        private String value;
+        private String label;
+    }
+
+    @Data
+    public static class SalesSummaryRow {
+        private LocalDate date;
+        private long orders;
+        private BigDecimal quantity;
+        private BigDecimal gross;
+        private BigDecimal discount;
+        private BigDecimal tax;
+        private BigDecimal net;
+    }
+
+    @Data
+    public static class SalesSummaryTotals {
+        private BigDecimal totalSales;
+        private BigDecimal gross;
+        private BigDecimal discount;
+        private BigDecimal tax;
+        private BigDecimal net;
+        private BigDecimal quantity;
+        private long orders;
+    }
+
+    @Data
+    public static class SalesSummaryReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private Long selectedStoreId;
+        private Long selectedCashierId;
+        private String selectedPayment;
+        private List<SalesSummaryFilterOption> stores;
+        private List<SalesSummaryFilterOption> cashiers;
+        private List<SalesSummaryFilterOption> payments;
+        private List<SalesSummaryRow> rows;
+        private SalesSummaryTotals totals;
     }
 
     // EOD Owner Report DTOs

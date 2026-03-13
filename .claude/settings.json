@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -r \"@EnableCaching\\\\|spring.cache\\\\|CacheManager\" /Users/sotheakh/Documents/develop/kaknnea-pos/backend-spring-boot/src --include=*.java --include=*.yml)",
+      "Bash(grep -r \"ApiKey\\\\|ApiKeyAuth\\\\|rate.limit\\\\|RateLimiter\\\\|RequestLimited\" /Users/sotheakh/Documents/develop/kaknnea-pos/backend-spring-boot/src/main/java --include=*.java)",
+      "Bash(npx ng:*)",
+      "Bash(wc -l e2e/*.spec.ts e2e/helpers/*.ts)"
+    ]
+  }
+}

@@ -40,7 +40,7 @@ public class ShiftController {
     }
 
     @PostMapping("/open")
-    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE')")
+    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE') or hasAuthority('PERM_POS_SALE')")
     public ShiftDtos.ShiftResponse open(@Valid @RequestBody ShiftDtos.OpenShiftRequest request) {
         return shiftService.open(request);
     }
@@ -59,7 +59,7 @@ public class ShiftController {
     }
 
     @PostMapping("/{id}/approve-variance")
-    @PreAuthorize("hasAnyAuthority('PERM_SHIFT_MANAGE', 'PERM_MANAGER', 'PERM_OWNER')")
+    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE') or hasAnyRole('MANAGER', 'OWNER')")
     public ShiftDtos.ShiftResponse approveVariance(@PathVariable Long id,
             @Valid @RequestBody ShiftDtos.ApproveVarianceRequest request) {
         return shiftService.approveVariance(id, request);

@@ -18,6 +18,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("select coalesce(sum(p.amount),0) from Payment p where p.method = :method and p.createdAt >= :from")
     BigDecimal sumByMethodSince(@Param("method") String method, @Param("from") LocalDateTime from);
 
+    long countBySaleId(Long saleId);
+
+    List<Payment> findBySaleIdOrderByCreatedAtAscIdAsc(Long saleId);
+
+    @Query("select coalesce(sum(p.amount),0) from Payment p where p.shift.id = :shiftId and upper(p.method) = upper(:method)")
+    BigDecimal sumByShiftIdAndMethod(@Param("shiftId") Long shiftId, @Param("method") String method);
+
     // New Cart-based payment methods
     Optional<Payment> findByCartId(Long cartId);
 

@@ -1,125 +1,74 @@
-import 'dart:convert';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
-import '../../core/config/app_config.dart';
-import '../models/cart_models.dart';
-import '../models/product_models.dart';
+
+import '../models/cart_model.dart';
 
 class CartService {
-  CartService();
-  final Uuid _uuid = const Uuid();
-
-  Future<List<CartItem>> getCartItems() async {
-    final prefs = await SharedPreferences.getInstance();
-    final cartJson = prefs.getString(AppConfig.cartKey);
-    if (cartJson != null) {
-      final cartData = json.decode(cartJson) as List<dynamic>;
-      return cartData.map((final item) => CartItem.fromJson(item)).toList();
-    }
-    return <CartItem>[];
+  // Simulate a network delay
+  Future<void> _simulateNetworkDelay() async {
+    await Future.delayed(const Duration(milliseconds: 500));
   }
 
-  Future<void> saveCartItems(final List<CartItem> items) async {
-    final prefs = await SharedPreferences.getInstance();
-    final cartJson =
-        json.encode(items.map((final CartItem item) => item.toJson()).toList());
-    await prefs.setString(AppConfig.cartKey, cartJson);
+  Future<Cart> getCart(String cartId) async {
+    await _simulateNetworkDelay();
+    // In a real app, this would make an API call
+    // For now, return a mock cart
+    return Cart(
+      id: cartId,
+      items: [
+        CartItem(id: 1, name: 'Product 1', quantity: 2, price: 10.0, totalPrice: 20.0),
+        CartItem(id: 2, name: 'Product 2', quantity: 1, price: 15.0, totalPrice: 15.0),
+      ],
+      totalAmount: 35.0,
+      customerNameEn: 'Sotheakh',
+      storeName: 'KAKNNEA POS',
+      status: 'PENDING',
+    );
   }
 
-  Future<CartItem> addToCart(
-    final Product product, {
-    final int qty = 1,
-    final String? note,
-  }) async {
-    final items = await getCartItems();
-
-    // Check if product already exists in cart
-    final existingIndex = items
-        .indexWhere((final CartItem item) => item.product.id == product.id);
-
-    if (existingIndex != -1) {
-      // Update quantity of existing item
-      final existingItem = items[existingIndex];
-      final updatedItem = CartItem(
-        id: existingItem.id,
-        product: product,
-        qty: existingItem.qty + qty,
-        discount: existingItem.discount,
-        unitPrice: existingItem.unitPrice,
-        note: note ?? existingItem.note,
-        modifiers: existingItem.modifiers,
-        addedAt: existingItem.addedAt,
-      );
-      items[existingIndex] = updatedItem;
-    } else {
-      // Add new item
-      final newItem = CartItem(
-        id: _uuid.v4(),
-        product: product,
-        qty: qty,
-        note: note,
-        addedAt: DateTime.now().millisecondsSinceEpoch,
-      );
-      items.add(newItem);
-    }
-
-    await saveCartItems(items);
-    return items.last;
+  Future<Cart> addItemToCart(String cartId, CartItem item) async {
+    await _simulateNetworkDelay();
+    // In a real app, this would make an API call
+    return Cart(
+      id: cartId,
+      items: [
+        CartItem(id: 1, name: 'Product 1', quantity: 2, price: 10.0, totalPrice: 20.0),
+        CartItem(id: 2, name: 'Product 2', quantity: 1, price: 15.0, totalPrice: 15.0),
+        item,
+      ],
+      totalAmount: 35.0 + item.totalPrice,
+      customerNameEn: 'Sotheakh',
+      storeName: 'KAKNNEA POS',
+      status: 'PENDING',
+    );
   }
 
-  Future<void> updateCartItem(
-    final String itemId, {
-    final int? qty,
-    final double? discount,
-    final String? note,
-  }) async {
-    final items = await getCartItems();
-    final index = items.indexWhere((final CartItem item) => item.id == itemId);
-
-    if (index != -1) {
-      final existingItem = items[index];
-      final updatedItem = CartItem(
-        id: existingItem.id,
-        product: existingItem.product,
-        qty: qty ?? existingItem.qty,
-        discount: discount ?? existingItem.discount,
-        unitPrice: existingItem.unitPrice,
-        note: note ?? existingItem.note,
-        modifiers: existingItem.modifiers,
-        addedAt: existingItem.addedAt,
-      );
-      items[index] = updatedItem;
-      await saveCartItems(items);
-    }
+  Future<Cart> removeItemFromCart(String cartId, int itemId) async {
+    await _simulateNetworkDelay();
+    // In a real app, this would make an API call
+    return Cart(
+      id: cartId,
+      items: [
+        CartItem(id: 2, name: 'Product 2', quantity: 1, price: 15.0, totalPrice: 15.0),
+      ],
+      totalAmount: 15.0,
+      customerNameEn: 'Sotheakh',
+      storeName: 'KAKNNEA POS',
+      status: 'PENDING',
+    );
   }
 
-  Future<void> removeFromCart(final String itemId) async {
-    final items = await getCartItems();
-    items.removeWhere((final CartItem item) => item.id == itemId);
-    await saveCartItems(items);
+  Future<CartItem> updateCartItem(String cartId, int itemId, int quantity) async {
+    await _simulateNetworkDelay();
+    // In a real app, this would make an API call
+    return CartItem(id: itemId, name: 'Product 1', quantity: quantity, price: 10.0, totalPrice: 10.0 * quantity);
   }
 
-  Future<void> clearCart() async {
-    await saveCartItems(<CartItem>[]);
+  Future<void> clearCart(String cartId) async {
+    await _simulateNetworkDelay();
+    // In a real app, this would make an API call
   }
 
-  double calculateSubtotal(final List<CartItem> items) => items.fold(
-        0,
-        (final double sum, final CartItem item) => sum + item.totalPrice,
-      );
-
-  double calculateTax(final double subtotal, final double taxRate) =>
-      subtotal * taxRate;
-
-  double calculateTotal(
-    final double subtotal,
-    final double tax,
-    final double discount,
-  ) =>
-      subtotal + tax - discount;
+  Future<void> checkoutCart(String cartId) async {
+    await _simulateNetworkDelay();
+    // In a real app, this would make an API call
+  }
 }
-
-// Provider
-final Provider<CartService> cartServiceProvider =
-    Provider<CartService>((final Ref<CartService> ref) => CartService());

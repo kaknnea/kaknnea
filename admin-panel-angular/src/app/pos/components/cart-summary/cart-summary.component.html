@@ -1,0 +1,60 @@
+<div class="cart-summary" *ngIf="cart">
+  <div class="summary-header">
+    <h3>Order Summary</h3>
+  </div>
+
+  <div class="summary-content">
+    <!-- Items Count -->
+    <div class="summary-row">
+      <span class="label">Items:</span>
+      <span class="value">{{ itemCount }}</span>
+    </div>
+
+    <!-- Subtotal -->
+    <div class="summary-row">
+      <span class="label">Subtotal:</span>
+      <span class="value">${{ subtotal.toFixed(2) }}</span>
+    </div>
+
+    <!-- Discount -->
+    <div *ngIf="totalDiscount > 0" class="summary-row discount">
+      <span class="label">Discount:</span>
+      <span class="value">-${{ totalDiscount.toFixed(2) }}</span>
+    </div>
+
+    <!-- Tax -->
+    <div class="summary-row">
+      <span class="label">Tax (10%):</span>
+      <span class="value">${{ tax.toFixed(2) }}</span>
+    </div>
+
+    <!-- Total -->
+    <div class="summary-row total">
+      <span class="label">Total:</span>
+      <span class="value">${{ total.toFixed(2) }}</span>
+    </div>
+
+    <!-- Status -->
+    <div class="summary-row status">
+      <span class="label">Status:</span>
+      <span class="status-badge" [class]="cart.status.toLowerCase()">
+        {{ cart.status }}
+      </span>
+    </div>
+  </div>
+
+  <div class="summary-actions">
+    <button
+      class="btn btn-secondary"
+      (click)="onClear()"
+      [disabled]="isEmptyCart">
+      Clear Cart
+    </button>
+    <button
+      class="btn btn-primary"
+      (click)="onCheckout()"
+      [disabled]="isEmptyCart">
+      Proceed to Checkout
+    </button>
+  </div>
+</div>

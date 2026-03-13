@@ -4,7 +4,10 @@ import 'core/config/app_config.dart';
 import 'core/models/auth_models.dart';
 import 'core/providers/auth_provider.dart';
 import 'features/auth/screens/login_screen.dart';
-import 'pos/screens/pos_screen.dart';
+import 'features/pos/screens/pos_screen.dart';
+import 'features/pos/screens/settings_modules_screen.dart';
+
+import 'pos/screens/cart_screen.dart';
 
 void main() async {
   await AppConfig.initialize();
@@ -22,6 +25,9 @@ class PosApp extends ConsumerWidget {
       title: AppConfig.appName,
       routes: <String, WidgetBuilder>{
         '/pos': (final BuildContext context) => const PosScreen(),
+        '/settings': (final BuildContext context) =>
+            const SettingsModulesScreen(),
+        '/cart': (final BuildContext context) => const CartScreen(),
       },
       theme: ThemeData(
         primaryColor: AppConfig.primaryColor,

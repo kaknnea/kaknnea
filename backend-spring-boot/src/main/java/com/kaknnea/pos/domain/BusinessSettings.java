@@ -36,4 +36,10 @@ public class BusinessSettings extends BaseEntity {
 
     @Column(name = "default_language", length = 5)
     private String defaultLanguage;
+
+    @Column(name = "pos_layout_config", columnDefinition = "LONGTEXT")
+    private String posLayoutConfig;
+
+    @Column(name = "open_ticket_config", columnDefinition = "LONGTEXT")
+    private String openTicketConfig;
 }

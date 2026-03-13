@@ -22,6 +22,23 @@ public class ProductDtos {
     }
 
     @Data
+    public static class ProductBundleComponentRequest {
+        @NotNull
+        private Long componentProductId;
+        @NotNull
+        private BigDecimal componentQuantity;
+    }
+
+    @Data
+    public static class ProductBundleComponentResponse {
+        private Long id;
+        private Long componentProductId;
+        private String componentProductNameEn;
+        private String componentProductNameKm;
+        private BigDecimal componentQuantity;
+    }
+
+    @Data
     public static class ProductRequest {
         @NotBlank
         private String sku;
@@ -37,10 +54,23 @@ public class ProductDtos {
         @NotNull
         private BigDecimal price;
         private boolean active = true;
+        private boolean sellable = true;
+        private boolean purchasable = false;
         private boolean trackInventory = false;
+        @NotBlank
+        private String productType = "SALE_ITEM";
+        @NotNull
+        private BigDecimal lowStockThreshold = new BigDecimal("5.00");
         @NotNull
         private Long categoryId;
+        private Long parentProductId;
+        private String variantLabel;
+        private String bundleMode;
+        private Long saleUnitId;
+        private Long purchaseUnitId;
+        private Long stockUnitId;
         private List<ProductImageRequest> images;
+        private List<ProductBundleComponentRequest> bundleComponents;
     }
 
     @Data
@@ -66,9 +96,30 @@ public class ProductDtos {
         private String imageUrl;
         private BigDecimal cost;
         private BigDecimal price;
+        private BigDecimal resolvedPrice;
         private boolean active;
+        private boolean sellable;
+        private boolean purchasable;
         private boolean trackInventory;
+        private String productType;
+        private BigDecimal lowStockThreshold;
         private Long categoryId;
+        private String categoryNameEn;
+        private String categoryNameKm;
+        private Long parentProductId;
+        private String parentProductNameEn;
+        private String variantLabel;
+        private String bundleMode;
+        private Long saleUnitId;
+        private String saleUnitCode;
+        private Long purchaseUnitId;
+        private String purchaseUnitCode;
+        private Long stockUnitId;
+        private String stockUnitCode;
+        private BigDecimal stock;
+        private boolean outOfStock;
+        private boolean lowStock;
         private List<ProductImageResponse> images;
+        private List<ProductBundleComponentResponse> bundleComponents;
     }
 }

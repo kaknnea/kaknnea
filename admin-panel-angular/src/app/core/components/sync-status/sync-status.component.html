@@ -1,0 +1,37 @@
+<div class="sync-status-bar">
+  <div class="status-indicator" [class]="getStatusClass()">
+    <div class="status-dot" [class]="getStatusClass()"></div>
+    <span class="status-text">{{ getStatusText() }}</span>
+  </div>
+
+  <div class="sync-info" *ngIf="syncStatus().lastSync">
+    <span class="last-sync">
+      Last sync: {{ syncStatus().lastSync | date:'short' }}
+    </span>
+  </div>
+
+  <div class="queue-info" *ngIf="queueStats().pending > 0">
+    <span class="pending-count">
+      {{ queueStats().pending }} pending
+    </span>
+  </div>
+
+  <div class="sync-actions">
+    <button
+      class="sync-btn"
+      [disabled]="!syncStatus().isOnline || isSyncing()"
+      (click)="manualSync()"
+    >
+      <span class="btn-icon">{{ isSyncing() ? '⟳' : '🔄' }}</span>
+      <span class="btn-text">{{ isSyncing() ? 'Syncing...' : 'Sync' }}</span>
+    </button>
+  </div>
+</div>
+
+<!-- Error messages -->
+<div class="sync-errors" *ngIf="syncStatus().errors.length > 0">
+  <div class="error-item" *ngFor="let error of syncStatus().errors">
+    <span class="error-icon">⚠️</span>
+    <span class="error-text">{{ error }}</span>
+  </div>
+</div>

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.dto.ReceiptDtos;
+import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
 import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +29,17 @@ public class EmailService {
         log.info("Email receipt queued: saleId={}, business={}, to={} ({})", receipt.getSaleId(),
                 businessName, recipientName, recipientEmail);
         log.info("PDF attachment size: {} bytes", pdfAttachment != null ? pdfAttachment.length : 0);
+        // TODO: integrate real email provider
+    }
+
+    public void sendPurchaseOrder(String recipientEmail, String recipientName,
+            PurchasingWorkflowDtos.PurchaseOrderResponse purchaseOrder) {
+        var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
+        String businessName = settings != null ? settings.getBusinessName() : "KAKNNEA POS";
+
+        log.info("Purchase order email queued: poId={}, business={}, to={} ({}), total={}, status={}",
+                purchaseOrder.getId(), businessName, recipientName, recipientEmail,
+                purchaseOrder.getTotalAmount(), purchaseOrder.getStatus());
         // TODO: integrate real email provider
     }
 }

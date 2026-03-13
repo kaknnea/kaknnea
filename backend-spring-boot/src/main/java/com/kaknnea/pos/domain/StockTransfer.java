@@ -28,6 +28,15 @@ public class StockTransfer {
     @Column(nullable = false, length = 20)
     private String status;
 
+    @Column(name = "transfer_number", length = 30, unique = true)
+    private String transferNumber;
+
+    @Column(columnDefinition = "TEXT")
+    private String notes;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

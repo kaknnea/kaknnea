@@ -1,0 +1,259 @@
+.business-type-group-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.business-type-group {
+  border: 1px solid rgba(39, 105, 92, 0.1);
+  border-radius: 1.2rem;
+  background: linear-gradient(180deg, rgba(247, 251, 249, 0.92) 0%, #ffffff 100%);
+  padding: 1rem;
+}
+
+.business-type-group-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.business-type-group-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #17392f;
+}
+
+.business-type-group-copy {
+  margin-top: 0.25rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #6b8177;
+}
+
+.business-type-group-pill {
+  white-space: nowrap;
+}
+
+.business-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.business-type-card {
+  text-align: left;
+  border: 1px solid rgba(39, 105, 92, 0.12);
+  border-radius: 1.15rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f8f6 100%);
+  padding: 1rem;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.business-type-card:hover {
+  border-color: rgba(39, 105, 92, 0.28);
+  box-shadow: 0 16px 34px rgba(17, 38, 31, 0.08);
+  transform: translateY(-1px);
+}
+
+.business-type-card-active {
+  border-color: #1f6a57;
+  background: linear-gradient(180deg, #eff8f3 0%, #f8fcfa 100%);
+  box-shadow: 0 18px 38px rgba(31, 106, 87, 0.12);
+}
+
+.business-type-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.business-type-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.95rem;
+  background: #e6f0eb;
+  color: #1f6a57;
+}
+
+.business-type-card-active .business-type-icon {
+  background: #1f6a57;
+  color: #fff;
+}
+
+.business-type-reason {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6f867c;
+}
+
+.business-type-title {
+  margin-top: 0.9rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #17392f;
+}
+
+.business-type-description {
+  margin-top: 0.35rem;
+  color: #6a8076;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.business-type-pills {
+  margin-top: 0.9rem;
+}
+
+.data-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.data-tool-card {
+  display: block;
+  border: 1px solid rgba(39, 105, 92, 0.12);
+  border-radius: 1.15rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f8f6 100%);
+  padding: 1rem;
+  text-decoration: none;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.data-tool-card-button {
+  width: 100%;
+  text-align: left;
+}
+
+.data-tool-card:hover {
+  border-color: rgba(39, 105, 92, 0.28);
+  box-shadow: 0 16px 34px rgba(17, 38, 31, 0.08);
+  transform: translateY(-1px);
+}
+
+.data-tool-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.data-tool-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.95rem;
+  background: #e6f0eb;
+  color: #1f6a57;
+}
+
+.data-tool-title {
+  margin-top: 0.85rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #17392f;
+}
+
+.data-tool-description {
+  margin-top: 0.35rem;
+  color: #6a8076;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.workflow-step-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.workflow-step-card {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+  padding: 1rem;
+  border: 1px solid rgba(39, 105, 92, 0.12);
+  border-radius: 1.1rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbf9 100%);
+  text-decoration: none;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.workflow-step-card:hover {
+  border-color: rgba(39, 105, 92, 0.28);
+  box-shadow: 0 16px 34px rgba(17, 38, 31, 0.08);
+  transform: translateY(-1px);
+}
+
+.workflow-step-index {
+  min-width: 2.4rem;
+  padding-top: 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6f867c;
+}
+
+.workflow-step-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.9rem;
+  background: #e6f0eb;
+  color: #1f6a57;
+}
+
+.workflow-step-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #17392f;
+}
+
+.workflow-step-description {
+  margin-top: 0.28rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #6a8076;
+}
+
+.settings-summary-link {
+  text-decoration: none;
+}
+
+.settings-summary-link:hover strong {
+  color: #1f6a57;
+}
+
+@media (max-width: 760px) {
+  .business-type-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .business-type-group-header {
+    display: grid;
+  }
+
+  .data-tool-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workflow-step-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .workflow-step-content {
+    grid-column: 1 / -1;
+  }
+}

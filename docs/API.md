@@ -1,6 +1,13 @@
 # API
 
-Base URL: `http://localhost:8080`
+Base URL: `http://localhost:8081`
+
+## Canonical Workflow Policy
+
+- Angular Admin is the primary production back office.
+- Product, inventory, purchasing, settings, and reporting should integrate with the canonical APIs below.
+- Legacy compatibility APIs may remain available temporarily, but must not receive new feature work.
+- Never edit an already-applied Flyway migration; all schema evolution must go in new migration versions.
 
 ## Auth
 
@@ -20,8 +27,23 @@ Base URL: `http://localhost:8080`
 
 ## Settings
 
-- `GET /api/settings`
-- `PUT /api/settings`
+- `GET /api/settings/general`
+- `PUT /api/settings/general`
+- `GET /api/settings/company-profile`
+- `PUT /api/settings/company-profile`
+- `GET /api/settings/tax`
+- `PUT /api/settings/tax`
+- `GET /api/settings/payment-methods`
+- `POST /api/settings/payment-methods`
+- `PUT /api/settings/payment-methods/{id}`
+- `DELETE /api/settings/payment-methods/{id}`
+- `GET /api/settings/currencies`
+- `POST /api/settings/currencies`
+- `PUT /api/settings/currencies/{id}`
+- `DELETE /api/settings/currencies/{id}`
+- `GET /api/settings/units`
+- `GET /api/settings/printers`
+- `PUT /api/settings/printers`
 - `GET /api/settings/business`
 - `PUT /api/settings/business`
 - `GET /api/settings/invoice`
@@ -31,9 +53,20 @@ Base URL: `http://localhost:8080`
 
 - `GET /api/categories`
 - `POST /api/categories`
-- `GET /api/products?q=&categoryId=&page=&size=`
+- `GET /api/products?q=&categoryId=&active=&sellable=&stockTracked=&purchasable=&productType=&page=&size=`
 - `POST /api/products`
 - `PUT /api/products/{id}`
+- `POST /api/products/{id}/archive`
+- `GET /api/products/pos-catalog`
+- `GET /api/products/inventory-catalog`
+- `GET /api/products/purchasable-catalog`
+- `GET /api/products/{id}/history`
+- `GET /api/price-lists`
+- `POST /api/price-lists`
+- `PUT /api/price-lists/{id}`
+- `GET /api/product-conversions`
+- `POST /api/product-conversions`
+- `POST /api/product-conversions/execute`
 
 ## Inventory
 
@@ -45,6 +78,42 @@ Base URL: `http://localhost:8080`
 - `GET /api/inventory/valuation`
 - `GET /api/inventory/movements`
 - `POST /api/inventory/snapshots?date=YYYY-MM-DD`
+- `GET /api/inventory/counts?date=YYYY-MM-DD&storeId=`
+- `POST /api/inventory/counts/entry`
+- `POST /api/inventory/counts/post`
+- `GET /api/inventory/transfers`
+- `POST /api/inventory/transfers`
+- `POST /api/inventory/transfers/{id}/complete`
+
+## Purchasing
+
+Canonical purchasing document flow:
+
+- `GET /api/suppliers`
+- `POST /api/suppliers`
+- `PUT /api/suppliers/{id}`
+- `GET /api/supplier-catalog?supplierId=`
+- `POST /api/supplier-catalog`
+- `PUT /api/supplier-catalog/{id}`
+- `GET /api/purchase-orders`
+- `POST /api/purchase-orders`
+- `PUT /api/purchase-orders/{id}`
+- `POST /api/purchase-orders/{id}/{action}`
+- `GET /api/goods-receipts`
+- `POST /api/goods-receipts`
+- `GET /api/supplier-invoices`
+- `POST /api/supplier-invoices`
+- `GET /api/supplier-payments`
+- `POST /api/supplier-payments`
+- `GET /api/purchase-returns`
+- `POST /api/purchase-returns`
+
+Legacy compatibility only:
+
+- `GET /api/purchases`
+- `POST /api/purchases`
+- `POST /api/purchases/{id}/receive`
+- `POST /api/purchases/{id}/pay`
 
 ## POS Sales
 
@@ -59,6 +128,28 @@ Base URL: `http://localhost:8080`
 - `GET /api/pos/sales/{id}/receipt`
 - `GET /api/pos/sales/{id}/invoice.pdf`
 - `GET /api/pos/sales/{id}/invoice.pdf?thermal=true|false`
+
+## Held Tickets
+
+Endpoints under `/api/pos/held-tickets` allow the POS frontend to store and
+retrieve carts that have been "held" for later resumption. The request and
+response payloads include the same fields used for sales, with the addition of
+an optional `tableName` string that records the restaurant table associated
+with the ticket (this field is returned in responses when a table has been
+assigned).
+
+- `GET /api/pos/held-tickets?storeId=&terminalId=&shiftId=`
+- `POST /api/pos/held-tickets` – body should include `cart`, `status` and may
+  contain `tableName` among other sale-like properties
+- `PATCH /api/pos/held-tickets/{id}` – update existing ticket; payload same as
+  POST
+- `POST /api/pos/held-tickets/{id}/split`
+- `POST /api/pos/held-tickets/merge`
+- `POST /api/pos/held-tickets/{id}/move`
+- `POST /api/pos/held-tickets/{id}/assign`
+- `DELETE /api/pos/held-tickets/{id}`
+
+(see backend DTOs for full JSON schema)
 
 ## Payments
 

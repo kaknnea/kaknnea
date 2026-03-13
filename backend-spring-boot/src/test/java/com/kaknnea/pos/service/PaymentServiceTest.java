@@ -31,6 +31,9 @@ class PaymentServiceTest {
     @Mock
     private CartRepository cartRepository;
 
+    @Mock
+    private CreditCollectionService creditCollectionService;
+
     @InjectMocks
     private PaymentService paymentService;
 

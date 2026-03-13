@@ -66,6 +66,7 @@ class CartControllerIntegrationTest {
 
                 // Create test data
                 customer = new Customer();
+                customer.setCustomerCode("CUST-CART-T01");
                 customer.setNameEn("Test Customer");
                 customer.setNameKm("ម៉ាកឌីលលី");
                 customer.setPhone("012345678");

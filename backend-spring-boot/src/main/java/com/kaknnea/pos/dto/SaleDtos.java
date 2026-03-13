@@ -14,8 +14,7 @@ public class SaleDtos {
         private Long productId;
         @NotNull
         private BigDecimal quantity;
-        @NotNull
-        private BigDecimal unitPrice;
+        private BigDecimal unitPrice; // nullable — server resolves from price list when omitted
         private BigDecimal lineDiscount = BigDecimal.ZERO;
         private String note;
         private String modifierSummary;
@@ -29,7 +28,14 @@ public class SaleDtos {
         private Long heldTicketId;
         private String terminalId;
         private String idempotencyKey;
+        private String displayName;
         private String note;
+        private String orderDate;
+        private String deliveryDate;
+        private String paymentTerms;
+        private BigDecimal deliveryCharge = BigDecimal.ZERO;
+        private BigDecimal otherCharge = BigDecimal.ZERO;
+        private BigDecimal depositAmount = BigDecimal.ZERO;
         private BigDecimal invoiceDiscount = BigDecimal.ZERO;
         private double taxRate = 0.0;
         private String clientRef;
@@ -43,21 +49,30 @@ public class SaleDtos {
         private Long id;
         private String invoiceNumber;
         private String status;
+        private String displayName;
         private BigDecimal subtotal;
         private BigDecimal discountAmount;
         private double taxRate;
         private BigDecimal taxAmount;
         private BigDecimal grandTotal;
         private BigDecimal paidAmount;
+        private BigDecimal deliveryCharge;
+        private BigDecimal otherCharge;
+        private BigDecimal depositAmount;
         private String note;
+        private String orderDate;
+        private String deliveryDate;
+        private String paymentTerms;
         private Long customerId;
         private String customerName;
         private Long tableId;
         private String tableNumber;
         private String cashierName;
+        private Long shiftId;
         private String createdAt;
         private String endDate;
         private List<SaleLineResponse> lines;
+        private List<PaymentSummary> payments;
     }
 
     @Data
@@ -91,12 +106,33 @@ public class SaleDtos {
     }
 
     @Data
-    public static class RefundRequest {
+    public static class RefundLineRequest {
         @NotNull
+        private Long saleLineId;
+        @NotNull
+        private BigDecimal quantity;
+    }
+
+    @Data
+    public static class RefundRequest {
         private BigDecimal amount;
         @NotNull
         private String method;
         private String reason;
+        private String managerEmail;
+        private String managerPassword;
+        private String approvalReason;
+        private Boolean forceApproval = Boolean.FALSE;
+        @Valid
+        private List<RefundLineRequest> lines;
+    }
+
+    @Data
+    public static class PaymentSummary {
+        private Long id;
+        private String method;
+        private BigDecimal amount;
+        private String status;
     }
 
     @Data

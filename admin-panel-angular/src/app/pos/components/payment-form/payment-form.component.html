@@ -1,0 +1,167 @@
+<div class="payment-form-container">
+  <div class="payment-header">
+    <h2>Payment Details</h2>
+    <p class="amount-display">Total Amount: <span class="amount">${{ totalAmount | number: '1.2-2' }}</span></p>
+  </div>
+
+  <!-- Error Message -->
+  <div *ngIf="errorMessage" class="alert alert-error">
+    <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor">
+      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+    </svg>
+    <span>{{ errorMessage }}</span>
+  </div>
+
+  <!-- Success Message -->
+  <div *ngIf="successMessage" class="alert alert-success">
+    <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor">
+      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+    </svg>
+    <span>{{ successMessage }}</span>
+  </div>
+
+  <form [formGroup]="paymentForm" (ngSubmit)="onSubmit()" class="payment-form">
+    <!-- Payment Method -->
+    <div class="form-group">
+      <label for="paymentMethod" class="label">Payment Method</label>
+      <select
+        id="paymentMethod"
+        formControlName="paymentMethod"
+        class="select"
+        [disabled]="isProcessing">
+        <option value="">Select Payment Method</option>
+        <option *ngFor="let method of paymentMethods" [value]="method">
+          {{ formatPaymentMethodName(method) }}
+        </option>
+      </select>
+    </div>
+
+    <!-- Card Number -->
+    <div class="form-group">
+      <label for="cardNumber" class="label">Card Number</label>
+      <div class="input-with-icon">
+        <input
+          id="cardNumber"
+          type="text"
+          formControlName="cardNumber"
+          placeholder="1234 5678 9012 3456"
+          maxlength="19"
+          class="input"
+          [disabled]="isProcessing"
+          [ngClass]="{ 'input-error': paymentForm.get('cardNumber')?.invalid && paymentForm.get('cardNumber')?.touched }">
+        <span *ngIf="cardBrand" class="card-brand">{{ cardBrand }}</span>
+      </div>
+      <span *ngIf="getCardNumberError()" class="error-text">{{ getCardNumberError() }}</span>
+    </div>
+
+    <!-- Cardholder Name -->
+    <div class="form-group">
+      <label for="cardholderName" class="label">Cardholder Name</label>
+      <input
+        id="cardholderName"
+        type="text"
+        formControlName="cardholderName"
+        placeholder="John Doe"
+        class="input"
+        [disabled]="isProcessing"
+        [ngClass]="{ 'input-error': paymentForm.get('cardholderName')?.invalid && paymentForm.get('cardholderName')?.touched }">
+      <span *ngIf="getCardholderNameError()" class="error-text">{{ getCardholderNameError() }}</span>
+    </div>
+
+    <!-- Expiry Date and CVV -->
+    <div class="form-row">
+      <div class="form-group col-md-6">
+        <label for="expiryMonth" class="label">Month</label>
+        <select
+          id="expiryMonth"
+          formControlName="expiryMonth"
+          class="select"
+          [disabled]="isProcessing">
+          <option value="">Month</option>
+          <option *ngFor="let month of getMonths()" [value]="month">
+            {{ month | number: '2.0-0' }}
+          </option>
+        </select>
+      </div>
+
+      <div class="form-group col-md-6">
+        <label for="expiryYear" class="label">Year</label>
+        <select
+          id="expiryYear"
+          formControlName="expiryYear"
+          class="select"
+          [disabled]="isProcessing">
+          <option value="">Year</option>
+          <option *ngFor="let year of getExpiryYears()" [value]="year">
+            {{ year }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <!-- CVV -->
+    <div class="form-group">
+      <label for="cvv" class="label">CVV</label>
+      <input
+        id="cvv"
+        type="text"
+        formControlName="cvv"
+        placeholder="123"
+        maxlength="4"
+        inputmode="numeric"
+        class="input"
+        [disabled]="isProcessing"
+        [ngClass]="{ 'input-error': paymentForm.get('cvv')?.invalid && paymentForm.get('cvv')?.touched }">
+      <span *ngIf="getCvvError()" class="error-text">{{ getCvvError() }}</span>
+    </div>
+
+    <!-- Billing Zip Code -->
+    <div class="form-group">
+      <label for="billingZipCode" class="label">Billing Zip Code</label>
+      <input
+        id="billingZipCode"
+        type="text"
+        formControlName="billingZipCode"
+        placeholder="12345"
+        class="input"
+        [disabled]="isProcessing">
+    </div>
+
+    <!-- Notes -->
+    <div class="form-group">
+      <label for="notes" class="label">Notes (Optional)</label>
+      <textarea
+        id="notes"
+        formControlName="notes"
+        rows="3"
+        placeholder="Add any notes about this payment"
+        class="textarea"
+        [disabled]="isProcessing"></textarea>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="form-actions">
+      <button
+        type="button"
+        (click)="onCancel()"
+        class="btn btn-secondary"
+        [disabled]="isProcessing">
+        Cancel
+      </button>
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="!isFormValid()"
+        [ngClass]="{ 'btn-loading': isProcessing }">
+        <span *ngIf="!isProcessing">Process Payment</span>
+        <span *ngIf="isProcessing" class="flex items-center">
+          <svg class="animate-spin h-5 w-5 mr-2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
+            <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          Processing...
+        </span>
+      </button>
+    </div>
+  </form>
+</div>

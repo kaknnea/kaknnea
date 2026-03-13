@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 public class TransferDtos {
@@ -22,6 +23,7 @@ public class TransferDtos {
         private Long fromStoreId;
         @NotNull
         private Long toStoreId;
+        private String notes;
         @Valid
         @NotNull
         private List<TransferLineRequest> lines;
@@ -30,15 +32,23 @@ public class TransferDtos {
     @Data
     public static class TransferResponse {
         private Long id;
+        private String transferNumber;
         private Long fromStoreId;
+        private String fromStoreName;
         private Long toStoreId;
+        private String toStoreName;
         private String status;
+        private String notes;
+        private Instant createdAt;
+        private Instant completedAt;
         private List<TransferLineResponse> lines;
     }
 
     @Data
     public static class TransferLineResponse {
         private Long productId;
+        private String productNameEn;
+        private String stockUnitCode;
         private BigDecimal quantity;
     }
 }

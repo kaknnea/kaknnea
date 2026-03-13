@@ -1,12 +1,14 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Shift;
+import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.ShiftDtos;
 import com.kaknnea.pos.exception.ApiException;
-import com.kaknnea.pos.repository.PaymentRepository;
+import com.kaknnea.pos.repository.CashEventRepository;
 import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
+import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
@@ -26,19 +28,21 @@ public class ShiftService {
 
     private final ShiftRepository shiftRepository;
     private final UserRepository userRepository;
-    private final PaymentRepository paymentRepository;
+    private final StoreRepository storeRepository;
+    private final CashEventRepository cashEventRepository;
     private final SaleRepository saleRepository;
     private final AuditService auditService;
     private final CashEventService cashEventService;
     private final PasswordEncoder passwordEncoder;
 
     public ShiftService(ShiftRepository shiftRepository, UserRepository userRepository,
-            PaymentRepository paymentRepository, SaleRepository saleRepository, AuditService auditService,
+            StoreRepository storeRepository, CashEventRepository cashEventRepository, SaleRepository saleRepository, AuditService auditService,
             CashEventService cashEventService,
             PasswordEncoder passwordEncoder) {
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
-        this.paymentRepository = paymentRepository;
+        this.storeRepository = storeRepository;
+        this.cashEventRepository = cashEventRepository;
         this.saleRepository = saleRepository;
         this.auditService = auditService;
         this.cashEventService = cashEventService;
@@ -51,16 +55,22 @@ public class ShiftService {
 
     public ShiftDtos.ShiftResponse getCurrentShift() {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
-        Shift shift = shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN")
-                .orElseThrow(() -> new ApiException("No active shift found"));
-        return toResponse(shift);
+        return shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN")
+                .map(this::toResponse)
+                .orElse(null);
     }
 
     @Transactional
     public ShiftDtos.ShiftResponse open(ShiftDtos.OpenShiftRequest request) {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
+        Store store = resolveStore(request.getStoreId());
+        shiftRepository.findFirstByOpenedByIdAndStoreIdAndStatusOrderByOpenedAtDesc(actor.getId(), store.getId(), "OPEN")
+                .ifPresent(existing -> {
+                    throw new ApiException("An open shift already exists for this cashier and store");
+                });
         Shift shift = new Shift();
         shift.setOpenedBy(actor);
+        shift.setStore(store);
         shift.setOpeningCash(request.getOpeningCash());
         shift.setStatus("OPEN");
         Shift saved = shiftRepository.save(shift);
@@ -101,10 +111,15 @@ public class ShiftService {
                 }
             }
         }
-        BigDecimal cashSales = paymentRepository.sumByMethodSince(
-                "CASH",
-                java.time.LocalDateTime.ofInstant(shift.getOpenedAt(), java.time.ZoneOffset.UTC));
-        BigDecimal expected = shift.getOpeningCash().add(cashSales);
+        BigDecimal cashSales = zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("SALE_CASH")));
+        BigDecimal cashRefunds = zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("REFUND_CASH")));
+        BigDecimal manualCashEvents = zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(
+                shift.getId(),
+                List.of("CASH_IN", "CASH_OUT", "PAID_IN", "PAID_OUT")));
+        BigDecimal expected = shift.getOpeningCash()
+                .add(cashSales)
+                .add(cashRefunds)
+                .add(manualCashEvents);
         BigDecimal variance = request.getClosingCash().subtract(expected).setScale(2, RoundingMode.HALF_UP);
 
         shift.setClosingCash(request.getClosingCash());
@@ -238,6 +253,13 @@ public class ShiftService {
         resp.setClosedBy(shift.getClosedBy() != null ? shift.getClosedBy().getId() : null);
         resp.setApprovedBy(shift.getApprovedBy() != null ? shift.getApprovedBy().getId() : null);
         resp.setApprovalNote(shift.getApprovalNote());
+        resp.setStoreId(shift.getStore() != null ? shift.getStore().getId() : null);
+        resp.setStoreName(shift.getStore() != null ? shift.getStore().getName() : null);
+        resp.setCashSales(zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("SALE_CASH"))));
+        resp.setCashRefunds(zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("REFUND_CASH"))));
+        resp.setManualCashEvents(zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(
+                shift.getId(),
+                List.of("CASH_IN", "CASH_OUT", "PAID_IN", "PAID_OUT"))));
         if (shift.getId() != null) {
             var view = saleRepository.salesByShift(shift.getId());
             if (view != null) {
@@ -266,5 +288,17 @@ public class ShiftService {
             throw new ApiException("Invalid manager credentials");
         }
         return manager;
+    }
+
+    private Store resolveStore(Long storeId) {
+        if (storeId != null) {
+            return storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
+        }
+        return storeRepository.findAll().stream().findFirst()
+                .orElseThrow(() -> new ApiException("No store configured"));
+    }
+
+    private BigDecimal zeroIfNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }

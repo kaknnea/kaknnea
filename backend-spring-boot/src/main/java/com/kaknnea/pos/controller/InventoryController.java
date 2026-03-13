@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/inventory")
@@ -19,8 +20,8 @@ public class InventoryController {
 
     @GetMapping("/stocks")
     @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasRole('ACCOUNTANT')")
-    public List<InventoryDtos.StockResponse> list() {
-        return inventoryService.listStocks();
+    public List<InventoryDtos.StockResponse> list(@RequestParam(required = false) Long storeId) {
+        return inventoryService.listStocks(storeId);
     }
 
     @PostMapping("/stocks/in")
@@ -49,13 +50,34 @@ public class InventoryController {
 
     @GetMapping("/valuation")
     @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasRole('ACCOUNTANT')")
-    public InventoryDtos.StockValuationResponse valuation() {
-        return inventoryService.valuation();
+    public InventoryDtos.StockValuationResponse valuation(@RequestParam(required = false) Long storeId) {
+        return inventoryService.valuation(storeId);
     }
 
     @GetMapping("/movements")
     @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasRole('ACCOUNTANT')")
-    public java.util.List<InventoryDtos.StockMovementResponse> movements() {
-        return inventoryService.movements();
+    public java.util.List<InventoryDtos.StockMovementResponse> movements(@RequestParam(required = false) Long storeId) {
+        return inventoryService.movements(storeId);
+    }
+
+    @GetMapping("/counts")
+    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasRole('ACCOUNTANT')")
+    public List<InventoryDtos.InventoryCountEntryResponse> counts(@RequestParam LocalDate date,
+            @RequestParam(defaultValue = "1") Long storeId) {
+        return inventoryService.listCountEntries(date, storeId);
+    }
+
+    @PostMapping("/counts/entry")
+    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    public InventoryDtos.InventoryCountEntryResponse recordCount(
+            @Valid @RequestBody InventoryDtos.InventoryCountEntryRequest request) {
+        return inventoryService.recordCount(request);
+    }
+
+    @PostMapping("/counts/post")
+    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    public InventoryDtos.InventoryCountPostResponse postCount(
+            @Valid @RequestBody InventoryDtos.InventoryCountPostRequest request) {
+        return inventoryService.postCount(request);
     }
 }

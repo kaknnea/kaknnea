@@ -1,59 +1,23 @@
+// POS screen imports: Flutter, Riverpod, and local models/providers/widgets
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/material.dart';
-import 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'debug_settings_screen.dart';
 
-import '../providers/cart_provider.dart';
-import '../providers/held_ticket_provider.dart';
-import '../providers/product_provider.dart';
-import '../models/product_models.dart';
-import '../models/cart_models.dart';
-import '../widgets/product_grid.dart';
-import '../widgets/cart_panel.dart';
-import '../widgets/table_selector.dart';
-import '../widgets/status_bar.dart';
-import '../widgets/category_tabs.dart';
-import '../providers/table_selection_provider.dart';
-import '../providers/category_provider.dart';
+import '../providers/cart_provider.dart'; // Cart state management
+import '../providers/product_provider.dart'; // Product state management
+import '../models/product_models.dart'; // Product and Category models
+import '../widgets/product_grid.dart'; // Product grid widget
+import '../widgets/cart_panel.dart'; // Cart sidebar widget
+import '../providers/category_provider.dart'; // Category state management
+import './_pos_drawer.dart'; // Drawer widget
 
 // productsProvider is defined in providers/product_provider.dart and
 // exposes AsyncValue<List<Product>>. Import it instead of redefining here.
 
-/// A lightweight alias for the Riverpod `read` function signature. Using our
-// own typedef avoids needing to import the upstream `Reader` alias which may not
-// be exported by all packages.
-typedef ReaderFn = T Function<T>(ProviderListenable<T> provider);
-
-/// Helper used by both UI and tests: given a barcode, attempt to locate a product
-/// and add a single-unit CartItem to the cart state. Accepts a ReaderFn so it can
-/// be called from widgets (`ref.read`) or directly from a `ProviderContainer`.
-void addProductToCartByBarcode(ReaderFn read, String barcode) {
-  final productsState = read(productsProvider);
-  final products = productsState.maybeWhen(
-    data: (list) => list,
-    orElse: () => <Product>[],
-  );
-  final prod = products.firstWhere(
-    (p) => p.barcode == barcode,
-    orElse: () => throw StateError('product not found'),
-  );
-  final id = DateTime.now().microsecondsSinceEpoch.toString();
-  read(cartProvider.notifier).addItem(
-    CartItem(
-      id: id,
-      product: prod,
-      qty: 1,
-      addedAt: DateTime.now().millisecondsSinceEpoch,
-    ),
-  );
-}
-
-/// Placeholder POS screen used as the app's home page.
-///
-/// Replace with the real point-of-sale implementation when available.
-/// Main entry point for the POS UI.
+/// POS screen widget; updated to match ProPOS tablet design while still
+/// leveraging existing providers for product/cart state.
 class PosScreen extends ConsumerStatefulWidget {
+  /// Main POS screen widget for tablet layout
   const PosScreen({super.key});
 
   @override
@@ -61,452 +25,312 @@ class PosScreen extends ConsumerStatefulWidget {
 }
 
 class _PosScreenState extends ConsumerState<PosScreen> {
-  final TextEditingController _searchCtl = TextEditingController();
-  // Removed unused _search field
-  int? _selectedCategory;
-
   @override
-  void dispose() {
-    _searchCtl.dispose();
-    super.dispose();
-  }
-
-  void _applySearch() {
-    final query = _searchCtl.text.trim();
-    ref.read(productsProvider.notifier).searchProducts(query);
-  }
-
-  void _applyCategory(int? id) {
-    _selectedCategory = id;
-    ref.read(productsProvider.notifier).loadProducts(
-          query: _searchCtl.text.trim().isEmpty ? null : _searchCtl.text.trim(),
-          categoryId: id,
-        );
-    setState(() {});
+  void initState() {
+    super.initState();
+    // Fetch products from API on screen load
+    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
   }
 
   @override
   Widget build(BuildContext context) {
-    // watch product state; load initially if not already
+    // Watch product provider for loading/data/error state
     final productsState = ref.watch(productsProvider);
-    ref.listen<AsyncValue<List<Product>>>(productsProvider, (prev, next) {
-      // nothing for now; could show snackbars on error
-    });
-    if (productsState is AsyncLoading) {
-      // trigger load once
-      ref.read(productsProvider.notifier).loadProducts();
-    }
 
-    final products = productsState.maybeWhen(
-      data: (list) => list,
-      orElse: () => <Product>[],
+    // Build product area based on provider state
+    Widget productArea = const Center(child: CircularProgressIndicator());
+    productsState.when(
+      data: (products) {
+        if (products.isEmpty) {
+          productArea = const Center(child: Text('No products found.'));
+        } else {
+          // ProductGrid displays products and handles tap to add to cart
+          productArea = ProductGrid(
+            products: products,
+            onProductTap: (prod) {
+              ref.read(cartProvider.notifier).addItemFromProduct(prod);
+            },
+          );
+        }
+      },
+      loading: () {
+        productArea = const Center(child: CircularProgressIndicator());
+      },
+      error: (err, stack) {
+        productArea = Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, color: Colors.red, size: 40),
+              const SizedBox(height: 12),
+              Text('Failed to load products',
+                  style: TextStyle(color: Colors.red)),
+              const SizedBox(height: 8),
+              Text(err.toString(), style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+        );
+      },
     );
 
+    // Main layout: cart sidebar + product area
     return Scaffold(
-      appBar: AppBar(
-        title: Consumer(
-          builder: (context, ref, _) {
-            final tbl = ref.watch(tableSelectionProvider);
-            return Text(tbl == null
-                ? 'Point of Sale'
-                : 'Point of Sale - ${tbl.displayText}');
-          },
-        ),
-        actions: [
-          // when a table is selected provide a quick way to clear it
-          Consumer(builder: (context, ref, _) {
-            final tbl = ref.watch(tableSelectionProvider);
-            if (tbl != null) {
-              return IconButton(
-                icon: const Icon(Icons.clear),
-                tooltip: 'Clear table',
-                onPressed: () {
-                  ref.read(tableSelectionProvider.notifier).select(null);
-                },
-              );
-            }
-            return const SizedBox.shrink();
-          }),
-          if (kDebugMode)
-            IconButton(
-              icon: const Icon(Icons.settings),
-              tooltip: 'Debug settings',
-              onPressed: () {
-                Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const DebugSettingsScreen()));
-              },
-            ),
-        ],
-      ),
-      body: Column(
+      appBar: _PosAppBar(), // Custom app bar
+      drawer: PosDrawer(), // Drawer navigation
+      body: Row(
         children: [
-          // lightweight status bar inspired by Angular POS
-          const PosStatusBar(
-            shiftStatus: 'OPEN',
-            staffName: 'Admin',
-            online: true,
+          // Cart sidebar
+          Container(
+            width: 380,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(right: BorderSide(color: Color(0xFFe2e8f0))),
+            ),
+            child: const CartPanel(),
           ),
+          // Main product area
           Expanded(
-            child: Row(
+            child: Column(
               children: [
-                // left category column
-                SizedBox(
-                  width: 120,
-                  child: Builder(builder: (context) {
-                    final catState = ref.watch(categoriesProvider);
-                    final apiCats = catState.maybeWhen(
-                      data: (lst) => lst,
-                      orElse: () => <Category>[],
-                    );
-                    final usedCats = apiCats.isNotEmpty
-                        ? apiCats
-                        : <Category>{
-                            for (var p in products)
-                              Category(
-                                  id: p.categoryId, name: 'Cat ${p.categoryId}')
-                          }.toList();
-                    return CategoryTabs(
-                      categories: usedCats,
-                      selectedId: _selectedCategory,
-                      onSelected: _applyCategory,
-                      vertical: true,
-                    );
-                  }),
+                // Category filter bar
+                const SizedBox(
+                  height: 60,
+                  child: _CategoryFilterBar(),
                 ),
-                // center panel: search + grid + action row
+                // Product grid or loading/error
                 Expanded(
-                  flex: 3,
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _searchCtl,
-                                decoration: const InputDecoration(
-                                  prefixIcon: Icon(Icons.search),
-                                  hintText: 'Search products...',
-                                ),
-                                onChanged: (v) => _applySearch(),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.clear),
-                              tooltip: 'Clear search',
-                              onPressed: () {
-                                _searchCtl.clear();
-                                _applySearch();
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: ProductGrid(
-                          products: products,
-                          onProductTap: (prod) {
-                            final id = DateTime.now()
-                                .microsecondsSinceEpoch
-                                .toString();
-                            ref.read(cartProvider.notifier).addItem(CartItem(
-                                  id: id,
-                                  product: prod,
-                                  qty: 1,
-                                  addedAt:
-                                      DateTime.now().millisecondsSinceEpoch,
-                                ));
-                          },
-                          onProductLongPress: (prod) async {
-                            final nameCtl =
-                                TextEditingController(text: prod.nameEn);
-                            final priceCtl = TextEditingController(
-                                text: prod.price.toString());
-                            final updated = await showDialog<Product?>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Edit Product'),
-                                content: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    TextField(
-                                      controller: nameCtl,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Name'),
-                                    ),
-                                    TextField(
-                                      controller: priceCtl,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Price'),
-                                      keyboardType:
-                                          const TextInputType.numberWithOptions(
-                                              decimal: true),
-                                    ),
-                                  ],
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.of(ctx).pop(),
-                                    child: const Text('Cancel'),
-                                  ),
-                                  ElevatedButton(
-                                    onPressed: () {
-                                      final name = nameCtl.text.trim();
-                                      final price =
-                                          double.tryParse(priceCtl.text) ?? 0;
-                                      if (name.isNotEmpty) {
-                                        Navigator.of(ctx).pop(
-                                          prod.copyWith(
-                                              nameEn: name, price: price),
-                                        );
-                                      }
-                                    },
-                                    child: const Text('Save'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (updated != null) {
-                              await ref
-                                  .read(productsProvider.notifier)
-                                  .updateProduct(updated);
-                            }
-                          },
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
-                            ElevatedButton(
-                              onPressed: () async {
-                                // launch barcode scanner
-                                try {
-                                  final String code =
-                                      await FlutterBarcodeScanner.scanBarcode(
-                                          '#ff6666',
-                                          'Cancel',
-                                          true,
-                                          ScanMode.BARCODE);
-                                  if (code != '-1') {
-                                    // try to add matching product to cart
-                                    try {
-                                      addProductToCartByBarcode(ref.read, code);
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                            content:
-                                                Text('Added barcode $code')),
-                                      );
-                                    } catch (e) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                            content:
-                                                Text('No product for $code')),
-                                      );
-                                    }
-                                  }
-                                } catch (e) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Scan failed: $e')),
-                                  );
-                                }
-                              },
-                              child: const Text('Scan Barcode'),
-                            ),
-                            IconButton(
-                              key: const Key('simulate_scan'),
-                              icon: const Icon(Icons.bug_report),
-                              tooltip: 'Simulate scan',
-                              onPressed: products.isEmpty
-                                  ? null
-                                  : () {
-                                      final code = products.first.barcode;
-                                      addProductToCartByBarcode(ref.read, code);
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                            content:
-                                                Text('Simulated scan $code')),
-                                      );
-                                    },
-                            ),
-                            const SizedBox(width: 16),
-                            Consumer(builder: (context, ref, _) {
-                              return SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: [
-                                    ElevatedButton(
-                                      onPressed: () async {
-                                        try {
-                                          final items =
-                                              ref.read(cartProvider).items;
-                                          await ref
-                                              .read(heldTicketProvider.notifier)
-                                              .holdCurrentCart(items);
-                                          await ref
-                                              .read(cartProvider.notifier)
-                                              .clear();
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                                content: Text('Order held')),
-                                          );
-                                        } catch (e) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                                content:
-                                                    Text('Hold failed: $e')),
-                                          );
-                                        }
-                                      },
-                                      child: const Text('Hold Order'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        showDialog(
-                                          context: context,
-                                          builder: (context) =>
-                                              const TableSelector(),
-                                        ).then((_) {
-                                          final tbl =
-                                              ref.read(tableSelectionProvider);
-                                          if (tbl != null) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                    'Table: ${tbl.displayText}'),
-                                              ),
-                                            );
-                                          }
-                                        });
-                                      },
-                                      key: const Key('select_table_button'),
-                                      child: const Text('Select Table'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    ElevatedButton(
-                                      onPressed: () async {
-                                        await ref
-                                            .read(heldTicketProvider.notifier)
-                                            .loadHeldTickets();
-                                        await showDialog(
-                                          context: context,
-                                          builder: (context) {
-                                            final state =
-                                                ref.watch(heldTicketProvider);
-                                            if (state.loading) {
-                                              return const Center(
-                                                child:
-                                                    CircularProgressIndicator(),
-                                              );
-                                            }
-                                            if (state.error != null) {
-                                              return AlertDialog(
-                                                title: const Text('Error'),
-                                                content: Text(state.error!),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.of(context)
-                                                            .pop(),
-                                                    child: const Text('Close'),
-                                                  ),
-                                                ],
-                                              );
-                                            }
-                                            return AlertDialog(
-                                              title: const Text('Held Tickets'),
-                                              content: SizedBox(
-                                                width: double.maxFinite,
-                                                child: ListView.builder(
-                                                  shrinkWrap: true,
-                                                  itemCount:
-                                                      state.tickets.length,
-                                                  itemBuilder: (context, i) {
-                                                    final ticket =
-                                                        state.tickets[i];
-                                                    return ListTile(
-                                                      title: Text(
-                                                          'Ticket ${ticket.id}'),
-                                                      subtitle: Column(
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .start,
-                                                        children: [
-                                                          Text(
-                                                              'items: ${ticket.cartItems?.length ?? 0}'),
-                                                          if (ticket.table !=
-                                                              null)
-                                                            Text(ticket.table!
-                                                                .displayText),
-                                                        ],
-                                                      ),
-                                                      onTap: () {
-                                                        ref
-                                                            .read(
-                                                                heldTicketProvider
-                                                                    .notifier)
-                                                            .restoreTicket(
-                                                                ticket);
-                                                        Navigator.of(context)
-                                                            .pop();
-                                                        ScaffoldMessenger.of(
-                                                                context)
-                                                            .showSnackBar(
-                                                          const SnackBar(
-                                                              content: Text(
-                                                                  'Ticket restored')),
-                                                        );
-                                                      },
-                                                    );
-                                                  },
-                                                ),
-                                              ),
-                                              actions: [
-                                                TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.of(context)
-                                                          .pop(),
-                                                  child: const Text('Close'),
-                                                ),
-                                              ],
-                                            );
-                                          },
-                                        );
-                                      },
-                                      key: const Key('open_held_inline'),
-                                      child: const Text('Open Held Tickets'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                            SizedBox(
-                              width: 200,
-                              child: const CartPanel(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: productArea,
                 ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PosAppBar extends ConsumerStatefulWidget implements PreferredSizeWidget {
+  @override
+  ConsumerState<_PosAppBar> createState() => _PosAppBarState();
+
+  @override
+  Size get preferredSize => const Size.fromHeight(70);
+}
+
+class _PosAppBarState extends ConsumerState<_PosAppBar> {
+  final TextEditingController _searchCtl = TextEditingController();
+  int _activeNavIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchCtl.addListener(_applySearch);
+  }
+
+  @override
+  void dispose() {
+    _searchCtl.removeListener(_applySearch);
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  /// Applies search filter to products
+  void _applySearch() {
+    final query = _searchCtl.text.trim();
+    ref.read(productsProvider.notifier).searchProducts(query);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      elevation: 0,
+      backgroundColor: Colors.white,
+      toolbarHeight: 70,
+      title: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2b6cee),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.point_of_sale, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            const Text('ProPOS',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, color: Colors.black)),
+            const SizedBox(width: 24),
+            const VerticalDivider(width: 1, indent: 15, endIndent: 15),
+            const SizedBox(width: 24),
+            _navButton("Register", Icons.dashboard, 0),
+            _navButton("Orders", Icons.history, 1),
+            _navButton("Stock", Icons.inventory_2, 2),
+          ],
+        ),
+      ),
+      actions: [
+        SizedBox(
+          width: 300,
+          child: TextField(
+            controller: _searchCtl,
+            decoration: InputDecoration(
+              hintText: "Search products...",
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: const Color(0xFFf1f5f9),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+          ),
+        ),
+        IconButton(
+            onPressed: () {}, icon: const Icon(Icons.notifications_none)),
+        IconButton(onPressed: () {}, icon: const Icon(Icons.settings_outlined)),
+        if (kDebugMode)
+          IconButton(
+            key: const Key('simulate_scan'),
+            icon: const Icon(Icons.bug_report),
+            onPressed: () {
+              final prods = ref.read(productsProvider).asData?.value ?? [];
+              if (prods.isNotEmpty) {
+                ref
+                    .read(cartProvider.notifier)
+                    .addProductByBarcode(prods.first.barcode);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                      content: Text('Simulated scan ${prods.first.barcode}')),
+                );
+              }
+            },
+          ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: CircleAvatar(backgroundColor: Colors.grey, radius: 18),
+        ),
+      ],
+    );
+  }
+
+  Widget _navButton(String label, IconData icon, int idx) {
+    final active = idx == _activeNavIndex;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8.0),
+      child: TextButton.icon(
+        onPressed: () => setState(() => _activeNavIndex = idx),
+        icon: Icon(icon,
+            size: 20, color: active ? const Color(0xFF2b6cee) : Colors.grey),
+        label: Text(label,
+            style: TextStyle(
+                color: active ? const Color(0xFF2b6cee) : Colors.grey)),
+        style: TextButton.styleFrom(
+          backgroundColor: active
+              ? const Color(0xFF2b6cee).withOpacity(0.1)
+              : Colors.transparent,
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryFilterBar extends ConsumerStatefulWidget {
+  const _CategoryFilterBar({super.key});
+
+  @override
+  ConsumerState<_CategoryFilterBar> createState() => _CategoryFilterBarState();
+}
+
+class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
+  int? _selectedCategory;
+
+  /// Applies category filter to products
+  void _applyCategory(int? id) {
+    // id <= 0 means reset filter
+    final categoryId = (id == null || id <= 0) ? null : id;
+
+    ref.read(productsProvider.notifier).filterByCategory(categoryId);
+
+    setState(() {
+      _selectedCategory = categoryId;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catState = ref.watch(categoriesProvider);
+    final productsState = ref.watch(productsProvider);
+    final products = productsState.asData?.value ?? [];
+
+    final apiCats = catState.asData?.value ?? [];
+
+    // Normalize API categories or fall back to product-based categories.
+    final List<Category> baseCats;
+    if (apiCats.isNotEmpty) {
+      baseCats = [];
+      for (final c in apiCats) {
+        baseCats.add(
+          c is Category
+              ? c
+              : Category(
+                  id: (c as dynamic).id as int,
+                  nameEn: (c as dynamic).nameEn ?? 'Cat ${(c as dynamic).id}',
+                  nameKm:
+                      (c as dynamic).nameKm ?? 'កាតេកូរី ${(c as dynamic).id}',
+                  active: true,
+                ),
+        );
+      }
+    } else {
+      baseCats = <Category>{
+        for (var p in products)
+          Category(
+            id: p.categoryId,
+            nameEn: 'Cat ${p.categoryId}',
+            nameKm: 'កាតេកូរី ${p.categoryId}',
+            active: true,
+          )
+      }.toList();
+    }
+
+    final usedCats = [
+      Category(
+        id: -1,
+        nameEn: 'All Items',
+        nameKm: 'ទាំងអស់',
+        active: true,
+      ),
+      ...baseCats
+    ];
+
+    return ListView.builder(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      itemCount: usedCats.length,
+      itemBuilder: (context, index) {
+        final cat = usedCats[index];
+        final selected = (cat.id <= 0 && _selectedCategory == null) ||
+            cat.id == _selectedCategory;
+        return Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: GestureDetector(
+            onTap: () => _applyCategory(cat.id <= 0 ? null : cat.id),
+            child: Chip(
+              label: Text(cat.nameEn),
+              backgroundColor:
+                  selected ? const Color(0xFF2b6cee) : Colors.white,
+              labelStyle:
+                  TextStyle(color: selected ? Colors.white : Colors.black),
+              side: BorderSide(color: Colors.grey[200]!),
+            ),
+          ),
+        );
+      },
     );
   }
 }

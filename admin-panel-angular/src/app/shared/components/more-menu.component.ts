@@ -1,0 +1,41 @@
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-more-menu',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="relative inline-block text-left">
+      <button type="button" class="app-btn secondary p-2 rounded-full" (click)="toggleMenu()" aria-label="More options">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+      </button>
+      <div *ngIf="open" class="absolute right-0 z-10 mt-2 w-36 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+        <button *ngFor="let item of items" (click)="onSelect(item)" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" [disabled]="item.disabled">
+          {{ item.label }}
+        </button>
+      </div>
+    </div>
+  `,
+  styles: [`
+    .app-btn.secondary { border: 1px solid #e5e7eb; background: #fff; color: #374151; }
+    .app-btn.secondary:hover { background: #f3f4f6; }
+    .app-btn.secondary:active { background: #e5e7eb; }
+  `]
+})
+export class MoreMenuComponent {
+  @Input() items: { label: string; action: string; disabled?: boolean }[] = [];
+  @Output() select = new EventEmitter<string>();
+  open = false;
+
+  toggleMenu() {
+    this.open = !this.open;
+  }
+
+  onSelect(item: { label: string; action: string; disabled?: boolean }) {
+    if (!item.disabled) {
+      this.select.emit(item.action);
+      this.open = false;
+    }
+  }
+}

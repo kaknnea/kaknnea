@@ -51,6 +51,12 @@ public class PurchaseService {
         List<PurchaseLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
+            if (!product.isPurchasable()) {
+                throw new ApiException(product.getNameEn() + " is not marked as purchasable");
+            }
+            if (!product.isTrackInventory()) {
+                throw new ApiException(product.getNameEn() + " is not inventory tracked");
+            }
             PurchaseLine line = new PurchaseLine();
             line.setPurchase(purchase);
             line.setProduct(product);
@@ -137,6 +143,9 @@ public class PurchaseService {
         resp.setLines(purchase.getLines().stream().map(line -> {
             PurchaseDtos.PurchaseLineResponse lr = new PurchaseDtos.PurchaseLineResponse();
             lr.setProductId(line.getProduct().getId());
+            lr.setProductNameEn(line.getProduct().getNameEn());
+            lr.setProductNameKm(line.getProduct().getNameKm());
+            lr.setPurchaseUnitCode(line.getProduct().getPurchaseUnit() != null ? line.getProduct().getPurchaseUnit().getCode() : "EACH");
             lr.setQuantity(line.getQuantity());
             lr.setUnitCost(line.getUnitCost());
             lr.setLineTotal(line.getLineTotal());

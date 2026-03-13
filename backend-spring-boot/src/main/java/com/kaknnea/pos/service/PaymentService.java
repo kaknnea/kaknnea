@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.*;
+import com.kaknnea.pos.dto.CreditCollectionDtos;
 import com.kaknnea.pos.dto.PaymentDtos;
 import com.kaknnea.pos.repository.*;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +38,9 @@ public class PaymentService {
     @Autowired
     private CustomerCreditAccountRepository creditAccountRepository;
 
+    @Autowired
+    private CreditCollectionService creditCollectionService;
+
     // Create payment from cart
     public PaymentDtos.PaymentResponse createPayment(PaymentDtos.CreatePaymentRequest request) {
         request.validate();
@@ -53,6 +57,7 @@ public class PaymentService {
         }
 
         // Create new payment
+        Payment.PaymentMethod paymentMethod = Payment.PaymentMethod.valueOf(request.getPaymentMethod().trim().toUpperCase());
         Payment payment = Payment.builder()
                 .cart(cart)
                 .customer(cart.getCustomer())
@@ -60,7 +65,8 @@ public class PaymentService {
                 .amount(cart.getTotalAmount())
                 .currency("USD")
                 .status(Payment.PaymentStatus.PENDING)
-                .paymentMethod(Payment.PaymentMethod.valueOf(request.getPaymentMethod()))
+                .paymentMethod(paymentMethod)
+                .method(paymentMethod == Payment.PaymentMethod.CASH ? "CASH" : paymentMethod.name())
                 .referenceNumber(generateReferenceNumber())
                 .notes(request.getNotes())
                 .build();
@@ -212,7 +218,25 @@ public class PaymentService {
 
     // Get customer payments
     public PaymentDtos.PaymentListResponse getCustomerPayments(Long customerId) {
-        List<Payment> payments = paymentRepository.findByCustomerId(customerId);
+        creditCollectionService.synchronizeCustomerState(customerId);
+        List<Payment> payments = paymentRepository.findByCustomerId(customerId).stream()
+                .sorted((a, b) -> {
+                    LocalDateTime aTime = a.getCreatedAt();
+                    LocalDateTime bTime = b.getCreatedAt();
+                    if (aTime == null && bTime == null) {
+                        return Long.compare(
+                                b.getId() == null ? 0L : b.getId(),
+                                a.getId() == null ? 0L : a.getId());
+                    }
+                    if (aTime == null) return 1;
+                    if (bTime == null) return -1;
+                    int byTime = bTime.compareTo(aTime);
+                    if (byTime != 0) return byTime;
+                    return Long.compare(
+                            b.getId() == null ? 0L : b.getId(),
+                            a.getId() == null ? 0L : a.getId());
+                })
+                .collect(Collectors.toList());
 
         return PaymentDtos.PaymentListResponse.builder()
                 .payments(payments.stream().map(this::mapPaymentToResponse).collect(Collectors.toList()))
@@ -261,60 +285,17 @@ public class PaymentService {
         if (request.getPaymentMethod() == null || request.getPaymentMethod().isBlank()) {
             throw new RuntimeException("Payment method is required");
         }
+        CreditCollectionDtos.CollectRequest collectRequest = new CreditCollectionDtos.CollectRequest();
+        collectRequest.setAmount(request.getAmount());
+        collectRequest.setPaymentMethod(request.getPaymentMethod());
+        collectRequest.setNotes(request.getNotes());
+        collectRequest.setStrategy("FIFO");
+        collectRequest.setIdempotencyKey(generateReferenceNumber());
 
-        Customer customer = customerRepository.findById(customerId)
-                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
-
-        Store store = null;
-        if (request.getStoreId() != null) {
-            store = storeRepository.findById(request.getStoreId())
-                    .orElseThrow(() -> new RuntimeException("Store not found with ID: " + request.getStoreId()));
-        } else {
-            store = storeRepository.findAll().stream().findFirst()
-                    .orElseThrow(() -> new RuntimeException("No store configured for repayments"));
-        }
-
-        Payment.PaymentMethod method = Payment.PaymentMethod.valueOf(request.getPaymentMethod().trim().toUpperCase());
-        Payment payment = Payment.builder()
-                .cart(null)
-                .customer(customer)
-                .store(store)
-                .amount(request.getAmount())
-                .currency("USD")
-                .status(Payment.PaymentStatus.COMPLETED)
-                .paymentMethod(method)
-                .referenceNumber(generateReferenceNumber())
-                .notes(request.getNotes())
-                .build();
-
-        Payment savedPayment = paymentRepository.save(payment);
-
-        Transaction capture = Transaction.builder()
-                .payment(savedPayment)
-                .transactionType(Transaction.TransactionType.CAPTURE)
-                .amount(savedPayment.getAmount())
-                .status(Transaction.TransactionStatus.SUCCESS)
-                .processorName("Manual")
-                .notes(request.getNotes())
-                .build();
-        transactionRepository.save(capture);
-
-        BigDecimal currentBalance = customer.getCreditBalance() == null ? BigDecimal.ZERO : customer.getCreditBalance();
-        BigDecimal nextBalance = currentBalance.subtract(savedPayment.getAmount());
-        if (nextBalance.compareTo(BigDecimal.ZERO) < 0) {
-            nextBalance = BigDecimal.ZERO;
-        }
-        customer.setCreditBalance(nextBalance);
-        customerRepository.save(customer);
-
-        CustomerCreditAccount account = creditAccountRepository.findByCustomerId(customerId).orElse(null);
-        if (account != null) {
-            account.setBalance(nextBalance);
-            account.setCreditLimit(customer.getCreditLimit());
-            creditAccountRepository.save(account);
-        }
-
-        return mapPaymentToResponse(savedPayment);
+        CreditCollectionDtos.CollectResponse response = creditCollectionService.collect(customerId, collectRequest);
+        Payment payment = paymentRepository.findById(response.getPaymentId())
+                .orElseThrow(() -> new RuntimeException("Repayment payment not found: " + response.getPaymentId()));
+        return mapPaymentToResponse(payment);
     }
 
     private PaymentDtos.PaymentResponse mapPaymentToResponse(Payment payment) {

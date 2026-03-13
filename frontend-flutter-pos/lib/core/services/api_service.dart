@@ -13,6 +13,54 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 
 class ApiService {
+  /// Download bytes from an endpoint (e.g., for PDF or image files)
+  Future<Uint8List> getBytes(
+    final String path, {
+    final Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      final response = await _dio.get(
+        path,
+        queryParameters: queryParameters,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data as Uint8List;
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  /// PATCH request
+  Future<T> patch<T>(
+    final String path, {
+    final Object? data,
+    final Map<String, dynamic>? queryParameters,
+    final T Function(Object? data)? fromJson,
+  }) async {
+    try {
+      final response = await _dio.patch(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+      );
+      return fromJson != null ? fromJson(response.data) : response.data as T;
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  /// Save a cash event (for drawer open, etc.)
+  Future<void> saveCashEvent(
+      {required String amount, required String reason}) async {
+    await _dio.post(
+      '/api/cash-events',
+      data: <String, dynamic>{
+        'amount': amount,
+        'reason': reason,
+      },
+    );
+  }
+
   ApiService() : _dio = Dio(_createDioOptions()) {
     _setupInterceptors();
   }

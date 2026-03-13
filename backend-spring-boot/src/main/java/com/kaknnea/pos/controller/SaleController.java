@@ -31,6 +31,12 @@ public class SaleController {
         return saleService.update(id, request);
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public SaleDtos.SaleResponse getById(@PathVariable Long id) {
+        return saleService.getById(id);
+    }
+
     @PostMapping("/{id}/hold")
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public SaleDtos.SaleResponse hold(@PathVariable Long id) {
@@ -100,6 +106,9 @@ public class SaleController {
     public java.util.List<SaleDtos.SaleResponse> listByActiveShift(
             @RequestParam(required = false, defaultValue = "PAID") String status) {
         var currentShift = shiftService.getCurrentShift();
+        if (currentShift == null) {
+            return java.util.List.of();
+        }
         return saleService.listByShift(currentShift.getId(), status);
     }
 

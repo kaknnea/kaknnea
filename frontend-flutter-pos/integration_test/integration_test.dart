@@ -10,7 +10,7 @@ void main() {
     testWidgets('Backend Health Check', (final WidgetTester tester) async {
       // Test backend health endpoint
       final response =
-          await http.get(Uri.parse('http://localhost:8080/actuator/health'));
+          await http.get(Uri.parse('http://localhost:8081/actuator/health'));
       expect(response.statusCode, 200);
       final data = json.decode(response.body);
       expect(data['status'], 'UP');
@@ -19,7 +19,7 @@ void main() {
     testWidgets('Authentication API Test', (final WidgetTester tester) async {
       // Test login endpoint
       final response = await http.post(
-        Uri.parse('http://localhost:8080/api/auth/login'),
+        Uri.parse('http://localhost:8081/api/auth/login'),
         headers: <String, String>{'Content-Type': 'application/json'},
         body: json.encode(
           <String, String>{
@@ -38,7 +38,7 @@ void main() {
     testWidgets('Products API Test', (final WidgetTester tester) async {
       // First login to get token
       final loginResponse = await http.post(
-        Uri.parse('http://localhost:8080/api/auth/login'),
+        Uri.parse('http://localhost:8081/api/auth/login'),
         headers: <String, String>{'Content-Type': 'application/json'},
         body: json.encode(
           <String, String>{
@@ -52,7 +52,7 @@ void main() {
 
       // Test products endpoint with authentication
       final response = await http.get(
-        Uri.parse('http://localhost:8080/api/products'),
+        Uri.parse('http://localhost:8081/api/products'),
         headers: <String, String>{'Authorization': 'Bearer $token'},
       );
       expect(response.statusCode, 200);
@@ -65,7 +65,7 @@ void main() {
     testWidgets('Categories API Test', (final WidgetTester tester) async {
       // First login to get token
       final loginResponse = await http.post(
-        Uri.parse('http://localhost:8080/api/auth/login'),
+        Uri.parse('http://localhost:8081/api/auth/login'),
         headers: <String, String>{'Content-Type': 'application/json'},
         body: json.encode(
           <String, String>{
@@ -79,7 +79,7 @@ void main() {
 
       // Test categories endpoint with authentication
       final response = await http.get(
-        Uri.parse('http://localhost:8080/api/categories'),
+        Uri.parse('http://localhost:8081/api/categories'),
         headers: <String, String>{'Authorization': 'Bearer $token'},
       );
       expect(response.statusCode, 200);

@@ -68,9 +68,24 @@ services:
     networks:
       - kaknnea
 
+  # ────────────────────────────────────────────────
+  # Uptime Kuma — endpoint monitoring + status page
+  # Accessible at https://kmonitor.kaknnea.com
+  # ────────────────────────────────────────────────
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: kaknnea-uptime-kuma
+    restart: unless-stopped
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks:
+      - kaknnea
+    # No host port — accessed only via nginx proxy at /status/
+
 volumes:
   db_data:
   uploads:
+  uptime_kuma_data:
 
 networks:
   kaknnea:

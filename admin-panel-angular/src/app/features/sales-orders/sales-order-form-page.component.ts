@@ -1,0 +1,724 @@
+import { CommonModule, DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { ApiService } from '../../core/services/api.service';
+import { I18nService } from '../../core/services/i18n.service';
+import { ToastService } from '../../core/services/toast.service';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { SearchSelectComponent, SearchSelectOption } from '../../shared/components/search-select/search-select.component';
+import { Unit } from '../../pos/models/product.model';
+import {
+  SalesOrderForm,
+  SalesOrderLineForm,
+  buildSalesOrderPayload,
+  emptySalesOrderForm,
+  isSalesOrderFinalized,
+  lineAmount,
+  statusLabelKey,
+  statusPillClass,
+  toSalesOrderForm
+} from './sales-orders.shared';
+
+@Component({
+  selector: 'app-sales-order-form-page',
+  standalone: true,
+  imports: [CommonModule, FormsModule, NgIf, NgFor, NgClass, RouterLink, IconComponent, SearchSelectComponent, DecimalPipe],
+  template: `
+    <div class="so-page animate-slideUp">
+
+      <!-- ── Page header ── -->
+      <div class="so-topbar">
+        <div class="so-topbar-left">
+          <a class="so-back-link" routerLink="/sales-orders">
+            <app-icon name="arrow_back" size="1rem" ariaHidden="true"></app-icon>
+            {{ t('sales_orders.back_to_list') }}
+          </a>
+          <div class="so-title-row">
+            <div class="so-page-title">{{ isEditMode() ? t('sales_orders.edit_title') : t('sales_orders.title') }}</div>
+            <span class="so-status-badge" [ngClass]="statusClass(formStatus())">{{ currentStatusLabel() }}</span>
+          </div>
+        </div>
+        <button class="so-btn-ghost" (click)="resetForm()" [disabled]="saving() || isReadOnly()">
+          <app-icon name="restart_alt" size="1rem" ariaHidden="true"></app-icon>
+          {{ t('common.reset') }}
+        </button>
+      </div>
+
+      <div *ngIf="hasCustomerFilter()" class="so-alert-green">
+        {{ t('sales_orders.filtered_for_customer') }}
+        <strong>{{ customerFilterLabel() || ('#' + customerFilterId()) }}</strong>.
+      </div>
+      <div *ngIf="isReadOnly()" class="so-alert-gray">
+        {{ t('sales_orders.read_only') }}
+      </div>
+
+      <!-- ── Two-column body ── -->
+      <div class="so-body">
+
+        <!-- ── Main form (left) ── -->
+        <div class="so-main">
+
+          <!-- Document card -->
+          <div class="so-card">
+            <div class="so-card-header">SALES ORDER DOCUMENT</div>
+            <div class="so-doc-row">
+              <div>
+                <div class="so-field-label">Order Number</div>
+                <div class="so-doc-value">{{ form().id ? ('#' + form().id) : t('sales_orders.new_order') }}</div>
+              </div>
+              <div>
+                <div class="so-field-label">Status</div>
+                <span class="so-status-badge" [ngClass]="statusClass(formStatus())">{{ currentStatusLabel() }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Customer card -->
+          <div class="so-card">
+            <div class="so-card-header">CUSTOMER</div>
+            <div class="so-grid-2">
+              <div class="so-col-span-2">
+                <label class="so-field-label">{{ t('customers.title') }}</label>
+                <app-search-select
+                  [(ngModel)]="form().customerId"
+                  [options]="customerOptions()"
+                  [placeholder]="t('sales_orders.select_customer')"
+                  [emptyMessage]="t('sales_orders.no_customers')"
+                  [searchPlaceholder]="t('sales_orders.search_customer')"
+                  [disabled]="isReadOnly() || saving()"
+                  (ngModelChange)="onCustomerChange($event)">
+                </app-search-select>
+                <div *ngIf="currentCustomer()?.customerCode || currentCustomer()?.code" class="so-customer-code">
+                  Code: {{ currentCustomer()?.customerCode || currentCustomer()?.code }}
+                </div>
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.order_date') }}</label>
+                <input class="pos-input" type="date" [disabled]="isReadOnly() || saving()" [ngModel]="form().orderDate" (ngModelChange)="updateField('orderDate', $event)" />
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.delivery_date') }}</label>
+                <input class="pos-input" type="date" [disabled]="isReadOnly() || saving()" [ngModel]="form().deliveryDate" (ngModelChange)="updateField('deliveryDate', $event)" />
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.payment_terms') }}</label>
+                <select class="pos-input" [disabled]="isReadOnly() || saving()" [ngModel]="form().paymentTerms" (ngModelChange)="updateField('paymentTerms', $event)">
+                  <option value="CASH">{{ t('sales_orders.terms_cash') }}</option>
+                  <option value="CREDIT">{{ t('sales_orders.terms_credit') }}</option>
+                  <option value="NET 7">Net 7</option>
+                  <option value="NET 30">Net 30</option>
+                </select>
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.order_name') }}</label>
+                <input class="pos-input" [disabled]="isReadOnly() || saving()" [placeholder]="t('sales_orders.order_name_placeholder')" [ngModel]="form().displayName" (ngModelChange)="updateField('displayName', $event)" />
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.delivery_charge') }}</label>
+                <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().deliveryCharge" (ngModelChange)="updateNumberField('deliveryCharge', $event)" />
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.other_charge') }}</label>
+                <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().otherCharge" (ngModelChange)="updateNumberField('otherCharge', $event)" />
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.deposit_paid') }}</label>
+                <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().depositAmount" (ngModelChange)="updateNumberField('depositAmount', $event)" />
+              </div>
+              <div>
+                <label class="so-field-label">{{ t('sales_orders.deposit_method') }}</label>
+                <select class="pos-input" [disabled]="isReadOnly() || saving()" [ngModel]="form().depositMethod" (ngModelChange)="updateField('depositMethod', $event)">
+                  <option value="CASH">{{ t('sales_orders.terms_cash') }}</option>
+                  <option value="KHQR">KHQR</option>
+                  <option value="ABA">ABA</option>
+                  <option value="WING">Wing</option>
+                  <option value="CARD">{{ t('sales_orders.method_card') }}</option>
+                  <option value="BANK_TRANSFER">{{ t('sales_orders.method_bank_transfer') }}</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Amber customer balance alert -->
+            <div *ngIf="currentCustomerOutstanding() > 0" class="so-alert-amber">
+              <div class="so-alert-amber-label">{{ t('sales_orders.existing_balance') }}</div>
+              <div class="so-alert-amber-value">$ {{ currentCustomerOutstanding() | number:'1.2-2' }}</div>
+              <div class="so-alert-amber-hint">{{ t('sales_orders.existing_balance_hint') }}</div>
+            </div>
+          </div>
+
+          <!-- Products card -->
+          <div class="so-card">
+            <div class="so-card-header-row">
+              <div class="so-card-header">PRODUCTS</div>
+              <button class="so-btn-add" (click)="addLine()" [disabled]="isReadOnly() || saving()">
+                <app-icon name="add" size="1rem" ariaHidden="true"></app-icon>
+                {{ t('sales_orders.add_line') }}
+              </button>
+            </div>
+            <div class="so-line-table">
+              <div class="so-line-head">
+                <div>{{ t('sales_orders.product') }}</div>
+                <div>{{ t('sales_orders.qty') }}</div>
+                <div>Unit</div>
+                <div>{{ t('sales_orders.price') }}</div>
+                <div>{{ t('sales_orders.amount') }}</div>
+                <div></div>
+              </div>
+              <div *ngFor="let line of form().lines; let i = index" class="so-line-row">
+                <div>
+                  <app-search-select
+                    [ngModel]="line.productId"
+                    (ngModelChange)="selectProduct(i, $event)"
+                    [options]="productOptions()"
+                    [placeholder]="t('sales_orders.search_item')"
+                    [emptyMessage]="t('sales_orders.no_items')"
+                    [searchPlaceholder]="t('sales_orders.search_item')"
+                    [disabled]="isReadOnly() || saving()">
+                  </app-search-select>
+                </div>
+                <div>
+                  <input class="pos-input" type="number" min="1" step="1" [disabled]="isReadOnly() || saving()" [ngModel]="line.quantity" (ngModelChange)="updateLine(i, 'quantity', $event)" />
+                </div>
+                <div>
+                  <select class="pos-input" [disabled]="isReadOnly() || saving() || !unitOptionsForLine(i).length" [ngModel]="line.unitId" (ngModelChange)="updateLine(i, 'unitId', $event)">
+                    <option [ngValue]="null">Select</option>
+                    <option *ngFor="let unit of unitOptionsForLine(i)" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
+                  </select>
+                </div>
+                <div>
+                  <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="line.unitPrice" (ngModelChange)="updateLine(i, 'unitPrice', $event)" />
+                </div>
+                <div class="so-line-amount">$ {{ lineAmountValue(line) | number:'1.2-2' }}</div>
+                <div>
+                  <button class="so-btn-remove" (click)="removeLine(i)" [disabled]="isReadOnly() || saving() || form().lines.length === 1" title="Remove">
+                    <app-icon name="delete" size="1rem" ariaHidden="true"></app-icon>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Notes card -->
+          <div class="so-card">
+            <div class="so-card-header">COMMON NOTES</div>
+            <textarea class="pos-input so-notes" [disabled]="isReadOnly() || saving()" [placeholder]="t('sales_orders.notes_placeholder')" [ngModel]="form().note" (ngModelChange)="updateField('note', $event)"></textarea>
+          </div>
+
+        </div>
+
+        <!-- ── Sticky sidebar (right) ── -->
+        <div class="so-sidebar">
+
+          <!-- Summary card -->
+          <div class="so-summary-card">
+            <div class="so-summary-title">ORDER SUMMARY</div>
+
+            <div class="so-sum-row">
+              <span>{{ t('sales_orders.subtotal') }}</span>
+              <strong>$ {{ subtotal() | number:'1.2-2' }}</strong>
+            </div>
+            <div class="so-sum-input-row">
+              <label>{{ t('sales_orders.tax_rate') }} (%)</label>
+              <input class="pos-input so-sum-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().taxRate" (ngModelChange)="updateNumberField('taxRate', $event)" />
+            </div>
+            <div class="so-sum-row">
+              <span>{{ t('sales_orders.tax') }}</span>
+              <strong>$ {{ taxAmount() | number:'1.2-2' }}</strong>
+            </div>
+            <div class="so-sum-input-row">
+              <label>{{ t('sales_orders.discount') }}</label>
+              <input class="pos-input so-sum-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().invoiceDiscount" (ngModelChange)="updateNumberField('invoiceDiscount', $event)" />
+            </div>
+
+            <div class="so-sum-divider"></div>
+
+            <div class="so-sum-row so-sum-total">
+              <span>{{ t('sales_orders.total') }}</span>
+              <strong>$ {{ total() | number:'1.2-2' }}</strong>
+            </div>
+
+            <div class="so-sum-divider"></div>
+
+            <div class="so-sum-row so-sum-deposit">
+              <span>{{ t('sales_orders.deposit_target') }}</span>
+              <strong>$ {{ depositAmount() | number:'1.2-2' }}</strong>
+            </div>
+            <div class="so-sum-row so-sum-paid">
+              <span>{{ t('sales_orders.actual_paid') }}</span>
+              <strong>$ {{ actualPaidAmount() | number:'1.2-2' }}</strong>
+            </div>
+            <div class="so-sum-row so-sum-balance">
+              <span>{{ t('sales_orders.balance_due') }}</span>
+              <strong>$ {{ balanceDue() | number:'1.2-2' }}</strong>
+            </div>
+            <div class="so-sum-row so-sum-old-balance">
+              <span>{{ t('sales_orders.customer_old_balance') }}</span>
+              <strong>$ {{ currentCustomerOutstanding() | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="so-actions">
+            <button class="so-btn-draft" [disabled]="saving() || isReadOnly()" (click)="saveDraft()">
+              <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('sales_orders.save_draft') }}
+            </button>
+            <button class="so-btn-confirm" [disabled]="saving() || isReadOnly()" (click)="confirmOrder()">
+              <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('sales_orders.confirm_order') }}
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  `,
+  styles: [`
+    /* ── Page ── */
+    .so-page { padding: 1.25rem; max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+
+    /* ── Topbar ── */
+    .so-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .so-topbar-left { display: flex; flex-direction: column; gap: 0.3rem; }
+    .so-back-link { display: inline-flex; align-items: center; gap: 0.35rem; color: #2563eb; font-size: 0.82rem; font-weight: 500; text-decoration: none; }
+    .so-back-link:hover { text-decoration: underline; }
+    .so-title-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .so-page-title { font-size: 1.3rem; font-weight: 700; color: #0f172a; }
+
+    /* ── Alerts ── */
+    .so-alert-green { border: 1px solid #a7f3d0; background: #ecfdf5; border-radius: 0.75rem; padding: 0.7rem 1rem; font-size: 0.875rem; color: #065f46; }
+    .so-alert-gray  { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 0.75rem; padding: 0.7rem 1rem; font-size: 0.875rem; color: #475569; }
+    .so-alert-amber { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 0.65rem; padding: 0.75rem 1rem; margin-top: 1rem; }
+    .so-alert-amber-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #92400e; margin-bottom: 0.2rem; }
+    .so-alert-amber-value { font-size: 1.1rem; font-weight: 700; color: #78350f; }
+    .so-alert-amber-hint { font-size: 0.72rem; color: #92400e; margin-top: 0.15rem; }
+
+    /* ── Two-column body ── */
+    .so-body { display: grid; grid-template-columns: 1fr 300px; gap: 1.25rem; align-items: start; }
+    .so-main { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    .so-sidebar { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+
+    /* ── Cards ── */
+    .so-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1.25rem; }
+    .so-card-header { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; margin-bottom: 1rem; }
+    .so-card-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    .so-card-header-row .so-card-header { margin-bottom: 0; }
+
+    /* ── Document section ── */
+    .so-doc-row { display: flex; gap: 2.5rem; flex-wrap: wrap; }
+    .so-field-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 0.3rem; }
+    .so-doc-value { font-size: 1rem; font-weight: 600; color: #0f172a; }
+
+    /* ── Grid ── */
+    .so-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+    .so-col-span-2 { grid-column: span 2; }
+    .so-customer-code { font-size: 0.75rem; color: #64748b; margin-top: 0.3rem; padding-left: 0.2rem; }
+
+    /* ── Status badge ── */
+    .so-status-badge { display: inline-flex; align-items: center; padding: 0.18rem 0.6rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+
+    /* ── Buttons ── */
+    .so-btn-ghost { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; border: 1px solid #e2e8f0; border-radius: 0.55rem; background: transparent; color: #475569; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: background 0.12s; white-space: nowrap; }
+    .so-btn-ghost:hover:not(:disabled) { background: #f1f5f9; }
+    .so-btn-ghost:disabled { opacity: 0.5; cursor: default; }
+    .so-btn-add { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; border: 1px solid #2563eb; border-radius: 0.5rem; background: #eff6ff; color: #2563eb; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: background 0.12s; white-space: nowrap; }
+    .so-btn-add:hover:not(:disabled) { background: #dbeafe; }
+    .so-btn-add:disabled { opacity: 0.5; cursor: default; }
+    .so-btn-remove { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border: none; border-radius: 0.4rem; background: transparent; color: #94a3b8; cursor: pointer; transition: background 0.12s, color 0.12s; }
+    .so-btn-remove:hover:not(:disabled) { background: #fee2e2; color: #dc2626; }
+    .so-btn-remove:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── Product lines ── */
+    .so-line-table { border: 1px solid #e2e8f0; border-radius: 0.75rem; overflow: visible; }
+    .so-line-head { display: grid; grid-template-columns: minmax(0,2fr) 90px 140px 110px 100px 44px; gap: 0.5rem; padding: 0.6rem 0.85rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; }
+    .so-line-row { display: grid; grid-template-columns: minmax(0,2fr) 90px 140px 110px 100px 44px; gap: 0.5rem; padding: 0.6rem 0.85rem; align-items: center; position: relative; }
+    .so-line-row + .so-line-row { border-top: 1px solid #f1f5f9; }
+    .so-line-amount { font-weight: 700; color: #0f172a; font-size: 0.9rem; }
+
+    /* ── Notes ── */
+    .so-notes { min-height: 100px; width: 100%; resize: vertical; }
+
+    /* ── Summary card ── */
+    .so-summary-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .so-summary-title { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; margin-bottom: 0.35rem; }
+    .so-sum-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.875rem; }
+    .so-sum-row span { color: #6b7280; }
+    .so-sum-row strong { font-weight: 600; color: #0f172a; }
+    .so-sum-input-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .so-sum-input-row label { font-size: 0.82rem; color: #6b7280; }
+    .so-sum-input { width: 80px !important; text-align: right; padding: 0.3rem 0.45rem !important; font-size: 0.82rem !important; }
+    .so-sum-divider { height: 1px; background: #e2e8f0; margin: 0.25rem 0; }
+    .so-sum-total { font-size: 0.95rem; font-weight: 700; }
+    .so-sum-total span, .so-sum-total strong { color: #0f172a; font-weight: 700; }
+    .so-sum-deposit { background: #f0fdf4; border-radius: 0.45rem; padding: 0.4rem 0.6rem; }
+    .so-sum-deposit span { color: #166534; font-weight: 500; }
+    .so-sum-deposit strong { color: #14532d; }
+    .so-sum-paid { background: #eff6ff; border-radius: 0.45rem; padding: 0.4rem 0.6rem; }
+    .so-sum-paid span { color: #1e40af; font-weight: 500; }
+    .so-sum-paid strong { color: #1e3a8a; }
+    .so-sum-balance { border: 1.5px solid #fcd34d; border-radius: 0.45rem; padding: 0.4rem 0.6rem; background: #fffbeb; }
+    .so-sum-balance span { color: #92400e; font-weight: 500; }
+    .so-sum-balance strong { color: #78350f; }
+    .so-sum-old-balance { background: #f8fafc; border-radius: 0.45rem; padding: 0.4rem 0.6rem; }
+    .so-sum-old-balance span { color: #64748b; }
+    .so-sum-old-balance strong { color: #334155; }
+
+    /* ── Action buttons ── */
+    .so-actions { display: flex; flex-direction: column; gap: 0.55rem; }
+    .so-btn-draft { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.65rem 1rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #ffffff; color: #374151; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background 0.12s; }
+    .so-btn-draft:hover:not(:disabled) { background: #f1f5f9; }
+    .so-btn-draft:disabled { opacity: 0.5; cursor: default; }
+    .so-btn-confirm { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.7rem 1rem; border: none; border-radius: 0.6rem; background: #16a34a; color: #ffffff; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background 0.12s; }
+    .so-btn-confirm:hover:not(:disabled) { background: #15803d; }
+    .so-btn-confirm:disabled { opacity: 0.5; cursor: default; }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .so-body { grid-template-columns: 1fr; }
+      .so-sidebar { position: static; }
+      .so-actions { flex-direction: row; }
+      .so-btn-draft, .so-btn-confirm { flex: 1; }
+    }
+    @media (max-width: 640px) {
+      .so-grid-2 { grid-template-columns: 1fr; }
+      .so-col-span-2 { grid-column: span 1; }
+      .so-line-head { display: none; }
+      .so-line-row { grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+      .so-line-row > :first-child { grid-column: span 2; }
+      .so-page { padding: 0.75rem; }
+    }
+  `]
+})
+export class SalesOrderFormPageComponent {
+  private api = inject(ApiService);
+  private i18n = inject(I18nService);
+  private toast = inject(ToastService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+
+  customers = signal<any[]>([]);
+  products = signal<any[]>([]);
+  units = signal<Unit[]>([]);
+  currentOrder = signal<any | null>(null);
+  saving = signal(false);
+  loading = signal(false);
+  customerFilterId = signal<number | null>(null);
+  customerFilterLabel = signal('');
+  initialSnapshot = signal('');
+
+  form = signal<SalesOrderForm>(emptySalesOrderForm());
+
+  isEditMode = computed(() => !!this.route.snapshot.paramMap.get('id'));
+  formStatus = computed(() => this.currentOrder()?.status || 'DRAFT');
+  isReadOnly = computed(() => isSalesOrderFinalized(this.formStatus()));
+
+  customerOptions = computed<SearchSelectOption[]>(() =>
+    this.customers().map((customer) => ({
+      value: customer.id,
+      label: customer.displayName || customer.nameEn || customer.nameKm || `Customer #${customer.id}`,
+      meta: customer.customerCode || customer.code || null,
+      searchText: `${customer.phone || ''} ${customer.email || ''} ${customer.address || ''}`
+    }))
+  );
+
+  productOptions = computed<SearchSelectOption[]>(() =>
+    this.products().map((product) => ({
+      value: product.id,
+      label: product.nameKm || product.nameEn || `Product #${product.id}`,
+      meta: product.sku || product.barcode || null,
+      searchText: `${product.nameEn || ''} ${product.nameKm || ''} ${product.sku || ''} ${product.barcode || ''}`
+    }))
+  );
+
+  currentCustomer = computed(() =>
+    this.customers().find((customer) => Number(customer.id) === Number(this.form().customerId || 0)) || null
+  );
+
+  subtotal = computed(() => this.form().lines.reduce((sum, line) => sum + lineAmount(line), 0));
+  taxAmount = computed(() => Number((((this.subtotal() - this.form().invoiceDiscount) * this.form().taxRate) / 100).toFixed(2)));
+  total = computed(() => Number((this.subtotal() - this.form().invoiceDiscount + this.taxAmount() + this.form().deliveryCharge + this.form().otherCharge).toFixed(2)));
+  depositAmount = computed(() => Number(this.form().depositAmount || 0));
+  actualPaidAmount = computed(() => Number(this.currentOrder()?.paidAmount || 0));
+  balanceDue = computed(() => Math.max(0, Number((this.total() - this.depositAmount()).toFixed(2))));
+  currentCustomerOutstanding = computed(() => Number(this.currentCustomer()?.creditBalance || 0));
+
+  constructor() {
+    this.route.queryParamMap.subscribe((params) => {
+      const customerId = Number(params.get('customerId') || 0);
+      this.customerFilterId.set(customerId > 0 ? customerId : null);
+      this.customerFilterLabel.set(params.get('customer') || '');
+    });
+    this.loadData();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent) {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  hasUnsavedChanges() {
+    if (this.saving() || this.isReadOnly()) return false;
+    return JSON.stringify(this.form()) !== this.initialSnapshot();
+  }
+
+  canDeactivate() {
+    if (!this.hasUnsavedChanges()) return true;
+    return window.confirm(this.t('sales_orders.unsaved_confirm'));
+  }
+
+  hasCustomerFilter() {
+    return this.customerFilterId() !== null;
+  }
+
+  resetForm() {
+    if (this.isEditMode()) {
+      this.loadOrder();
+      return;
+    }
+    this.form.set(emptySalesOrderForm());
+    if (this.customerFilterId()) this.onCustomerChange(this.customerFilterId());
+    this.captureSnapshot();
+  }
+
+  updateField(field: keyof SalesOrderForm, value: any) {
+    this.form.set({ ...this.form(), [field]: value });
+  }
+
+  updateNumberField(field: 'invoiceDiscount' | 'taxRate' | 'deliveryCharge' | 'otherCharge' | 'depositAmount', value: any) {
+    const numeric = Number(value);
+    this.form.set({ ...this.form(), [field]: Number.isFinite(numeric) ? numeric : 0 });
+  }
+
+  addLine() {
+    this.form.set({ ...this.form(), lines: [...this.form().lines, { productId: null, quantity: 1, unitId: null, unitPrice: 0 }] });
+  }
+
+  removeLine(index: number) {
+    if (this.form().lines.length === 1) return;
+    this.form.set({ ...this.form(), lines: this.form().lines.filter((_, i) => i !== index) });
+  }
+
+  updateLine(index: number, field: keyof SalesOrderLineForm, value: any) {
+    const lines = [...this.form().lines];
+    const line = lines[index];
+    if (!line) return;
+    const numeric = Number(value);
+    if (field === 'quantity') {
+      line.quantity = Number.isFinite(numeric) && numeric > 0 ? numeric : 1;
+    } else if (field === 'unitId') {
+      line.unitId = value ? Number(value) : null;
+    } else if (field === 'unitPrice') {
+      line.unitPrice = Number.isFinite(numeric) && numeric >= 0 ? numeric : 0;
+    } else {
+      line.productId = value ? Number(value) : null;
+    }
+    this.form.set({ ...this.form(), lines });
+  }
+
+  selectProduct(index: number, productId: number | null) {
+    const lines = [...this.form().lines];
+    const line = lines[index];
+    if (!line) return;
+    line.productId = productId ? Number(productId) : null;
+    const product = this.products().find((item) => Number(item.id) === Number(productId));
+    if (product) {
+      line.unitId = product.saleUnitId ?? null;
+      line.unitPrice = Number(product.price || 0);
+    } else {
+      line.unitId = null;
+    }
+    this.form.set({ ...this.form(), lines });
+  }
+
+  unitOptionsForLine(index: number) {
+    const line = this.form().lines[index];
+    if (!line?.productId) return [];
+    const product = this.products().find((item) => Number(item.id) === Number(line.productId));
+    if (!product) return [];
+    const unitId = Number(product.saleUnitId || product.stockUnitId || product.purchaseUnitId || 0);
+    return unitId > 0 ? this.units().filter((unit) => Number(unit.id) === unitId) : [];
+  }
+
+  unitDisplay(unit: Unit) {
+    const primary = this.i18n.lang() === 'km'
+      ? (unit.nameKm || unit.nameEn || unit.name || unit.code)
+      : (unit.nameEn || unit.name || unit.nameKm || unit.code);
+    return `${unit.code} • ${primary}`;
+  }
+
+  onCustomerChange(customerId: number | null) {
+    const customer = this.customers().find((item) => Number(item.id) === Number(customerId));
+    this.form.set({
+      ...this.form(),
+      customerId: customerId ? Number(customerId) : null,
+      paymentTerms: customer?.paymentTerms || this.form().paymentTerms || 'CASH'
+    });
+  }
+
+  lineAmountValue(line: SalesOrderLineForm) {
+    return lineAmount(line);
+  }
+
+  saveDraft() {
+    if (this.saving() || this.isReadOnly()) return;
+    const payload = buildSalesOrderPayload(this.form(), (key) => this.toast.error(this.t(key)));
+    if (!payload) return;
+    this.saving.set(true);
+    const request = this.form().id
+      ? this.api.put<any>(`/api/pos/sales/${this.form().id}`, payload)
+      : this.api.post<any>('/api/pos/sales', payload);
+    request.subscribe({
+      next: (order) => {
+        this.currentOrder.set(order);
+        this.form.set(toSalesOrderForm(order));
+        this.captureSnapshot();
+        if (!this.isEditMode()) {
+          this.toast.success(this.t('sales_orders.created_success'));
+          this.router.navigate(['/sales-orders', order.id, 'edit'], { queryParamsHandling: 'preserve' });
+        } else {
+          this.toast.success(this.t('sales_orders.updated_success'));
+        }
+      },
+      error: (err) => this.toast.error(err?.error?.message || this.t('sales_orders.error_save')),
+      complete: () => this.saving.set(false)
+    });
+  }
+
+  confirmOrder() {
+    if (this.saving() || this.isReadOnly()) return;
+    const payload = buildSalesOrderPayload(this.form(), (key) => this.toast.error(this.t(key)));
+    if (!payload) return;
+    this.saving.set(true);
+    const request = this.form().id
+      ? this.api.put<any>(`/api/pos/sales/${this.form().id}`, payload)
+      : this.api.post<any>('/api/pos/sales', payload);
+    request.subscribe({
+      next: (order) => {
+        const currentPaid = Number(order.paidAmount || 0);
+        const depositTarget = Math.max(0, Number(this.form().depositAmount || 0));
+        if (depositTarget < currentPaid) {
+          this.toast.error('Deposit cannot be lower than the amount already paid on this order');
+          this.saving.set(false);
+          return;
+        }
+        const depositToPost = Number((depositTarget - currentPaid).toFixed(2));
+        const continueAfterDeposit = (latestOrder: any) => {
+          const latestPaid = Number(latestOrder?.paidAmount || 0);
+          const latestTotal = Number(latestOrder?.grandTotal || 0);
+          if (latestPaid >= latestTotal && latestTotal > 0) {
+            this.currentOrder.set(latestOrder);
+            this.form.set(toSalesOrderForm(latestOrder));
+            this.captureSnapshot();
+            this.toast.success(this.t('sales_orders.confirmed_success'));
+            this.saving.set(false);
+            return;
+          }
+          this.api.put<any>(`/api/pos/sales/${latestOrder.id}/hold`, {}).subscribe({
+            next: (confirmed) => {
+              this.currentOrder.set(confirmed);
+              this.form.set(toSalesOrderForm(confirmed));
+              this.captureSnapshot();
+              this.toast.success(this.t('sales_orders.confirmed_success'));
+            },
+            error: (err) => this.toast.error(err?.error?.message || 'Failed to confirm sales order'),
+            complete: () => this.saving.set(false)
+          });
+        };
+
+        if (depositToPost > 0) {
+          this.api.post<any>(`/api/pos/sales/${order.id}/pay`, {
+            payments: [{ method: this.form().depositMethod || 'CASH', amount: depositToPost }]
+          }).subscribe({
+            next: (paidOrder) => continueAfterDeposit(paidOrder),
+            error: (err) => {
+              this.toast.error(err?.error?.message || this.t('sales_orders.error_post_deposit'));
+              this.saving.set(false);
+            }
+          });
+          return;
+        }
+
+        continueAfterDeposit(order);
+      },
+      error: (err) => {
+        this.toast.error(err?.error?.message || this.t('sales_orders.error_save'));
+        this.saving.set(false);
+      }
+    });
+  }
+
+  currentStatusLabel() {
+    return this.t(statusLabelKey(this.formStatus()));
+  }
+
+  statusClass(status: string) {
+    return statusPillClass(status);
+  }
+
+  private loadData() {
+    this.loading.set(true);
+    forkJoin({
+      customers: this.api.get<any>('/api/customers?size=200'),
+      products: this.api.get<any>('/api/products?size=200&active=true&sellable=true'),
+      units: this.api.get<any>('/api/units?size=500&active=true')
+    }).subscribe({
+      next: (res) => {
+        this.customers.set(res.customers?.content || res.customers || []);
+        this.products.set(res.products?.content || res.products || []);
+        this.units.set(Array.isArray(res.units) ? res.units : (res.units?.content || []));
+        if (this.isEditMode()) {
+          this.loadOrder();
+          return;
+        }
+        this.form.set(this.applyProductDefaults(emptySalesOrderForm()));
+        const customerId = this.customerFilterId();
+        if (customerId) this.onCustomerChange(customerId);
+        this.captureSnapshot();
+      },
+      error: (err) => this.toast.error(err?.error?.message || 'Failed to load sales order data'),
+      complete: () => this.loading.set(false)
+    });
+  }
+
+  private loadOrder() {
+    const id = Number(this.route.snapshot.paramMap.get('id') || 0);
+    if (!id) return;
+    this.api.get<any>(`/api/pos/sales/${id}`).subscribe({
+      next: (order) => {
+        this.currentOrder.set(order);
+        this.form.set(this.applyProductDefaults(toSalesOrderForm(order)));
+        this.captureSnapshot();
+      },
+      error: (err) => {
+        this.toast.error(err?.error?.message || 'Failed to load sales order');
+        this.router.navigate(['/sales-orders']);
+      }
+    });
+  }
+
+  private captureSnapshot() {
+    this.initialSnapshot.set(JSON.stringify(this.form()));
+  }
+
+  private applyProductDefaults(form: SalesOrderForm): SalesOrderForm {
+    return {
+      ...form,
+      lines: form.lines.map((line) => {
+        const product = this.products().find((item) => Number(item.id) === Number(line.productId));
+        return {
+          ...line,
+          unitId: line.unitId ?? product?.saleUnitId ?? null
+        };
+      })
+    };
+  }
+
+  t(key: string): string {
+    return this.i18n.t(key);
+  }
+}

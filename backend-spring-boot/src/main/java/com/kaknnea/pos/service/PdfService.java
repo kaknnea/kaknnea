@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -8,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.List;
 
 @Service
 public class PdfService {
@@ -28,19 +30,48 @@ public class PdfService {
     private void registerOptionalFont(PdfRendererBuilder builder) {
         String fontPath = System.getenv("PDF_KHMER_FONT_PATH");
         if (fontPath == null || fontPath.isBlank()) {
-            registerClasspathFont(builder, "/fonts/NotoSansKhmer-Regular.ttf");
-            registerClasspathFont(builder, "/fonts/NotoSansKhmer-Medium.ttf");
-            registerClasspathFont(builder, "/fonts/NotoSansKhmer-Bold.ttf");
+            registerDefaultKhmerFonts(builder);
             return;
         }
+
         File fontFile = new File(fontPath);
+        if (!fontFile.exists()) {
+            registerDefaultKhmerFonts(builder);
+            return;
+        }
+
+        if (fontFile.isDirectory()) {
+            registerFontIfExists(builder, new File(fontFile, "NotoSansKhmer-Regular.ttf"), 400);
+            registerFontIfExists(builder, new File(fontFile, "NotoSansKhmer-Medium.ttf"), 500);
+            registerFontIfExists(builder, new File(fontFile, "NotoSansKhmer-SemiBold.ttf"), 600);
+            registerFontIfExists(builder, new File(fontFile, "NotoSansKhmer-Bold.ttf"), 700);
+            return;
+        }
+
+        registerFont(builder, fontFile, 400);
+    }
+
+    private void registerDefaultKhmerFonts(PdfRendererBuilder builder) {
+        registerClasspathFont(builder, "/fonts/NotoSansKhmer-Regular.ttf", 400);
+        registerClasspathFont(builder, "/fonts/NotoSansKhmer-Medium.ttf", 500);
+        registerClasspathFont(builder, "/fonts/NotoSansKhmer-SemiBold.ttf", 600);
+        registerClasspathFont(builder, "/fonts/NotoSansKhmer-Bold.ttf", 700);
+    }
+
+    private void registerFontIfExists(PdfRendererBuilder builder, File fontFile, int weight) {
         if (!fontFile.exists()) {
             return;
         }
-        builder.useFont(fontFile, "KhmerFallback");
+        registerFont(builder, fontFile, weight);
     }
 
-    private void registerClasspathFont(PdfRendererBuilder builder, String resourcePath) {
+    private void registerFont(PdfRendererBuilder builder, File fontFile, int weight) {
+        for (String family : List.of("Noto Sans Khmer", "KhmerFallback")) {
+            builder.useFont(fontFile, family, weight, BaseRendererBuilder.FontStyle.NORMAL, true);
+        }
+    }
+
+    private void registerClasspathFont(PdfRendererBuilder builder, String resourcePath, int weight) {
         try (InputStream in = PdfService.class.getResourceAsStream(resourcePath)) {
             if (in == null) {
                 return;
@@ -48,7 +79,7 @@ public class PdfService {
             File temp = File.createTempFile("khmer-font-", ".ttf");
             temp.deleteOnExit();
             Files.copy(in, temp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            builder.useFont(temp, "KhmerFallback");
+            registerFont(builder, temp, weight);
         } catch (IOException ignored) {
             // Ignore font loading errors and fall back to system fonts
         }

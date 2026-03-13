@@ -13,6 +13,7 @@ import com.kaknnea.pos.repository.EodSnapshotRepository;
 import com.kaknnea.pos.dto.ReportDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.BusinessSettingsRepository;
+import com.kaknnea.pos.repository.SupplierInvoiceRepository;
 import com.kaknnea.pos.repository.PurchaseRepository;
 import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
@@ -25,11 +26,13 @@ import java.time.ZoneId;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,6 +40,7 @@ public class ReportService {
         private static final java.util.Set<String> REPORT_STATUSES = java.util.Set.of("PAID", "CREDIT");
         private final SaleRepository saleRepository;
         private final PurchaseRepository purchaseRepository;
+        private final SupplierInvoiceRepository supplierInvoiceRepository;
         private final StockMovementRepository stockMovementRepository;
         private final ShiftRepository shiftRepository;
         private final BusinessSettingsRepository businessSettingsRepository;
@@ -44,11 +48,13 @@ public class ReportService {
         private final EodSnapshotRepository eodSnapshotRepository;
 
         public ReportService(SaleRepository saleRepository, PurchaseRepository purchaseRepository,
+                        SupplierInvoiceRepository supplierInvoiceRepository,
                         StockMovementRepository stockMovementRepository, ShiftRepository shiftRepository,
                         BusinessSettingsRepository businessSettingsRepository, PdfService pdfService,
                         EodSnapshotRepository eodSnapshotRepository) {
                 this.saleRepository = saleRepository;
                 this.purchaseRepository = purchaseRepository;
+                this.supplierInvoiceRepository = supplierInvoiceRepository;
                 this.stockMovementRepository = stockMovementRepository;
                 this.shiftRepository = shiftRepository;
                 this.businessSettingsRepository = businessSettingsRepository;
@@ -143,12 +149,15 @@ public class ReportService {
         }
 
         public List<ReportDtos.PayableSummary> payables() {
-                return purchaseRepository.findAll().stream()
-                                .filter(p -> p.getTotalAmount().compareTo(p.getPaidAmount()) > 0)
+                return supplierInvoiceRepository.findAll().stream()
+                                .filter(invoice -> invoice.getOutstandingAmount() != null
+                                                && invoice.getOutstandingAmount().compareTo(BigDecimal.ZERO) > 0)
                                 .collect(Collectors.groupingBy(p -> p.getSupplier().getId()))
                                 .entrySet().stream().map(entry -> {
                                         BigDecimal total = entry.getValue().stream()
-                                                        .map(p -> p.getTotalAmount().subtract(p.getPaidAmount()))
+                                                        .map(invoice -> invoice.getOutstandingAmount() == null
+                                                                        ? BigDecimal.ZERO
+                                                                        : invoice.getOutstandingAmount())
                                                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                                         ReportDtos.PayableSummary ps = new ReportDtos.PayableSummary();
                                         ps.setSupplierId(entry.getKey());
@@ -175,6 +184,146 @@ public class ReportService {
                                         return ms;
                                 }).sorted(Comparator.comparing(ReportDtos.MonthlySales::getMonth))
                                 .collect(Collectors.toList());
+        }
+
+        public ReportDtos.SalesSummaryReportResponse salesSummaryReport(
+                        LocalDate from,
+                        LocalDate to,
+                        Long storeId,
+                        Long cashierId,
+                        String paymentMethod) {
+                if (from == null || to == null) {
+                        throw new ApiException("From and to dates are required");
+                }
+                if (to.isBefore(from)) {
+                        throw new ApiException("Date To cannot be earlier than Date From");
+                }
+                var start = from.atStartOfDay().toInstant(ZoneOffset.UTC);
+                var end = to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                List<Sale> rangeSales = filterSalesByRange(start, end);
+
+                List<Sale> filtered = rangeSales.stream()
+                                .filter(sale -> storeId == null
+                                                || (sale.getShift() != null && sale.getShift().getStore() != null
+                                                                && storeId.equals(sale.getShift().getStore().getId())))
+                                .filter(sale -> cashierId == null || (sale.getCreatedBy() != null
+                                                && cashierId.equals(sale.getCreatedBy().getId())))
+                                .filter(sale -> paymentMethod == null || paymentMethod.isBlank()
+                                                || "ALL".equalsIgnoreCase(paymentMethod)
+                                                || sale.getPayments().stream()
+                                                                .anyMatch(payment -> paymentMethod
+                                                                                .equalsIgnoreCase(payment.getMethod())))
+                                .toList();
+
+                Map<LocalDate, List<Sale>> byDate = filtered.stream()
+                                .collect(Collectors.groupingBy(
+                                                sale -> sale.getCreatedAt().atZone(ZoneOffset.UTC).toLocalDate(),
+                                                LinkedHashMap::new,
+                                                Collectors.toList()));
+
+                List<ReportDtos.SalesSummaryRow> rows = byDate.entrySet().stream()
+                                .sorted(Map.Entry.comparingByKey())
+                                .map(entry -> {
+                                        List<Sale> sales = entry.getValue();
+                                        ReportDtos.SalesSummaryRow row = new ReportDtos.SalesSummaryRow();
+                                        row.setDate(entry.getKey());
+                                        row.setOrders(sales.size());
+                                        row.setQuantity(sales.stream()
+                                                        .flatMap(sale -> sale.getLines().stream())
+                                                        .map(SaleLine::getQuantity)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        row.setGross(sales.stream()
+                                                        .map(Sale::getSubtotal)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        row.setDiscount(sales.stream()
+                                                        .map(Sale::getDiscountAmount)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        row.setTax(sales.stream()
+                                                        .map(Sale::getTaxAmount)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        row.setNet(sales.stream()
+                                                        .map(Sale::getGrandTotal)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        return row;
+                                })
+                                .toList();
+
+                ReportDtos.SalesSummaryTotals totals = new ReportDtos.SalesSummaryTotals();
+                totals.setOrders(filtered.size());
+                totals.setQuantity(filtered.stream()
+                                .flatMap(sale -> sale.getLines().stream())
+                                .map(SaleLine::getQuantity)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                totals.setGross(filtered.stream()
+                                .map(Sale::getSubtotal)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                totals.setDiscount(filtered.stream()
+                                .map(Sale::getDiscountAmount)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                totals.setTax(filtered.stream()
+                                .map(Sale::getTaxAmount)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                totals.setNet(filtered.stream()
+                                .map(Sale::getGrandTotal)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                totals.setTotalSales(totals.getNet());
+
+                ReportDtos.SalesSummaryReportResponse response = new ReportDtos.SalesSummaryReportResponse();
+                response.setFromDate(from);
+                response.setToDate(to);
+                response.setSelectedStoreId(storeId);
+                response.setSelectedCashierId(cashierId);
+                response.setSelectedPayment(paymentMethod == null || paymentMethod.isBlank() ? "ALL" : paymentMethod);
+                response.setRows(rows);
+                response.setTotals(totals);
+                response.setStores(rangeSales.stream()
+                                .filter(sale -> sale.getShift() != null && sale.getShift().getStore() != null)
+                                .map(sale -> sale.getShift().getStore())
+                                .collect(Collectors.toMap(
+                                                store -> String.valueOf(store.getId()),
+                                                store -> store,
+                                                (left, right) -> left,
+                                                LinkedHashMap::new))
+                                .values()
+                                .stream()
+                                .map(store -> {
+                                        ReportDtos.SalesSummaryFilterOption option = new ReportDtos.SalesSummaryFilterOption();
+                                        option.setValue(String.valueOf(store.getId()));
+                                        option.setLabel(store.getName());
+                                        return option;
+                                })
+                                .toList());
+                response.setCashiers(rangeSales.stream()
+                                .filter(sale -> sale.getCreatedBy() != null)
+                                .map(Sale::getCreatedBy)
+                                .collect(Collectors.toMap(
+                                                user -> String.valueOf(user.getId()),
+                                                user -> user,
+                                                (left, right) -> left,
+                                                LinkedHashMap::new))
+                                .values()
+                                .stream()
+                                .map(user -> {
+                                        ReportDtos.SalesSummaryFilterOption option = new ReportDtos.SalesSummaryFilterOption();
+                                        option.setValue(String.valueOf(user.getId()));
+                                        option.setLabel(user.getFullName());
+                                        return option;
+                                })
+                                .toList());
+                response.setPayments(rangeSales.stream()
+                                .flatMap(sale -> sale.getPayments().stream())
+                                .map(Payment::getMethod)
+                                .filter(method -> method != null && !method.isBlank())
+                                .distinct()
+                                .sorted()
+                                .map(method -> {
+                                        ReportDtos.SalesSummaryFilterOption option = new ReportDtos.SalesSummaryFilterOption();
+                                        option.setValue(method);
+                                        option.setLabel(method.replace('_', ' '));
+                                        return option;
+                                })
+                                .toList());
+                return response;
         }
 
         public List<ReportDtos.CategoryPerformance> categoryPerformance(LocalDate from, LocalDate to) {
@@ -431,12 +580,28 @@ public class ReportService {
         }
 
         @Transactional(readOnly = true)
-        public ReportDtos.SalesReportResponse salesReport(LocalDate fromDate, LocalDate toDate) {
+        public ReportDtos.SalesReportResponse salesReport(LocalDate fromDate, LocalDate toDate,
+                        Long customerId, Long cashierId, String paymentMethod) {
                 var start = fromDate.atStartOfDay().toInstant(ZoneOffset.UTC);
                 var end = toDate.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-                List<Sale> sales = filterSalesByRange(start, end);
+                List<Sale> rangeSales = filterSalesByRange(start, end);
 
-                // Calculate summary
+                // Apply optional filters
+                List<Sale> sales = rangeSales.stream()
+                                .filter(sale -> customerId == null
+                                                || (sale.getCustomer() != null
+                                                                && customerId.equals(sale.getCustomer().getId())))
+                                .filter(sale -> cashierId == null
+                                                || (sale.getCreatedBy() != null
+                                                                && cashierId.equals(sale.getCreatedBy().getId())))
+                                .filter(sale -> paymentMethod == null || paymentMethod.isBlank()
+                                                || "ALL".equalsIgnoreCase(paymentMethod)
+                                                || (sale.getPayments() != null && sale.getPayments().stream()
+                                                                .anyMatch(p -> paymentMethod
+                                                                                .equalsIgnoreCase(p.getMethod()))))
+                                .toList();
+
+                // Calculate summary from filtered list
                 ReportDtos.SalesReportSummary summary = new ReportDtos.SalesReportSummary();
                 summary.setFromDate(fromDate);
                 summary.setToDate(toDate);
@@ -454,42 +619,53 @@ public class ReportService {
                                 : summary.getTotalNetSales().divide(BigDecimal.valueOf(sales.size()), 2,
                                                 java.math.RoundingMode.HALF_UP));
 
-                // Convert sales to details
-                List<ReportDtos.SalesDetail> salesDetails = sales.stream().map(sale -> {
-                        ReportDtos.SalesDetail detail = new ReportDtos.SalesDetail();
-                        detail.setSaleId(sale.getId());
-                        detail.setSaleNumber(sale.getId().toString());
-                        detail.setSaleDate(sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate());
-                        detail.setCustomerName(sale.getCustomer() != null ? sale.getCustomer().getNameEn() : "Walk-in");
-                        detail.setGrossAmount(sale.getSubtotal());
-                        detail.setNetAmount(sale.getGrandTotal());
-                        detail.setTaxAmount(sale.getTaxAmount());
-                        detail.setDiscountAmount(sale.getDiscountAmount());
-                        detail.setPaymentMethod(sale.getPayments() != null && !sale.getPayments().isEmpty()
-                                        ? sale.getPayments().get(0).getMethod()
-                                        : "N/A");
-                        detail.setCashierName(
-                                        sale.getCreatedBy() != null ? sale.getCreatedBy().getFullName() : "Unknown");
+                // Convert sales to details (sorted by date desc)
+                List<ReportDtos.SalesDetail> salesDetails = sales.stream()
+                                .sorted(Comparator.comparing(Sale::getCreatedAt).reversed())
+                                .map(sale -> {
+                                        ReportDtos.SalesDetail detail = new ReportDtos.SalesDetail();
+                                        detail.setSaleId(sale.getId());
+                                        detail.setSaleNumber(sale.getId().toString());
+                                        detail.setSaleDate(
+                                                        sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate());
+                                        detail.setCustomerId(
+                                                        sale.getCustomer() != null ? sale.getCustomer().getId()
+                                                                        : null);
+                                        detail.setCustomerName(
+                                                        sale.getCustomer() != null ? sale.getCustomer().getNameEn()
+                                                                        : "Walk-in");
+                                        detail.setCashierId(
+                                                        sale.getCreatedBy() != null ? sale.getCreatedBy().getId()
+                                                                        : null);
+                                        detail.setCashierName(
+                                                        sale.getCreatedBy() != null
+                                                                        ? sale.getCreatedBy().getFullName()
+                                                                        : "Unknown");
+                                        detail.setGrossAmount(sale.getSubtotal());
+                                        detail.setNetAmount(sale.getGrandTotal());
+                                        detail.setTaxAmount(sale.getTaxAmount());
+                                        detail.setDiscountAmount(sale.getDiscountAmount());
+                                        detail.setPaymentMethod(
+                                                        sale.getPayments() != null && !sale.getPayments().isEmpty()
+                                                                        ? sale.getPayments().get(0).getMethod()
+                                                                        : "N/A");
+                                        List<ReportDtos.SaleItemDetail> items = sale.getLines().stream().map(line -> {
+                                                ReportDtos.SaleItemDetail item = new ReportDtos.SaleItemDetail();
+                                                item.setProductId(line.getProduct().getId());
+                                                item.setProductNameEn(line.getProduct().getNameEn());
+                                                item.setProductNameKm(line.getProduct().getNameKm());
+                                                item.setSku(line.getProduct().getSku());
+                                                item.setQuantity(line.getQuantity());
+                                                item.setUnitPrice(line.getUnitPrice());
+                                                item.setTotalPrice(line.getLineTotal());
+                                                item.setDiscount(line.getLineDiscount());
+                                                return item;
+                                        }).collect(Collectors.toList());
+                                        detail.setItems(items);
+                                        return detail;
+                                }).collect(Collectors.toList());
 
-                        // Convert sale lines to item details
-                        List<ReportDtos.SaleItemDetail> items = sale.getLines().stream().map(line -> {
-                                ReportDtos.SaleItemDetail item = new ReportDtos.SaleItemDetail();
-                                item.setProductId(line.getProduct().getId());
-                                item.setProductNameEn(line.getProduct().getNameEn());
-                                item.setProductNameKm(line.getProduct().getNameKm());
-                                item.setSku(line.getProduct().getSku());
-                                item.setQuantity(line.getQuantity());
-                                item.setUnitPrice(line.getUnitPrice());
-                                item.setTotalPrice(line.getLineTotal());
-                                item.setDiscount(line.getLineDiscount());
-                                return item;
-                        }).collect(Collectors.toList());
-                        detail.setItems(items);
-
-                        return detail;
-                }).collect(Collectors.toList());
-
-                // Payment breakdown
+                // Payment breakdown from filtered sales
                 Map<String, List<Payment>> byMethod = sales.stream()
                                 .flatMap(s -> s.getPayments() != null ? s.getPayments().stream()
                                                 : java.util.stream.Stream.empty())
@@ -503,7 +679,7 @@ public class ReportService {
                         return pb;
                 }).collect(Collectors.toList());
 
-                // Top products
+                // Top products from filtered sales
                 Map<Long, List<SaleLine>> byProduct = sales.stream()
                                 .flatMap(s -> s.getLines() != null ? s.getLines().stream()
                                                 : java.util.stream.Stream.empty())
@@ -525,11 +701,60 @@ public class ReportService {
                 }).sorted(Comparator.comparing(ReportDtos.TopProduct::getTotal).reversed()).limit(10)
                                 .collect(Collectors.toList());
 
+                // Filter options from the full unfiltered range (so dropdowns stay populated)
+                List<ReportDtos.SalesSummaryFilterOption> customerOptions = rangeSales.stream()
+                                .filter(s -> s.getCustomer() != null)
+                                .map(Sale::getCustomer)
+                                .collect(Collectors.toMap(
+                                                c -> String.valueOf(c.getId()),
+                                                c -> c,
+                                                (a, b) -> a,
+                                                LinkedHashMap::new))
+                                .values().stream()
+                                .map(c -> {
+                                        ReportDtos.SalesSummaryFilterOption opt = new ReportDtos.SalesSummaryFilterOption();
+                                        opt.setValue(String.valueOf(c.getId()));
+                                        opt.setLabel(c.getNameEn() != null ? c.getNameEn() : c.getNameKm());
+                                        return opt;
+                                }).toList();
+
+                List<ReportDtos.SalesSummaryFilterOption> cashierOptions = rangeSales.stream()
+                                .filter(s -> s.getCreatedBy() != null)
+                                .map(Sale::getCreatedBy)
+                                .collect(Collectors.toMap(
+                                                u -> String.valueOf(u.getId()),
+                                                u -> u,
+                                                (a, b) -> a,
+                                                LinkedHashMap::new))
+                                .values().stream()
+                                .map(u -> {
+                                        ReportDtos.SalesSummaryFilterOption opt = new ReportDtos.SalesSummaryFilterOption();
+                                        opt.setValue(String.valueOf(u.getId()));
+                                        opt.setLabel(u.getFullName());
+                                        return opt;
+                                }).toList();
+
+                List<ReportDtos.SalesSummaryFilterOption> pmOptions = rangeSales.stream()
+                                .flatMap(s -> s.getPayments() != null ? s.getPayments().stream()
+                                                : java.util.stream.Stream.empty())
+                                .map(Payment::getMethod)
+                                .filter(m -> m != null && !m.isBlank())
+                                .distinct().sorted()
+                                .map(m -> {
+                                        ReportDtos.SalesSummaryFilterOption opt = new ReportDtos.SalesSummaryFilterOption();
+                                        opt.setValue(m);
+                                        opt.setLabel(m.replace('_', ' '));
+                                        return opt;
+                                }).toList();
+
                 ReportDtos.SalesReportResponse response = new ReportDtos.SalesReportResponse();
                 response.setSummary(summary);
                 response.setSales(salesDetails);
                 response.setPaymentBreakdown(paymentBreakdown);
                 response.setTopProducts(topProducts);
+                response.setCustomers(customerOptions);
+                response.setCashiers(cashierOptions);
+                response.setPaymentOptions(pmOptions);
 
                 return response;
         }

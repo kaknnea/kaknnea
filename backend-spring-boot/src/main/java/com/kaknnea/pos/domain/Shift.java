@@ -28,6 +28,10 @@ public class Shift {
     @JoinColumn(name = "approved_by_id")
     private User approvedBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     @Column(name = "approval_note")
     private String approvalNote;
 

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.ProductDtos;
+import com.kaknnea.pos.dto.ProductConversionDtos;
 import com.kaknnea.pos.service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -21,9 +22,36 @@ public class ProductController {
     @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
     public Page<ProductDtos.ProductResponse> search(@RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) Boolean sellable,
+            @RequestParam(required = false) Boolean stockTracked,
+            @RequestParam(required = false) Boolean purchasable,
+            @RequestParam(required = false) String productType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return productService.search(q, categoryId, PageRequest.of(page, size));
+        return productService.search(q, categoryId, active, sellable, stockTracked, purchasable, productType,
+                PageRequest.of(page, size));
+    }
+
+    @GetMapping("/pos-catalog")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
+    public java.util.List<ProductDtos.ProductResponse> posCatalog() {
+        return productService.posCatalog();
+    }
+
+    @GetMapping("/inventory-catalog")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE') or hasRole('ACCOUNTANT')")
+    public java.util.List<ProductDtos.ProductResponse> inventoryCatalog() {
+        return productService.inventoryCatalog();
+    }
+
+    @GetMapping("/purchasable-catalog")
+    @PreAuthorize(
+            "hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE') " +
+            "or hasAnyRole('OWNER', 'MANAGER', 'ACCOUNTANT', 'ADMIN')"
+    )
+    public java.util.List<ProductDtos.ProductResponse> purchasableCatalog() {
+        return productService.purchasableCatalog();
     }
 
     @PostMapping
@@ -43,6 +71,18 @@ public class ProductController {
     @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
     public void delete(@PathVariable Long id) {
         productService.delete(id);
+    }
+
+    @PostMapping("/{id}/archive")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    public ProductDtos.ProductResponse archive(@PathVariable Long id) {
+        return productService.archive(id);
+    }
+
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE') or hasAuthority('PERM_PURCHASE_MANAGE') or hasAuthority('PERM_TRANSFER_MANAGE')")
+    public ProductConversionDtos.ProductHistoryResponse history(@PathVariable Long id) {
+        return productService.history(id);
     }
 
     @PostMapping("/seed-samples")

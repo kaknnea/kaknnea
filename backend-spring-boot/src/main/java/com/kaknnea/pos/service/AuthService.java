@@ -9,6 +9,7 @@ import com.kaknnea.pos.dto.SecurityDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.DeviceRepository;
 import com.kaknnea.pos.repository.LoginAuditRepository;
+import com.kaknnea.pos.repository.PermissionRepository;
 import com.kaknnea.pos.repository.PasswordResetTokenRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.security.JwtUtil;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -28,16 +30,18 @@ public class AuthService {
     private final LoginAuditRepository loginAuditRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final DeviceRepository deviceRepository;
+    private final PermissionRepository permissionRepository;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
                        LoginAuditRepository loginAuditRepository, PasswordResetTokenRepository passwordResetTokenRepository,
-                       DeviceRepository deviceRepository) {
+                       DeviceRepository deviceRepository, PermissionRepository permissionRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.loginAuditRepository = loginAuditRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.deviceRepository = deviceRepository;
+        this.permissionRepository = permissionRepository;
     }
 
     public AuthDtos.LoginResponse login(AuthDtos.LoginRequest request, String ip, String userAgent) {
@@ -73,12 +77,15 @@ public class AuthService {
         }
         userRepository.save(user);
         var roles = user.getRoles().stream().map(r -> r.getName()).collect(Collectors.toList());
-        List<String> permissions = user.getRoles().stream()
+        var permissions = new LinkedHashSet<>(user.getRoles().stream()
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)
-                .distinct()
-                .collect(Collectors.toList());
-        String token = jwtUtil.generateToken(user.getEmail(), roles, permissions);
+                .collect(Collectors.toSet()));
+        if (roles.stream().anyMatch(role -> "OWNER".equals(role) || "ADMIN".equals(role))) {
+            permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName).toList());
+        }
+        List<String> permissionList = List.copyOf(permissions);
+        String token = jwtUtil.generateToken(user.getEmail(), roles, permissionList);
         AuthDtos.LoginResponse response = new AuthDtos.LoginResponse();
         response.setToken(token);
         AuthDtos.UserResponse userResponse = new AuthDtos.UserResponse();
@@ -86,7 +93,7 @@ public class AuthService {
         userResponse.setEmail(user.getEmail());
         userResponse.setFullName(user.getFullName());
         userResponse.setRoles(roles);
-        userResponse.setPermissions(permissions);
+        userResponse.setPermissions(permissionList);
         response.setUser(userResponse);
         logLogin(user, user.getEmail(), true, ip, userAgent);
         return response;

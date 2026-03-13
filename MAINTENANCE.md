@@ -19,6 +19,7 @@
 11. [API Endpoints Overview](#11-api-endpoints-overview)
 12. [Troubleshooting](#12-troubleshooting)
 13. [Security Checklist](#13-security-checklist)
+14. [Monitoring](#14-monitoring)
 
 ---
 
@@ -65,18 +66,19 @@ Browser / Flutter App
 
 ## 2. Production Server
 
-| Property | Value |
-|---|---|
-| VPS IP | `38.242.243.27` |
-| OS | Ubuntu 24.04 LTS |
-| Domain | `https://kpos001.kaknnea.com` |
-| Deploy dir | `/opt/kaknnea-pos` |
-| Backup dir | `/opt/kaknnea-backups` |
-| Cert dir | `/etc/letsencrypt/live/kpos001.kaknnea.com/` |
-| Cert expiry | 2026-06-07 (auto-renews via systemd timer) |
-| Backup cron | Daily 02:00 → `/var/log/kaknnea-backup.log` |
+| Property    | Value                                        |
+| ----------- | -------------------------------------------- |
+| VPS IP      | `38.242.243.27`                              |
+| OS          | Ubuntu 24.04 LTS                             |
+| Domain      | `https://kpos001.kaknnea.com`                |
+| Deploy dir  | `/opt/kaknnea-pos`                           |
+| Backup dir  | `/opt/kaknnea-backups`                       |
+| Cert dir    | `/etc/letsencrypt/live/kpos001.kaknnea.com/` |
+| Cert expiry | 2026-06-07 (auto-renews via systemd timer)   |
+| Backup cron | Daily 02:00 → `/var/log/kaknnea-backup.log`  |
 
 **SSH into VPS:**
+
 ```bash
 ssh root@38.242.243.27
 # then cd /opt/kaknnea-pos
@@ -88,16 +90,17 @@ ssh root@38.242.243.27
 
 ### Application Login
 
-| Email | Password | Role |
-|---|---|---|
-| `owner@kaknnea.local` | `Password123!` | OWNER (full access) |
-| `manager@kaknnea.local` | `Password123!` | MANAGER |
-| `cashier@kaknnea.local` | `Password123!` | CASHIER |
-| `accountant@kaknnea.local` | `Password123!` | ACCOUNTANT |
+| Email                      | Password       | Role                |
+| -------------------------- | -------------- | ------------------- |
+| `owner@kaknnea.local`      | `Password123!` | OWNER (full access) |
+| `manager@kaknnea.local`    | `Password123!` | MANAGER             |
+| `cashier@kaknnea.local`    | `Password123!` | CASHIER             |
+| `accountant@kaknnea.local` | `Password123!` | ACCOUNTANT          |
 
 > **Change all passwords immediately after first production login.**
 
 ### Database (production)
+
 Secrets are in `/opt/kaknnea-pos/.env.prod` on the VPS (not committed to git).
 
 ---
@@ -204,6 +207,7 @@ docker exec kaknnea-admin nginx -s reload
 ```
 
 **Auto-renewal** is handled by a systemd timer (runs twice daily):
+
 ```bash
 systemctl status certbot.timer
 ```
@@ -212,6 +216,7 @@ systemctl status certbot.timer
 automatically reloads nginx inside the container after each successful renewal.
 
 **If the domain changes** (e.g., adding `www`):
+
 1. Update `/opt/kaknnea-pos/admin-panel-angular/nginx.prod.conf` — change `server_name` and cert paths
 2. Get new cert: `certbot certonly --standalone -d newdomain.com`
 3. Rebuild admin: `docker compose -f docker-compose.prod.yml build admin && docker compose ... up -d --force-recreate admin`
@@ -222,6 +227,7 @@ automatically reloads nginx inside the container after each successful renewal.
 ## 7. Database Backup & Restore
 
 ### Manual backup
+
 ```bash
 cd /opt/kaknnea-pos
 ./scripts/vps-backup.sh
@@ -229,12 +235,15 @@ ls -lh /opt/kaknnea-backups/
 ```
 
 ### Automatic backup
+
 Cron runs daily at 02:00:
+
 ```
 0 2 * * * /opt/kaknnea-pos/scripts/vps-backup.sh >> /var/log/kaknnea-backup.log 2>&1
 ```
 
 ### Restore from backup
+
 ```bash
 # Pick a backup file
 ls /opt/kaknnea-backups/
@@ -246,6 +255,7 @@ gunzip -c /opt/kaknnea-backups/kaknnea_pos_YYYYMMDD_HHMMSS.sql.gz \
 ```
 
 ### Direct MySQL access (query only)
+
 ```bash
 docker exec -it kaknnea-mysql \
   mysql -uroot -p"$(grep DB_ROOT_PASSWORD /opt/kaknnea-pos/.env.prod | cut -d= -f2)" \
@@ -258,17 +268,18 @@ docker exec -it kaknnea-mysql \
 
 Stored in `/opt/kaknnea-pos/.env.prod` on VPS (never committed to git).
 
-| Variable | Used By | Description |
-|---|---|---|
-| `DB_NAME` | mysql, backend | Database name (default: `kaknnea_pos`) |
-| `DB_USER` | mysql, backend | App DB user |
-| `DB_PASSWORD` | mysql, backend | App DB password |
-| `DB_ROOT_PASSWORD` | mysql | MySQL root password |
-| `JWT_SECRET` | backend | JWT signing secret (≥32 chars) |
-| `QR_BASE_URL` | backend | Base URL for QR code generation |
-| `CORS_ALLOWED_ORIGINS` | backend | Comma-separated list of allowed browser origins |
+| Variable               | Used By        | Description                                     |
+| ---------------------- | -------------- | ----------------------------------------------- |
+| `DB_NAME`              | mysql, backend | Database name (default: `kaknnea_pos`)          |
+| `DB_USER`              | mysql, backend | App DB user                                     |
+| `DB_PASSWORD`          | mysql, backend | App DB password                                 |
+| `DB_ROOT_PASSWORD`     | mysql          | MySQL root password                             |
+| `JWT_SECRET`           | backend        | JWT signing secret (≥32 chars)                  |
+| `QR_BASE_URL`          | backend        | Base URL for QR code generation                 |
+| `CORS_ALLOWED_ORIGINS` | backend        | Comma-separated list of allowed browser origins |
 
 **To add a new allowed CORS origin** (e.g., a new Flutter web app):
+
 1. Edit `docker-compose.prod.yml` line:
    ```
    CORS_ALLOWED_ORIGINS: https://kpos001.kaknnea.com,http://38.242.243.27,https://newapp.kaknnea.com
@@ -292,6 +303,7 @@ Stored in `/opt/kaknnea-pos/.env.prod` on VPS (never committed to git).
 8. If new permission needed: add seed to migration SQL + assign to appropriate roles
 
 **Permission system flow:**
+
 ```
 DB: permissions.name = 'YOUR_PERMISSION'
    ↓ Flyway migration inserts it
@@ -320,10 +332,12 @@ Angular: hasAuthPermission('YOUR_PERMISSION') — checks both formats
 ### Frontend: runtime API URL
 
 The Angular app reads the API base URL at runtime — no rebuild needed to change it:
+
 ```typescript
 // api.service.ts
 private base = (window as any).__env?.apiUrl || 'http://localhost:8081';
 ```
+
 nginx injects this at request time via `sub_filter`. To change the API URL, update `nginx.prod.conf` and rebuild only the admin image.
 
 ---
@@ -367,21 +381,21 @@ kaknnea-pos/
 
 ### Key Angular feature modules
 
-| Path | Permission | Description |
-|---|---|---|
-| `/dashboard` | — | Analytics overview |
-| `/pos` | `POS_SALE` | Point of Sale terminal |
-| `/products` | `PRODUCT_MANAGE` | Product catalog |
-| `/categories` | `CATEGORY_MANAGE` | Category management |
-| `/composites` | `PRODUCT_MANAGE` | Bundle/composite items |
-| `/inventory` | `INVENTORY_ADJUST` | Stock levels |
-| `/purchases` | `PRODUCT_MANAGE` | Purchase orders |
-| `/suppliers` | `PRODUCT_MANAGE` | Supplier management |
-| `/customers` | `CUSTOMER_MANAGE` | CRM |
-| `/reports` | `REPORTS_VIEW` | Reports hub |
-| `/shifts` | `SHIFT_MANAGE` | Shift management |
-| `/users` | `USERS_MANAGE` | User accounts |
-| `/settings` | `SETTINGS_MANAGE` | System settings |
+| Path          | Permission         | Description            |
+| ------------- | ------------------ | ---------------------- |
+| `/dashboard`  | —                  | Analytics overview     |
+| `/pos`        | `POS_SALE`         | Point of Sale terminal |
+| `/products`   | `PRODUCT_MANAGE`   | Product catalog        |
+| `/categories` | `CATEGORY_MANAGE`  | Category management    |
+| `/composites` | `PRODUCT_MANAGE`   | Bundle/composite items |
+| `/inventory`  | `INVENTORY_ADJUST` | Stock levels           |
+| `/purchases`  | `PRODUCT_MANAGE`   | Purchase orders        |
+| `/suppliers`  | `PRODUCT_MANAGE`   | Supplier management    |
+| `/customers`  | `CUSTOMER_MANAGE`  | CRM                    |
+| `/reports`    | `REPORTS_VIEW`     | Reports hub            |
+| `/shifts`     | `SHIFT_MANAGE`     | Shift management       |
+| `/users`      | `USERS_MANAGE`     | User accounts          |
+| `/settings`   | `SETTINGS_MANAGE`  | System settings        |
 
 ---
 
@@ -389,22 +403,22 @@ kaknnea-pos/
 
 Base URL: `https://kpos001.kaknnea.com/api`
 
-| Group | Prefix | Key endpoints |
-|---|---|---|
-| Auth | `/auth` | `POST /login`, `POST /register`, `POST /refresh` |
-| Products | `/products` | CRUD + `/inventory-catalog` |
-| Categories | `/categories` | CRUD |
-| Sales | `/sales` | Create, void, receipts |
-| Customers | `/customers` | CRUD + credit |
-| Inventory | `/inventory` | Stock adjust, transfers, snapshots |
-| Purchases | `/purchases`, `/purchase-orders`, `/purchase-rfq` | Full PO workflow |
-| Suppliers | `/suppliers`, `/supplier-invoices`, `/supplier-payments` | |
-| Reports | `/reports` | Daily, shift, summary, detail |
-| Shifts | `/shifts` | Open/close shift, cash events |
-| Settings | `/settings` | Business, payment methods, units |
-| Users | `/users`, `/roles`, `/permissions` | Access control |
-| Finance | `/finance` | P&L, receivables |
-| Production | `/production-recipes`, `/production-orders` | Manufacturing |
+| Group      | Prefix                                                   | Key endpoints                                    |
+| ---------- | -------------------------------------------------------- | ------------------------------------------------ |
+| Auth       | `/auth`                                                  | `POST /login`, `POST /register`, `POST /refresh` |
+| Products   | `/products`                                              | CRUD + `/inventory-catalog`                      |
+| Categories | `/categories`                                            | CRUD                                             |
+| Sales      | `/sales`                                                 | Create, void, receipts                           |
+| Customers  | `/customers`                                             | CRUD + credit                                    |
+| Inventory  | `/inventory`                                             | Stock adjust, transfers, snapshots               |
+| Purchases  | `/purchases`, `/purchase-orders`, `/purchase-rfq`        | Full PO workflow                                 |
+| Suppliers  | `/suppliers`, `/supplier-invoices`, `/supplier-payments` |                                                  |
+| Reports    | `/reports`                                               | Daily, shift, summary, detail                    |
+| Shifts     | `/shifts`                                                | Open/close shift, cash events                    |
+| Settings   | `/settings`                                              | Business, payment methods, units                 |
+| Users      | `/users`, `/roles`, `/permissions`                       | Access control                                   |
+| Finance    | `/finance`                                               | P&L, receivables                                 |
+| Production | `/production-recipes`, `/production-orders`              | Manufacturing                                    |
 
 **Swagger UI:** `https://kpos001.kaknnea.com/swagger`
 **OpenAPI JSON:** `https://kpos001.kaknnea.com/api-docs`
@@ -414,10 +428,12 @@ Base URL: `https://kpos001.kaknnea.com/api`
 ## 12. Troubleshooting
 
 ### Login shows "You do not have permission"
+
 - **Cause:** CORS preflight blocked (backend rejecting the browser origin)
 - **Fix:** Add the frontend origin to `CORS_ALLOWED_ORIGINS` in `docker-compose.prod.yml` and restart backend (no rebuild)
 
 ### Backend container keeps restarting
+
 ```bash
 docker logs kaknnea-backend --tail 100
 # Common causes:
@@ -427,6 +443,7 @@ docker logs kaknnea-backend --tail 100
 ```
 
 ### Angular app shows blank / old version after deploy
+
 ```bash
 # Hard-refresh in browser: Ctrl+Shift+R
 # Or clear nginx cache inside container:
@@ -434,6 +451,7 @@ docker exec kaknnea-admin nginx -s reload
 ```
 
 ### SSL cert expired / renewal failed
+
 ```bash
 # Check certbot logs
 cat /var/log/letsencrypt/letsencrypt.log | tail -50
@@ -446,6 +464,7 @@ docker compose -f docker-compose.prod.yml start admin
 ```
 
 ### Database out of disk space
+
 ```bash
 df -h /
 # Clean old Docker images
@@ -454,6 +473,7 @@ docker image prune -f
 ```
 
 ### Port 80/443 already in use
+
 ```bash
 ss -tlnp | grep ':80\|:443'
 # If another process is using port:
@@ -462,6 +482,7 @@ ss -tlnp | grep ':80\|:443'
 ```
 
 ### CORS works from curl but not browser
+
 - Check `Access-Control-Allow-Credentials: true` is in response
 - Ensure frontend uses `withCredentials: true` in `HttpClient` if sending cookies
 - Check that `Origin` header matches exactly (protocol + domain, no trailing slash)
@@ -496,4 +517,89 @@ Before going fully public / onboarding real customers:
 
 ---
 
-*Last updated: 2026-03-09 — Stack deployed to kpos001.kaknnea.com*
+_Last updated: 2026-03-09 — Stack deployed to kpos001.kaknnea.com_
+
+---
+
+## 14. Monitoring
+
+Two layers of monitoring are in place:
+
+1. **Uptime Kuma** — self-hosted Docker container that pings HTTP endpoints and sends alerts
+2. **system-health.sh** — cron script that checks disk, memory, and container state
+
+### Uptime Kuma (endpoint monitoring + status page)
+
+| Property | Value |
+|---|---|
+| URL | `https://kmonitor.kaknnea.com` |
+| Container | `kaknnea-uptime-kuma` |
+| Data volume | `uptime_kuma_data` |
+
+**One-time SSL + subdomain setup (run on VPS):**
+
+```bash
+# 1. Add DNS A record: kmonitor.kaknnea.com → 38.242.243.27
+#    (do this in your DNS provider first, wait for propagation)
+
+# 2. Stop admin to free port 80 for certbot
+cd /opt/kaknnea-pos
+docker compose -f docker-compose.prod.yml stop admin
+
+# 3. Get SSL cert for kmonitor subdomain
+certbot certonly --standalone -d kmonitor.kaknnea.com
+
+# 4. Rebuild + start admin (picks up new nginx config + kmonitor cert paths)
+docker compose -f docker-compose.prod.yml build admin
+docker compose -f docker-compose.prod.yml up -d admin uptime-kuma
+```
+
+**First-time Uptime Kuma setup (one-time, in browser):**
+
+1. Navigate to `https://kmonitor.kaknnea.com` → create admin username + password
+2. Add monitors:
+   - **HTTPS** → `https://kpos001.kaknnea.com` — every 1 min
+   - **HTTPS** → `https://kpos001.kaknnea.com/api/actuator/health` — every 1 min
+3. Settings → Notifications → Add Telegram:
+   - Enter Bot Token and Chat ID → Test → Save
+4. Enable the notification on both monitors
+
+**Container management:**
+
+```bash
+docker logs kaknnea-uptime-kuma --tail 50 -f
+docker compose -f docker-compose.prod.yml restart uptime-kuma
+```
+
+**SSL renewal for kmonitor** is handled automatically by the same certbot systemd timer. The deploy hook at `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx-docker.sh` reloads nginx after renewal — no manual steps needed.
+
+### System Health Script (disk / memory / container alerts)
+
+Script: `scripts/system-health.sh`
+Cron: every 15 minutes → `/var/log/kaknnea-health.log`
+
+**Setup on VPS:**
+
+```bash
+# 1. Make executable
+chmod +x /opt/kaknnea-pos/scripts/system-health.sh
+
+# 2. Add cron job
+(crontab -l 2>/dev/null; echo "*/15 * * * * /opt/kaknnea-pos/scripts/system-health.sh >> /var/log/kaknnea-health.log 2>&1") | crontab -
+
+# 3. Add Telegram credentials to /opt/kaknnea-pos/.env.prod:
+#    TELEGRAM_BOT_TOKEN=your_bot_token
+#    TELEGRAM_CHAT_ID=your_chat_id
+#    (Create bot via @BotFather on Telegram)
+
+# 4. Test manually
+/opt/kaknnea-pos/scripts/system-health.sh
+```
+
+**Alert thresholds:**
+- Disk `/` usage > 85%
+- Memory usage > 90%
+- Any of `kaknnea-mysql`, `kaknnea-backend`, `kaknnea-admin`, `kaknnea-uptime-kuma` not running
+
+If `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` are not set in `.env.prod`, the script runs silently (no alerts sent, no errors).
+

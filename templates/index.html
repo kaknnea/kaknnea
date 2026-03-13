@@ -1,0 +1,1538 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KAKNNEA POS – Enterprise UI v2</title>
+  <style>
+    :root{
+      --primary-600:#27695C;
+      --primary-500:#2F7D6E;
+      --primary-100:#E6F3F0;
+
+      --blue-500:#3B82F6;
+      --blue-100:#EAF2FF;
+
+      --red-500:#EF4444;
+      --red-100:#FDECEC;
+
+      --amber-500:#F59E0B;
+      --amber-100:#FFF7E6;
+
+      --gray-900:#111827;
+      --gray-700:#374151;
+      --gray-600:#4B5563;
+      --gray-500:#6B7280;
+      --gray-300:#D1D5DB;
+      --gray-200:#E5E7EB;
+      --gray-100:#F3F4F6;
+
+      --bg:#F8FAFB;
+      --card:#FFFFFF;
+
+      --r12:12px;
+      --r999:999px;
+
+      --xs:4px;
+      --sm:8px;
+      --md:16px;
+      --lg:24px;
+      --xl:32px;
+      --xxl:48px;
+
+      --shadow: 0 4px 10px rgba(0,0,0,.05);
+      --shadow2: 0 12px 30px rgba(0,0,0,.12);
+      --line: 1px solid var(--gray-200);
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Inter", Arial, "Noto Sans Khmer", sans-serif;
+      color:var(--gray-900);
+      background:var(--bg);
+    }
+
+    /* Layout */
+    .app{
+      height:100vh;
+      display:flex;
+      flex-direction:column;
+    }
+
+    /* Header */
+    .topbar{
+      height:72px;
+      background:var(--card);
+      border-bottom:var(--line);
+      display:flex;
+      align-items:center;
+      padding: 0 var(--lg);
+      gap: var(--lg);
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap: var(--sm);
+      min-width: 220px;
+      font-weight:700;
+      font-size:18px;
+    }
+    .burger{
+      width:40px;height:40px;
+      border-radius:10px;
+      border:var(--line);
+      background:var(--gray-100);
+      display:grid;place-items:center;
+      cursor:pointer;
+      user-select:none;
+      color: var(--gray-700);
+    }
+    .burger:active{ transform: scale(.98); }
+    .brand .name{
+      letter-spacing:.2px;
+    }
+    .header-meta{
+      display:flex;
+      align-items:center;
+      gap: var(--lg);
+      flex:1;
+      min-width:0;
+    }
+    .meta-group{
+      display:flex;
+      gap: var(--md);
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    .pill{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: var(--r999);
+      background: var(--gray-100);
+      border: 1px solid transparent;
+      font-size:13px;
+      color:var(--gray-700);
+      white-space:nowrap;
+    }
+    .pill strong{ color:var(--gray-900); font-weight:600; }
+    .pill .sep{ color:var(--gray-500); }
+    .status-right{
+      margin-left:auto;
+      display:flex;
+      align-items:center;
+      gap: var(--md);
+      white-space:nowrap;
+    }
+    .dot{
+      width:10px;height:10px;border-radius:50%;
+      background:#22C55E;
+      box-shadow:0 0 0 4px rgba(34,197,94,.12);
+    }
+    .status{
+      display:flex;align-items:center;gap:10px;
+      font-size:13px;color:var(--gray-700);
+    }
+    .clock{
+      font-variant-numeric: tabular-nums;
+      font-weight:600;
+      color:var(--gray-900);
+    }
+
+    /* Main split */
+    .main{
+      flex:1;
+      display:grid;
+      grid-template-columns: 70% 30%;
+      min-height:0;
+    }
+
+    /* Left: products */
+    .left{
+      padding: var(--lg);
+      min-width:0;
+    }
+    .panel{
+      background:transparent;
+      display:flex;
+      flex-direction:column;
+      gap: var(--md);
+      height:100%;
+      min-height:0;
+    }
+
+    .catbar{
+      display:flex;
+      gap: var(--sm);
+      overflow:auto;
+      padding-bottom: var(--xs);
+      scrollbar-width: thin;
+    }
+    .cat{
+      height:44px;
+      padding: 0 16px;
+      border-radius: var(--r999);
+      border: 1px solid transparent;
+      background: var(--gray-100);
+      color: var(--gray-700);
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-size:13px;
+      white-space:nowrap;
+      font-weight:600;
+    }
+    .cat button{
+      all: unset;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      width:100%;
+      height:100%;
+      padding: 0 2px;
+      cursor:pointer;
+    }
+    .cat.active{
+      background: var(--primary-500);
+      color:#fff;
+      box-shadow: 0 6px 14px rgba(47,125,110,.22);
+    }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding: 2px 8px;
+      border-radius: var(--r999);
+      font-size:12px;
+      background: rgba(255,255,255,.18);
+      color:#fff;
+    }
+    .cat:not(.active) .badge{
+      background: var(--gray-200);
+      color: var(--gray-700);
+    }
+    .cat[aria-selected="true"]{
+      background: var(--primary-500);
+      color:#fff;
+      box-shadow: 0 6px 14px rgba(47,125,110,.22);
+    }
+    .cat[aria-selected="false"]{
+      background: var(--gray-100);
+      color: var(--gray-700);
+      box-shadow:none;
+    }
+    .cat button:focus-visible{
+      outline: 3px solid rgba(59,130,246,.35);
+      outline-offset: 2px;
+      border-radius: var(--r999);
+    }
+
+    .searchRow{
+      display:flex;
+      gap: var(--md);
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .search{
+      flex:1;
+      min-width: 260px;
+      display:flex;
+      align-items:center;
+      gap: var(--sm);
+      padding: 12px 14px;
+      border-radius: var(--r12);
+      background: var(--card);
+      border: var(--line);
+      box-shadow: var(--shadow);
+    }
+    .searchIcon{
+      color: var(--gray-500);
+    }
+    .search input{
+      border:none; outline:none;
+      width:100%;
+      font-size:14px;
+      color: var(--gray-900);
+      background:transparent;
+    }
+    .search:focus-within{
+      border-color: rgba(59,130,246,.35);
+      box-shadow: 0 0 0 4px rgba(59,130,246,.12), var(--shadow);
+    }
+    .toolbtn{
+      height:44px;
+      padding: 0 14px;
+      border-radius: var(--r12);
+      border: var(--line);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      cursor:pointer;
+      user-select:none;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-size:13px;
+      color: var(--gray-700);
+      white-space:nowrap;
+    }
+    .toolbtn:active{ transform: scale(.98); }
+    .toolbtn.primary{
+      border-color: rgba(47,125,110,.2);
+      background: var(--primary-100);
+      color: var(--primary-600);
+      font-weight:600;
+    }
+
+    .grid{
+      flex:1;
+      min-height:0;
+      overflow:auto;
+      padding-right: var(--xs);
+      display:grid;
+      grid-template-columns: repeat(4, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1200px){
+      .main{ grid-template-columns: 65% 35%; }
+      .grid{ grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+    }
+    @media (max-width: 980px){
+      .main{ grid-template-columns: 1fr; }
+      .right{ border-left:none!important; border-top: var(--line); }
+      .grid{ grid-template-columns: repeat(2, minmax(160px, 1fr)); }
+    }
+
+    .card{
+      background:var(--card);
+      border: 1px solid var(--gray-200);
+      border-radius: var(--r12);
+      box-shadow: var(--shadow);
+      transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+      min-height: 240px;
+      overflow:hidden;
+      position:relative;
+      padding:0;
+    }
+    .card:hover{
+      border-color: rgba(47,125,110,.35);
+      box-shadow: 0 10px 24px rgba(0,0,0,.08);
+      transform: translateY(-2px);
+    }
+    .card:focus-visible{
+      outline:3px solid rgba(59,130,246,.35);
+      outline-offset:2px;
+    }
+    .cardMedia{
+      height: 165px;
+      position:relative;
+      overflow:hidden;
+    }
+    .mediaImg{
+      width:100%;
+      height:100%;
+      object-fit:cover;
+      display:block;
+    }
+    .mediaFallback{
+      width:100%;
+      height:100%;
+      background:
+        radial-gradient(120px 70px at 30% 30%, rgba(47,125,110,.3), transparent 60%),
+        radial-gradient(150px 90px at 80% 35%, rgba(59,130,246,.2), transparent 60%),
+        var(--gray-100);
+      border-bottom: 1px solid var(--gray-200);
+    }
+    .mediaShade{
+      position:absolute;
+      left:0;right:0;bottom:0;
+      height:70px;
+      background: linear-gradient(to top, rgba(17,24,39,.68), rgba(17,24,39,0));
+    }
+    .tag{
+      position:absolute;
+      top:10px; left:10px;
+      font-size:12px;
+      padding: 4px 10px;
+      border-radius: var(--r999);
+      background: rgba(17,24,39,.78);
+      color:#fff;
+    }
+    .tag.warn{ background: rgba(245,158,11,.92); }
+    .tag.best{ background: rgba(239,68,68,.92); }
+    .addFab{
+      position:absolute;
+      right:10px;
+      bottom:10px;
+      width:30px;
+      height:30px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.55);
+      background: rgba(255,255,255,.9);
+      color: var(--gray-900);
+      display:grid;
+      place-items:center;
+      font-size:18px;
+      font-weight:700;
+    }
+    .overlayName{
+      position:absolute;
+      left:10px;
+      right:48px;
+      bottom:10px;
+      color:#fff;
+      font-size:13px;
+      font-weight:700;
+      line-height:1.2;
+      display:-webkit-box;
+      -webkit-line-clamp:2;
+      -webkit-box-orient:vertical;
+      overflow:hidden;
+      text-shadow: 0 2px 8px rgba(0,0,0,.5);
+    }
+    .cardBody{
+      padding: 10px 12px 12px;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      flex:1;
+    }
+    .pname{
+      font-size:15px;
+      font-weight:600;
+      color: var(--gray-900);
+      line-height:1.2;
+    }
+    .chips{
+      display:flex;
+      gap: var(--sm);
+      flex-wrap:wrap;
+    }
+    .chip{
+      font-size:12px;
+      padding: 4px 10px;
+      border-radius: var(--r999);
+      background: var(--gray-100);
+      color: var(--gray-700);
+      border: 1px solid transparent;
+    }
+    .chip.on{
+      background: var(--primary-100);
+      color: var(--primary-600);
+      border-color: rgba(47,125,110,.18);
+      font-weight:600;
+    }
+    .priceRow{
+      margin-top:auto;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: var(--md);
+    }
+    .price{
+      font-size:16px;
+      font-weight:700;
+      color: var(--gray-900);
+    }
+    .stock{
+      font-size:12px;
+      color: var(--gray-500);
+    }
+    .stock.low{ color: var(--amber-500); font-weight:600; }
+    .cardAdd{
+      width:100%;
+      height:38px;
+      border:none;
+      border-top: 1px solid rgba(47,125,110,.22);
+      background: var(--primary-100);
+      color: var(--primary-600);
+      font-weight:700;
+      letter-spacing:.2px;
+      cursor:pointer;
+    }
+    .cardAdd:hover{ background:#d8ece8; }
+    .card[data-disabled="true"]{
+      opacity:.6;
+    }
+    .card[data-disabled="true"] .cardAdd{
+      background: var(--gray-100);
+      color: var(--gray-500);
+      border-top-color: var(--gray-200);
+      cursor:not-allowed;
+    }
+
+    /* Right: ticket */
+    .right{
+      background: var(--card);
+      border-left: var(--line);
+      display:flex;
+      flex-direction:column;
+      min-height:0;
+    }
+    .ticket{
+      padding: var(--lg);
+      display:flex;
+      flex-direction:column;
+      gap: var(--md);
+      min-height:0;
+      height:100%;
+    }
+    .tHead{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: var(--md);
+    }
+    .tTitle{
+      font-weight:700;
+      font-size:18px;
+      line-height:1.1;
+    }
+    .tSub{
+      margin-top:6px;
+      font-size:13px;
+      color: var(--gray-600);
+      display:flex;
+      gap: var(--sm);
+      flex-wrap:wrap;
+    }
+    .linkbtn{
+      border:none;
+      background:transparent;
+      color: var(--blue-500);
+      font-size:13px;
+      cursor:pointer;
+      padding:6px 8px;
+      border-radius:8px;
+    }
+    .linkbtn:hover{ background: var(--blue-100); }
+
+    .cartList{
+      flex:1;
+      min-height:0;
+      overflow:auto;
+      padding-right: var(--xs);
+      border-top: 1px solid var(--gray-100);
+      border-bottom: 1px solid var(--gray-100);
+    }
+    .item{
+      padding: 12px 0;
+      border-bottom: 1px solid var(--gray-100);
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+    }
+    .iTop{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: var(--md);
+    }
+    .iname{
+      font-weight:600;
+      font-size:14px;
+      color: var(--gray-900);
+      line-height:1.2;
+    }
+    .imeta{
+      font-size:12px;
+      color: var(--gray-500);
+      margin-top:4px;
+    }
+    .iPrice{
+      font-weight:700;
+      font-variant-numeric: tabular-nums;
+      color: var(--gray-900);
+    }
+    .iControls{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: var(--md);
+    }
+    .qty{
+      display:flex;
+      align-items:center;
+      gap: var(--sm);
+    }
+    .qbtn{
+      width:38px;height:38px;
+      border-radius: 10px;
+      border: 1px solid var(--gray-200);
+      background: var(--gray-100);
+      display:grid;place-items:center;
+      cursor:pointer;
+      user-select:none;
+    }
+    .qbtn:active{ transform: scale(.98); }
+    .qval{
+      min-width: 24px;
+      text-align:center;
+      font-weight:700;
+      font-variant-numeric: tabular-nums;
+    }
+    .trash{
+      width:38px;height:38px;
+      border-radius: 10px;
+      border: 1px solid rgba(239,68,68,.25);
+      background: var(--red-100);
+      color: var(--red-500);
+      display:grid;place-items:center;
+      cursor:pointer;
+      user-select:none;
+    }
+    .trash:active{ transform: scale(.98); }
+
+    .summary{
+      display:flex;
+      flex-direction:column;
+      gap: var(--sm);
+    }
+    .row{
+      display:flex;
+      justify-content:space-between;
+      font-size:13px;
+      color: var(--gray-700);
+    }
+    .row strong{ color: var(--gray-900); }
+    .divider{
+      height:1px;
+      background: var(--gray-200);
+      margin: 8px 0;
+    }
+    .totalBox{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap: var(--md);
+    }
+    .totalLabel{
+      font-size:13px;
+      color: var(--gray-600);
+      font-weight:600;
+      letter-spacing:.4px;
+      text-transform:uppercase;
+    }
+    .total{
+      font-size:28px;
+      font-weight:800;
+      color: var(--primary-500);
+      font-variant-numeric: tabular-nums;
+      line-height:1;
+    }
+
+    .actionsTop{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--sm);
+    }
+    .mini{
+      height:44px;
+      border-radius: var(--r12);
+      border: var(--line);
+      background: var(--gray-100);
+      cursor:pointer;
+      user-select:none;
+      font-size:13px;
+      color: var(--gray-700);
+      font-weight:600;
+    }
+    .mini:hover{ background: var(--gray-200); }
+    .mini:active{ transform: scale(.98); }
+
+    .actionsBottom{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sm);
+    }
+    .btn{
+      height:52px;
+      border-radius: var(--r12);
+      border: var(--line);
+      cursor:pointer;
+      user-select:none;
+      font-weight:700;
+      font-size:15px;
+    }
+    .btn.hold{
+      background: var(--gray-200);
+      color: var(--gray-700);
+    }
+    .btn.charge{
+      background: var(--primary-500);
+      border-color: rgba(47,125,110,.25);
+      color:#fff;
+      box-shadow: 0 12px 24px rgba(47,125,110,.22);
+    }
+    .btn.charge:hover{ background: var(--primary-600); }
+    .btn:active{ transform: scale(.99); }
+
+    /* Modal */
+    .modalBack{
+      position:fixed; inset:0;
+      background: rgba(17,24,39,.42);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: var(--lg);
+      z-index:50;
+    }
+    .modal{
+      width: min(620px, 100%);
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: var(--shadow2);
+      overflow:hidden;
+      border: 1px solid rgba(0,0,0,.06);
+    }
+    .mHead{
+      padding: 18px 20px;
+      border-bottom: var(--line);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: var(--md);
+    }
+    .mHead .title{
+      font-size:16px;
+      font-weight:800;
+      letter-spacing:.4px;
+      text-transform:uppercase;
+      color: var(--gray-900);
+    }
+    .x{
+      width:40px;height:40px;
+      border-radius: 12px;
+      border: var(--line);
+      background: var(--gray-100);
+      cursor:pointer;
+      user-select:none;
+      display:grid;place-items:center;
+    }
+    .mBody{ padding: 20px; display:flex; flex-direction:column; gap: var(--md); }
+    .payTotal{
+      display:flex;
+      align-items:baseline;
+      justify-content:space-between;
+      gap: var(--md);
+      padding: 14px 16px;
+      border-radius: var(--r12);
+      background: var(--primary-100);
+      border: 1px solid rgba(47,125,110,.18);
+    }
+    .payTotal .lbl{ font-size:13px; color: var(--primary-600); font-weight:700; letter-spacing:.2px; }
+    .payTotal .val{ font-size:28px; font-weight:900; color: var(--primary-600); font-variant-numeric:tabular-nums; }
+
+    .quick{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--sm);
+    }
+    .qpay{
+      height:48px;
+      border-radius: var(--r12);
+      border: var(--line);
+      background: var(--gray-100);
+      cursor:pointer;
+      user-select:none;
+      font-weight:700;
+      color: var(--gray-700);
+    }
+    .qpay.primary{
+      background: var(--primary-500);
+      border-color: rgba(47,125,110,.25);
+      color:#fff;
+    }
+    .quickPayLabel{
+      font-size:13px;
+      color:var(--gray-600);
+      margin-bottom:8px;
+      font-weight:700;
+    }
+    .fields{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sm);
+    }
+    .field{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      font-size:13px;
+      color: var(--gray-600);
+    }
+    .field input{
+      height:44px;
+      border-radius: var(--r12);
+      border: var(--line);
+      padding: 0 12px;
+      font-size:14px;
+      outline:none;
+      font-variant-numeric: tabular-nums;
+      background: var(--card);
+    }
+    .field input:focus{
+      border-color: rgba(59,130,246,.35);
+      box-shadow: 0 0 0 4px rgba(59,130,246,.12);
+    }
+    .mFoot{
+      padding: 18px 20px;
+      border-top: var(--line);
+      display:flex;
+      gap: var(--sm);
+      justify-content:flex-end;
+      background: #fff;
+    }
+    .btn2{
+      height:48px;
+      padding: 0 16px;
+      border-radius: var(--r12);
+      border: var(--line);
+      cursor:pointer;
+      user-select:none;
+      font-weight:800;
+    }
+    .btn2.cancel{
+      background: var(--gray-100);
+      color: var(--gray-700);
+    }
+    .btn2.ok{
+      background: var(--primary-500);
+      border-color: rgba(47,125,110,.25);
+      color:#fff;
+      box-shadow: 0 12px 24px rgba(47,125,110,.18);
+    }
+    .kbd{
+      margin-top:auto;
+      font-size:12px;
+      color: var(--gray-500);
+      padding-top: var(--sm);
+    }
+    .payHint{
+      font-size:12px;
+      color:var(--gray-500);
+    }
+    .vh{
+      position:absolute !important;
+      width:1px;height:1px;
+      padding:0;margin:-1px;
+      overflow:hidden;clip:rect(0,0,0,0);
+      white-space:nowrap;border:0;
+    }
+    [data-bilingual] .en{
+      display:block;
+      font-size:12px;
+      font-weight:700;
+    }
+    [data-bilingual] .km{
+      display:block;
+      font-size:11px;
+      color: var(--gray-600);
+      margin-top:2px;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    .qbtn:focus-visible,
+    .trash:focus-visible,
+    .toolbtn:focus-visible,
+    .linkbtn:focus-visible,
+    .mini:focus-visible,
+    .btn:focus-visible,
+    .btn2:focus-visible,
+    .qpay:focus-visible {
+      outline: 3px solid rgba(59,130,246,.35);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <button class="burger" type="button" title="Menu" aria-label="Open menu">☰</button>
+      <div class="name">KAKNNEA POS</div>
+    </div>
+
+    <div class="header-meta">
+      <div class="meta-group">
+        <div class="pill"><span>Outlet:</span> <strong>PP-01</strong></div>
+        <div class="pill"><span>Customer:</span> <strong>Walk-in</strong></div>
+        <div class="pill"><span>Table:</span> <strong>H1</strong></div>
+        <div class="pill"><span>Order:</span> <strong>Dine In</strong></div>
+        <div class="pill"><span>Cashier:</span> <strong>Sothea</strong> <span class="sep">•</span> <span>Shift:</span> <strong>OPEN</strong></div>
+      </div>
+
+      <div class="status-right">
+        <div class="status"><span class="clock" id="clock">--:--</span></div>
+        <div class="status"><span class="dot"></span><span>Online</span></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Left -->
+    <section class="left">
+      <div class="panel">
+
+        <!-- Categories -->
+        <div class="catbar" role="tablist" aria-label="Categories">
+          <div class="cat active" data-cat="all" aria-selected="true"><button type="button">All <span class="badge" id="count-all">12</span></button></div>
+          <div class="cat" data-cat="coffee" aria-selected="false"><button type="button">Coffee <span class="badge" id="count-coffee">8</span></button></div>
+          <div class="cat" data-cat="tea" aria-selected="false"><button type="button">Tea <span class="badge" id="count-tea">2</span></button></div>
+          <div class="cat" data-cat="bakery" aria-selected="false"><button type="button">Bakery <span class="badge" id="count-bakery">2</span></button></div>
+          <div class="cat" data-cat="snacks" aria-selected="false"><button type="button">Snacks <span class="badge" id="count-snacks">0</span></button></div>
+        </div>
+
+        <!-- Search + tools -->
+        <div class="searchRow">
+          <div class="search">
+            <span class="searchIcon" aria-hidden="true">🔍</span>
+            <input id="q" placeholder="Search products by name or scan barcode..." autocomplete="off" />
+          </div>
+          <button class="toolbtn" id="barcodeBtn" type="button"><span aria-hidden="true">▦</span><span>Barcode</span></button>
+          <button class="toolbtn" id="popularBtn" type="button"><span aria-hidden="true">★</span><span>Popular</span></button>
+          <button class="toolbtn primary" id="lowStockBtn" type="button"><span aria-hidden="true">!</span><span>Low Stock</span></button>
+        </div>
+
+        <!-- Products -->
+        <div class="grid" id="grid" aria-label="Product Grid"></div>
+
+      </div>
+    </section>
+
+    <!-- Right -->
+    <aside class="right">
+      <div class="ticket">
+
+        <div class="tHead">
+          <div>
+            <div class="tTitle" id="ticketTitle">Ticket #1023</div>
+            <div class="tSub">
+              <span id="ticketCustomerLabel">Customer: <strong>Walk-in</strong></span>
+              <span>•</span>
+              <span id="ticketTableLabel">Table: <strong>H1</strong></span>
+            </div>
+          </div>
+          <div>
+            <button class="linkbtn" id="changeBtn" type="button">Change</button>
+          </div>
+        </div>
+
+        <div class="actionsTop">
+          <button class="mini" id="discountBtn" type="button">Discount</button>
+          <button class="mini" id="addNoteBtn" type="button">Add Note</button>
+          <button class="mini" id="splitBtn" type="button">Split Bill</button>
+          <button class="mini" id="kitchenBtn" type="button">Send Kitchen</button>
+        </div>
+
+        <div class="cartList" id="cartList" aria-label="Cart Items">
+          <!-- items injected -->
+        </div>
+
+        <div class="summary" aria-live="polite" aria-atomic="true">
+          <div class="row"><span id="itemsLabel">Items</span><strong id="itemsCount">0</strong></div>
+          <div class="row"><span id="subtotalLabel">Subtotal</span><strong id="subtotal">$0</strong></div>
+          <div class="row"><span id="taxLabel">Tax (10%)</span><strong id="tax">$0</strong></div>
+          <div class="row"><span id="serviceLabel">Service</span><strong id="service">$0</strong></div>
+          <div class="divider"></div>
+          <div class="totalBox">
+            <div>
+              <div class="totalLabel" id="totalLabel">Total</div>
+              <div class="kbd" id="shortcutHint">F2 Search · F4 Hold · F8 Charge · ESC Close</div>
+            </div>
+            <div class="total" id="total">$0</div>
+          </div>
+        </div>
+
+        <div class="actionsBottom">
+          <button class="btn hold" id="holdBtn" type="button">SAVE</button>
+          <button class="btn charge" id="chargeBtn" type="button">CHARGE</button>
+        </div>
+
+      </div>
+    </aside>
+
+  </main>
+</div>
+
+<!-- Payment Modal -->
+<div class="modalBack" id="modalBack" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Payment">
+    <div class="mHead">
+      <div class="title" id="paymentTitle">PAYMENT</div>
+      <button class="x" id="closeModal" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <div class="mBody">
+      <div class="payTotal">
+        <div class="lbl" id="payTotalLabel">TOTAL</div>
+        <div class="val" id="payTotal">$0</div>
+      </div>
+
+      <div>
+        <div class="quickPayLabel" id="quickPayLabel">Quick Pay</div>
+        <div class="quick">
+          <button class="qpay primary" type="button" data-pay="cash">Cash</button>
+          <button class="qpay" type="button" data-pay="khqr">KHQR</button>
+          <button class="qpay" type="button" data-pay="card">Card</button>
+          <button class="qpay" type="button" data-pay="aba">ABA</button>
+          <button class="qpay" type="button" data-pay="wing">Wing</button>
+          <button class="qpay" type="button" data-pay="other">Other</button>
+        </div>
+      </div>
+
+      <div class="fields">
+        <div class="field">
+          <label id="receivedLabel">Received</label>
+          <input id="received" inputmode="numeric" placeholder="0" />
+        </div>
+        <div class="field">
+          <label id="changeLabel">Change</label>
+          <input id="change" inputmode="numeric" placeholder="0" readonly />
+        </div>
+      </div>
+
+      <div id="payHint" class="payHint"></div>
+    </div>
+
+    <div class="mFoot">
+      <button class="btn2 cancel" id="cancelBtn" type="button">Cancel</button>
+      <button class="btn2 ok" id="completeBtn" type="button">Complete Payment</button>
+    </div>
+  </div>
+</div>
+<div id="liveRegion" class="vh" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+  const LABELS = {
+    en: {
+      categories: { all: "All", coffee: "Coffee", tea: "Tea", bakery: "Bakery", snacks: "Snacks" },
+      searchPlaceholder: "Search products by name or scan barcode...",
+      barcode: "Barcode",
+      popular: "Popular",
+      lowStock: "Low Stock",
+      ticket: "Ticket #1023",
+      customer: "Customer",
+      table: "Table",
+      change: "Change",
+      discount: "Discount",
+      addNote: "Add Note",
+      splitBill: "Split Bill",
+      sendKitchen: "Send Kitchen",
+      items: "Items",
+      subtotal: "Subtotal",
+      tax: "Tax (10%)",
+      service: "Service",
+      total: "Total",
+      shortcuts: "F2 Search · F4 Save · F8 Charge · / Quick search · ESC Close",
+      save: "SAVE",
+      charge: "CHARGE",
+      payment: "PAYMENT",
+      quickPay: "Quick Pay",
+      received: "Received",
+      changeField: "Change",
+      cancel: "Cancel",
+      complete: "Complete Payment",
+      add: "Add",
+      unavailable: "Unavailable",
+      bestseller: "Bestseller",
+      lowStockBadge: "Low stock",
+      itemDefaultMeta: "Default options",
+      cartEmpty: "Cart is empty - tap products to add.",
+      cartEmptyAlert: "Cart is empty.",
+      saveHint: "Save Ticket (demo) - implement multi-ticket workflow next.",
+      payHintDefault: "Choose a payment method (KHQR is placeholder).",
+      payHintKhqr: "KHQR selected: show QR + timer + paid confirmation in production.",
+      payHintSelected: "Selected:",
+      paymentDone: "Payment completed (demo).",
+      paymentKhqrDemo: "KHQR flow (demo): verify paid status before completing.",
+      inStock: "Stock"
+    },
+    km: {
+      categories: { all: "ទាំងអស់", coffee: "កាហ្វេ", tea: "តែ", bakery: "នំប៉័ង", snacks: "អាហារសម្រន់" },
+      searchPlaceholder: "ស្វែងរកមុខម្ហូប ឬស្កេនបារកូដ...",
+      barcode: "បារកូដ",
+      popular: "ពេញនិយម",
+      lowStock: "ស្តុកទាប",
+      ticket: "វិក្កយបត្រ #1023",
+      customer: "អតិថិជន",
+      table: "តុ",
+      change: "ប្តូរ",
+      discount: "បញ្ចុះតម្លៃ",
+      addNote: "បន្ថែមកំណត់ចំណាំ",
+      splitBill: "បំបែកវិក្កយបត្រ",
+      sendKitchen: "ផ្ញើទៅផ្ទះបាយ",
+      items: "មុខទំនិញ",
+      subtotal: "សរុបរង",
+      tax: "ពន្ធ (10%)",
+      service: "សេវាកម្ម",
+      total: "សរុប",
+      shortcuts: "F2 ស្វែងរក · F4 រក្សាទុក · F8 ទូទាត់ · / ស្វែងរករហ័ស · ESC បិទ",
+      save: "រក្សាទុក",
+      charge: "ទូទាត់",
+      payment: "ការទូទាត់",
+      quickPay: "ទូទាត់រហ័ស",
+      received: "ទទួលបាន",
+      changeField: "ប្រាក់អាប់",
+      cancel: "បោះបង់",
+      complete: "បញ្ចប់ការទូទាត់",
+      add: "បន្ថែម",
+      unavailable: "មិនមាន",
+      bestseller: "លក់ដាច់",
+      lowStockBadge: "ស្តុកទាប",
+      itemDefaultMeta: "ជម្រើសលំនាំដើម",
+      cartEmpty: "រទេះទទេ - ចុចមុខម្ហូបដើម្បីបន្ថែម។",
+      cartEmptyAlert: "រទេះទទេ។",
+      saveHint: "រក្សាទុកវិក្កយបត្រ (សាកល្បង) - នឹងអនុវត្ត multi-ticket នៅជំហានបន្ទាប់។",
+      payHintDefault: "ជ្រើសរើសវិធីទូទាត់ (KHQR គ្រាន់តែសាកល្បង)។",
+      payHintKhqr: "បានជ្រើស KHQR: ប្រព័ន្ធពិតត្រូវបង្ហាញ QR និងផ្ទៀងផ្ទាត់ការទូទាត់។",
+      payHintSelected: "បានជ្រើស",
+      paymentDone: "ទូទាត់បានជោគជ័យ (សាកល្បង)។",
+      paymentKhqrDemo: "លំហូរ KHQR (សាកល្បង): ត្រូវផ្ទៀងផ្ទាត់ paid status មុនបញ្ចប់។",
+      inStock: "ស្តុក"
+    }
+  };
+
+  function bi(en, km) {
+    return `<span class="en">${en}</span><span class="km">${km}</span>`;
+  }
+
+  function textBi(id, en, km) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.setAttribute("data-bilingual", "true");
+    el.innerHTML = bi(en, km);
+  }
+
+  function normalizeProduct(p) {
+    const stock = p.stock ?? 0;
+    return {
+      ...p,
+      isPopular: Boolean(p.isPopular ?? p.best),
+      isLowStock: Boolean(p.isLowStock ?? p.low ?? (stock > 0 && stock <= 8)),
+      outOfStock: stock <= 0
+    };
+  }
+
+  // ---- Demo data (KHR display) ----
+  const PRODUCTS = [
+    { id: 1, cat: "coffee", name: "Americano (Hot)", price: 9000, tags: ["HOT"], stock: 23, isPopular: true, image: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=900&q=80" },
+    { id: 2, cat: "coffee", name: "Americano (Iced)", price: 10000, tags: ["ICED"], stock: 18, image: "https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=900&q=80" },
+    { id: 3, cat: "coffee", name: "Latte (Hot)", price: 12000, tags: ["HOT"], stock: 12, image: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80" },
+    { id: 4, cat: "coffee", name: "Latte (Iced)", price: 13000, tags: ["ICED"], stock: 9, low: true, image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=900&q=80" },
+    { id: 5, cat: "coffee", name: "Cappuccino (Hot)", price: 12000, tags: ["HOT"], stock: 14, image: "https://images.unsplash.com/photo-1498804103079-a6351b050096?auto=format&fit=crop&w=900&q=80" },
+    { id: 6, cat: "coffee", name: "Cappuccino (Iced)", price: 13000, tags: ["ICED"], stock: 8, isLowStock: true, image: "https://images.unsplash.com/photo-1464306076886-debca5e8a6b0?auto=format&fit=crop&w=900&q=80" },
+    { id: 7, cat: "coffee", name: "Mocha (Hot)", price: 13000, tags: ["HOT"], stock: 11, image: "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=900&q=80" },
+    { id: 8, cat: "coffee", name: "Mocha (Iced)", price: 14000, tags: ["ICED"], stock: 7, low: true, image: "https://images.unsplash.com/photo-1461988320302-91bde64fc8e4?auto=format&fit=crop&w=900&q=80" },
+    { id: 9, cat: "tea", name: "Green Tea", price: 8000, tags: ["ICED"], stock: 15, image: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=900&q=80" },
+    { id: 10, cat: "tea", name: "Milk Tea", price: 9000, tags: ["ICED"], stock: 10, image: "https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=900&q=80" },
+    { id: 11, cat: "bakery", name: "Croissant", price: 7000, tags: ["BAKERY"], stock: 22, image: "https://images.unsplash.com/photo-1555507036-ab794f4afe5f?auto=format&fit=crop&w=900&q=80" },
+    { id: 12, cat: "bakery", name: "Muffin", price: 6500, tags: ["BAKERY"], stock: 19, image: "https://images.unsplash.com/photo-1607958996333-41aef7caefaa?auto=format&fit=crop&w=900&q=80" },
+    { id: 13, cat: "snacks", name: "Potato Chips", price: 5000, tags: ["SNACK"], stock: 0, image: "https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=900&q=80" }
+  ].map(normalizeProduct);
+
+  const fmtKHR = (n) => "$" + n.toLocaleString("en-US");
+  const TAX_RATE = 0.10;
+  const q = document.getElementById("q");
+  const grid = document.getElementById("grid");
+  const cartList = document.getElementById("cartList");
+  const liveRegion = document.getElementById("liveRegion");
+
+  const modalBack = document.getElementById("modalBack");
+  const modalDialog = modalBack.querySelector(".modal");
+  const chargeBtn = document.getElementById("chargeBtn");
+  const holdBtn = document.getElementById("holdBtn");
+  const closeModal = document.getElementById("closeModal");
+  const cancelBtn = document.getElementById("cancelBtn");
+  const completeBtn = document.getElementById("completeBtn");
+  const payTotal = document.getElementById("payTotal");
+  const received = document.getElementById("received");
+  const change = document.getElementById("change");
+  const payHint = document.getElementById("payHint");
+
+  const state = {
+    cat: "all",
+    q: "",
+    cart: new Map(),
+    payMethod: "cash",
+    locale: "bilingual",
+    lastFocusedElement: null
+  };
+
+  function labelValue(key) {
+    return { en: LABELS.en[key], km: LABELS.km[key] };
+  }
+
+  function announce(msg) {
+    liveRegion.textContent = msg;
+  }
+
+  function localizedString(key) {
+    const l = labelValue(key);
+    return `${l.en} · ${l.km}`;
+  }
+
+  function applyLabels() {
+    q.placeholder = `${LABELS.en.searchPlaceholder} / ${LABELS.km.searchPlaceholder}`;
+    textBi("ticketTitle", LABELS.en.ticket, LABELS.km.ticket);
+    document.getElementById("ticketCustomerLabel").innerHTML = `${bi(LABELS.en.customer, LABELS.km.customer)}: <strong>Walk-in</strong>`;
+    document.getElementById("ticketTableLabel").innerHTML = `${bi(LABELS.en.table, LABELS.km.table)}: <strong>H1</strong>`;
+    textBi("changeBtn", LABELS.en.change, LABELS.km.change);
+    textBi("discountBtn", LABELS.en.discount, LABELS.km.discount);
+    textBi("addNoteBtn", LABELS.en.addNote, LABELS.km.addNote);
+    textBi("splitBtn", LABELS.en.splitBill, LABELS.km.splitBill);
+    textBi("kitchenBtn", LABELS.en.sendKitchen, LABELS.km.sendKitchen);
+    textBi("itemsLabel", LABELS.en.items, LABELS.km.items);
+    textBi("subtotalLabel", LABELS.en.subtotal, LABELS.km.subtotal);
+    textBi("taxLabel", LABELS.en.tax, LABELS.km.tax);
+    textBi("serviceLabel", LABELS.en.service, LABELS.km.service);
+    textBi("totalLabel", LABELS.en.total, LABELS.km.total);
+    document.getElementById("shortcutHint").textContent = localizedString("shortcuts");
+    textBi("holdBtn", LABELS.en.save, LABELS.km.save);
+    textBi("chargeBtn", LABELS.en.charge, LABELS.km.charge);
+    document.getElementById("paymentTitle").textContent = `${LABELS.en.payment} / ${LABELS.km.payment}`;
+    document.getElementById("payTotalLabel").textContent = `${LABELS.en.total} / ${LABELS.km.total}`;
+    document.getElementById("quickPayLabel").textContent = `${LABELS.en.quickPay} / ${LABELS.km.quickPay}`;
+    document.getElementById("receivedLabel").textContent = `${LABELS.en.received} / ${LABELS.km.received}`;
+    document.getElementById("changeLabel").textContent = `${LABELS.en.changeField} / ${LABELS.km.changeField}`;
+    document.getElementById("cancelBtn").textContent = `${LABELS.en.cancel} / ${LABELS.km.cancel}`;
+    document.getElementById("completeBtn").textContent = `${LABELS.en.complete} / ${LABELS.km.complete}`;
+    document.getElementById("barcodeBtn").querySelector("span:last-child").textContent = `${LABELS.en.barcode} / ${LABELS.km.barcode}`;
+    document.getElementById("popularBtn").querySelector("span:last-child").textContent = `${LABELS.en.popular} / ${LABELS.km.popular}`;
+    document.getElementById("lowStockBtn").querySelector("span:last-child").textContent = `${LABELS.en.lowStock} / ${LABELS.km.lowStock}`;
+
+    document.querySelectorAll(".cat").forEach((cat) => {
+      const key = cat.dataset.cat;
+      const badge = cat.querySelector(".badge");
+      const button = cat.querySelector("button");
+      const categoryEn = LABELS.en.categories[key] ?? key;
+      const categoryKm = LABELS.km.categories[key] ?? key;
+      button.setAttribute("data-bilingual", "true");
+      button.innerHTML = `${bi(categoryEn, categoryKm)}`;
+      button.appendChild(badge);
+    });
+  }
+
+  function tick() {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    document.getElementById("clock").textContent = `${hh}:${mm}`;
+  }
+
+  function filteredProducts() {
+    return PRODUCTS.filter((p) => (state.cat === "all" || p.cat === state.cat))
+      .filter((p) => !state.q || p.name.toLowerCase().includes(state.q.toLowerCase()));
+  }
+
+  function productTagHtml(p) {
+    if (p.isPopular) return `<div class="tag best">${LABELS.en.bestseller} / ${LABELS.km.bestseller}</div>`;
+    if (p.isLowStock) return `<div class="tag warn">${LABELS.en.lowStockBadge} / ${LABELS.km.lowStockBadge}</div>`;
+    return "";
+  }
+
+  function renderGrid() {
+    const list = filteredProducts();
+    grid.innerHTML = "";
+
+    if (list.length === 0) {
+      grid.innerHTML = `<div style="padding:16px;color:var(--gray-500);font-size:13px;">No matching items / គ្មានមុខទំនិញត្រូវគ្នា</div>`;
+    }
+
+    list.forEach((p) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-label", `${p.name} ${fmtKHR(p.price)}`);
+      card.tabIndex = 0;
+      card.dataset.disabled = p.outOfStock ? "true" : "false";
+
+      const tags = (p.tags || []).slice(0, 2).map((t) => `<span class="chip on">${t}</span>`).join("");
+      const stockClass = p.isLowStock ? "stock low" : "stock";
+      const media = p.image
+        ? `<img class="mediaImg" src="${p.image}" alt="${p.name}" loading="lazy" />`
+        : `<div class="mediaFallback" aria-hidden="true"></div>`;
+
+      card.innerHTML = `
+        <div class="cardMedia">
+          ${media}
+          <div class="mediaShade"></div>
+          ${productTagHtml(p)}
+          ${!p.outOfStock ? '<div class="addFab" aria-hidden="true">+</div>' : ""}
+          <div class="overlayName">${p.name}</div>
+        </div>
+        <div class="cardBody">
+          <div class="chips">${tags}</div>
+          <div class="priceRow">
+            <div class="price">${fmtKHR(p.price)}</div>
+            <div class="${stockClass}">${LABELS.en.inStock}: ${p.stock ?? "-"}</div>
+          </div>
+        </div>
+        <button class="cardAdd" type="button" ${p.outOfStock ? "disabled" : ""}>
+          ${p.outOfStock ? `${LABELS.en.unavailable} / ${LABELS.km.unavailable}` : `${LABELS.en.add} / ${LABELS.km.add}`}
+        </button>
+      `;
+
+      const addAction = () => {
+        if (p.outOfStock) return;
+        addToCart(p.id);
+      };
+      card.addEventListener("click", addAction);
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          addAction();
+        }
+      });
+
+      const addButton = card.querySelector(".cardAdd");
+      addButton.addEventListener("click", (e) => {
+        e.stopPropagation();
+        addAction();
+      });
+
+      grid.appendChild(card);
+    });
+
+    document.getElementById("count-all").textContent = PRODUCTS.length;
+    document.getElementById("count-coffee").textContent = PRODUCTS.filter((x) => x.cat === "coffee").length;
+    document.getElementById("count-tea").textContent = PRODUCTS.filter((x) => x.cat === "tea").length;
+    document.getElementById("count-bakery").textContent = PRODUCTS.filter((x) => x.cat === "bakery").length;
+    document.getElementById("count-snacks").textContent = PRODUCTS.filter((x) => x.cat === "snacks").length;
+  }
+
+  function addToCart(id) {
+    const product = PRODUCTS.find((p) => p.id === id);
+    if (!product || product.outOfStock) return;
+
+    const current = state.cart.get(id) || { qty: 0 };
+    current.qty += 1;
+    state.cart.set(id, current);
+    renderCart();
+    announce(`${product.name} added. Qty ${current.qty}.`);
+    const totalEl = document.getElementById("total");
+    totalEl.animate([{ transform: "scale(1)" }, { transform: "scale(1.03)" }, { transform: "scale(1)" }], { duration: 220 });
+  }
+
+  function decItem(id) {
+    const it = state.cart.get(id);
+    if (!it) return;
+    it.qty -= 1;
+    if (it.qty <= 0) state.cart.delete(id);
+    else state.cart.set(id, it);
+    renderCart();
+  }
+
+  function incItem(id) {
+    addToCart(id);
+  }
+
+  function removeItem(id) {
+    state.cart.delete(id);
+    renderCart();
+  }
+
+  function calc() {
+    let items = 0;
+    let subtotal = 0;
+    for (const [id, it] of state.cart.entries()) {
+      const p = PRODUCTS.find((x) => x.id === id);
+      if (!p) continue;
+      items += it.qty;
+      subtotal += p.price * it.qty;
+    }
+    const tax = Math.round(subtotal * TAX_RATE);
+    const service = 0;
+    const total = subtotal + tax + service;
+    return { items, subtotal, tax, service, total };
+  }
+
+  function renderCart() {
+    cartList.innerHTML = "";
+    if (state.cart.size === 0) {
+      cartList.innerHTML = `<div style="padding:18px 0;color:var(--gray-500);font-size:13px;">${LABELS.en.cartEmpty} / ${LABELS.km.cartEmpty}</div>`;
+    } else {
+      for (const [id, it] of state.cart.entries()) {
+        const p = PRODUCTS.find((x) => x.id === id);
+        const row = document.createElement("div");
+        row.className = "item";
+        row.innerHTML = `
+          <div class="iTop">
+            <div>
+              <div class="iname">${p.name}</div>
+              <div class="imeta">${LABELS.en.itemDefaultMeta} / ${LABELS.km.itemDefaultMeta}</div>
+            </div>
+            <div class="iPrice">${fmtKHR(p.price * it.qty)}</div>
+          </div>
+          <div class="iControls">
+            <div class="qty">
+              <button class="qbtn" type="button" title="Decrease" aria-label="Decrease quantity">−</button>
+              <div class="qval">${it.qty}</div>
+              <button class="qbtn" type="button" title="Increase" aria-label="Increase quantity">+</button>
+            </div>
+            <button class="trash" type="button" title="Remove" aria-label="Remove item">🗑</button>
+          </div>
+        `;
+        const [minus, plus] = row.querySelectorAll(".qbtn");
+        const trash = row.querySelector(".trash");
+        minus.addEventListener("click", () => decItem(id));
+        plus.addEventListener("click", () => incItem(id));
+        trash.addEventListener("click", () => removeItem(id));
+        cartList.appendChild(row);
+      }
+    }
+
+    const { items, subtotal, tax, service, total } = calc();
+    document.getElementById("itemsCount").textContent = items;
+    document.getElementById("subtotal").textContent = fmtKHR(subtotal);
+    document.getElementById("tax").textContent = fmtKHR(tax);
+    document.getElementById("service").textContent = fmtKHR(service);
+    document.getElementById("total").textContent = fmtKHR(total);
+  }
+
+  function setCategory(catId) {
+    document.querySelectorAll(".cat").forEach((x) => {
+      const active = x.dataset.cat === catId;
+      x.classList.toggle("active", active);
+      x.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    state.cat = catId;
+    renderGrid();
+  }
+
+  document.querySelectorAll(".cat button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setCategory(btn.closest(".cat").dataset.cat);
+    });
+  });
+
+  q.addEventListener("input", (e) => {
+    state.q = e.target.value;
+    renderGrid();
+  });
+
+  function trapFocus(e) {
+    if (e.key !== "Tab") return;
+    const focusable = modalDialog.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function openModal() {
+    const { total } = calc();
+    state.lastFocusedElement = document.activeElement;
+    payTotal.textContent = fmtKHR(total);
+    received.value = "";
+    change.value = fmtKHR(0);
+    payHint.textContent = `${LABELS.en.payHintDefault} / ${LABELS.km.payHintDefault}`;
+    modalBack.style.display = "flex";
+    modalBack.setAttribute("aria-hidden", "false");
+    modalDialog.addEventListener("keydown", trapFocus);
+    setTimeout(() => received.focus(), 50);
+  }
+
+  function close() {
+    modalBack.style.display = "none";
+    modalBack.setAttribute("aria-hidden", "true");
+    modalDialog.removeEventListener("keydown", trapFocus);
+    if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === "function") {
+      state.lastFocusedElement.focus();
+    }
+  }
+
+  chargeBtn.addEventListener("click", () => {
+    if (state.cart.size === 0) return alert(`${LABELS.en.cartEmptyAlert} / ${LABELS.km.cartEmptyAlert}`);
+    openModal();
+  });
+
+  holdBtn.addEventListener("click", () => {
+    alert(`${LABELS.en.saveHint}\n${LABELS.km.saveHint}`);
+  });
+
+  closeModal.addEventListener("click", close);
+  cancelBtn.addEventListener("click", close);
+  modalBack.addEventListener("click", (e) => {
+    if (e.target === modalBack) close();
+  });
+
+  document.querySelectorAll(".qpay").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".qpay").forEach((x) => x.classList.remove("primary"));
+      b.classList.add("primary");
+      state.payMethod = b.dataset.pay;
+      payHint.textContent = state.payMethod === "khqr"
+        ? `${LABELS.en.payHintKhqr} / ${LABELS.km.payHintKhqr}`
+        : `${LABELS.en.payHintSelected} ${state.payMethod.toUpperCase()} / ${LABELS.km.payHintSelected} ${state.payMethod.toUpperCase()}`;
+    });
+  });
+
+  received.addEventListener("input", () => {
+    const { total } = calc();
+    const val = parseInt((received.value || "0").replace(/[^0-9]/g, ""), 10) || 0;
+    const ch = Math.max(0, val - total);
+    change.value = fmtKHR(ch);
+  });
+
+  completeBtn.addEventListener("click", () => {
+    if (state.payMethod === "khqr") {
+      alert(`${LABELS.en.paymentKhqrDemo}\n${LABELS.km.paymentKhqrDemo}`);
+    } else {
+      alert(`${LABELS.en.paymentDone}\n${LABELS.km.paymentDone}`);
+    }
+    state.cart.clear();
+    renderCart();
+    announce("Cart cleared after payment.");
+    close();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const target = e.target;
+    const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+    if (e.key === "/" && !typing) {
+      e.preventDefault();
+      q.focus();
+      return;
+    }
+    if (e.key === "F2") {
+      e.preventDefault();
+      q.focus();
+    }
+    if (e.key === "F4") {
+      e.preventDefault();
+      holdBtn.click();
+    }
+    if (e.key === "F8") {
+      e.preventDefault();
+      chargeBtn.click();
+    }
+    if (e.key === "Escape" && modalBack.style.display === "flex") {
+      close();
+    }
+  });
+
+  applyLabels();
+  tick();
+  setInterval(tick, 1000 * 10);
+  renderGrid();
+  renderCart();
+</script>
+</body>
+</html>

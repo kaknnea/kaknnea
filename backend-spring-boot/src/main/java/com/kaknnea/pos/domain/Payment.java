@@ -8,6 +8,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.List;
 
 @Entity
@@ -31,6 +32,10 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sale_id")
     private Sale sale;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shift_id")
+    private Shift shift;
 
     @Column(name = "method", length = 30)
     private String method;
@@ -103,7 +108,54 @@ public class Payment {
     }
 
     public void setMethod(String method) {
-        this.method = method;
+        this.method = method == null ? null : method.trim().toUpperCase(Locale.ROOT);
+        if (paymentMethod == null && this.method != null && !this.method.isBlank()) {
+            this.paymentMethod = fromLegacyMethod(this.method);
+        }
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
+        if ((method == null || method.isBlank()) && paymentMethod != null) {
+            this.method = toLegacyMethod(paymentMethod);
+        }
+    }
+
+    @PrePersist
+    @PreUpdate
+    void syncPaymentMethodFields() {
+        if ((method == null || method.isBlank()) && paymentMethod != null) {
+            method = toLegacyMethod(paymentMethod);
+        }
+        if (paymentMethod == null && method != null && !method.isBlank()) {
+            paymentMethod = fromLegacyMethod(method);
+        }
+    }
+
+    private static String toLegacyMethod(PaymentMethod paymentMethod) {
+        return switch (paymentMethod) {
+            case CASH -> "CASH";
+            case KHQR -> "KHQR";
+            case ABA -> "ABA";
+            case WING -> "WING";
+            case CARD, CREDIT_CARD, DEBIT_CARD -> "CARD";
+            case BANK_TRANSFER -> "BANK_TRANSFER";
+            case MOBILE_WALLET -> "KHQR";
+        };
+    }
+
+    private static PaymentMethod fromLegacyMethod(String rawMethod) {
+        return switch (rawMethod.trim().toUpperCase(Locale.ROOT)) {
+            case "CASH" -> PaymentMethod.CASH;
+            case "KHQR", "QR" -> PaymentMethod.KHQR;
+            case "ABA" -> PaymentMethod.ABA;
+            case "WING" -> PaymentMethod.WING;
+            case "CARD", "CREDIT_CARD" -> PaymentMethod.CREDIT_CARD;
+            case "DEBIT_CARD" -> PaymentMethod.DEBIT_CARD;
+            case "MOBILE_WALLET" -> PaymentMethod.MOBILE_WALLET;
+            case "BANK_TRANSFER", "TRANSFER" -> PaymentMethod.BANK_TRANSFER;
+            default -> PaymentMethod.CASH;
+        };
     }
 
     // Business methods for new Payment
@@ -161,6 +213,10 @@ public class Payment {
     @RequiredArgsConstructor
     public enum PaymentMethod {
         CASH("Cash"),
+        KHQR("KHQR"),
+        ABA("ABA"),
+        WING("Wing"),
+        CARD("Card"),
         CREDIT_CARD("Credit Card"),
         DEBIT_CARD("Debit Card"),
         MOBILE_WALLET("Mobile Wallet"),

@@ -1,0 +1,646 @@
+@import './sidebar-min.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* utility for visually hidden accessible text */
+.sr-only {
+  @apply absolute w-px h-px overflow-hidden whitespace-nowrap border-0 p-0 m-0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+}
+
+/* Boost Noto Sans Khmer to render at the same visual size as Latin fonts */
+@font-face {
+  font-family: 'Noto Sans Khmer';
+  src: local('Noto Sans Khmer');
+  size-adjust: 118%;
+  font-display: swap;
+}
+
+:root {
+  font-family: 'Noto Sans Khmer', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 17px;
+  --color-primary: #27695c;
+  --color-primary-strong: #16362d;
+  --color-primary-soft: #67c2a8;
+  --color-surface: #f3f8f5;
+  --color-card: #ffffff;
+  --color-border: #d7e0dc;
+  --color-neutral: #64748b;
+  --color-text: #10231d;
+}
+
+body {
+  background: #f9fafb;
+  color: var(--color-text);
+  visibility: hidden; /* Prevent FOUC */
+}
+
+.pos-shell {
+  @apply min-h-screen bg-white text-gray-900;
+}
+
+.pos-sidebar {
+  @apply flex flex-col w-64 gap-4 border-r border-gray-200 bg-gradient-to-b from-white via-slate-50 to-slate-100 p-6 text-gray-900 shadow-xl transition-all duration-300;
+}
+
+.pos-topbar {
+  @apply sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4;
+}
+
+.pos-nav-link {
+  @apply flex items-center gap-3 rounded-xl px-3 py-2 text-gray-600 transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-900;
+}
+
+.pos-nav-link-active {
+  background: #eaf4ef;
+  color: #0f3d2e;
+  border-left: 3px solid #1a6b59;
+  @apply rounded-xl;
+}
+
+.pos-nav-section {
+  @apply px-3 pt-4 pb-1 text-[0.68rem] font-bold uppercase tracking-widest text-gray-400;
+}
+
+.pos-nav-icon {
+  @apply flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700;
+}
+
+.pos-nav-text {
+  @apply flex flex-col gap-0.5;
+}
+
+.pos-nav-title {
+  @apply text-sm font-semibold text-gray-900;
+}
+
+.pos-nav-subtext {
+  @apply text-xs font-medium text-gray-500;
+}
+
+.pos-header-nav-link {
+  @apply flex items-center gap-2 rounded-lg px-3 py-2 text-gray-600 transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-900;
+}
+
+.pos-header-nav-active {
+  background: #eaf4ef;
+  color: #0f3d2e;
+  @apply shadow-sm;
+}
+
+/* Enterprise sidebar nav — aligned with app-shell.component.css design system */
+.sidebar-nav-link {
+  position: relative;
+  @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-gray-600
+    transition-all duration-150
+    hover:bg-emerald-50 hover:text-emerald-900
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300;
+}
+
+.sidebar-nav-active {
+  background: #eaf4ef;
+  color: #0f3d2e;
+  border-left: 3px solid #1a6b59;
+  @apply pl-3;
+}
+
+.sidebar-nav-icon {
+  @apply text-lg min-w-[1.5rem] text-center;
+}
+
+.pos-ghost-button {
+  @apply rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-gray-300 hover:text-gray-900;
+}
+
+.pos-card {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+  @apply rounded-[1.25rem];
+}
+
+.pos-button {
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-strong) 100%);
+  box-shadow: 0 14px 24px rgba(39, 105, 92, 0.2);
+  @apply min-h-[48px] rounded-xl px-4 py-2 font-semibold text-white transition-all active:translate-y-[2px] active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30;
+}
+
+.pos-input {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  @apply mt-1 w-full rounded-xl px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 transition-all;
+}
+
+.pos-label {
+  color: #4d645b;
+  @apply inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em];
+}
+
+.pos-page {
+  @apply space-y-6;
+}
+
+.pos-panel {
+  @apply pos-card p-5;
+}
+
+.pos-heading {
+  color: var(--color-text);
+  @apply text-[2.1rem] font-semibold leading-tight;
+}
+
+.pos-subtitle {
+  color: #61756d;
+  @apply text-sm;
+}
+
+.pos-pill {
+  @apply inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold;
+}
+
+.pos-pill-success {
+  @apply border-green-200 bg-green-50 text-green-700;
+}
+
+.pos-pill-danger {
+  @apply border-red-200 bg-red-50 text-red-600;
+}
+
+.pos-pill-warning {
+  @apply border-yellow-200 bg-yellow-50 text-yellow-700;
+}
+
+.pos-pill-muted {
+  @apply border-gray-200 bg-gray-50 text-gray-500;
+}
+
+.pos-secondary-button {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #374151;
+  @apply min-h-[48px] rounded-xl px-4 py-2 text-sm font-semibold transition-all hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200;
+}
+
+.pos-list {
+  @apply space-y-2;
+}
+
+.pos-list-item {
+  @apply flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm;
+}
+
+/* Payment Method Buttons */
+.payment-method-btn {
+  @apply relative flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white p-4 text-left font-semibold text-gray-700 shadow-sm transition-all hover:border-blue-300 hover:bg-blue-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-300;
+  min-height: 80px;
+}
+
+.payment-method-btn.selected {
+  @apply border-blue-500 bg-blue-50 shadow-lg;
+}
+
+.payment-method-btn:disabled {
+  @apply cursor-not-allowed opacity-50;
+}
+
+.payment-icon {
+  @apply flex h-12 w-12 items-center justify-center rounded-lg bg-gray-100 text-2xl;
+}
+
+.payment-method-btn.selected .payment-icon {
+  @apply bg-blue-100;
+}
+
+.payment-text {
+  @apply flex-1;
+}
+
+.payment-title {
+  @apply text-sm font-bold text-gray-900;
+}
+
+.payment-subtitle {
+  @apply text-xs text-gray-500;
+}
+
+.status-indicator {
+  @apply absolute top-2 right-2 flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-semibold shadow-sm;
+}
+
+.status-dot {
+  @apply h-2 w-2 rounded-full;
+}
+
+.status-dot.offline {
+  @apply bg-red-500;
+}
+
+.status-text {
+  @apply text-gray-600;
+}
+
+/* Quick Cash Buttons */
+.quick-cash-btn {
+  @apply relative flex flex-col items-center justify-center gap-1 rounded-lg border border-gray-200 bg-gradient-to-br from-green-50 to-emerald-50 p-3 text-center font-bold text-green-700 shadow-sm transition-all hover:border-green-300 hover:bg-gradient-to-br hover:from-green-100 hover:to-emerald-100 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-green-300 active:scale-95;
+  min-height: 60px;
+}
+
+.cash-amount {
+  @apply text-sm font-bold;
+}
+
+.cash-icon {
+  @apply text-lg;
+}
+
+/* Payment Status Indicators */
+.payment-input {
+  @apply text-xl font-bold text-center;
+}
+
+.payment-status-row {
+  @apply flex items-center justify-between rounded-lg bg-white/50 p-3 shadow-sm;
+}
+
+.status-label {
+  @apply text-sm font-semibold text-slate-600;
+}
+
+.status-value {
+  @apply text-xl font-bold;
+}
+
+.status-value.paid {
+  @apply text-emerald-600;
+}
+
+.status-value.pending {
+  @apply text-rose-600;
+}
+
+.status-value.change-amount {
+  @apply text-emerald-600;
+}
+
+.status-indicator {
+  @apply flex items-center justify-center;
+}
+
+.status-dot {
+  @apply h-3 w-3 rounded-full;
+}
+
+.status-dot.paid {
+  @apply bg-emerald-500;
+}
+
+.status-dot.pending {
+  @apply bg-rose-500;
+}
+
+.status-icon {
+  @apply text-lg;
+}
+
+/* Numpad Buttons */
+.numpad-btn {
+  @apply flex items-center justify-center rounded-lg border border-gray-200 bg-white p-4 text-center font-bold text-gray-700 shadow-sm transition-all hover:border-blue-300 hover:bg-blue-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-300 active:scale-95;
+  min-height: 60px;
+  font-size: 1.25rem;
+}
+
+.numpad-number {
+  @apply text-xl font-bold;
+}
+
+.numpad-icon {
+  @apply text-2xl;
+}
+
+.numpad-text {
+  @apply text-sm font-semibold;
+}
+
+.backspace-btn {
+  @apply hover:bg-red-50 hover:border-red-300;
+}
+
+.clear-btn {
+  @apply hover:bg-orange-50 hover:border-orange-300;
+}
+
+/* QR Payment Card */
+.qr-payment-card {
+  @apply rounded-xl border-2 border-dashed border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-6;
+}
+
+.qr-placeholder {
+  @apply text-center mb-4;
+}
+
+.qr-icon {
+  @apply text-6xl mb-2;
+}
+
+.qr-text {
+  @apply text-lg font-bold text-blue-700 mb-1;
+}
+
+.qr-subtitle {
+  @apply text-sm text-blue-600;
+}
+
+.qr-instructions {
+  @apply space-y-2;
+}
+
+.instruction-step {
+  @apply flex items-center gap-3 rounded-lg bg-white/70 p-3 shadow-sm;
+}
+
+.step-number {
+  @apply flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-xs font-bold text-white;
+}
+
+.step-text {
+  @apply text-sm font-semibold text-gray-700;
+}
+
+.pos-modal {
+  @apply fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4;
+}
+
+.pos-modal-card {
+  @apply pos-card w-full max-w-2xl p-5;
+}
+
+.pos-badge {
+  @apply inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-600;
+}
+
+.pos-banner-warning {
+  @apply flex items-center justify-between gap-2 rounded-xl border-2 border-yellow-300 bg-yellow-50 px-4 py-3 text-sm font-semibold text-yellow-900 shadow-lg;
+}
+
+.pos-banner-success {
+  @apply flex items-center justify-between gap-2 rounded-xl border-2 border-green-300 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800 shadow-lg;
+}
+
+/* Touch-optimized components */
+.pos-touch-target {
+  @apply min-h-[48px] min-w-[48px];
+}
+
+/* Loading spinner */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pos-spinner {
+  @apply inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent;
+}
+
+/* Smooth scale animations */
+.scale-98 {
+  transform: scale(0.98);
+}
+
+.animate-slideUp {
+  animation: slideUp 0.3s ease-out;
+}
+
+.animate-scaleIn {
+  animation: scaleIn 0.3s ease-out;
+}
+
+.animate-fadeInDown {
+  animation: fadeInDown 0.3s ease-out;
+}
+
+/* Line clamp utilities */
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Modern divider */
+.pos-divider {
+  @apply h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent;
+}
+
+/* Section card with hover effect */
+.pos-section {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+  @apply rounded-[1.25rem] p-5 transition hover:shadow-md;
+}
+
+/* Tag/badge styling */
+.pos-tag {
+  border-color: rgba(39, 105, 92, 0.1);
+  background: #eef6f2;
+  color: var(--color-primary);
+  @apply inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-semibold;
+}
+
+.pos-chip {
+  border: 1px solid rgba(39, 105, 92, 0.12);
+  background: #eef6f2;
+  color: var(--color-primary);
+  @apply inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition hover:bg-emerald-100;
+}
+
+.pos-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, rgba(39, 105, 92, 0.1), rgba(103, 194, 168, 0.16));
+  color: var(--color-primary);
+}
+
+.cart-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-border);
+  background: linear-gradient(135deg, rgba(39, 105, 92, 0.12), rgba(103, 194, 168, 0.22));
+  color: #27695c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* Grid background pattern */
+.pos-grid-bg {
+  @apply bg-[linear-gradient(rgba(209,213,219,0.3)_1px,transparent_1px),linear-gradient(90deg,rgba(209,213,219,0.3)_1px,transparent_1px)] bg-[size:60px_60px];
+}
+
+/* Additional print control when printing receipts */
+body.printing-receipt {
+  /* Ensure no background colors or images interfere */
+  background: white !important;
+  background-image: none !important;
+}
+
+/* Extra aggressive hiding for receipt printing */
+body.printing-receipt * {
+  /* Hide all elements except those explicitly marked as visible */
+  visibility: hidden !important;
+}
+
+body.printing-receipt .invoice-container,
+body.printing-receipt .invoice-container * {
+  /* Show only the receipt */
+  visibility: visible !important;
+}
+
+/* Global Print Styles - Hide all UI elements except receipt content */
+@media print {
+  /* Hide everything by default */
+  * {
+    visibility: hidden !important;
+  }
+
+  /* Hide common UI elements */
+  nav,
+  aside,
+  header,
+  footer,
+  .sidebar,
+  .navbar,
+  .navigation,
+  .menu,
+  .header,
+  .footer,
+  .nav,
+  .side-panel,
+  .drawer,
+  .topbar,
+  .pos-sidebar,
+  .pos-topbar,
+  .pos-nav-link,
+  .pos-nav-section,
+  .pos-nav-icon,
+  .pos-nav-text,
+  .pos-tag,
+  .pos-grid-bg {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Hide buttons, inputs, and interactive elements */
+  button,
+  input,
+  select,
+  textarea,
+  .btn,
+  .button,
+  a,
+  [role="button"],
+  [onclick] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Hide modals, overlays, dialogs, and popups */
+  .modal,
+  .overlay,
+  .dialog,
+  .popup,
+  .tooltip,
+  .dropdown,
+  .menu,
+  .notification,
+  .toast,
+  .alert {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Hide loading spinners and indicators */
+  .loading,
+  .spinner,
+  .progress,
+  .skeleton {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Reset body for clean printing */
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    font-family: 'Courier New', monospace !important;
+  }
+
+  /* Show only receipt content - this will be overridden by component-specific styles */
+  .invoice-container,
+  .invoice-container * {
+    visibility: visible !important;
+  }
+
+  /* Hide any remaining layout containers */
+  .container,
+  .wrapper,
+  .layout,
+  .page,
+  .content,
+  .main {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

@@ -1,0 +1,106 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/app_config.dart';
+import '../../../core/services/api_service.dart';
+import 'cart_service.dart';
+
+/// Abstract service for held ticket operations in POS.
+/// Extend this class to provide concrete implementations.
+///
+/// Consider returning a Result/Either type for error handling.
+abstract class HeldTicketService {
+  /// API service dependency (may be unused by local impls)
+  final ApiService api;
+
+  /// Cart service dependency (unused by default but kept for symmetry)
+  final CartService cartService;
+
+  HeldTicketService(final ApiService api, final CartService cartService)
+      : api = api,
+        cartService = cartService;
+
+  /// Fetch held tickets (raw JSON maps)
+  Future<List<Map<String, dynamic>>> fetchHeldTickets();
+
+  /// Hold a ticket
+  Future<bool> holdTicket({required final Map<String, dynamic> ticketData});
+
+  /// Release a held ticket
+  Future<bool> releaseTicket({required final String ticketId});
+}
+
+/// Simple in-memory implementation used when sync is disabled or in tests.
+class LocalHeldTicketService extends HeldTicketService {
+  final Map<String, Map<String, dynamic>> _store = {};
+  int _nextId = 1;
+
+  LocalHeldTicketService(super.api, super.cartService);
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchHeldTickets() async {
+    return _store.values.toList();
+  }
+
+  @override
+  Future<bool> holdTicket({required Map<String, dynamic> ticketData}) async {
+    // if ticketData contains an id and the store already has an entry,
+    // treat this as an update rather than create a new ticket.
+    final providedId = ticketData['id']?.toString();
+    if (providedId != null && _store.containsKey(providedId)) {
+      final copy = Map<String, dynamic>.from(ticketData);
+      copy['id'] = providedId;
+      _store[providedId] = copy;
+      return true;
+    }
+
+    final id = (_nextId++).toString();
+    final copy = Map<String, dynamic>.from(ticketData);
+    copy['id'] = id;
+    _store[id] = copy;
+    return true;
+  }
+
+  @override
+  Future<bool> releaseTicket({required String ticketId}) async {
+    _store.remove(ticketId);
+    return true;
+  }
+}
+
+/// Network-backed implementation that calls the backend REST API.
+class ApiHeldTicketService extends HeldTicketService {
+  ApiHeldTicketService(super.api, super.cartService);
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchHeldTickets() async {
+    final resp = await api.get<List<dynamic>>('/api/pos/held-tickets');
+    return resp.cast<Map<String, dynamic>>();
+  }
+
+  @override
+  Future<bool> holdTicket({required Map<String, dynamic> ticketData}) async {
+    final resp = await api.post<Map<String, dynamic>>(
+      '/api/pos/held-tickets',
+      data: ticketData,
+    );
+    return resp != null;
+  }
+
+  @override
+  Future<bool> releaseTicket({required String ticketId}) async {
+    await api.delete<void>('/api/pos/held-tickets/$ticketId');
+    return true;
+  }
+}
+
+/// Provider for HeldTicketService.
+/// Selects the network or local implementation via a config flag.
+final Provider<HeldTicketService> heldTicketServiceProvider =
+    Provider<HeldTicketService>((final ref) {
+  final ApiService api = ref.read(apiServiceProvider);
+  final CartService cartService = ref.read(cartServiceProvider);
+  if (AppConfig.enableHeldTicketSync) {
+    return ApiHeldTicketService(api, cartService);
+  }
+  return LocalHeldTicketService(api, cartService);
+});

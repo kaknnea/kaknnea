@@ -18,7 +18,7 @@ public class UserController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('ADMIN', 'OWNER', 'MANAGER')")
     public List<UserDtos.UserResponse> list() {
         return userService.list();
     }

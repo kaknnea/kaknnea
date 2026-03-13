@@ -24,4 +24,25 @@ public class Supplier extends BaseEntity {
 
     @Column(length = 255)
     private String address;
+
+    @Column(name = "contact_person", length = 120)
+    private String contactPerson;
+
+    @Column(name = "payment_terms", length = 120)
+    private String paymentTerms;
+
+    @Column(name = "lead_time_days")
+    private Integer leadTimeDays;
+
+    @Column(name = "tax_id", length = 80)
+    private String taxId;
+
+    @Column(name = "default_currency", nullable = false, length = 12)
+    private String defaultCurrency = "KHR";
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(length = 255)
+    private String notes;
 }

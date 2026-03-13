@@ -1,144 +1,83 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend_flutter_pos/pos/providers/product_provider.dart';
-import 'package:frontend_flutter_pos/pos/services/product_service.dart';
-import 'package:frontend_flutter_pos/core/services/api_service.dart';
-// Adjust these imports to match your actual file structure
-import 'package:frontend_flutter_pos/pos/models/product_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
+import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
+import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 
-// 1. Create a Fake Repository/Service to avoid complex mocking
-// This simulates the backend response
-class FakeProductRepository {
-  Future<List<Product>> getProducts() async => <Product>[
-        const Product(
-          id: 1,
-          sku: 'SKU-1',
-          barcode: '111111',
-          nameEn: 'Coca Cola',
-          nameKm: 'កូកា-កូឡា',
-          price: 1.5,
-        ),
-        const Product(
-          id: 2,
-          sku: 'SKU-2',
-          barcode: '222222',
-          nameEn: 'Pepsi',
-          nameKm: 'ប៉ាប់ស៊ី',
-          price: 1.5,
-        ),
-        const Product(
-          id: 3,
-          sku: 'SKU-3',
-          barcode: '333333',
-          nameEn: 'Angkor Beer',
-          nameKm: 'អង្គរ',
-          price: 2,
-          categoryId: 2,
-        ),
-        const Product(
-          id: 4,
-          sku: 'SKU-4',
-          barcode: '444444',
-          nameEn: 'Water',
-          nameKm: 'ទឹក',
-          price: 0.5,
-          categoryId: 1,
-        ),
-      ];
-}
-
-// Fake ProductService to avoid network calls in tests
-class FakeProductService extends ProductService {
-  FakeProductService() : super(apiService);
+/// Simple in-memory implementation for provider unit tests.
+class _InMemoryProductService extends ProductService {
+  final List<Product> _store = [];
 
   @override
   Future<List<Product>> getProducts({
-    final String? query,
-    final int? categoryId,
-    final int page = 0,
-    final int size = 100,
+    String? query,
+    int? categoryId,
+    int page = 0,
+    int size = 100,
   }) async {
-    final all = await FakeProductRepository().getProducts();
-    var filtered = all;
-    if (categoryId != null) {
-      filtered = filtered
-          .where((final Product p) => p.categoryId == categoryId)
-          .toList();
-    }
-    if (query != null && query.isNotEmpty) {
-      final q = query.toLowerCase();
-      filtered = filtered
-          .where(
-            (final Product p) =>
-                p.nameEn.toLowerCase().contains(q) ||
-                p.nameKm.toLowerCase().contains(q),
-          )
-          .toList();
-    }
-    return filtered;
+    return List.of(_store);
   }
 
   @override
-  Future<List<Category>> getCategories() async => <Category>[];
+  Future<Product> createProduct(Product product) async {
+    final created = product.copyWith(id: _store.length + 1);
+    _store.add(created);
+    return created;
+  }
 
   @override
-  Future<List<Product>> getPopularProducts({final int limit = 10}) async =>
-      (await FakeProductRepository().getProducts()).take(limit).toList();
+  Future<Product> updateProduct(Product product) async {
+    final idx = _store.indexWhere((p) => p.id == product.id);
+    if (idx != -1) {
+      _store[idx] = product;
+    }
+    return product;
+  }
 
   @override
-  Future<List<Product>> getLowStockProducts() async =>
-      (await FakeProductRepository().getProducts())
-          .where((final Product p) => (p.stock ?? 0) < 10)
-          .toList();
+  Future<void> deleteProduct(int id) async {
+    _store.removeWhere((p) => p.id == id);
+  }
+
+  @override
+  Future<List<Category>> getCategories() async => [];
+
+  @override
+  Future<List<Product>> getPopularProducts({int limit = 10}) async => [];
+
+  @override
+  Future<List<Product>> getLowStockProducts() async => [];
 }
 
 void main() {
-  group('ProductProvider Search Logic', () {
-    late ProviderContainer container;
-    late FakeProductRepository fakeRepository;
+  test('ProductNotifier add/update/delete cycle', () async {
+    final service = _InMemoryProductService();
+    final container = ProviderContainer(overrides: [
+      productServiceProvider.overrideWithValue(service),
+    ]);
+    addTearDown(container.dispose);
 
-    setUp(() {
-      fakeRepository = FakeProductRepository();
-      container = ProviderContainer(
-        overrides: <Override>[
-          // Override the product service provider to use our Fake service
-          productServiceProvider.overrideWithValue(FakeProductService()),
-        ],
-      );
-    });
+    final notifier = container.read(productsProvider.notifier);
 
-    tearDown(() {
-      container.dispose();
-    });
+    // start empty
+    await notifier.loadProducts();
+    expect(container.read(productsProvider).value, isEmpty);
 
-    test('searchProducts should filter by name (case insensitive)', () async {
-      final notifier = container.read(productsProvider.notifier);
+    // add new product
+    final prod = Product.sample().copyWith(nameEn: 'Foo');
+    await notifier.addProduct(prod);
+    expect(container.read(productsProvider).value?.length, 1);
+    var fetched = container.read(productsProvider).value!.first;
+    expect(fetched.nameEn, 'Foo');
 
-      // 1. Load initial data
-      // We assume loadProducts populates the internal list
-      await notifier.loadProducts();
+    // update
+    final updated = fetched.copyWith(nameEn: 'Bar');
+    await notifier.updateProduct(updated);
+    fetched = container.read(productsProvider).value!.first;
+    expect(fetched.nameEn, 'Bar');
 
-      // 2. Perform Search
-      await notifier.searchProducts('cola');
-
-      // 3. Verify State
-      final state = container.read(productsProvider);
-
-      expect(state.hasValue, true);
-      expect(state.value!.length, 1);
-      expect(state.value!.first.nameEn, 'Coca Cola');
-    });
-
-    test('searchProducts should return all products when query is empty',
-        () async {
-      final notifier = container.read(productsProvider.notifier);
-      await notifier.loadProducts();
-
-      // Search then clear
-      await notifier.searchProducts('cola');
-      await notifier.searchProducts('');
-
-      expect(container.read(productsProvider).value!.length, 4);
-    });
+    // delete
+    await notifier.deleteProduct(fetched.id);
+    expect(container.read(productsProvider).value, isEmpty);
   });
 }

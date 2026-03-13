@@ -1,48 +1,70 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend_flutter_pos/pos/providers/product_provider.dart';
-// Adjust these imports to match your actual file structure
-import 'package:frontend_flutter_pos/pos/models/product_models.dart';
-import 'package:frontend_flutter_pos/pos/services/product_service.dart';
-import 'package:frontend_flutter_pos/core/services/api_service.dart';
+import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
+import 'package:frontend_flutter_pos/features/pos/providers/category_provider.dart';
+import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
+import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
+// import 'package:frontend_flutter_pos/core/services/api_service.dart';
 // import 'package:frontend_flutter_pos/pos/repositories/product_repository.dart';
 
 // 1. Create a Fake Repository/Service to avoid complex mocking
 // This simulates the backend response
 class FakeProductRepository {
   Future<List<Product>> getProducts() async => <Product>[
-        const Product(
+        Product(
           id: 1,
           sku: 'SKU-1',
           barcode: '111111',
           nameEn: 'Coca Cola',
           nameKm: 'កូកា-កូឡា',
           price: 1.5,
+          cost: 1.0,
+          stock: 100,
+          active: true,
+          trackInventory: true,
+          imageUrl: null,
+          categoryId: 1,
         ),
-        const Product(
+        Product(
           id: 2,
           sku: 'SKU-2',
           barcode: '222222',
           nameEn: 'Pepsi',
           nameKm: 'ប៉ាប់ស៊ី',
           price: 1.5,
+          cost: 1.0,
+          stock: 100,
+          active: true,
+          trackInventory: true,
+          imageUrl: null,
+          categoryId: 1,
         ),
-        const Product(
+        Product(
           id: 3,
           sku: 'SKU-3',
           barcode: '333333',
           nameEn: 'Angkor Beer',
           nameKm: 'អង្គរ',
-          price: 2,
+          price: 2.0,
+          cost: 1.5,
+          stock: 50,
+          active: true,
+          trackInventory: true,
+          imageUrl: null,
           categoryId: 2,
         ),
-        const Product(
+        Product(
           id: 4,
           sku: 'SKU-4',
           barcode: '444444',
           nameEn: 'Water',
           nameKm: 'ទឹក',
           price: 0.5,
+          cost: 0.2,
+          stock: 200,
+          active: true,
+          trackInventory: true,
+          imageUrl: null,
           categoryId: 1,
         ),
       ];
@@ -50,7 +72,10 @@ class FakeProductRepository {
 
 // Fake ProductService to avoid network calls in tests
 class FakeProductService extends ProductService {
-  FakeProductService() : super(apiService);
+  final List<Category> _categories;
+  FakeProductService({List<Category>? categories})
+      : _categories = categories ?? [],
+        super();
 
   @override
   Future<List<Product>> getProducts({
@@ -80,7 +105,7 @@ class FakeProductService extends ProductService {
   }
 
   @override
-  Future<List<Category>> getCategories() async => <Category>[];
+  Future<List<Category>> getCategories() async => List.of(_categories);
 
   @override
   Future<List<Product>> getPopularProducts({final int limit = 10}) async =>
@@ -89,24 +114,27 @@ class FakeProductService extends ProductService {
   @override
   Future<List<Product>> getLowStockProducts() async =>
       (await FakeProductRepository().getProducts())
-          .where((final Product p) => (p.stock ?? 0) < 10)
+          .where((final Product p) => p.stock < 10)
           .toList();
+
+  @override
+  Future<Product> createProduct(Product product) async => product;
+  @override
+  Future<Product> updateProduct(Product product) async => product;
+  @override
+  Future<void> deleteProduct(int id) async {}
 }
 
 void main() {
   group('ProductProvider Search Logic', () {
     late ProviderContainer container;
-    late FakeProductRepository fakeRepository;
+    // Removed unused fakeRepository variable
 
     setUp(() {
-      fakeRepository = FakeProductRepository();
       container = ProviderContainer(
         overrides: <Override>[
           // Override the product service provider to use our Fake service
           productServiceProvider.overrideWithValue(FakeProductService()),
-
-          // If you can't override the repo easily, you might need to mock the service
-          // or ensure ProductProvider accepts the repo in constructor for testing.
         ],
       );
     });
@@ -143,6 +171,29 @@ void main() {
       await notifier.searchProducts('');
 
       expect(container.read(productsProvider).value!.length, 4);
+    });
+
+    test('categoriesProvider yields data from service', () async {
+      final container2 = ProviderContainer(overrides: [
+        productServiceProvider.overrideWithValue(
+          FakeProductService(categories: [
+            Category(
+              id: 10,
+              nameEn: 'Cats',
+              nameKm: 'កាត',
+              active: true,
+            ),
+          ]),
+        ),
+      ]);
+      addTearDown(container2.dispose);
+
+      final catsValue = container2.read(categoriesProvider);
+      expect(catsValue.hasValue, true);
+      final cats = catsValue.value;
+      expect(cats, isNotNull);
+      expect(cats, hasLength(1));
+      expect(cats![0].nameEn, 'Cats');
     });
   });
 }

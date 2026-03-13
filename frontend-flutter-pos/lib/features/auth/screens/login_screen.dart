@@ -1,10 +1,11 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/models/auth_models.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/config/app_config.dart';
 
+/// Entry point for user authentication. Presents login form and
+/// dispatches credentials to the [authProvider].
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 

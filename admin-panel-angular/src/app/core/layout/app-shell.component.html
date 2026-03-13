@@ -1,0 +1,158 @@
+<div class="layout-wrapper">
+  <button
+    *ngIf="layout.isMobile() && !layout.sidebarOpen()"
+    type="button"
+    class="mobile-menu-btn"
+    (click)="toggleSidebar()"
+    aria-label="Open menu"
+  >
+    <app-icon name="menu"></app-icon>
+  </button>
+
+  <div
+    *ngIf="layout.sidebarOpen() && layout.isMobile()"
+    class="sidebar-overlay"
+    (click)="toggleSidebar()"
+  ></div>
+
+  <aside class="sidebar" [class.open]="layout.sidebarOpen()" [class.min]="sidebarState.minimized()">
+    <div class="sidebar-shell">
+      <div class="sidebar-body">
+
+        <!-- ── Brand header ── -->
+        <div class="sidebar-header">
+          <div class="sidebar-brand-lockup">
+            <div class="logo" [attr.title]="sidebarState.minimized() ? 'KAKNNEA POS' : null">
+              <img
+                *ngIf="businessLogoUrl(); else logoFallback"
+                class="logo-image"
+                [src]="businessLogoUrl()"
+                alt="Business logo"
+              />
+              <ng-template #logoFallback>K</ng-template>
+            </div>
+            <div *ngIf="!sidebarState.minimized()" class="brand">
+              <div class="brand-name">KAKNNEA</div>
+              <span class="brand-sub">POS System</span>
+            </div>
+          </div>
+          <button
+            *ngIf="!sidebarState.minimized()"
+            type="button"
+            class="sidebar-utility-btn"
+            (click)="toggleSidebarMin()"
+            aria-label="Collapse menu"
+          >
+            <app-icon name="keyboard_double_arrow_left"></app-icon>
+          </button>
+          <button
+            *ngIf="sidebarState.minimized()"
+            type="button"
+            class="sidebar-utility-btn"
+            (click)="toggleSidebarMin()"
+            aria-label="Expand menu"
+          >
+            <app-icon name="keyboard_double_arrow_right"></app-icon>
+          </button>
+        </div>
+
+        <!-- ── Navigation ── -->
+        <nav class="sidebar-nav" aria-label="Main menu">
+          <ng-container *ngFor="let group of sidebarGroups()">
+
+            <!-- ── Expanded mode ── -->
+            <div *ngIf="!sidebarState.minimized()" class="sidebar-section">
+
+              <!-- Section toggle with chevron -->
+              <button
+                type="button"
+                class="sidebar-section-toggle"
+                (click)="toggleGroup(group.label)"
+                [attr.aria-expanded]="isGroupOpen(group.label)"
+              >
+                <span class="sidebar-section-toggle-left">
+                  <app-icon [name]="group.icon" class="sidebar-section-icon"></app-icon>
+                  <span class="sidebar-section-label">{{ groupLabel(group) }}</span>
+                </span>
+                <app-icon
+                  name="expand_more"
+                  class="sidebar-chevron"
+                  [class.sidebar-chevron-open]="isGroupOpen(group.label)"
+                ></app-icon>
+              </button>
+
+              <!-- Sub-items: text only, indented -->
+              <div *ngIf="isGroupOpen(group.label)" class="sidebar-submenu">
+                <ng-container *ngFor="let item of group.items">
+                  <a
+                    *ngIf="isItemNavigable(item); else disabledSubItem"
+                    [routerLink]="item.path"
+                    [queryParams]="item.queryParams"
+                    [routerLinkActiveOptions]="{ exact: false }"
+                    routerLinkActive="active"
+                    class="sidebar-sublink"
+                    [attr.aria-label]="itemLabel(item)"
+                    (click)="closeSidebarMobile()"
+                  >{{ itemLabel(item) }}</a>
+
+                  <ng-template #disabledSubItem>
+                    <div class="sidebar-sublink sidebar-sublink-disabled">{{ itemLabel(item) }}</div>
+                  </ng-template>
+                </ng-container>
+              </div>
+
+            </div>
+
+            <!-- ── Minimized mode: icon-only items with divider ── -->
+            <div *ngIf="sidebarState.minimized()" class="sidebar-section-min">
+              <div class="sidebar-min-divider"></div>
+              <ng-container *ngFor="let item of group.items">
+                <a
+                  *ngIf="isItemNavigable(item)"
+                  [routerLink]="item.path"
+                  [queryParams]="item.queryParams"
+                  [routerLinkActiveOptions]="{ exact: false }"
+                  routerLinkActive="active"
+                  class="sidebar-link-min"
+                  [attr.title]="itemLabel(item)"
+                  (click)="closeSidebarMobile()"
+                >
+                  <app-icon [name]="item.icon"></app-icon>
+                </a>
+              </ng-container>
+            </div>
+
+          </ng-container>
+        </nav>
+
+      </div>
+
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="app-topbar">
+      <div class="app-topbar-spacer"></div>
+      <div class="app-topbar-actions">
+        <div class="topbar-user-card">
+          <div class="topbar-avatar">{{ initials() }}</div>
+          <div class="topbar-user-meta">
+            <strong>{{ authSignal().user?.fullName || 'User' }}</strong>
+            <span class="topbar-user-role">{{ primaryRoleLabel() }}</span>
+          </div>
+        </div>
+        <div class="topbar-language-switcher" aria-label="Language switcher">
+          <button type="button" class="topbar-lang-btn" [class.active]="language() === 'km'" (click)="setLanguage('km')">KM</button>
+          <button type="button" class="topbar-lang-btn" [class.active]="language() === 'en'" (click)="setLanguage('en')">EN</button>
+        </div>
+        <button type="button" class="topbar-logout-btn" (click)="logout()" aria-label="Sign out">
+          <app-icon name="logout"></app-icon>
+          <span>Sign out</span>
+        </button>
+      </div>
+    </div>
+    <main class="content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

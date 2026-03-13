@@ -38,10 +38,12 @@ Map<String, dynamic> _$AuthResponseToJson(AuthResponse instance) =>
 LoginRequest _$LoginRequestFromJson(Map<String, dynamic> json) => LoginRequest(
       email: json['email'] as String,
       password: json['password'] as String,
+      terminalId: json['terminalId'] as String?,
     );
 
 Map<String, dynamic> _$LoginRequestToJson(LoginRequest instance) =>
     <String, dynamic>{
       'email': instance.email,
       'password': instance.password,
+      'terminalId': instance.terminalId,
     };

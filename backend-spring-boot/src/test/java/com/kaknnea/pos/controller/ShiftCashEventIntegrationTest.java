@@ -28,6 +28,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -132,6 +133,7 @@ class ShiftCashEventIntegrationTest {
                 .andReturn();
 
         Long saleId = asLong(createSaleResult.getResponse().getContentAsString(), "id");
+        Long saleLineId = asNestedLong(createSaleResult.getResponse().getContentAsString(), "lines", 0, "id");
 
         // Pay sale with CASH, should produce SALE_CASH.
         mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
@@ -143,7 +145,18 @@ class ShiftCashEventIntegrationTest {
         // Refund part with CASH, should produce REFUND_CASH.
         mockMvc.perform(post("/api/pos/sales/" + saleId + "/refund")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"amount\":5.00,\"method\":\"CASH\",\"reason\":\"Test refund\"}"))
+                        .content("""
+                                {
+                                  "method": "CASH",
+                                  "reason": "Test refund",
+                                  "lines": [
+                                    {
+                                      "saleLineId": %d,
+                                      "quantity": 0.5
+                                    }
+                                  ]
+                                }
+                                """.formatted(saleLineId)))
                 .andExpect(status().isOk());
 
         // Verify shift cash events include expected types.
@@ -222,8 +235,186 @@ class ShiftCashEventIntegrationTest {
                 .andExpect(jsonPath("$[*].id", not(hasItem(openSaleId.intValue()))));
     }
 
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE"
+    })
+    void paidSale_cannotBeEditedAfterTenderStarts_andNonCashOverpayIsRejected() throws Exception {
+        mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":50.00}"))
+                .andExpect(status().isOk());
+
+        String createSaleJson = """
+                {
+                  "taxRate": 0.00,
+                  "invoiceDiscount": 0.00,
+                  "clientRef": "sale-lock-test",
+                  "lines": [
+                    {
+                      "productId": %d,
+                      "quantity": 1,
+                      "unitPrice": 10.00,
+                      "lineDiscount": 0.00
+                    }
+                  ]
+                }
+                """.formatted(product.getId());
+
+        Long saleId = asLong(mockMvc.perform(post("/api/pos/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createSaleJson))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "id");
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payments\":[{\"method\":\"KHQR\",\"amount\":11.00}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Non-cash payment cannot exceed the remaining balance"));
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payments\":[{\"method\":\"CASH\",\"amount\":5.00}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paidAmount").value(5.0));
+
+        mockMvc.perform(put("/api/pos/sales/" + saleId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "taxRate": 0.00,
+                                  "invoiceDiscount": 0.00,
+                                  "clientRef": "sale-lock-test-update",
+                                  "lines": [
+                                    {
+                                      "productId": %d,
+                                      "quantity": 2,
+                                      "unitPrice": 10.00,
+                                      "lineDiscount": 0.00
+                                    }
+                                  ]
+                                }
+                                """.formatted(product.getId())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Sale cannot be edited after payment has started"));
+    }
+
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND"
+    })
+    void receipt_containsShiftStoreAndTenderBreakdown() throws Exception {
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":80.00}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Long shiftId = asLong(openShiftResult.getResponse().getContentAsString(), "id");
+
+        Long saleId = asLong(mockMvc.perform(post("/api/pos/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "taxRate": 0.00,
+                                  "invoiceDiscount": 0.00,
+                                  "clientRef": "receipt-metadata-test",
+                                  "lines": [
+                                    {
+                                      "productId": %d,
+                                      "quantity": 1,
+                                      "unitPrice": 10.00,
+                                      "lineDiscount": 0.00
+                                    }
+                                  ]
+                                }
+                                """.formatted(product.getId())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "id");
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payments\":[{\"method\":\"CASH\",\"amount\":6.00},{\"method\":\"KHQR\",\"amount\":4.00}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID"));
+
+        mockMvc.perform(get("/api/pos/sales/" + saleId + "/receipt"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shiftId").value(shiftId))
+                .andExpect(jsonPath("$.cashierName").isNotEmpty())
+                .andExpect(jsonPath("$.storeName").isNotEmpty())
+                .andExpect(jsonPath("$.payments[?(@.method=='CASH')]").exists())
+                .andExpect(jsonPath("$.payments[?(@.method=='KHQR')]").exists())
+                .andExpect(jsonPath("$.changeAmount").value(0.0));
+    }
+
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND"
+    })
+    void refundApproval_isRequiredForManualOrNonCashRefunds() throws Exception {
+        mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":80.00}"))
+                .andExpect(status().isOk());
+
+        Long saleId = asLong(mockMvc.perform(post("/api/pos/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "taxRate": 0.00,
+                                  "invoiceDiscount": 0.00,
+                                  "clientRef": "refund-approval-test",
+                                  "lines": [
+                                    {
+                                      "productId": %d,
+                                      "quantity": 1,
+                                      "unitPrice": 10.00,
+                                      "lineDiscount": 0.00
+                                    }
+                                  ]
+                                }
+                                """.formatted(product.getId())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "id");
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payments\":[{\"method\":\"KHQR\",\"amount\":10.00}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID"));
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/refund")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":10.00,\"method\":\"KHQR\",\"reason\":\"Gateway reversal\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Manager email is required for this refund"));
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/refund")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "amount": 10.00,
+                                  "method": "KHQR",
+                                  "reason": "Gateway reversal",
+                                  "managerEmail": "manager@kaknnea.local",
+                                  "managerPassword": "Password123!",
+                                  "approvalReason": "Approved test refund",
+                                  "forceApproval": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REFUNDED"));
+    }
+
     private Long asLong(String json, String key) throws Exception {
         JsonNode root = objectMapper.readTree(json);
         return root.get(key).asLong();
+    }
+
+    private Long asNestedLong(String json, String arrayKey, int index, String key) throws Exception {
+        JsonNode root = objectMapper.readTree(json);
+        return root.get(arrayKey).get(index).get(key).asLong();
     }
 }

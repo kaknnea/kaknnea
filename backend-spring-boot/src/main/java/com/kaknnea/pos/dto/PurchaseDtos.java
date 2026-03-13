@@ -49,6 +49,9 @@ public class PurchaseDtos {
     @Data
     public static class PurchaseLineResponse {
         private Long productId;
+        private String productNameEn;
+        private String productNameKm;
+        private String purchaseUnitCode;
         private BigDecimal quantity;
         private BigDecimal unitCost;
         private BigDecimal lineTotal;

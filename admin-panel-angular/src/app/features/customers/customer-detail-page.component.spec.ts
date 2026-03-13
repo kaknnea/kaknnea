@@ -1,0 +1,146 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { CustomerDetailPageComponent } from './customer-detail-page.component';
+import { ApiService } from '../../core/services/api.service';
+import { ToastService } from '../../core/services/toast.service';
+
+describe('CustomerDetailPageComponent', () => {
+  let fixture: ComponentFixture<CustomerDetailPageComponent>;
+  let component: CustomerDetailPageComponent;
+  let api: jasmine.SpyObj<ApiService>;
+  let toast: jasmine.SpyObj<ToastService>;
+
+  beforeEach(async () => {
+    api = jasmine.createSpyObj<ApiService>('ApiService', ['get', 'post', 'put', 'delete']);
+    toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'warning']);
+
+    api.get.and.callFake(((url: string) => {
+      if (url === '/api/settings/invoice') return of({ defaultInvoiceFormat: 'STANDARD' });
+      if (url === '/api/customers/1') return of({
+        id: 1,
+        code: 'CUST00001',
+        displayName: 'Test Customer',
+        nameEn: 'Test Customer',
+        nameKm: 'តេស្ត',
+        phone: '+85512345678',
+        email: 'test@example.com',
+        address: 'Phnom Penh',
+        notes: 'Priority customer',
+        creditBalance: 0,
+        creditLimit: 100
+      });
+      if (url === '/api/customers/1/history') return of([{ saleId: 10, status: 'PAID', grandTotal: 25, paidAmount: 25, createdAt: new Date().toISOString() }]);
+      if (url === '/api/payments/customer/1') return of({ payments: [] });
+      if (url === '/api/customers/1/credit-ledger') {
+        return of({
+          entries: [
+            { entryType: 'CREDIT_SALE', saleId: 11, invoiceNumber: 'SALE-11', amount: 40, createdAt: '2026-03-08T08:00:00.000Z', note: 'Credit sale' },
+            { entryType: 'COLLECTION', paymentId: 3, amount: -10, createdAt: '2026-03-09T08:00:00.000Z', note: 'Repayment' }
+          ]
+        });
+      }
+      if (url === '/api/finance/ar-summary') {
+        return of({
+          totalOutstanding: 40,
+          totalCreditLimit: 100,
+          invoiceCount: 1,
+          aging: [{ bucket: '1-30 days', amount: 40, count: 1 }],
+          invoices: [{ saleId: 11, customerId: 1, customerName: 'Test Customer', status: 'CREDIT', outstandingAmount: 40, ageDays: 10 }]
+        });
+      }
+      if (url === '/api/pos/sales/10/receipt') {
+        return of({
+          saleId: 10,
+          lines: [
+            { saleLineId: 101, nameEn: 'Coffee', qty: 2, refundedQty: 0, unitPrice: 10 },
+            { saleLineId: 102, nameEn: 'Tea', qty: 1, refundedQty: 0, unitPrice: 5 }
+          ]
+        });
+      }
+      return of([]);
+    }) as any);
+    api.post.and.returnValue(of({}));
+    api.put.and.returnValue(of({}));
+    api.delete.and.returnValue(of({}));
+
+    await TestBed.configureTestingModule({
+      imports: [CustomerDetailPageComponent, RouterTestingModule],
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: ToastService, useValue: toast },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: '1' }) } }
+        }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CustomerDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should send line-based refund payloads for selected quantities', () => {
+    component.openRefundModal({ saleId: 10, paidAmount: 25 });
+    component.updateRefundLineQty(0, 1);
+    component.updateRefund('reason', 'Returned item');
+    component.submitRefund();
+
+    expect(api.post).toHaveBeenCalledWith('/api/pos/sales/10/refund', {
+      amount: 10,
+      method: 'CASH',
+      reason: 'Returned item',
+      lines: [{ saleLineId: 101, quantity: 1 }]
+    });
+  });
+
+  it('should require manager approval for non-cash refunds', () => {
+    component.openRefundModal({ saleId: 10, paidAmount: 25 });
+    component.updateRefundLineQty(0, 1);
+    component.updateRefund('method', 'KHQR');
+    component.updateRefund('reason', 'Gateway refund');
+
+    component.submitRefund();
+
+    expect(component.showRefundApprovalModal()).toBeTrue();
+    expect(api.post).not.toHaveBeenCalledWith('/api/pos/sales/10/refund', jasmine.objectContaining({
+      method: 'KHQR',
+      reason: 'Gateway refund'
+    }));
+
+    component.submitApprovedRefund({
+      email: 'manager@kaknnea.local',
+      password: 'Password123!',
+      note: 'Approved refund'
+    });
+
+    expect(api.post).toHaveBeenCalledWith('/api/pos/sales/10/refund', {
+      amount: 10,
+      method: 'KHQR',
+      reason: 'Gateway refund',
+      lines: [{ saleLineId: 101, quantity: 1 }],
+      managerEmail: 'manager@kaknnea.local',
+      managerPassword: 'Password123!',
+      approvalReason: 'Approved refund',
+      forceApproval: true
+    });
+  });
+
+  it('surfaces customer receivable summary cards', () => {
+    expect(component.outstanding()).toBe(40);
+    expect(component.agingAmount('1-30')).toBe(40);
+    expect(fixture.nativeElement.textContent).toContain('Outstanding Balance');
+    expect(fixture.nativeElement.textContent).toContain('Priority customer');
+  });
+
+  it('builds ledger rows with running balance', () => {
+    const rows = component.ledgerRows();
+    expect(rows.length).toBe(2);
+    expect(rows[0].debit).toBe(40);
+    expect(rows[0].runningBalance).toBe(40);
+    expect(rows[1].credit).toBe(10);
+    expect(rows[1].runningBalance).toBe(30);
+  });
+});

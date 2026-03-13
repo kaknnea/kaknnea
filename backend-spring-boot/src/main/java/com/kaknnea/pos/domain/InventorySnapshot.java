@@ -31,6 +31,21 @@ public class InventorySnapshot {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal quantity;
 
+    @Column(name = "counted_quantity", precision = 18, scale = 2)
+    private BigDecimal countedQuantity;
+
+    @Column(name = "variance_quantity", precision = 18, scale = 2)
+    private BigDecimal varianceQuantity;
+
+    @Column(name = "count_status", nullable = false, length = 20)
+    private String countStatus = "SNAPSHOT";
+
+    @Column(name = "posted_at")
+    private Instant postedAt;
+
+    @Column(length = 255)
+    private String notes;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 }

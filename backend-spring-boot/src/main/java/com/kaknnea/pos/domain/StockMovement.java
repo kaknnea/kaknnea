@@ -33,6 +33,9 @@ public class StockMovement {
     @Column(length = 255)
     private String reason;
 
+    @Column(name = "created_by", length = 100)
+    private String createdBy;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 }

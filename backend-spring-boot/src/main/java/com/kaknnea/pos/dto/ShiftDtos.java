@@ -12,6 +12,7 @@ public class ShiftDtos {
     public static class OpenShiftRequest {
         @NotNull
         private BigDecimal openingCash;
+        private Long storeId;
     }
 
     @Data
@@ -43,12 +44,17 @@ public class ShiftDtos {
         private BigDecimal closingCash;
         private BigDecimal expectedCash;
         private BigDecimal variance;
+        private Long storeId;
+        private String storeName;
         private Long openedBy;
         private Long closedBy;
         private Long approvedBy;
         private String approvalNote;
         private BigDecimal salesTotal;
         private long salesCount;
+        private BigDecimal cashSales = BigDecimal.ZERO;
+        private BigDecimal cashRefunds = BigDecimal.ZERO;
+        private BigDecimal manualCashEvents = BigDecimal.ZERO;
     }
 
     @Data

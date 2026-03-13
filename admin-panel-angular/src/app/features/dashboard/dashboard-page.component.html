@@ -1,0 +1,282 @@
+<div class="dashboard-page">
+  <section class="dashboard-hero" role="banner" aria-labelledby="dashboardTitle">
+    <div>
+      <p class="dashboard-eyebrow">{{ getGreetingMessage() }}</p>
+      <h1 id="dashboardTitle">{{ t('dashboard.hero.welcome_back') }}, {{ getCurrentUserName() }}</h1>
+      <p class="dashboard-subtitle">
+        {{ currentDate | date: 'EEEE, d MMMM y' }}. {{ t('dashboard.hero.subtitle') }}
+      </p>
+    </div>
+
+    <div class="hero-status-card" [class.active]="!!currentShift()">
+      <div class="hero-status-heading">
+        <span class="status-dot" [class.active]="!!currentShift()"></span>
+        <span>{{ getShiftStatusText() }}</span>
+      </div>
+      <strong>{{ getShiftDuration() }}</strong>
+      <span>{{ todaysTransactions() }} {{ t('dashboard.hero.transactions_processed_today') }}</span>
+    </div>
+  </section>
+
+  <section *ngIf="hasPermissionWarnings()" class="access-note" [attr.aria-label]="t('dashboard.access_note.aria_label')">
+    <app-icon name="lock" ariaHidden="true"></app-icon>
+    <span>
+      {{ t('dashboard.access_note.prefix') }}
+      {{ permissionDeniedSections().join(', ') }}.
+    </span>
+  </section>
+
+  <section class="metrics-grid" [attr.aria-label]="t('dashboard.metrics.aria_label')">
+    <app-metric-card
+      iconName="receipt_long"
+      [value]="todaysTransactions()"
+      [label]="t('dashboard.metrics.todays_orders.label')"
+      [subtitle]="t('dashboard.metrics.todays_orders.subtitle')"
+      trendClass="positive"
+      trendIconName="trending_up"
+      [trendValue]="getOrdersTrendValue()"
+      [ariaLabel]="t('dashboard.metrics.todays_orders.label')"
+    ></app-metric-card>
+
+    <app-metric-card
+      iconName="groups"
+      [value]="totalCustomers() | number"
+      [label]="t('dashboard.metrics.total_customers.label')"
+      [subtitle]="t('dashboard.metrics.total_customers.subtitle')"
+      trendClass="positive"
+      trendIconName="person_add"
+      [trendValue]="getCustomerTrendValue()"
+      [ariaLabel]="t('dashboard.metrics.total_customers.label')"
+    ></app-metric-card>
+
+    <app-metric-card
+      iconName="payments"
+      [value]="formatCurrency(todaysSales())"
+      [label]="t('dashboard.metrics.todays_sales.label')"
+      [subtitle]="t('dashboard.metrics.todays_sales.subtitle')"
+      [trendClass]="todaysSales() > 0 ? 'positive' : 'neutral'"
+      [trendIconName]="todaysSales() > 0 ? 'trending_up' : 'horizontal_rule'"
+      [trendValue]="getSalesTrendValue()"
+      [ariaLabel]="t('dashboard.metrics.todays_sales.label')"
+    ></app-metric-card>
+
+    <app-metric-card
+      iconName="inventory_2"
+      [value]="lowStockItems()"
+      [label]="t('dashboard.metrics.low_stock.label')"
+      [subtitle]="t('dashboard.metrics.low_stock.subtitle')"
+      [warning]="lowStockItems() > 0"
+      [trendClass]="lowStockItems() > 0 ? 'negative' : 'positive'"
+      [trendIconName]="lowStockItems() > 0 ? 'warning' : 'check_circle'"
+      [trendValue]="lowStockItems() > 0 ? t('dashboard.trend.needs_review') : t('dashboard.trend.healthy')"
+      [ariaLabel]="t('dashboard.metrics.low_stock.label')"
+    ></app-metric-card>
+  </section>
+
+  <section class="dashboard-grid">
+    <article class="panel panel-chart" aria-labelledby="salesOverviewTitle">
+      <div class="panel-header">
+        <div>
+          <p class="panel-eyebrow">{{ t('dashboard.panels.performance') }}</p>
+          <h2 id="salesOverviewTitle">{{ t('dashboard.panels.sales_overview') }}</h2>
+        </div>
+        <button type="button" class="text-action" (click)="navigateTo('/reports')">
+          {{ t('dashboard.actions.view_reports') }}
+        </button>
+      </div>
+
+      <div class="chart-card" [class.chart-card-muted]="!hasPermission('REPORTS_VIEW')">
+        <div class="chart-bars" aria-hidden="true">
+          <div
+            *ngFor="let bar of salesChartBars; index as index"
+            class="chart-bar"
+            [style.height.%]="bar"
+            [style.animationDelay.ms]="index * 90"
+          ></div>
+        </div>
+
+        <div class="chart-summary">
+          <div>
+            <span>{{ t('dashboard.chart.revenue_today') }}</span>
+            <strong>{{ formatCurrency(todaysSales()) }}</strong>
+          </div>
+          <div>
+            <span>{{ t('dashboard.chart.open_shift') }}</span>
+            <strong>{{ getShiftStatusText() }}</strong>
+          </div>
+          <div>
+            <span>{{ t('dashboard.chart.low_stock') }}</span>
+            <strong>{{ lowStockItems() }} {{ t('dashboard.items') }}</strong>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel panel-side" aria-labelledby="shiftSummaryTitle">
+      <div class="panel-header">
+        <div>
+          <p class="panel-eyebrow">{{ t('dashboard.panels.employees') }}</p>
+          <h2 id="shiftSummaryTitle">{{ t('dashboard.panels.shift_summary') }}</h2>
+        </div>
+      </div>
+
+      <dl class="shift-stats">
+        <div>
+          <dt>{{ t('dashboard.shift.status') }}</dt>
+          <dd [class]="getShiftStatusClass()">{{ getShiftStatusText() }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('dashboard.shift.duration') }}</dt>
+          <dd>{{ getShiftDuration() }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('dashboard.shift.transactions') }}</dt>
+          <dd>{{ todaysTransactions() }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('dashboard.shift.expected_cash') }}</dt>
+          <dd>{{ formatCurrency(getExpectedCash()) }}</dd>
+        </div>
+      </dl>
+
+      <div class="action-row">
+        <button type="button" class="primary-btn" (click)="navigateTo('/pos')">{{ t('dashboard.actions.add_sale') }}</button>
+        <button type="button" class="secondary-btn" (click)="navigateTo('/shifts')">
+          {{ t('dashboard.actions.manage_shift') }}
+        </button>
+      </div>
+    </article>
+  </section>
+
+  <section class="content-grid">
+    <article class="panel" aria-labelledby="recentSalesTitle">
+      <div class="panel-header">
+        <div>
+          <p class="panel-eyebrow">{{ t('dashboard.panels.transactions') }}</p>
+          <h2 id="recentSalesTitle">{{ t('dashboard.panels.recent_sales') }}</h2>
+        </div>
+        <span class="panel-meta">{{ recentSales().length }} {{ t('dashboard.recent_sales.latest_orders') }}</span>
+      </div>
+
+      <div *ngIf="recentSales().length; else emptySalesState" class="sales-list">
+        <div class="sales-list-head">
+          <span>{{ t('dashboard.recent_sales.order') }}</span>
+          <span>{{ t('dashboard.recent_sales.customer') }}</span>
+          <span>{{ t('dashboard.recent_sales.amount') }}</span>
+          <span>{{ t('dashboard.recent_sales.status') }}</span>
+          <span>{{ t('dashboard.recent_sales.date') }}</span>
+        </div>
+
+        <div class="sales-row" *ngFor="let sale of recentSales(); trackBy: trackBySaleId">
+          <div class="sale-primary">
+            <div class="sale-icon">
+              <app-icon [name]="getSaleTypeIcon(sale)" ariaHidden="true"></app-icon>
+            </div>
+            <div>
+              <strong>{{ getSaleReference(sale) }}</strong>
+              <span>{{ getOrderModeText(sale.orderMode) }}</span>
+            </div>
+          </div>
+          <span>{{ sale.customerName || sale.cashierName || t('dashboard.recent_sales.walk_in_customer') }}</span>
+          <strong>{{ formatCurrency(sale.grandTotal) }}</strong>
+          <span class="status-pill" [class]="getSaleStatusClass(sale.status)">{{ sale.status }}</span>
+          <span>{{ formatDate(sale.createdAt) }}</span>
+        </div>
+      </div>
+
+      <ng-template #emptySalesState>
+        <div class="empty-state">
+          <div class="empty-icon">
+            <app-icon name="receipt_long" ariaHidden="true"></app-icon>
+          </div>
+          <h3>{{ t('dashboard.recent_sales.empty_title') }}</h3>
+          <p>{{ t('dashboard.recent_sales.empty_description') }}</p>
+          <button type="button" class="primary-btn" (click)="navigateTo('/pos')">
+            {{ t('dashboard.actions.open_pos') }}
+          </button>
+        </div>
+      </ng-template>
+    </article>
+
+    <article class="panel" aria-labelledby="popularProductsTitle">
+      <div class="panel-header">
+        <div>
+          <p class="panel-eyebrow">{{ t('dashboard.panels.products') }}</p>
+          <h2 id="popularProductsTitle">{{ t('dashboard.panels.popular_products') }}</h2>
+        </div>
+        <button type="button" class="text-action" (click)="navigateTo('/products')">
+          {{ t('dashboard.actions.manage_products') }}
+        </button>
+      </div>
+
+      <div *ngIf="popularProducts().length; else emptyProductsState" class="product-grid">
+        <div class="product-card" *ngFor="let product of popularProducts(); trackBy: trackByProductId">
+          <div class="product-avatar">{{ getProductInitial(product) }}</div>
+          <strong>{{ product.name || t('dashboard.products.unnamed_product') }}</strong>
+          <span>{{ getProductSales(product) }} {{ t('dashboard.products.sales') }}</span>
+          <span class="tag" *ngIf="isTrending(product)">{{ t('dashboard.products.trending') }}</span>
+        </div>
+      </div>
+
+      <ng-template #emptyProductsState>
+        <div class="empty-state compact">
+          <div class="empty-icon">
+            <app-icon name="inventory_2" ariaHidden="true"></app-icon>
+          </div>
+          <h3>{{ t('dashboard.products.empty_title') }}</h3>
+          <p>{{ t('dashboard.products.empty_description') }}</p>
+        </div>
+      </ng-template>
+    </article>
+  </section>
+
+  <section class="panel" aria-labelledby="workspaceDomainsTitle">
+    <div class="panel-header">
+      <div>
+        <p class="panel-eyebrow">{{ t('dashboard.panels.workspace') }}</p>
+        <h2 id="workspaceDomainsTitle">{{ t('dashboard.panels.business_domains') }}</h2>
+      </div>
+    </div>
+
+    <div class="quick-actions-grid">
+      <button
+        *ngFor="let domain of domainShortcuts"
+        type="button"
+        class="action-tile"
+        (click)="navigateTo(domain.route)"
+        [attr.aria-label]="domain.label"
+      >
+        <div class="action-icon-wrap">
+          <app-icon [name]="domain.icon" ariaHidden="true"></app-icon>
+        </div>
+        <strong>{{ domain.label }}</strong>
+        <span>{{ domain.description }}</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="quickActionsTitle">
+    <div class="panel-header">
+      <div>
+        <p class="panel-eyebrow">{{ t('dashboard.panels.shortcuts') }}</p>
+        <h2 id="quickActionsTitle">{{ t('dashboard.panels.continue_working') }}</h2>
+      </div>
+    </div>
+
+    <div class="quick-actions-grid">
+      <button
+        *ngFor="let action of quickActions"
+        type="button"
+        class="action-tile"
+        (click)="navigateTo(action.route)"
+        [attr.aria-label]="action.label"
+      >
+        <div class="action-icon-wrap">
+          <app-icon [name]="action.icon" ariaHidden="true"></app-icon>
+        </div>
+        <strong>{{ action.label }}</strong>
+        <span>{{ action.description }}</span>
+      </button>
+    </div>
+  </section>
+</div>

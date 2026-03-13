@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+target/
+
+# Generated files
+src/main.ts
+src/polyfills.ts
+
+# Config files
+angular.json
+tsconfig*.json
+package.json
+package-lock.json
+
+# Documentation
+*.md
+
+# Assets
+src/assets/

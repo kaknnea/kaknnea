@@ -43,8 +43,16 @@ export class I18nService {
     }
   }
 
+  private missingLogged = new Set<string>();
+
   t(key: string): string {
     const dict = this.dictSignal();
-    return dict[key] || this.fallbackDict[key] || key;
+    const value = dict[key] || this.fallbackDict[key];
+    if (!value && !this.missingLogged.has(key)) {
+      this.missingLogged.add(key);
+      // eslint-disable-next-line no-console
+      console.warn(`Missing translation key: ${key}`);
+    }
+    return value || key;
   }
 }

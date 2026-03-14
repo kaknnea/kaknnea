@@ -50,6 +50,40 @@
   "nav.item.tools-tax.label": "ពន្ធ",
   "nav.item.tools-staff.label": "បុគ្គលិក",
   "nav.item.tools-locations.label": "ទីតាំង",
+
+  "nav.item.admin-company.label": "ប្រវត្តិស្ថាប័ន",
+  "nav.item.admin-currencies.label": "រូបិយប័ណ្ណ",
+  "nav.item.admin-import-export.label": "នាំចូល / នាំចេញ",
+  "nav.item.admin-payment-methods.label": "វិធីសាស្ត្រ​ទូទាត់",
+  "nav.item.admin-pos-layout.label": "រចនាសម្ព័ន្ធ POS",
+  "nav.item.admin-printers.label": "ម៉ាស៊ីនបោះពុម្ព",
+  "nav.item.admin-settings.label": "ការកំណត់ទូទៅ",
+  "nav.item.admin-tax.label": "ពន្ធ",
+  "nav.item.admin-units.label": "ឯកតា",
+  "nav.item.admin-users.label": "អ្នកប្រើ និង តួនាទី",
+
+  "nav.item.catalog-bundles.label": "កញ្ចប់",
+  "nav.item.catalog-modifiers.label": "គ្រឿងបន្ថែម",
+
+  "nav.item.purchasing-grn.label": "ទទួលទំនិញ",
+  "nav.item.purchasing-orders.label": "បញ្ជាទិញ",
+  "nav.item.purchasing-returns.label": "ត្រឡប់ឥវ៉ាន់",
+  "nav.item.purchasing-rfqs.label": "សំណើសុំសម្រង់",
+  "nav.item.purchasing-transfers.label": "ផ្ទេរស្តុក",
+
+  "nav.item.reports-inventory.label": "របាយការណ៍ស្តុក",
+  "nav.item.reports-profit.label": "របាយការណ៍ប្រាក់ចំណេញ",
+  "nav.item.reports-owner-eod.label": "សង្ខេបចុងថ្ងៃ",
+
+  "nav.item.sales-history.label": "ប្រវត្តិការលក់",
+  "nav.item.sales-delivery-notes.label": "ការដឹកជញ្ជូន",
+  "nav.item.sales-pos.label": "ចំណុចលក់ (POS)",
+  "nav.item.sales-quotes.label": "សម្រង់ / គម្រោង",
+
+  "nav.item.operations-branches.label": "សាខា",
+  "nav.item.operations-shifts.label": "វេន",
+  "nav.item.operations-tables.label": "តារាង",
+
   "nav.item.create-product.label": "ផលិតផលថ្មី",
   "nav.item.create-product.description": "បន្ថែមផលិតផលថ្មីទៅកាតាឡុក"
 }

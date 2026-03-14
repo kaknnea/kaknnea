@@ -6,14 +6,17 @@ import { CommonModule } from '@angular/common';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <span
-      class="app-icon material-symbols-outlined"
+    <svg
+      class="app-icon"
       [attr.aria-hidden]="ariaHidden ? 'true' : null"
-      [style.fontSize]="size"
+      [attr.width]="size"
+      [attr.height]="size"
       [style.color]="color"
+      role="img"
     >
-      {{ name }}
-    </span>
+      <use [attr.href]="spriteHref"></use>
+      <title *ngIf="title">{{ title }}</title>
+    </svg>
   `,
   styles: [
     `
@@ -27,12 +30,18 @@ import { CommonModule } from '@angular/common';
   ]
 })
 export class IconComponent {
-  /** Material symbol name, e.g. 'inventory', 'point_of_sale' */
+  /** Icon name matching an <symbol id="..."> element in assets/icons.svg */
   @Input() name = '';
+  /** Optional title for accessibility */
+  @Input() title?: string;
   /** CSS font-size value (e.g. '24px', '1.5rem') */
   @Input() size = '1em';
   /** optional color override */
   @Input() color?: string;
   /** hide from assistive tech by default */
   @Input() ariaHidden = true;
+
+  get spriteHref() {
+    return `assets/icons.svg#${this.name}`;
+  }
 }

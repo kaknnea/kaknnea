@@ -47,14 +47,14 @@ interface ProductFormModel {
           <div>
             <div class="pos-label">
               <app-icon name="inventory_2" size="1rem" ariaHidden="true"></app-icon>
-              Product setup
+              {{ t('products.setup_label') }}
             </div>
-            <div class="pos-heading">Add Product</div>
-            <div class="pos-subtitle">QuickBooks-style setup: create the item first, keep advanced controls below only when needed.</div>
+            <div class="pos-heading">{{ t('products.new_title') }}</div>
+            <div class="pos-subtitle">{{ t('products.new_subtitle') }}</div>
           </div>
           <div class="product-form-header-actions">
-            <a class="pos-secondary-button" routerLink="/price-lists">Price Lists</a>
-            <a class="pos-secondary-button" routerLink="/products">Close</a>
+            <a class="pos-secondary-button" routerLink="/price-lists">{{ t('products.price_lists') }}</a>
+            <a class="pos-secondary-button" routerLink="/products">{{ t('common.close') }}</a>
           </div>
         </div>
 
@@ -84,14 +84,6 @@ interface ProductFormModel {
               </div>
 
               <div class="product-form-grid">
-                <div class="product-form-span-2">
-                  <label class="pos-label">Product name</label>
-                  <input
-                    class="pos-input product-name-input"
-                    placeholder="Coffee Beans, Water Bottle, T-Shirt..."
-                    [ngModel]="primaryProductName()"
-                    (ngModelChange)="updatePrimaryName($event)" />
-                </div>
                 <div>
                   <label class="pos-label">English name</label>
                   <input class="pos-input" placeholder="Enter English name" [ngModel]="form().nameEn" (ngModelChange)="updateField('nameEn', $event)" />
@@ -294,7 +286,7 @@ interface ProductFormModel {
           <aside class="product-create-side">
             <div class="product-summary-card">
               <div class="product-section-title">Item summary</div>
-              <div class="product-summary-name">{{ primaryProductName() || 'New product' }}</div>
+              <div class="product-summary-name">{{ form().nameEn || form().nameKm || 'New product' }}</div>
               <div class="product-summary-type">{{ typeLabel(form().productType) }}</div>
 
               <div class="product-summary-grid">
@@ -689,6 +681,10 @@ export class ProductFormPageComponent {
   private router = inject(Router);
   private i18n = inject(I18nService);
 
+  t(key: string): string {
+    return this.i18n.t(key);
+  }
+
   loading = signal(false);
   categories = signal<Category[]>([]);
   units = signal<Unit[]>([]);
@@ -778,10 +774,6 @@ export class ProductFormPageComponent {
 
   typeLabel(type: string) {
     return type.replaceAll('_', ' ');
-  }
-
-  primaryProductName() {
-    return this.form().nameEn || this.form().nameKm;
   }
 
   hasName() {
@@ -942,7 +934,7 @@ export class ProductFormPageComponent {
   }
 
   private buildGeneratedSku() {
-    const base = this.slugify(this.primaryProductName() || 'ITEM') || 'ITEM';
+    const base = this.slugify((this.form().nameEn || this.form().nameKm || 'ITEM')) || 'ITEM';
     return `${base}-${this.generatedSeed()}`;
   }
 

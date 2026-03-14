@@ -985,6 +985,8 @@ export class ProductsPageComponent {
   private route = inject(ActivatedRoute);
   private i18n = inject(I18nService);
 
+  t = (key: string) => this.i18n.t(key);
+
   authSignal = authSignal;
   products = signal<Product[]>([]);
   categories = signal<Category[]>([]);

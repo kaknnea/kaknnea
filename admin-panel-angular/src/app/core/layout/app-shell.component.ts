@@ -79,8 +79,10 @@ export class AppShellComponent {
     return 'cashier';
   });
 
-  readonly sidebarGroups = computed<SidebarGroup[]>(() =>
-    this.getDomainOrder().flatMap((domainId) =>
+  readonly sidebarGroups = computed<SidebarGroup[]>(() => {
+    // Add language signal dependency so sidebar updates on language change
+    this.i18n.lang();
+    return this.getDomainOrder().flatMap((domainId) =>
       APP_NAV_DOMAINS
         .filter((domain) => domain.id === domainId)
         .map((domain) => {
@@ -92,8 +94,8 @@ export class AppShellComponent {
           );
           return { ...domain, items };
         })
-    ).filter((domain) => domain.items.length > 0)
-  );
+    ).filter((domain) => domain.items.length > 0);
+  });
 
   constructor() {
     this.api.get<any>('/api/settings/business').subscribe({

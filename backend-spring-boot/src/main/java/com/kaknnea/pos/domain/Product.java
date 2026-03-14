@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 @Getter
 @Setter
 public class Product extends BaseEntity {
-            @Column(name = "parent_product_id")
+            @Column(name = "parent_product_id", insertable = false, updatable = false)
             private Long parentProductId;
 
             @Column(name = "parent_product_name_en", length = 150)
@@ -64,7 +64,7 @@ public class Product extends BaseEntity {
         private BigDecimal lowStockThreshold = new BigDecimal("5.00");
 
         @ManyToOne(fetch = FetchType.LAZY)
-        @JoinColumn(name = "parent_product_id")
+        @JoinColumn(name = "parent_product_id", insertable = false, updatable = false)
         private Product parentProduct;
 
         @OneToMany(mappedBy = "bundleProduct", cascade = CascadeType.ALL, orphanRemoval = true)

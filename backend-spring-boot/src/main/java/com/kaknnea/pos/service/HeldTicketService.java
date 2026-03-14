@@ -234,7 +234,8 @@ public class HeldTicketService {
                 }
             }
 
-            target.setLines(targetLines);
+            target.getLines().clear();
+            target.getLines().addAll(targetLines);
             recalculateTotals(target);
             Sale created = saleRepository.save(target);
             created.setSaleNumber(defaultCode(created));

@@ -5,7 +5,7 @@ import { skipIfNoBackend } from './helpers/backend';
 test.describe('Authentication', () => {
   test('login page loads', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.locator('[formControlName="email"]')).toBeVisible();
+    await expect(page.locator('[formControlName="username"]')).toBeVisible();
     await expect(page.locator('[formControlName="password"]')).toBeVisible();
     await expect(page.getByRole('button', { name: /sign in/i })).toBeEnabled();
   });
@@ -24,7 +24,7 @@ test.describe('Authentication', () => {
   test('shows error on invalid credentials', async ({ page }) => {
     await skipIfNoBackend();
     await page.goto('/login');
-    await page.locator('[formControlName="email"]').fill('wrong@example.com');
+    await page.locator('[formControlName="username"]').fill('wrong@example.com');
     await page.locator('[formControlName="password"]').fill('wrongpassword');
     await page.getByRole('button', { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/login/);

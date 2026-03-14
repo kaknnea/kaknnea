@@ -8,6 +8,20 @@ RUN npm run build
 
 # ── Stage 2: Serve with Nginx ────────────────────────────────────────
 FROM nginx:alpine
+
+# Ensure default certs exist so nginx can start even if /etc/letsencrypt is not mounted.
+# If the host mounts real Let’s Encrypt certs at runtime, those will take precedence.
+RUN apk add --no-cache openssl \
+  && mkdir -p /etc/letsencrypt/live/kpos001.kaknnea.com /etc/letsencrypt/live/kmonitor.kaknnea.com \
+  && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+      -subj "/CN=kpos001.kaknnea.com" \
+      -keyout /etc/letsencrypt/live/kpos001.kaknnea.com/privkey.pem \
+      -out /etc/letsencrypt/live/kpos001.kaknnea.com/fullchain.pem \
+  && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+      -subj "/CN=kmonitor.kaknnea.com" \
+      -keyout /etc/letsencrypt/live/kmonitor.kaknnea.com/privkey.pem \
+      -out /etc/letsencrypt/live/kmonitor.kaknnea.com/fullchain.pem
+
 COPY --from=build /app/dist/kaknnea-pos/browser /usr/share/nginx/html
 COPY nginx.prod.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

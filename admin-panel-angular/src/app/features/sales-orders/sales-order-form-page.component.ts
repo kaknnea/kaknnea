@@ -577,12 +577,8 @@ export class SalesOrderFormPageComponent {
         this.currentOrder.set(order);
         this.form.set(toSalesOrderForm(order));
         this.captureSnapshot();
-        if (!this.isEditMode()) {
-          this.toast.success(this.t('sales_orders.created_success'));
-          this.router.navigate(['/sales-orders', order.id, 'edit'], { queryParamsHandling: 'preserve' });
-        } else {
-          this.toast.success(this.t('sales_orders.updated_success'));
-        }
+        this.toast.success(this.isEditMode() ? this.t('sales_orders.updated_success') : this.t('sales_orders.created_success'));
+        this.router.navigate(['/sales-orders']);
       },
       error: (err) => this.toast.error(err?.error?.message || this.t('sales_orders.error_save')),
       complete: () => this.saving.set(false)
@@ -616,6 +612,7 @@ export class SalesOrderFormPageComponent {
             this.captureSnapshot();
             this.toast.success(this.t('sales_orders.confirmed_success'));
             this.saving.set(false);
+            this.router.navigate(['/sales-orders']);
             return;
           }
           this.api.put<any>(`/api/pos/sales/${latestOrder.id}/hold`, {}).subscribe({
@@ -624,6 +621,7 @@ export class SalesOrderFormPageComponent {
               this.form.set(toSalesOrderForm(confirmed));
               this.captureSnapshot();
               this.toast.success(this.t('sales_orders.confirmed_success'));
+              this.router.navigate(['/sales-orders']);
             },
             error: (err) => this.toast.error(err?.error?.message || 'Failed to confirm sales order'),
             complete: () => this.saving.set(false)

@@ -85,33 +85,38 @@ type PaymentBreakdown = { method: string; total: number; count: number };
         <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <div>
             <label class="pos-label">Date From</label>
-            <input class="pos-input" type="date" [(ngModel)]="filters.from" />
+            <input class="pos-input" type="date" [(ngModel)]="filters.from" (change)="onFilterChange()" />
           </div>
           <div>
             <label class="pos-label">Date To</label>
-            <input class="pos-input" type="date" [(ngModel)]="filters.to" />
+            <input class="pos-input" type="date" [(ngModel)]="filters.to" (change)="onFilterChange()" />
           </div>
           <div>
             <label class="pos-label">Customer</label>
-            <select class="pos-input" [(ngModel)]="filters.customerId">
+            <select class="pos-input" [(ngModel)]="filters.customerId" (change)="onFilterChange()">
               <option value="">All</option>
               <option *ngFor="let o of customerOptions()" [value]="o.value">{{ o.label }}</option>
             </select>
           </div>
           <div>
             <label class="pos-label">Cashier</label>
-            <select class="pos-input" [(ngModel)]="filters.cashierId">
+            <select class="pos-input" [(ngModel)]="filters.cashierId" (change)="onFilterChange()">
               <option value="">All</option>
               <option *ngFor="let o of cashierOptions()" [value]="o.value">{{ o.label }}</option>
             </select>
           </div>
           <div>
             <label class="pos-label">Payment</label>
-            <select class="pos-input" [(ngModel)]="filters.payment">
+            <select class="pos-input" [(ngModel)]="filters.payment" (change)="onFilterChange()">
               <option value="">All</option>
               <option *ngFor="let o of paymentOptions()" [value]="o.value">{{ o.label }}</option>
             </select>
           </div>
+        </div>
+        <div class="mt-2 flex gap-2">
+          <button class="pos-secondary-button" (click)="clearFilters()">
+            Clear Filters
+          </button>
         </div>
       </section>
 
@@ -281,6 +286,20 @@ type PaymentBreakdown = { method: string; total: number; count: number };
   `
 })
 export class DetailSaleReportPageComponent {
+    onFilterChange() {
+      this.loadReport();
+    }
+
+    clearFilters() {
+      this.filters = {
+        from: this.today(-7),
+        to: this.today(0),
+        customerId: '',
+        cashierId: '',
+        payment: ''
+      };
+      this.loadReport();
+    }
   private api = inject(ApiService);
 
   loading = signal(false);
@@ -424,8 +443,12 @@ export class DetailSaleReportPageComponent {
   }
 
   private today(offsetDays = 0): string {
-    const d = new Date(Date.now() + offsetDays * 86400000);
-    return d.toISOString().slice(0, 10);
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
 
   private downloadBlob(blob: Blob, filename: string) {

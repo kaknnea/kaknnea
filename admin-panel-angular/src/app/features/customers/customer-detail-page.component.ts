@@ -3,6 +3,7 @@ import { NgClass, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ManagerApprovalModalComponent } from '../../pos/components/manager-approval-modal.component';
@@ -45,7 +46,7 @@ interface RefundLineForm {
             </div>
             <div>
               <div class="pos-label">
-                <app-icon name="person" size="1.1rem" ariaHidden="true"></app-icon> Customer
+                <app-icon name="person" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.label') }}
               </div>
               <div class="pos-heading flex items-center gap-2">
                 {{ customerName() }}
@@ -62,16 +63,16 @@ interface RefundLineForm {
 
           <div class="flex flex-wrap gap-2">
             <a class="pos-secondary-button" routerLink="/customers">
-              <app-icon name="arrow_back" size="1rem" ariaHidden="true"></app-icon> Customers
+              <app-icon name="arrow_back" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.back_to_list') }}
             </a>
             <button class="pos-secondary-button" (click)="openEditModal()">
-              <app-icon name="edit" size="1rem" ariaHidden="true"></app-icon> Edit
+              <app-icon name="edit" size="1rem" ariaHidden="true"></app-icon> {{ t('common.edit') }}
             </button>
             <button class="pos-secondary-button" (click)="openRepaymentModal()" [disabled]="outstanding() <= 0">
-              <app-icon name="add_card" size="1rem" ariaHidden="true"></app-icon> Collect Payment
+              <app-icon name="add_card" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.collect_payment') }}
             </button>
             <button class="pos-secondary-button" (click)="viewInPos()">
-              <app-icon name="point_of_sale" size="1rem" ariaHidden="true"></app-icon> New Sale
+              <app-icon name="point_of_sale" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.new_sale') }}
             </button>
             <button class="pos-secondary-button" (click)="reload()">
               <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon>
@@ -86,7 +87,7 @@ interface RefundLineForm {
         <!-- Outstanding -->
         <section class="pos-section cursor-pointer hover:border-amber-300 transition-colors"
                  (click)="activeTab.set('INVOICES')">
-          <div class="pos-label">Outstanding Balance</div>
+          <div class="pos-label">{{ t('customers.detail.outstanding_balance') }}</div>
           <div class="mt-1 text-3xl font-bold" [ngClass]="outstanding() > 0 ? 'text-amber-700' : 'text-emerald-700'">
             {{ formatCurrency(outstanding()) }}
           </div>
@@ -94,7 +95,7 @@ interface RefundLineForm {
           <!-- Credit utilization bar -->
           <div *ngIf="creditLimit() > 0" class="mt-3">
             <div class="mb-1 flex justify-between text-[11px] text-slate-500">
-              <span>Credit used</span>
+              <span>{{ t('customers.detail.credit_used') }}</span>
               <span>{{ creditUtilizationPct() | number:'1.0-0' }}%</span>
             </div>
             <div class="h-1.5 w-full rounded-full bg-slate-100">
@@ -104,7 +105,7 @@ interface RefundLineForm {
               </div>
             </div>
             <div class="mt-1 text-[10px] text-slate-400">
-              {{ formatCurrency(outstanding()) }} / {{ formatCurrency(creditLimit()) }} limit
+              {{ formatCurrency(outstanding()) }} / {{ formatCurrency(creditLimit()) }} {{ t('customers.detail.limit') }}
             </div>
           </div>
         </section>
@@ -112,27 +113,27 @@ interface RefundLineForm {
         <!-- Total Sales -->
         <section class="pos-section cursor-pointer hover:border-slate-300 transition-colors"
                  (click)="activeTab.set('ORDERS')">
-          <div class="pos-label">Total Sales</div>
+          <div class="pos-label">{{ t('customers.detail.total_sales') }}</div>
           <div class="mt-1 text-3xl font-bold text-slate-800">{{ formatCurrency(totalSales()) }}</div>
-          <div class="mt-1 text-xs text-slate-500">{{ invoices().length }} orders recorded</div>
+          <div class="mt-1 text-xs text-slate-500">{{ invoices().length }} {{ t('customers.detail.orders_recorded') }}</div>
         </section>
 
         <!-- Total Paid -->
         <section class="pos-section">
-          <div class="pos-label">Total Paid</div>
+          <div class="pos-label">{{ t('customers.detail.total_paid') }}</div>
           <div class="mt-1 text-3xl font-bold text-emerald-700">{{ formatCurrency(totalPaid()) }}</div>
-          <div class="mt-1 text-xs text-slate-500">{{ payments().length }} payment records</div>
+          <div class="mt-1 text-xs text-slate-500">{{ payments().length }} {{ t('customers.detail.payment_records') }}</div>
         </section>
 
         <!-- Credit Limit -->
         <section class="pos-section">
-          <div class="pos-label">Credit Available</div>
+          <div class="pos-label">{{ t('customers.detail.credit_available') }}</div>
           <div class="mt-1 text-3xl font-bold text-slate-700">{{ formatCurrency(creditAvailable()) }}</div>
           <div *ngIf="creditLimit() > 0" class="mt-1 text-xs text-slate-500">
-            Limit {{ formatCurrency(creditLimit()) }}
+            {{ t('customers.detail.limit') }} {{ formatCurrency(creditLimit()) }}
             <span *ngIf="customer()?.paymentTerms"> · {{ customer()?.paymentTerms }}</span>
           </div>
-          <div *ngIf="creditLimit() <= 0" class="mt-1 text-xs text-slate-400">No credit limit set</div>
+          <div *ngIf="creditLimit() <= 0" class="mt-1 text-xs text-slate-400">{{ t('customers.detail.no_credit_limit') }}</div>
         </section>
       </div>
 
@@ -140,25 +141,25 @@ interface RefundLineForm {
       <div class="pos-section">
         <div class="customer-tab-shell">
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'OVERVIEW'"
-                  (click)="activeTab.set('OVERVIEW')">Overview</button>
+                  (click)="activeTab.set('OVERVIEW')">{{ t('customers.detail.tabs.overview') }}</button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'ORDERS'"
                   (click)="activeTab.set('ORDERS')">
-            Sales Orders<span class="customer-tab-count">{{ filteredInvoices().length }}</span>
+            {{ t('customers.detail.tabs.orders') }}<span class="customer-tab-count">{{ filteredInvoices().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'INVOICES'"
                   (click)="activeTab.set('INVOICES')">
-            Receivables<span class="customer-tab-count">{{ openReceivables().length }}</span>
+            {{ t('customers.detail.tabs.invoices') }}<span class="customer-tab-count">{{ openReceivables().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'PAYMENTS'"
                   (click)="activeTab.set('PAYMENTS')">
-            Payments<span class="customer-tab-count">{{ filteredPayments().length }}</span>
+            {{ t('customers.detail.tabs.payments') }}<span class="customer-tab-count">{{ filteredPayments().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'LEDGER'"
                   (click)="activeTab.set('LEDGER')">
-            Ledger<span class="customer-tab-count">{{ ledgerRows().length }}</span>
+            {{ t('customers.detail.tabs.ledger') }}<span class="customer-tab-count">{{ ledgerRows().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'NOTES'"
-                  (click)="activeTab.set('NOTES')">Notes</button>
+                  (click)="activeTab.set('NOTES')">{{ t('customers.detail.tabs.notes') }}</button>
         </div>
       </div>
 
@@ -167,74 +168,74 @@ interface RefundLineForm {
 
         <!-- Contact Details -->
         <section class="pos-section">
-          <div class="pos-label">Contact Information</div>
+          <div class="pos-label">{{ t('customers.detail.contact_information') }}</div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
             <div class="customer-info-card">
-              <div class="info-label">Phone</div>
+              <div class="info-label">{{ t('customers.detail.phone') }}</div>
               <div class="info-value">{{ customer()?.phone || '—' }}</div>
             </div>
             <div class="customer-info-card">
-              <div class="info-label">Email</div>
+              <div class="info-label">{{ t('customers.detail.email') }}</div>
               <div class="info-value">{{ customer()?.email || '—' }}</div>
             </div>
             <div class="customer-info-card" *ngIf="customer()?.contactPerson">
-              <div class="info-label">Contact Person</div>
+              <div class="info-label">{{ t('customers.detail.contact_person') }}</div>
               <div class="info-value">{{ customer()?.contactPerson }}</div>
             </div>
             <div class="customer-info-card" *ngIf="customer()?.taxNumber">
-              <div class="info-label">Tax Number</div>
+              <div class="info-label">{{ t('customers.detail.tax_number') }}</div>
               <div class="info-value font-mono">{{ customer()?.taxNumber }}</div>
             </div>
             <div class="customer-info-card sm:col-span-2" *ngIf="customer()?.address">
-              <div class="info-label">Address</div>
+              <div class="info-label">{{ t('customers.detail.address') }}</div>
               <div class="info-value">{{ customer()?.address }}</div>
             </div>
             <div class="customer-info-card" *ngIf="customer()?.paymentTerms">
-              <div class="info-label">Payment Terms</div>
+              <div class="info-label">{{ t('customers.detail.payment_terms') }}</div>
               <div class="info-value">{{ customer()?.paymentTerms }}</div>
             </div>
             <div class="customer-info-card">
-              <div class="info-label">Type</div>
+              <div class="info-label">{{ t('customers.detail.type') }}</div>
               <div class="info-value">{{ customer()?.type || 'RETAIL' }}</div>
             </div>
           </div>
           <div class="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600"
                *ngIf="customer()?.notes">
-            <div class="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Customer Notes</div>
+            <div class="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">{{ t('customers.detail.notes') }}</div>
             {{ customer()?.notes }}
           </div>
         </section>
 
         <!-- Aging Snapshot -->
         <section class="pos-section">
-          <div class="pos-label">Receivable Aging</div>
+          <div class="pos-label">{{ t('customers.detail.receivable_aging') }}</div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
             <div class="customer-metric-card border-l-4 border-l-emerald-400">
-              <div class="info-label">Current (0 days)</div>
+              <div class="info-label">{{ t('customers.detail.aging.current') }}</div>
               <div class="mt-1 text-xl font-bold text-slate-900">{{ formatCurrency(agingAmount('Current')) }}</div>
             </div>
             <div class="customer-metric-card border-l-4 border-l-amber-400">
-              <div class="info-label">1–30 Days</div>
+              <div class="info-label">{{ t('customers.detail.aging.1_30') }}</div>
               <div class="mt-1 text-xl font-bold text-amber-700">{{ formatCurrency(agingAmount('1-30')) }}</div>
             </div>
             <div class="customer-metric-card border-l-4 border-l-orange-400">
-              <div class="info-label">31–60 Days</div>
+              <div class="info-label">{{ t('customers.detail.aging.31_60') }}</div>
               <div class="mt-1 text-xl font-bold text-orange-700">{{ formatCurrency(agingAmount('31-60')) }}</div>
             </div>
             <div class="customer-metric-card border-l-4 border-l-rose-500">
-              <div class="info-label">61+ Days Overdue</div>
+              <div class="info-label">{{ t('customers.detail.aging.61_plus') }}</div>
               <div class="mt-1 text-xl font-bold text-rose-700">{{ formatCurrency(agingAmount('61+')) }}</div>
             </div>
           </div>
 
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
             <div class="customer-flow-card">
-              <div class="info-label">Average Sale</div>
+              <div class="info-label">{{ t('customers.detail.average_sale') }}</div>
               <div class="mt-1 text-lg font-semibold text-slate-800">{{ formatCurrency(averageSale()) }}</div>
-              <div class="text-xs text-slate-400">{{ invoices().length }} total orders</div>
+              <div class="text-xs text-slate-400">{{ invoices().length }} {{ t('customers.detail.total_orders') }}</div>
             </div>
             <div class="customer-flow-card">
-              <div class="info-label">Last Payment</div>
+              <div class="info-label">{{ t('customers.detail.last_payment') }}</div>
               <div class="mt-1 text-lg font-semibold text-slate-800">{{ lastPaymentAmount() }}</div>
               <div class="text-xs text-slate-400">{{ lastPaymentDate() }}</div>
             </div>
@@ -246,11 +247,11 @@ interface RefundLineForm {
       <section class="pos-section" *ngIf="activeTab() === 'ORDERS'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="receipt_long" size="1.1rem" ariaHidden="true"></app-icon> Sales Orders</div>
-            <div class="text-lg font-semibold text-slate-900">Customer sales history</div>
+            <div class="pos-label"><app-icon name="receipt_long" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.sales_orders.title') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.sales_orders.subtitle') }}</div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button class="pos-secondary-button" (click)="openCustomerSalesOrders()">All Sales Orders</button>
+            <button class="pos-secondary-button" (click)="openCustomerSalesOrders()">{{ t('customers.detail.sales_orders.all') }}</button>
           </div>
         </div>
 
@@ -270,10 +271,10 @@ interface RefundLineForm {
 
         <div class="mt-4 customer-table-shell overflow-hidden">
           <div class="grid grid-cols-[64px_1fr_1fr_1fr_1fr_1fr_48px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <div>Sale #</div><div>Status</div><div>Date</div>
-            <div class="text-right">Total</div>
-            <div class="text-right">Paid</div>
-            <div class="text-right">Balance</div>
+            <div>{{ t('customers.detail.sales_orders.table.sale') }}</div><div>{{ t('customers.detail.sales_orders.table.status') }}</div><div>{{ t('customers.detail.sales_orders.table.date') }}</div>
+            <div class="text-right">{{ t('customers.detail.sales_orders.table.total') }}</div>
+            <div class="text-right">{{ t('customers.detail.sales_orders.table.paid') }}</div>
+            <div class="text-right">{{ t('customers.detail.sales_orders.table.balance') }}</div>
             <div></div>
           </div>
           <div class="max-h-[420px] divide-y divide-slate-100 overflow-y-auto">
@@ -328,12 +329,12 @@ interface RefundLineForm {
               </div>
             </div>
             <div *ngIf="!filteredInvoices().length" class="px-4 py-10 text-center text-sm text-slate-400">
-              No sales found
+              {{ t('customers.detail.sales_orders.empty') }}
             </div>
           </div>
         </div>
         <div class="mt-3 flex items-center justify-between text-xs text-slate-400" *ngIf="filteredInvoices().length">
-          <span>Page {{ invoicePage() + 1 }} / {{ Math.max(1, invoiceTotalPages()) }}</span>
+          <span>{{ t('common.page') }} {{ invoicePage() + 1 }} {{ t('common.of') }} {{ Math.max(1, invoiceTotalPages()) }}</span>
           <div class="flex gap-2">
             <button class="pos-secondary-button" (click)="previousInvoicePage()" [disabled]="invoicePage() === 0">←</button>
             <button class="pos-secondary-button" (click)="nextInvoicePage()" [disabled]="invoicePage() + 1 >= invoiceTotalPages()">→</button>
@@ -345,20 +346,20 @@ interface RefundLineForm {
       <section class="pos-section" *ngIf="activeTab() === 'INVOICES'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="pending_actions" size="1.1rem" ariaHidden="true"></app-icon> Open Receivables</div>
-            <div class="text-lg font-semibold text-slate-900">Unpaid credit invoices</div>
+            <div class="pos-label"><app-icon name="pending_actions" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.receivables.title') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.receivables.subtitle') }}</div>
           </div>
           <div class="pos-tag bg-amber-100 text-amber-700 border-amber-200 text-sm font-bold">
-            Total: {{ formatCurrency(outstanding()) }}
+            {{ t('customers.detail.receivables.total') }}: {{ formatCurrency(outstanding()) }}
           </div>
         </div>
 
         <div class="mt-4 customer-table-shell overflow-hidden">
           <div class="grid grid-cols-[64px_1fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <div>Sale #</div><div>Status</div><div>Date</div>
-            <div class="text-right">Total</div>
-            <div class="text-right">Paid</div>
-            <div class="text-right">Outstanding</div>
+            <div>{{ t('customers.detail.receivables.table.sale') }}</div><div>{{ t('customers.detail.receivables.table.status') }}</div><div>{{ t('customers.detail.receivables.table.date') }}</div>
+            <div class="text-right">{{ t('customers.detail.receivables.table.total') }}</div>
+            <div class="text-right">{{ t('customers.detail.receivables.table.paid') }}</div>
+            <div class="text-right">{{ t('customers.detail.receivables.table.outstanding') }}</div>
           </div>
           <div class="divide-y divide-slate-100">
             <div *ngFor="let sale of openReceivables()"
@@ -371,7 +372,7 @@ interface RefundLineForm {
               <div class="text-right text-sm font-bold text-amber-700">{{ formatCurrency(saleBalance(sale)) }}</div>
             </div>
             <div *ngIf="!openReceivables().length" class="px-4 py-10 text-center text-sm text-slate-400">
-              No open receivables — customer is fully settled
+              {{ t('customers.detail.receivables.empty') }}
             </div>
           </div>
         </div>
@@ -381,22 +382,26 @@ interface RefundLineForm {
       <section class="pos-section" *ngIf="activeTab() === 'PAYMENTS'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="payments" size="1.1rem" ariaHidden="true"></app-icon> Payment History</div>
-            <div class="text-lg font-semibold text-slate-900">Repayments and settlements</div>
+            <div class="pos-label"><app-icon name="payments" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.payments.title') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.payments.subtitle') }}</div>
           </div>
-          <div class="pos-tag bg-emerald-100 text-emerald-700 border-emerald-200">{{ filteredPayments().length }} records</div>
+          <div class="pos-tag bg-emerald-100 text-emerald-700 border-emerald-200">{{ filteredPayments().length }} {{ t('customers.detail.payments.records') }}</div>
         </div>
 
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <input class="pos-input flex-1" placeholder="Search by method, reference..."
-                 [ngModel]="paymentQuery()" (ngModelChange)="updatePaymentQuery($event)" />
+          <inpu
+            class="pos-input flex-1"
+            placeholder="{{ t('customers.detail.payments.search_placeholder') }}"
+            [ngModel]="paymentQuery()"
+            (ngModelChange)="updatePaymentQuery($event)"
+          />
         </div>
 
         <div class="mt-4 customer-table-shell overflow-hidden">
           <div class="grid grid-cols-[1fr_1fr_1fr_1fr_80px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <div>Date</div><div>Method</div><div>Reference</div>
-            <div class="text-right">Amount</div>
-            <div class="text-center">Status</div>
+            <div>{{ t('customers.detail.payments.table.date') }}</div><div>{{ t('customers.detail.payments.table.method') }}</div><div>{{ t('customers.detail.payments.table.reference') }}</div>
+            <div class="text-right">{{ t('customers.detail.payments.table.amount') }}</div>
+            <div class="text-center">{{ t('customers.detail.payments.table.status') }}</div>
           </div>
           <div class="max-h-[420px] divide-y divide-slate-100 overflow-y-auto">
             <div *ngFor="let p of pagedPayments()"
@@ -418,7 +423,7 @@ interface RefundLineForm {
               </div>
             </div>
             <div *ngIf="!filteredPayments().length" class="px-4 py-10 text-center text-sm text-slate-400">
-              No payments recorded
+              {{ t('customers.detail.payments.empty') }}
             </div>
           </div>
         </div>
@@ -435,16 +440,16 @@ interface RefundLineForm {
       <section class="pos-section" *ngIf="activeTab() === 'LEDGER'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="account_balance" size="1.1rem" ariaHidden="true"></app-icon> Customer Ledger</div>
-            <div class="text-lg font-semibold text-slate-900">Running balance — invoices, collections, opening balances</div>
+            <div class="pos-label"><app-icon name="account_balance" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.ledger.title') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.ledger.subtitle') }}</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag bg-slate-100 text-slate-700 border-slate-200">{{ ledgerRows().length }} entries</div>
+            <div class="pos-tag bg-slate-100 text-slate-700 border-slate-200">{{ ledgerRows().length }} {{ t('customers.detail.ledger.entries') }}</div>
             <div class="pos-tag" [ngClass]="ledgerClosingBalance() > 0 ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200'">
-              Balance {{ formatCurrency(ledgerClosingBalance()) }}
+              {{ t('customers.detail.ledger.balance') }} {{ formatCurrency(ledgerClosingBalance()) }}
             </div>
             <button class="pos-secondary-button" (click)="printLedger()">
-              <app-icon name="print" size="1rem" ariaHidden="true"></app-icon> Print
+              <app-icon name="print" size="1rem" ariaHidden="true"></app-icon> {{ t('common.print') }}
             </button>
           </div>
         </div>
@@ -452,36 +457,36 @@ interface RefundLineForm {
         <!-- Credit Hold warning banner -->
         <div *ngIf="ledgerMeta().creditHold" class="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
           <app-icon name="block" size="1.1rem" ariaHidden="true" class="text-rose-600 shrink-0"></app-icon>
-          <span class="text-sm font-semibold text-rose-700">Credit Hold — new credit sales are blocked for this customer</span>
+          <span class="text-sm font-semibold text-rose-700">{{ t('customers.detail.ledger.credit_hold') }}</span>
         </div>
 
         <!-- Credit limit summary bar -->
         <div *ngIf="ledgerMeta().creditLimit > 0" class="mt-3 grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
           <div class="text-center">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Limit</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ t('customers.detail.ledger.limit') }}</div>
             <div class="mt-1 text-sm font-bold text-slate-700">{{ formatCurrency(ledgerMeta().creditLimit) }}</div>
           </div>
           <div class="text-center">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Used</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ t('customers.detail.ledger.used') }}</div>
             <div class="mt-1 text-sm font-bold" [ngClass]="creditUtilizationPct() >= 90 ? 'text-rose-700' : 'text-amber-700'">
               {{ formatCurrency(outstanding()) }}
               <span class="text-xs font-normal">({{ creditUtilizationPct() }}%)</span>
             </div>
           </div>
           <div class="text-center">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Available</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ t('customers.detail.ledger.available') }}</div>
             <div class="mt-1 text-sm font-bold text-emerald-700">{{ formatCurrency(creditAvailable()) }}</div>
           </div>
         </div>
 
         <div class="mt-4 customer-table-shell overflow-hidden">
           <div class="grid grid-cols-[100px_120px_90px_70px_100px_100px_110px_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <div>Date</div><div>Reference</div><div>Type</div>
-            <div class="text-right">Aging</div>
-            <div class="text-right">Debit</div>
-            <div class="text-right">Credit</div>
-            <div class="text-right">Running Balance</div>
-            <div>Note</div>
+            <div>{{ t('customers.detail.ledger.table.date') }}</div><div>{{ t('customers.detail.ledger.table.reference') }}</div><div>{{ t('customers.detail.ledger.table.type') }}</div>
+            <div class="text-right">{{ t('customers.detail.ledger.table.aging') }}</div>
+            <div class="text-right">{{ t('customers.detail.ledger.table.debit') }}</div>
+            <div class="text-right">{{ t('customers.detail.ledger.table.credit') }}</div>
+            <div class="text-right">{{ t('customers.detail.ledger.table.running_balance') }}</div>
+            <div>{{ t('customers.detail.ledger.table.note') }}</div>
           </div>
           <div class="max-h-[480px] divide-y divide-slate-100 overflow-y-auto">
             <div *ngFor="let row of ledgerRows()"
@@ -508,12 +513,12 @@ interface RefundLineForm {
               <div class="truncate text-xs text-slate-400" [title]="row.note">{{ row.note || '—' }}</div>
             </div>
             <div *ngIf="!ledgerRows().length" class="px-4 py-10 text-center text-sm text-slate-400">
-              No ledger entries yet
+              {{ t('customers.detail.ledger.empty') }}
             </div>
           </div>
           <!-- Closing balance footer -->
           <div *ngIf="ledgerRows().length" class="grid grid-cols-[100px_120px_90px_70px_100px_100px_110px_1fr] gap-2 border-t-2 border-slate-300 bg-slate-50 px-4 py-3">
-            <div class="col-span-6 text-right text-xs font-bold uppercase tracking-wider text-slate-600">Closing Balance</div>
+            <div class="col-span-6 text-right text-xs font-bold uppercase tracking-wider text-slate-600">{{ t('customers.detail.ledger.closing_balance') }}</div>
             <div class="text-right text-sm font-bold"
                  [ngClass]="ledgerClosingBalance() > 0 ? 'text-amber-700' : 'text-emerald-700'">
               {{ formatCurrency(ledgerClosingBalance()) }}
@@ -525,10 +530,10 @@ interface RefundLineForm {
 
       <!-- ── NOTES ──────────────────────────────────────────── -->
       <section class="pos-section" *ngIf="activeTab() === 'NOTES'">
-        <div class="pos-label">Notes</div>
-        <div class="mt-2 text-lg font-semibold text-slate-900">Customer remarks</div>
+        <div class="pos-label">{{ t('customers.detail.notes_section.title') }}</div>
+        <div class="mt-2 text-lg font-semibold text-slate-900">{{ t('customers.detail.notes_section.subtitle') }}</div>
         <div class="mt-4 min-h-[120px] rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-700 shadow-sm">
-          {{ customer()?.notes || 'No notes added.' }}
+          {{ customer()?.notes || t('customers.detail.notes_section.empty') }}
         </div>
       </section>
 
@@ -537,7 +542,7 @@ interface RefundLineForm {
         <div class="pos-modal-card max-w-md" (click)="$event.stopPropagation()">
           <div class="flex items-start justify-between">
             <div>
-              <div class="pos-label">Collect Repayment</div>
+              <div class="pos-label">{{ t('customers.detail.repayment_modal.title') }}</div>
               <div class="text-lg font-semibold text-slate-900">{{ customerName() }}</div>
             </div>
             <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="closeRepaymentModal()">✕</button>
@@ -545,9 +550,9 @@ interface RefundLineForm {
 
           <!-- Outstanding context -->
           <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <div class="text-xs font-semibold uppercase tracking-wide text-amber-700">Outstanding Balance</div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-amber-700">{{ t('customers.detail.repayment_modal.outstanding_balance') }}</div>
             <div class="mt-1 text-2xl font-bold text-amber-800">{{ formatCurrency(outstanding()) }}</div>
-            <div class="mt-0.5 text-xs text-amber-600">{{ openReceivables().length }} open invoice(s)</div>
+            <div class="mt-0.5 text-xs text-amber-600">{{ openReceivables().length }} {{ t('customers.detail.repayment_modal.open_invoices') }}</div>
           </div>
 
           <div class="mt-4 grid grid-cols-3 gap-2">
@@ -590,11 +595,11 @@ interface RefundLineForm {
           </div>
 
           <div class="mt-5 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeRepaymentModal()">Cancel</button>
-            <button *ngIf="repaymentMode() === 'CREDIT'" class="pos-button" (click)="openPosCredit()">Open POS</button>
+            <button class="pos-secondary-button" (click)="closeRepaymentModal()">{{ t('common.cancel') }}</button>
+            <button *ngIf="repaymentMode() === 'CREDIT'" class="pos-button" (click)="openPosCredit()">{{ t('customers.detail.repayment_modal.open_pos') }}</button>
             <button *ngIf="repaymentMode() !== 'CREDIT'" class="pos-button" (click)="submitRepayment()"
                     [disabled]="repaymentLoading() || !repaymentForm().amount">
-              {{ repaymentLoading() ? 'Processing...' : 'Collect' }}
+              {{ repaymentLoading() ? t('common.processing') : t('customers.detail.repayment_modal.collect') }}
             </button>
           </div>
         </div>
@@ -605,19 +610,19 @@ interface RefundLineForm {
         <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
           <div class="flex items-start justify-between">
             <div>
-              <div class="pos-label">Issue Refund</div>
-              <div class="text-lg font-semibold text-slate-900">Sale #{{ refundForm().saleId }}</div>
+              <div class="pos-label">{{ t('customers.detail.refund_modal.title') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.refund_modal.sale_number') }} #{{ refundForm().saleId }}</div>
             </div>
             <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="closeRefundModal()">✕</button>
           </div>
 
           <div class="mt-4 grid gap-3">
             <div *ngIf="refundPreviewLoading()" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500">
-              Loading sale lines...
+              {{ t('customers.detail.refund_modal.loading_lines') }}
             </div>
             <div *ngIf="!refundPreviewLoading() && refundLines().length" class="space-y-3">
               <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">
-                Select items and quantities being returned. Amount is auto-calculated.
+                {{ t('customers.detail.refund_modal.select_items_info') }}
               </div>
               <div *ngFor="let line of refundLines(); let i = index"
                    class="rounded-xl border border-slate-200 bg-white px-4 py-3">
@@ -628,7 +633,7 @@ interface RefundLineForm {
                     <div class="text-xs text-slate-400">{{ formatCurrency(line.unitPrice) }} each</div>
                   </div>
                   <div class="w-28 shrink-0">
-                    <label class="pos-label">Return Qty</label>
+                    <label class="pos-label">{{ t('customers.detail.refund_modal.return_qty') }}</label>
                     <input class="pos-input" type="number" min="0" [max]="line.refundableQty" step="0.01"
                            [ngModel]="line.selectedQty" (ngModelChange)="updateRefundLineQty(i, $event)" />
                   </div>
@@ -636,28 +641,28 @@ interface RefundLineForm {
               </div>
             </div>
             <div>
-              <label class="pos-label">Refund Amount</label>
+              <label class="pos-label">{{ t('customers.detail.refund_modal.amount') }}</label>
               <input class="pos-input" type="number" min="0" placeholder="0"
                      [ngModel]="refundForm().amount" (ngModelChange)="updateRefund('amount', $event)"
                      [readonly]="selectedRefundLines().length > 0" />
               <div class="mt-1 text-[11px] text-slate-400" *ngIf="selectedRefundLines().length > 0">
-                Calculated from selected items.
+                {{ t('customers.detail.refund_modal.amount_calculated') }}
               </div>
             </div>
             <div>
-              <label class="pos-label">Refund Method</label>
+              <label class="pos-label">{{ t('customers.detail.refund_modal.method') }}</label>
               <select class="pos-input" [ngModel]="refundForm().method" (ngModelChange)="updateRefund('method', $event)">
-                <option value="CASH">Cash</option>
-                <option value="KHQR">KHQR</option>
-                <option value="ABA">ABA</option>
-                <option value="WING">Wing</option>
-                <option value="CARD">Card</option>
-                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="CASH">{{ t('common.cash') }}</option>
+                <option value="KHQR">{{ t('common.khqr') }}</option>
+                <option value="ABA">{{ t('common.aba') }}</option>
+                <option value="WING">{{ t('common.wing') }}</option>
+                <option value="CARD">{{ t('common.card') }}</option>
+                <option value="BANK_TRANSFER">{{ t('common.bank_transfer') }}</option>
               </select>
             </div>
             <div>
-              <label class="pos-label">Reason <span class="text-rose-500">*</span></label>
-              <textarea class="pos-input min-h-[72px]" placeholder="Required reason for refund"
+              <label class="pos-label">{{ t('customers.detail.refund_modal.reason') }} <span class="text-rose-500">*</span></label>
+              <textarea class="pos-input min-h-[72px]" placeholder="{{ t('customers.detail.refund_modal.reason_placeholder') }}"
                         [ngModel]="refundForm().reason" (ngModelChange)="updateRefund('reason', $event)"></textarea>
             </div>
             <div *ngIf="refundRequiresApproval()" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-700">
@@ -905,6 +910,9 @@ export class CustomerDetailPageComponent {
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private i18n = inject(I18nService);
+
+  t = (key: string) => this.i18n.t(key);
 
   readonly Math = Math;
   readonly Number = Number;

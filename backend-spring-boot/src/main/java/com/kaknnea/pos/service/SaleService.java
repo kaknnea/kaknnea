@@ -127,10 +127,26 @@ public class SaleService {
         if (request.getTableId() != null) {
             sale.setTable(tableRepository.findById(request.getTableId()).orElse(null));
         }
+        sale.setTerminalId(request.getTerminalId());
 
-        sale.setLines(request.getLines().stream().map(lineReq -> {
+        if (request.getCustomerId() != null) {
+            sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
+        }
+
+        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), LocalDate.now()));
+        sale.setDeliveryDate(parseDate(request.getDeliveryDate()));
+        sale.setPaymentTerms(resolvePaymentTerms(request.getPaymentTerms(), sale.getCustomer()));
+        sale.setDeliveryCharge(safeAmount(request.getDeliveryCharge()));
+        sale.setOtherCharge(safeAmount(request.getOtherCharge()));
+        sale.setDepositAmount(safeAmount(request.getDepositAmount()));
+
+        if (request.getTableId() != null) {
+            sale.setTable(tableRepository.findById(request.getTableId()).orElse(null));
+        }
+
+        List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+                .orElseThrow(() -> new ApiException("Product not found"));
             BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer());
             SaleLine line = new SaleLine();
             line.setSale(sale);
@@ -142,17 +158,18 @@ public class SaleService {
             line.setModifierSummary(lineReq.getModifierSummary());
             line.setModifierData(lineReq.getModifierData());
             BigDecimal lineTotal = unitPrice.multiply(lineReq.getQuantity())
-                    .subtract(line.getLineDiscount());
+                .subtract(line.getLineDiscount());
             line.setLineTotal(lineTotal);
             return line;
-        }).collect(Collectors.toList()));
+        }).collect(Collectors.toList());
+        sale.getLines().clear();
+        sale.getLines().addAll(lines);
 
-        BigDecimal subtotal = sale.getLines().stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO,
-                BigDecimal::add);
+        BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount();
         BigDecimal taxable = subtotal.subtract(discount);
         BigDecimal taxAmount = taxable.multiply(BigDecimal.valueOf(request.getTaxRate())).setScale(2,
-                RoundingMode.HALF_UP);
+            RoundingMode.HALF_UP);
         BigDecimal grandTotal = taxable.add(taxAmount).add(sale.getDeliveryCharge()).add(sale.getOtherCharge());
         sale.setSubtotal(subtotal);
         sale.setDiscountAmount(discount);
@@ -228,7 +245,8 @@ public class SaleService {
             line.setLineTotal(lineTotal);
             return line;
         }).collect(Collectors.toList());
-        sale.setLines(lines);
+        sale.getLines().clear();
+        sale.getLines().addAll(lines);
 
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount();

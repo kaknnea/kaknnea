@@ -6,7 +6,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { CustomersPageComponent } from './customers-page.component';
 
 describe('CustomersPageComponent', () => {
-  let fixture: ComponentFixture<CustomersPageComponent>;
+  let fixture: ComponentFixture<CustomersPageComponent>dfdsfsdfdsf
   let component: CustomersPageComponent;
   let api: jasmine.SpyObj<ApiService>;
   let toast: jasmine.SpyObj<ToastService>;

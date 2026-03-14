@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { NgClass, NgFor, NgIf } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -15,13 +16,13 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="people" size="1.25rem" ariaHidden="true"></app-icon> CRM</div>
-            <div class="pos-heading">Customers</div>
-            <div class="pos-subtitle">Track walk-ins and business accounts.</div>
+            <div class="pos-label"><app-icon name="people" size="1.25rem" ariaHidden="true"></app-icon> {{ t('customers.header.crm') }}</div>
+            <div class="pos-heading">{{ t('customers.page.title') }}</div>
+            <div class="pos-subtitle">{{ t('customers.page.subtitle') }}</div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200"><app-icon name="people" size="1rem" ariaHidden="true"></app-icon> {{ customers().length }} customers</div>
-            <button class="pos-secondary-button" (click)="load()"><app-icon name="refresh" size="1.25rem" ariaHidden="true"></app-icon> Refresh</button>
+            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200"><app-icon name="people" size="1rem" ariaHidden="true"></app-icon> {{ customers().length }} {{ t('customers.label') }}</div>
+            <button class="pos-secondary-button" (click)="load()"><app-icon name="refresh" size="1.25rem" ariaHidden="true"></app-icon> {{ t('common.refresh') }}</button>
           </div>
         </div>
       </div>
@@ -29,66 +30,65 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="list" size="1.25rem" ariaHidden="true"></app-icon> Customer List</div>
-            <div class="text-lg font-semibold text-slate-900">Current customers</div>
+            <div class="pos-label"><app-icon name="list" size="1.25rem" ariaHidden="true"></app-icon> {{ t('customers.list.title') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('customers.list.subtitle') }}</div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <a class="pos-button" routerLink="/customers/new"><app-icon name="add" size="1.1rem" ariaHidden="true"></app-icon> Add Customer</a>
-            <button class="pos-secondary-button" (click)="openImportCustomers()"><app-icon name="upload" size="1.1rem" ariaHidden="true"></app-icon> Import Customers</button>
+            <a class="pos-button" routerLink="/customers/new"><app-icon name="add" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.new_title') }}</a>
+            <button class="pos-secondary-button" (click)="openImportCustomers()"><app-icon name="upload" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.import') }}</button>
           </div>
         </div>
 
         <div class="mt-4 customer-toolbar">
           <div>
-            <label class="pos-label">Search</label>
+            <label class="pos-label">{{ t('common.search') }}</label>
             <input
               class="pos-input"
-              placeholder="Search by code, name, phone, or email"
+              placeholder="{{ t('customers.search.placeholder') }}"
               [ngModel]="query()"
               (ngModelChange)="updateQuery($event)"
             />
           </div>
           <div>
-            <label class="pos-label">Type</label>
+            <label class="pos-label">{{ t('customers.filters.type') }}</label>
             <select class="pos-input" [ngModel]="typeFilter()" (ngModelChange)="updateTypeFilter($event)">
-              <option [ngValue]="'ALL'">All</option>
-              <option [ngValue]="'INDIVIDUAL'">Individual</option>
-              <option [ngValue]="'BUSINESS'">Business</option>
-              <option [ngValue]="'RETAIL'">Retail</option>
-              <option [ngValue]="'WHOLESALE'">Wholesale</option>
+              <option [ngValue]="'ALL'">{{ t('common.all') }}</option>
+              <option [ngValue]="'INDIVIDUAL'">{{ t('customers.filters.type_individual') }}</option>
+              <option [ngValue]="'BUSINESS'">{{ t('customers.filters.type_business') }}</option>
+              <option [ngValue]="'RETAIL'">{{ t('customers.filters.type_retail') }}</option>
+              <option [ngValue]="'WHOLESALE'">{{ t('customers.filters.type_wholesale') }}</option>
             </select>
           </div>
           <div>
-            <label class="pos-label">Status</label>
+            <label class="pos-label">{{ t('customers.filters.status') }}</label>
             <select class="pos-input" [ngModel]="statusFilter()" (ngModelChange)="updateStatusFilter($event)">
-              <option [ngValue]="'ALL'">All</option>
-              <option [ngValue]="'ACTIVE'">Active</option>
-              <option [ngValue]="'INACTIVE'">Inactive</option>
+              <option [ngValue]="'ALL'">{{ t('common.all') }}</option>
+              <option [ngValue]="'ACTIVE'">{{ t('customers.filters.status_active') }}</option>
+              <option [ngValue]="'INACTIVE'">{{ t('customers.filters.status_inactive') }}</option>
             </select>
           </div>
           <div class="customer-toolbar-actions">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ filteredCustomers().length }} results</div>
-            <button class="pos-secondary-button" (click)="clearFilters()">Clear</button>
+            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ filteredCustomers().length }} {{ t('customers.filters.results') }}</div>
+            <button class="pos-secondary-button" (click)="clearFilters()">{{ t('common.clear') }}</button>
           </div>
         </div>
         
         <div *ngIf="filteredCustomers().length === 0" class="mt-6 flex flex-col items-center justify-center py-12 text-center">
           <div class="text-5xl opacity-30"><app-icon name="people" size="5rem" ariaHidden="true"></app-icon></div>
-          <div class="mt-3 text-sm font-semibold text-slate-600">No customers found</div>
-          <div class="text-xs text-slate-400">Adjust the filters or add a new customer</div>
+          <div class="mt-3 text-sm font-semibold text-slate-600">{{ t('customers.empty.title') }}</div>
+          <div class="text-xs text-slate-400">{{ t('customers.empty.subtitle') }}</div>
         </div>
 
         <div class="mt-4 customer-table-shell overflow-hidden">
           <div class="grid grid-cols-[0.7fr_1.35fr_0.8fr_1fr_0.9fr_0.8fr_0.7fr_0.7fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-            <div>Code</div>
-            <div>Customer Name</div>
-            <div>Phone</div>
-            <div>Email</div>
-            <div>Total Sales</div>
-            <div>Balance</div>
-            <div>Status</div>
-            <div class="text-right">Actions</div>
-          </div>
+              <div>{{ t('customers.table.code') }}</div>
+              <div>{{ t('customers.table.name') }}</div>
+              <div>{{ t('customers.table.phone') }}</div>
+              <div>{{ t('customers.table.email') }}</div>
+              <div>{{ t('customers.table.total_sales') }}</div>
+              <div>{{ t('customers.table.balance') }}</div>
+              <div>{{ t('customers.table.status') }}</div>
+              <div class="text-right">{{ t('customers.table.actions') }}</div>
 
           <div class="max-h-96 divide-y divide-slate-200/70 overflow-y-auto bg-white/70">
             <div *ngFor="let c of pagedCustomers()" class="group grid grid-cols-[0.7fr_1.35fr_0.8fr_1fr_0.9fr_0.8fr_0.7fr_0.7fr] items-center gap-3 px-4 py-3 transition hover:bg-blue-50/40">
@@ -113,17 +113,17 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
                 <span class="pos-pill" [ngClass]="customerStatusClass(c)">
                   {{ customerStatusLabel(c) }}
                 </span>
-                <span *ngIf="c.creditHold" class="pos-pill bg-rose-100 text-rose-700 border-rose-200">HOLD</span>
+                <span *ngIf="c.creditHold" class="pos-pill bg-rose-100 text-rose-700 border-rose-200">{{ t('customers.table.hold') }}</span>
               </div>
               <div class="relative flex justify-end">
-              <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs" (click)="toggleActionMenu(c.id); $event.stopPropagation()">More</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs" (click)="toggleActionMenu(c.id); $event.stopPropagation()">{{ t('common.more_options') }}</button>
                 <div *ngIf="actionMenuOpen() === c.id" class="customer-action-menu" (click)="$event.stopPropagation()">
-                  <a class="customer-action-item" [routerLink]="['/customers', c.id]">View</a>
-                  <button class="customer-action-item" (click)="openRepaymentModal(c)">Collect Payment</button>
-                  <button class="customer-action-item" (click)="viewInPos(c)">Open in POS</button>
-                  <button class="customer-action-item" (click)="openEditModal(c)">Edit</button>
-                  <button class="customer-action-item" (click)="toggleCustomerStatus(c)">{{ c.status === 'INACTIVE' ? 'Activate' : 'Deactivate' }}</button>
-                  <button class="customer-action-item customer-action-item-danger" (click)="remove(c)">Delete</button>
+                  <a class="customer-action-item" [routerLink]="['/customers', c.id]">{{ t('customers.actions.view') }}</a>
+                  <button class="customer-action-item" (click)="openRepaymentModal(c)">{{ t('customers.actions.collect_payment') }}</button>
+                  <button class="customer-action-item" (click)="viewInPos(c)">{{ t('customers.actions.open_in_pos') }}</button>
+                  <button class="customer-action-item" (click)="openEditModal(c)">{{ t('common.edit') }}</button>
+                  <button class="customer-action-item" (click)="toggleCustomerStatus(c)">{{ c.status === 'INACTIVE' ? t('common.activate') : t('common.deactivate') }}</button>
+                  <button class="customer-action-item customer-action-item-danger" (click)="remove(c)">{{ t('common.delete') }}</button>
                 </div>
               </div>
             </div>
@@ -368,6 +368,10 @@ export class CustomersPageComponent {
   private api = inject(ApiService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private i18n = inject(I18nService);
+
+  t = (key: string) => this.i18n.t(key);
+
   customers = signal<any[]>([]);
   loading = signal(false);
 

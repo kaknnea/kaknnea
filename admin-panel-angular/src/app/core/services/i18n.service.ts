@@ -20,11 +20,16 @@ export class I18nService {
       localStorage.setItem(this.storageKey, lang);
     }
     try {
-      const resp = await fetch(`/assets/i18n/${lang}.json`);
-      const json = await resp.json();
-      this.dictSignal.set(json);
+      const mainResp = await fetch(`/assets/i18n/${lang}.json`);
+      const mainJson = await mainResp.json();
+      const navResp = await fetch(`/assets/i18n/nav.${lang}.json`);
+      const navJson = await navResp.json();
+      this.dictSignal.set({ ...mainJson, ...navJson });
+      // Force signal update to trigger UI refresh
+      this.langSignal.set(lang);
     } catch {
       this.dictSignal.set({});
+      this.langSignal.set(lang);
     }
   }
 

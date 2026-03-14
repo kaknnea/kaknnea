@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -16,64 +17,64 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           <div>
             <div class="pos-label">
               <app-icon name="person_add" size="1rem" ariaHidden="true"></app-icon>
-              Customer form
+              {{ t('customers.form.label') }}
             </div>
-            <div class="pos-heading">Add Customer</div>
-            <div class="pos-subtitle">Create a customer profile for retail, business, or wholesale sales.</div>
+            <div class="pos-heading">{{ t('customers.new_title') }}</div>
+            <div class="pos-subtitle">{{ t('customers.new_subtitle') }}</div>
           </div>
           <div class="customer-form-actions-top">
-            <a class="pos-secondary-button" routerLink="/customers">Close</a>
+            <a class="pos-secondary-button" routerLink="/customers">{{ t('common.close') }}</a>
           </div>
         </div>
 
         <div class="customer-form-grid">
           <div>
-            <label class="pos-label">Customer Code</label>
-            <input class="pos-input" placeholder="Auto-generated if blank" [ngModel]="form().code" (ngModelChange)="updateField('code', $event)" />
+            <label class="pos-label">{{ t('customers.form.customer_code') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.customer_code') }}" [ngModel]="form().code" (ngModelChange)="updateField('code', $event)" />
           </div>
           <div>
-            <label class="pos-label">Name (EN)</label>
-            <input class="pos-input" placeholder="Enter English name" [ngModel]="form().nameEn" (ngModelChange)="updateField('nameEn', $event)" />
+            <label class="pos-label">{{ t('customers.form.name_en') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.name_en') }}" [ngModel]="form().nameEn" (ngModelChange)="updateField('nameEn', $event)" />
           </div>
           <div>
-            <label class="pos-label">Name (KM)</label>
-            <input class="pos-input" placeholder="ឈ្មោះខ្មែរ" [ngModel]="form().nameKm" (ngModelChange)="updateField('nameKm', $event)" />
+            <label class="pos-label">{{ t('customers.form.name_km') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.name_km') }}" [ngModel]="form().nameKm" (ngModelChange)="updateField('nameKm', $event)" />
           </div>
           <div>
-            <label class="pos-label">Display Name</label>
-            <input class="pos-input" placeholder="Preferred customer name" [ngModel]="form().displayName" (ngModelChange)="updateField('displayName', $event)" />
+            <label class="pos-label">{{ t('customers.form.display_name') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.display_name') }}" [ngModel]="form().displayName" (ngModelChange)="updateField('displayName', $event)" />
           </div>
           <div>
-            <label class="pos-label">Phone</label>
-            <input class="pos-input" placeholder="+855 XX XXX XXX" [ngModel]="form().phone" (ngModelChange)="updateField('phone', $event)" />
+            <label class="pos-label">{{ t('customers.form.phone') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.phone') }}" [ngModel]="form().phone" (ngModelChange)="updateField('phone', $event)" />
           </div>
           <div>
-            <label class="pos-label">Email</label>
-            <input class="pos-input" placeholder="customer@email.com" [ngModel]="form().email" (ngModelChange)="updateField('email', $event)" />
+            <label class="pos-label">{{ t('customers.form.email') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.email') }}" [ngModel]="form().email" (ngModelChange)="updateField('email', $event)" />
           </div>
           <div>
-            <label class="pos-label">Type</label>
+            <label class="pos-label">{{ t('customers.form.type') }}</label>
             <select class="pos-input" [ngModel]="form().type" (ngModelChange)="updateField('type', $event)">
-              <option [ngValue]="'INDIVIDUAL'">Individual</option>
-              <option [ngValue]="'BUSINESS'">Business</option>
-              <option [ngValue]="'RETAIL'">Retail</option>
-              <option [ngValue]="'WHOLESALE'">Wholesale</option>
+              <option [ngValue]="'INDIVIDUAL'">{{ t('customers.form.type_individual') }}</option>
+              <option [ngValue]="'BUSINESS'">{{ t('customers.form.type_business') }}</option>
+              <option [ngValue]="'RETAIL'">{{ t('customers.form.type_retail') }}</option>
+              <option [ngValue]="'WHOLESALE'">{{ t('customers.form.type_wholesale') }}</option>
             </select>
           </div>
           <div>
-            <label class="pos-label">Status</label>
+            <label class="pos-label">{{ t('customers.form.status') }}</label>
             <select class="pos-input" [ngModel]="form().status" (ngModelChange)="updateField('status', $event)">
-              <option [ngValue]="'ACTIVE'">Active</option>
-              <option [ngValue]="'INACTIVE'">Inactive</option>
+              <option [ngValue]="'ACTIVE'">{{ t('customers.form.status_active') }}</option>
+              <option [ngValue]="'INACTIVE'">{{ t('customers.form.status_inactive') }}</option>
             </select>
           </div>
           <div>
-            <label class="pos-label">Contact Person</label>
-            <input class="pos-input" placeholder="Business contact" [ngModel]="form().contactPerson" (ngModelChange)="updateField('contactPerson', $event)" />
+            <label class="pos-label">{{ t('customers.form.contact_person') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.contact_person') }}" [ngModel]="form().contactPerson" (ngModelChange)="updateField('contactPerson', $event)" />
           </div>
           <div>
-            <label class="pos-label">Payment Terms</label>
-            <input class="pos-input" placeholder="Net 30" [ngModel]="form().paymentTerms" (ngModelChange)="updateField('paymentTerms', $event)" />
+            <label class="pos-label">{{ t('customers.form.payment_terms') }}</label>
+            <input class="pos-input" placeholder="{{ t('customers.form.placeholder.payment_terms') }}" [ngModel]="form().paymentTerms" (ngModelChange)="updateField('paymentTerms', $event)" />
           </div>
           <div>
             <label class="pos-label">Tax Number</label>
@@ -102,10 +103,10 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         </div>
 
         <div class="customer-form-footer">
-          <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">Reset</button>
+          <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">{{ t('common.reset') }}</button>
           <button class="pos-button" (click)="save()" [disabled]="loading()">
             <app-icon name="person_add" size="1rem" ariaHidden="true"></app-icon>
-            Add Customer
+            {{ t('customers.new_title') }}
           </button>
         </div>
       </div>
@@ -194,6 +195,9 @@ export class CustomerFormPageComponent {
   private api = inject(ApiService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private i18n = inject(I18nService);
+
+  t = (key: string) => this.i18n.t(key);
 
   loading = signal(false);
   form = signal<any>({

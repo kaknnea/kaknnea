@@ -37,7 +37,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class ReportService {
-        private static final java.util.Set<String> REPORT_STATUSES = java.util.Set.of("PAID", "CREDIT");
+        // Include the key invoice statuses so reports show the same invoices visible in the UI
+        private static final java.util.Set<String> REPORT_STATUSES = java.util.Set.of("PAID", "CREDIT", "HOLD", "DRAFT");
         private final SaleRepository saleRepository;
         private final PurchaseRepository purchaseRepository;
         private final SupplierInvoiceRepository supplierInvoiceRepository;

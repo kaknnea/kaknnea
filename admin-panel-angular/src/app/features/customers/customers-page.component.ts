@@ -79,7 +79,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           <div class="text-xs text-slate-400">{{ t('customers.empty.subtitle') }}</div>
         </div>
 
-        <div class="mt-4 customer-table-shell overflow-hidden">
+        <div class="mt-4 customer-table-shell w-full overflow-x-auto">
           <div class="grid grid-cols-[0.7fr_1.35fr_0.8fr_1fr_0.9fr_0.8fr_0.7fr_0.7fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
               <div>{{ t('customers.table.code') }}</div>
               <div>{{ t('customers.table.name') }}</div>
@@ -89,6 +89,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               <div>{{ t('customers.table.balance') }}</div>
               <div>{{ t('customers.table.status') }}</div>
               <div class="text-right">{{ t('customers.table.actions') }}</div>
+          </div>
 
           <div class="max-h-96 divide-y divide-slate-200/70 overflow-y-auto bg-white/70">
             <div *ngFor="let c of pagedCustomers()" class="group grid grid-cols-[0.7fr_1.35fr_0.8fr_1fr_0.9fr_0.8fr_0.7fr_0.7fr] items-center gap-3 px-4 py-3 transition hover:bg-blue-50/40">

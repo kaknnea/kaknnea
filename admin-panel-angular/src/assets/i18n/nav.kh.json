@@ -49,5 +49,7 @@
   "nav.item.tools-settings.label": "ការកំណត់",
   "nav.item.tools-tax.label": "ពន្ធ",
   "nav.item.tools-staff.label": "បុគ្គលិក",
-  "nav.item.tools-locations.label": "ទីតាំង"
+  "nav.item.tools-locations.label": "ទីតាំង",
+  "nav.item.create-product.label": "ផលិតផលថ្មី",
+  "nav.item.create-product.description": "បន្ថែមផលិតផលថ្មីទៅកាតាឡុក"
 }

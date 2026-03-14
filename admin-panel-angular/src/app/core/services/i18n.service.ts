@@ -1,4 +1,8 @@
 import { Injectable, signal } from '@angular/core';
+import en from '../../../assets/i18n/en.json';
+import km from '../../../assets/i18n/km.json';
+import navEn from '../../../assets/i18n/nav.en.json';
+import navKm from '../../../assets/i18n/nav.km.json';
 
 @Injectable({ providedIn: 'root' })
 export class I18nService {
@@ -21,26 +25,14 @@ export class I18nService {
       localStorage.setItem(this.storageKey, lang);
     }
 
-    try {
-      // always keep English as a fallback
-      const fallbackResp = await fetch('/assets/i18n/en.json');
-      this.fallbackDict = await fallbackResp.json();
-    } catch {
-      this.fallbackDict = {};
-    }
+    // Always load English as fallback
+    this.fallbackDict = { ...en, ...navEn } as Record<string, string>;
 
-    try {
-      const mainResp = await fetch(`/assets/i18n/${lang}.json`);
-      const mainJson = await mainResp.json();
-      const navResp = await fetch(`/assets/i18n/nav.${lang}.json`);
-      const navJson = await navResp.json();
-      this.dictSignal.set({ ...this.fallbackDict, ...mainJson, ...navJson });
-      // Force signal update to trigger UI refresh
-      this.langSignal.set(lang);
-    } catch {
-      this.dictSignal.set({ ...this.fallbackDict });
-      this.langSignal.set(lang);
-    }
+    const mainDict = lang === 'km' ? { ...km, ...navKm } : { ...en, ...navEn };
+
+    this.dictSignal.set({ ...this.fallbackDict, ...mainDict });
+    // Force signal update to trigger UI refresh
+    this.langSignal.set(lang);
   }
 
   private missingLogged = new Set<string>();

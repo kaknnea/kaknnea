@@ -389,7 +389,7 @@ interface RefundLineForm {
         </div>
 
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <inpu
+          <input
             class="pos-input flex-1"
             placeholder="{{ t('customers.detail.payments.search_placeholder') }}"
             [ngModel]="paymentQuery()"

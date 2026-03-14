@@ -4,3 +4,11 @@
 
 /frontend/.angular/cache/
 /admin-panel-angular/.angular/cache/
+
+# Build artifacts and backups
+*.tar
+*.tar.gz
+*.tgz
+
+# macOS
+.DS_Store

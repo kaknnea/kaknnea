@@ -5,6 +5,9 @@
 /frontend/.angular/cache/
 /admin-panel-angular/.angular/cache/
 
+# Prompts (local / generated)
+prompts/
+
 # Build artifacts and backups
 *.tar
 *.tar.gz

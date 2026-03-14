@@ -21,7 +21,8 @@
     "e2e:ui": "playwright test --ui",
     "e2e:headed": "playwright test --headed",
     "e2e:debug": "playwright test --debug",
-    "i18n:check": "node ./scripts/check-i18n.js"
+    "i18n:check": "node ./scripts/check-i18n.js",
+    "i18n:nav-check": "node ./scripts/check-nav-translation.js"
   },
   "dependencies": {
     "@angular/animations": "^17.2.0",

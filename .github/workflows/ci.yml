@@ -58,6 +58,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        run: npm run lint
+
       - name: Run tests
-        run: npm test -- --watch=false --browsers=ChromeHeadless || echo "Frontend tests failed; inspect logs"
+        run: npm test -- --watch=false --browsers=ChromeHeadless
 

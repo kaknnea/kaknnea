@@ -59,6 +59,7 @@ jobs:
     needs: build-and-push
     runs-on: ubuntu-latest
     if: github.ref_type == 'tag'
+    environment: production
 
     steps:
       - name: SSH to VPS and deploy
@@ -79,9 +80,22 @@ jobs:
             # Pull latest GHCR images and restart stack
             if command -v docker compose >/dev/null 2>&1; then
               docker compose -f docker-compose.prod.yml pull
-              docker compose -f docker-compose.prod.yml up -d
+              docker compose -f docker-compose.prod.yml up -d --remove-orphans
             else
               docker-compose -f docker-compose.prod.yml pull
-              docker-compose -f docker-compose.prod.yml up -d
+              docker-compose -f docker-compose.prod.yml up -d --remove-orphans
             fi
+
+            # Wait for backend container to become healthy
+            for i in {1..20}; do
+              if docker exec -i kaknnea-backend curl -s -f -o /dev/null http://localhost:8081/actuator/health; then
+                echo "Backend healthy"
+                exit 0
+              fi
+              echo "Waiting for backend health (attempt $i/20)..."
+              sleep 5
+            done
+
+            echo "ERROR: backend did not become healthy after deploy" >&2
+            exit 1
 

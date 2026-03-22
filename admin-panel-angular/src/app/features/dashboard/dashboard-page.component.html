@@ -1,4 +1,6 @@
 <div class="dashboard-page">
+
+  <!-- ── Hero ──────────────────────────────────────────────────────── -->
   <section class="dashboard-hero" role="banner" aria-labelledby="dashboardTitle">
     <div>
       <p class="dashboard-eyebrow">{{ getGreetingMessage() }}</p>
@@ -7,7 +9,6 @@
         {{ currentDate | date: 'EEEE, d MMMM y' }}. {{ t('dashboard.hero.subtitle') }}
       </p>
     </div>
-
     <div class="hero-status-card" [class.active]="!!currentShift()">
       <div class="hero-status-heading">
         <span class="status-dot" [class.active]="!!currentShift()"></span>
@@ -18,265 +19,442 @@
     </div>
   </section>
 
-  <section *ngIf="hasPermissionWarnings()" class="access-note" [attr.aria-label]="t('dashboard.access_note.aria_label')">
+  <!-- ── Permission warning ─────────────────────────────────────────── -->
+  <section *ngIf="hasPermissionWarnings()" class="access-note"
+           [attr.aria-label]="t('dashboard.access_note.aria_label')">
     <app-icon name="lock" ariaHidden="true"></app-icon>
-    <span>
-      {{ t('dashboard.access_note.prefix') }}
-      {{ permissionDeniedSections().join(', ') }}.
-    </span>
+    <span>{{ t('dashboard.access_note.prefix') }} {{ permissionDeniedSections().join(', ') }}.</span>
   </section>
 
-  <section class="metrics-grid" [attr.aria-label]="t('dashboard.metrics.aria_label')">
-    <app-metric-card
-      iconName="receipt_long"
-      [value]="todaysTransactions()"
-      [label]="t('dashboard.metrics.todays_orders.label')"
-      [subtitle]="t('dashboard.metrics.todays_orders.subtitle')"
-      trendClass="positive"
-      trendIconName="trending_up"
-      [trendValue]="getOrdersTrendValue()"
-      [ariaLabel]="t('dashboard.metrics.todays_orders.label')"
-    ></app-metric-card>
-
-    <app-metric-card
-      iconName="groups"
-      [value]="totalCustomers() | number"
-      [label]="t('dashboard.metrics.total_customers.label')"
-      [subtitle]="t('dashboard.metrics.total_customers.subtitle')"
-      trendClass="positive"
-      trendIconName="person_add"
-      [trendValue]="getCustomerTrendValue()"
-      [ariaLabel]="t('dashboard.metrics.total_customers.label')"
-    ></app-metric-card>
-
-    <app-metric-card
-      iconName="payments"
-      [value]="formatCurrency(todaysSales())"
-      [label]="t('dashboard.metrics.todays_sales.label')"
-      [subtitle]="t('dashboard.metrics.todays_sales.subtitle')"
-      [trendClass]="todaysSales() > 0 ? 'positive' : 'neutral'"
-      [trendIconName]="todaysSales() > 0 ? 'trending_up' : 'horizontal_rule'"
-      [trendValue]="getSalesTrendValue()"
-      [ariaLabel]="t('dashboard.metrics.todays_sales.label')"
-    ></app-metric-card>
-
-    <app-metric-card
-      iconName="inventory_2"
-      [value]="lowStockItems()"
-      [label]="t('dashboard.metrics.low_stock.label')"
-      [subtitle]="t('dashboard.metrics.low_stock.subtitle')"
-      [warning]="lowStockItems() > 0"
-      [trendClass]="lowStockItems() > 0 ? 'negative' : 'positive'"
-      [trendIconName]="lowStockItems() > 0 ? 'warning' : 'check_circle'"
-      [trendValue]="lowStockItems() > 0 ? t('dashboard.trend.needs_review') : t('dashboard.trend.healthy')"
-      [ariaLabel]="t('dashboard.metrics.low_stock.label')"
-    ></app-metric-card>
-  </section>
-
-  <section class="dashboard-grid">
-    <article class="panel panel-chart" aria-labelledby="salesOverviewTitle">
-      <div class="panel-header">
-        <div>
-          <p class="panel-eyebrow">{{ t('dashboard.panels.performance') }}</p>
-          <h2 id="salesOverviewTitle">{{ t('dashboard.panels.sales_overview') }}</h2>
-        </div>
-        <button type="button" class="text-action" (click)="navigateTo('/reports')">
-          {{ t('dashboard.actions.view_reports') }}
+  <!-- ── Summary tables ─────────────────────────────────────────────── -->
+  <section class="panel summary-section">
+    <div class="panel-header">
+      <div>
+        <p class="panel-eyebrow">{{ t('dashboard.summary.overview') }}</p>
+        <h2>{{ t('dashboard.summary.business_summary') }}</h2>
+      </div>
+      <div class="date-filter-group">
+        <label for="dfFrom">{{ t('dashboard.summary.from') }}</label>
+        <input id="dfFrom" type="date"
+               [ngModel]="dateFrom()"
+               (ngModelChange)="dateFrom.set($event); onDateRangeChange()" />
+        <label for="dfTo">{{ t('dashboard.summary.to') }}</label>
+        <input id="dfTo" type="date"
+               [ngModel]="dateTo()"
+               (ngModelChange)="dateTo.set($event); onDateRangeChange()" />
+        <button class="refresh-btn" (click)="loadSummaryTables()" [title]="t('dashboard.summary.refresh')">
+          <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon>
         </button>
       </div>
+    </div>
 
-      <div class="chart-card" [class.chart-card-muted]="!hasPermission('REPORTS_VIEW')">
-        <div class="chart-bars" aria-hidden="true">
-          <div
-            *ngFor="let bar of salesChartBars; index as index"
-            class="chart-bar"
-            [style.height.%]="bar"
-            [style.animationDelay.ms]="index * 90"
-          ></div>
-        </div>
+    <div class="summary-tables-grid">
 
-        <div class="chart-summary">
-          <div>
-            <span>{{ t('dashboard.chart.revenue_today') }}</span>
-            <strong>{{ formatCurrency(todaysSales()) }}</strong>
-          </div>
-          <div>
-            <span>{{ t('dashboard.chart.open_shift') }}</span>
-            <strong>{{ getShiftStatusText() }}</strong>
-          </div>
-          <div>
-            <span>{{ t('dashboard.chart.low_stock') }}</span>
-            <strong>{{ lowStockItems() }} {{ t('dashboard.items') }}</strong>
-          </div>
-        </div>
-      </div>
-    </article>
-
-    <article class="panel panel-side" aria-labelledby="shiftSummaryTitle">
-      <div class="panel-header">
-        <div>
-          <p class="panel-eyebrow">{{ t('dashboard.panels.employees') }}</p>
-          <h2 id="shiftSummaryTitle">{{ t('dashboard.panels.shift_summary') }}</h2>
-        </div>
-      </div>
-
-      <dl class="shift-stats">
-        <div>
-          <dt>{{ t('dashboard.shift.status') }}</dt>
-          <dd [class]="getShiftStatusClass()">{{ getShiftStatusText() }}</dd>
-        </div>
-        <div>
-          <dt>{{ t('dashboard.shift.duration') }}</dt>
-          <dd>{{ getShiftDuration() }}</dd>
-        </div>
-        <div>
-          <dt>{{ t('dashboard.shift.transactions') }}</dt>
-          <dd>{{ todaysTransactions() }}</dd>
-        </div>
-        <div>
-          <dt>{{ t('dashboard.shift.expected_cash') }}</dt>
-          <dd>{{ formatCurrency(getExpectedCash()) }}</dd>
-        </div>
-      </dl>
-
-      <div class="action-row">
-        <button type="button" class="primary-btn" (click)="navigateTo('/pos')">{{ t('dashboard.actions.add_sale') }}</button>
-        <button type="button" class="secondary-btn" (click)="navigateTo('/shifts')">
-          {{ t('dashboard.actions.manage_shift') }}
-        </button>
-      </div>
-    </article>
-  </section>
-
-  <section class="content-grid">
-    <article class="panel" aria-labelledby="recentSalesTitle">
-      <div class="panel-header">
-        <div>
-          <p class="panel-eyebrow">{{ t('dashboard.panels.transactions') }}</p>
-          <h2 id="recentSalesTitle">{{ t('dashboard.panels.recent_sales') }}</h2>
-        </div>
-        <span class="panel-meta">{{ recentSales().length }} {{ t('dashboard.recent_sales.latest_orders') }}</span>
-      </div>
-
-      <div *ngIf="recentSales().length; else emptySalesState" class="sales-list">
-        <div class="sales-list-head">
-          <span>{{ t('dashboard.recent_sales.order') }}</span>
-          <span>{{ t('dashboard.recent_sales.customer') }}</span>
-          <span>{{ t('dashboard.recent_sales.amount') }}</span>
-          <span>{{ t('dashboard.recent_sales.status') }}</span>
-          <span>{{ t('dashboard.recent_sales.date') }}</span>
-        </div>
-
-        <div class="sales-row" *ngFor="let sale of recentSales(); trackBy: trackBySaleId">
-          <div class="sale-primary">
-            <div class="sale-icon">
-              <app-icon [name]="getSaleTypeIcon(sale)" ariaHidden="true"></app-icon>
-            </div>
-            <div>
-              <strong>{{ getSaleReference(sale) }}</strong>
-              <span>{{ getOrderModeText(sale.orderMode) }}</span>
-            </div>
-          </div>
-          <span>{{ sale.customerName || sale.cashierName || t('dashboard.recent_sales.walk_in_customer') }}</span>
-          <strong>{{ formatCurrency(sale.grandTotal) }}</strong>
-          <span class="status-pill" [class]="getSaleStatusClass(sale.status)">{{ sale.status }}</span>
-          <span>{{ formatDate(sale.createdAt) }}</span>
-        </div>
-      </div>
-
-      <ng-template #emptySalesState>
-        <div class="empty-state">
-          <div class="empty-icon">
-            <app-icon name="receipt_long" ariaHidden="true"></app-icon>
-          </div>
-          <h3>{{ t('dashboard.recent_sales.empty_title') }}</h3>
-          <p>{{ t('dashboard.recent_sales.empty_description') }}</p>
-          <button type="button" class="primary-btn" (click)="navigateTo('/pos')">
-            {{ t('dashboard.actions.open_pos') }}
+      <!-- 1. Summary Sale -->
+      <div class="summary-table-card">
+        <div class="stc-header">
+          <app-icon name="receipt_long" size="1.1rem" ariaHidden="true"></app-icon>
+          <h3>{{ t('dashboard.summary.sale.title') }}</h3>
+          <span class="stc-badge">{{ summarySales().length }}</span>
+          <button class="stc-view-all" (click)="navigateTo('/sales-orders')">
+            {{ t('dashboard.summary.view_all') }} <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
           </button>
         </div>
-      </ng-template>
-    </article>
-
-    <article class="panel" aria-labelledby="popularProductsTitle">
-      <div class="panel-header">
-        <div>
-          <p class="panel-eyebrow">{{ t('dashboard.panels.products') }}</p>
-          <h2 id="popularProductsTitle">{{ t('dashboard.panels.popular_products') }}</h2>
+        <div class="tbl-wrap">
+          <table class="styled-table">
+            <thead>
+              <tr>
+                <th>{{ t('dashboard.summary.sale.col_invoice') }}</th>
+                <th>{{ t('dashboard.summary.sale.col_customer') }}</th>
+                <th>{{ t('dashboard.summary.sale.col_amount') }}</th>
+                <th>{{ t('dashboard.summary.sale.col_status') }}</th>
+                <th>{{ t('dashboard.summary.sale.col_date') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container *ngIf="loadingSales(); else salesRows">
+                <tr><td colspan="5" class="tbl-status-cell tbl-loading">
+                  <app-icon name="hourglass_empty" size="1rem" ariaHidden="true"></app-icon> {{ t('dashboard.summary.loading') }}
+                </td></tr>
+              </ng-container>
+              <ng-template #salesRows>
+                <ng-container *ngIf="errorSales(); else salesData">
+                  <tr><td colspan="5" class="tbl-status-cell tbl-error">{{ errorSales() }}</td></tr>
+                </ng-container>
+                <ng-template #salesData>
+                  <tr *ngFor="let s of pagedSales()">
+                    <td class="tbl-mono">{{ s.invoiceNumber || '—' }}</td>
+                    <td>{{ s.customerName || '—' }}</td>
+                    <td class="tbl-amount">{{ formatCurrency(s.grandTotal ?? s.total ?? 0) }}</td>
+                    <td><span class="status-pill" [ngClass]="getSaleStatusClass(s.status)">{{ s.status || '—' }}</span></td>
+                    <td class="tbl-muted">{{ formatDate(s.createdAt ?? s.date) }}</td>
+                  </tr>
+                  <tr *ngIf="pagedSales().length === 0">
+                    <td colspan="5" class="tbl-status-cell tbl-empty">{{ t('dashboard.summary.sale.empty') }}</td>
+                  </tr>
+                </ng-template>
+              </ng-template>
+            </tbody>
+          </table>
         </div>
-        <button type="button" class="text-action" (click)="navigateTo('/products')">
-          {{ t('dashboard.actions.manage_products') }}
-        </button>
-      </div>
-
-      <div *ngIf="popularProducts().length; else emptyProductsState" class="product-grid">
-        <div class="product-card" *ngFor="let product of popularProducts(); trackBy: trackByProductId">
-          <div class="product-avatar">{{ getProductInitial(product) }}</div>
-          <strong>{{ product.name || t('dashboard.products.unnamed_product') }}</strong>
-          <span>{{ getProductSales(product) }} {{ t('dashboard.products.sales') }}</span>
-          <span class="tag" *ngIf="isTrending(product)">{{ t('dashboard.products.trending') }}</span>
-        </div>
-      </div>
-
-      <ng-template #emptyProductsState>
-        <div class="empty-state compact">
-          <div class="empty-icon">
-            <app-icon name="inventory_2" ariaHidden="true"></app-icon>
+        <div class="tbl-pagination" *ngIf="summarySales().length > PAGE_SIZE">
+          <span class="tbl-page-info">
+            {{ pageRangeStart(pageSales()) }}–{{ pageRangeEnd(pageSales(), summarySales().length) }}
+            {{ t('dashboard.summary.of') }} {{ summarySales().length }}
+          </span>
+          <div class="tbl-page-btns">
+            <button (click)="prevPage(pageSales)" [disabled]="pageSales() === 0">
+              <app-icon name="chevron_left" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+            <span>{{ pageSales() + 1 }} / {{ totalPages(summarySales()) }}</span>
+            <button (click)="nextPage(pageSales, summarySales())"
+                    [disabled]="pageSales() >= totalPages(summarySales()) - 1">
+              <app-icon name="chevron_right" size="1rem" ariaHidden="true"></app-icon>
+            </button>
           </div>
-          <h3>{{ t('dashboard.products.empty_title') }}</h3>
-          <p>{{ t('dashboard.products.empty_description') }}</p>
         </div>
-      </ng-template>
-    </article>
-  </section>
-
-  <section class="panel" aria-labelledby="workspaceDomainsTitle">
-    <div class="panel-header">
-      <div>
-        <p class="panel-eyebrow">{{ t('dashboard.panels.workspace') }}</p>
-        <h2 id="workspaceDomainsTitle">{{ t('dashboard.panels.business_domains') }}</h2>
       </div>
-    </div>
 
-    <div class="quick-actions-grid">
-      <button
-        *ngFor="let domain of domainShortcuts"
-        type="button"
-        class="action-tile"
-        (click)="navigateTo(domain.route)"
-        [attr.aria-label]="domain.label"
-      >
-        <div class="action-icon-wrap">
-          <app-icon [name]="domain.icon" ariaHidden="true"></app-icon>
+      <!-- 2. Summary Purchase -->
+      <div class="summary-table-card">
+        <div class="stc-header">
+          <app-icon name="shopping_cart" size="1.1rem" ariaHidden="true"></app-icon>
+          <h3>{{ t('dashboard.summary.purchase.title') }}</h3>
+          <span class="stc-badge">{{ summaryPurchases().length }}</span>
+          <button class="stc-view-all" (click)="navigateTo('/purchases')">
+            {{ t('dashboard.summary.view_all') }} <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
+          </button>
         </div>
-        <strong>{{ domain.label }}</strong>
-        <span>{{ domain.description }}</span>
-      </button>
-    </div>
-  </section>
-
-  <section class="panel" aria-labelledby="quickActionsTitle">
-    <div class="panel-header">
-      <div>
-        <p class="panel-eyebrow">{{ t('dashboard.panels.shortcuts') }}</p>
-        <h2 id="quickActionsTitle">{{ t('dashboard.panels.continue_working') }}</h2>
+        <div class="tbl-wrap">
+          <table class="styled-table">
+            <thead>
+              <tr>
+                <th>{{ t('dashboard.summary.purchase.col_po') }}</th>
+                <th>{{ t('dashboard.summary.purchase.col_supplier') }}</th>
+                <th>{{ t('dashboard.summary.purchase.col_amount') }}</th>
+                <th>{{ t('dashboard.summary.purchase.col_status') }}</th>
+                <th>{{ t('dashboard.summary.purchase.col_date') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container *ngIf="loadingPurchases(); else purchaseRows">
+                <tr><td colspan="5" class="tbl-status-cell tbl-loading">
+                  <app-icon name="hourglass_empty" size="1rem" ariaHidden="true"></app-icon> {{ t('dashboard.summary.loading') }}
+                </td></tr>
+              </ng-container>
+              <ng-template #purchaseRows>
+                <ng-container *ngIf="errorPurchases(); else purchaseData">
+                  <tr><td colspan="5" class="tbl-status-cell tbl-error">{{ errorPurchases() }}</td></tr>
+                </ng-container>
+                <ng-template #purchaseData>
+                  <tr *ngFor="let p of pagedPurchases()">
+                    <td class="tbl-mono">{{ p.purchaseNumber ?? p.poNumber ?? '—' }}</td>
+                    <td>{{ p.supplierName ?? p.supplier ?? '—' }}</td>
+                    <td class="tbl-amount">{{ formatCurrency(p.grandTotal ?? p.total ?? 0) }}</td>
+                    <td><span class="status-pill" [ngClass]="getSaleStatusClass(p.status)">{{ p.status || '—' }}</span></td>
+                    <td class="tbl-muted">{{ formatDate(p.createdAt ?? p.date) }}</td>
+                  </tr>
+                  <tr *ngIf="pagedPurchases().length === 0">
+                    <td colspan="5" class="tbl-status-cell tbl-empty">{{ t('dashboard.summary.purchase.empty') }}</td>
+                  </tr>
+                </ng-template>
+              </ng-template>
+            </tbody>
+          </table>
+        </div>
+        <div class="tbl-pagination" *ngIf="summaryPurchases().length > PAGE_SIZE">
+          <span class="tbl-page-info">
+            {{ pageRangeStart(pagePurchases()) }}–{{ pageRangeEnd(pagePurchases(), summaryPurchases().length) }}
+            {{ t('dashboard.summary.of') }} {{ summaryPurchases().length }}
+          </span>
+          <div class="tbl-page-btns">
+            <button (click)="prevPage(pagePurchases)" [disabled]="pagePurchases() === 0">
+              <app-icon name="chevron_left" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+            <span>{{ pagePurchases() + 1 }} / {{ totalPages(summaryPurchases()) }}</span>
+            <button (click)="nextPage(pagePurchases, summaryPurchases())"
+                    [disabled]="pagePurchases() >= totalPages(summaryPurchases()) - 1">
+              <app-icon name="chevron_right" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <div class="quick-actions-grid">
-      <button
-        *ngFor="let action of quickActions"
-        type="button"
-        class="action-tile"
-        (click)="navigateTo(action.route)"
-        [attr.aria-label]="action.label"
-      >
-        <div class="action-icon-wrap">
-          <app-icon [name]="action.icon" ariaHidden="true"></app-icon>
+      <!-- 3. Summary Expense -->
+      <div class="summary-table-card">
+        <div class="stc-header">
+          <app-icon name="payments" size="1.1rem" ariaHidden="true"></app-icon>
+          <h3>{{ t('dashboard.summary.expense.title') }}</h3>
+          <span class="stc-badge">{{ summaryExpenses().length }}</span>
+          <button class="stc-view-all" (click)="navigateTo('/expenses')">
+            {{ t('dashboard.summary.view_all') }} <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
+          </button>
         </div>
-        <strong>{{ action.label }}</strong>
-        <span>{{ action.description }}</span>
-      </button>
+        <div class="tbl-wrap">
+          <table class="styled-table">
+            <thead>
+              <tr>
+                <th>{{ t('dashboard.summary.expense.col_expense') }}</th>
+                <th>{{ t('dashboard.summary.expense.col_category') }}</th>
+                <th>{{ t('dashboard.summary.expense.col_amount') }}</th>
+                <th>{{ t('dashboard.summary.expense.col_status') }}</th>
+                <th>{{ t('dashboard.summary.expense.col_date') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container *ngIf="loadingExpenses(); else expenseRows">
+                <tr><td colspan="5" class="tbl-status-cell tbl-loading">
+                  <app-icon name="hourglass_empty" size="1rem" ariaHidden="true"></app-icon> {{ t('dashboard.summary.loading') }}
+                </td></tr>
+              </ng-container>
+              <ng-template #expenseRows>
+                <ng-container *ngIf="errorExpenses(); else expenseData">
+                  <tr><td colspan="5" class="tbl-status-cell tbl-error">{{ errorExpenses() }}</td></tr>
+                </ng-container>
+                <ng-template #expenseData>
+                  <tr *ngFor="let e of pagedExpenses()">
+                    <td class="tbl-mono">{{ e.expenseNumber ?? e.id ?? '—' }}</td>
+                    <td>{{ e.categoryName ?? e.category ?? '—' }}</td>
+                    <td class="tbl-amount">{{ formatCurrency(e.amount ?? 0) }}</td>
+                    <td><span class="status-pill" [ngClass]="getSaleStatusClass(e.status)">{{ e.status || '—' }}</span></td>
+                    <td class="tbl-muted">{{ formatDate(e.expenseDate ?? e.date) }}</td>
+                  </tr>
+                  <tr *ngIf="pagedExpenses().length === 0">
+                    <td colspan="5" class="tbl-status-cell tbl-empty">{{ t('dashboard.summary.expense.empty') }}</td>
+                  </tr>
+                </ng-template>
+              </ng-template>
+            </tbody>
+          </table>
+        </div>
+        <div class="tbl-pagination" *ngIf="summaryExpenses().length > PAGE_SIZE">
+          <span class="tbl-page-info">
+            {{ pageRangeStart(pageExpenses()) }}–{{ pageRangeEnd(pageExpenses(), summaryExpenses().length) }}
+            {{ t('dashboard.summary.of') }} {{ summaryExpenses().length }}
+          </span>
+          <div class="tbl-page-btns">
+            <button (click)="prevPage(pageExpenses)" [disabled]="pageExpenses() === 0">
+              <app-icon name="chevron_left" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+            <span>{{ pageExpenses() + 1 }} / {{ totalPages(summaryExpenses()) }}</span>
+            <button (click)="nextPage(pageExpenses, summaryExpenses())"
+                    [disabled]="pageExpenses() >= totalPages(summaryExpenses()) - 1">
+              <app-icon name="chevron_right" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. To Collection -->
+      <div class="summary-table-card">
+        <div class="stc-header">
+          <app-icon name="account_balance_wallet" size="1.1rem" ariaHidden="true"></app-icon>
+          <h3>{{ t('dashboard.summary.collection.title') }}</h3>
+          <span class="stc-badge" [class.stc-badge-warn]="summaryCollections().length > 0">
+            {{ summaryCollections().length }}
+          </span>
+          <button class="stc-view-all" (click)="navigateTo('/sales-orders')">
+            {{ t('dashboard.summary.view_all') }} <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
+          </button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="styled-table">
+            <thead>
+              <tr>
+                <th>{{ t('dashboard.summary.collection.col_invoice') }}</th>
+                <th>{{ t('dashboard.summary.collection.col_customer') }}</th>
+                <th>{{ t('dashboard.summary.collection.col_due_amount') }}</th>
+                <th>{{ t('dashboard.summary.collection.col_due_date') }}</th>
+                <th>{{ t('dashboard.summary.collection.col_status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container *ngIf="loadingCollections(); else collectRows">
+                <tr><td colspan="5" class="tbl-status-cell tbl-loading">
+                  <app-icon name="hourglass_empty" size="1rem" ariaHidden="true"></app-icon> {{ t('dashboard.summary.loading') }}
+                </td></tr>
+              </ng-container>
+              <ng-template #collectRows>
+                <ng-container *ngIf="errorCollections(); else collectData">
+                  <tr><td colspan="5" class="tbl-status-cell tbl-error">{{ errorCollections() }}</td></tr>
+                </ng-container>
+                <ng-template #collectData>
+                  <tr *ngFor="let c of pagedCollections()">
+                    <td class="tbl-mono">{{ c.invoiceNumber ?? '—' }}</td>
+                    <td>{{ c.customerName ?? '—' }}</td>
+                    <td class="tbl-amount tbl-warn">{{ formatCurrency(c.grandTotal ?? c.outstandingAmount ?? 0) }}</td>
+                    <td class="tbl-muted">{{ formatDate(c.dueAt ?? c.createdAt) }}</td>
+                    <td><span class="status-pill" [ngClass]="getSaleStatusClass(c.status)">{{ c.status || '—' }}</span></td>
+                  </tr>
+                  <tr *ngIf="pagedCollections().length === 0">
+                    <td colspan="5" class="tbl-status-cell tbl-empty">{{ t('dashboard.summary.collection.empty') }}</td>
+                  </tr>
+                </ng-template>
+              </ng-template>
+            </tbody>
+          </table>
+        </div>
+        <div class="tbl-pagination" *ngIf="summaryCollections().length > PAGE_SIZE">
+          <span class="tbl-page-info">
+            {{ pageRangeStart(pageCollections()) }}–{{ pageRangeEnd(pageCollections(), summaryCollections().length) }}
+            {{ t('dashboard.summary.of') }} {{ summaryCollections().length }}
+          </span>
+          <div class="tbl-page-btns">
+            <button (click)="prevPage(pageCollections)" [disabled]="pageCollections() === 0">
+              <app-icon name="chevron_left" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+            <span>{{ pageCollections() + 1 }} / {{ totalPages(summaryCollections()) }}</span>
+            <button (click)="nextPage(pageCollections, summaryCollections())"
+                    [disabled]="pageCollections() >= totalPages(summaryCollections()) - 1">
+              <app-icon name="chevron_right" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. To Pay -->
+      <div class="summary-table-card">
+        <div class="stc-header">
+          <app-icon name="outgoing_mail" size="1.1rem" ariaHidden="true"></app-icon>
+          <h3>{{ t('dashboard.summary.to_pay.title') }}</h3>
+          <span class="stc-badge" [class.stc-badge-warn]="summaryToPay().length > 0">
+            {{ summaryToPay().length }}
+          </span>
+          <button class="stc-view-all" (click)="navigateTo('/purchases')">
+            {{ t('dashboard.summary.view_all') }} <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
+          </button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="styled-table">
+            <thead>
+              <tr>
+                <th>{{ t('dashboard.summary.to_pay.col_po') }}</th>
+                <th>{{ t('dashboard.summary.to_pay.col_supplier') }}</th>
+                <th>{{ t('dashboard.summary.to_pay.col_due_amount') }}</th>
+                <th>{{ t('dashboard.summary.to_pay.col_due_date') }}</th>
+                <th>{{ t('dashboard.summary.to_pay.col_status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container *ngIf="loadingToPay(); else toPayRows">
+                <tr><td colspan="5" class="tbl-status-cell tbl-loading">
+                  <app-icon name="hourglass_empty" size="1rem" ariaHidden="true"></app-icon> {{ t('dashboard.summary.loading') }}
+                </td></tr>
+              </ng-container>
+              <ng-template #toPayRows>
+                <ng-container *ngIf="errorToPay(); else toPayData">
+                  <tr><td colspan="5" class="tbl-status-cell tbl-error">{{ errorToPay() }}</td></tr>
+                </ng-container>
+                <ng-template #toPayData>
+                  <tr *ngFor="let p of pagedToPay()">
+                    <td class="tbl-mono">{{ p.invoiceNumber ?? '—' }}</td>
+                    <td>{{ p.supplierName ?? '—' }}</td>
+                    <td class="tbl-amount tbl-warn">{{ formatCurrency(p.outstandingAmount ?? p.totalAmount ?? 0) }}</td>
+                    <td class="tbl-muted">{{ formatDate(p.invoiceDate) }}</td>
+                    <td><span class="status-pill" [ngClass]="getSaleStatusClass(p.status)">{{ p.status || '—' }}</span></td>
+                  </tr>
+                  <tr *ngIf="pagedToPay().length === 0">
+                    <td colspan="5" class="tbl-status-cell tbl-empty">{{ t('dashboard.summary.to_pay.empty') }}</td>
+                  </tr>
+                </ng-template>
+              </ng-template>
+            </tbody>
+          </table>
+        </div>
+        <div class="tbl-pagination" *ngIf="summaryToPay().length > PAGE_SIZE">
+          <span class="tbl-page-info">
+            {{ pageRangeStart(pageToPay()) }}–{{ pageRangeEnd(pageToPay(), summaryToPay().length) }}
+            {{ t('dashboard.summary.of') }} {{ summaryToPay().length }}
+          </span>
+          <div class="tbl-page-btns">
+            <button (click)="prevPage(pageToPay)" [disabled]="pageToPay() === 0">
+              <app-icon name="chevron_left" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+            <span>{{ pageToPay() + 1 }} / {{ totalPages(summaryToPay()) }}</span>
+            <button (click)="nextPage(pageToPay, summaryToPay())"
+                    [disabled]="pageToPay() >= totalPages(summaryToPay()) - 1">
+              <app-icon name="chevron_right" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Stock Level Alert -->
+      <div class="summary-table-card">
+        <div class="stc-header">
+          <app-icon name="inventory_2" size="1.1rem" ariaHidden="true"></app-icon>
+          <h3>{{ t('dashboard.summary.stock_alert.title') }}</h3>
+          <span class="stc-badge" [class.stc-badge-danger]="summaryStockAlerts().length > 0">
+            {{ summaryStockAlerts().length }}
+          </span>
+          <button class="stc-view-all" (click)="navigateTo('/inventory')">
+            {{ t('dashboard.summary.view_all') }} <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
+          </button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="styled-table">
+            <thead>
+              <tr>
+                <th>{{ t('dashboard.summary.stock_alert.col_product') }}</th>
+                <th>{{ t('dashboard.summary.stock_alert.col_sku') }}</th>
+                <th>{{ t('dashboard.summary.stock_alert.col_current') }}</th>
+                <th>{{ t('dashboard.summary.stock_alert.col_min_level') }}</th>
+                <th>{{ t('dashboard.summary.stock_alert.col_status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container *ngIf="loadingStock(); else stockRows">
+                <tr><td colspan="5" class="tbl-status-cell tbl-loading">
+                  <app-icon name="hourglass_empty" size="1rem" ariaHidden="true"></app-icon> {{ t('dashboard.summary.loading') }}
+                </td></tr>
+              </ng-container>
+              <ng-template #stockRows>
+                <ng-container *ngIf="errorStock(); else stockData">
+                  <tr><td colspan="5" class="tbl-status-cell tbl-error">{{ errorStock() }}</td></tr>
+                </ng-container>
+                <ng-template #stockData>
+                  <tr *ngFor="let s of pagedStock()">
+                    <td>{{ s.productName ?? s.name ?? '—' }}</td>
+                    <td class="tbl-mono">{{ s.sku ?? '—' }}</td>
+                    <td class="tbl-amount"
+                        [class.tbl-danger]="(s.stock ?? s.quantity ?? 0) === 0"
+                        [class.tbl-warn]="(s.stock ?? s.quantity ?? 0) > 0">
+                      {{ s.stock ?? s.quantity ?? 0 }}
+                    </td>
+                    <td class="tbl-muted">{{ s.minStock ?? s.min_stock ?? '—' }}</td>
+                    <td>
+                      <span class="status-pill" [ngClass]="(s.stock ?? 0) === 0 ? 'cancelled' : 'pending'">
+                        {{ (s.stock ?? 0) === 0 ? t('dashboard.summary.stock_alert.out_of_stock') : t('dashboard.summary.stock_alert.low_stock') }}
+                      </span>
+                    </td>
+                  </tr>
+                  <tr *ngIf="pagedStock().length === 0">
+                    <td colspan="5" class="tbl-status-cell tbl-empty">{{ t('dashboard.summary.stock_alert.empty') }}</td>
+                  </tr>
+                </ng-template>
+              </ng-template>
+            </tbody>
+          </table>
+        </div>
+        <div class="tbl-pagination" *ngIf="summaryStockAlerts().length > PAGE_SIZE">
+          <span class="tbl-page-info">
+            {{ pageRangeStart(pageStock()) }}–{{ pageRangeEnd(pageStock(), summaryStockAlerts().length) }}
+            {{ t('dashboard.summary.of') }} {{ summaryStockAlerts().length }}
+          </span>
+          <div class="tbl-page-btns">
+            <button (click)="prevPage(pageStock)" [disabled]="pageStock() === 0">
+              <app-icon name="chevron_left" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+            <span>{{ pageStock() + 1 }} / {{ totalPages(summaryStockAlerts()) }}</span>
+            <button (click)="nextPage(pageStock, summaryStockAlerts())"
+                    [disabled]="pageStock() >= totalPages(summaryStockAlerts()) - 1">
+              <app-icon name="chevron_right" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+
     </div>
   </section>
+
 </div>

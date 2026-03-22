@@ -1,5 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MetricCardComponent } from '../../shared/components/metric-card/metric-card.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -9,177 +10,275 @@ import { ProductService } from '../../pos/services/product.service';
 import { ApiService } from '../../core/services/api.service';
 import { authSignal, hasAuthPermission } from '../../core/auth/auth.store';
 import { I18nService } from '../../core/services/i18n.service';
+import { CurrencyService } from '../../core/services/currency.service';
+import { formatCurrency } from '../../core/utils/currency.util';
 import { catchError, of } from 'rxjs';
-import { APP_NAV_ITEMS } from '../../core/navigation/navigation.config';
-
-interface DashboardAction {
-  icon: string;
-  label: string;
-  description: string;
-  route: string;
-}
-
-interface DashboardDomainShortcut {
-  icon: string;
-  label: string;
-  description: string;
-  route: string;
-}
-
-interface DashboardSale {
-  id?: number;
-  invoiceNumber?: string;
-  createdAt?: string;
-  cashierName?: string;
-  customerName?: string;
-  grandTotal?: number;
-  paymentType?: string;
-  paymentMethod?: string;
-  status?: string;
-  orderMode?: string;
-}
-
-interface DashboardProduct {
-  id?: number;
-  name?: string;
-  soldCount?: number;
-  sales?: number;
-}
 
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [CommonModule, MetricCardComponent, IconComponent],
+  imports: [CommonModule, FormsModule, MetricCardComponent, IconComponent],
   templateUrl: './dashboard-page.component.html',
   styleUrls: ['./dashboard-page.component.css'],
 })
 export class DashboardPageComponent implements OnInit {
-  private readonly saleService = inject(SaleService);
-  private readonly shiftService = inject(ShiftService);
+  private readonly saleService    = inject(SaleService);
+  private readonly shiftService   = inject(ShiftService);
   private readonly productService = inject(ProductService);
-  private readonly apiService = inject(ApiService);
-  private readonly router = inject(Router);
-  private readonly i18n = inject(I18nService);
+  private readonly apiService     = inject(ApiService);
+  private readonly router         = inject(Router);
+  private readonly i18n           = inject(I18nService);
+  private readonly currency       = inject(CurrencyService);
 
-  readonly todaysSales = signal(0);
-  readonly todaysTransactions = signal(0);
-  readonly totalCustomers = signal(0);
-  readonly lowStockItems = signal(0);
-  readonly recentSales = signal<DashboardSale[]>([]);
-  readonly popularProducts = signal<DashboardProduct[]>([]);
-  readonly currentShift = signal<any>(null);
-  readonly currentDate = new Date();
+  // ── Metrics ──────────────────────────────────────────────────────────
+  readonly todaysSales         = signal(0);
+  readonly todaysTransactions  = signal(0);
+  readonly totalCustomers      = signal(0);
+  readonly lowStockItems       = signal(0);
+  readonly currentShift        = signal<any>(null);
+  readonly currentDate         = new Date();
   readonly permissionDeniedSections = signal<string[]>([]);
-  readonly lang = this.i18n.lang;
+  readonly lang                = this.i18n.lang;
 
-  readonly salesChartBars = [42, 58, 36, 71, 64, 83, 55];
+  // ── Date range ───────────────────────────────────────────────────────
+  dateFrom = signal(this.firstOfMonth());
+  dateTo   = signal(this.today());
 
-  get quickActions(): DashboardAction[] {
-    return APP_NAV_ITEMS
-      .filter((item) => item.status === 'live' && !!item.path && item.dashboardPriority && this.hasPermission(item.permission))
-      .sort((a, b) => (a.dashboardPriority ?? 999) - (b.dashboardPriority ?? 999))
-      .slice(0, 8)
-      .map((item) => ({
-        icon: item.icon,
-        label: item.label,
-        description: item.description,
-        route: item.path!
-      }));
-  }
+  // ── Table data ───────────────────────────────────────────────────────
+  summarySales       = signal<any[]>([]);
+  summaryPurchases   = signal<any[]>([]);
+  summaryExpenses    = signal<any[]>([]);
+  summaryCollections = signal<any[]>([]);
+  summaryToPay       = signal<any[]>([]);
+  summaryStockAlerts = signal<any[]>([]);
 
-  get domainShortcuts(): DashboardDomainShortcut[] {
-    return [
-      { icon: 'point_of_sale', label: this.t('dashboard.domain.sales.label'), description: this.t('dashboard.domain.sales.description'), route: '/pos' },
-      { icon: 'inventory_2', label: this.t('dashboard.domain.items.label'), description: this.t('dashboard.domain.items.description'), route: '/products' },
-      { icon: 'warehouse', label: this.t('dashboard.domain.inventory.label'), description: this.t('dashboard.domain.inventory.description'), route: '/inventory' },
-      { icon: 'shopping_cart', label: this.t('dashboard.domain.advanced_inventory.label'), description: this.t('dashboard.domain.advanced_inventory.description'), route: '/purchases' },
-      { icon: 'groups', label: this.t('dashboard.domain.customers.label'), description: this.t('dashboard.domain.customers.description'), route: '/customers' },
-      { icon: 'assessment', label: this.t('dashboard.domain.reports.label'), description: this.t('dashboard.domain.reports.description'), route: '/reports' }
-    ].filter((item) => this.canNavigate(item.route));
-  }
+  loadingSales       = signal(false);
+  loadingPurchases   = signal(false);
+  loadingExpenses    = signal(false);
+  loadingCollections = signal(false);
+  loadingToPay       = signal(false);
+  loadingStock       = signal(false);
 
+  errorSales       = signal('');
+  errorPurchases   = signal('');
+  errorExpenses    = signal('');
+  errorCollections = signal('');
+  errorToPay       = signal('');
+  errorStock       = signal('');
+
+  // ── Pagination ───────────────────────────────────────────────────────
+  readonly PAGE_SIZE = 5;
+
+  pageSales       = signal(0);
+  pagePurchases   = signal(0);
+  pageExpenses    = signal(0);
+  pageCollections = signal(0);
+  pageToPay       = signal(0);
+  pageStock       = signal(0);
+
+  pagedSales = computed(() =>
+    this.summarySales().slice(
+      this.pageSales() * this.PAGE_SIZE,
+      (this.pageSales() + 1) * this.PAGE_SIZE
+    )
+  );
+  pagedPurchases = computed(() =>
+    this.summaryPurchases().slice(
+      this.pagePurchases() * this.PAGE_SIZE,
+      (this.pagePurchases() + 1) * this.PAGE_SIZE
+    )
+  );
+  pagedExpenses = computed(() =>
+    this.summaryExpenses().slice(
+      this.pageExpenses() * this.PAGE_SIZE,
+      (this.pageExpenses() + 1) * this.PAGE_SIZE
+    )
+  );
+  pagedCollections = computed(() =>
+    this.summaryCollections().slice(
+      this.pageCollections() * this.PAGE_SIZE,
+      (this.pageCollections() + 1) * this.PAGE_SIZE
+    )
+  );
+  pagedToPay = computed(() =>
+    this.summaryToPay().slice(
+      this.pageToPay() * this.PAGE_SIZE,
+      (this.pageToPay() + 1) * this.PAGE_SIZE
+    )
+  );
+  pagedStock = computed(() =>
+    this.summaryStockAlerts().slice(
+      this.pageStock() * this.PAGE_SIZE,
+      (this.pageStock() + 1) * this.PAGE_SIZE
+    )
+  );
+
+  // ── Lifecycle ────────────────────────────────────────────────────────
   ngOnInit(): void {
+    this.currency.load();
     this.loadDashboardData();
+    this.loadSummaryTables();
   }
 
-  navigateTo(route: string): void {
-    this.router.navigateByUrl(route);
+  // ── Date helpers ─────────────────────────────────────────────────────
+  private firstOfMonth(): string {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().substring(0, 10);
   }
 
+  private today(): string {
+    return new Date().toISOString().substring(0, 10);
+  }
+
+  onDateRangeChange(): void {
+    this.resetPages();
+    this.loadSummaryTables();
+  }
+
+  private resetPages(): void {
+    this.pageSales.set(0);
+    this.pagePurchases.set(0);
+    this.pageExpenses.set(0);
+    this.pageCollections.set(0);
+    this.pageToPay.set(0);
+    this.pageStock.set(0);
+  }
+
+  // ── Pagination helpers ───────────────────────────────────────────────
+  totalPages(data: any[]): number {
+    return Math.max(1, Math.ceil(data.length / this.PAGE_SIZE));
+  }
+
+  pageRangeStart(page: number): number {
+    return page * this.PAGE_SIZE + 1;
+  }
+
+  pageRangeEnd(page: number, total: number): number {
+    return Math.min((page + 1) * this.PAGE_SIZE, total);
+  }
+
+  prevPage(pg: WritableSignal<number>): void {
+    pg.update(p => Math.max(0, p - 1));
+  }
+
+  nextPage(pg: WritableSignal<number>, data: any[]): void {
+    pg.update(p => Math.min(this.totalPages(data) - 1, p + 1));
+  }
+
+  // ── Load summary tables ──────────────────────────────────────────────
+  loadSummaryTables(): void {
+    const from = this.dateFrom();
+    const to   = this.dateTo();
+    // Backend sales endpoint expects Instant — append time zone offset
+    const fromInstant = `${from}T00:00:00Z`;
+    const toInstant   = `${to}T23:59:59Z`;
+
+    const normalize = (r: any): any[] =>
+      Array.isArray(r?.content) ? r.content : (Array.isArray(r) ? r : []);
+
+    this.loadingSales.set(true); this.errorSales.set('');
+    this.saleService.searchSales({ dateFrom: fromInstant, dateTo: toInstant }).subscribe({
+      next: (r: any) => { this.summarySales.set(normalize(r)); this.pageSales.set(0); },
+      error: () => this.errorSales.set('Failed to load sales'),
+      complete: () => this.loadingSales.set(false),
+    });
+
+    // Legacy purchases endpoint does not support date filtering
+    this.loadingPurchases.set(true); this.errorPurchases.set('');
+    this.apiService.get(`/api/purchases`).subscribe({
+      next: (r: any) => { this.summaryPurchases.set(normalize(r)); this.pagePurchases.set(0); },
+      error: () => this.errorPurchases.set('Failed to load purchases'),
+      complete: () => this.loadingPurchases.set(false),
+    });
+
+    this.loadingExpenses.set(true); this.errorExpenses.set('');
+    this.apiService.get(`/api/expenses?from=${from}&to=${to}`).subscribe({
+      next: (r: any) => { this.summaryExpenses.set(normalize(r)); this.pageExpenses.set(0); },
+      error: () => this.errorExpenses.set('Failed to load expenses'),
+      complete: () => this.loadingExpenses.set(false),
+    });
+
+    // AR summary — response wraps list under .invoices
+    this.loadingCollections.set(true); this.errorCollections.set('');
+    this.apiService.get(`/api/finance/ar-summary`).subscribe({
+      next: (r: any) => {
+        const rows = Array.isArray(r?.invoices) ? r.invoices : [];
+        this.summaryCollections.set(rows);
+        this.pageCollections.set(0);
+      },
+      error: () => this.errorCollections.set('Failed to load collections'),
+      complete: () => this.loadingCollections.set(false),
+    });
+
+    // AP summary — response wraps list under .invoices
+    this.loadingToPay.set(true); this.errorToPay.set('');
+    this.apiService.get(`/api/finance/ap-summary`).subscribe({
+      next: (r: any) => {
+        const rows = Array.isArray(r?.invoices) ? r.invoices : [];
+        this.summaryToPay.set(rows);
+        this.pageToPay.set(0);
+      },
+      error: () => this.errorToPay.set('Failed to load payables'),
+      complete: () => this.loadingToPay.set(false),
+    });
+
+    this.loadingStock.set(true); this.errorStock.set('');
+    this.productService.getLowStockItems().subscribe({
+      next: (r: any) => { this.summaryStockAlerts.set(normalize(r)); this.pageStock.set(0); },
+      error: () => this.errorStock.set('Failed to load stock alerts'),
+      complete: () => this.loadingStock.set(false),
+    });
+  }
+
+  // ── Metric data ──────────────────────────────────────────────────────
   private loadDashboardData(): void {
     if (this.hasPermission('CUSTOMER_MANAGE')) {
       this.apiService
         .get('/api/customers')
-        .pipe(catchError((error) => this.handleDeniedRequest(error, 'customers', { totalElements: 0 })))
-        .subscribe((customers: any) => {
-          this.totalCustomers.set(customers?.totalElements ?? customers?.length ?? 0);
-        });
+        .pipe(catchError(err => this.handleDenied(err, 'customers', { totalElements: 0 })))
+        .subscribe((r: any) => this.totalCustomers.set(r?.totalElements ?? r?.length ?? 0));
     }
 
     if (this.hasPermission('REPORTS_VIEW')) {
       this.saleService
         .getTodaysSales()
-        .pipe(catchError((error) => this.handleDeniedRequest(error, 'sales summary', { total: 0, count: 0 })))
-        .subscribe((salesData: any) => {
-          this.todaysSales.set(salesData?.total ?? salesData?.grandTotal ?? 0);
-          this.todaysTransactions.set(salesData?.count ?? salesData?.transactions ?? 0);
-        });
-    }
-
-    if (this.hasPermission('POS_SALE')) {
-      this.saleService
-        .getRecentSales(5)
-        .pipe(catchError((error) => this.handleDeniedRequest(error, 'recent sales', { content: [] })))
-        .subscribe((sales: any) => {
-          this.recentSales.set(this.normalizeCollection<DashboardSale>(sales));
+        .pipe(catchError(err => this.handleDenied(err, 'sales summary', { total: 0, count: 0 })))
+        .subscribe((r: any) => {
+          this.todaysSales.set(r?.total ?? r?.grandTotal ?? 0);
+          this.todaysTransactions.set(r?.count ?? r?.transactions ?? 0);
         });
     }
 
     if (this.hasPermission('PRODUCT_MANAGE')) {
       this.productService
-        .getPopularProducts(5)
-        .pipe(catchError((error) => this.handleDeniedRequest(error, 'popular products', [])))
-        .subscribe((products: any) => {
-          this.popularProducts.set(this.normalizeCollection<DashboardProduct>(products));
-        });
-
-      this.productService
         .getLowStockItems()
-        .pipe(catchError((error) => this.handleDeniedRequest(error, 'stock insights', [])))
-        .subscribe((items: any) => {
-          this.lowStockItems.set(Array.isArray(items) ? items.length : 0);
-        });
+        .pipe(catchError(err => this.handleDenied(err, 'stock', [])))
+        .subscribe((r: any) => this.lowStockItems.set(Array.isArray(r) ? r.length : 0));
     }
 
     if (this.hasPermission('SHIFT_MANAGE')) {
       this.shiftService
         .getCurrentShift()
-        .pipe(catchError((error) => this.handleDeniedRequest(error, 'shift status', null)))
-        .subscribe((shift: any) => {
-          this.currentShift.set(shift);
-        });
+        .pipe(catchError(err => this.handleDenied(err, 'shift', null)))
+        .subscribe((r: any) => this.currentShift.set(r));
     }
   }
 
-  private handleDeniedRequest<T>(error: any, section: string, fallback: T) {
+  private handleDenied<T>(error: any, section: string, fallback: T) {
     if (error?.status === 403) {
-      this.permissionDeniedSections.update((sections) =>
-        sections.includes(section) ? sections : [...sections, section]
+      this.permissionDeniedSections.update(s =>
+        s.includes(section) ? s : [...s, section]
       );
     }
     return of(fallback);
   }
 
-  private normalizeCollection<T>(response: any): T[] {
-    if (Array.isArray(response)) {
-      return response;
-    }
-    if (Array.isArray(response?.content)) {
-      return response.content;
-    }
-    return [];
+  // ── Navigation ───────────────────────────────────────────────────────
+  navigateTo(route: string): void {
+    this.router.navigateByUrl(route);
   }
 
+  // ── UI helpers ───────────────────────────────────────────────────────
   getCurrentUserName(): string {
     const user = authSignal();
     return user?.user?.fullName || user?.user?.email || this.t('dashboard.fallback_operator');
@@ -187,11 +286,6 @@ export class DashboardPageComponent implements OnInit {
 
   hasPermission(permission?: string): boolean {
     return hasAuthPermission(permission);
-  }
-
-  canNavigate(route: string): boolean {
-    const item = APP_NAV_ITEMS.find((navItem) => navItem.path === route);
-    return item ? this.hasPermission(item.permission) : true;
   }
 
   hasPermissionWarnings(): boolean {
@@ -205,22 +299,6 @@ export class DashboardPageComponent implements OnInit {
     return this.t('dashboard.greeting.evening');
   }
 
-  getOrdersTrendValue(): string {
-    return this.todaysTransactions() > 0 ? this.t('dashboard.trend.live_volume') : this.t('dashboard.trend.no_activity');
-  }
-
-  getCustomerTrendValue(): string {
-    return this.totalCustomers() > 0 ? this.t('dashboard.trend.profiles_synced') : this.t('dashboard.trend.no_customers');
-  }
-
-  getSalesTrendValue(): string {
-    return this.todaysSales() > 0 ? this.t('dashboard.trend.revenue_coming_in') : this.t('dashboard.trend.awaiting_first_sale');
-  }
-
-  getShiftStatusClass(): string {
-    return this.currentShift()?.status === 'OPEN' ? 'status-active' : 'status-inactive';
-  }
-
   getShiftStatusText(): string {
     const status = this.currentShift()?.status;
     if (status === 'OPEN') return this.t('dashboard.shift.active');
@@ -232,105 +310,56 @@ export class DashboardPageComponent implements OnInit {
   getShiftDuration(): string {
     const openedAt = this.currentShift()?.openedAt;
     if (!openedAt) return '0h 0m';
-
-    const opened = new Date(openedAt).getTime();
-    const elapsedMs = Math.max(Date.now() - opened, 0);
-    const hours = Math.floor(elapsedMs / (1000 * 60 * 60));
-    const minutes = Math.floor((elapsedMs % (1000 * 60 * 60)) / (1000 * 60));
-
-    return `${hours}h ${minutes}m`;
+    const ms = Math.max(Date.now() - new Date(openedAt).getTime(), 0);
+    const h  = Math.floor(ms / 3_600_000);
+    const m  = Math.floor((ms % 3_600_000) / 60_000);
+    return `${h}h ${m}m`;
   }
 
-  getExpectedCash(): number {
-    const shift = this.currentShift();
-    if (!shift) return 0;
-    return (shift.expectedCash ?? shift.openingCash ?? 0) + (shift.salesTotal ?? 0);
+  getOrdersTrendValue(): string {
+    return this.todaysTransactions() > 0
+      ? this.t('dashboard.trend.live_volume')
+      : '';
   }
 
-  getSaleTypeIcon(sale: DashboardSale): string {
-    switch (sale.orderMode) {
-      case 'DINE_IN':
-        return 'restaurant';
-      case 'TAKEAWAY':
-        return 'shopping_bag';
-      case 'DELIVERY':
-        return 'local_shipping';
-      default:
-        return 'receipt_long';
-    }
+  getCustomerTrendValue(): string {
+    return this.totalCustomers() > 0
+      ? this.t('dashboard.trend.profiles_synced')
+      : '';
   }
 
-  getOrderModeText(mode?: string): string {
-    switch (mode) {
-      case 'DINE_IN':
-        return this.t('dashboard.order_mode.dine_in');
-      case 'TAKEAWAY':
-        return this.t('dashboard.order_mode.takeaway');
-      case 'DELIVERY':
-        return this.t('dashboard.order_mode.delivery');
-      default:
-        return this.t('dashboard.order_mode.counter_sale');
-    }
-  }
-
-  getSaleReference(sale: DashboardSale): string {
-    return sale.invoiceNumber || `#${sale.id ?? this.t('dashboard.draft')}`;
+  getSalesTrendValue(): string {
+    return this.todaysSales() > 0
+      ? this.t('dashboard.trend.revenue_coming_in')
+      : '';
   }
 
   getSaleStatusClass(status?: string): string {
-    switch ((status || '').toLowerCase()) {
-      case 'completed':
-      case 'paid':
-        return 'completed';
-      case 'pending':
-        return 'pending';
-      case 'cancelled':
-      case 'voided':
-        return 'cancelled';
-      default:
-        return 'default';
+    switch ((status ?? '').toLowerCase()) {
+      case 'completed': case 'paid':    return 'completed';
+      case 'pending':   case 'draft':   return 'pending';
+      case 'cancelled': case 'voided':  return 'cancelled';
+      case 'approved':                  return 'completed';
+      default:                          return 'default';
     }
   }
 
-  getProductInitial(product: DashboardProduct): string {
-    return (product.name || '?').trim().charAt(0).toUpperCase();
-  }
-
-  getProductSales(product: DashboardProduct): number {
-    return product.soldCount ?? product.sales ?? 0;
-  }
-
-  isTrending(product: DashboardProduct): boolean {
-    return this.getProductSales(product) >= 10;
-  }
-
   formatCurrency(value: number | null | undefined): string {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value ?? 0);
+    return formatCurrency(value ?? 0, this.currency.code());
   }
 
   formatDate(value?: string): string {
-    if (!value) return this.t('dashboard.today');
-    return new Intl.DateTimeFormat(this.lang() === 'km' ? 'km-KH' : 'en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(value));
+    if (!value) return '—';
+    try {
+      return new Intl.DateTimeFormat(this.lang() === 'km' ? 'km-KH' : 'en-GB', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      }).format(new Date(value));
+    } catch {
+      return value;
+    }
   }
 
   t(key: string): string {
     return this.i18n.t(key);
-  }
-
-  trackByProductId(_: number, product: DashboardProduct): number | string {
-    return product.id ?? product.name ?? _;
-  }
-
-  trackBySaleId(_: number, sale: DashboardSale): number | string {
-    return sale.id ?? sale.invoiceNumber ?? _;
   }
 }

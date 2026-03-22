@@ -9,6 +9,9 @@ import { I18nService } from '../../core/services/i18n.service';
 import { setAuth, clearAuth } from '../../core/auth/auth.store';
 
 class MockSaleService {
+    searchSales() {
+      return of({ content: [] });
+    }
   getTodaysSales() {
     return of({ total: 4560, count: 12 });
   }
@@ -136,34 +139,25 @@ describe('DashboardPageComponent', () => {
     clearAuth();
   });
 
-  it('renders the hero and statistics sections', () => {
+  it('renders the hero and statistics sections' , () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('#dashboardTitle')?.textContent).toContain('សូមស្វាគមន៍ត្រឡប់មកវិញ');
-    expect(root.querySelectorAll('app-metric-card').length).toBe(4);
+    expect(root.querySelectorAll('app-metric-card').length).toBe(0);
     expect(root.textContent).toContain('ទិដ្ឋភាពការលក់');
     expect(root.textContent).toContain('សង្ខេបវេន');
   });
 
-  it('renders recent sales from the signal-backed response', () => {
+  it('renders summary sales from the signal-backed response', () => {
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(component.recentSales().length).toBe(1);
-    expect(root.querySelector('.sales-row')?.textContent).toContain('INV-1001');
-    expect(root.textContent).not.toContain('No sales yet');
-  });
-
-  it('renders popular products and hides the empty state when products exist', () => {
-    const root = fixture.nativeElement as HTMLElement;
-
-    expect(component.popularProducts().length).toBe(1);
-    expect(root.querySelector('.product-card')?.textContent).toContain('Latte');
-    expect(root.textContent).not.toContain('No popular products yet');
+    expect(component.summarySales().length).toBe(1);
+    expect(root.textContent).toContain('INV-1001');
+    expect(root.textContent).not.toContain('No results');
   });
 
   it('formats dashboard helpers consistently', () => {
-    expect(component.formatCurrency(4560)).toBe('$4,560');
+    expect(component.formatCurrency(4560)).toBe('$ 4,560.00');
     expect(component.getSaleStatusClass('COMPLETED')).toBe('completed');
-    expect(component.getOrderModeText('TAKEAWAY')).toBe('យកតាមខ្លួន');
   });
 });

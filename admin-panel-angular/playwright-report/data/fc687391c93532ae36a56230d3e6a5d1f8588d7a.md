@@ -1,0 +1,93 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - img "Logo" [ref=e8]
+      - generic [ref=e9]:
+        - generic [ref=e10]: Kaknnea
+        - generic [ref=e11]: POS
+    - navigation "Main navigation" [ref=e12]:
+      - button "ផ្ទះ" [ref=e14] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: ផ្ទះ
+        - img [ref=e20]
+      - button "បង្កើត" [ref=e23] [cursor=pointer]:
+        - img [ref=e25]
+        - generic [ref=e27]: បង្កើត
+        - img [ref=e29]
+      - button "បញ្ជី" [ref=e32] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: បញ្ជី
+        - img [ref=e38]
+      - button "ការលក់" [ref=e41] [cursor=pointer]:
+        - img [ref=e43]
+        - generic [ref=e45]: ការលក់
+        - img [ref=e47]
+      - button "ការទិញ" [ref=e50] [cursor=pointer]:
+        - img [ref=e52]
+        - generic [ref=e54]: ការទិញ
+        - img [ref=e56]
+      - button "ផលិតផល" [ref=e59] [cursor=pointer]:
+        - img [ref=e61]
+        - generic [ref=e63]: ផលិតផល
+        - img [ref=e65]
+      - button "ផលិតកម្ម" [ref=e68] [cursor=pointer]:
+        - img [ref=e70]
+        - generic [ref=e72]: ផលិតកម្ម
+        - img [ref=e74]
+      - button "របាយការណ៍" [ref=e77] [cursor=pointer]:
+        - img [ref=e79]
+        - generic [ref=e81]: របាយការណ៍
+        - img [ref=e83]
+      - button "គណនេយ្យ" [ref=e86] [cursor=pointer]:
+        - img [ref=e88]
+        - generic [ref=e90]: គណនេយ្យ
+        - img [ref=e92]
+      - button "ឧបករណ៍" [ref=e95] [cursor=pointer]:
+        - img [ref=e97]
+        - generic [ref=e99]: ឧបករណ៍
+        - img [ref=e101]
+    - generic [ref=e103]:
+      - generic [ref=e104]:
+        - button "KM" [ref=e105] [cursor=pointer]
+        - button "EN" [ref=e106] [cursor=pointer]
+      - generic [ref=e107]:
+        - generic [ref=e108]: OU
+        - generic [ref=e109]:
+          - generic [ref=e110]: Owner User
+          - generic [ref=e111]: OWNER
+      - button "Sign out" [ref=e112] [cursor=pointer]:
+        - img [ref=e114]
+  - main [ref=e116]:
+    - generic [ref=e118]:
+      - generic [ref=e119]:
+        - generic [ref=e120]:
+          - generic [ref=e121]:
+            - img [ref=e123]
+            - text: Employees
+          - generic [ref=e125]: Shifts
+          - generic [ref=e126]: Open and close shifts with cash tracking.
+        - generic [ref=e127]:
+          - generic [ref=e128]:
+            - generic [ref=e129]: Store
+            - combobox [ref=e130]:
+              - option "Select store"
+              - option "Main Store" [selected]
+          - generic [ref=e131]:
+            - generic [ref=e132]: Opening Cash (៛)
+            - spinbutton [ref=e133]: "50"
+          - button "Open Shift" [ref=e134] [cursor=pointer]:
+            - img [ref=e136]
+            - text: Open Shift
+      - generic [ref=e138]:
+        - generic [ref=e139]:
+          - generic [ref=e140]:
+            - img [ref=e142]
+            - text: Shift History
+          - generic [ref=e143]: Recent shifts
+        - generic [ref=e144]: 1 records
+  - generic:
+    - alert
+```

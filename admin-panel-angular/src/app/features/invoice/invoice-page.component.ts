@@ -2,12 +2,14 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { SettingsDataService } from '../settings/settings-data.service';
 
 interface ReceiptLine {
   saleLineId?: number;
   nameEn: string;
   nameKm: string;
   qty: number;
+  unitSymbol?: string;
   unitPrice: number;
   lineTotal: number;
   refundedQty?: number;
@@ -32,6 +34,12 @@ interface Receipt {
   createdAt: string;
   customerName?: string;
   customerPhone?: string;
+  orderMode?: string;
+  deliveryRecipientName?: string;
+  deliveryPhone?: string;
+  deliveryAddress?: string;
+  deliveryLandmark?: string;
+  deliveryNote?: string;
   lines: ReceiptLine[];
   payments?: ReceiptPayment[];
   subtotal: number;
@@ -80,6 +88,33 @@ interface Receipt {
           <div class="customer-name">{{ receipt()?.customerName }}</div>
           <div class="customer-phone" *ngIf="receipt()?.customerPhone">{{ receipt()?.customerPhone }}</div>
         </div>
+
+        <!-- Delivery Info (shown only in DELIVERY mode) -->
+        <div class="delivery-header" *ngIf="receipt()?.orderMode === 'DELIVERY' && hasDeliveryInfo()">
+          <div class="delivery-header-title">
+            <span class="delivery-mode-badge">🚚 DELIVERY</span>
+          </div>
+          <div class="delivery-row" *ngIf="receipt()?.deliveryRecipientName">
+            <span class="delivery-label">Recipient:</span>
+            <span class="delivery-value">{{ receipt()?.deliveryRecipientName }}</span>
+          </div>
+          <div class="delivery-row" *ngIf="receipt()?.deliveryPhone">
+            <span class="delivery-label">Phone:</span>
+            <span class="delivery-value">{{ receipt()?.deliveryPhone }}</span>
+          </div>
+          <div class="delivery-row" *ngIf="receipt()?.deliveryAddress">
+            <span class="delivery-label">Address:</span>
+            <span class="delivery-value">{{ receipt()?.deliveryAddress }}</span>
+          </div>
+          <div class="delivery-row" *ngIf="receipt()?.deliveryLandmark">
+            <span class="delivery-label">Landmark:</span>
+            <span class="delivery-value">{{ receipt()?.deliveryLandmark }}</span>
+          </div>
+          <div class="delivery-row" *ngIf="receipt()?.deliveryNote">
+            <span class="delivery-label">Note:</span>
+            <span class="delivery-value delivery-note">{{ receipt()?.deliveryNote }}</span>
+          </div>
+        </div>
       </div>
 
       <!-- Separator Line -->
@@ -126,7 +161,7 @@ interface Receipt {
               Refunded qty: {{ line.refundedQty | number:'1.0-2' }}
             </div>
           </div>
-          <div class="item-qty">{{ line.qty }}</div>
+          <div class="item-qty">{{ line.qty | number:'1.0-2' }}<span *ngIf="line.unitSymbol" class="item-unit"> {{ line.unitSymbol }}</span></div>
           <div class="item-price">៛ {{ line.unitPrice | number }}</div>
           <div class="item-total">៛ {{ line.lineTotal | number }}</div>
         </div>
@@ -154,6 +189,10 @@ interface Receipt {
           <span class="label">TOTAL:</span>
           <span class="value">៛ {{ receipt()?.total | number }}</span>
         </div>
+        <div class="total-row usd-equiv" *ngIf="receipt()?.total">
+          <span class="label usd-equiv-label">≈ USD</span>
+          <span class="value usd-equiv-value">$ {{ toUsd(receipt()!.total) }}</span>
+        </div>
         <div class="total-row" *ngIf="receipt()?.paidAmount">
           <span class="label">Paid:</span>
           <span class="value">៛ {{ receipt()?.paidAmount | number }}</span>
@@ -168,24 +207,38 @@ interface Receipt {
         </div>
         <div class="separator-line thin" *ngIf="receipt()?.payments?.length"></div>
         <div class="total-row payment-breakdown" *ngFor="let payment of receipt()?.payments">
-          <span class="label">{{ payment.method }}</span>
+          <span class="label">{{ payment.method === 'CASH' ? 'Cash Received' : payment.method }}</span>
           <span class="value">៛ {{ payment.amount | number }}</span>
         </div>
       </div>
 
-      <!-- QR Code Section -->
-      <div class="qr-section">
+      <!-- QR Section:
+           • showKhqr=ON  + khqrImageUrl set  → KHQR replaces receipt QR
+           • showKhqr=OFF or no khqrImageUrl  → fallback to receipt link QR
+           • Neither                           → no QR block
+      -->
+      <div class="qr-section" *ngIf="(showKhqr() && khqrImageUrl()) || receipt()?.qrImageData">
         <div class="qr-content">
-          <div class="qr-card">
-            <img *ngIf="receipt()?.qrImageData" class="qr-image" [src]="receipt()?.qrImageData" alt="Invoice QR code" />
-            <div *ngIf="!receipt()?.qrImageData" class="qr-code">QR</div>
-            <div class="qr-text">Scan for digital receipt</div>
-          </div>
-          <div class="branding" *ngIf="!thermal()">
-            <div class="branding-text">Digital invoice</div>
-            <div class="brand-name">KAKNNEA SOLUTIONS</div>
-            <div class="branding-copy">Secure bill lookup and customer receipt access.</div>
-          </div>
+          <ng-container *ngIf="showKhqr() && khqrImageUrl(); else receiptQr">
+            <!-- KHQR payment QR (from Settings → Company Profile) -->
+            <div class="qr-card">
+              <div class="khqr-badge">KHQR</div>
+              <img class="qr-image khqr-img" [src]="khqrImageUrl()!" alt="KHQR payment code" />
+              <div class="qr-text">Scan to pay</div>
+            </div>
+          </ng-container>
+          <ng-template #receiptQr>
+            <!-- Fallback: digital receipt link QR from backend -->
+            <div class="qr-card" *ngIf="receipt()?.qrImageData">
+              <img class="qr-image" [src]="receipt()?.qrImageData" alt="Invoice QR code" />
+              <div class="qr-text">Scan for digital receipt</div>
+            </div>
+            <div class="branding" *ngIf="!thermal() && receipt()?.qrImageData">
+              <div class="branding-text">Digital invoice</div>
+              <div class="brand-name">KAKNNEA SOLUTIONS</div>
+              <div class="branding-copy">Secure bill lookup and customer receipt access.</div>
+            </div>
+          </ng-template>
         </div>
       </div>
 
@@ -408,6 +461,70 @@ interface Receipt {
       color: #64748b;
     }
 
+    /* ── Delivery Info Block ── */
+    .delivery-header {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px dashed #93c5fd;
+      border-radius: 10px;
+      background: #eff6ff;
+    }
+
+    .delivery-header-title {
+      margin-bottom: 6px;
+    }
+
+    .delivery-mode-badge {
+      font-size: 10px;
+      font-weight: 800;
+      color: #1d4ed8;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .delivery-row {
+      display: flex;
+      gap: 6px;
+      font-size: 11px;
+      margin-bottom: 3px;
+      line-height: 1.4;
+    }
+
+    .delivery-label {
+      color: #6b7280;
+      font-weight: 700;
+      min-width: 58px;
+      flex-shrink: 0;
+    }
+
+    .delivery-value {
+      color: #1e293b;
+      font-weight: 500;
+      flex: 1;
+    }
+
+    .delivery-note {
+      font-style: italic;
+      color: #374151;
+    }
+
+    /* Thermal delivery styles */
+    .invoice-thermal .delivery-header {
+      margin-top: 8px;
+      padding: 6px 8px;
+      border-radius: 4px;
+      background: #f0f7ff;
+      border: 1px dashed #93c5fd;
+    }
+
+    .invoice-thermal .delivery-row {
+      font-size: 10px;
+    }
+
+    .invoice-thermal .delivery-mode-badge {
+      font-size: 9px;
+    }
+
     .invoice-details {
       margin-bottom: 20px;
     }
@@ -495,6 +612,12 @@ interface Receipt {
       font-weight: 700;
     }
 
+    .item-unit {
+      font-size: 10px;
+      color: #6b7280;
+      font-weight: 400;
+    }
+
     .item-qty {
       width: 60px;
       text-align: center;
@@ -545,6 +668,21 @@ interface Receipt {
       border-top: 1px solid #ccc;
       padding-top: 5px;
       margin-top: 5px;
+    }
+
+    .total-row.usd-equiv {
+      margin-top: -3px;
+      margin-bottom: 6px;
+    }
+    .usd-equiv-label {
+      color: #6b7280;
+      font-size: 10px;
+      font-style: italic;
+    }
+    .usd-equiv-value {
+      color: #374151;
+      font-size: 11px;
+      font-weight: 600;
     }
 
     .total-row.change {
@@ -645,10 +783,11 @@ interface Receipt {
     }
 
     .qr-content {
-      display: grid;
-      grid-template-columns: 124px 1fr;
-      gap: 16px;
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
       align-items: center;
+      gap: 16px;
       padding: 14px;
       border: 1px solid #dbe7e1;
       border-radius: 18px;
@@ -692,6 +831,35 @@ interface Receipt {
       color: #5f746c;
       text-align: center;
       font-weight: 700;
+    }
+
+    .khqr-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #c8102e, #a00d26);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .khqr-img {
+      width: 160px;
+      height: 160px;
+    }
+
+    .invoice-thermal .khqr-img {
+      width: 132px;
+      height: 132px;
+      border-radius: 0;
+    }
+
+    .invoice-thermal .khqr-badge {
+      font-size: 9px;
+      padding: 2px 8px;
     }
 
     .branding {
@@ -790,8 +958,9 @@ interface Receipt {
     }
 
     .invoice-thermal .qr-content {
-      grid-template-columns: 1fr;
-      justify-items: center;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
       gap: 10px;
       padding: 10px 0 0;
       border: 0;
@@ -972,6 +1141,25 @@ interface Receipt {
         color: #64748b !important;
       }
 
+      .delivery-header {
+        margin-top: 8px !important;
+        padding: 6px 8px !important;
+        border: 1px dashed #93c5fd !important;
+        border-radius: 4px !important;
+        background: #eff6ff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .delivery-row {
+        font-size: 9px !important;
+        margin-bottom: 2px !important;
+      }
+
+      .delivery-mode-badge {
+        font-size: 8px !important;
+      }
+
       .invoice-details {
         margin-bottom: 15px !important;
       }
@@ -1148,7 +1336,7 @@ interface Receipt {
 
       .qr-content {
         display: flex !important;
-        justify-content: space-between !important;
+        justify-content: center !important;
         align-items: center !important;
         padding: 8px 0 !important;
       }
@@ -1251,20 +1439,68 @@ interface Receipt {
 export class InvoicePageComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private api = inject(ApiService);
+  private settingsData = inject(SettingsDataService);
 
   receipt = signal<Receipt | null>(null);
   thermal = signal(false);
   autoPrint = signal(false);
   loading = signal(true);
   errorMessage = signal('');
+  khrPerUsd = signal(4100);
+  khqrImageUrl = signal<string | null>(null);
+  showKhqr = signal(true);
+  thermalSetByUrl = false;
 
   ngOnInit() {
     const id = this.route.snapshot.params['id'];
-    this.thermal.set(this.route.snapshot.queryParamMap.get('thermal') === 'true');
+    const thermalParam = this.route.snapshot.queryParamMap.get('thermal');
+    if (thermalParam !== null) {
+      this.thermalSetByUrl = true;
+      this.thermal.set(thermalParam === 'true');
+    }
     this.autoPrint.set(this.route.snapshot.queryParamMap.get('autoprint') === 'true');
     if (id) {
       this.loadReceipt(+id);
     }
+    this.loadExchangeRate();
+    this.loadSettings();
+  }
+
+  private loadSettings() {
+    // Load general settings for showKhqr toggle + default receipt format
+    this.settingsData.getGeneral().subscribe({
+      next: (s) => {
+        this.showKhqr.set(s?.showKhqr !== false);
+        // Only apply the setting default when URL doesn't explicitly set thermal
+        if (!this.thermalSetByUrl) {
+          this.thermal.set(s?.defaultReceiptFormat === 'THERMAL');
+        }
+      },
+      error: () => {}
+    });
+    // Load company profile for KHQR image + exchange rate
+    this.settingsData.getCompanyProfile().subscribe({
+      next: (profile) => {
+        if (profile?.khqrImageUrl) {
+          this.khqrImageUrl.set(profile.khqrImageUrl);
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  private loadExchangeRate() {
+    this.settingsData.listCurrencies({ page: 0, size: 50 }).subscribe({
+      next: (res) => {
+        const list = (res as any)?.content ?? res ?? [];
+        // Find KHR currency — its exchangeRate = how many KHR per 1 USD
+        const khr = list.find((c: any) => c.code === 'KHR' && c.active !== false);
+        if (khr?.exchangeRate && khr.exchangeRate > 1) {
+          this.khrPerUsd.set(khr.exchangeRate);
+        }
+      },
+      error: () => { /* keep default 4100 */ }
+    });
   }
 
   loadReceipt(saleId: number) {
@@ -1310,5 +1546,14 @@ export class InvoicePageComponent implements OnInit {
 
   goBack() {
     window.history.back();
+  }
+
+  toUsd(khrAmount: number): string {
+    return (khrAmount / this.khrPerUsd()).toFixed(2);
+  }
+
+  hasDeliveryInfo(): boolean {
+    const r = this.receipt();
+    return !!(r?.deliveryRecipientName || r?.deliveryAddress || r?.deliveryPhone);
   }
 }

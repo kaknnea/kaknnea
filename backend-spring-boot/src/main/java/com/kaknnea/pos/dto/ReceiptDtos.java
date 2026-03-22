@@ -12,6 +12,7 @@ public class ReceiptDtos {
         private String nameEn;
         private String nameKm;
         private BigDecimal qty;
+        private String unitSymbol;
         private BigDecimal unitPrice;
         private BigDecimal lineTotal;
         private BigDecimal refundedQty;
@@ -38,6 +39,12 @@ public class ReceiptDtos {
         private String storeName;
         private String customerName;
         private String customerPhone;
+        private String orderMode;
+        private String deliveryRecipientName;
+        private String deliveryPhone;
+        private String deliveryAddress;
+        private String deliveryLandmark;
+        private String deliveryNote;
         private List<ReceiptLine> lines;
         private List<ReceiptPayment> payments;
         private BigDecimal subtotal;

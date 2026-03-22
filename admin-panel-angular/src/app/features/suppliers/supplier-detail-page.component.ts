@@ -2,6 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -16,15 +18,15 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       <div class="pos-section">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="storefront" size="1.2rem" ariaHidden="true"></app-icon> Supplier</div>
-            <div class="pos-heading">{{ supplier()?.name || 'Supplier detail' }}</div>
-            <div class="pos-subtitle">Phone: {{ supplier()?.phone || '—' }}<span *ngIf="supplier()?.email"> • {{ supplier()?.email }}</span><span *ngIf="supplier()?.address"> • {{ supplier()?.address }}</span></div>
+            <div class="pos-label"><app-icon name="storefront" size="1.2rem" ariaHidden="true"></app-icon> {{ t('suppliers.detail.label') }}</div>
+            <div class="pos-heading">{{ supplier()?.name || t('suppliers.detail.heading') }}</div>
+            <div class="pos-subtitle">{{ t('suppliers.detail.phone_prefix') }} {{ supplier()?.phone || '—' }}<span *ngIf="supplier()?.email"> • {{ supplier()?.email }}</span><span *ngIf="supplier()?.address"> • {{ supplier()?.address }}</span></div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <a class="pos-secondary-button" routerLink="/suppliers"><app-icon name="arrow_back" size="1rem" ariaHidden="true"></app-icon> Back</a>
-            <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">Purchase Orders</a>
-            <a class="pos-secondary-button" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">AP Center</a>
-            <button class="pos-secondary-button" (click)="reload()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh</button>
+            <a class="pos-secondary-button" routerLink="/suppliers"><app-icon name="arrow_back" size="1rem" ariaHidden="true"></app-icon> {{ t('suppliers.detail.back') }}</a>
+            <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">{{ t('suppliers.detail.purchase_orders_link') }}</a>
+            <a class="pos-secondary-button" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">{{ t('suppliers.detail.ap_center') }}</a>
+            <button class="pos-secondary-button" (click)="reload()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('suppliers.detail.refresh') }}</button>
           </div>
         </div>
       </div>
@@ -33,55 +35,55 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
         <section class="pos-section supplier-hero-card">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <div class="pos-label">Contact</div>
-              <div class="text-lg font-semibold text-slate-900">{{ supplier()?.contactPerson || supplier()?.name || 'Supplier' }}</div>
+              <div class="pos-label">{{ t('suppliers.detail.contact_label') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ supplier()?.contactPerson || supplier()?.name || t('suppliers.detail.label') }}</div>
             </div>
             <span class="pos-tag" [ngClass]="supplier()?.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'">
-              {{ supplier()?.active ? 'Active' : 'Inactive' }}
+              {{ supplier()?.active ? t('suppliers.detail.status.active') : t('suppliers.detail.status.inactive') }}
             </span>
           </div>
 
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
             <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Phone</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.phone || 'Not set' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.form.phone') }}</div>
+              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.phone || t('suppliers.detail.not_set') }}</div>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Email</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.email || 'Not set' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.form.email') }}</div>
+              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.email || t('suppliers.detail.not_set') }}</div>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Address</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.address || 'Not set' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.form.address') }}</div>
+              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.address || t('suppliers.detail.not_set') }}</div>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Credit Terms</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.paymentTerms || 'Not set' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.credit_terms') }}</div>
+              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.paymentTerms || t('suppliers.detail.not_set') }}</div>
             </div>
           </div>
         </section>
 
         <section class="pos-section supplier-hero-card supplier-finance-card">
           <div>
-            <div class="pos-label">Financial Summary</div>
-            <div class="text-lg font-semibold text-slate-900">Purchasing and payable rollup</div>
+            <div class="pos-label">{{ t('suppliers.detail.financial_summary') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.purchasing_rollup') }}</div>
           </div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
             <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Purchases</div>
-              <div class="mt-1 text-2xl font-semibold text-slate-900">$ {{ totalPurchases() | number:'1.2-2' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.total_purchases') }}</div>
+              <div class="mt-1 text-2xl font-semibold text-slate-900">{{ currencySymbol() }} {{ totalPurchases() | number:'1.2-2' }}</div>
             </div>
             <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Outstanding Payable</div>
-              <div class="mt-1 text-2xl font-semibold text-amber-700">$ {{ outstandingAmount() | number:'1.2-2' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.outstanding_payable') }}</div>
+              <div class="mt-1 text-2xl font-semibold text-amber-700">{{ currencySymbol() }} {{ outstandingAmount() | number:'1.2-2' }}</div>
             </div>
             <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Paid</div>
-              <div class="mt-1 text-2xl font-semibold text-emerald-700">$ {{ totalPayments() | number:'1.2-2' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.total_paid') }}</div>
+              <div class="mt-1 text-2xl font-semibold text-emerald-700">{{ currencySymbol() }} {{ totalPayments() | number:'1.2-2' }}</div>
             </div>
             <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Credit Terms</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">{{ supplier()?.paymentTerms || 'Not set' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.credit_terms') }}</div>
+              <div class="mt-1 text-lg font-semibold text-slate-900">{{ supplier()?.paymentTerms || t('suppliers.detail.not_set') }}</div>
             </div>
           </div>
         </section>
@@ -90,34 +92,34 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       <div class="pos-section">
         <div class="supplier-tab-shell">
           <button class="supplier-tab-button" [class.supplier-tab-button-active]="activeTab() === 'OVERVIEW'" (click)="activeTab.set('OVERVIEW')">
-            <span>Overview</span>
+            <span>{{ t('suppliers.detail.tab.overview') }}</span>
           </button>
           <button class="supplier-tab-button" [class.supplier-tab-button-active]="activeTab() === 'PO'" (click)="activeTab.set('PO')">
-            <span>Purchase Orders</span>
+            <span>{{ t('suppliers.detail.tab.po') }}</span>
             <span class="supplier-tab-count">{{ recentOrdersFull().length }}</span>
           </button>
           <button class="supplier-tab-button" [class.supplier-tab-button-active]="activeTab() === 'BILLS'" (click)="activeTab.set('BILLS')">
-            <span>Bills</span>
+            <span>{{ t('suppliers.detail.tab.bills') }}</span>
             <span class="supplier-tab-count">{{ recentInvoicesFull().length }}</span>
           </button>
           <button class="supplier-tab-button" [class.supplier-tab-button-active]="activeTab() === 'PAYMENTS'" (click)="activeTab.set('PAYMENTS')">
-            <span>Payments</span>
+            <span>{{ t('suppliers.detail.tab.payments') }}</span>
             <span class="supplier-tab-count">{{ recentPaymentsFull().length }}</span>
           </button>
           <button class="supplier-tab-button" [class.supplier-tab-button-active]="activeTab() === 'PRODUCTS'" (click)="activeTab.set('PRODUCTS')">
-            <span>Products</span>
+            <span>{{ t('suppliers.detail.tab.products') }}</span>
             <span class="supplier-tab-count">{{ recentCatalogItemsFull().length }}</span>
           </button>
           <button class="supplier-tab-button" [class.supplier-tab-button-active]="activeTab() === 'NOTES'" (click)="activeTab.set('NOTES')">
-            <span>Notes</span>
+            <span>{{ t('suppliers.detail.tab.notes') }}</span>
           </button>
         </div>
       </div>
 
       <div class="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]" *ngIf="activeTab() === 'OVERVIEW'">
         <section class="pos-section">
-          <div class="pos-label">Overview</div>
-          <div class="text-lg font-semibold text-slate-900">Recent purchasing flow</div>
+          <div class="pos-label">{{ t('suppliers.detail.overview') }}</div>
+          <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.overview_flow') }}</div>
           <div class="mt-4 grid gap-3">
             <div *ngFor="let item of overviewCards()" class="supplier-flow-card">
               <div class="flex items-center justify-between gap-3">
@@ -131,63 +133,63 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
                 </div>
               </div>
             </div>
-            <div *ngIf="!overviewCards().length" class="text-sm text-slate-500">No recent supplier documents yet.</div>
+            <div *ngIf="!overviewCards().length" class="text-sm text-slate-500">{{ t('suppliers.detail.no_recent_docs') }}</div>
           </div>
         </section>
 
         <section class="pos-section">
-          <div class="pos-label">Current Snapshot</div>
-          <div class="text-lg font-semibold text-slate-900">Operational context</div>
+          <div class="pos-label">{{ t('suppliers.detail.current_snapshot') }}</div>
+          <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.operational_context') }}</div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
             <div class="supplier-snapshot-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Open Bills</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.open_bills') }}</div>
               <div class="mt-1 text-xl font-semibold text-slate-900">{{ openInvoices().length }}</div>
             </div>
             <div class="supplier-snapshot-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Catalog Products</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.catalog_products') }}</div>
               <div class="mt-1 text-xl font-semibold text-slate-900">{{ catalogItems().length }}</div>
             </div>
             <div class="supplier-snapshot-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Last Purchase Date</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.lastPurchaseDate ? (supplier()?.lastPurchaseDate | date:'mediumDate') : 'No purchase yet' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.last_purchase_date') }}</div>
+              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.lastPurchaseDate ? (supplier()?.lastPurchaseDate | date:'mediumDate') : t('suppliers.detail.no_purchase_yet') }}</div>
             </div>
             <div class="supplier-snapshot-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Latest Activity</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.latest_activity') }}</div>
               <div class="mt-1 text-sm font-semibold text-slate-900">{{ latestActivityLabel() }}</div>
-              <div class="text-xs text-slate-500">{{ latestActivityDate() || 'No recent activity' }}</div>
+              <div class="text-xs text-slate-500">{{ latestActivityDate() || t('suppliers.detail.no_activity') }}</div>
             </div>
           </div>
           <div class="supplier-insight-strip mt-4">
             <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Average Bill</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">$ {{ averageInvoiceAmount() | number:'1.2-2' }}</div>
-              <div class="text-xs text-slate-500">{{ recentInvoicesFull().length }} recorded bills</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.average_bill') }}</div>
+              <div class="mt-1 text-lg font-semibold text-slate-900">{{ currencySymbol() }} {{ averageInvoiceAmount() | number:'1.2-2' }}</div>
+              <div class="text-xs text-slate-500">{{ recentInvoicesFull().length }} {{ t('suppliers.detail.recorded_bills') }}</div>
             </div>
             <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Average Payment</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">$ {{ averagePaymentAmount() | number:'1.2-2' }}</div>
-              <div class="text-xs text-slate-500">{{ recentPaymentsFull().length }} settlement records</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.average_payment') }}</div>
+              <div class="mt-1 text-lg font-semibold text-slate-900">{{ currencySymbol() }} {{ averagePaymentAmount() | number:'1.2-2' }}</div>
+              <div class="text-xs text-slate-500">{{ recentPaymentsFull().length }} {{ t('suppliers.detail.settlement_records') }}</div>
             </div>
             <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Lead Time</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">{{ supplier()?.leadTimeDays || 0 }} days</div>
-              <div class="text-xs text-slate-500">{{ supplier()?.paymentTerms || 'No payment terms set' }}</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.lead_time') }}</div>
+              <div class="mt-1 text-lg font-semibold text-slate-900">{{ supplier()?.leadTimeDays || 0 }} {{ t('suppliers.detail.days') }}</div>
+              <div class="text-xs text-slate-500">{{ supplier()?.paymentTerms || t('suppliers.detail.no_payment_terms') }}</div>
             </div>
             <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Returns Logged</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.returns_logged') }}</div>
               <div class="mt-1 text-lg font-semibold text-slate-900">{{ returns().length }}</div>
-              <div class="text-xs text-slate-500">{{ lastReturnDate() || 'No return activity yet' }}</div>
+              <div class="text-xs text-slate-500">{{ lastReturnDate() || t('suppliers.detail.no_return_activity') }}</div>
             </div>
           </div>
           <div class="supplier-note-panel mt-4">
             <div>
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Notes Preview</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">Internal supplier remarks</div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.notes_preview') }}</div>
+              <div class="mt-1 text-sm font-semibold text-slate-900">{{ t('suppliers.detail.notes_remarks') }}</div>
             </div>
-            <div class="text-sm text-slate-600">{{ supplier()?.notes || 'No internal notes yet.' }}</div>
+            <div class="text-sm text-slate-600">{{ supplier()?.notes || t('suppliers.detail.no_internal_notes') }}</div>
           </div>
           <div *ngIf="accessWarnings().length" class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            <div class="font-semibold">Limited related data access</div>
+            <div class="font-semibold">{{ t('suppliers.detail.limited_access') }}</div>
             <div class="mt-1">{{ accessWarnings().join(' • ') }}</div>
           </div>
         </section>
@@ -196,36 +198,36 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       <section class="pos-section" *ngIf="activeTab() === 'PO'">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="pos-label">Purchase Orders</div>
-            <div class="text-lg font-semibold text-slate-900">Confirmed and draft procurement</div>
-            <div class="text-sm text-slate-500">{{ recentOrdersFull().length }} purchase orders linked to this supplier</div>
+            <div class="pos-label">{{ t('suppliers.detail.po_label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.confirmed_procurement') }}</div>
+            <div class="text-sm text-slate-500">{{ recentOrdersFull().length }} {{ t('suppliers.detail.po_label') }}</div>
           </div>
-          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">Open Purchases</a>
+          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">{{ t('suppliers.detail.open_purchases') }}</a>
         </div>
         <div class="mt-4 supplier-table-shell">
           <table class="supplier-table min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">PO</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Store</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Date</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Total</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.po') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.status') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.store') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.date') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('suppliers.detail.table.total') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let order of recentOrdersFull()">
                 <td class="px-4 py-3 font-semibold text-slate-900">
-                  <a class="supplier-row-link" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">PO #{{ order.id }}</a>
+                  <a class="supplier-row-link" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">{{ t('suppliers.detail.po_number') }}{{ order.id }}</a>
                 </td>
                 <td class="px-4 py-3"><span class="pos-pill pos-pill-muted">{{ order.status || 'DRAFT' }}</span></td>
                 <td class="px-4 py-3 text-slate-600">{{ order.storeName || '—' }}</td>
                 <td class="px-4 py-3 text-slate-500">{{ order.orderedAt | date:'mediumDate' }}</td>
-                <td class="px-4 py-3 text-right font-semibold text-slate-900">$ {{ toNumber(order.totalAmount) | number:'1.2-2' }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ currencySymbol() }} {{ toNumber(order.totalAmount) | number:'1.2-2' }}</td>
               </tr>
               <tr *ngIf="!recentOrdersFull().length">
                 <td colspan="5" class="px-4 py-8">
-                  <div class="supplier-empty-state">No purchase orders yet.</div>
+                  <div class="supplier-empty-state">{{ t('suppliers.detail.no_po') }}</div>
                 </td>
               </tr>
             </tbody>
@@ -236,21 +238,21 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       <section class="pos-section" *ngIf="activeTab() === 'BILLS'">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="pos-label">Bills</div>
-            <div class="text-lg font-semibold text-slate-900">Supplier invoices and payable balance</div>
-            <div class="text-sm text-slate-500">{{ recentInvoicesFull().length }} bills, {{ openInvoices().length }} still open</div>
+            <div class="pos-label">{{ t('suppliers.detail.bills') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.bills_subtitle') }}</div>
+            <div class="text-sm text-slate-500">{{ recentInvoicesFull().length }} {{ t('suppliers.detail.bills_count') }} {{ openInvoices().length }} {{ t('suppliers.detail.bills_still_open') }}</div>
           </div>
-          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'INVOICE' }">Open Bills</a>
+          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'INVOICE' }">{{ t('suppliers.detail.open_bills') }}</a>
         </div>
         <div class="mt-4 supplier-table-shell">
           <table class="supplier-table min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Invoice</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Date</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Total</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Outstanding</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.invoice') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.status') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.date') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('suppliers.detail.table.total') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('suppliers.detail.table.outstanding') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -260,12 +262,12 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
                 </td>
                 <td class="px-4 py-3"><span class="pos-pill" [ngClass]="invoiceStatusClass(invoice.status)">{{ invoice.status || 'OPEN' }}</span></td>
                 <td class="px-4 py-3 text-slate-500">{{ invoice.invoiceDate | date:'mediumDate' }}</td>
-                <td class="px-4 py-3 text-right font-semibold text-slate-900">$ {{ toNumber(invoice.totalAmount) | number:'1.2-2' }}</td>
-                <td class="px-4 py-3 text-right font-semibold text-amber-700">$ {{ toNumber(invoice.outstandingAmount) | number:'1.2-2' }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ currencySymbol() }} {{ toNumber(invoice.totalAmount) | number:'1.2-2' }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-amber-700">{{ currencySymbol() }} {{ toNumber(invoice.outstandingAmount) | number:'1.2-2' }}</td>
               </tr>
               <tr *ngIf="!recentInvoicesFull().length">
                 <td colspan="5" class="px-4 py-8">
-                  <div class="supplier-empty-state">No bills yet.</div>
+                  <div class="supplier-empty-state">{{ t('suppliers.detail.no_bills') }}</div>
                 </td>
               </tr>
             </tbody>
@@ -276,36 +278,36 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       <section class="pos-section" *ngIf="activeTab() === 'PAYMENTS'">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="pos-label">Payments</div>
-            <div class="text-lg font-semibold text-slate-900">Supplier settlements</div>
-            <div class="text-sm text-slate-500">$ {{ totalPayments() | number:'1.2-2' }} paid across {{ recentPaymentsFull().length }} payments</div>
+            <div class="pos-label">{{ t('suppliers.detail.payments') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.payments_subtitle') }}</div>
+            <div class="text-sm text-slate-500">{{ currencySymbol() }} {{ totalPayments() | number:'1.2-2' }} {{ t('suppliers.detail.payments_paid_across') }} {{ recentPaymentsFull().length }} {{ t('suppliers.detail.payments') }}</div>
           </div>
-          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PAYMENT' }">Open Payments</a>
+          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PAYMENT' }">{{ t('suppliers.detail.open_payments') }}</a>
         </div>
         <div class="mt-4 supplier-table-shell">
           <table class="supplier-table min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Reference</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Invoice</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Paid</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Amount</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.reference') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.invoice') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.paid') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('suppliers.detail.table.amount') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let payment of recentPaymentsFull()">
                 <td class="px-4 py-3 font-semibold text-slate-900">
-                  <a class="supplier-row-link" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PAYMENT' }">{{ payment.reference || ('Payment #' + payment.id) }}</a>
+                  <a class="supplier-row-link" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PAYMENT' }">{{ payment.reference || (t('suppliers.detail.table.payment_no') + payment.id) }}</a>
                 </td>
                 <td class="px-4 py-3 text-slate-600">
-                  <a class="supplier-sub-link" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">{{ payment.invoiceNumber || ('Invoice #' + payment.supplierInvoiceId) }}</a>
+                  <a class="supplier-sub-link" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">{{ payment.invoiceNumber || (t('suppliers.detail.table.invoice_no') + payment.supplierInvoiceId) }}</a>
                 </td>
                 <td class="px-4 py-3 text-slate-500">{{ payment.paidAt | date:'mediumDate' }}</td>
-                <td class="px-4 py-3 text-right font-semibold text-emerald-700">$ {{ toNumber(payment.amount) | number:'1.2-2' }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-emerald-700">{{ currencySymbol() }} {{ toNumber(payment.amount) | number:'1.2-2' }}</td>
               </tr>
               <tr *ngIf="!recentPaymentsFull().length">
                 <td colspan="4" class="px-4 py-8">
-                  <div class="supplier-empty-state">No payments yet.</div>
+                  <div class="supplier-empty-state">{{ t('suppliers.detail.no_payments') }}</div>
                 </td>
               </tr>
             </tbody>
@@ -316,32 +318,32 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       <section class="pos-section" *ngIf="activeTab() === 'PRODUCTS'">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="pos-label">Products</div>
-            <div class="text-lg font-semibold text-slate-900">Supplier catalog and latest cost</div>
-            <div class="text-sm text-slate-500">{{ recentCatalogItemsFull().length }} catalog items with supplier-linked pricing</div>
+            <div class="pos-label">{{ t('suppliers.detail.products') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.products_catalog_subtitle') }}</div>
+            <div class="text-sm text-slate-500">{{ recentCatalogItemsFull().length }} {{ t('suppliers.detail.products_count_sub') }}</div>
           </div>
-          <a class="pos-secondary-button" routerLink="/suppliers">Manage Suppliers</a>
+          <a class="pos-secondary-button" routerLink="/suppliers">{{ t('suppliers.detail.manage_suppliers') }}</a>
         </div>
         <div class="mt-4 supplier-table-shell">
           <table class="supplier-table min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Product</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Supplier SKU</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Unit</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Last Cost</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.product') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.sku') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('suppliers.detail.table.unit') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('suppliers.detail.table.last_cost') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let item of recentCatalogItemsFull()">
-                <td class="px-4 py-3 font-semibold text-slate-900">{{ item.productNameEn || ('Product #' + item.productId) }}</td>
+                <td class="px-4 py-3 font-semibold text-slate-900">{{ item.productNameEn || (t('suppliers.detail.table.product') + ' #' + item.productId) }}</td>
                 <td class="px-4 py-3 text-slate-600">{{ item.supplierSku || '—' }}</td>
-                <td class="px-4 py-3 text-slate-600"><span class="supplier-unit-pill">{{ item.purchaseUnitCode || 'EACH' }}</span></td>
-                <td class="px-4 py-3 text-right font-semibold text-slate-900">$ {{ toNumber(item.lastCost) | number:'1.2-2' }}</td>
+                <td class="px-4 py-3 text-slate-600"><span class="supplier-unit-pill">{{ item.purchaseUnitCode || t('suppliers.detail.unit_each') }}</span></td>
+                <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ currencySymbol() }} {{ toNumber(item.lastCost) | number:'1.2-2' }}</td>
               </tr>
               <tr *ngIf="!recentCatalogItemsFull().length">
                 <td colspan="4" class="px-4 py-8">
-                  <div class="supplier-empty-state">No supplier products yet.</div>
+                  <div class="supplier-empty-state">{{ t('suppliers.detail.no_products') }}</div>
                 </td>
               </tr>
             </tbody>
@@ -350,10 +352,10 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       </section>
 
       <section class="pos-section" *ngIf="activeTab() === 'NOTES'">
-        <div class="pos-label">Notes</div>
-        <div class="text-lg font-semibold text-slate-900">Supplier notes and internal remarks</div>
+        <div class="pos-label">{{ t('suppliers.detail.notes') }}</div>
+        <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.notes_subtitle') }}</div>
         <div class="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-4 text-sm text-slate-700 shadow-sm">
-          {{ supplier()?.notes || 'No notes' }}
+          {{ supplier()?.notes || t('suppliers.detail.no_notes') }}
         </div>
       </section>
     </div>
@@ -542,7 +544,11 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
 export class SupplierDetailPageComponent {
   private route = inject(ActivatedRoute);
   private api = inject(ApiService);
+  private i18n = inject(I18nService);
   private toast = inject(ToastService);
+  private currency = inject(CurrencyService);
+  t = (key: string) => this.i18n.t(key);
+  readonly currencySymbol = this.currency.symbol;
 
   activeTab = signal<SupplierDetailTab>('OVERVIEW');
   supplier = signal<any | null>(null);
@@ -570,24 +576,25 @@ export class SupplierDetailPageComponent {
   recentPaymentsFull = computed(() => [...this.supplierPayments()].sort((a, b) => this.timeValue(b.paidAt) - this.timeValue(a.paidAt)).slice(0, 20));
 
   overviewCards = computed(() => {
+    const sym = this.currencySymbol();
     const cards = [
       ...this.recentOrdersFull().slice(0, 2).map((row) => ({
-        title: `PO #${row.id}`,
-        meta: `${row.storeName || 'No store'} • ${row.orderedAt ? new Date(row.orderedAt).toLocaleDateString() : 'No date'}`,
-        amount: `$ ${this.toNumber(row.totalAmount).toFixed(2)}`,
-        type: 'Purchase Order'
+        title: `${this.t('suppliers.detail.po_number')}${row.id}`,
+        meta: `${row.storeName || '—'} • ${row.orderedAt ? new Date(row.orderedAt).toLocaleDateString() : '—'}`,
+        amount: `${sym} ${this.toNumber(row.totalAmount).toFixed(2)}`,
+        type: this.t('suppliers.detail.po_label')
       })),
       ...this.recentInvoicesFull().slice(0, 2).map((row) => ({
-        title: row.invoiceNumber || `Invoice #${row.id}`,
-        meta: `${row.invoiceDate ? new Date(row.invoiceDate).toLocaleDateString() : 'No date'} • ${row.status || 'OPEN'}`,
-        amount: `$ ${this.toNumber(row.outstandingAmount).toFixed(2)} due`,
-        type: 'Bill'
+        title: row.invoiceNumber || `${this.t('suppliers.detail.table.invoice_no')}${row.id}`,
+        meta: `${row.invoiceDate ? new Date(row.invoiceDate).toLocaleDateString() : '—'} • ${row.status || 'OPEN'}`,
+        amount: `${sym} ${this.toNumber(row.outstandingAmount).toFixed(2)}`,
+        type: this.t('suppliers.detail.bills')
       })),
       ...this.recentPaymentsFull().slice(0, 2).map((row) => ({
-        title: row.reference || `Payment #${row.id}`,
-        meta: row.paidAt ? new Date(row.paidAt).toLocaleDateString() : 'No date',
-        amount: `$ ${this.toNumber(row.amount).toFixed(2)}`,
-        type: 'Payment'
+        title: row.reference || `${this.t('suppliers.detail.table.payment_no')}${row.id}`,
+        meta: row.paidAt ? new Date(row.paidAt).toLocaleDateString() : '—',
+        amount: `${sym} ${this.toNumber(row.amount).toFixed(2)}`,
+        type: this.t('suppliers.detail.payments')
       }))
     ];
     return cards.slice(0, 6);
@@ -595,7 +602,7 @@ export class SupplierDetailPageComponent {
 
   latestActivityLabel = computed(() => {
     const events = this.latestEvents();
-    return events.length ? events[0].label : 'No activity';
+    return events.length ? events[0].label : this.t('suppliers.detail.no_activity');
   });
 
   latestActivityDate = computed(() => {
@@ -609,13 +616,14 @@ export class SupplierDetailPageComponent {
   });
 
   constructor() {
+    this.currency.load();
     this.reload();
   }
 
   reload() {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (!id) {
-      this.toast.error('Supplier not found');
+      this.toast.error(this.t('suppliers.detail.supplier_not_found'));
       return;
     }
     this.accessWarnings.set([]);
@@ -632,7 +640,7 @@ export class SupplierDetailPageComponent {
   private loadSupplier(id: number) {
     this.api.get(`/api/suppliers/${id}`).subscribe({
       next: (res) => this.supplier.set(res),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load supplier')
+      error: (err) => this.toast.error(err.error?.message || this.t('suppliers.detail.error_load'))
     });
   }
 

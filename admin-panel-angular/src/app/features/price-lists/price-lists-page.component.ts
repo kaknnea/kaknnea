@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -262,6 +263,7 @@ interface StoreOption {
 export class PriceListsPageComponent {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private currency = inject(CurrencyService);
 
   priceLists = signal<PriceListRow[]>([]);
   products   = signal<ProductOption[]>([]);
@@ -283,6 +285,7 @@ export class PriceListsPageComponent {
   } = this.blankForm();
 
   constructor() {
+    this.currency.load();
     this.load();
     this.api.get<ProductOption[]>('/api/products/inventory-catalog')
       .subscribe({ next: res => this.products.set(res || []) });
@@ -306,7 +309,7 @@ export class PriceListsPageComponent {
     this.form = {
       name: pl.name,
       customerGroup: pl.customerGroup || '',
-      currencyCode: pl.currencyCode || 'KHR',
+      currencyCode: pl.currencyCode || this.currency.code(),
       storeId: pl.storeId ?? null,
       priority: pl.priority ?? 0,
       active: pl.active,
@@ -340,7 +343,7 @@ export class PriceListsPageComponent {
     const payload = {
       name: this.form.name.trim(),
       customerGroup: this.form.customerGroup || null,
-      currencyCode: (this.form.currencyCode || 'KHR').trim().toUpperCase(),
+      currencyCode: (this.form.currencyCode || this.currency.code()).trim().toUpperCase(),
       storeId: this.form.storeId ?? null,
       priority: Number(this.form.priority) || 0,
       active: this.form.active,
@@ -384,7 +387,7 @@ export class PriceListsPageComponent {
     return {
       name: '',
       customerGroup: 'WHOLESALE',
-      currencyCode: 'KHR',
+      currencyCode: this.currency.code(),
       storeId: null as number | null,
       priority: 0,
       active: true,

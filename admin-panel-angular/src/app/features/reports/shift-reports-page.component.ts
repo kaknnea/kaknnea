@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
@@ -106,12 +107,15 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 })
 export class ShiftReportsPageComponent {
   private api = inject(ApiService);
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
 
   shiftId: number | null = null;
   shiftReport = signal<any>(null);
   businessSettings = signal<any>({ currency: 'KHR' });
 
   constructor() {
+    this.currency.load();
     this.loadBusinessSettings();
   }
 
@@ -138,10 +142,11 @@ export class ShiftReportsPageComponent {
 
   formatMoney(value: number) {
     const numeric = Number(value || 0);
+    const sym = this.currencySymbol();
     if ((this.businessSettings()?.currency || 'KHR') === 'KHR') {
-      return `៛ ${Math.round(numeric).toLocaleString('en-US')}`;
+      return `${sym} ${Math.round(numeric).toLocaleString('en-US')}`;
     }
-    return `$ ${numeric.toFixed(2)}`;
+    return `${sym} ${numeric.toFixed(2)}`;
   }
 
   formatDateTime(dateStr: string) {

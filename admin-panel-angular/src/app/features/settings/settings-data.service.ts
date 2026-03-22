@@ -197,6 +197,7 @@ export class SettingsDataService {
 
   private normalizePosLayout(layout?: Partial<TerminalMenuProfile> | null): TerminalMenuProfile {
     const fallback = this.readStorage(this.posLayoutStorageKey, this.defaultPosLayout());
+    const defaults = this.defaultPosLayout();
     return {
       ...fallback,
       ...(layout || {}),
@@ -205,10 +206,16 @@ export class SettingsDataService {
       enabledCashierSections: layout?.enabledCashierSections || fallback.enabledCashierSections,
       showDeliveryOrders: layout?.showDeliveryOrders ?? fallback.showDeliveryOrders ?? true,
       showReceivables: layout?.showReceivables ?? fallback.showReceivables ?? true,
-      quickActions: this.sortByOrder(layout?.quickActions || fallback.quickActions),
-      menuSections: this.sortByOrder(layout?.menuSections || fallback.menuSections),
+      quickActions: this.sortByOrder(this.mergeById(layout?.quickActions ?? fallback.quickActions, defaults.quickActions)),
+      menuSections: this.sortByOrder(this.mergeById(layout?.menuSections ?? fallback.menuSections, defaults.menuSections)),
       categoryPresentation: this.sortCategoryPresentation(layout?.categoryPresentation || fallback.categoryPresentation)
     };
+  }
+
+  /** Keep saved items; append any default items whose id is not already present. */
+  private mergeById<T extends { id: string }>(saved: T[], defaults: T[]): T[] {
+    const savedIds = new Set(saved.map(s => s.id));
+    return [...saved, ...defaults.filter(d => !savedIds.has(d.id))];
   }
 
   private sortByOrder<T extends PosQuickAction | PosMenuSection>(items: T[]): T[] {

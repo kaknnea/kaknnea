@@ -51,5 +51,36 @@
   "nav.item.tools-settings.label": "Settings",
   "nav.item.tools-tax.label": "Tax",
   "nav.item.tools-staff.label": "Staff",
-  "nav.item.tools-locations.label": "Locations"
+  "nav.item.tools-locations.label": "Locations",
+
+  "nav.item.sales-open-tickets.label": "Open Tickets",
+  "nav.item.sales-deliveries.label": "Deliveries",
+
+  "nav.item.purchases-rfq.label": "RFQs",
+  "nav.item.purchases-po.label": "Purchase Orders",
+  "nav.item.purchases-grn.label": "Goods Receipt Notes",
+  "nav.item.purchases-returns.label": "Returns",
+
+  "nav.item.products-modifiers.label": "Modifiers",
+  "nav.item.products-bundles.label": "Bundles",
+  "nav.item.products-transfers.label": "Transfers",
+  "nav.item.products-import-export.label": "Import/Export",
+
+  "nav.item.reports-sales-detail.label": "Sales Details",
+  "nav.item.reports-profit-loss.label": "Profit & Loss",
+  "nav.item.reports-day-end.label": "Day End",
+
+  "nav.item.accounting-overview.label": "Overview",
+
+  "nav.item.tools-general.label": "General",
+  "nav.item.tools-company.label": "Company",
+  "nav.item.tools-payment-methods.label": "Payment Methods",
+  "nav.item.tools-currencies.label": "Currencies",
+  "nav.item.tools-units.label": "Units",
+  "nav.item.tools-pos-layout.label": "POS Layout",
+  "nav.item.tools-printers.label": "Printers",
+  "nav.item.tools-users.label": "Users",
+  "nav.item.tools-shifts.label": "Shifts",
+  "nav.item.tools-branches.label": "Branches",
+  "nav.item.tools-tables.label": "Tables"
 }

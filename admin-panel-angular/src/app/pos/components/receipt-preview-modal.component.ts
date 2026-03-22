@@ -1,6 +1,8 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CartItem } from '../models/cart-item.model';
+import { OtherCharge } from '../services/order.service';
+import { CurrencyService } from '../../core/services/currency.service';
 
 @Component({
   selector: 'app-receipt-preview-modal',
@@ -12,73 +14,126 @@ import { CartItem } from '../models/cart-item.model';
       class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
       (click)="onBackdropClick()"
     >
-      <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-96 flex flex-col">
+      <div class="bg-white rounded-xl shadow-2xl w-full max-w-md flex flex-col" style="max-height:min(90dvh,680px)">
         <!-- Header -->
-        <div class="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between">
+        <div class="bg-gradient-to-r from-slate-700 to-slate-800 text-white px-5 py-4 flex items-center justify-between rounded-t-xl flex-shrink-0">
           <div>
-            <h2 class="text-2xl font-bold">Receipt Preview</h2>
-            <div class="text-xs text-blue-100">Format: {{ receiptFormat }}</div>
+            <div class="text-xs font-bold uppercase tracking-widest text-slate-300">Receipt Preview</div>
+            <div class="text-lg font-bold mt-0.5">{{ receiptFormat }}</div>
           </div>
-          <button
-            (click)="closeModal()"
-            class="text-white hover:bg-white/20 rounded p-1 transition"
-          >
-            ✕
-          </button>
+          <button (click)="closeModal()" class="text-white hover:bg-white/20 rounded-lg p-1.5 transition">✕</button>
         </div>
 
-        <!-- Receipt Content (Scrollable) -->
-        <div class="flex-1 overflow-y-auto px-6 py-6 bg-gray-50">
-          <div class="font-mono text-sm space-y-3">
-            <!-- Header Info -->
-            <div class="text-center border-b pb-3">
-              <p class="font-bold text-lg">KAKNNEA POS</p>
-              <p class="text-xs text-gray-600">{{ currentDate }}</p>
+        <!-- Receipt paper -->
+        <div class="flex-1 overflow-y-auto bg-gray-50 px-4 py-4">
+          <div class="bg-white rounded-lg shadow-sm border border-gray-200 font-mono text-xs p-4 space-y-3">
+
+            <!-- Store header -->
+            <div class="text-center space-y-0.5 border-b border-dashed border-gray-300 pb-3">
+              <div class="font-bold text-base tracking-wide">KAKNNEA POS</div>
+              <div class="text-gray-500 text-[11px]">{{ currentDate }}</div>
+            </div>
+
+            <!-- Delivery / Ship-to -->
+            <div *ngIf="deliveryInfo && (deliveryInfo.address || deliveryInfo.recipientName)"
+                 class="border border-blue-200 rounded-lg bg-blue-50 p-2.5 space-y-1">
+              <div class="font-bold text-blue-700 text-[10px] uppercase tracking-wider mb-1">
+                ▶ Ship To
+              </div>
+              <div *ngIf="deliveryInfo.recipientName" class="flex gap-2">
+                <span class="text-gray-500 w-16 shrink-0">Name</span>
+                <span class="font-semibold text-gray-800">{{ deliveryInfo.recipientName }}</span>
+              </div>
+              <div *ngIf="deliveryInfo.phone" class="flex gap-2">
+                <span class="text-gray-500 w-16 shrink-0">Phone</span>
+                <span class="font-semibold text-gray-800">{{ deliveryInfo.phone }}</span>
+              </div>
+              <div *ngIf="deliveryInfo.address" class="flex gap-2">
+                <span class="text-gray-500 w-16 shrink-0">Address</span>
+                <span class="font-semibold text-gray-800">{{ deliveryInfo.address }}</span>
+              </div>
+              <div *ngIf="deliveryInfo.landmark" class="flex gap-2">
+                <span class="text-gray-500 w-16 shrink-0">Landmark</span>
+                <span class="font-semibold text-gray-800">{{ deliveryInfo.landmark }}</span>
+              </div>
+              <div *ngIf="deliveryInfo.note" class="flex gap-2">
+                <span class="text-gray-500 w-16 shrink-0">Note</span>
+                <span class="font-semibold text-gray-800">{{ deliveryInfo.note }}</span>
+              </div>
             </div>
 
             <!-- Items -->
             <div class="space-y-2">
-              <p class="font-bold text-gray-700 text-center border-b pb-2">Items Purchased</p>
-              <div *ngFor="let item of items" class="text-xs">
-                <div class="flex justify-between">
-                  <span class="flex-1">{{ getItemName(item) }}</span>
-                  <span class="w-12 text-center">{{ item.qty }}</span>
-                  <span class="w-20 text-right">{{ formatCurrency(getItemSubtotal(item)) }}</span>
+              <div class="font-bold text-[10px] uppercase tracking-wider text-gray-400 border-b border-dashed border-gray-200 pb-1">
+                Items
+              </div>
+              <div *ngFor="let item of items; let i = index" class="space-y-0.5">
+                <div class="flex justify-between gap-1">
+                  <span class="flex-1 font-semibold text-gray-800">
+                    {{ i + 1 }}. {{ getItemName(item) }}
+                  </span>
+                  <span class="text-right font-bold text-gray-900">{{ fmt(getItemSubtotal(item)) }}</span>
                 </div>
-                <div *ngIf="getItemUnitPrice(item) > 0" class="flex justify-end text-gray-600 text-xs">
-                  Price: {{ formatCurrency(getItemUnitPrice(item)) }} each
+                <div class="flex justify-between text-gray-400 pl-3">
+                  <span>{{ fmt(getItemUnitPrice(item)) }} × {{ item.qty }}</span>
+                  <span *ngIf="item.discount && item.discount > 0" class="text-amber-600">-{{ fmt(item.discount) }}</span>
                 </div>
-                <div *ngIf="item.modifiers?.summary" class="text-[10px] text-gray-500">
+                <div *ngIf="item.modifiers?.summary" class="pl-3 text-gray-400">
                   {{ item.modifiers?.summary }}
+                </div>
+                <div *ngIf="item.note" class="pl-3 text-gray-400 italic">
+                  ✎ {{ item.note }}
                 </div>
               </div>
             </div>
 
-            <!-- Totals -->
-            <div class="border-t pt-3 space-y-1">
-              <div class="flex justify-between text-sm">
-                <span>Subtotal:</span>
-                <span>{{ formatCurrency(calcSubtotal()) }}</span>
+            <!-- Totals breakdown -->
+            <div class="border-t border-dashed border-gray-300 pt-3 space-y-1">
+              <div class="flex justify-between text-gray-600">
+                <span>Subtotal</span>
+                <span>{{ fmt(calcSubtotal()) }}</span>
               </div>
-              <div class="flex justify-between font-bold text-base border-t pt-1 mt-2">
-                <span>Total Due:</span>
-                <span class="text-green-600">{{ formatCurrency(total) }}</span>
+              <div *ngIf="discount > 0" class="flex justify-between text-amber-600">
+                <span>Discount</span>
+                <span>- {{ fmt(discount) }}</span>
               </div>
+              <div *ngIf="tax > 0" class="flex justify-between text-gray-600">
+                <span>Tax</span>
+                <span>+ {{ fmt(tax) }}</span>
+              </div>
+              <div *ngFor="let charge of otherCharges" class="flex justify-between text-gray-600">
+                <span>{{ charge.label }}</span>
+                <span>+ {{ fmt(charge.amount) }}</span>
+              </div>
+              <div class="flex justify-between font-bold text-base border-t border-gray-300 pt-2 mt-1">
+                <span>Total Due</span>
+                <span class="text-green-700">{{ fmt(total) }}</span>
+              </div>
+              <!-- USD equivalent (only when KHR) -->
+              <div *ngIf="currency === 'KHR'" class="flex justify-between" style="margin-top:-2px; margin-bottom:4px;">
+                <span style="font-size:10px; font-style:italic; color:#6b7280;">≈ USD</span>
+                <span style="font-size:11px; font-weight:600; color:#374151;">{{ currencySymbol() }} {{ (total / usdToKhr).toFixed(2) }}</span>
+              </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="text-center text-gray-400 text-[10px] border-t border-dashed border-gray-200 pt-2">
+              Thank you for your purchase!
             </div>
           </div>
         </div>
 
         <!-- Actions -->
-        <div class="bg-gray-100 px-6 py-4 flex gap-3 justify-end border-t">
+        <div class="bg-gray-50 px-5 py-4 flex gap-3 justify-end border-t rounded-b-xl flex-shrink-0">
           <button
             (click)="closeModal()"
-            class="px-6 py-2 rounded bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold transition"
+            class="px-5 py-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold transition text-sm"
           >
             Cancel
           </button>
           <button
             (click)="proceedPayment()"
-            class="px-6 py-2 rounded bg-green-500 hover:bg-green-600 text-white font-semibold transition shadow-md"
+            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition shadow-md text-sm"
           >
             Confirm & Proceed
           </button>
@@ -86,47 +141,48 @@ import { CartItem } from '../models/cart-item.model';
       </div>
     </div>
   `,
-  styles: `
-    :host {
-      --tw-bg-opacity: 1;
-    }
-  `,
+  styles: `:host { --tw-bg-opacity: 1; }`,
 })
 export class ReceiptPreviewModalComponent {
+  private currency_svc: CurrencyService = inject(CurrencyService);
+  readonly currencySymbol = this.currency_svc.symbol;
+
+  constructor() {
+    this.currency_svc.load();
+  }
+
   @Input() open = false;
   @Input() items: CartItem[] = [];
   @Input() total = 0;
+  @Input() subtotal = 0;
+  @Input() discount = 0;
+  @Input() tax = 0;
+  @Input() otherCharges: OtherCharge[] = [];
   @Input() receiptFormat = 'THERMAL';
+  @Input() currency = 'USD';
+  @Input() usdToKhr = 4100;
+  @Input() deliveryInfo: { recipientName: string; phone: string; address: string; landmark: string; note: string; fee: number } | null = null;
   @Output() proceed = new EventEmitter<void>();
   @Output() close = new EventEmitter<void>();
 
   currentDate = new Date().toLocaleString('en-US', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit',
   });
 
-  closeModal() {
-    this.close.emit();
-  }
+  closeModal() { this.close.emit(); }
+  proceedPayment() { this.proceed.emit(); }
+  onBackdropClick() {}
 
-  proceedPayment() {
-    this.proceed.emit();
-  }
-
-  onBackdropClick() {
-    // Don't close on backdrop click - force explicit cancel
-  }
-
-  formatCurrency(amount: number | null | undefined): string {
-    if (!amount) return '$0.00';
-    return `$${amount.toFixed(2)}`;
+  fmt(amount: number | null | undefined): string {
+    const n = Number(amount) || 0;
+    return this.currency === 'KHR'
+      ? `${Math.round(n).toLocaleString()} ${this.currencySymbol()}`
+      : `${this.currencySymbol()} ${n.toFixed(2)}`;
   }
 
   getItemName(item: CartItem): string {
-    return item.product.nameKm || item.product.nameEn || 'Item';
+    return item.product.nameEn || item.product.nameKm || 'Item';
   }
 
   getItemUnitPrice(item: CartItem): number {
@@ -134,27 +190,11 @@ export class ReceiptPreviewModalComponent {
   }
 
   getItemSubtotal(item: CartItem): number {
-    const unitPrice = this.getItemUnitPrice(item);
-    const discount = Number(item.discount ?? 0);
-    return unitPrice * item.qty - discount;
+    return this.getItemUnitPrice(item) * item.qty - Number(item.discount ?? 0);
   }
 
   calcSubtotal(): number {
+    if (this.subtotal > 0) return this.subtotal;
     return this.items.reduce((sum, item) => sum + this.getItemSubtotal(item), 0);
-  }
-
-  formatDate(date: Date | null | undefined): string {
-    if (!date) return '';
-    try {
-      return new Date(date).toLocaleString('en-US', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return '';
-    }
   }
 }

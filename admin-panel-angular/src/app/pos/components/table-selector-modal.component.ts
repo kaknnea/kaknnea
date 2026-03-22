@@ -13,64 +13,52 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl h-[90vh] flex flex-col overflow-hidden">
 
         <!-- Header -->
-        <div class="flex items-center justify-between p-6 border-b border-slate-200">
+        <div class="flex items-center justify-between px-4 py-3 sm:p-6 border-b border-slate-200 flex-shrink-0">
           <div>
-            <h2 class="text-2xl font-bold text-slate-900"><app-icon name="event_seat" size="1.5rem" ariaHidden="true"></app-icon> Select Table</h2>
-            <p class="text-slate-600 mt-1">Choose a table for dine-in service</p>
+            <h2 class="text-lg sm:text-2xl font-bold text-slate-900"><app-icon name="event_seat" size="1.5rem" ariaHidden="true"></app-icon> Select Table</h2>
+            <p class="text-slate-600 mt-0.5 text-xs sm:text-sm hidden sm:block">Choose a table for dine-in service</p>
           </div>
           <div class="flex items-center gap-3">
             <button class="pos-secondary-button" (click)="closeModal()">
               <app-icon name="close" size="1.25rem" ariaHidden="true"></app-icon>
-              <span class="ml-2">Close</span>
+              <span class="ml-2 hidden sm:inline">Close</span>
             </button>
           </div>
         </div>
 
         <!-- Filters and Actions -->
-        <div class="flex items-center justify-between p-6 bg-slate-50 border-b border-slate-200">
-          <div class="flex items-center gap-4">
-            <!-- Status Filter -->
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-semibold text-slate-700">Filter:</span>
-              <div class="flex gap-2">
-                <button class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all"
-                        [ngClass]="statusFilter() === 'ALL' ? 'bg-blue-500 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'"
-                        (click)="statusFilter.set('ALL')">
-                  All Tables
-                </button>
-                <button class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all"
-                        [ngClass]="statusFilter() === 'AVAILABLE' ? 'bg-green-500 text-white' : 'bg-white text-green-700 border border-green-300 hover:bg-green-50'"
-                        (click)="statusFilter.set('AVAILABLE')">
-                  🟢 Available
-                </button>
-                <button class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1"
-                        [ngClass]="statusFilter() === 'OCCUPIED' ? 'bg-red-500 text-white' : 'bg-white text-red-700 border border-red-300 hover:bg-red-50'"
-                        (click)="statusFilter.set('OCCUPIED')">
-                  <app-icon name="circle" size="0.75rem" color="red" ariaHidden="true"></app-icon> Occupied
-                </button>
-                <button class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1"
-                        [ngClass]="statusFilter() === 'RESERVED' ? 'bg-yellow-500 text-white' : 'bg-white text-yellow-700 border border-yellow-300 hover:bg-yellow-50'"
-                        (click)="statusFilter.set('RESERVED')">
-                  <app-icon name="circle" size="0.75rem" color="yellow" ariaHidden="true"></app-icon> Reserved
-                </button>
-              </div>
-            </div>
-
-            <!-- Section Filter -->
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-semibold text-slate-700">Section:</span>
-              <select class="pos-input text-sm" [(ngModel)]="sectionFilter" (change)="applyFilters()">
-                <option value="">All Sections</option>
-                <option value="INDOOR">Indoor</option>
-                <option value="OUTDOOR">Outdoor</option>
-                <option value="VIP">VIP</option>
-                <option value="BAR">Bar</option>
-              </select>
-            </div>
+        <div class="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-6 sm:py-3 bg-slate-50 border-b border-slate-200 flex-shrink-0 overflow-x-auto">
+          <!-- Status Filters -->
+          <div class="flex items-center gap-1.5 flex-shrink-0">
+            <button class="px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap"
+                    [ngClass]="statusFilter() === 'ALL' ? 'bg-blue-500 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'"
+                    (click)="statusFilter.set('ALL')">All</button>
+            <button class="px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap"
+                    [ngClass]="statusFilter() === 'AVAILABLE' ? 'bg-green-500 text-white' : 'bg-white text-green-700 border border-green-300 hover:bg-green-50'"
+                    (click)="statusFilter.set('AVAILABLE')">🟢 Free</button>
+            <button class="px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex items-center gap-1"
+                    [ngClass]="statusFilter() === 'OCCUPIED' ? 'bg-red-500 text-white' : 'bg-white text-red-700 border border-red-300 hover:bg-red-50'"
+                    (click)="statusFilter.set('OCCUPIED')">
+              <app-icon name="circle" size="0.65rem" color="red" ariaHidden="true"></app-icon> Busy
+            </button>
+            <button class="px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex items-center gap-1"
+                    [ngClass]="statusFilter() === 'RESERVED' ? 'bg-yellow-500 text-white' : 'bg-white text-yellow-700 border border-yellow-300 hover:bg-yellow-50'"
+                    (click)="statusFilter.set('RESERVED')">
+              <app-icon name="circle" size="0.65rem" color="yellow" ariaHidden="true"></app-icon> Reserved
+            </button>
           </div>
 
+          <!-- Section Filter -->
+          <select class="pos-input text-xs py-1 flex-shrink-0 min-w-[100px]" [(ngModel)]="sectionFilter" (change)="applyFilters()">
+            <option value="">All Sections</option>
+            <option value="INDOOR">Indoor</option>
+            <option value="OUTDOOR">Outdoor</option>
+            <option value="VIP">VIP</option>
+            <option value="BAR">Bar</option>
+          </select>
+
           <!-- Table Management Actions -->
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 ml-auto flex-shrink-0">
             <button class="pos-secondary-button text-sm" (click)="showTableManagement.set(!showTableManagement())">
               <span>⚙️</span>
               <span class="ml-2">Table Management</span>
@@ -107,8 +95,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         </div>
 
         <!-- Tables Grid -->
-        <div class="flex-1 overflow-y-auto p-6">
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+        <div class="flex-1 overflow-y-auto p-3 sm:p-6">
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
             <div *ngFor="let table of filteredTables(); trackBy: trackByTable"
                  class="relative group">
 

@@ -4,6 +4,7 @@ import { ProductService } from '../services/product.service';
 import { SearchService } from '../../core/services/search.service';
 import { Product } from '../models/product.model';
 import { FormsModule } from '@angular/forms';
+import { CurrencyService } from '../../core/services/currency.service';
 
 interface QrCartItem {
   product: Product;
@@ -28,7 +29,7 @@ interface QrCartItem {
             <div class="text-sm font-semibold text-slate-900">{{ p.nameKm }}</div>
             <div class="text-[11px] text-slate-500">{{ p.nameEn }}</div>
             <div class="mt-2 flex items-center justify-between">
-              <div class="text-sm font-semibold">$ {{ p.price }}</div>
+              <div class="text-sm font-semibold">{{ currencySymbol() }} {{ p.price }}</div>
               <button class="pos-secondary-button min-h-[40px] px-3" (click)="add(p)">Add</button>
             </div>
           </div>
@@ -44,7 +45,7 @@ interface QrCartItem {
           </div>
           <div class="mt-3 flex items-center justify-between">
             <div class="text-sm text-slate-600">Total</div>
-            <div class="text-lg font-semibold">$ {{ total().toFixed(2) }}</div>
+            <div class="text-lg font-semibold">{{ currencySymbol() }} {{ total().toFixed(2) }}</div>
           </div>
           <button class="pos-button mt-3 w-full" (click)="submitOrder()">Submit to Counter</button>
         </div>
@@ -55,6 +56,8 @@ interface QrCartItem {
 export class QrMenuPageComponent {
   productService = inject(ProductService);
   searchService = inject(SearchService);
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
   query = '';
   cart = signal<QrCartItem[]>([]);
   total = signal(0);

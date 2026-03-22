@@ -180,6 +180,12 @@ public class SaleService {
         sale.setPaidAmount(BigDecimal.ZERO);
         sale.setChangeAmount(BigDecimal.ZERO);
         sale.setNote(request.getNote());
+        sale.setOrderMode(request.getOrderMode());
+        sale.setDeliveryRecipientName(request.getDeliveryRecipientName());
+        sale.setDeliveryPhone(request.getDeliveryPhone());
+        sale.setDeliveryAddress(request.getDeliveryAddress());
+        sale.setDeliveryLandmark(request.getDeliveryLandmark());
+        sale.setDeliveryNote(request.getDeliveryNote());
 
         Sale saved = saleRepository.save(sale);
         persistInvoiceDiscount(saved, discount);
@@ -261,6 +267,12 @@ public class SaleService {
         sale.setGrandTotal(grandTotal);
         sale.setTotalAmount(grandTotal);
         sale.setNote(request.getNote());
+        sale.setOrderMode(request.getOrderMode());
+        sale.setDeliveryRecipientName(request.getDeliveryRecipientName());
+        sale.setDeliveryPhone(request.getDeliveryPhone());
+        sale.setDeliveryAddress(request.getDeliveryAddress());
+        sale.setDeliveryLandmark(request.getDeliveryLandmark());
+        sale.setDeliveryNote(request.getDeliveryNote());
 
         Sale saved = saleRepository.save(sale);
         persistInvoiceDiscount(saved, discount);
@@ -701,6 +713,12 @@ public class SaleService {
         resp.setShiftId(sale.getShift() != null ? sale.getShift().getId() : null);
         resp.setCreatedAt(sale.getCreatedAt() != null ? sale.getCreatedAt().toString() : null);
         resp.setEndDate(sale.getUpdatedAt() != null ? sale.getUpdatedAt().toString() : null);
+        resp.setOrderMode(sale.getOrderMode());
+        resp.setDeliveryRecipientName(sale.getDeliveryRecipientName());
+        resp.setDeliveryPhone(sale.getDeliveryPhone());
+        resp.setDeliveryAddress(sale.getDeliveryAddress());
+        resp.setDeliveryLandmark(sale.getDeliveryLandmark());
+        resp.setDeliveryNote(sale.getDeliveryNote());
         resp.setLines(sale.getLines().stream().map(line -> {
             SaleDtos.SaleLineResponse lr = new SaleDtos.SaleLineResponse();
             lr.setId(line.getId());
@@ -1011,6 +1029,12 @@ public class SaleService {
             resp.setCustomerName(sale.getCustomer().getNameEn());
             resp.setCustomerPhone(sale.getCustomer().getPhone());
         }
+        resp.setOrderMode(sale.getOrderMode());
+        resp.setDeliveryRecipientName(sale.getDeliveryRecipientName());
+        resp.setDeliveryPhone(sale.getDeliveryPhone());
+        resp.setDeliveryAddress(sale.getDeliveryAddress());
+        resp.setDeliveryLandmark(sale.getDeliveryLandmark());
+        resp.setDeliveryNote(sale.getDeliveryNote());
         resp.setSubtotal(sale.getSubtotal());
         resp.setTaxAmount(sale.getTaxAmount());
         resp.setDiscountAmount(sale.getDiscountAmount());
@@ -1026,6 +1050,9 @@ public class SaleService {
             rl.setNameEn(line.getProduct().getNameEn());
             rl.setNameKm(line.getProduct().getNameKm());
             rl.setQty(line.getQuantity());
+            if (line.getProduct().getSaleUnit() != null) {
+                rl.setUnitSymbol(line.getProduct().getSaleUnit().getSymbol());
+            }
             rl.setUnitPrice(line.getUnitPrice());
             rl.setLineTotal(line.getLineTotal());
             rl.setRefundedQty(refundedQuantityForLine(line, sale));

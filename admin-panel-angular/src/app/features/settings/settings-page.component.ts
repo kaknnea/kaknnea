@@ -149,6 +149,6 @@ export class SettingsPageComponent {
 
   showUnitsOnlyLayout() {
     const path = this.currentUrl.split('?')[0];
-    return path === '/settings/units';
+    return path === '/settings/units' || path === '/settings/units/new' || path.includes('/settings/units/') ;
   }
 }

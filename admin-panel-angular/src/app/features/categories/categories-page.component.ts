@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { I18nService } from '../../core/services/i18n.service';
 
 interface CategoryRow {
   id: number;
@@ -26,19 +27,19 @@ interface CategoryRow {
           <div>
             <div class="pos-label">
               <app-icon name="category" size="1.2rem" ariaHidden="true"></app-icon>
-              Catalog
+              {{ t('categories.label') }}
             </div>
-            <div class="pos-heading">Categories</div>
-            <div class="pos-subtitle">
-              Organise products into groups. Categories appear in POS filters, reports, and product forms.
-            </div>
+            <div class="pos-heading">{{ t('categories.heading') }}</div>
+            <div class="pos-subtitle">{{ t('categories.subtitle') }}</div>
           </div>
           <div class="flex items-center gap-2">
             <button class="pos-secondary-button" (click)="load()">
-              <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh
+              <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('categories.btn_refresh') }}
             </button>
             <button class="pos-button" (click)="openNew()">
-              <app-icon name="add" size="1rem" ariaHidden="true"></app-icon> New Category
+              <app-icon name="add" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('categories.btn_new') }}
             </button>
           </div>
         </div>
@@ -47,19 +48,19 @@ interface CategoryRow {
       <!-- Stats -->
       <div class="grid gap-4 md:grid-cols-3">
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Total Categories</div>
+          <div class="text-xs text-slate-500">{{ t('categories.stat_total') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ categories().length }}</div>
-          <div class="text-xs text-slate-400">{{ rootCount() }} root · {{ childCount() }} sub-categories</div>
+          <div class="text-xs text-slate-400">{{ rootCount() }} root · {{ childCount() }} {{ t('categories.stat_total_sub') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Active</div>
+          <div class="text-xs text-slate-500">{{ t('categories.stat_active') }}</div>
           <div class="text-2xl font-semibold text-emerald-700">{{ totalActive() }}</div>
-          <div class="text-xs text-slate-400">Visible in product forms and filters</div>
+          <div class="text-xs text-slate-400">{{ t('categories.stat_active_sub') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Inactive</div>
+          <div class="text-xs text-slate-500">{{ t('categories.stat_inactive') }}</div>
           <div class="text-2xl font-semibold text-slate-400">{{ totalInactive() }}</div>
-          <div class="text-xs text-slate-400">Hidden from product forms</div>
+          <div class="text-xs text-slate-400">{{ t('categories.stat_inactive_sub') }}</div>
         </div>
       </div>
 
@@ -67,42 +68,43 @@ interface CategoryRow {
       <div class="pos-section" *ngIf="showForm()">
         <div class="flex items-center justify-between gap-4">
           <div>
-            <div class="pos-label">{{ editingId() !== null ? 'Edit Category' : 'New Category' }}</div>
+            <div class="pos-label">{{ editingId() !== null ? t('categories.form_edit_label') : t('categories.form_new_label') }}</div>
             <div class="text-lg font-semibold text-slate-900">
-              {{ editingId() !== null ? 'Update name, parent or status' : 'Add a new product category' }}
+              {{ editingId() !== null ? t('categories.form_edit_sub') : t('categories.form_new_sub') }}
             </div>
           </div>
           <button class="pos-secondary-button" (click)="closeForm()">
-            <app-icon name="close" size="1rem" ariaHidden="true"></app-icon> Cancel
+            <app-icon name="close" size="1rem" ariaHidden="true"></app-icon>
+            {{ t('categories.btn_cancel') }}
           </button>
         </div>
 
         <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div>
-            <label class="pos-label">Name (Khmer) <span class="text-rose-500">*</span></label>
+            <label class="pos-label">{{ t('categories.form_name_km') }} <span class="text-rose-500">*</span></label>
             <input class="pos-input" [(ngModel)]="form.nameKm" placeholder="ឧ. ម្ហូបសំខាន់" />
           </div>
           <div>
-            <label class="pos-label">Name (English) <span class="text-rose-500">*</span></label>
+            <label class="pos-label">{{ t('categories.form_name_en') }} <span class="text-rose-500">*</span></label>
             <input class="pos-input" [(ngModel)]="form.nameEn" placeholder="e.g. Main Dishes" />
           </div>
           <div>
-            <label class="pos-label">Parent Category</label>
+            <label class="pos-label">{{ t('categories.form_parent') }}</label>
             <select class="pos-input" [(ngModel)]="form.parentId">
-              <option [ngValue]="null">None (root category)</option>
+              <option [ngValue]="null">{{ t('categories.form_parent_none') }}</option>
               <option *ngFor="let c of rootCategories()"
                 [ngValue]="c.id"
                 [disabled]="c.id === editingId()">
                 {{ c.nameKm }} · {{ c.nameEn }}
               </option>
             </select>
-            <p class="mt-1 text-xs text-slate-400">Only active root categories shown. One level of nesting.</p>
+            <p class="mt-1 text-xs text-slate-400">{{ t('categories.form_parent_hint') }}</p>
           </div>
           <div class="flex flex-col gap-2">
-            <label class="pos-label">Status</label>
+            <label class="pos-label">{{ t('categories.form_status') }}</label>
             <label class="toggle-card">
               <input type="checkbox" [(ngModel)]="form.active" />
-              <span>Active — visible in product forms</span>
+              <span>{{ t('categories.form_status_active') }}</span>
             </label>
           </div>
         </div>
@@ -112,9 +114,9 @@ interface CategoryRow {
             (click)="save()"
             [disabled]="saving() || !form.nameEn.trim() || !form.nameKm.trim()">
             <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
-            {{ saving() ? 'Saving…' : editingId() !== null ? 'Update' : 'Create Category' }}
+            {{ saving() ? t('categories.btn_saving') : editingId() !== null ? t('categories.btn_update') : t('categories.btn_create') }}
           </button>
-          <button class="pos-secondary-button" (click)="closeForm()">Cancel</button>
+          <button class="pos-secondary-button" (click)="closeForm()">{{ t('categories.btn_cancel') }}</button>
         </div>
       </div>
 
@@ -122,15 +124,15 @@ interface CategoryRow {
       <div class="pos-section">
         <div class="flex items-center justify-between gap-4">
           <div>
-            <div class="pos-label">All Categories</div>
-            <div class="text-lg font-semibold text-slate-900">Category directory</div>
+            <div class="pos-label">{{ t('categories.list_label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('categories.list_subtitle') }}</div>
           </div>
-          <div class="pos-tag">{{ categories().length }} categories</div>
+          <div class="pos-tag">{{ categories().length }} {{ t('categories.list_count') }}</div>
         </div>
 
         <!-- Search filter -->
         <div class="mt-3">
-          <input class="pos-input md:w-72" placeholder="Filter by name…"
+          <input class="pos-input md:w-72" [placeholder]="t('categories.filter_placeholder')"
             [(ngModel)]="filterQuery" />
         </div>
 
@@ -138,11 +140,11 @@ interface CategoryRow {
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Name (KM)</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Name (EN)</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Parent</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('categories.th_name_km') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('categories.th_name_en') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('categories.th_parent') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('categories.th_status') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('categories.th_actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -156,7 +158,7 @@ interface CategoryRow {
                     <div class="font-medium text-slate-900">{{ cat.nameKm }}</div>
                     <div class="text-xs text-slate-400" *ngIf="cat.parentId">
                       <app-icon name="subdirectory_arrow_right" size="0.85rem" ariaHidden="true"></app-icon>
-                      sub-category
+                      {{ t('categories.sub_category') }}
                     </div>
                   </td>
                   <td class="px-4 py-3 text-slate-700">{{ cat.nameEn }}</td>
@@ -169,7 +171,7 @@ interface CategoryRow {
                   </td>
                   <td class="px-4 py-3">
                     <span class="pos-pill" [ngClass]="cat.active ? 'pos-pill-success' : 'pos-pill-muted'">
-                      {{ cat.active ? 'Active' : 'Inactive' }}
+                      {{ cat.active ? t('categories.status_active') : t('categories.status_inactive') }}
                     </span>
                   </td>
                   <td class="px-4 py-3">
@@ -177,15 +179,16 @@ interface CategoryRow {
                       <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
                         (click)="startEdit(cat)"
                         *ngIf="editingId() !== cat.id">
-                        <app-icon name="edit" size="0.9rem" ariaHidden="true"></app-icon> Edit
+                        <app-icon name="edit" size="0.9rem" ariaHidden="true"></app-icon>
+                        {{ t('categories.btn_edit') }}
                       </button>
                       <span class="text-xs text-indigo-600 font-medium px-2 py-1.5"
-                        *ngIf="editingId() === cat.id">Editing…</span>
+                        *ngIf="editingId() === cat.id">{{ t('categories.btn_editing') }}</span>
                       <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
                         [ngClass]="cat.active ? 'text-slate-600' : 'text-emerald-600'"
                         (click)="toggleActive(cat)"
                         [disabled]="toggling() === cat.id">
-                        {{ toggling() === cat.id ? '…' : cat.active ? 'Deactivate' : 'Activate' }}
+                        {{ toggling() === cat.id ? '…' : cat.active ? t('categories.btn_deactivate') : t('categories.btn_activate') }}
                       </button>
                     </div>
                   </td>
@@ -193,12 +196,12 @@ interface CategoryRow {
               </ng-container>
               <tr *ngIf="filteredCategories().length === 0 && categories().length > 0">
                 <td colspan="5" class="px-4 py-6 text-center text-sm text-slate-400">
-                  No categories match "{{ filterQuery }}".
+                  {{ t('categories.empty_filter') }} "{{ filterQuery }}".
                 </td>
               </tr>
               <tr *ngIf="categories().length === 0">
                 <td colspan="5" class="px-4 py-8 text-center text-sm text-slate-400">
-                  No categories yet. Click <strong>New Category</strong> to create the first one.
+                  {{ t('categories.empty_all') }}
                 </td>
               </tr>
             </tbody>
@@ -211,8 +214,11 @@ interface CategoryRow {
   styles: []
 })
 export class CategoriesPageComponent {
-  private api = inject(ApiService);
+  private api   = inject(ApiService);
   private toast = inject(ToastService);
+  private i18n  = inject(I18nService);
+
+  t = (key: string) => this.i18n.t(key);
 
   categories = signal<CategoryRow[]>([]);
   saving     = signal(false);
@@ -311,7 +317,7 @@ export class CategoriesPageComponent {
 
   save(): void {
     if (!this.form.nameEn.trim() || !this.form.nameKm.trim()) {
-      this.toast.error('Both English and Khmer names are required');
+      this.toast.error(this.i18n.t('categories.toast_both_required'));
       return;
     }
 
@@ -330,13 +336,13 @@ export class CategoriesPageComponent {
 
     req.subscribe({
       next: () => {
-        this.toast.success(id !== null ? 'Category updated' : 'Category created');
+        this.toast.success(id !== null ? this.i18n.t('categories.toast_updated') : this.i18n.t('categories.toast_created'));
         this.closeForm();
         this.load();
         this.saving.set(false);
       },
       error: err => {
-        this.toast.error(err.error?.message || 'Failed to save category');
+        this.toast.error(err.error?.message || this.i18n.t('categories.toast_save_error'));
         this.saving.set(false);
       }
     });
@@ -360,7 +366,7 @@ export class CategoriesPageComponent {
         this.load();
       },
       error: err => {
-        this.toast.error(err.error?.message || 'Failed to update category');
+        this.toast.error(err.error?.message || this.i18n.t('categories.toast_toggle_error'));
         this.toggling.set(null);
       }
     });

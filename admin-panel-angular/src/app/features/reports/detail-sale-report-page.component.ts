@@ -2,6 +2,7 @@ import { DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
 type FilterOption = { value: string; label: string };
@@ -301,6 +302,8 @@ export class DetailSaleReportPageComponent {
       this.loadReport();
     }
   private api = inject(ApiService);
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
 
   loading = signal(false);
   businessSettings = signal<any>({ currency: 'KHR' });
@@ -324,6 +327,7 @@ export class DetailSaleReportPageComponent {
   paymentOptions = computed<FilterOption[]>(() => this.report()?.paymentOptions || []);
 
   constructor() {
+    this.currency.load();
     this.loadBusinessSettings();
     this.loadReport();
   }
@@ -424,10 +428,11 @@ export class DetailSaleReportPageComponent {
 
   formatMoney(value: number): string {
     const n = Number(value || 0);
+    const sym = this.currencySymbol();
     if ((this.businessSettings()?.currency || 'KHR') === 'KHR') {
-      return `៛ ${Math.round(n).toLocaleString('en-US')}`;
+      return `${sym} ${Math.round(n).toLocaleString('en-US')}`;
     }
-    return `$ ${n.toFixed(2)}`;
+    return `${sym} ${n.toFixed(2)}`;
   }
 
   formatQty(value: number): string {

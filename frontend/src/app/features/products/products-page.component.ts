@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgClass, NgFor, NgIf } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
@@ -6,251 +7,31 @@ import { ToastService } from '../../core/services/toast.service';
 import { authSignal } from '../../core/auth/auth.store';
 import { Category, Product } from '../../pos/models/product.model';
 
-@Component({
-  selector: 'app-products-page',
-  standalone: true,
-  imports: [FormsModule, NgFor, NgIf, NgClass],
-  template: `
-    <div class="pos-page animate-slideUp">
-      <div class="pos-section">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="pos-label">📦 Catalog</div>
-            <div class="pos-heading">Products</div>
-            <div class="pos-subtitle">Create, edit, and manage the items you sell.</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="pos-tag bg-amber-100 text-amber-700 border-amber-200">📦 {{ totalElements() }} items</div>
-            <button class="pos-secondary-button" (click)="openCreateModal()">➕ Add Product</button>
-            <button class="pos-secondary-button" (click)="loadProducts()">🔄 Refresh</button>
-          </div>
-        </div>
-      </div>
 
-      <!-- List Section -->
-      <div class="pos-section">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="pos-label">📋 Product List</div>
-            <div class="text-lg font-semibold text-slate-900">Inventory items</div>
-          </div>
-          <div class="pos-tag bg-amber-100 text-amber-700 border-amber-200">📦 {{ products().length }} items</div>
-        </div>
 
-        <div class="mt-4 grid gap-3 lg:grid-cols-[1.4fr_1fr_0.7fr_auto]">
-          <div>
-            <label class="pos-label">Search</label>
-            <input class="pos-input" placeholder="Search by SKU, barcode, or name" [(ngModel)]="query" (keyup.enter)="applyFilters()" />
-          </div>
-          <div>
-            <label class="pos-label">Category</label>
-            <select class="pos-input" [(ngModel)]="categoryFilter" (change)="applyFilters()">
-              <option [ngValue]="null">All categories</option>
-              <option *ngFor="let c of categories()" [ngValue]="c.id">{{ c.nameKm }} • {{ c.nameEn }}</option>
-            </select>
-          </div>
-          <div>
-            <label class="pos-label">Status</label>
-            <select class="pos-input" [(ngModel)]="statusFilter" (change)="applyFilters()">
-              <option [ngValue]="'ALL'">All</option>
-              <option [ngValue]="'ACTIVE'">Active</option>
-              <option [ngValue]="'INACTIVE'">Inactive</option>
-            </select>
-          </div>
-          <div class="flex items-end gap-2">
-            <button class="pos-button" (click)="applyFilters()">Search</button>
-            <button class="pos-secondary-button" (click)="clearFilters()">Clear</button>
-          </div>
-        </div>
-        
-        <div *ngIf="products().length === 0" class="mt-6 flex flex-col items-center justify-center py-12 text-center">
-          <div class="text-5xl opacity-30">📦</div>
-          <div class="mt-3 text-sm font-semibold text-slate-600">No products yet</div>
-          <div class="text-xs text-slate-400">Add your first product using the form above</div>
-        </div>
-        
-        <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200/70">
-          <div class="grid grid-cols-[1.6fr_0.7fr_0.7fr_0.7fr_0.9fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-            <div>Product</div>
-            <div>Pricing</div>
-            <div>Status</div>
-            <div>Category</div>
-            <div class="text-right">Actions</div>
-          </div>
 
-          <div class="max-h-96 divide-y divide-slate-200/70 overflow-y-auto bg-white/70">
-            <div *ngFor="let p of filteredProducts()" class="group grid grid-cols-[1.6fr_0.7fr_0.7fr_0.7fr_0.9fr] items-center gap-3 px-4 py-3 transition hover:bg-amber-50/40">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="h-10 w-10 rounded-xl bg-slate-100 text-xl flex items-center justify-center overflow-hidden">
-                  <img *ngIf="p.imageUrl" [src]="p.imageUrl" [alt]="p.nameEn" class="h-full w-full object-cover" />
-                  <span *ngIf="!p.imageUrl">🍩</span>
-                </div>
-                <div class="min-w-0">
-                  <div class="font-semibold text-slate-900 line-clamp-1">{{ p.nameEn }} / {{ p.nameKm }}</div>
-                  <div class="text-xs text-slate-500 line-clamp-1">SKU: {{ p.sku }} • Barcode: {{ p.barcode }}</div>
-                </div>
-              </div>
 
-              <div>
-                <div class="text-xs text-slate-500">Cost (KHR)</div>
-                <div class="font-semibold text-slate-700">៛ {{ p.cost }}</div>
-                <div class="mt-1 text-xs text-slate-500">Price (KHR)</div>
-                <div class="text-sm font-bold text-blue-600">៛ {{ p.price }}</div>
-              </div>
-
-              <div>
-                <span class="pos-pill" [ngClass]="p.active ? 'pos-pill-success' : 'pos-pill-danger'">
-                  {{ p.active ? 'Active' : 'Inactive' }}
-                </span>
-              </div>
-
-              <div class="text-xs text-slate-500">
-                <div *ngIf="p.categoryId">#{{ p.categoryId }}</div>
-                <div *ngIf="!p.categoryId" class="text-slate-400">Unassigned</div>
-              </div>
-
-              <div class="flex justify-end gap-2">
-                <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="openEditModal(p)">Edit</button>
-                <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="remove(p)">Delete</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-4 flex items-center justify-between">
-          <div class="text-xs text-slate-400">Page {{ page() + 1 }} of {{ totalPages() || 1 }}</div>
-          <div class="flex gap-2">
-            <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">Prev</button>
-            <button class="pos-secondary-button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">Next</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showFormModal()" class="pos-modal" (click)="closeFormModal()">
-        <div class="pos-modal-card" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">🧾 Product Form</div>
-              <div class="text-lg font-semibold text-slate-900">{{ isEditing() ? 'Edit Product' : 'Add Product' }}</div>
-            </div>
-            <div class="flex items-center gap-2">
-              <div *ngIf="isEditing()" class="pos-tag bg-blue-100 text-blue-700 border-blue-200">Editing #{{ form().id }}</div>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeFormModal()">Close</button>
-            </div>
-          </div>
-
-          <div class="mt-6 grid gap-3 md:grid-cols-2">
-            <div>
-              <label class="pos-label">SKU</label>
-              <input class="pos-input" placeholder="e.g., PROD001" [ngModel]="form().sku" (ngModelChange)="updateField('sku', $event)" />
-            </div>
-            <div>
-              <label class="pos-label">Barcode</label>
-              <input class="pos-input" placeholder="e.g., 8901234567890" [ngModel]="form().barcode" (ngModelChange)="updateField('barcode', $event)" />
-            </div>
-            <div>
-              <label class="pos-label">Name (EN)</label>
-              <input class="pos-input" placeholder="Product English name" [ngModel]="form().nameEn" (ngModelChange)="updateField('nameEn', $event)" />
-            </div>
-            <div>
-              <label class="pos-label">Name (KM)</label>
-              <input class="pos-input" placeholder="ឈ្មោះផលិតផល" [ngModel]="form().nameKm" (ngModelChange)="updateField('nameKm', $event)" />
-            </div>
-            <div>
-              <label class="pos-label">Cost (KHR)</label>
-              <input class="pos-input" placeholder="0" type="number" [ngModel]="form().cost" (ngModelChange)="updateNumber('cost', $event)" />
-            </div>
-            <div>
-              <label class="pos-label">Price (KHR)</label>
-              <input class="pos-input" placeholder="0" type="number" [ngModel]="form().price" (ngModelChange)="updateNumber('price', $event)" />
-            </div>
-            <div>
-              <div class="flex items-center justify-between">
-                <label class="pos-label">Category</label>
-                <button
-                  *ngIf="canManageCategory()"
-                  class="pos-secondary-button min-h-0 px-2.5 py-1.5"
-                  (click)="openQuickCategoryModal()"
-                  title="Quick add category"
-                >
-                  ＋
-                </button>
-                <span *ngIf="!canManageCategory()" class="text-[10px] text-slate-400">No access</span>
-              </div>
-              <select class="pos-input" [ngModel]="form().categoryId" (ngModelChange)="updateField('categoryId', $event)">
-                <option [ngValue]="null">Select category</option>
-                <option *ngFor="let c of categories()" [ngValue]="c.id">{{ c.nameKm }} • {{ c.nameEn }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="pos-label">Active</label>
-              <div class="flex items-center gap-2">
-                <input type="checkbox" class="h-4 w-4" [checked]="form().active" (change)="updateField('active', $event.target.checked)" />
-                <span class="text-sm text-slate-600">Available for sale</span>
-              </div>
-            </div>
-            <div class="md:col-span-2">
-              <label class="pos-label">Primary Image URL</label>
-              <input class="pos-input" placeholder="https://..." [ngModel]="form().imageUrl" (ngModelChange)="updateField('imageUrl', $event)" />
-            </div>
-          </div>
-
-          <div class="mt-4">
-            <div class="flex items-center justify-between">
-              <label class="pos-label">Additional Images</label>
-              <button class="pos-secondary-button" (click)="addImage()">➕ Add Image</button>
-            </div>
-            <div *ngIf="form().images.length === 0" class="mt-2 text-xs text-slate-400">No extra images added.</div>
-            <div *ngFor="let img of form().images; let i = index" class="mt-2 grid gap-2 md:grid-cols-[1fr_auto_auto]">
-              <input class="pos-input" placeholder="https://..." [ngModel]="form().images[i].url" (ngModelChange)="updateImageUrl(i, $event)" />
-              <button class="pos-secondary-button" [ngClass]="img.primary ? 'border-blue-300 text-blue-700' : ''" (click)="setPrimary(i)">
-                {{ img.primary ? 'Primary' : 'Set Primary' }}
-              </button>
-              <button class="pos-secondary-button" (click)="removeImage(i)">Remove</button>
-            </div>
-          </div>
-
-          <div class="mt-6 flex flex-wrap justify-end gap-2">
-            <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">Reset</button>
-            <button class="pos-button" (click)="save()" [disabled]="loading()">{{ isEditing() ? '💾 Save Changes' : '✨ Add Product' }}</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showQuickCategory() && canManageCategory()" class="pos-modal" (click)="cancelQuickCategory()">
-        <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Category</div>
-              <div class="text-lg font-semibold text-slate-900">Quick Add</div>
-            </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="cancelQuickCategory()">Close</button>
-          </div>
-
-          <div class="mt-6 grid gap-3">
-            <div>
-              <label class="pos-label">Name (KM)</label>
-              <input class="pos-input" placeholder="Category name (KM)" [ngModel]="quickCategoryKm()" (ngModelChange)="quickCategoryKm.set($event)" />
-            </div>
-            <div>
-              <label class="pos-label">Name (EN)</label>
-              <input class="pos-input" placeholder="Category name (EN)" [ngModel]="quickCategoryEn()" (ngModelChange)="quickCategoryEn.set($event)" />
-            </div>
-          </div>
-
-          <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="cancelQuickCategory()">Cancel</button>
-            <button class="pos-button" (click)="createQuickCategory()" [disabled]="loading()">Add</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `
-})
 export class ProductsPageComponent {
+  private route = inject(ActivatedRoute);
   private api = inject(ApiService);
   private toast = inject(ToastService);
   authSignal = authSignal;
+
+  private emptyForm() {
+    return {
+      id: null as number | null,
+      sku: '',
+      barcode: '',
+      nameEn: '',
+      nameKm: '',
+      cost: 0,
+      price: 0,
+      active: true,
+      categoryId: null as number | null,
+      imageUrl: '',
+      images: [] as { url: string; primary: boolean }[]
+    };
+  }
 
   products = signal<Product[]>([]);
   categories = signal<Category[]>([]);
@@ -283,22 +64,42 @@ export class ProductsPageComponent {
   constructor() {
     this.loadCategories();
     this.loadProducts();
+    // Listen for productId in query params for deep-link edit
+    this.route.queryParams.subscribe(params => {
+      const productId = params['editProductId'];
+      if (productId) {
+        this.loadProductById(productId);
+      }
+    });
   }
 
-  private emptyForm() {
-    return {
-      id: null as number | null,
-      sku: '',
-      barcode: '',
-      nameEn: '',
-      nameKm: '',
-      cost: 0,
-      price: 0,
-      active: true,
-      categoryId: null as number | null,
-      imageUrl: '',
-      images: [] as { url: string; primary: boolean }[]
-    };
+  loadProductById(productId: number) {
+    this.loading.set(true);
+    this.api.get<Product>(`/api/products/${productId}`).subscribe({
+      next: (product) => {
+        this.edit(product);
+        this.showFormModal.set(true);
+      },
+      error: (err) => {
+        this.toast.error(err.error?.message || 'Failed to load product');
+      },
+      complete: () => this.loading.set(false)
+    });
+  }
+
+  openEditModal(product: Product) {
+    // Optionally update the URL for deep-linking
+    window.history.replaceState({}, '', `?editProductId=${product.id}`);
+    this.edit(product);
+    this.showFormModal.set(true);
+  }
+
+  closeFormModal() {
+    this.showFormModal.set(false);
+    // Remove editProductId from URL
+    const url = new URL(window.location.href);
+    url.searchParams.delete('editProductId');
+    window.history.replaceState({}, '', url.pathname + url.search);
   }
 
   loadCategories() {
@@ -392,14 +193,9 @@ export class ProductsPageComponent {
     this.showFormModal.set(true);
   }
 
-  openEditModal(product: Product) {
-    this.edit(product);
-    this.showFormModal.set(true);
-  }
+  // openEditModal already defined above, remove duplicate
 
-  closeFormModal() {
-    this.showFormModal.set(false);
-  }
+  // closeFormModal already defined above, remove duplicate
 
   openQuickCategoryModal() {
     if (!this.canManageCategory()) {

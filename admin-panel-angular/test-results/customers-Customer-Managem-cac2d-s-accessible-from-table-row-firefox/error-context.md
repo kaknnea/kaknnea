@@ -1,0 +1,229 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - img "Logo" [ref=e8]
+      - generic [ref=e9]:
+        - generic [ref=e10]: Kaknnea
+        - generic [ref=e11]: POS
+    - navigation "Main navigation" [ref=e12]:
+      - button "ផ្ទះ" [ref=e14] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: ផ្ទះ
+        - img [ref=e20]
+      - button "បង្កើត" [ref=e23] [cursor=pointer]:
+        - img [ref=e25]
+        - generic [ref=e27]: បង្កើត
+        - img [ref=e29]
+      - button "បញ្ជី" [ref=e32] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: បញ្ជី
+        - img [ref=e38]
+      - button "ការលក់" [ref=e41] [cursor=pointer]:
+        - img [ref=e43]
+        - generic [ref=e45]: ការលក់
+        - img [ref=e47]
+      - button "ការទិញ" [ref=e50] [cursor=pointer]:
+        - img [ref=e52]
+        - generic [ref=e54]: ការទិញ
+        - img [ref=e56]
+      - button "ផលិតផល" [ref=e59] [cursor=pointer]:
+        - img [ref=e61]
+        - generic [ref=e63]: ផលិតផល
+        - img [ref=e65]
+      - button "ផលិតកម្ម" [ref=e68] [cursor=pointer]:
+        - img [ref=e70]
+        - generic [ref=e72]: ផលិតកម្ម
+        - img [ref=e74]
+      - button "របាយការណ៍" [ref=e77] [cursor=pointer]:
+        - img [ref=e79]
+        - generic [ref=e81]: របាយការណ៍
+        - img [ref=e83]
+      - button "គណនេយ្យ" [ref=e86] [cursor=pointer]:
+        - img [ref=e88]
+        - generic [ref=e90]: គណនេយ្យ
+        - img [ref=e92]
+      - button "ឧបករណ៍" [ref=e95] [cursor=pointer]:
+        - img [ref=e97]
+        - generic [ref=e99]: ឧបករណ៍
+        - img [ref=e101]
+    - generic [ref=e103]:
+      - generic [ref=e104]:
+        - button "KM" [ref=e105] [cursor=pointer]
+        - button "EN" [ref=e106] [cursor=pointer]
+      - generic [ref=e107]:
+        - generic [ref=e108]: OU
+        - generic [ref=e109]:
+          - generic [ref=e110]: Owner User
+          - generic [ref=e111]: OWNER
+      - button "Sign out" [ref=e112] [cursor=pointer]:
+        - img [ref=e114]
+  - main [ref=e116]:
+    - generic [ref=e118]:
+      - generic [ref=e120]:
+        - generic [ref=e121]:
+          - generic [ref=e122]:
+            - img [ref=e124]
+            - text: CRM
+          - generic [ref=e126]: អតិថិជន
+          - generic [ref=e127]: តាមដានអតិថិជនដើរចូល និងគណនីអាជីវកម្ម។
+        - generic [ref=e128]:
+          - generic [ref=e129]:
+            - img [ref=e131]
+            - text: 25 អតិថិជន
+          - button "ទាន់សម័យ" [ref=e133] [cursor=pointer]:
+            - img [ref=e135]
+            - text: ទាន់សម័យ
+      - generic [ref=e137]:
+        - generic [ref=e138]:
+          - generic [ref=e139]:
+            - generic [ref=e140]:
+              - img [ref=e142]
+              - text: បញ្ជីអតិថិជន
+            - generic [ref=e143]: អតិថិជនបច្ចុប្បន្ន
+          - generic [ref=e144]:
+            - link "បន្ថែមអតិថិជន" [ref=e145] [cursor=pointer]:
+              - /url: /customers/new
+              - img [ref=e147]
+              - text: បន្ថែមអតិថិជន
+            - button "នាំចូលអតិថិជន" [ref=e149] [cursor=pointer]:
+              - img [ref=e151]
+              - text: នាំចូលអតិថិជន
+        - generic [ref=e152]:
+          - generic [ref=e153]:
+            - generic [ref=e154]: ស្វែងរក
+            - textbox "ស្វែងរកតាមកូដ ឈ្មោះ ទូរស័ព្ទ ឬអ៊ីម៉ែល" [ref=e155]
+          - generic [ref=e156]:
+            - generic [ref=e157]: ប្រភេទ
+            - combobox [ref=e158]:
+              - option "ទាំងអស់" [selected]
+              - option "បុគ្គលិក"
+              - option "អាជីវកម្ម"
+              - option "លក់រាយ"
+              - option "លក់ដុំ"
+          - generic [ref=e159]:
+            - generic [ref=e160]: ស្ថានភាព
+            - combobox [ref=e161]:
+              - option "ទាំងអស់" [selected]
+              - option "សកម្ម"
+              - option "មិនសកម្ម"
+          - generic [ref=e162]:
+            - generic [ref=e163]: 25 លទ្ធផល
+            - button "សម្អាត" [ref=e164] [cursor=pointer]
+        - generic [ref=e165]:
+          - generic [ref=e166]:
+            - generic [ref=e167]: កូដ
+            - generic [ref=e168]: ឈ្មោះអតិថិជន
+            - generic [ref=e169]: ទូរស័ព្ទ
+            - generic [ref=e170]: អ៊ីម៉ែល
+            - generic [ref=e171]: លក់សរុប
+            - generic [ref=e172]: សមតុល្យ
+            - generic [ref=e173]: ស្ថានភាព
+            - generic [ref=e174]: សកម្មភាព
+          - generic [ref=e175]:
+            - generic [ref=e176]:
+              - generic [ref=e177]: CUST-0008
+              - generic [ref=e178]:
+                - link "Borey Café" [ref=e179] [cursor=pointer]:
+                  - /url: /customers/33
+                - generic [ref=e180]: WHOLESALE
+              - generic [ref=e181]: +855 12 333 002
+              - generic [ref=e182]: supply@boreycafe.kh
+              - generic [ref=e183]: ៛ 0
+              - generic [ref=e185]: ៛ 0
+              - generic [ref=e188]: Active
+              - button "ជម្រើសបន្ថែម" [ref=e190] [cursor=pointer]
+            - generic [ref=e191]:
+              - generic [ref=e192]: CUST-0020
+              - generic [ref=e193]:
+                - link "Chhay Trading" [ref=e194] [cursor=pointer]:
+                  - /url: /customers/45
+                - generic [ref=e195]: WHOLESALE
+              - generic [ref=e196]: +855 23 888 001
+              - generic [ref=e197]: order@chhaytrade.kh
+              - generic [ref=e198]: ៛ 0
+              - generic [ref=e200]: ៛ 0
+              - generic [ref=e203]: Active
+              - button "ជម្រើសបន្ថែម" [ref=e205] [cursor=pointer]
+            - generic [ref=e206]:
+              - generic [ref=e207]: CUST-0019
+              - generic [ref=e208]:
+                - link "Kim Hak" [ref=e209] [cursor=pointer]:
+                  - /url: /customers/44
+                - generic [ref=e210]: RETAIL
+              - generic [ref=e211]: +855 12 111 019
+              - generic [ref=e212]: —
+              - generic [ref=e213]: ៛ 0
+              - generic [ref=e215]: ៛ 0
+              - generic [ref=e217]: Inactive
+              - button "ជម្រើសបន្ថែម" [ref=e219] [cursor=pointer]
+            - generic [ref=e220]:
+              - generic [ref=e221]: CUST-0018
+              - generic [ref=e222]:
+                - link "Kampot Pepper" [ref=e223] [cursor=pointer]:
+                  - /url: /customers/43
+                - generic [ref=e224]: BUSINESS
+              - generic [ref=e225]: +855 12 777 001
+              - generic [ref=e226]: order@kampotpepper.kh
+              - generic [ref=e227]: ៛ 0
+              - generic [ref=e229]: ៛ 0
+              - generic [ref=e232]: Active
+              - button "ជម្រើសបន្ថែម" [ref=e234] [cursor=pointer]
+            - generic [ref=e235]:
+              - generic [ref=e236]: CUST-0017
+              - generic [ref=e237]:
+                - link "Bora" [ref=e238] [cursor=pointer]:
+                  - /url: /customers/42
+                - generic [ref=e239]: INDIVIDUAL
+              - generic [ref=e240]: +855 12 111 017
+              - generic [ref=e241]: —
+              - generic [ref=e242]: ៛ 0
+              - generic [ref=e244]: ៛ 0
+              - generic [ref=e247]: Active
+              - button "ជម្រើសបន្ថែម" [ref=e249] [cursor=pointer]
+            - generic [ref=e250]:
+              - generic [ref=e251]: CUST-0016
+              - generic [ref=e252]:
+                - link "Channary" [ref=e253] [cursor=pointer]:
+                  - /url: /customers/41
+                - generic [ref=e254]: INDIVIDUAL
+              - generic [ref=e255]: +855 12 111 016
+              - generic [ref=e256]: —
+              - generic [ref=e257]: ៛ 0
+              - generic [ref=e259]: ៛ 0
+              - generic [ref=e261]: Active
+              - button "ជម្រើសបន្ថែម" [ref=e263] [cursor=pointer]
+            - generic [ref=e264]:
+              - generic [ref=e265]: CUST-0015
+              - generic [ref=e266]:
+                - link "Asia Foods" [ref=e267] [cursor=pointer]:
+                  - /url: /customers/40
+                - generic [ref=e268]: WHOLESALE
+              - generic [ref=e269]: +855 23 666 001
+              - generic [ref=e270]: buy@asiafoods.kh
+              - generic [ref=e271]: ៛ 0
+              - generic [ref=e273]: ៛ 0
+              - generic [ref=e276]: Active
+              - button "ជម្រើសបន្ថែម" [ref=e278] [cursor=pointer]
+            - generic [ref=e279]:
+              - generic [ref=e280]: CUST-0014
+              - generic [ref=e281]:
+                - link "Green Garden" [ref=e282] [cursor=pointer]:
+                  - /url: /customers/39
+                - generic [ref=e283]: BUSINESS
+              - generic [ref=e284]: +855 63 555 001
+              - generic [ref=e285]: order@gg-resort.kh
+              - generic [ref=e286]: ៛ 0
+              - generic [ref=e288]: ៛ 0
+              - generic [ref=e291]: Active
+              - button "ជម្រើសបន្ថែម" [ref=e293] [cursor=pointer]
+        - generic [ref=e294]:
+          - generic [ref=e295]: Page 1 of 4
+          - generic [ref=e296]:
+            - button "មុន" [disabled] [ref=e297]
+            - button "បន្ទាប់" [ref=e298] [cursor=pointer]
+  - generic:
+    - alert
+```

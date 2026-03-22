@@ -21,6 +21,10 @@ export interface SalesOrderForm {
   note: string;
   invoiceDiscount: number;
   taxRate: number;
+  // Delivery contact
+  deliveryRecipientName: string;
+  deliveryPhone: string;
+  deliveryAddress: string;
   lines: SalesOrderLineForm[];
 }
 
@@ -44,6 +48,9 @@ export interface SalesOrderPayload {
   invoiceDiscount: number;
   taxRate: number;
   clientRef?: string;
+  deliveryRecipientName: string | null;
+  deliveryPhone: string | null;
+  deliveryAddress: string | null;
   lines: SalesOrderPayloadLine[];
 }
 
@@ -63,6 +70,9 @@ export function emptySalesOrderForm(): SalesOrderForm {
     note: '',
     invoiceDiscount: 0,
     taxRate: 0,
+    deliveryRecipientName: '',
+    deliveryPhone: '',
+    deliveryAddress: '',
     lines: [{ productId: null, quantity: 1, unitId: null, unitPrice: 0 }]
   };
 }
@@ -83,6 +93,9 @@ export function toSalesOrderForm(order: any): SalesOrderForm {
     note: order.note || '',
     invoiceDiscount: Number(order.discountAmount || 0),
     taxRate: Number(order.taxRate || 0),
+    deliveryRecipientName: order.deliveryRecipientName || '',
+    deliveryPhone: order.deliveryPhone || '',
+    deliveryAddress: order.deliveryAddress || '',
     lines: (order.lines || []).map((line: any) => ({
       productId: Number(line.productId),
       quantity: Number(line.quantity || 1),
@@ -124,6 +137,9 @@ export function buildSalesOrderPayload(
     invoiceDiscount: Number(form.invoiceDiscount || 0),
     taxRate: Number(form.taxRate || 0),
     clientRef: form.id ? undefined : `sales_order_${Date.now()}`,
+    deliveryRecipientName: form.deliveryRecipientName || null,
+    deliveryPhone: form.deliveryPhone || null,
+    deliveryAddress: form.deliveryAddress || null,
     lines: validLines.map((line) => ({
       productId: Number(line.productId),
       quantity: Number(line.quantity),

@@ -645,6 +645,12 @@ public class ProductService {
                 return response;
         }
 
+        public ProductDtos.ProductResponse getById(Long id) {
+                Product product = productRepository.findById(id)
+                                .orElseThrow(() -> new ApiException("Product not found"));
+                return toProductResponse(product);
+        }
+
         private BigDecimal resolvePrice(Product product) {
                 for (PriceList priceList : priceListRepository.findEffectiveLists(java.time.Instant.now())) {
                         for (PriceListItem item : priceList.getItems()) {

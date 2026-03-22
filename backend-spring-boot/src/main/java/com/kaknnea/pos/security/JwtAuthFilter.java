@@ -6,6 +6,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,6 +23,8 @@ import java.util.stream.Collectors;
 
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthFilter.class);
+
     private final JwtUtil jwtUtil;
     private final PermissionRepository permissionRepository;
 
@@ -61,10 +65,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             .map(p -> new SimpleGrantedAuthority(p.startsWith("PERM_") ? p : "PERM_" + p))
                             .collect(Collectors.toSet()));
                 }
+                if (log.isDebugEnabled()) {
+                    log.debug("JWT auth success for user {} on {} with roles={} perms={}",
+                            jwtUser.email(), request.getMethod() + " " + request.getRequestURI(),
+                            jwtUser.roles(), jwtUser.permissions());
+                }
                 var auth = new UsernamePasswordAuthenticationToken(jwtUser.email(), null, authorities);
                 auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (Exception ex) {
+                log.warn("Failed JWT validation for request {} {}: {}",
+                        request.getMethod(), request.getRequestURI(), ex.getMessage());
                 SecurityContextHolder.clearContext();
             }
         }

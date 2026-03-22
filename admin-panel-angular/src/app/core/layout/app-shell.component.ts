@@ -10,7 +10,7 @@ import { NgClass, NgFor, NgIf } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
-import { authSignal, clearAuth, hasAuthPermission } from '../auth/auth.store';
+import { authSignal, clearAuth, hasAuthPermission, hasAuthRole } from '../auth/auth.store';
 import { LayoutService } from './layout.service';
 import { SidebarStateService } from './sidebar-state.service';
 import { ApiService } from '../services/api.service';
@@ -122,6 +122,17 @@ export class AppShellComponent {
   can(permission?: string) {
     if (!permission) return true;
     if (this.isElevatedAdmin()) return true;
+    // Also check if this permission maps to a role the user already has
+    const roleMap: Record<string, string[]> = {
+      'EXPENSE_MANAGE': ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
+      'REPORT_VIEW': ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
+      'REPORTS_VIEW': ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
+      'SUPPLIER_MANAGE': ['OWNER', 'ADMIN', 'MANAGER'],
+      'PURCHASE_MANAGE': ['OWNER', 'ADMIN', 'MANAGER'],
+      'INVENTORY_MANAGE': ['OWNER', 'ADMIN', 'MANAGER'],
+    };
+    const roles = roleMap[permission];
+    if (roles?.some(r => hasAuthRole(r))) return true;
     return hasAuthPermission(permission);
   }
 
@@ -177,6 +188,13 @@ export class AppShellComponent {
   closeSidebarMobile() {
     this.layout.closeSidebarOnMobile();
   }
+
+  private activeNavGroup = signal<string | null>(null);
+
+  navDropdownOpen() { return this.activeNavGroup() !== null; }
+  navGroupOpen(name: string) { return this.activeNavGroup() === name; }
+  toggleNavGroup(name: string) { this.activeNavGroup.set(this.activeNavGroup() === name ? null : name); }
+  closeNavDropdowns() { this.activeNavGroup.set(null); this.closeSidebarMobile(); }
 
   logout() {
     clearAuth();

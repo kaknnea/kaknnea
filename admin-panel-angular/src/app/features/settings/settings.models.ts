@@ -29,6 +29,7 @@ export interface CompanyProfileSettings {
   address: string;
   phone: string;
   receiptFooter: string;
+  khqrImageUrl?: string;
 }
 
 export interface TaxSettings {

@@ -59,6 +59,24 @@ public class Sale extends BaseEntity {
     @Column(name = "payment_terms", length = 60)
     private String paymentTerms;
 
+    @Column(name = "order_mode", length = 20)
+    private String orderMode;
+
+    @Column(name = "delivery_recipient_name", length = 150)
+    private String deliveryRecipientName;
+
+    @Column(name = "delivery_phone", length = 50)
+    private String deliveryPhone;
+
+    @Column(name = "delivery_address", length = 255)
+    private String deliveryAddress;
+
+    @Column(name = "delivery_landmark", length = 255)
+    private String deliveryLandmark;
+
+    @Column(name = "delivery_note", length = 500)
+    private String deliveryNote;
+
     @Column(name = "delivery_charge", nullable = false, precision = 18, scale = 2)
     private BigDecimal deliveryCharge = BigDecimal.ZERO;
 

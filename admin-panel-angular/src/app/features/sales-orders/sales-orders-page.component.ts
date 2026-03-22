@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -22,47 +23,47 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
           <div>
             <div class="pos-label">
               <app-icon name="receipt_long" size="1.15rem" ariaHidden="true"></app-icon>
-              Sales Workspace
+              {{ t('sales_orders.hero.label') }}
             </div>
-            <div class="pos-heading">Invoices</div>
-            <div class="pos-subtitle">Manage customer invoices, track payments, and follow up on outstanding balances.</div>
+            <div class="pos-heading">{{ t('sales_orders.heading') }}</div>
+            <div class="pos-subtitle">{{ t('sales_orders.hero.subtitle') }}</div>
           </div>
           <div class="flex flex-wrap gap-2">
             <a class="pos-button invoice-primary-button" [routerLink]="['/sales-orders/new']" [queryParams]="newOrderQueryParams()">
               <app-icon name="add" size="1rem" ariaHidden="true"></app-icon>
-              New Invoice
+              {{ t('sales_orders.toolbar.new_invoice') }}
             </a>
             <button class="pos-secondary-button" (click)="loadAll()" [disabled]="loading()">
               <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon>
-              Refresh
+              {{ t('sales_orders.toolbar.refresh') }}
             </button>
           </div>
         </div>
 
         <div *ngIf="hasCustomerFilter()" class="invoice-banner">
-          Showing invoices for <strong>{{ customerFilterLabel() || ('#' + customerFilterId()) }}</strong>.
+          {{ t('sales_orders.toolbar.showing_for') }} <strong>{{ customerFilterLabel() || ('#' + customerFilterId()) }}</strong>.
         </div>
 
         <div class="invoice-stats-grid">
           <article class="invoice-stat-card invoice-stat-blue">
-            <div class="invoice-stat-label">Total Invoiced</div>
+            <div class="invoice-stat-label">{{ t('sales_orders.stat.total_invoiced') }}</div>
             <div class="invoice-stat-value invoice-stat-money">{{ formatMoney(totalInvoiced()) }}</div>
-            <div class="invoice-stat-foot">{{ filteredOrders().length }} invoices</div>
+            <div class="invoice-stat-foot">{{ filteredOrders().length }} {{ t('sales_orders.stat.invoices') }}</div>
           </article>
           <article class="invoice-stat-card invoice-stat-green">
-            <div class="invoice-stat-label">Total Paid</div>
+            <div class="invoice-stat-label">{{ t('sales_orders.stat.total_paid') }}</div>
             <div class="invoice-stat-value invoice-stat-money">{{ formatMoney(totalPaid()) }}</div>
-            <div class="invoice-stat-foot">{{ collectionRate() | number:'1.0-0' }}% collected</div>
+            <div class="invoice-stat-foot">{{ collectionRate() | number:'1.0-0' }}% {{ t('sales_orders.stat.collected') }}</div>
           </article>
           <article class="invoice-stat-card invoice-stat-orange">
-            <div class="invoice-stat-label">Outstanding</div>
+            <div class="invoice-stat-label">{{ t('sales_orders.stat.outstanding') }}</div>
             <div class="invoice-stat-value invoice-stat-money">{{ formatMoney(totalOutstanding()) }}</div>
-            <div class="invoice-stat-foot">{{ pendingRate() | number:'1.0-0' }}% pending</div>
+            <div class="invoice-stat-foot">{{ pendingRate() | number:'1.0-0' }}% {{ t('sales_orders.stat.pending') }}</div>
           </article>
           <article class="invoice-stat-card invoice-stat-red">
-            <div class="invoice-stat-label">Overdue</div>
+            <div class="invoice-stat-label">{{ t('sales_orders.stat.overdue') }}</div>
             <div class="invoice-stat-value">{{ overdueCount() }}</div>
-            <div class="invoice-stat-foot">invoices overdue</div>
+            <div class="invoice-stat-foot">{{ t('sales_orders.stat.invoices_overdue') }}</div>
           </article>
         </div>
       </section>
@@ -75,7 +76,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
               class="invoice-search-input"
               [ngModel]="query()"
               (ngModelChange)="query.set($event)"
-              placeholder="Search by invoice # or customer..."
+              [placeholder]="t('sales_orders.toolbar.search_placeholder')"
             />
           </div>
 
@@ -85,7 +86,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
 
           <button class="pos-secondary-button" (click)="exportInvoices()">
             <app-icon name="download" size="1rem" ariaHidden="true"></app-icon>
-            Export
+            {{ t('sales_orders.toolbar.export') }}
           </button>
         </div>
       </section>
@@ -95,14 +96,14 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
           <table class="invoice-table">
             <thead>
               <tr>
-                <th>Invoice #</th>
-                <th>Customer</th>
-                <th>Invoice Date</th>
-                <th>Due Date</th>
-                <th class="text-right">Amount</th>
-                <th class="text-right">Remaining</th>
-                <th>Status</th>
-                <th class="text-right">Actions</th>
+                <th>{{ t('sales_orders.table.invoice_no') }}</th>
+                <th>{{ t('sales_orders.table.customer') }}</th>
+                <th>{{ t('sales_orders.table.invoice_date') }}</th>
+                <th>{{ t('sales_orders.table.due_date') }}</th>
+                <th class="text-right">{{ t('sales_orders.table.amount') }}</th>
+                <th class="text-right">{{ t('sales_orders.table.remaining') }}</th>
+                <th>{{ t('sales_orders.table.status') }}</th>
+                <th class="text-right">{{ t('sales_orders.table.actions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -113,21 +114,21 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
                 <td>
                   <div class="invoice-customer">{{ customerName(order) }}</div>
                   <div class="invoice-subline">
-                    {{ order.paymentTerms || 'CASH' }}
-                    <span *ngIf="order.lines?.length">• {{ order.lines.length }} lines</span>
+                    {{ order.paymentTerms || t('sales_orders.row.cash') }}
+                    <span *ngIf="order.lines?.length">• {{ order.lines.length }} {{ t('sales_orders.row.lines') }}</span>
                   </div>
                 </td>
                 <td>{{ order.orderDate | date:'yyyy-MM-dd' }}</td>
                 <td>
                   <div>{{ dueDate(order) | date:'yyyy-MM-dd' }}</div>
-                  <div *ngIf="isOverdue(order)" class="invoice-overdue-note">{{ overdueDays(order) }}d late</div>
+                  <div *ngIf="isOverdue(order)" class="invoice-overdue-note">{{ overdueDays(order) }}{{ t('sales_orders.row.d_late') }}</div>
                 </td>
                 <td class="text-right invoice-amount">{{ formatMoney(totalAmount(order)) }}</td>
                 <td class="text-right">
                   <div class="invoice-balance" [class.invoice-balance-paid]="remainingAmount(order) <= 0" [class.invoice-balance-open]="remainingAmount(order) > 0">
                     {{ formatMoney(remainingAmount(order)) }}
                   </div>
-                  <div class="invoice-subline">Paid: {{ formatMoney(paidAmount(order)) }}</div>
+                  <div class="invoice-subline">{{ t('sales_orders.row.paid_prefix') }} {{ formatMoney(paidAmount(order)) }}</div>
                 </td>
                 <td>
                   <span class="invoice-status-pill" [ngClass]="invoiceStatusClass(invoiceState(order))">
@@ -159,7 +160,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
               </tr>
               <tr *ngIf="!filteredOrders().length">
                 <td colspan="8" class="invoice-empty">
-                  No invoices match the current search or status filter.
+                  {{ t('sales_orders.table.empty') }}
                 </td>
               </tr>
             </tbody>
@@ -475,10 +476,13 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
 })
   export class SalesOrdersPageComponent {
   private api = inject(ApiService);
+  private currency = inject(CurrencyService);
   private i18n = inject(I18nService);
   private toast = inject(ToastService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+
+  readonly currencySymbol = this.currency.symbol;
 
   orders = signal<any[]>([]);
   query = signal('');
@@ -488,15 +492,17 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
   processingId = signal<number | null>(null);
   loading = signal(false);
 
-  filterOptions = [
-    { value: 'ALL', label: 'All Status' },
-    { value: 'DRAFT', label: 'Draft' },
-    { value: 'UNPAID', label: 'Unpaid' },
-    { value: 'PARTIAL', label: 'Partially Paid' },
-    { value: 'PAID', label: 'Paid' },
-    { value: 'OVERDUE', label: 'Overdue' },
-    { value: 'VOID', label: 'Void' }
-  ] satisfies { value: InvoiceFilter; label: string }[];
+  get filterOptions(): { value: InvoiceFilter; label: string }[] {
+    return [
+      { value: 'ALL', label: this.t('sales_orders.filter.all_status') },
+      { value: 'DRAFT', label: this.t('sales_orders.filter.draft') },
+      { value: 'UNPAID', label: this.t('sales_orders.filter.unpaid') },
+      { value: 'PARTIAL', label: this.t('sales_orders.filter.partial') },
+      { value: 'PAID', label: this.t('sales_orders.filter.paid') },
+      { value: 'OVERDUE', label: this.t('sales_orders.filter.overdue') },
+      { value: 'VOID', label: this.t('sales_orders.filter.void') }
+    ];
+  }
 
   filteredOrders = computed(() => {
     const query = this.query().trim().toLowerCase();
@@ -525,6 +531,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
   pendingRate = computed(() => this.totalInvoiced() > 0 ? (this.totalOutstanding() / this.totalInvoiced()) * 100 : 0);
 
   constructor() {
+    this.currency.load();
     this.route.queryParamMap.subscribe((params) => {
       this.query.set(params.get('q') || '');
       this.statusFilter.set(this.parseStatusFilter(params.get('status')));
@@ -558,7 +565,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
           .sort((a, b) => this.timeValue(b.createdAt) - this.timeValue(a.createdAt));
         this.orders.set(orders);
       },
-      error: (err) => this.toast.error(err?.error?.message || 'Failed to load sales orders'),
+      error: (err) => this.toast.error(err?.error?.message || this.t('sales_orders.error_save')),
       complete: () => this.loading.set(false)
     });
   }
@@ -572,7 +579,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
   }
 
   customerName(order: any) {
-    return order.customerName || 'Walk-in Customer';
+    return order.customerName || this.t('sales_orders.walk_in_customer');
   }
 
   totalAmount(order: any) {
@@ -580,7 +587,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
   }
 
   formatMoney(value: number) {
-    return `KHR ${new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0))}`;
+    return `${this.currencySymbol()} ${new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0))}`;
   }
 
   paidAmount(order: any) {
@@ -621,19 +628,19 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
   invoiceStatusLabel(status: InvoiceFilter) {
     switch (status) {
       case 'DRAFT':
-        return 'Draft';
+        return this.t('sales_orders.filter.draft');
       case 'UNPAID':
-        return 'Unpaid';
+        return this.t('sales_orders.filter.unpaid');
       case 'PARTIAL':
-        return 'Partially Paid';
+        return this.t('sales_orders.filter.partial');
       case 'PAID':
-        return 'Paid';
+        return this.t('sales_orders.filter.paid');
       case 'OVERDUE':
-        return 'Overdue';
+        return this.t('sales_orders.filter.overdue');
       case 'VOID':
-        return 'Void';
+        return this.t('sales_orders.filter.void');
       default:
-        return 'All';
+        return this.t('sales_orders.filter.all_status');
     }
   }
 
@@ -730,7 +737,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
               this.toast.success(this.t('sales_orders.confirmed_success'));
               this.loadAll();
             },
-            error: (err) => this.toast.error(err?.error?.message || 'Failed to confirm sales order'),
+            error: (err) => this.toast.error(err?.error?.message || this.t('sales_orders.confirmed_success')),
             complete: () => this.processingId.set(null)
           });
         };

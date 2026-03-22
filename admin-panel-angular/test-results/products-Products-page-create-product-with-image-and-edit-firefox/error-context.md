@@ -1,0 +1,254 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - img "Logo" [ref=e8]
+      - generic [ref=e9]:
+        - generic [ref=e10]: Kaknnea
+        - generic [ref=e11]: POS
+    - navigation "Main navigation" [ref=e12]:
+      - button "ផ្ទះ" [ref=e14] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: ផ្ទះ
+        - img [ref=e20]
+      - button "បង្កើត" [ref=e23] [cursor=pointer]:
+        - img [ref=e25]
+        - generic [ref=e27]: បង្កើត
+        - img [ref=e29]
+      - button "បញ្ជី" [ref=e32] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: បញ្ជី
+        - img [ref=e38]
+      - button "ការលក់" [ref=e41] [cursor=pointer]:
+        - img [ref=e43]
+        - generic [ref=e45]: ការលក់
+        - img [ref=e47]
+      - button "ការទិញ" [ref=e50] [cursor=pointer]:
+        - img [ref=e52]
+        - generic [ref=e54]: ការទិញ
+        - img [ref=e56]
+      - button "ផលិតផល" [ref=e59] [cursor=pointer]:
+        - img [ref=e61]
+        - generic [ref=e63]: ផលិតផល
+        - img [ref=e65]
+      - button "ផលិតកម្ម" [ref=e68] [cursor=pointer]:
+        - img [ref=e70]
+        - generic [ref=e72]: ផលិតកម្ម
+        - img [ref=e74]
+      - button "របាយការណ៍" [ref=e77] [cursor=pointer]:
+        - img [ref=e79]
+        - generic [ref=e81]: របាយការណ៍
+        - img [ref=e83]
+      - button "គណនេយ្យ" [ref=e86] [cursor=pointer]:
+        - img [ref=e88]
+        - generic [ref=e90]: គណនេយ្យ
+        - img [ref=e92]
+      - button "ឧបករណ៍" [ref=e95] [cursor=pointer]:
+        - img [ref=e97]
+        - generic [ref=e99]: ឧបករណ៍
+        - img [ref=e101]
+    - generic [ref=e103]:
+      - generic [ref=e104]:
+        - button "KM" [ref=e105] [cursor=pointer]
+        - button "EN" [ref=e106] [cursor=pointer]
+      - generic [ref=e107]:
+        - generic [ref=e108]: OU
+        - generic [ref=e109]:
+          - generic [ref=e110]: Owner User
+          - generic [ref=e111]: OWNER
+      - button "Sign out" [ref=e112] [cursor=pointer]:
+        - img [ref=e114]
+  - main [ref=e116]:
+    - generic [ref=e119]:
+      - generic [ref=e120]:
+        - generic [ref=e121]:
+          - generic [ref=e122]:
+            - img [ref=e124]
+            - text: ការតំឡើងផលិតផល
+          - generic [ref=e126]: បន្ថែមផលិតផល
+          - generic [ref=e127]: ការកំណត់រចនាសម្រួលរហ័ស៖ បង្កើតទំនិញជាលើកដំបូង ក្រោយមកធ្វើការកំណត់បន្ថែម។
+        - generic [ref=e128]:
+          - link "បញ្ជីតម្លៃ" [ref=e129] [cursor=pointer]:
+            - /url: /price-lists
+          - link "បិទ" [ref=e130] [cursor=pointer]:
+            - /url: /products
+      - generic [ref=e131]:
+        - generic [ref=e132]:
+          - generic [ref=e133]:
+            - generic [ref=e134]: Choose item type
+            - generic [ref=e135]:
+              - button "Sales item Simple retail item sold in POS without stock tracking by default." [ref=e136] [cursor=pointer]:
+                - generic [ref=e137]: Sales item
+                - generic [ref=e138]: Simple retail item sold in POS without stock tracking by default.
+              - button "Inventory item Tracked item with stock, purchase, and low-stock control." [ref=e139] [cursor=pointer]:
+                - generic [ref=e140]: Inventory item
+                - generic [ref=e141]: Tracked item with stock, purchase, and low-stock control.
+              - button "Service Non-stock service such as repair, fee, or labor." [ref=e142] [cursor=pointer]:
+                - generic [ref=e143]: Service
+                - generic [ref=e144]: Non-stock service such as repair, fee, or labor.
+              - button "Bundle Sell a group of products together as one item." [ref=e145] [cursor=pointer]:
+                - generic [ref=e146]: Bundle
+                - generic [ref=e147]: Sell a group of products together as one item.
+          - generic [ref=e148]:
+            - generic [ref=e150]:
+              - generic [ref=e151]: Essentials
+              - generic [ref=e152]: Only the fields needed to create the item and start selling or stocking it.
+            - generic [ref=e153]:
+              - generic [ref=e154]:
+                - generic [ref=e155]: English name
+                - textbox "Enter English name" [ref=e156]: E2E Product E2E-1774165795544
+              - generic [ref=e157]:
+                - generic [ref=e158]: Khmer name
+                - textbox "ឈ្មោះខ្មែរ" [ref=e159]: ផលិតផល E2E-1774165795544
+              - generic [ref=e160]:
+                - generic [ref=e161]:
+                  - generic [ref=e162]: Category
+                  - button [ref=e163] [cursor=pointer]:
+                    - img [ref=e165]
+                - combobox [ref=e167]:
+                  - option "Select category"
+                  - option "វត្ថុធាតុដើម • Raw Materials" [selected]
+                  - option "គ្រឿងផ្សំ និងលាយ • Seasonings & Mixes"
+                  - option "ផលិតផលសម្រេច • Finished Goods"
+                  - option "សម្ភារៈវេចខ្ចប់ • Packaging"
+              - generic [ref=e168]:
+                - generic [ref=e169]: Sales unit
+                - combobox [ref=e170]:
+                  - option "Select unit"
+                  - option "EACH • ឯកតា" [selected]
+                  - option "BOX • ប្រអប់"
+                  - option "CASE • កេស"
+                  - option "PACK • កញ្ចប់"
+                  - option "BOTTLE • ដប"
+                  - option "KG • គីឡូក្រាម"
+                  - option "G • ក្រាម"
+                  - option "L • លីត្រ"
+                  - option "ML • មីលីលីត្រ"
+              - generic [ref=e171]:
+                - generic [ref=e172]: Sales price (KHR)
+                - spinbutton [ref=e173]: "19000"
+              - generic [ref=e174]:
+                - generic [ref=e175]: Cost (KHR)
+                - spinbutton [active] [ref=e176]: "12000"
+            - generic [ref=e177]:
+              - generic [ref=e178]:
+                - checkbox "Sell this item Show in POS and sales orders." [checked] [ref=e179]
+                - generic [ref=e180]:
+                  - strong [ref=e181]: Sell this item
+                  - generic [ref=e182]: Show in POS and sales orders.
+              - generic [ref=e183]:
+                - checkbox "Track inventory Keep on-hand stock and low-stock alerts." [ref=e184]
+                - generic [ref=e185]:
+                  - strong [ref=e186]: Track inventory
+                  - generic [ref=e187]: Keep on-hand stock and low-stock alerts.
+              - generic [ref=e188]:
+                - checkbox "Buy from suppliers Allow purchase orders and supplier catalog use." [ref=e189]
+                - generic [ref=e190]:
+                  - strong [ref=e191]: Buy from suppliers
+                  - generic [ref=e192]: Allow purchase orders and supplier catalog use.
+              - generic [ref=e193]:
+                - checkbox "Active now Keep the record ready to use after saving." [checked] [ref=e194]
+                - generic [ref=e195]:
+                  - strong [ref=e196]: Active now
+                  - generic [ref=e197]: Keep the record ready to use after saving.
+          - group [ref=e198]:
+            - generic "Inventory & purchasing Use this when the item has stock, supplier buying, or warehouse tracking. Expand" [ref=e199] [cursor=pointer]:
+              - generic [ref=e200]:
+                - generic [ref=e201]: Inventory & purchasing
+                - generic [ref=e202]: Use this when the item has stock, supplier buying, or warehouse tracking.
+              - generic [ref=e203]: Expand
+            - option "Select purchase unit"
+            - option "EACH • ឯកតា" [selected]
+            - option "BOX • ប្រអប់"
+            - option "CASE • កេស"
+            - option "PACK • កញ្ចប់"
+            - option "BOTTLE • ដប"
+            - option "KG • គីឡូក្រាម"
+            - option "G • ក្រាម"
+            - option "L • លីត្រ"
+            - option "ML • មីលីលីត្រ"
+            - option "Select stock unit"
+            - option "EACH • ឯកតា" [selected]
+            - option "BOX • ប្រអប់"
+            - option "CASE • កេស"
+            - option "PACK • កញ្ចប់"
+            - option "BOTTLE • ដប"
+            - option "KG • គីឡូក្រាម"
+            - option "G • ក្រាម"
+            - option "L • លីត្រ"
+            - option "ML • មីលីលីត្រ"
+          - group [ref=e204]:
+            - generic "Identifiers & advanced Optional codes, variants, parent links, images, and advanced item types. Expand" [ref=e205] [cursor=pointer]:
+              - generic [ref=e206]:
+                - generic [ref=e207]: Identifiers & advanced
+                - generic [ref=e208]: Optional codes, variants, parent links, images, and advanced item types.
+              - generic [ref=e209]: Expand
+            - option "SALE ITEM" [selected]
+            - option "STOCK ITEM"
+            - option "SERVICE"
+            - option "INGREDIENT"
+            - option "CONVERSION ONLY"
+            - option "VARIANT PARENT"
+            - option "VARIANT"
+            - option "BUNDLE"
+            - option "No parent" [selected]
+            - option "1kg Clear Bag"
+            - option "Beef"
+            - option "Beef Meatball 1kg Pack"
+            - option "Black Pepper"
+            - option "Garlic"
+            - option "Ice Water"
+            - option "Salt"
+            - option "Sugar"
+            - option "Tapioca Starch"
+          - generic [ref=e210]: Product-specific conversion rules can still be added after saving from the main product list workspace.
+          - generic [ref=e211]:
+            - button "Reset" [ref=e212] [cursor=pointer]
+            - button "Add Product" [ref=e213] [cursor=pointer]:
+              - img [ref=e215]
+              - text: Add Product
+        - complementary [ref=e217]:
+          - generic [ref=e218]:
+            - generic [ref=e219]: Item summary
+            - generic [ref=e220]: E2E Product E2E-1774165795544
+            - generic [ref=e221]: SALE ITEM
+            - generic [ref=e222]:
+              - generic [ref=e223]:
+                - generic [ref=e224]: Price
+                - strong [ref=e225]: 19000 KHR
+              - generic [ref=e226]:
+                - generic [ref=e227]: Cost
+                - strong [ref=e228]: 12000 KHR
+              - generic [ref=e229]:
+                - generic [ref=e230]: Sales unit
+                - strong [ref=e231]: EACH • ឯកតា
+              - generic [ref=e232]:
+                - generic [ref=e233]: Category
+                - strong [ref=e234]: វត្ថុធាតុដើម • Raw Materials
+            - generic [ref=e235]:
+              - generic [ref=e236]:
+                - img [ref=e238]
+                - generic [ref=e240]: Name ready
+              - generic [ref=e241]:
+                - img [ref=e243]
+                - generic [ref=e245]: Category selected
+              - generic [ref=e246]:
+                - img [ref=e248]
+                - generic [ref=e250]: Sales setup complete
+              - generic [ref=e251]:
+                - img [ref=e253]
+                - generic [ref=e255]: Stock setup complete
+          - generic [ref=e256]:
+            - generic [ref=e257]: Internal codes
+            - generic [ref=e258]: Leave SKU and barcode blank if you want the system to generate them during save.
+            - generic [ref=e259]:
+              - generic [ref=e260]: SKU preview
+              - strong [ref=e261]: E2E-PRODUCT-E2E-1774-79702125
+            - generic [ref=e262]:
+              - generic [ref=e263]: Barcode preview
+              - strong [ref=e264]: "2000079702125"
+  - generic:
+    - alert
+```

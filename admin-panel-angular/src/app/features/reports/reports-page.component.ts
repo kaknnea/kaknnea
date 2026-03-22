@@ -2,6 +2,7 @@ import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -136,6 +137,8 @@ type SalesSummaryRow = {
 export class ReportsPageComponent {
   private api = inject(ApiService);
   private i18n = inject(I18nService);
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
 
   loading = signal(false);
   businessSettings = signal<any>({ currency: 'KHR' });
@@ -163,6 +166,7 @@ export class ReportsPageComponent {
   lang = this.i18n.lang;
 
   constructor() {
+    this.currency.load();
     this.loadBusinessSettings();
     this.loadReport();
   }
@@ -233,10 +237,11 @@ export class ReportsPageComponent {
 
   formatMoney(value: number) {
     const numeric = Number(value || 0);
+    const sym = this.currencySymbol();
     if ((this.businessSettings()?.currency || 'KHR') === 'KHR') {
-      return `៛ ${Math.round(numeric).toLocaleString('en-US')}`;
+      return `${sym} ${Math.round(numeric).toLocaleString('en-US')}`;
     }
-    return `$ ${numeric.toFixed(2)}`;
+    return `${sym} ${numeric.toFixed(2)}`;
   }
 
   formatQty(value: number) {

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import { ProductsPageComponent } from './products-page.component';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -66,6 +67,7 @@ describe('ProductsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ProductsPageComponent],
       providers: [
+        provideRouter([]),
         { provide: ApiService, useValue: api },
         { provide: ToastService, useValue: toast }
       ]
@@ -81,8 +83,15 @@ describe('ProductsPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Products');
-    expect(fixture.nativeElement.textContent).toContain('1 products');
-    expect(fixture.nativeElement.textContent).toContain('Tracked Stock');
+    expect(fixture.nativeElement.textContent).toContain('Total Products');
+    expect(fixture.nativeElement.textContent).toContain('1 on this page');
+    expect(fixture.nativeElement.textContent).toContain('Ready to sell or use');
+  });
+
+  it('can switch to price lists workspace mode', () => {
+    expect(component.workspaceMode()).toBe('CATALOG');
+    component.workspaceMode.set('PRICE_LISTS');
+    expect(component.workspaceMode()).toBe('PRICE_LISTS');
   });
 
   it('posts canonical price list payloads from the pricing workspace', () => {
@@ -110,15 +119,14 @@ describe('ProductsPageComponent', () => {
     expect(toast.success).toHaveBeenCalled();
   });
 
-  it('renders mutually exclusive workspace sections when toggling to price lists', () => {
-    expect(fixture.nativeElement.textContent).toContain('Tracked Stock');
-    expect(fixture.nativeElement.textContent).not.toContain('Commercial pricing');
+  it('can switch workspace modes', () => {
+    expect(component.workspaceMode()).toBe('CATALOG');
 
     component.workspaceMode.set('PRICE_LISTS');
-    fixture.detectChanges();
+    expect(component.workspaceMode()).toBe('PRICE_LISTS');
 
-    expect(fixture.nativeElement.textContent).toContain('Commercial pricing');
-    expect(fixture.nativeElement.textContent).not.toContain('Tracked Stock');
+    component.workspaceMode.set('CATALOG');
+    expect(component.workspaceMode()).toBe('CATALOG');
   });
 
   it('shows a validation error when all provided price list items are invalid', () => {

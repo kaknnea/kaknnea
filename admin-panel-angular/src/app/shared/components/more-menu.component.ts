@@ -1,18 +1,15 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { IconComponent } from './icon/icon.component';
 
 @Component({
   selector: 'app-more-menu',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, IconComponent],
   template: `
     <div class="relative inline-block text-left">
       <button type="button" class="app-btn secondary p-2 rounded-full" (click)="toggleMenu()" aria-label="More options" title="More actions">
-        <svg width="28" height="28" fill="none" viewBox="0 0 24 24" style="display: block; margin: auto;">
-          <circle cx="12" cy="5" r="1.7"/>
-          <circle cx="12" cy="12" r="1.7"/>
-          <circle cx="12" cy="19" r="1.7"/>
-        </svg>
+        <app-icon name="more_vert" size="1.5rem" ariaHidden="true"></app-icon>
       </button>
       <div *ngIf="open" class="absolute right-0 z-10 mt-2 w-36 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
         <button *ngFor="let item of items" (click)="onSelect(item)" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" [disabled]="item.disabled">

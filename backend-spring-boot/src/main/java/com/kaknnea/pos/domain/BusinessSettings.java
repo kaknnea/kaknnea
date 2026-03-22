@@ -16,8 +16,11 @@ public class BusinessSettings extends BaseEntity {
     @Column(name = "business_name", nullable = false, length = 150)
     private String businessName;
 
-    @Column(name = "logo_url", length = 255)
+    @Column(name = "logo_url", columnDefinition = "TEXT")
     private String logoUrl;
+
+    @Column(name = "khqr_image_url", columnDefinition = "TEXT")
+    private String khqrImageUrl;
 
     @Column(length = 255)
     private String address;

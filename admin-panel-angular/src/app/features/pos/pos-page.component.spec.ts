@@ -52,6 +52,7 @@ class MockOrderService {
   lastAddedId = signal<string | null>(null);
   offlineQueue = signal([]);
   lastSyncSuccessCount = signal(0);
+  otherCharges = signal([]);
   resetSyncSuccess() {}
 }
 
@@ -209,6 +210,31 @@ describe('PosPageComponent UI/UX', () => {
     expect(spy).toHaveBeenCalled();
   });
 
+  it('should toggle shortcuts panel and close on outside click', () => {
+    expect(component.showShortcuts()).toBeFalse();
+    component.toggleShortcuts();
+    fixture.detectChanges();
+    expect(component.showShortcuts()).toBeTrue();
+
+    // click outside should close it
+    const clickEvent = new MouseEvent('click', { bubbles: true });
+    document.body.dispatchEvent(clickEvent);
+    fixture.detectChanges();
+    expect(component.showShortcuts()).toBeFalse();
+  });
+
+  it('should toggle more actions menu and close on outside click', () => {
+    expect(component.moreActionsOpen()).toBeFalse();
+    component.toggleMoreActionsMenu();
+    fixture.detectChanges();
+    expect(component.moreActionsOpen()).toBeTrue();
+
+    const clickEvent = new MouseEvent('click', { bubbles: true });
+    document.body.dispatchEvent(clickEvent);
+    fixture.detectChanges();
+    expect(component.moreActionsOpen()).toBeFalse();
+  });
+
   it('should display prominent search/barcode input with icons', () => {
     const search = fixture.nativeElement.querySelector('.search-bar');
     expect(search).toBeTruthy();
@@ -265,6 +291,20 @@ describe('PosPageComponent UI/UX', () => {
     expect(saleService.searchSales).toHaveBeenCalledTimes(1);
     expect(saleService.searchSales.calls.mostRecent().args[0].query).toBe('anna');
   }));
+
+  it('esc key closes more actions first then shortcuts', () => {
+    // closes menus in depth order, then remaining close on second ESC 
+    component.showShortcuts.set(true);
+    component.moreActionsOpen.set(true);
+
+    component.onDocumentEscape(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(component.moreActionsOpen()).toBeFalse();
+    expect(component.showShortcuts()).toBeTrue();
+
+    component.onDocumentEscape(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(component.showShortcuts()).toBeFalse();
+  });
 
   it('shows refund search loading state until the server lookup completes', () => {
     const response$ = new Subject<any>();

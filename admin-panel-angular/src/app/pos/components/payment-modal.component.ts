@@ -3,6 +3,7 @@ import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PaymentLine } from '../models/order.model';
 import { CartItem } from '../models/cart-item.model';
+import { OtherCharge } from '../services/order.service';
 import { ReceiptPreviewModalComponent } from './receipt-preview-modal.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
 import { PaymentCoordinationService } from '../services/payment-coordination.service';
@@ -11,204 +12,303 @@ import { ApiService } from '../../core/services/api.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { SettingsDataService } from '../../features/settings/settings-data.service';
 import { PaymentMethodSetting } from '../../features/settings/settings.models';
+import { CurrencyService } from '../../core/services/currency.service';
 
 @Component({
   selector: 'pos-payment-modal',
   standalone: true,
   imports: [NgIf, NgFor, FormsModule, ReceiptPreviewModalComponent, LoadingSpinnerComponent, IconComponent],
+  styles: [`
+    .method-btn {
+      display: flex; align-items: center; gap: 0.65rem;
+      padding: 0.65rem 0.9rem; border-radius: 0.85rem;
+      border: 1.5px solid rgba(39,105,92,0.15);
+      background: linear-gradient(180deg, #fff 0%, #f8fbfa 100%);
+      cursor: pointer; transition: all 160ms ease; width: 100%;
+      text-align: left;
+    }
+    .method-btn:hover { border-color: rgba(39,105,92,0.3); background: #f3f9f6; }
+    .method-btn.active {
+      border-color: #27695c;
+      background: linear-gradient(135deg, rgba(39,105,92,0.08), rgba(103,194,168,0.12));
+      box-shadow: 0 0 0 3px rgba(39,105,92,0.1);
+    }
+    .method-btn.active .method-name { color: #16362d; }
+    .method-icon {
+      width: 2.2rem; height: 2.2rem; border-radius: 0.6rem;
+      display: flex; align-items: center; justify-content: center;
+      background: #edf6f2; color: #27695c; flex-shrink: 0;
+    }
+    .method-btn.active .method-icon { background: #27695c; color: #fff; }
+    .method-name { font-size: 0.88rem; font-weight: 700; color: #2d3f38; }
+    .method-sub  { font-size: 0.72rem; color: #7a9a8e; font-weight: 500; }
+    .method-check {
+      margin-left: auto; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+      background: #27695c; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; flex-shrink: 0;
+    }
+
+    .amount-input {
+      width: 100%; border: 2px solid rgba(39,105,92,0.2); border-radius: 0.85rem;
+      padding: 0.75rem 1rem; font-size: 1.4rem; font-weight: 800;
+      color: #142f27; background: #f8fdf9; outline: none;
+      transition: border-color 160ms ease;
+    }
+    .amount-input:focus { border-color: #27695c; background: #fff; }
+
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.4rem 0.9rem; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 700;
+    }
+    .chip-ok    { background: rgba(22,101,52,0.1); color: #166534; }
+    .chip-warn  { background: rgba(180,83,9,0.1);  color: #92400e; }
+    .chip-change { background: rgba(37,99,235,0.1); color: #1e40af; }
+
+    .confirm-btn {
+      width: 100%; min-height: 3.5rem; border-radius: 1.1rem; border: none;
+      background: linear-gradient(135deg, #27695c 0%, #16362d 100%);
+      color: #fff; font-size: 1rem; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 1.2rem; gap: 0.75rem;
+      box-shadow: 0 16px 32px rgba(39,105,92,0.25);
+      transition: filter 160ms ease, box-shadow 160ms ease;
+    }
+    .confirm-btn:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 20px 36px rgba(39,105,92,0.32); }
+    .confirm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .confirm-btn-print {
+      width: 100%; min-height: 2.75rem; border-radius: 0.9rem;
+      border: 1.5px solid rgba(39,105,92,0.22);
+      background: linear-gradient(180deg, #fff 0%, #f4faf7 100%);
+      color: #27695c; font-size: 0.88rem; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+      transition: background 160ms ease;
+    }
+    .confirm-btn-print:hover:not(:disabled) { background: #edf6f1; }
+    .confirm-btn-print:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .ship-card {
+      border-radius: 0.85rem; border: 1.5px solid rgba(59,130,246,0.22);
+      background: linear-gradient(135deg, rgba(239,246,255,0.95), rgba(219,234,254,0.6));
+      padding: 0.75rem 0.9rem;
+    }
+    .ship-row { display: flex; gap: 0.5rem; font-size: 0.75rem; margin-bottom: 0.2rem; }
+    .ship-label { font-weight: 700; color: #6b7280; min-width: 56px; flex-shrink: 0; }
+    .ship-value { font-weight: 600; color: #111827; }
+
+    .breakdown-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.78rem; padding: 0.2rem 0;
+    }
+    .breakdown-label { color: #6b7280; font-weight: 600; }
+    .breakdown-value { font-weight: 700; color: #1f2937; }
+    .breakdown-total {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.5rem 0 0; margin-top: 0.35rem;
+      border-top: 1.5px solid rgba(39,105,92,0.15);
+    }
+
+    .qr-box {
+      border-radius: 0.85rem; border: 1px solid rgba(39,105,92,0.15);
+      background: #f8fdf9; padding: 1rem; text-align: center;
+    }
+  `],
   template: `
     <div class="pos-modal" *ngIf="open">
-      <div class="pos-modal-card max-w-4xl">
-        <div class="flex items-center justify-between">
+      <div class="pos-modal-card max-w-3xl !p-0 flex flex-col">
+
+        <!-- Header -->
+        <div class="flex items-center justify-between px-5 pt-5 pb-4 border-b border-slate-100 flex-shrink-0 sticky top-0 bg-white/95 backdrop-blur-sm z-10 rounded-t-[inherit]">
           <div>
             <div class="pos-label">ការទូទាត់</div>
-            <div class="text-lg font-semibold text-slate-900">Payment</div>
-            <div class="mt-1 text-[11px] text-slate-500">Default receipt: {{ receiptFormatLabel }}</div>
+            <div class="text-xl font-bold text-slate-900">Payment</div>
           </div>
-          <button class="pos-secondary-button min-h-[40px] px-3" (click)="close.emit()">Close</button>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <div class="text-2xl font-black text-emerald-700">{{ fmt(total) }}</div>
+              <div *ngIf="currency === 'KHR'" class="text-[11px] text-slate-400">≈ {{ currencySymbol() }} {{ (total / usdToKhr).toFixed(2) }}</div>
+              <div *ngIf="currency !== 'KHR'" class="text-[11px] text-slate-400">≈ {{ fmtKhr(total) }} ៛</div>
+            </div>
+            <button class="pos-secondary-button min-h-[40px] px-3" (click)="close.emit()">
+              <app-icon name="close" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
         </div>
 
-        <!-- Processing Overlay -->
-        <app-loading-spinner [show]="processingPayment()"></app-loading-spinner>
+        <!-- Scrollable body -->
+        <div class="flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-4">
+          <app-loading-spinner [show]="processingPayment()"></app-loading-spinner>
 
-        <div class="mt-4 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]" *ngIf="!reviewStep">
-          <div class="space-y-4">
-            <div class="pos-section bg-gradient-to-br from-brand-50/50 to-white/50">
-              <div class="pos-label">សរុប</div>
-              <div class="mt-3 text-4xl font-bold text-brand-600">$ {{ total.toFixed(2) }}</div>
-              <div class="mt-2 text-xs text-slate-500">≈ {{ (total * usdToKhr).toFixed(0) }} ៛</div>
-            </div>
+          <div class="grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
 
-            <div class="pos-section">
-              <div class="pos-label">វិធីទូទាត់</div>
-              <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                <button
-                  *ngFor="let method of availablePaymentMethods"
-                  class="payment-method-btn"
-                  [class.selected]="selectedMethod === method.code"
-                  [disabled]="methodRequiresOnline(method.code) && !online"
-                  (click)="selectConfiguredMethod(method.code)">
-                  <div class="payment-icon"><app-icon [name]="paymentMethodIcon(method.code)" size="1.5rem" ariaHidden="true"></app-icon></div>
-                  <div class="payment-text">
-                    <div class="payment-title">{{ method.name }}</div>
-                    <div class="payment-subtitle">{{ paymentMethodSubtitle(method.code) }}</div>
-                  </div>
-                  <div class="status-indicator" *ngIf="methodRequiresOnline(method.code) && !online">
-                    <span class="status-dot offline"></span>
-                    <span class="status-text">Offline</span>
-                  </div>
-                </button>
-              </div>
-            </div>
+            <!-- LEFT: Method + Amount -->
+            <div class="space-y-3">
 
-            <div class="pos-section">
-              <div class="pos-label">Quick Cash</div>
-              <div class="mt-3 grid grid-cols-5 gap-2">
-                <button *ngFor="let amount of quickAmounts"
-                        class="quick-cash-btn"
-                        (click)="applyQuickCash(amount)">
-                  <span class="cash-amount">$ {{ amount }}</span>
-                  <app-icon name="attach_money" size="1.25rem" ariaHidden="true" class="cash-icon"></app-icon>
-                </button>
-              </div>
-            </div>
-
-            <div class="pos-section">
-              <div class="pos-label">បង់បំបែក</div>
-              <div class="mt-3 space-y-2">
-                <div *ngFor="let p of payments; let i = index" class="flex flex-wrap items-center gap-2">
-                  <select class="pos-input min-w-[180px]" [(ngModel)]="p.method">
-                    <option *ngFor="let method of availablePaymentMethods" [value]="method.code">{{ method.name }}</option>
-                  </select>
-                  <input type="number" class="pos-input flex-1" [(ngModel)]="p.amount" (ngModelChange)="syncCashFromPayments()" />
-                  <button class="pos-secondary-button min-h-[40px] px-3" (click)="removePayment(i)">Remove</button>
+              <!-- Payment methods -->
+              <div class="pos-section">
+                <div class="pos-label mb-2">វិធីទូទាត់ · Payment Method</div>
+                <div class="grid gap-1.5 sm:grid-cols-2">
+                  <button
+                    *ngFor="let m of availablePaymentMethods"
+                    class="method-btn"
+                    [class.active]="selectedMethod === m.code"
+                    [disabled]="methodRequiresOnline(m.code) && !online"
+                    (click)="selectConfiguredMethod(m.code)">
+                    <div class="method-icon">
+                      <app-icon [name]="paymentMethodIcon(m.code)" size="1.15rem" ariaHidden="true"></app-icon>
+                    </div>
+                    <div>
+                      <div class="method-name">{{ m.name }}</div>
+                      <div class="method-sub">
+                        {{ methodRequiresOnline(m.code) && !online ? 'Offline' : paymentMethodSubtitle(m.code) }}
+                      </div>
+                    </div>
+                    <div *ngIf="selectedMethod === m.code" class="method-check">✓</div>
+                  </button>
                 </div>
-                <button class="pos-secondary-button" (click)="addPayment()">បន្ថែមបង់</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="space-y-4">
-            <div class="pos-section bg-gradient-to-br from-emerald-50/50 to-white/50">
-              <div class="pos-label">ត្រូវបង់</div>
-              <div class="mt-1 text-xs text-slate-500">Amount to pay</div>
-              <div class="mt-2 text-3xl font-bold text-emerald-700">$ {{ total.toFixed(2) }}</div>
-
-              <div class="mt-4">
-                <div class="pos-label">ប្រាក់បានទទួល</div>
-                <div class="mt-1 text-xs text-slate-500">Amount received</div>
-                <input type="text" class="pos-input mt-2 payment-input" [(ngModel)]="cashInput" (ngModelChange)="onCashInput()" />
               </div>
 
-              <div class="mt-4 space-y-3">
-                <div class="payment-status-row">
-                  <span class="status-label">Remaining</span>
-                  <span class="status-value" [class]="remaining <= 0 ? 'paid' : 'pending'">
-                    $ {{ remaining.toFixed(2) }}
+              <!-- Cash received (cash only) -->
+              <div *ngIf="isCash" class="pos-section">
+                <div class="pos-label mb-2">ប្រាក់បានទទួល · Cash Received</div>
+                <div class="flex items-center gap-2">
+                  <span class="text-lg font-bold text-slate-500">{{ currencySymbol() }}</span>
+                  <input class="amount-input" type="number" min="0" step="0.01"
+                         [(ngModel)]="cashInput" (ngModelChange)="onCashInput()" />
+                </div>
+
+                <!-- Quick cash buttons -->
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <button *ngFor="let q of quickAmounts" class="pos-secondary-button px-3 py-1.5 text-sm"
+                          (click)="applyQuickCash(q)">
+                    {{ fmt(q) }}
+                  </button>
+                  <button class="pos-secondary-button px-3 py-1.5 text-sm" (click)="applyQuickCash(total)">
+                    Exact
+                  </button>
+                </div>
+
+                <!-- Remaining / Change chips -->
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <span *ngIf="remaining > 0" class="status-chip chip-warn">
+                    <app-icon name="hourglass_empty" size="0.85rem" ariaHidden="true"></app-icon>
+                    Remaining {{ fmt(remaining) }}
                   </span>
-                  <div class="status-indicator">
-                    <span class="status-dot" [class]="remaining <= 0 ? 'paid' : 'pending'"></span>
-                  </div>
-                </div>
-                <div class="payment-status-row">
-                  <span class="status-label">Change</span>
-                  <span class="status-value change-amount">$ {{ changeDue.toFixed(2) }}</span>
-                  <div class="status-indicator" *ngIf="changeDue > 0">
-                    <app-icon name="local_atm" size="1.25rem" ariaHidden="true" class="status-icon"></app-icon>
-                  </div>
+                  <span *ngIf="remaining <= 0 && changeDue === 0" class="status-chip chip-ok">
+                    <app-icon name="check_circle" size="0.85rem" ariaHidden="true"></app-icon>
+                    Exact Amount
+                  </span>
+                  <span *ngIf="changeDue > 0" class="status-chip chip-change">
+                    <app-icon name="local_atm" size="0.85rem" ariaHidden="true"></app-icon>
+                    Change {{ fmt(changeDue) }}
+                  </span>
                 </div>
               </div>
+
+              <!-- QR methods -->
+              <div *ngIf="!isCash" class="pos-section">
+                <div class="qr-box">
+                  <app-icon name="qr_code" size="3rem" ariaHidden="true" class="text-emerald-700"></app-icon>
+                  <div class="mt-2 font-bold text-slate-700">{{ selectedMethod }} · Scan to Pay</div>
+                  <div class="text-xs text-slate-400 mt-1">អតិថិជនស្កេនដើម្បីបង់ប្រាក់</div>
+                  <div class="mt-3 text-2xl font-black text-emerald-700">{{ fmt(total) }}</div>
+                </div>
+              </div>
+
             </div>
 
-            <div class="pos-section">
-              <div class="pos-label">Numpad</div>
-              <div class="mt-3 grid grid-cols-3 gap-2">
-                <button *ngFor="let num of numpadKeys" class="numpad-btn" (click)="appendNumpad(num)">
-                  <span class="numpad-number">{{ num }}</span>
+            <!-- RIGHT: Delivery + Summary + Confirm -->
+            <div class="space-y-3">
+
+              <!-- Delivery / Ship-to -->
+              <div *ngIf="deliveryInfo && (deliveryInfo.address || deliveryInfo.recipientName)" class="ship-card">
+                <div class="flex items-center gap-1.5 mb-2">
+                  <app-icon name="local_shipping" size="0.9rem" ariaHidden="true" class="text-blue-600"></app-icon>
+                  <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wider">Ship To</span>
+                </div>
+                <div *ngIf="deliveryInfo.recipientName" class="ship-row">
+                  <span class="ship-label">Name</span>
+                  <span class="ship-value">{{ deliveryInfo.recipientName }}</span>
+                </div>
+                <div *ngIf="deliveryInfo.phone" class="ship-row">
+                  <span class="ship-label">Phone</span>
+                  <span class="ship-value">{{ deliveryInfo.phone }}</span>
+                </div>
+                <div *ngIf="deliveryInfo.address" class="ship-row">
+                  <span class="ship-label">Address</span>
+                  <span class="ship-value">{{ deliveryInfo.address }}</span>
+                </div>
+                <div *ngIf="deliveryInfo.landmark" class="ship-row">
+                  <span class="ship-label">Landmark</span>
+                  <span class="ship-value">{{ deliveryInfo.landmark }}</span>
+                </div>
+                <div *ngIf="deliveryInfo.note" class="ship-row">
+                  <span class="ship-label">Note</span>
+                  <span class="ship-value">{{ deliveryInfo.note }}</span>
+                </div>
+              </div>
+
+              <!-- Order breakdown -->
+              <div class="pos-section">
+                <div class="pos-label mb-2">Order Summary</div>
+                <div class="breakdown-row">
+                  <span class="breakdown-label">Subtotal</span>
+                  <span class="breakdown-value">{{ fmt(subtotal) }}</span>
+                </div>
+                <div *ngIf="discount > 0" class="breakdown-row text-amber-600">
+                  <span>Discount</span>
+                  <span>- {{ fmt(discount) }}</span>
+                </div>
+                <div *ngIf="tax > 0" class="breakdown-row">
+                  <span class="breakdown-label">Tax</span>
+                  <span class="breakdown-value">+ {{ fmt(tax) }}</span>
+                </div>
+                <div *ngFor="let c of otherCharges" class="breakdown-row">
+                  <span class="breakdown-label">{{ c.label }}</span>
+                  <span class="breakdown-value">+ {{ fmt(c.amount) }}</span>
+                </div>
+                <div class="breakdown-total">
+                  <span class="text-sm font-bold text-slate-800">Total Due</span>
+                  <span class="text-xl font-black text-emerald-700">{{ fmt(total) }}</span>
+                </div>
+              </div>
+
+              <!-- Email receipt (optional) -->
+              <div class="pos-section">
+                <label class="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="sendEmail" />
+                  <span class="font-semibold text-slate-600">Send receipt by email</span>
+                </label>
+                <input *ngIf="sendEmail" class="pos-input mt-2" type="email"
+                       placeholder="customer@example.com" [(ngModel)]="customerEmail" />
+              </div>
+
+              <!-- Error -->
+              <div *ngIf="paymentError" class="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 flex items-center gap-2">
+                <app-icon name="error_outline" size="0.9rem" ariaHidden="true"></app-icon>
+                {{ paymentError }}
+              </div>
+
+              <!-- Confirm buttons -->
+              <div class="grid gap-2">
+                <button class="confirm-btn" [disabled]="!canPay" (click)="doConfirm(false)">
+                  <span class="flex items-center gap-2">
+                    <app-icon name="check_circle" size="1.3rem" ariaHidden="true"></app-icon>
+                    Confirm Payment
+                  </span>
+                  <span class="text-lg">{{ fmt(total) }}</span>
                 </button>
-                <button class="numpad-btn backspace-btn" (click)="backspaceNumpad()">
-                  <app-icon name="backspace" size="1.25rem" ariaHidden="true" class="numpad-icon"></app-icon>
+                <button class="confirm-btn-print" [disabled]="!canPay" (click)="doConfirm(true)">
+                  <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
+                  Confirm + Print Receipt
                 </button>
-                <button class="numpad-btn clear-btn" (click)="clearNumpad()">
-                  <span class="numpad-text">Clear</span>
+                <button class="pos-secondary-button w-full text-sm" (click)="previewReceipt()">
+                  <app-icon name="visibility" size="0.9rem" ariaHidden="true"></app-icon>
+                  Preview Receipt
                 </button>
               </div>
-            </div>
 
-            <div class="pos-section" *ngIf="selectedMethod === 'KHQR' || selectedMethod === 'ABA' || selectedMethod === 'WING'">
-              <div class="pos-label">{{ selectedMethod }} Payment</div>
-              <div class="mt-3 qr-payment-card">
-                <div class="qr-placeholder">
-                  <div class="qr-icon"><app-icon name="qr_code" size="2rem" ariaHidden="true"></app-icon></div>
-                  <div class="qr-text">Scan to Pay</div>
-                  <div class="qr-subtitle">អតិថិជនស្កេនដើម្បីបង់ប្រាក់</div>
-                </div>
-                <div class="qr-instructions">
-                  <div class="instruction-step">
-                    <span class="step-number">1</span>
-                    <span class="step-text">Open banking app</span>
-                  </div>
-                  <div class="instruction-step">
-                    <span class="step-number">2</span>
-                    <span class="step-text">Scan QR code</span>
-                  </div>
-                  <div class="instruction-step">
-                    <span class="step-number">3</span>
-                    <span class="step-text">Complete payment</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid gap-2">
-              <button class="pos-button w-full" [disabled]="!canReview" (click)="reviewStep = true">Review Payment</button>
-              <div class="text-xs text-rose-600" *ngIf="paymentError">{{ paymentError }}</div>
-              <button class="pos-secondary-button w-full" (click)="printBill.emit()"><app-icon name="receipt_long" size="1.25rem" ariaHidden="true"></app-icon> Preview receipt ({{ receiptFormatLabel }})</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-4 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]" *ngIf="reviewStep">
-          <div class="space-y-4">
-            <div class="pos-section bg-gradient-to-br from-slate-50 to-white">
-              <div class="pos-label">Summary</div>
-              <div class="mt-3 text-3xl font-bold text-slate-900">$ {{ total.toFixed(2) }}</div>
-              <div class="mt-1 text-xs text-slate-500">Payments</div>
-              <div class="mt-3 space-y-2">
-                <div *ngFor="let p of payments" class="flex items-center justify-between text-sm">
-                  <span class="font-semibold text-slate-700">{{ p.method }}</span>
-                  <span class="font-bold text-slate-900">$ {{ toNumber(p.amount).toFixed(2) }}</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-center justify-between text-sm">
-                <span class="text-slate-600">Change</span>
-                <span class="font-bold text-emerald-600">$ {{ changeDue.toFixed(2) }}</span>
-              </div>
-            </div>
-
-            <div class="pos-section">
-              <div class="pos-label">Email receipt</div>
-              <label class="mt-2 flex items-center gap-2 text-sm">
-                <input type="checkbox" [(ngModel)]="sendEmail" />
-                Send receipt to customer email
-              </label>
-              <input *ngIf="sendEmail"
-                     class="pos-input mt-3"
-                     type="email"
-                     placeholder="customer@example.com"
-                     [(ngModel)]="customerEmail" />
-            </div>
-          </div>
-
-          <div class="space-y-4">
-            <div class="pos-section">
-              <div class="pos-label">Confirm</div>
-              <div class="mt-2 text-xs text-slate-500">Please verify totals before confirming.</div>
-              <div class="mt-4 grid gap-2">
-                <button class="pos-button w-full" [disabled]="!canReview" (click)="confirmPayment()">Confirm payment</button>
-                <button class="pos-secondary-button w-full" [disabled]="!canReview" (click)="confirmPayment(true)">Confirm + print receipt</button>
-                <button class="pos-secondary-button w-full" (click)="reviewStep = false">Back to edit</button>
-              </div>
             </div>
           </div>
         </div>
@@ -220,7 +320,14 @@ import { PaymentMethodSetting } from '../../features/settings/settings.models';
       [open]="showReceiptPreview()"
       [total]="total"
       [items]="items"
+      [subtotal]="subtotal"
+      [discount]="discount"
+      [tax]="tax"
+      [otherCharges]="otherCharges"
+      [deliveryInfo]="deliveryInfo"
       [receiptFormat]="receiptFormatLabel"
+      [currency]="currency"
+      [usdToKhr]="usdToKhr"
       (proceed)="submitPayment()"
       (close)="showReceiptPreview.set(false)">
     </app-receipt-preview-modal>
@@ -228,44 +335,52 @@ import { PaymentMethodSetting } from '../../features/settings/settings.models';
 })
 export class PaymentModalComponent implements OnChanges {
   private settingsData = inject(SettingsDataService);
+  private currencySvc: CurrencyService = inject(CurrencyService);
+  readonly currencySymbol = this.currencySvc.symbol;
+
   @Input() open = false;
   @Input() total = 0;
+  @Input() subtotal = 0;
+  @Input() discount = 0;
+  @Input() tax = 0;
+  @Input() otherCharges: OtherCharge[] = [];
   @Input() items: CartItem[] = [];
   @Input() online = true;
   @Input() usdToKhr = 4100;
+  @Input() currency = 'USD';
   @Input() defaultReceiptFormat = 'THERMAL';
+  @Input() deliveryInfo: { recipientName: string; phone: string; address: string; landmark: string; note: string; fee: number } | null = null;
+
   @Output() close = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<any>();
   @Output() confirmPrint = new EventEmitter<any>();
   @Output() printBill = new EventEmitter<void>();
 
-  // Processing state
   processingPayment = signal(false);
   showReceiptPreview = signal(false);
 
   selectedMethod: PaymentLine['method'] = 'CASH';
   payments: PaymentLine[] = [{ method: 'CASH', amount: 0 }];
   cashReceived = 0;
-  cashInput = '';
-  reviewStep = false;
+  cashInput: number | string = 0;
   sendEmail = false;
   customerEmail = '';
   pendingPrint = false;
-  quickAmounts = [5, 10, 20, 50, 100];
-  numpadKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'];
+
   availablePaymentMethods: PaymentMethodSetting[] = [
-    { code: 'CASH', name: 'Cash', displayOrder: 10, cash: true, active: true },
-    { code: 'KHQR', name: 'KHQR', displayOrder: 20, cash: false, active: true },
-    { code: 'ABA', name: 'ABA', displayOrder: 30, cash: false, active: true },
-    { code: 'WING', name: 'Wing', displayOrder: 40, cash: false, active: true },
-    { code: 'CARD', name: 'Card', displayOrder: 50, cash: false, active: true },
+    { code: 'CASH',          name: 'Cash',          displayOrder: 10, cash: true,  active: true },
+    { code: 'KHQR',          name: 'KHQR',          displayOrder: 20, cash: false, active: true },
+    { code: 'ABA',           name: 'ABA',           displayOrder: 30, cash: false, active: true },
+    { code: 'WING',          name: 'Wing',          displayOrder: 40, cash: false, active: true },
+    { code: 'CARD',          name: 'Card',          displayOrder: 50, cash: false, active: true },
     { code: 'BANK_TRANSFER', name: 'Bank Transfer', displayOrder: 60, cash: false, active: true }
   ];
 
   constructor() {
+    this.currencySvc.load();
     this.settingsData.listPaymentMethods().subscribe({
       next: (result) => {
-        const next = (result.content || []).filter((method) => method.active);
+        const next = (result.content || []).filter((m) => m.active);
         if (next.length) {
           this.availablePaymentMethods = [...next].sort((a, b) => a.displayOrder - b.displayOrder);
         }
@@ -273,157 +388,107 @@ export class PaymentModalComponent implements OnChanges {
     });
   }
 
-  get receiptFormatLabel(): string {
-    return this.defaultReceiptFormat || 'THERMAL';
+  get receiptFormatLabel(): string { return this.defaultReceiptFormat || 'THERMAL'; }
+
+  get isCash(): boolean { return this.selectedMethod === 'CASH'; }
+
+  get quickAmounts(): number[] {
+    return this.currency === 'KHR'
+      ? [1000, 2000, 5000, 10000, 20000, 50000]
+      : [1, 5, 10, 20, 50, 100];
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['open'] && this.open) {
-      this.resetState();
-    }
-    if (changes['total'] && this.open) {
-      this.syncTotals();
-    }
-    if (changes['open'] && !this.open) {
-      this.showReceiptPreview.set(false);
-    }
+  get paidTotal(): number {
+    return this.payments.reduce((s, p) => s + this.toNum(p.amount), 0);
   }
 
-  get paidTotal() {
-    return this.payments.reduce((sum, p) => sum + this.toNumber(p.amount), 0);
-  }
-
-  get remaining() {
-    return Math.max(0, this.total - this.paidTotal);
-  }
-
-  get changeDue() {
-    return Math.max(0, this.paidTotal - this.total);
-  }
-
-  get nonCashPaidTotal() {
-    return this.payments
-      .filter(payment => payment.method !== 'CASH')
-      .reduce((sum, payment) => sum + this.toNumber(payment.amount), 0);
-  }
+  get remaining(): number { return Math.max(0, this.total - this.paidTotal); }
+  get changeDue(): number { return Math.max(0, this.paidTotal - this.total); }
 
   get paymentError(): string | null {
-    if (!this.payments.length || this.paidTotal <= 0) {
-      return 'Add at least one payment amount.';
-    }
-    if (this.remaining > 0) {
-      return 'Payment total must cover the amount due.';
-    }
-    if (this.nonCashPaidTotal > this.total) {
-      return 'Non-cash payment cannot exceed the total due.';
-    }
-    if (this.changeDue > 0 && !this.payments.some(payment => payment.method === 'CASH')) {
-      return 'Change is only allowed when cash is included.';
-    }
+    if (!this.payments.length || this.paidTotal <= 0) return 'Enter an amount received.';
+    if (this.remaining > 0.009) return 'Amount received does not cover the total.';
+    if (this.changeDue > 0 && !this.payments.some(p => p.method === 'CASH')) return 'Change only allowed with cash payment.';
     return null;
   }
 
-  get canReview() {
-    return !this.paymentError;
+  get canPay(): boolean { return !this.paymentError; }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['open'] && this.open) this.resetState();
+    if (changes['total'] && this.open) this.syncTotals();
+    if (changes['open'] && !this.open) this.showReceiptPreview.set(false);
   }
 
-  selectMethod(method: PaymentLine['method']) {
-    this.selectedMethod = method;
-    if (method === 'CASH') {
+  fmt(amount: number): string {
+    if (this.currency === 'KHR') {
+      return `${Math.round(amount).toLocaleString()} ${this.currencySymbol()}`;
+    }
+    return `${this.currencySymbol()} ${(+amount).toFixed(2)}`;
+  }
+
+  fmtKhr(amount: number): string {
+    return Math.round(amount * this.usdToKhr).toLocaleString();
+  }
+
+  selectConfiguredMethod(code: string) {
+    this.selectedMethod = code as PaymentLine['method'];
+    if (code === 'CASH') {
       this.cashReceived = this.total;
-      this.cashInput = this.total.toFixed(2);
-      this.payments = [{ method: 'CASH', amount: this.cashReceived }];
-      return;
+      this.cashInput = this.total;
+      this.payments = [{ method: 'CASH', amount: this.total }];
+    } else {
+      this.cashReceived = 0;
+      this.cashInput = 0;
+      this.payments = [{ method: code as PaymentLine['method'], amount: this.total }];
     }
-    this.cashReceived = 0;
-    this.cashInput = '';
-    this.payments = [{ method, amount: this.total }];
-  }
-
-  addPayment() {
-    this.payments = [...this.payments, { method: 'CASH', amount: 0 }];
-  }
-
-  removePayment(index: number) {
-    const list = [...this.payments];
-    list.splice(index, 1);
-    this.payments = list.length ? list : [{ method: 'CASH', amount: 0 }];
-  }
-
-  confirmPayment(print = false) {
-    if (!this.canReview) {
-      return;
-    }
-    this.pendingPrint = print;
-    this.showReceiptPreview.set(true);
-  }
-
-  submitPayment() {
-    if (!this.canReview) {
-      return;
-    }
-    this.showReceiptPreview.set(false);
-    const payload = this.buildPayload();
-    if (this.pendingPrint) {
-      this.confirmPrint.emit(payload);
-      return;
-    }
-    this.confirm.emit(payload);
   }
 
   applyQuickCash(amount: number) {
-    this.selectedMethod = 'CASH';
     this.cashReceived = amount;
-    this.cashInput = amount.toFixed(2);
-    if (this.payments.length === 1 && this.payments[0].method === 'CASH') {
-      this.payments = [{ method: 'CASH', amount }];
-      return;
-    }
-    this.payments = [...this.payments, { method: 'CASH', amount }];
+    this.cashInput = amount;
+    this.payments = [{ method: 'CASH', amount }];
   }
 
   onCashInput() {
     const parsed = Number(this.cashInput);
     this.cashReceived = Number.isFinite(parsed) ? parsed : 0;
-    this.syncCashPayment();
+    this.payments = [{ method: 'CASH', amount: this.cashReceived }];
   }
 
-  appendNumpad(value: string) {
-    if (value === '.' && this.cashInput.includes('.')) return;
-    this.cashInput = `${this.cashInput}${value}`;
-    this.onCashInput();
+  doConfirm(print: boolean) {
+    if (!this.canPay) return;
+    this.pendingPrint = print;
+    this.showReceiptPreview.set(true);
   }
 
-  backspaceNumpad() {
-    this.cashInput = this.cashInput.slice(0, -1);
-    this.onCashInput();
+  previewReceipt() {
+    this.printBill.emit();
   }
 
-  clearNumpad() {
-    this.cashInput = '';
-    this.onCashInput();
+  submitPayment() {
+    if (!this.canPay) return;
+    this.showReceiptPreview.set(false);
+    const payload = this.buildPayload();
+    if (this.pendingPrint) { this.confirmPrint.emit(payload); return; }
+    this.confirm.emit(payload);
   }
 
-  syncCashFromPayments() {
-    if (this.selectedMethod !== 'CASH') return;
-    const cashLine = this.payments.find(p => p.method === 'CASH');
-    if (!cashLine) return;
-    this.cashReceived = this.toNumber(cashLine.amount);
-    this.cashInput = this.cashReceived ? this.cashReceived.toFixed(2) : '';
-  }
-
-  private syncCashPayment() {
-    if (this.selectedMethod !== 'CASH') return;
-    if (this.payments.length === 1 && this.payments[0].method === 'CASH') {
-      this.payments = [{ method: 'CASH', amount: this.cashReceived }];
-    }
+  private buildPayload() {
+    return {
+      payments: this.payments.map(p => ({ ...p, amount: Number(p.amount) })),
+      sendEmail: this.sendEmail,
+      customerEmail: this.customerEmail
+    };
   }
 
   private syncTotals() {
     this.cashReceived = this.total;
-    this.cashInput = this.total.toFixed(2);
-    if (this.payments.length === 1) {
-      this.payments = [{ ...this.payments[0], amount: this.total }];
+    this.cashInput = this.total;
+    if (this.isCash) {
+      this.payments = [{ method: 'CASH', amount: this.total }];
+    } else {
+      this.payments = [{ method: this.selectedMethod, amount: this.total }];
     }
   }
 
@@ -431,70 +496,34 @@ export class PaymentModalComponent implements OnChanges {
     this.selectedMethod = 'CASH';
     this.payments = [{ method: 'CASH', amount: this.total }];
     this.cashReceived = this.total;
-    this.cashInput = this.total.toFixed(2);
-    this.reviewStep = false;
+    this.cashInput = this.total;
     this.sendEmail = false;
     this.customerEmail = '';
     this.pendingPrint = false;
     this.showReceiptPreview.set(false);
   }
 
-  private buildPayload() {
-    return {
-      payments: this.payments.map(payment => ({ ...payment, amount: Number(payment.amount) })),
-      sendEmail: this.sendEmail,
-      customerEmail: this.customerEmail
-    };
-  }
-
-  private toNumber(value: unknown): number {
-    const num = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(num) ? num : 0;
+  private toNum(v: unknown): number {
+    const n = Number(v); return Number.isFinite(n) ? n : 0;
   }
 
   paymentMethodIcon(code: string): string {
-    switch (code) {
-      case 'CASH':
-        return 'attach_money';
-      case 'KHQR':
-        return 'smartphone';
-      case 'ABA':
-        return 'account_balance_wallet';
-      case 'WING':
-        return 'send_to_mobile';
-      case 'CARD':
-        return 'credit_card';
-      case 'BANK_TRANSFER':
-        return 'account_balance';
-      default:
-        return 'payments';
-    }
+    const map: Record<string, string> = {
+      CASH: 'attach_money', KHQR: 'smartphone', ABA: 'account_balance_wallet',
+      WING: 'send_to_mobile', CARD: 'credit_card', BANK_TRANSFER: 'account_balance'
+    };
+    return map[code] ?? 'payments';
   }
 
   paymentMethodSubtitle(code: string): string {
-    switch (code) {
-      case 'CASH':
-        return 'សាច់ប្រាក់';
-      case 'KHQR':
-        return 'QR Payment';
-      case 'ABA':
-        return 'App Payment';
-      case 'WING':
-        return 'Mobile Wallet';
-      case 'CARD':
-        return 'កាត';
-      case 'BANK_TRANSFER':
-        return 'បង្វិលប្រាក់';
-      default:
-        return 'Payment Method';
-    }
+    const map: Record<string, string> = {
+      CASH: 'សាច់ប្រាក់', KHQR: 'QR Payment', ABA: 'App Payment',
+      WING: 'Mobile Wallet', CARD: 'កាត', BANK_TRANSFER: 'Bank Transfer'
+    };
+    return map[code] ?? '';
   }
 
   methodRequiresOnline(code: string): boolean {
     return ['KHQR', 'ABA', 'WING'].includes(code);
-  }
-
-  selectConfiguredMethod(code: string) {
-    this.selectMethod(code as PaymentLine['method']);
   }
 }

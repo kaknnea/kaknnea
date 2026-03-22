@@ -12,14 +12,14 @@ test.describe('Language switching', () => {
   test('sidebar labels update when switching language', async ({ page }) => {
     // Switch to English
     await page.click('.topbar-lang-btn:has-text("EN")');
-    await expect(page.locator('.sidebar-section-label')).toContainText('Home');
-    await expect(page.locator('.sidebar-section-label')).toContainText('Sales');
-    await expect(page.locator('.sidebar-section-label')).toContainText('Reports');
+    await expect(page.locator('.sidebar-section-label', { hasText: 'Home' })).toBeVisible();
+    await expect(page.locator('.sidebar-section-label', { hasText: 'Sales' })).toBeVisible();
+    await expect(page.locator('.sidebar-section-label', { hasText: 'Reports' })).toBeVisible();
 
     // Switch to Khmer
     await page.click('.topbar-lang-btn:has-text("KM")');
-    await expect(page.locator('.sidebar-section-label')).toContainText('ផ្ទះ'); // 'Home' in Khmer
-    await expect(page.locator('.sidebar-section-label')).toContainText('ការលក់'); // 'Sales' in Khmer
-    await expect(page.locator('.sidebar-section-label')).toContainText('របាយការណ៍'); // 'Reports' in Khmer
+    await expect(page.locator('.sidebar-section-label', { hasText: 'ផ្ទះ' })).toBeVisible();
+    await expect(page.locator('.sidebar-section-label', { hasText: 'ការលក់' })).toBeVisible();
+    await expect(page.locator('.sidebar-section-label', { hasText: 'របាយការណ៍' })).toBeVisible();
   });
 });

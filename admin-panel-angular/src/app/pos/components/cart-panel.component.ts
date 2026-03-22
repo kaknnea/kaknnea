@@ -1,325 +1,313 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
 import { NgFor, NgIf, NgClass } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { CartItem } from '../models/cart-item.model';
+import { OtherCharge } from '../services/order.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { CurrencyService } from '../../core/services/currency.service';
 
-// Cart panel with quantity badge display
 @Component({
   selector: 'pos-cart-panel',
   standalone: true,
-  imports: [NgFor, NgIf, NgClass, ButtonComponent, IconComponent],
+  imports: [NgFor, NgIf, NgClass, FormsModule, ButtonComponent, IconComponent],
   styles: [`
     :host {
       display: block;
       min-height: 0;
     }
 
+    /* ── Summary card ── */
     .cart-summary-card {
       border: 1px solid rgba(39, 105, 92, 0.12);
-      background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(238, 246, 242, 0.98));
+      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(238,246,242,0.98));
       border-radius: 1.25rem;
       padding: 1rem 1.1rem;
-      box-shadow: 0 14px 34px rgba(20, 46, 38, 0.07);
+      box-shadow: 0 14px 34px rgba(20,46,38,0.07);
     }
 
-    .summary-label,
-    .summary-total-label {
-      color: #5f736a;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-    }
+    .summary-row { display: flex; align-items: center; justify-content: space-between; }
 
-    .summary-value {
-      color: #142f27;
-      font-weight: 800;
-      font-size: 1rem;
+    .summary-label, .summary-total-label {
+      color: #5f736a; font-weight: 700; letter-spacing: 0.08em;
     }
+    .summary-value { color: #142f27; font-weight: 800; font-size: 1rem; }
 
     .summary-divider {
-      height: 1px;
-      margin: 0.9rem 0 0.8rem;
-      background: linear-gradient(90deg, rgba(160, 178, 171, 0.1), rgba(160, 178, 171, 0.75), rgba(160, 178, 171, 0.1));
+      height: 1px; margin: 0.9rem 0 0.8rem;
+      background: linear-gradient(90deg, rgba(160,178,171,0.1), rgba(160,178,171,0.75), rgba(160,178,171,0.1));
     }
 
-    .summary-total-label {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-    }
+    .summary-total-label { font-size: 0.72rem; text-transform: uppercase; }
 
     .summary-total-value {
       color: #27695c;
       font-size: clamp(1.9rem, 4vw, 2.35rem);
-      font-weight: 900;
-      line-height: 1;
-      letter-spacing: -0.04em;
+      font-weight: 900; line-height: 1; letter-spacing: -0.04em;
     }
 
+    .summary-dual {
+      color: #6a8c80; font-size: 0.75rem; font-weight: 600; text-align: right; margin-top: 0.2rem;
+    }
+
+    .summary-savings {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      font-size: 0.72rem; font-weight: 700;
+      color: #b45309;
+      background: rgba(251,191,36,0.12);
+      border: 1px solid rgba(251,191,36,0.3);
+      border-radius: 999px; padding: 0.15rem 0.55rem;
+    }
+
+    /* ── Item card ── */
     .cart-item-card {
       border-radius: 1rem;
-      border: 1px solid rgba(39, 105, 92, 0.12);
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 250, 248, 0.96));
+      border: 1px solid rgba(39,105,92,0.12);
+      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(246,250,248,0.96));
       padding: 0.7rem;
       transition: box-shadow 160ms ease, border-color 160ms ease;
     }
-
-    .cart-item-card:hover {
-      border-color: rgba(39, 105, 92, 0.18);
-      box-shadow: 0 12px 28px rgba(20, 46, 38, 0.06);
+    .cart-item-card:hover { border-color: rgba(39,105,92,0.18); box-shadow: 0 12px 28px rgba(20,46,38,0.06); }
+    .cart-item-card.cart-item-fresh {
+      border-color: rgba(52,129,107,0.34);
+      box-shadow: 0 0 0 2px rgba(105,170,147,0.16), 0 14px 28px rgba(20,46,38,0.08);
     }
 
-    .cart-item-card.cart-item-fresh {
-      border-color: rgba(52, 129, 107, 0.34);
-      box-shadow: 0 0 0 2px rgba(105, 170, 147, 0.16), 0 14px 28px rgba(20, 46, 38, 0.08);
+    /* line number badge */
+    .cart-line-no {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 1.4rem; height: 1.4rem;
+      border-radius: 0.4rem;
+      background: rgba(39,105,92,0.08);
+      color: #476257; font-size: 0.65rem; font-weight: 800;
+      flex-shrink: 0;
     }
 
     .cart-qty-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 2rem;
-      padding: 0.3rem 0.5rem;
-      border-radius: 0.7rem;
-      background: #2d7a69;
-      color: #ffffff;
-      font-size: 0.76rem;
-      font-weight: 800;
-      line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 2rem; padding: 0.3rem 0.5rem;
+      border-radius: 0.7rem; background: #2d7a69; color: #fff;
+      font-size: 0.76rem; font-weight: 800; line-height: 1;
     }
 
-    .cart-item-name {
-      color: #14231d;
-      font-size: 1rem;
-      font-weight: 800;
-      line-height: 1.25;
-    }
+    .cart-item-name { color: #14231d; font-size: 1rem; font-weight: 800; line-height: 1.25; }
+    .cart-item-subtitle { color: #6a7d75; font-size: 0.76rem; font-weight: 600; }
 
-    .cart-item-subtitle {
-      color: #6a7d75;
-      font-size: 0.76rem;
-      font-weight: 600;
+    /* ── Price row ── */
+    .cart-calc-row {
+      margin-top: 0.4rem;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem;
     }
 
     .cart-item-price {
+      color: #9a4f12; font-size: 0.88rem; font-weight: 800;
+      cursor: pointer; border-radius: 0.4rem; padding: 1px 4px;
+      transition: background 0.15s; display: inline-block;
+    }
+    .cart-item-price:hover { background: rgba(154,79,18,0.08); }
+
+    .cart-calc-sep { color: #9ab0a8; font-size: 0.82rem; font-weight: 700; }
+
+    .cart-calc-subtotal {
+      color: #14231d; font-size: 0.88rem; font-weight: 800; padding: 1px 4px;
+    }
+
+    .cart-item-disc-row {
+      margin-top: 0.15rem;
+      display: flex; align-items: center; gap: 0.35rem;
+      font-size: 0.72rem; font-weight: 700; color: #b45309;
+    }
+
+    .cart-price-edit-shell {
+      display: inline-flex; align-items: baseline; gap: 3px;
       margin-top: 0.35rem;
-      color: #9a4f12;
-      font-size: 0.9rem;
-      font-weight: 800;
+      background: rgba(39,105,92,0.07); border: 1.5px solid #27695c;
+      border-radius: 0.45rem; padding: 2px 6px;
     }
-
-    .cart-media {
-      width: 3.25rem;
-      height: 3.25rem;
+    .cart-price-currency { color: #27695c; font-size: 0.8rem; font-weight: 700; }
+    .cart-price-input {
+      width: 80px; border: none; background: transparent;
+      font-size: 0.9rem; font-weight: 800; color: #14231d;
+      outline: none; text-align: right; padding: 0; -moz-appearance: textfield;
     }
+    .cart-price-input::-webkit-inner-spin-button,
+    .cart-price-input::-webkit-outer-spin-button { -webkit-appearance: none; }
 
+    /* ── Image / icon ── */
+    .cart-media { width: 3.25rem; height: 3.25rem; flex-shrink: 0; }
     .cart-item-image {
-      width: 3.25rem;
-      height: 3.25rem;
-      object-fit: cover;
+      width: 3.25rem; height: 3.25rem; object-fit: cover;
+      border-radius: 0.95rem; border: 1px solid rgba(39,105,92,0.12);
+      background: #fff; box-shadow: 0 8px 18px rgba(20,46,38,0.08);
+    }
+    .cart-icon-badge {
+      width: 3.25rem; height: 3.25rem;
+      display: flex; align-items: center; justify-content: center;
       border-radius: 0.95rem;
-      border: 1px solid rgba(39, 105, 92, 0.12);
-      background: #fff;
-      box-shadow: 0 8px 18px rgba(20, 46, 38, 0.08);
+      background: linear-gradient(135deg, rgba(39,105,92,0.1), rgba(103,194,168,0.18));
+      border: 1px solid rgba(39,105,92,0.14);
+      color: #2d7a69;
     }
 
+    /* ── Controls ── */
     .cart-remove-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 9999px;
-      border: 1px solid rgba(239, 68, 68, 0.22);
-      background: rgba(254, 242, 242, 0.9);
-      color: #dc2626;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 2rem; height: 2rem; border-radius: 9999px;
+      border: 1px solid rgba(239,68,68,0.22); background: rgba(254,242,242,0.9);
+      color: #dc2626; flex-shrink: 0;
     }
+    .cart-remove-btn:hover { background: rgba(254,226,226,0.95); }
 
-    .cart-remove-btn:hover {
-      background: rgba(254, 226, 226, 0.95);
-    }
-
-    .cart-qty-controls {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
+    .cart-qty-controls { display: inline-flex; align-items: center; gap: 0.4rem; }
 
     .cart-qty-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 0.7rem;
-      border: 1px solid rgba(39, 105, 92, 0.16);
-      background: #ffffff;
-      color: #476257;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 2rem; height: 2rem; border-radius: 0.7rem;
+      border: 1px solid rgba(39,105,92,0.18); background: #eef6f2; color: #27695c;
       transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
     }
-
-    .cart-qty-btn:hover {
-      border-color: rgba(39, 105, 92, 0.28);
-      background: #f3f8f5;
-      color: #1f4f43;
+    .cart-qty-btn:hover { border-color: rgba(39,105,92,0.32); background: #d9ede6; color: #16362d; }
+    .cart-qty-btn.cart-qty-minus {
+      background: #fff0ee; border-color: rgba(239,68,68,0.2); color: #c0392b;
     }
+    .cart-qty-btn.cart-qty-minus:hover { background: #fde4e1; border-color: rgba(239,68,68,0.35); }
 
     .cart-qty-btn.cart-qty-plus {
-      background: #2d7a69;
-      border-color: #2d7a69;
-      color: #ffffff;
-      box-shadow: 0 10px 20px rgba(45, 122, 105, 0.18);
+      width: 2.6rem; height: 2.6rem; border-radius: 50%;
+      background: linear-gradient(135deg, #2d7a69 0%, #18443a 100%);
+      border-color: #2d7a69; color: #fff;
+      box-shadow: 0 8px 20px rgba(45,122,105,0.32);
+      transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
     }
-
     .cart-qty-btn.cart-qty-plus:hover {
-      background: #256556;
-      border-color: #256556;
-      color: #ffffff;
+      background: linear-gradient(135deg, #256556 0%, #13352d 100%);
+      border-color: #256556; transform: scale(1.08);
+      box-shadow: 0 12px 26px rgba(45,122,105,0.4);
     }
+    .cart-qty-btn.cart-qty-plus:active { transform: scale(0.94); }
 
     .cart-qty-value {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 2.2rem;
-      height: 2rem;
-      border-radius: 0.7rem;
-      background: #edf3f0;
-      color: #14231d;
-      font-size: 0.9rem;
-      font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 2.2rem; height: 2rem; border-radius: 0.7rem;
+      background: #edf3f0; color: #14231d; font-size: 0.9rem; font-weight: 800;
+      cursor: pointer; transition: background 140ms;
     }
+    .cart-qty-value:hover { background: #d4ede6; }
+
+    .cart-qty-input {
+      width: 3.5rem; height: 2rem; border-radius: 0.7rem;
+      border: 1.5px solid #27695c; background: #f3fbf8;
+      text-align: center; font-size: 0.9rem; font-weight: 800; color: #14231d;
+      outline: none; padding: 0 0.25rem;
+      -moz-appearance: textfield;
+    }
+    .cart-qty-input::-webkit-inner-spin-button,
+    .cart-qty-input::-webkit-outer-spin-button { -webkit-appearance: none; }
 
     .cart-note-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.35rem;
-      min-height: 2rem;
-      border-radius: 0.7rem;
-      border: 1px solid rgba(39, 105, 92, 0.14);
-      background: #f8fbf9;
-      color: #52675f;
-      padding: 0.45rem 0.8rem;
-      font-size: 0.82rem;
-      font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 0.35rem; min-height: 2rem; border-radius: 0.7rem;
+      border: 1px solid rgba(39,105,92,0.14); background: #f8fbf9;
+      color: #52675f; padding: 0.45rem 0.8rem;
+      font-size: 0.82rem; font-weight: 700;
     }
+    .cart-note-btn:hover { border-color: rgba(39,105,92,0.24); background: #f1f7f4; color: #1f4f43; }
 
-    .cart-note-btn:hover {
-      border-color: rgba(39, 105, 92, 0.24);
-      background: #f1f7f4;
-      color: #1f4f43;
+    /* ── Delivery address card ── */
+    .ship-chip {
+      display: flex; align-items: center; gap: 0.65rem;
+      margin-top: 0.75rem; padding: 0.7rem 0.85rem;
+      border-radius: 0.9rem;
+      border: 1.5px solid rgba(59,130,246,0.22);
+      background: linear-gradient(135deg, rgba(239,246,255,0.98), rgba(219,234,254,0.85));
+      cursor: pointer; transition: border-color 150ms, box-shadow 150ms;
     }
-
-    .cart-pay-btn {
-      display: block;
-      width: 100%;
+    .ship-chip:hover { border-color: rgba(59,130,246,0.42); box-shadow: 0 4px 12px rgba(59,130,246,0.1); }
+    .ship-chip-icon {
+      width: 2rem; height: 2rem; border-radius: 50%; flex-shrink: 0;
+      background: rgba(59,130,246,0.12); color: #1d4ed8;
+      display: flex; align-items: center; justify-content: center;
     }
+    .ship-chip-body { flex: 1; min-width: 0; }
+    .ship-chip-name { font-size: 0.82rem; font-weight: 700; color: #1e3a5f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ship-chip-sub { font-size: 0.7rem; color: #64748b; font-weight: 500; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ship-chip-empty { color: #93c5fd; font-weight: 600; font-style: italic; }
+    .ship-chip-edit { color: #93c5fd; flex-shrink: 0; }
 
+    /* ── Pay button & actions ── */
+    .cart-pay-btn { display: block; width: 100%; }
     .cart-pay-btn ::ng-deep .app-btn {
-      width: 100%;
-      min-height: 3.75rem;
-      border: 0;
-      border-radius: 1.2rem;
+      width: 100%; min-height: 3.75rem; border: 0; border-radius: 1.2rem;
       background: linear-gradient(135deg, #2d7a69 0%, #18443a 100%);
-      box-shadow: 0 18px 36px rgba(39, 105, 92, 0.26);
-      justify-content: space-between;
-      padding: 0.95rem 1rem 0.95rem 1.05rem;
+      box-shadow: 0 18px 36px rgba(39,105,92,0.26);
+      justify-content: space-between; padding: 0.95rem 1rem 0.95rem 1.05rem;
     }
-
     .cart-pay-btn ::ng-deep .app-btn:hover:not(:disabled) {
-      filter: brightness(1.02);
-      box-shadow: 0 22px 40px rgba(39, 105, 92, 0.3);
+      filter: brightness(1.02); box-shadow: 0 22px 40px rgba(39,105,92,0.3);
     }
 
     .cart-action-shell {
       border-radius: 1.2rem;
-      background: linear-gradient(180deg, rgba(247, 251, 249, 0.96), rgba(233, 242, 238, 0.96));
-      border: 1px solid rgba(39, 105, 92, 0.1);
-      box-shadow: 0 18px 38px rgba(20, 46, 38, 0.08);
-      padding: 0.85rem;
+      background: linear-gradient(180deg, rgba(247,251,249,0.96), rgba(233,242,238,0.96));
+      border: 1px solid rgba(39,105,92,0.1);
+      box-shadow: 0 18px 38px rgba(20,46,38,0.08); padding: 0.85rem;
     }
 
     .cart-action-caption {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      margin-top: 0.7rem;
-      color: #698076;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 0.75rem; margin-top: 0.7rem;
+      color: #698076; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
     }
 
     .cart-action-row {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-      gap: 0.75rem;
+      display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 0.75rem;
     }
-
-    .cart-action-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.75rem;
-    }
-
-    .cart-action-btn {
-      display: block;
-      width: 100%;
-    }
+    .cart-action-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0.75rem; }
+    .cart-action-btn { display: block; width: 100%; }
 
     .cart-action-btn ::ng-deep .app-btn {
-      width: 100%;
-      min-height: 3.35rem;
-      border-radius: 1rem;
-      border-color: rgba(39, 105, 92, 0.18);
-      background: linear-gradient(180deg, #ffffff 0%, #f4faf7 100%);
-      color: #27695c;
-      box-shadow: 0 10px 24px rgba(20, 46, 38, 0.06);
-      justify-content: center;
+      width: 100%; min-height: 3.35rem; border-radius: 1rem;
+      border-color: rgba(39,105,92,0.18);
+      background: linear-gradient(180deg, #fff 0%, #f4faf7 100%);
+      color: #27695c; box-shadow: 0 10px 24px rgba(20,46,38,0.06); justify-content: center;
     }
-
     .cart-action-btn ::ng-deep .app-btn:hover:not(:disabled) {
-      background: linear-gradient(180deg, #ffffff 0%, #eef7f3 100%);
-      border-color: rgba(39, 105, 92, 0.28);
+      background: linear-gradient(180deg, #fff 0%, #eef7f3 100%);
+      border-color: rgba(39,105,92,0.28);
     }
 
     .cart-clear-btn ::ng-deep .app-btn {
-      border: 0;
-      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-      color: #ffffff;
-      box-shadow: 0 14px 28px rgba(220, 38, 38, 0.2);
+      border: 0; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      color: #fff; box-shadow: 0 14px 28px rgba(220,38,38,0.2);
     }
-
-    .cart-clear-btn ::ng-deep .app-btn:hover:not(:disabled) {
-      box-shadow: 0 18px 32px rgba(220, 38, 38, 0.28);
-    }
+    .cart-clear-btn ::ng-deep .app-btn:hover:not(:disabled) { box-shadow: 0 18px 32px rgba(220,38,38,0.28); }
 
     @media (max-width: 640px) {
-      .cart-summary-card {
-        padding: 0.9rem 0.95rem;
-      }
-
-      .summary-total-value {
-        font-size: 1.8rem;
-      }
-
-      .cart-action-row,
-      .cart-action-grid {
-        grid-template-columns: 1fr;
-      }
+      .cart-summary-card { padding: 0.9rem 0.95rem; }
+      .summary-total-value { font-size: 1.8rem; }
+      .cart-action-row, .cart-action-grid { grid-template-columns: 1fr; }
     }
   `],
   template: `
     <section class="pos-panel flex h-full flex-col relative w-full max-w-[420px] min-w-[320px]">
+
+      <!-- Header -->
       <div class="flex items-center justify-between">
         <div class="pos-label text-xs">CART</div>
-        <span class="text-xs font-bold" [ngClass]="items.length > 0 ? 'text-emerald-700' : 'text-slate-500'">{{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}</span>
+        <div class="flex items-center gap-2">
+          <span *ngIf="items.length > 0" class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">
+            {{ totalQty }} {{ totalQty === 1 ? 'unit' : 'units' }}
+          </span>
+          <span class="text-xs font-bold" [ngClass]="items.length > 0 ? 'text-emerald-700' : 'text-slate-500'">
+            {{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}
+          </span>
+        </div>
       </div>
 
+      <!-- Items list -->
       <div class="mt-2 flex-1 space-y-1.5 overflow-y-auto pr-1">
-        <!-- Empty State -->
+
+        <!-- Empty state -->
         <div *ngIf="items.length === 0" class="flex flex-col items-center justify-center py-8 text-center">
           <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
             <app-icon name="shopping_cart" size="2rem" ariaHidden="true"></app-icon>
@@ -328,103 +316,248 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           <div class="text-xs text-slate-400">Empty Cart</div>
           <div class="mt-1 text-xs text-slate-500">Add products to start</div>
         </div>
-        
-        <!-- Cart Items -->
+
+        <!-- Cart items -->
         <div
-          *ngFor="let item of items; trackBy: trackByItemId; let last = last"
+          *ngFor="let item of items; trackBy: trackByItemId; let i = index; let last = last"
           class="relative"
           (touchstart)="onTouchStart($event, item.id)"
           (touchmove)="onTouchMove($event, item.id)"
           (touchend)="onTouchEnd(item.id)"
         >
+          <!-- Swipe-to-delete reveal -->
           <div class="absolute inset-0 flex items-center justify-end rounded-xl bg-rose-500/90 pr-6 text-white"
                [class.opacity-0]="getSwipeOffset(item.id) === 0">
-            <div class="text-sm font-bold">Swipe to delete</div>
+            <div class="text-sm font-bold">Remove</div>
           </div>
 
           <div
             class="cart-item-card animate-scaleIn"
             [style.transform]="getSwipeTransform(item.id)"
             [style.transition]="getSwipeTransition(item.id)"
-            [ngClass]="{
-              'cart-item-fresh': item.id === lastAddedId
-            }"
+            [ngClass]="{ 'cart-item-fresh': item.id === lastAddedId }"
           >
-            <div class="flex items-start justify-between gap-2">
-              <div class="cart-media flex-shrink-0 mr-2">
-                <img *ngIf="item.product?.imageUrl; else cartIconFallback" class="cart-item-image" [src]="item.product.imageUrl" [alt]="item.product?.nameEn || 'Product image'" />
+            <!-- Top row: image | name+price | line# | remove -->
+            <div class="flex items-start gap-2">
+              <!-- Thumbnail -->
+              <div class="cart-media">
+                <img *ngIf="item.product?.imageUrl; else cartIconFallback"
+                     class="cart-item-image"
+                     [src]="item.product.imageUrl"
+                     [alt]="item.product?.nameEn || 'Product'" />
                 <ng-template #cartIconFallback>
                   <div class="cart-icon-badge">
                     <app-icon [name]="getItemIcon(item)" size="1.2rem" ariaHidden="true"></app-icon>
                   </div>
                 </ng-template>
               </div>
-              <div class="flex-1">
-                <div class="flex items-baseline gap-2">
-                  <span class="cart-qty-badge">{{ (item.qty || item.quantity || 0) }}x</span>
-                  <div class="flex-1">
-                    <div class="cart-item-name line-clamp-1">{{ item.product?.nameKm || item.productNameKm || item.product?.nameEn || item.productNameEn || 'Item' }}</div>
-                    <div class="cart-item-subtitle">{{ item.product?.nameEn || item.productNameEn || item.product?.nameKm || item.productNameKm || '' }}</div>
+
+              <!-- Name + prices -->
+              <div class="flex-1 min-w-0">
+                <!-- Line number + name -->
+                <div class="flex items-start gap-1.5">
+                  <span class="cart-line-no">#{{ i + 1 }}</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="cart-item-name line-clamp-1">
+                      {{ item.product?.nameKm || item.product?.nameEn || 'Item' }}
+                    </div>
+                    <div class="cart-item-subtitle flex items-center gap-1 flex-wrap">
+                      <span>{{ item.product?.nameEn || item.product?.nameKm || '' }}</span>
+                      <span *ngIf="item.product?.saleUnitCode"
+                            class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                        {{ item.product.saleUnitCode }}
+                      </span>
+                      <span *ngIf="item.product?.variantLabel"
+                            class="text-[10px] font-semibold text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded">
+                        {{ item.product.variantLabel }}
+                      </span>
+                    </div>
                   </div>
                 </div>
-                <div class="cart-item-price">
-                  {{ formatMoney(item.unitPrice || item.product?.price || 0) }} × {{ (item.qty || item.quantity || 0) }} = {{ formatMoney(((item.unitPrice || item.product?.price || 0) * (item.qty || item.quantity || 0)) - (item.discount ?? item.discountAmount ?? 0)) }}
+
+                <!-- Price calculation row: unit price × qty = subtotal -->
+                <div class="cart-calc-row">
+                  <!-- Editable unit price -->
+                  <ng-container *ngIf="editingPriceId !== item.id; else priceEditTpl">
+                    <span class="cart-item-price"
+                          title="Tap to edit unit price"
+                          (click)="startPriceEdit($event, item)">
+                      {{ formatMoney(item.unitPrice ?? item.product?.price ?? 0) }}
+                    </span>
+                  </ng-container>
+                  <ng-template #priceEditTpl>
+                    <span class="cart-price-edit-shell" (click)="$event.stopPropagation()">
+                      <span class="cart-price-currency">{{ currencySymbol() }}</span>
+                      <input class="cart-price-input"
+                             #cartPriceInput
+                             type="number" min="0" step="100"
+                             [(ngModel)]="editingPriceValue"
+                             (keydown.enter)="commitPriceEdit($event, item.id)"
+                             (keydown.escape)="cancelPriceEdit($event)"
+                             (blur)="commitPriceEdit($event, item.id)"
+                             autocomplete="off" />
+                    </span>
+                  </ng-template>
+
+                  <span class="cart-calc-sep">×</span>
+                  <span class="cart-calc-sep">{{ item.qty }}</span>
+                  <span class="cart-calc-sep">=</span>
+                  <span class="cart-calc-subtotal">{{ formatMoney(getLineGross(item)) }}</span>
                 </div>
-                <div class="mt-0.5 text-[10px] text-slate-500" *ngIf="item.modifiers?.summary">
+
+                <!-- Item-level discount -->
+                <div *ngIf="item.discount > 0" class="cart-item-disc-row">
+                  <app-icon name="local_offer" size="0.75rem" ariaHidden="true"></app-icon>
+                  <span>Disc — {{ formatMoney(item.discount) }}</span>
+                  <span class="text-slate-400">→</span>
+                  <span class="text-emerald-700">{{ formatMoney(getLineNet(item)) }}</span>
+                </div>
+
+                <!-- Modifiers summary -->
+                <div *ngIf="item.modifiers?.summary" class="mt-0.5 text-[10px] text-slate-500">
                   {{ item.modifiers.summary }}
                 </div>
-                <div *ngIf="item.note" class="mt-0.5 text-[10px] text-amber-700"><app-icon name="note" size="0.8rem" ariaHidden="true"></app-icon> {{ item.note }}</div>
+
+                <!-- Note -->
+                <div *ngIf="item.note" class="mt-0.5 text-[10px] text-amber-700 flex items-center gap-0.5">
+                  <app-icon name="note" size="0.75rem" ariaHidden="true"></app-icon>
+                  {{ item.note }}
+                </div>
               </div>
-              <button class="cart-remove-btn"
-                      (click)="remove.emit(item.id)"
-                      title="Remove item">
-                <app-icon name="delete" size="0.9rem" ariaHidden="true"></app-icon>
+
+              <!-- Remove button -->
+              <button class="cart-remove-btn flex-shrink-0" (click)="remove.emit(item.id)" title="Remove">
+                <app-icon name="close" size="0.85rem" ariaHidden="true"></app-icon>
               </button>
             </div>
 
+            <!-- Bottom row: qty controls | note -->
             <div class="mt-2 flex items-center justify-between gap-2">
               <div class="cart-qty-controls">
-                <button class="cart-qty-btn" (click)="decrement.emit(item.id)">
-                  <app-icon name="remove" size="0.9rem" ariaHidden="true"></app-icon>
+                <button class="cart-qty-btn cart-qty-minus" (click)="onDecrement(item)" [title]="item.qty <= 1 ? 'Remove item' : 'Decrease'">
+                  <app-icon [name]="item.qty <= 1 ? 'delete' : 'remove'" size="0.9rem" ariaHidden="true"></app-icon>
                 </button>
-                <div class="cart-qty-value">{{ item.qty }}</div>
-                <button class="cart-qty-btn cart-qty-plus" (click)="increment.emit(item.id)">
-                  <app-icon name="add" size="0.9rem" ariaHidden="true"></app-icon>
+
+                <!-- Qty display / inline edit -->
+                <ng-container *ngIf="editingQtyId === item.id; else qtyDisplay">
+                  <input class="cart-qty-input"
+                         type="number"
+                         min="0.001"
+                         step="0.5"
+                         [value]="editingQtyValue"
+                         (change)="commitQty(item, $any($event.target).value)"
+                         (blur)="commitQty(item, $any($event.target).value)"
+                         (keydown.enter)="commitQty(item, $any($event.target).value)"
+                         (keydown.escape)="editingQtyId = null"
+                         #qtyInput
+                         autocomplete="off" />
+                </ng-container>
+                <ng-template #qtyDisplay>
+                  <div class="cart-qty-value" (click)="startQtyEdit(item)" title="Tap to edit quantity">
+                    {{ formatQty(item.qty) }}
+                  </div>
+                </ng-template>
+
+                <button class="cart-qty-btn cart-qty-plus" (click)="increment.emit(item.id)" aria-label="Increase quantity">
+                  <app-icon name="add" size="1.15rem" ariaHidden="true"></app-icon>
                 </button>
               </div>
               <button class="cart-note-btn" (click)="noteItem.emit(item.id)">
-                <app-icon name="note" size="0.8rem" ariaHidden="true"></app-icon> Note
+                <app-icon name="note" size="0.8rem" ariaHidden="true"></app-icon>
+                <span [ngClass]="item.note ? 'text-amber-600' : ''">{{ item.note ? 'Edit Note' : 'Note' }}</span>
               </button>
             </div>
-
-            
           </div>
+
           <div *ngIf="!last" class="my-2 h-px bg-slate-200/70"></div>
         </div>
       </div>
 
+      <!-- Delivery chip — shown in DELIVERY mode, above summary -->
+      <div *ngIf="deliveryInfo !== null" class="ship-chip" (click)="editDelivery.emit()">
+        <div class="ship-chip-icon">
+          <app-icon name="local_shipping" size="1rem" ariaHidden="true"></app-icon>
+        </div>
+        <div class="ship-chip-body">
+          <ng-container *ngIf="deliveryInfo && (deliveryInfo.recipientName || deliveryInfo.address); else shipEmpty">
+            <div class="ship-chip-name">{{ deliveryInfo.recipientName || 'No name' }}</div>
+            <div class="ship-chip-sub">
+              <span *ngIf="deliveryInfo.phone">{{ deliveryInfo.phone }}</span>
+              <span *ngIf="deliveryInfo.phone && deliveryInfo.address"> · </span>
+              <span *ngIf="deliveryInfo.address">{{ deliveryInfo.address }}</span>
+            </div>
+          </ng-container>
+          <ng-template #shipEmpty>
+            <div class="ship-chip-name ship-chip-empty">Tap to add delivery info</div>
+          </ng-template>
+        </div>
+        <app-icon name="edit" size="0.85rem" class="ship-chip-edit" ariaHidden="true"></app-icon>
+      </div>
+
+      <!-- Summary card -->
       <div class="cart-summary-card mt-3">
         <div class="space-y-1.5 text-xs">
-          <div class="flex items-center justify-between">
+
+          <!-- Item count -->
+          <div class="summary-row text-slate-400 text-[11px] font-semibold mb-1">
+            <span>{{ items.length }} {{ items.length === 1 ? 'product' : 'products' }}, {{ totalQty }} {{ totalQty === 1 ? 'unit' : 'units' }}</span>
+          </div>
+
+          <!-- Subtotal -->
+          <div class="summary-row">
             <div class="summary-label">សរុបរង</div>
             <div class="summary-value">{{ formatMoney(subtotal) }}</div>
           </div>
-          <div *ngIf="discount > 0" class="flex items-center justify-between text-amber-700">
+
+          <!-- Discount -->
+          <div *ngIf="discount > 0" class="summary-row text-amber-700">
             <div class="inline-flex items-center gap-1 font-semibold">
               <app-icon name="local_offer" size="0.9rem" ariaHidden="true"></app-icon>
               បញ្ចុះតម្លៃ
             </div>
             <div class="font-bold">- {{ formatMoney(discount) }}</div>
           </div>
+
+          <!-- Tax -->
+          <div *ngIf="tax > 0" class="summary-row text-slate-600">
+            <div class="inline-flex items-center gap-1 font-semibold">
+              <app-icon name="receipt" size="0.9rem" ariaHidden="true"></app-icon>
+              Tax
+            </div>
+            <div class="font-bold">+ {{ formatMoney(tax) }}</div>
+          </div>
+
+          <!-- Other charges -->
+          <div *ngFor="let charge of otherCharges" class="summary-row text-slate-600">
+            <div class="inline-flex items-center gap-1 font-semibold">
+              <app-icon name="add_circle_outline" size="0.9rem" ariaHidden="true"></app-icon>
+              {{ charge.label }}
+            </div>
+            <div class="font-bold">+ {{ formatMoney(charge.amount) }}</div>
+          </div>
         </div>
+
         <div class="summary-divider"></div>
+
+        <!-- Total -->
         <div class="flex items-end justify-between gap-2">
-          <div class="summary-total-label">ត្រូវបង់</div>
-          <div class="summary-total-value">{{ formatMoney(toNumber(total)) }}</div>
+          <div>
+            <div class="summary-total-label">ត្រូវបង់</div>
+            <div *ngIf="discount > 0" class="summary-savings mt-0.5">
+              <app-icon name="savings" size="0.7rem" ariaHidden="true"></app-icon>
+              Save {{ formatMoney(discount) }}
+            </div>
+          </div>
+          <div>
+            <div class="summary-total-value">{{ formatMoney(toNumber(total)) }}</div>
+            <div *ngIf="currency === 'KHR'" class="summary-dual">≈ {{ currencySymbol() }} {{ usdEquivalent }}</div>
+          </div>
         </div>
       </div>
 
-      <div *ngIf="items.length > 0" class="sticky-action-bar sticky bottom-0 left-0 right-0 z-10 mt-4 bg-gradient-to-t from-white/95 to-white/60 pt-2 pb-1 px-0">
+      <!-- Pay / action bar -->
+      <div *ngIf="items.length > 0"
+           class="sticky bottom-0 left-0 right-0 z-10 mt-4 bg-gradient-to-t from-white/95 to-white/60 pt-2 pb-1 px-0">
         <div class="cart-action-shell">
           <app-button
             variant="primary"
@@ -465,6 +598,15 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
   `
 })
 export class CartPanelComponent {
+  private currency_svc: CurrencyService = inject(CurrencyService);
+  readonly currencySymbol = this.currency_svc.symbol;
+
+  constructor() {
+    this.currency_svc.load();
+  }
+
+  @ViewChild('cartPriceInput') cartPriceInputRef?: ElementRef<HTMLInputElement>;
+
   @Input() items: CartItem[] = [];
   @Input() subtotal = 0;
   @Input() discount = 0;
@@ -474,6 +616,8 @@ export class CartPanelComponent {
   @Input() lastAddedId: string | null = null;
   @Input() payDisabled = false;
   @Input() payDisabledReason = '';
+  @Input() otherCharges: OtherCharge[] = [];
+  @Input() deliveryInfo: { recipientName: string; phone: string; address: string; landmark: string; note: string; fee: number } | null = null;
 
   @Output() increment = new EventEmitter<string>();
   @Output() decrement = new EventEmitter<string>();
@@ -484,14 +628,87 @@ export class CartPanelComponent {
   @Output() noteClick = new EventEmitter<void>();
   @Output() discard = new EventEmitter<void>();
   @Output() hold = new EventEmitter<void>();
+  @Output() priceChange = new EventEmitter<{ id: string; price: number }>();
+  @Output() qtyChange = new EventEmitter<{ id: string; qty: number }>();
+  @Output() editDelivery = new EventEmitter<void>();
 
+  editingPriceId: string | null = null;
+  editingPriceValue = 0;
+  editingQtyId: string | null = null;
+  editingQtyValue = 0;
+
+  formatQty(qty: number): string {
+    return qty % 1 === 0 ? String(qty) : qty.toFixed(qty < 10 ? 2 : 1).replace(/\.?0+$/, '');
+  }
+
+  startQtyEdit(item: CartItem) {
+    this.editingQtyId = item.id;
+    this.editingQtyValue = item.qty;
+    setTimeout(() => (document.querySelector('.cart-qty-input') as HTMLInputElement)?.select(), 20);
+  }
+
+  commitQty(item: CartItem, raw: string) {
+    const qty = parseFloat(raw);
+    if (!isNaN(qty) && qty > 0) {
+      this.qtyChange.emit({ id: item.id, qty });
+    }
+    this.editingQtyId = null;
+  }
+
+  /** Total unit count across all lines */
+  get totalQty(): number {
+    return this.items.reduce((s, i) => s + (i.qty || 0), 0);
+  }
+
+  /** USD equivalent when displaying KHR (rate: 4100) */
+  get usdEquivalent(): string {
+    return (this.toNumber(this.total) / 4100).toFixed(2);
+  }
+
+  /** Gross line amount before item discount */
+  getLineGross(item: CartItem): number {
+    return (item.unitPrice ?? item.product?.price ?? 0) * (item.qty || 0);
+  }
+
+  /** Net line amount after item discount */
+  getLineNet(item: CartItem): number {
+    return this.getLineGross(item) - (item.discount ?? 0);
+  }
+
+  /** Decrement with guard: qty 1 → remove */
+  onDecrement(item: CartItem) {
+    if ((item.qty || 0) <= 1) {
+      this.remove.emit(item.id);
+    } else {
+      this.decrement.emit(item.id);
+    }
+  }
+
+  startPriceEdit(event: MouseEvent, item: CartItem) {
+    event.stopPropagation();
+    this.editingPriceId = item.id;
+    this.editingPriceValue = item.unitPrice ?? item.product?.price ?? 0;
+    setTimeout(() => this.cartPriceInputRef?.nativeElement?.select(), 10);
+  }
+
+  commitPriceEdit(event: Event, id: string) {
+    event.stopPropagation();
+    const price = Math.max(0, isNaN(this.editingPriceValue) ? 0 : this.editingPriceValue);
+    this.priceChange.emit({ id, price });
+    this.editingPriceId = null;
+  }
+
+  cancelPriceEdit(event: Event) {
+    event.stopPropagation();
+    this.editingPriceId = null;
+  }
+
+  // ── Swipe-to-delete ──
   private swipeStartX: Record<string, number> = {};
   private swipeOffset: Record<string, number> = {};
   private swipeTransition: Record<string, boolean> = {};
 
-  trackByItemId(index: number, item: CartItem): string {
-    return item.id;
-  }
+  trackByItemId(_: number, item: CartItem): string { return item.id; }
 
   onTouchStart(event: TouchEvent, id: string) {
     this.swipeStartX[id] = event.touches[0].clientX;
@@ -501,9 +718,7 @@ export class CartPanelComponent {
   onTouchMove(event: TouchEvent, id: string) {
     const startX = this.swipeStartX[id] ?? event.touches[0].clientX;
     const diff = event.touches[0].clientX - startX;
-    if (diff < 0) {
-      this.swipeOffset[id] = Math.max(diff, -120);
-    }
+    if (diff < 0) this.swipeOffset[id] = Math.max(diff, -120);
   }
 
   onTouchEnd(id: string) {
@@ -517,50 +732,27 @@ export class CartPanelComponent {
     }
   }
 
-  getSwipeOffset(id: string): number {
-    return this.swipeOffset[id] ?? 0;
-  }
-
-  getSwipeTransform(id: string): string {
-    return `translateX(${this.getSwipeOffset(id)}px)`;
-  }
-
-  getSwipeTransition(id: string): string {
-    return this.swipeTransition[id] ? 'transform 180ms ease' : 'none';
-  }
-
-  setQuickQty(id: string, qty: number) {
-    const item = this.items.find(i => i.id === id);
-    if (!item) return;
-    const current = item.qty || 0;
-    const diff = qty - current;
-    if (diff === 0) return;
-    if (diff > 0) {
-      for (let i = 0; i < diff; i++) this.increment.emit(id);
-      return;
-    }
-    for (let i = diff; i < 0; i++) this.decrement.emit(id);
-  }
+  getSwipeOffset(id: string): number { return this.swipeOffset[id] ?? 0; }
+  getSwipeTransform(id: string): string { return `translateX(${this.getSwipeOffset(id)}px)`; }
+  getSwipeTransition(id: string): string { return this.swipeTransition[id] ? 'transform 180ms ease' : 'none'; }
 
   toNumber(value: unknown): number {
-    const num = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(num) ? num : 0;
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) ? n : 0;
   }
 
   formatMoney(value: number): string {
-    if (this.currency === 'KHR') {
-      return `៛ ${Math.round(value).toLocaleString('en-US')}`;
-    }
-    return `$ ${value.toFixed(2)}`;
+    if (this.currency === 'KHR') return `${this.currencySymbol()} ${Math.round(value).toLocaleString('en-US')}`;
+    return `${this.currencySymbol()} ${value.toFixed(2)}`;
   }
 
   getItemIcon(item: CartItem): string {
-    const fallbackName = (item as any).productNameEn || (item as any).productNameKm || '';
-    const name = `${item.product?.nameEn || fallbackName} ${item.product?.nameKm || fallbackName}`.toLowerCase();
-    if (name.includes('coffee') || name.includes('espresso') || name.includes('americano') || name.includes('latte')) return 'coffee';
-    if (name.includes('tea')) return 'emoji_food_beverage';
-    if (name.includes('cake') || name.includes('croissant') || name.includes('muffin')) return 'bakery_dining';
+    const name = `${item.product?.nameEn || ''} ${item.product?.nameKm || ''}`.toLowerCase();
+    if (name.includes('coffee') || name.includes('espresso') || name.includes('latte') || name.includes('americano')) return 'coffee';
+    if (name.includes('tea') || name.includes('តែ')) return 'emoji_food_beverage';
+    if (name.includes('cake') || name.includes('croissant') || name.includes('muffin') || name.includes('នំ')) return 'bakery_dining';
     if (name.includes('fries') || name.includes('snack')) return 'fastfood';
+    if (name.includes('water') || name.includes('juice') || name.includes('drink')) return 'local_bar';
     return 'restaurant';
   }
 }

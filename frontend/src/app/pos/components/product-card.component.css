@@ -111,6 +111,31 @@
   50% { opacity: 0.5; }
 }
 
+/* View Image Button */
+..view-image-btn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  border: none;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.2s ease;
+  z-index: 10;
+}
+
+.view-image-btn:hover {
+  transform: scale(1.08);
+  filter: brightness(1.15);
+}
+
 /* Quick Add Button */
 .quick-add-btn {
   position: absolute;

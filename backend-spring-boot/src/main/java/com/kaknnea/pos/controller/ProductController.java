@@ -60,6 +60,12 @@ public class ProductController {
         return productService.create(request);
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
+    public ProductDtos.ProductResponse getById(@PathVariable Long id) {
+        return productService.getById(id);
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
     public ProductDtos.ProductResponse update(@PathVariable Long id,

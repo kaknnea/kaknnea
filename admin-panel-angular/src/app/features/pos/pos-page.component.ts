@@ -31,6 +31,8 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
 import { SettingsDataService } from '../settings/settings-data.service';
 import { PosMenuSection, PosQuickAction, TerminalMenuProfile } from '../settings/settings.models';
 import { I18nService } from '../../core/services/i18n.service';
+import { CurrencyService } from '../../core/services/currency.service';
+import { formatCurrency } from '../../core/utils/currency.util';
 
 interface RefundLineForm {
   saleLineId: number;
@@ -63,126 +65,145 @@ interface RefundLineForm {
   template: `
     <div class="pos-page pos-workspace max-w-full overflow-x-hidden" (keydown.enter)="handleEnter($event)" (keydown.escape)="handleEscape()" tabindex="-1">
       <header class="pos-toolbar sticky top-0 z-30 mb-4">
-        <!-- Top Row: Date/Time and Customer/Table Switches -->
-        <div class="pos-toolbar-row">
-          <div class="flex items-center gap-3">
-            <div class="logo flex items-center gap-3">
-              <div class="pos-toolbar-icon">
-                <app-icon name="schedule" size="1.5rem" ariaHidden="true"></app-icon>
-              </div>
-              <div>
-                <div class="date-time font-bold text-lg text-slate-800">{{ currentDate | date:'EEE, MMM d, y' }}</div>
-                <div class="pos-toolbar-subtext" id="pos-time">{{ currentTime }}</div>
-              </div>
+
+        <!-- ── Row 1: Date/Time | Cashier Sections (from settings) | Customer/Table ── -->
+        <div class="ptb-row1">
+
+          <!-- Date + Time -->
+          <div class="ptb-datetime">
+            <app-icon name="schedule" size="1.25rem" ariaHidden="true" class="ptb-clock-icon"></app-icon>
+            <div>
+              <div class="ptb-date">{{ currentDate | date:'EEE, MMM d, y' }}</div>
+              <div class="ptb-time">{{ currentTime }}</div>
             </div>
           </div>
-          <div class="flex items-center gap-2 flex-wrap justify-end" *ngIf="posLayout().showCustomerPanel">
-            <button class="pos-toolbar-chip" (click)="showCustomerModal.set(true)">
-              <app-icon name="person" size="1.25rem" ariaHidden="true"></app-icon>
-              <span>{{ getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || t('pos.cashier.customer') }}</span>
-              <span class="chip-action">{{ t('common.switch') }}</span>
+
+          <!-- Cashier sections — driven entirely by posLayout().menuSections -->
+          <div class="ptb-sections">
+            <button
+              *ngFor="let section of cashierSections()"
+              class="ptb-section-btn"
+              [class.ptb-section-active]="sectionActive(section.id)"
+              (click)="activateSection(section.id)"
+              [title]="section.label"
+            >
+              <app-icon [name]="section.icon" size="1.05rem" ariaHidden="true"></app-icon>
+              <span class="ptb-section-label">{{ section.label }}</span>
             </button>
-            <button *ngIf="mode() === 'DINE_IN' && posLayout().showTables" class="pos-toolbar-chip" (click)="showTableSelector.set(true)">
-              <app-icon name="event_seat" size="1.25rem" ariaHidden="true"></app-icon>
-              <span>{{ t('pos.cashier.table') }} #{{ selectedTable() }}</span>
-              <span class="chip-action">{{ t('common.switch') }}</span>
+          </div>
+
+          <!-- Customer + Table chips (shown when posLayout allows) -->
+          <div class="ptb-chips">
+            <button *ngIf="posLayout().showCustomerPanel"
+                    class="ptb-chip"
+                    (click)="showCustomerModal.set(true)">
+              <app-icon name="person" size="1.1rem" ariaHidden="true"></app-icon>
+              <span class="ptb-chip-value">{{ getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || t('pos.cashier.customer') }}</span>
+              <span class="ptb-chip-action">{{ t('common.switch') }}</span>
+            </button>
+            <button *ngIf="mode() === 'DINE_IN' && posLayout().showTables"
+                    class="ptb-chip"
+                    (click)="showTableSelector.set(true)">
+              <app-icon name="table_restaurant" size="1.1rem" ariaHidden="true"></app-icon>
+              <span class="ptb-chip-value">{{ t('pos.cashier.table') }} #{{ selectedTable() }}</span>
+              <span class="ptb-chip-action">{{ t('common.switch') }}</span>
             </button>
           </div>
         </div>
 
-        <div class="cashier-menu-row">
-          <button
-            *ngFor="let section of cashierSections()"
-            class="cashier-menu-btn"
-            [ngClass]="sectionActive(section.id) ? 'cashier-menu-btn-active' : 'cashier-menu-btn-idle'"
-            (click)="activateSection(section.id)"
-          >
-            <app-icon [name]="section.icon" size="1.1rem" ariaHidden="true"></app-icon>
-            <span>{{ section.label }}</span>
+        <!-- ── Row 2: Order Mode | Table | → More Options ── -->
+        <div class="ptb-row2">
+
+          <!-- Mode pills -->
+          <div class="ptb-mode-group">
+            <div class="ptb-mode-pills">
+              <button class="ptb-mode-pill" [class.ptb-mode-active]="mode() === 'DINE_IN'" (click)="setMode('DINE_IN')">
+                <app-icon name="restaurant" size="0.95rem" ariaHidden="true"></app-icon>
+                <span>{{ t('pos.cashier.mode_dine_in') }}</span>
+              </button>
+              <button class="ptb-mode-pill" [class.ptb-mode-active]="mode() === 'TAKEAWAY'" (click)="setMode('TAKEAWAY')">
+                <app-icon name="shopping_bag" size="0.95rem" ariaHidden="true"></app-icon>
+                <span>{{ t('pos.cashier.mode_takeaway') }}</span>
+              </button>
+              <button class="ptb-mode-pill" [class.ptb-mode-active]="mode() === 'DELIVERY'" (click)="setMode('DELIVERY')">
+                <app-icon name="local_shipping" size="0.95rem" ariaHidden="true"></app-icon>
+                <span>{{ t('pos.cashier.mode_delivery') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Table selector (Dine-in only) -->
+          <div *ngIf="mode() === 'DINE_IN' && posLayout().showTables" class="ptb-table-group">
+            <span class="ptb-table-badge">
+              <app-icon name="table_restaurant" size="0.95rem" ariaHidden="true"></app-icon>
+              {{ t('pos.cashier.table') }} #{{ selectedTable() || 'H1' }}
+            </span>
+            <button class="ptb-change-btn" (click)="showTableSelector.set(true)">
+              <app-icon name="swap_horiz" size="0.95rem" ariaHidden="true"></app-icon>
+              {{ t('common.change') }}
+            </button>
+          </div>
+
+          <!-- Spacer -->
+          <div class="ptb-spacer"></div>
+
+          <!-- Shortcuts (keyboard icon, compact) -->
+          <button class="ptb-shortcut-btn" (click)="toggleShortcuts()" type="button" title="Keyboard shortcuts">
+            <app-icon name="keyboard" size="1.1rem" ariaHidden="true"></app-icon>
           </button>
-        </div>
 
-        <!-- Bottom Row: Mode Selection and Action Buttons -->
-        <div class="pos-toolbar-row">
-          <!-- Order Mode Selection -->
-          <div class="flex items-center gap-3 flex-wrap">
-            <div class="flex items-center gap-2">
-              <span class="pos-toolbar-label">{{ t('pos.cashier.order_mode') }}:</span>
-              <div class="flex gap-2">
-                <button class="mode-pill"
-                        [ngClass]="mode() === 'DINE_IN' ? 'mode-pill-active' : 'mode-pill-idle'"
-                        (click)="setMode('DINE_IN')">
-                  <span class="flex items-center gap-1">
-                    <app-icon name="restaurant" size="1rem" ariaHidden="true"></app-icon>
-                    <span>{{ t('pos.cashier.mode_dine_in') }}</span>
-                  </span>
-                </button>
-                <button class="mode-pill"
-                        [ngClass]="mode() === 'TAKEAWAY' ? 'mode-pill-active' : 'mode-pill-idle'"
-                        (click)="setMode('TAKEAWAY')">
-                  <span class="flex items-center gap-1">
-                    <app-icon name="inventory" size="1rem" ariaHidden="true"></app-icon>
-                    <span>{{ t('pos.cashier.mode_takeaway') }}</span>
-                  </span>
-                </button>
-                <button class="mode-pill"
-                        [ngClass]="mode() === 'DELIVERY' ? 'mode-pill-active' : 'mode-pill-idle'"
-                        (click)="setMode('DELIVERY')">
-                  <span class="flex items-center gap-1">
-                    <app-icon name="local_shipping" size="1rem" ariaHidden="true"></app-icon>
-                    <span>{{ t('pos.cashier.mode_delivery') }}</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Table Display for Dine-in -->
-            <div *ngIf="mode() === 'DINE_IN' && posLayout().showTables" class="flex items-center gap-2 flex-wrap">
-              <span class="pos-toolbar-label">{{ t('pos.cashier.table') }}:</span>
-              <span class="mode-table-pill">
-                <app-icon name="event_seat" size="1rem" ariaHidden="true"></app-icon> {{ t('pos.cashier.table') }} #{{ selectedTable() || 'H1' }}
-              </span>
-              <button class="mode-change-btn"
-                      (click)="showTableSelector.set(true)">
-                <app-icon name="swap_horiz" size="1rem" ariaHidden="true"></app-icon> {{ t('common.change') }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Action Menu -->
-          <div class="relative flex items-center justify-end">
-            <button class="toolbar-action toolbar-action-primary more-actions-trigger" (click)="toggleMoreActionsMenu()">
-              <span class="flex items-center gap-1">
-                <app-icon name="more_vert" size="1.1rem" ariaHidden="true"></app-icon>
-                <span>{{ t('common.more_options') }}</span>
-              </span>
+          <!-- More Options — quick actions come from posLayout().quickActions -->
+          <div class="relative">
+            <button class="ptb-more-btn" (click)="toggleMoreActionsMenu()">
+              <app-icon name="more_vert" size="1.1rem" ariaHidden="true"></app-icon>
+              <span>{{ t('common.more_options') }}</span>
             </button>
 
-            <div *ngIf="moreActionsOpen()" class="cashier-more-menu cashier-more-menu-vertical">
-              <button
-                *ngFor="let action of cashierQuickActions()"
-                class="cashier-more-item"
-                (click)="triggerQuickAction(action.id)"
-              >
-                <app-icon [name]="action.icon" size="1rem" ariaHidden="true"></app-icon>
-                <span>{{ action.label }}</span>
-              </button>
-              <div class="cashier-more-divider"></div>
-              <button class="cashier-more-item" (click)="openMoreAction('bill')">
+            <div *ngIf="moreActionsOpen()" class="ptb-more-menu">
+              <!-- Quick actions from settings -->
+              <ng-container *ngIf="cashierQuickActions().length">
+                <button
+                  *ngFor="let action of cashierQuickActions()"
+                  class="ptb-more-item"
+                  (click)="triggerQuickAction(action.id)"
+                >
+                  <app-icon [name]="action.icon" size="1rem" ariaHidden="true"></app-icon>
+                  <span>{{ action.label }}</span>
+                </button>
+                <div class="ptb-more-divider"></div>
+              </ng-container>
+              <!-- Fixed system actions -->
+              <button class="ptb-more-item" (click)="openMoreAction('bill')">
                 <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
                 <span>{{ t('pos.cashier.print_bill') }}</span>
               </button>
-              <button class="cashier-more-item" (click)="openMoreAction('refund')">
+              <button class="ptb-more-item" (click)="openMoreAction('refund')">
                 <app-icon name="undo" size="1rem" ariaHidden="true"></app-icon>
                 <span>{{ t('pos.cashier.refund_sale') }}</span>
               </button>
-              <button class="cashier-more-item" [disabled]="!canCreditSale()" (click)="openMoreAction('credit')">
+              <button class="ptb-more-item" [disabled]="!canCreditSale()" (click)="openMoreAction('credit')">
                 <app-icon name="credit_card" size="1rem" ariaHidden="true"></app-icon>
                 <span>{{ t('pos.cashier.credit_sale') }}</span>
+              </button>
+              <div class="ptb-more-divider"></div>
+              <button class="ptb-more-item ptb-more-item-muted" (click)="toggleShortcuts()">
+                <app-icon name="keyboard" size="1rem" ariaHidden="true"></app-icon>
+                <span>Keyboard shortcuts</span>
               </button>
             </div>
           </div>
         </div>
+
+        <!-- Shortcuts popup -->
+        <div *ngIf="showShortcuts()" class="ptb-shortcuts-popup">
+          <ul>
+            <li><kbd>Enter</kbd> Pay now</li>
+            <li><kbd>Esc</kbd> Close modal</li>
+            <li><kbd>Ctrl+1/2/3</kbd> Switch mode</li>
+            <li><kbd>Ctrl+H</kbd> Hold order</li>
+          </ul>
+        </div>
+
       </header>
       <!-- Enhanced Status Banners -->
       <div *ngIf="showSyncBanner()" class="pos-sync-banner animate-fadeInDown">
@@ -301,82 +322,220 @@ interface RefundLineForm {
               <div class="mt-4 flex gap-2">
                 <button class="rounded-xl px-4 py-2 text-sm font-bold transition-all shadow-sm"
                         [ngClass]="mode() === 'TAKEAWAY' ? 'bg-orange-500 text-white shadow-lg' : 'border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
-                        (click)="setMode('TAKEAWAY')"><app-icon name="inventory" size="1rem" ariaHidden="true"></app-icon> {{ t('pos.cashier.mode_takeaway') }}</button>
+                        (click)="setMode('TAKEAWAY')"><app-icon name="shopping_bag" size="1rem" ariaHidden="true"></app-icon> {{ t('pos.cashier.mode_takeaway') }}</button>
               </div>
             </div>
 
             <!-- Product Grid: 5 items per row, refined modern design -->
-            <div *ngIf="!productService.loading() && productService.products().length > 0"
-                 class="mt-6 overflow-x-auto scrollbar-thin scrollbar-thumb-blue-200 scrollbar-track-blue-50">
-              <div class="grid grid-cols-5 gap-x-8 gap-y-12 min-w-[1000px] px-6 py-4">
+            <div *ngIf="!productService.loading() && productService.products().length > 0" class="mt-4">
+              <div class="pos-product-grid">
                 <pos-product-card
                   *ngFor="let p of productService.products()"
                   [product]="p"
                   [currency]="getCurrency()"
-                  (add)="openModifiers(p)"
-                  class="h-56 w-full min-w-[200px] max-w-[240px] mx-auto flex flex-col justify-between p-2 m-2 transition-all "
+                  [cartQty]="cartQtyMap().get(p.id) ?? 0"
+                  (add)="openModifiers($event)"
                 ></pos-product-card>
               </div>
             </div>
           </div>
         </section>
 
-        <div class="space-y-2 sm:space-y-3">
-          <div class="pos-side-surface" *ngIf="posLayout().showCustomerPanel">
-            <div class="flex items-center gap-3 mb-4">
-              <div class="pos-toolbar-icon">
-                <app-icon name="person" size="1.25rem" ariaHidden="true"></app-icon>
+        <div class="pos-side-col space-y-2 sm:space-y-3">
+          <!-- ── Customer Picker ── -->
+          <div class="pos-side-surface cust-panel" *ngIf="posLayout().showCustomerPanel">
+
+            <!-- Header row -->
+            <div class="cust-header">
+              <div class="cust-header-left">
+                <div class="cust-header-icon">
+                  <app-icon name="person" size="1.1rem" ariaHidden="true"></app-icon>
+                </div>
+                <div>
+                  <div class="cust-header-title">{{ t('customers.title') }}</div>
+                  <div class="cust-header-sub">{{ customers().length }} {{ t('pos.cashier.registered') }}</div>
+                </div>
               </div>
-              <div>
-                <div class="pos-label text-xs font-bold">{{ t('customers.title') }}</div>
-                <div class="text-sm text-gray-600">{{ customers().length }} {{ t('pos.cashier.registered') }}</div>
-              </div>
-            </div>
-            <!-- Customer Selection -->
-            <div class="relative flex items-center gap-2 mb-3">
-              <select class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm shadow-sm placeholder:text-gray-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:shadow-md transition-all flex-1"
-                      [(ngModel)]="selectedCustomerId"
-                      title="Select customer">
-                <option [ngValue]="null">{{ t('pos.cashier.walk_in_customer') }}</option>
-                <option *ngFor="let c of customers(); trackBy: trackByCustomerId" [ngValue]="c.id">{{ c.nameKm || c.nameEn }}</option>
-              </select>
-              <button class="pos-secondary-button min-h-[40px] px-3 customer-actions-trigger"
-                      (click)="toggleCustomerActionsMenu()"
-                      [title]="t('pos.cashier.customer_actions')">
-                <app-icon name="more_vert" size="1rem" ariaHidden="true"></app-icon>
-                {{ t('common.more_options') }}
+              <button class="cust-add-btn" (click)="openCustomerAction('add')" title="Add new customer">
+                <app-icon name="person_add" size="1rem" ariaHidden="true"></app-icon>
+                <span>New</span>
               </button>
-              <div *ngIf="customerActionsOpen()" class="cashier-more-menu cashier-more-menu-vertical customer-actions-menu">
-                <button class="cashier-more-item" (click)="openCustomerAction('add')">
-                  <app-icon name="person_add" size="1rem" ariaHidden="true"></app-icon>
-                  <span>{{ t('pos.cashier.add_customer') }}</span>
+            </div>
+
+            <!-- Selected customer card (closed state) -->
+            <div class="cust-selected-card" [class.cust-selected-active]="!!selectedCustomerId" (click)="openCustomerPicker()">
+              <!-- Avatar -->
+              <div class="cust-avatar" [class.cust-avatar-walkin]="!selectedCustomerId">
+                <ng-container *ngIf="selectedCustomerId; else walkInAvatarTpl">
+                  {{ customerInitials(getSelectedCustomer()) }}
+                </ng-container>
+                <ng-template #walkInAvatarTpl>
+                  <app-icon name="person" size="1.1rem" ariaHidden="true"></app-icon>
+                </ng-template>
+              </div>
+              <!-- Name + phone -->
+              <div class="cust-selected-meta">
+                <div class="cust-selected-name">
+                  {{ getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || t('pos.cashier.walk_in_customer') }}
+                </div>
+                <div class="cust-selected-sub" *ngIf="selectedCustomerId">
+                  {{ getSelectedCustomer()?.nameEn || '' }}
+                  <span *ngIf="getSelectedCustomer()?.phone">· {{ getSelectedCustomer()?.phone }}</span>
+                </div>
+                <div class="cust-selected-sub" *ngIf="!selectedCustomerId">Tap to assign customer</div>
+              </div>
+              <!-- Change indicator -->
+              <div class="cust-change-icon">
+                <app-icon name="swap_vert" size="1rem" ariaHidden="true"></app-icon>
+              </div>
+            </div>
+
+            <!-- Dropdown picker (open state) -->
+            <div *ngIf="customerPickerOpen()" class="cust-dropdown">
+              <!-- Search -->
+              <div class="cust-search-shell">
+                <app-icon name="search" size="1rem" ariaHidden="true" class="cust-search-icon"></app-icon>
+                <input class="cust-search-input"
+                       type="text"
+                       placeholder="Search name or phone…"
+                       [ngModel]="customerSearchQuery()"
+                       (ngModelChange)="customerSearchQuery.set($event)"
+                       autocomplete="off" />
+                <button *ngIf="customerSearchQuery()" class="cust-search-clear" (click)="customerSearchQuery.set('')">
+                  <app-icon name="close" size="0.85rem" ariaHidden="true"></app-icon>
                 </button>
-                <button class="cashier-more-item" (click)="openCustomerAction('directory')">
-                  <app-icon name="groups" size="1rem" ariaHidden="true"></app-icon>
-                  <span>{{ t('pos.cashier.customer_directory') }}</span>
+              </div>
+
+              <!-- Walk-in option -->
+              <button class="cust-option" [class.cust-option-selected]="!selectedCustomerId" (click)="pickCustomer(null)">
+                <div class="cust-avatar cust-avatar-walkin cust-avatar-sm">
+                  <app-icon name="person" size="0.95rem" ariaHidden="true"></app-icon>
+                </div>
+                <div class="cust-option-meta">
+                  <div class="cust-option-name">Walk-in Customer</div>
+                  <div class="cust-option-sub">No account</div>
+                </div>
+                <app-icon *ngIf="!selectedCustomerId" name="check" size="1rem" class="cust-check" ariaHidden="true"></app-icon>
+              </button>
+
+              <div class="cust-divider"></div>
+
+              <!-- Customer list -->
+              <div class="cust-list">
+                <div *ngIf="filteredCustomers().length === 0" class="cust-empty">No customers found</div>
+                <button
+                  *ngFor="let c of filteredCustomers(); trackBy: trackByCustomerId"
+                  class="cust-option"
+                  [class.cust-option-selected]="selectedCustomerId === c.id"
+                  (click)="pickCustomer(c.id)"
+                >
+                  <div class="cust-avatar cust-avatar-sm">{{ customerInitials(c) }}</div>
+                  <div class="cust-option-meta">
+                    <div class="cust-option-name">{{ c.nameKm || c.nameEn }}</div>
+                    <div class="cust-option-sub">
+                      <span *ngIf="c.nameEn && c.nameKm">{{ c.nameEn }}</span>
+                      <span *ngIf="c.phone"> · {{ c.phone }}</span>
+                    </div>
+                  </div>
+                  <app-icon *ngIf="selectedCustomerId === c.id" name="check" size="1rem" class="cust-check" ariaHidden="true"></app-icon>
+                </button>
+              </div>
+
+              <!-- Add new at bottom -->
+              <div class="cust-divider"></div>
+              <button class="cust-add-new-btn" (click)="openCustomerAction('add')">
+                <app-icon name="add_circle" size="1rem" ariaHidden="true"></app-icon>
+                Add new customer
+              </button>
+            </div>
+
+            <!-- Overlay to close dropdown -->
+            <div *ngIf="customerPickerOpen()" class="cust-overlay" (click)="closeCustomerPicker()"></div>
+
+            <!-- Credit info (selected customer only) -->
+            <div *ngIf="selectedCustomerId" class="cust-credit-row">
+              <div class="cust-credit-chip cust-credit-balance">
+                <div class="cust-credit-label">Balance</div>
+                <div class="cust-credit-value">៛ {{ getCustomerCreditBalance().toLocaleString() }}</div>
+              </div>
+              <div class="cust-credit-chip cust-credit-limit">
+                <div class="cust-credit-label">Limit</div>
+                <div class="cust-credit-value">{{ getCustomerCreditLimit() > 0 ? ('៛ ' + getCustomerCreditLimit().toLocaleString()) : '∞' }}</div>
+              </div>
+              <div class="cust-credit-chip" [class.cust-credit-ok]="!creditLimitExceeded()" [class.cust-credit-warn]="creditLimitExceeded()">
+                <div class="cust-credit-label">Available</div>
+                <div class="cust-credit-value">{{ getAvailableCreditLabel() }}</div>
+              </div>
+            </div>
+            <div *ngIf="selectedCustomerId && creditLimitExceeded()" class="cust-limit-warning">
+              <app-icon name="warning" size="0.9rem" ariaHidden="true"></app-icon>
+              Credit limit exceeded for this sale
+            </div>
+          </div>
+
+
+          <!-- ── Other Charges Panel ── -->
+          <div class="pos-side-surface charges-panel">
+            <div class="charges-header">
+              <div class="flex items-center gap-2">
+                <app-icon name="add_circle" size="1rem" ariaHidden="true" class="text-slate-500"></app-icon>
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">Other Charges</span>
+              </div>
+              <button class="charges-add-btn" (click)="showOtherChargeForm.set(!showOtherChargeForm())">
+                <app-icon [name]="showOtherChargeForm() ? 'remove' : 'add'" size="0.9rem" ariaHidden="true"></app-icon>
+              </button>
+            </div>
+
+            <!-- Quick presets -->
+            <div class="charges-presets">
+              <button class="charge-preset-btn" (click)="addQuickCharge('Packaging', getCurrency() === 'KHR' ? 1000 : 0.25)">
+                <app-icon name="inventory_2" size="0.8rem" ariaHidden="true"></app-icon>
+                Pack
+              </button>
+              <button class="charge-preset-btn" (click)="addQuickCharge('Service Charge', serviceCharge10())">
+                <app-icon name="room_service" size="0.8rem" ariaHidden="true"></app-icon>
+                Service 10%
+              </button>
+              <button class="charge-preset-btn" (click)="addQuickCharge('Rush Fee', getCurrency() === 'KHR' ? 2000 : 0.50)">
+                <app-icon name="bolt" size="0.8rem" ariaHidden="true"></app-icon>
+                Rush
+              </button>
+            </div>
+
+            <!-- Custom charge form -->
+            <div *ngIf="showOtherChargeForm()" class="charges-form">
+              <input class="delivery-input"
+                     type="text"
+                     placeholder="Charge label…"
+                     [(ngModel)]="newChargeLabelValue" />
+              <div class="delivery-fee-row mt-1">
+                <span class="delivery-fee-prefix">{{ getCurrency() === 'KHR' ? '៛' : '$' }}</span>
+                <input class="delivery-input delivery-fee-input"
+                       type="number" min="0" step="100"
+                       placeholder="0"
+                       [(ngModel)]="newChargeAmountValue" />
+              </div>
+              <button class="charges-confirm-btn mt-2" (click)="addCustomCharge()"
+                      [disabled]="!newChargeLabelValue.trim() || !newChargeAmountValue">
+                <app-icon name="check" size="0.9rem" ariaHidden="true"></app-icon>
+                Add Charge
+              </button>
+            </div>
+
+            <!-- Charge list -->
+            <div *ngIf="orderService.otherCharges().length > 0" class="charges-list">
+              <div *ngFor="let charge of orderService.otherCharges()" class="charge-row">
+                <app-icon name="receipt_long" size="0.85rem" ariaHidden="true" class="text-slate-400"></app-icon>
+                <span class="charge-label">{{ charge.label }}</span>
+                <span class="charge-amount">+ {{ getCurrency() === 'KHR' ? ('៛ ' + charge.amount.toLocaleString()) : ('$ ' + charge.amount.toFixed(2)) }}</span>
+                <button class="charge-remove-btn" (click)="orderService.removeOtherCharge(charge.id)">
+                  <app-icon name="close" size="0.75rem" ariaHidden="true"></app-icon>
                 </button>
               </div>
             </div>
-            <div *ngIf="selectedCustomerId" class="mt-1.5 grid grid-cols-3 gap-2 text-[11px]">
-              <div class="rounded-xl bg-blue-50 border border-blue-200 px-2 py-2 shadow-sm hover:shadow-md transition-all">
-                <div class="text-[9px] uppercase text-blue-600 font-bold tracking-wide">{{ t('common.balance') }}</div>
-                <div class="font-bold text-blue-800 text-sm">៛ {{ getCustomerCreditBalance().toFixed(2) }}</div>
-              </div>
-              <div class="rounded-xl bg-gray-50 border border-gray-200 px-2 py-2 shadow-sm hover:shadow-md transition-all">
-                <div class="text-[9px] uppercase text-gray-600 font-bold tracking-wide">{{ t('common.limit') }}</div>
-                <div class="font-bold text-gray-800 text-sm">
-                  {{ getCustomerCreditLimit() > 0 ? ('៛ ' + getCustomerCreditLimit().toFixed(2)) : t('pos.cashier.no_limit') }}
-                </div>
-              </div>
-              <div class="rounded-xl bg-green-50 border border-green-200 px-2 py-2 shadow-sm hover:shadow-md transition-all">
-                <div class="text-[9px] uppercase text-green-600 font-bold tracking-wide">{{ t('common.available') }}</div>
-                <div class="font-bold text-sm" [ngClass]="creditLimitExceeded() ? 'text-red-600' : 'text-green-700'">
-                  {{ getAvailableCreditLabel() }}
-                </div>
-              </div>
-            </div>
-            <div *ngIf="selectedCustomerId && creditLimitExceeded()" class="mt-3 rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-[12px] font-bold text-red-700 shadow-sm">
-              <app-icon name="warning" size="1rem" color="red" ariaHidden="true"></app-icon> Credit limit exceeded for this sale.
+            <div *ngIf="orderService.otherCharges().length === 0 && !showOtherChargeForm()"
+                 class="text-[10px] text-slate-400 text-center py-1">
+              No extra charges
             </div>
           </div>
 
@@ -390,6 +549,8 @@ interface RefundLineForm {
             [lastAddedId]="orderService.lastAddedId()"
             [payDisabled]="creditMode() && !selectedCustomerId"
             [payDisabledReason]="creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''"
+            [otherCharges]="orderService.otherCharges()"
+            [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
             (increment)="incrementItem($event)"
             (decrement)="decrementItem($event)"
             (remove)="orderService.removeItem($event)"
@@ -399,6 +560,69 @@ interface RefundLineForm {
             (discard)="discardOrder()"
             (hold)="holdOrder()"
             (noteItem)="openItemNote($event)"
+            (priceChange)="updateItemPrice($event)"
+            (qtyChange)="orderService.updateQty($event.id, $event.qty)"
+            (editDelivery)="openDeliveryModal()"
+          ></pos-cart-panel>
+        </div>
+      </div>
+
+      <!-- Mobile: Floating Cart Button (FAB) -->
+      <button class="cart-fab" (click)="cartDrawerOpen.set(true)" *ngIf="!cartDrawerOpen()" aria-label="Open cart">
+        <app-icon name="shopping_cart" size="1.4rem" ariaHidden="true"></app-icon>
+        <ng-container *ngIf="orderService.cartItems().length > 0">
+          <span class="cart-fab-total">{{ getCurrency() }}{{ orderService.total() | number:'1.0-0' }}</span>
+          <span class="cart-fab-badge">{{ orderService.cartItems().length }}</span>
+        </ng-container>
+      </button>
+
+      <!-- Mobile: Right Cart Drawer Overlay -->
+      <div *ngIf="cartDrawerOpen()" class="cart-drawer-overlay" (click)="cartDrawerOpen.set(false)"></div>
+      <div class="cart-drawer" [class.cart-drawer-open]="cartDrawerOpen()">
+        <div class="cart-drawer-header">
+          <!-- Left: icon + title + count -->
+          <div class="cart-drawer-title-group">
+            <div class="cart-drawer-title-icon">
+              <app-icon name="shopping_cart" size="1.1rem" ariaHidden="true"></app-icon>
+            </div>
+            <div>
+              <div class="cart-drawer-title">Cart</div>
+              <div class="cart-drawer-subtitle">{{ orderService.cartItems().length }} item{{ orderService.cartItems().length !== 1 ? 's' : '' }}</div>
+            </div>
+          </div>
+          <!-- Right: total + close -->
+          <div class="cart-drawer-header-right">
+            <div class="cart-drawer-total">{{ getCurrency() }}{{ orderService.total() | number:'1.0-0' }}</div>
+            <button class="cart-drawer-close" (click)="cartDrawerOpen.set(false)" aria-label="Close cart">
+              <app-icon name="close" size="1.25rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+        </div>
+        <div class="cart-drawer-body">
+          <pos-cart-panel
+            [items]="orderService.cartItems()"
+            [subtotal]="orderService.subtotal()"
+            [discount]="orderService.invoiceDiscount()"
+            [tax]="orderService.taxAmount()"
+            [total]="orderService.total()"
+            [currency]="getCurrency()"
+            [lastAddedId]="orderService.lastAddedId()"
+            [payDisabled]="creditMode() && !selectedCustomerId"
+            [payDisabledReason]="creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''"
+            [otherCharges]="orderService.otherCharges()"
+            [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
+            (increment)="incrementItem($event)"
+            (decrement)="decrementItem($event)"
+            (remove)="orderService.removeItem($event)"
+            (pay)="cartDrawerOpen.set(false); openPayment()"
+            (discountClick)="openDiscount()"
+            (noteClick)="openOrderNote()"
+            (discard)="discardOrder(); cartDrawerOpen.set(false)"
+            (hold)="holdOrder()"
+            (noteItem)="openItemNote($event)"
+            (priceChange)="updateItemPrice($event)"
+            (qtyChange)="orderService.updateQty($event.id, $event.qty)"
+            (editDelivery)="openDeliveryModal()"
           ></pos-cart-panel>
         </div>
       </div>
@@ -406,9 +630,16 @@ interface RefundLineForm {
       <pos-payment-modal
         [open]="showPayment()"
         [total]="orderService.total()"
+        [subtotal]="orderService.subtotal()"
+        [discount]="orderService.invoiceDiscount()"
+        [tax]="orderService.taxAmount()"
+        [otherCharges]="orderService.otherCharges()"
         [items]="orderService.cartItems()"
         [online]="network.online()"
+        [currency]="getCurrency()"
+        [usdToKhr]="khrPerUsd()"
         [defaultReceiptFormat]="getReceiptFormat()"
+        [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
         (close)="showPayment.set(false)"
         (confirm)="confirmPayment($event)"
         (confirmPrint)="confirmPayment($event, true)"
@@ -462,11 +693,33 @@ interface RefundLineForm {
         </div>
       </div>
 
+      <!-- Discard order confirmation -->
+      <div *ngIf="showDiscardConfirm()" class="pos-modal">
+        <div class="pos-modal-card max-w-sm" style="text-align:center;gap:1rem;display:flex;flex-direction:column;align-items:center;">
+          <span class="material-symbols-outlined" style="font-size:2.5rem;color:#ea580c">warning</span>
+          <div class="text-lg font-semibold text-slate-900">{{ t('pos.discard_confirm_title') }}</div>
+          <p class="text-sm text-slate-500">{{ t('pos.discard_confirm_msg') }}</p>
+          <div class="flex gap-2 w-full">
+            <button class="pos-secondary-button flex-1" (click)="showDiscardConfirm.set(false)">{{ t('common.cancel') }}</button>
+            <button class="pos-button flex-1" style="background:#dc2626;border-color:#dc2626;" (click)="confirmDiscard()">{{ t('pos.discard_btn') }}</button>
+          </div>
+        </div>
+      </div>
+
       <div *ngIf="showHold()" class="pos-modal">
         <div class="pos-modal-card max-w-2xl hold-modal-card">
           <div class="flex items-center justify-between">
             <div class="text-lg font-semibold text-slate-900">Hold Bills</div>
-            <button class="pos-secondary-button min-h-[40px] px-3" (click)="showHold.set(false)">Close</button>
+            <button class="pos-secondary-button min-h-[40px] px-3" (click)="showHold.set(false); pendingResumeId.set(null)">Close</button>
+          </div>
+          <!-- Resume-replace confirmation strip -->
+          <div *ngIf="pendingResumeId()" style="margin-top:1rem;background:#fff7ed;border:1px solid #fed7aa;border-radius:0.75rem;padding:0.875rem 1rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <span class="material-symbols-outlined" style="color:#ea580c;font-size:1.1rem">warning</span>
+            <p style="flex:1;font-size:0.85rem;color:#431407;margin:0;">{{ t('pos.resume_replace_msg') }}</p>
+            <div style="display:flex;gap:0.5rem;">
+              <button class="pos-secondary-button" style="min-height:34px;padding:0 0.75rem;font-size:0.8rem;" (click)="pendingResumeId.set(null)">{{ t('common.cancel') }}</button>
+              <button class="pos-button" style="min-height:34px;padding:0 0.75rem;font-size:0.8rem;" (click)="confirmResume()">{{ t('pos.resume_replace_btn') }}</button>
+            </div>
           </div>
           <div class="mt-4 pos-list">
             <div *ngFor="let h of orderService.heldOrders()" class="pos-list-item">
@@ -474,7 +727,7 @@ interface RefundLineForm {
                 <div class="font-semibold text-slate-900">{{ h.code }} • {{ formatMoney(h.total) }}</div>
                 <div class="text-xs text-slate-500">{{ h.createdAt }}</div>
               </div>
-              <button class="pos-secondary-button min-h-[40px] px-3" (click)="resumeHeld(h.id)">Resume</button>
+              <button class="pos-secondary-button min-h-[40px] px-3" (click)="resumeHeld(h.id)">{{ t('pos.resume_btn') }}</button>
             </div>
           </div>
         </div>
@@ -495,7 +748,7 @@ interface RefundLineForm {
             <button class="pos-secondary-button min-h-[40px] px-3" (click)="showDiscountModal.set(false)">Close</button>
           </div>
           <div class="mt-4">
-            <label class="pos-label">Amount ($)</label>
+            <label class="pos-label">Amount ({{ currencySymbol() }})</label>
             <input type="number" class="pos-input" [(ngModel)]="discountValue" />
           </div>
           <div class="mt-4">
@@ -533,6 +786,62 @@ interface RefundLineForm {
           </div>
           <div class="mt-4">
             <button class="pos-button w-full" (click)="createCustomer()">Create</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Delivery Info Modal -->
+      <div *ngIf="showDeliveryModal()" class="pos-modal" (click)="showDeliveryModal.set(false)">
+        <div class="pos-modal-card delivery-modal-card" (click)="$event.stopPropagation()">
+          <div class="delivery-modal-header">
+            <div class="delivery-modal-title-group">
+              <div class="delivery-modal-icon">
+                <app-icon name="local_shipping" size="1.2rem" ariaHidden="true"></app-icon>
+              </div>
+              <div>
+                <div class="delivery-modal-title">Delivery Info</div>
+                <div class="delivery-modal-sub">Enter recipient and address details</div>
+              </div>
+            </div>
+            <button class="delivery-modal-close" (click)="showDeliveryModal.set(false)" aria-label="Close">
+              <app-icon name="close" size="1.2rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+          <div class="delivery-modal-body">
+            <div class="delivery-field-group">
+              <label class="delivery-field-label">Recipient Name</label>
+              <input class="pos-input" type="text" placeholder="e.g. John Doe" [(ngModel)]="deliveryDraft.recipientName" autocomplete="off" />
+            </div>
+            <div class="delivery-field-group">
+              <label class="delivery-field-label">Phone</label>
+              <input class="pos-input" type="tel" placeholder="e.g. 012 345 678" [(ngModel)]="deliveryDraft.phone" autocomplete="off" />
+            </div>
+            <div class="delivery-field-group">
+              <label class="delivery-field-label">Address</label>
+              <input class="pos-input" type="text" placeholder="Street, district…" [(ngModel)]="deliveryDraft.address" autocomplete="off" />
+            </div>
+            <div class="delivery-field-group">
+              <label class="delivery-field-label">Landmark <span class="delivery-field-optional">(optional)</span></label>
+              <input class="pos-input" type="text" placeholder="Near…" [(ngModel)]="deliveryDraft.landmark" autocomplete="off" />
+            </div>
+            <div class="delivery-field-group">
+              <label class="delivery-field-label">Delivery Fee</label>
+              <div class="delivery-fee-row">
+                <span class="delivery-fee-prefix">{{ getCurrency() === 'KHR' ? '៛' : '$' }}</span>
+                <input class="pos-input delivery-fee-input" type="number" min="0" step="100" placeholder="0" [(ngModel)]="deliveryDraft.fee" />
+              </div>
+            </div>
+            <div class="delivery-field-group">
+              <label class="delivery-field-label">Note <span class="delivery-field-optional">(optional)</span></label>
+              <input class="pos-input" type="text" placeholder="Leave at door…" [(ngModel)]="deliveryDraft.note" autocomplete="off" />
+            </div>
+          </div>
+          <div class="delivery-modal-footer">
+            <button class="pos-secondary-button" (click)="showDeliveryModal.set(false)">Cancel</button>
+            <button class="pos-button delivery-modal-save-btn" (click)="saveDeliveryModal()">
+              <app-icon name="check" size="1rem" ariaHidden="true"></app-icon>
+              Save
+            </button>
           </div>
         </div>
       </div>
@@ -708,7 +1017,7 @@ interface RefundLineForm {
 
             <div *ngIf="refundPreviewSaleId()" class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">Amount (KHR)</label>
+                <label class="pos-label">Amount ({{ currencySymbol() }})</label>
                 <input
                   class="pos-input"
                   type="number"
@@ -840,11 +1149,14 @@ export class PosPageComponent {
   keyboard = inject(KeyboardShortcutService);
   customerDisplay = inject(CustomerDisplayService);
   i18n = inject(I18nService);
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
   authSignal = authSignal;
   sidebarState = inject(SidebarStateService);
   settingsData = inject(SettingsDataService);
 
   showSyncBanner = signal(false);
+  cartDrawerOpen = signal(false);
   query = '';
   selectedCategory = signal<number | null>(null);
   mode = signal<OrderMode>('DINE_IN');
@@ -857,15 +1169,70 @@ export class PosPageComponent {
   showDiscountModal = signal(false);
   showOrderNoteModal = signal(false);
   showCustomerModal = signal(false);
+  showShortcuts = signal(false);
   showRefundEntryModal = signal(false);
   showRefundApprovalModal = signal(false);
   creditMode = signal(false);
+  showDiscardConfirm = signal(false);
+  pendingResumeId = signal<number | null>(null);
   orderNote = '';
   discountValue = 0;
+
+  showDeliveryModal = signal(false);
+
+  // Delivery modal local form (edited before saving)
+  deliveryDraft = { recipientName: '', phone: '', address: '', landmark: '', note: '', fee: 0 };
+
+  openDeliveryModal() {
+    const d = this.deliveryInfo();
+    this.deliveryDraft = { ...d };
+    this.showDeliveryModal.set(true);
+  }
+
+  saveDeliveryModal() {
+    const fee = Math.max(0, Number(this.deliveryDraft.fee) || 0);
+    // Save text fields directly, then use onDeliveryFeeChange to sync the fee charge
+    this.deliveryInfo.update(d => ({
+      ...d,
+      recipientName: this.deliveryDraft.recipientName,
+      phone: this.deliveryDraft.phone,
+      address: this.deliveryDraft.address,
+      landmark: this.deliveryDraft.landmark,
+      note: this.deliveryDraft.note,
+    }));
+    this.onDeliveryFeeChange(fee);
+    this.showDeliveryModal.set(false);
+  }
+
+  // ── Delivery info (only active when mode = DELIVERY) ──
+  deliveryInfo = signal({
+    recipientName: '',
+    phone: '',
+    address: '',
+    landmark: '',
+    note: '',
+    fee: 0
+  });
+  deliveryFeeChargeId: string | null = null;
+  showOtherChargeForm = signal(false);
+  newChargeLabelValue = '';
+  newChargeAmountValue = 0;
   customers = signal<any[]>([]);
   selectedCustomerId: number | null = null;
   private pendingCustomerId: number | null = null;
   customerForm: any = { nameKm: '', nameEn: '', phone: '', type: 'INDIVIDUAL', creditLimit: 0 };
+  customerPickerOpen = signal(false);
+  customerSearchQuery = signal('');
+  filteredCustomers = computed(() => {
+    const q = this.customerSearchQuery().trim().toLowerCase();
+    const all = this.customers();
+    if (!q) return all;
+    return all.filter(c =>
+      (c.nameKm || '').toLowerCase().includes(q) ||
+      (c.nameEn || '').toLowerCase().includes(q) ||
+      (c.phone || '').includes(q)
+    );
+  });
   invoiceSettings = signal<any>({ defaultInvoiceFormat: 'STANDARD', defaultReceiptFormat: 'THERMAL' });
   posLayout = signal<TerminalMenuProfile>({
     preset: 'LOYVERSE_RESTAURANT',
@@ -954,6 +1321,7 @@ export class PosPageComponent {
   // tables = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10'];
 
   constructor() {
+    this.currency.load();
     // Live clock for header
     this.updateTime();
     setInterval(() => {
@@ -967,6 +1335,7 @@ export class PosPageComponent {
     this.loadInvoiceSettings();
     this.loadBusinessSettings();
     this.loadPosLayout();
+    this.loadExchangeRate();
     this.loadStores();
     this.tableService.loadActiveTables();
     this.route.queryParamMap.subscribe(params => {
@@ -1046,6 +1415,7 @@ export class PosPageComponent {
   }
 
   setMode(mode: OrderMode) {
+    this.onModeChange(mode);
     this.mode.set(mode);
   }
 
@@ -1157,6 +1527,10 @@ export class PosPageComponent {
     const item = this.orderService.cartItems().find(i => i.id === id);
     if (!item) return;
     this.orderService.updateQty(id, item.qty + 1);
+  }
+
+  updateItemPrice(event: { id: string; price: number }) {
+    this.orderService.updateUnitPrice(event.id, event.price);
   }
 
   decrementItem(id: string) {
@@ -1296,6 +1670,30 @@ export class PosPageComponent {
     this.searchInput?.nativeElement?.focus();
   }
 
+  toggleShortcuts() {
+    this.showShortcuts.update(value => !value);
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  handleGlobalShortcuts(event: KeyboardEvent) {
+    if (event.ctrlKey && event.key === '/') {
+      event.preventDefault();
+      this.toggleShortcuts();
+    }
+    if (event.ctrlKey && event.key === '1') {
+      this.setMode('DINE_IN');
+    }
+    if (event.ctrlKey && event.key === '2') {
+      this.setMode('TAKEAWAY');
+    }
+    if (event.ctrlKey && event.key === '3') {
+      this.setMode('DELIVERY');
+    }
+    if (event.ctrlKey && (event.key.toLowerCase() === 'h')) {
+      this.holdOrder();
+    }
+  }
+
   printBillBeforePay() {
     if (!this.ensureShiftOpen('print bill')) {
       return;
@@ -1347,17 +1745,25 @@ export class PosPageComponent {
 
   buildSalePayload() {
     const combinedNote = this.getCombinedNote();
-    const tableId = this.mode() === 'DINE_IN' && this.selectedTable() 
-      ? this.getTableIdFromNumber(this.selectedTable()!) 
+    const tableId = this.mode() === 'DINE_IN' && this.selectedTable()
+      ? this.getTableIdFromNumber(this.selectedTable()!)
       : null;
+    const delivery = this.mode() === 'DELIVERY' ? this.deliveryInfo() : null;
 
     return {
       clientRef: `pos_${Date.now()}`,
       customerId: this.selectedCustomerId,
-      tableId: tableId,
+      tableId,
+      orderMode: this.mode(),
       invoiceDiscount: this.orderService.invoiceDiscount(),
       taxRate: this.orderService.taxRate(),
-      note: this.orderNote, // Remove table info from note since it's now in tableId
+      otherCharges: this.orderService.otherCharges().map(c => ({ label: c.label, amount: c.amount })),
+      deliveryAddress: delivery ? delivery.address : null,
+      deliveryLandmark: delivery ? delivery.landmark : null,
+      deliveryRecipientName: delivery ? delivery.recipientName : null,
+      deliveryPhone: delivery ? delivery.phone : null,
+      deliveryNote: delivery ? delivery.note : null,
+      note: this.orderNote,
       lines: this.orderService.cartItems().map(i => ({
         productId: i.product.id,
         quantity: i.qty,
@@ -1368,6 +1774,68 @@ export class PosPageComponent {
         modifierData: i.modifiers ? JSON.stringify(i.modifiers) : null
       }))
     };
+  }
+
+  // ── Other charges helpers ──
+  serviceCharge10(): number {
+    return Math.round(this.orderService.subtotal() * 0.1);
+  }
+
+  addQuickCharge(label: string, amount: number) {
+    this.orderService.addOtherCharge(label, amount);
+  }
+
+  addCustomCharge() {
+    const label = this.newChargeLabelValue.trim();
+    const amount = Number(this.newChargeAmountValue) || 0;
+    if (!label || amount <= 0) return;
+    this.orderService.addOtherCharge(label, amount);
+    this.newChargeLabelValue = '';
+    this.newChargeAmountValue = 0;
+    this.showOtherChargeForm.set(false);
+  }
+
+  // ── Delivery fee: synced as an OtherCharge ──
+  cartQtyMap = computed(() => {
+    const map = new Map<number, number>();
+    for (const item of this.orderService.cartItems()) {
+      const id = item.product.id;
+      map.set(id, (map.get(id) ?? 0) + item.qty);
+    }
+    return map;
+  });
+
+  getCartQty(productId: number): number {
+    return this.cartQtyMap().get(productId) ?? 0;
+  }
+
+  setDeliveryField(field: 'recipientName' | 'phone' | 'address' | 'landmark' | 'note', value: string) {
+    this.deliveryInfo.update(d => ({ ...d, [field]: value }));
+  }
+
+  onDeliveryFeeChange(fee: number) {
+    const safeAmt = Math.max(0, Number(fee) || 0);
+    this.deliveryInfo.update(d => ({ ...d, fee: safeAmt }));
+    if (this.deliveryFeeChargeId) {
+      if (safeAmt > 0) {
+        this.orderService.updateOtherCharge(this.deliveryFeeChargeId, 'Delivery Fee', safeAmt);
+      } else {
+        this.orderService.removeOtherCharge(this.deliveryFeeChargeId);
+        this.deliveryFeeChargeId = null;
+      }
+    } else if (safeAmt > 0) {
+      this.orderService.addOtherCharge('Delivery Fee', safeAmt);
+      const charges = this.orderService.otherCharges();
+      this.deliveryFeeChargeId = charges[charges.length - 1]?.id ?? null;
+    }
+  }
+
+  onModeChange(newMode: string) {
+    if (newMode !== 'DELIVERY' && this.deliveryFeeChargeId) {
+      this.orderService.removeOtherCharge(this.deliveryFeeChargeId);
+      this.deliveryFeeChargeId = null;
+      this.deliveryInfo.set({ recipientName: '', phone: '', address: '', landmark: '', note: '', fee: 0 });
+    }
   }
 
   holdOrder() {
@@ -1405,11 +1873,20 @@ export class PosPageComponent {
 
   private resumeHeldSale(id: number, showToast: boolean) {
     if (this.orderService.cartItems().length) {
-      const proceed = confirm('Replace the current cart with this held order?');
-      if (!proceed) {
-        return;
-      }
+      this.pendingResumeId.set(id);
+      return;
     }
+    this.doResumeSale(id, showToast);
+  }
+
+  confirmResume() {
+    const id = this.pendingResumeId();
+    if (id == null) return;
+    this.pendingResumeId.set(null);
+    this.doResumeSale(id, true);
+  }
+
+  private doResumeSale(id: number, showToast: boolean) {
     this.orderService.resumeSale(id).subscribe({
       next: (sale) => {
         this.orderService.setCartFromSale(sale);
@@ -1435,7 +1912,11 @@ export class PosPageComponent {
       this.toast.warning('Cart is already empty');
       return;
     }
-    if (!confirm('Discard current order?')) return;
+    this.showDiscardConfirm.set(true);
+  }
+
+  confirmDiscard() {
+    this.showDiscardConfirm.set(false);
     this.orderService.clearCart();
     this.lastDraftSaleId = null;
     this.toast.info('Order discarded');
@@ -1443,6 +1924,27 @@ export class PosPageComponent {
 
   getSelectedCustomer() {
     return this.customers().find(c => c.id === this.selectedCustomerId) || null;
+  }
+
+  customerInitials(customer: any): string {
+    const name = customer?.nameEn || customer?.nameKm || '';
+    return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p: string) => p[0].toUpperCase()).join('') || '?';
+  }
+
+  openCustomerPicker() {
+    this.customerSearchQuery.set('');
+    this.customerPickerOpen.set(true);
+    setTimeout(() => (document.querySelector('.cust-search-input') as HTMLInputElement)?.focus(), 50);
+  }
+
+  closeCustomerPicker() {
+    this.customerPickerOpen.set(false);
+    this.customerSearchQuery.set('');
+  }
+
+  pickCustomer(id: number | null) {
+    this.selectedCustomerId = id;
+    this.closeCustomerPicker();
   }
 
   getCustomerCreditBalance(): number {
@@ -1902,21 +2404,27 @@ export class PosPageComponent {
     });
   }
 
+  khrPerUsd = signal(4100);
+
+  loadExchangeRate() {
+    this.settingsData.listCurrencies({ page: 0, size: 50 }).subscribe({
+      next: (res) => {
+        const list = (res as any)?.content ?? res ?? [];
+        const khr = list.find((c: any) => c.code === 'KHR' && c.active !== false);
+        if (khr?.exchangeRate && khr.exchangeRate > 1) {
+          this.khrPerUsd.set(khr.exchangeRate);
+        }
+      },
+      error: () => { /* keep default 4100 */ }
+    });
+  }
+
   loadPosLayout() {
     this.settingsData.getPosLayout().subscribe({
       next: (layout) => {
         this.posLayout.set(layout);
         this.mode.set(layout.defaultMode || 'DINE_IN');
         this.activeTopSection.set(layout.defaultCashierSection || 'sale');
-      }
-    });
-    this.settingsData.getOpenTicketSettings().subscribe({
-      next: (settings) => {
-        this.posLayout.update((layout) => ({
-          ...layout,
-          showHeldSales: settings.enableOpenTickets,
-          showTables: settings.enableTables
-        }));
       }
     });
   }
@@ -1960,10 +2468,7 @@ export class PosPageComponent {
   }
 
   formatMoney(value: number): string {
-    if (this.getCurrency() === 'KHR') {
-      return `៛ ${Math.round(value).toLocaleString('en-US')}`;
-    }
-    return `$ ${Number(value || 0).toFixed(2)}`;
+    return formatCurrency(value, this.getCurrency());
   }
 
   private applyPendingCustomer() {
@@ -2005,6 +2510,7 @@ export class PosPageComponent {
     if (this.showPayment()) this.showPayment.set(false);
     else if (this.moreActionsOpen()) this.moreActionsOpen.set(false);
     else if (this.customerActionsOpen()) this.customerActionsOpen.set(false);
+    else if (this.showShortcuts()) this.showShortcuts.set(false);
     else if (this.showModifiers()) this.showModifiers.set(false);
     else if (this.showTableSelector()) this.showTableSelector.set(false);
     else if (this.showDiscountModal()) this.showDiscountModal.set(false);
@@ -2022,8 +2528,8 @@ export class PosPageComponent {
   }
 
   sectionVisible(section: PosMenuSection) {
-    if (section.id === 'tables') return this.posLayout().showTables && this.isRestaurantMode();
-    if (section.id === 'orders') return this.posLayout().showHeldSales;
+    // Tables only makes sense in Dine-In mode; all other sections rely on section.enabled from settings
+    if (section.id === 'tables') return this.isRestaurantMode();
     return true;
   }
 
@@ -2052,7 +2558,7 @@ export class PosPageComponent {
         this.showTableSelector.set(true);
         break;
       case 'customers':
-        this.showCustomerModal.set(true);
+        this.openCustomerPicker();
         break;
       case 'payment':
         this.openPayment();
@@ -2111,7 +2617,7 @@ export class PosPageComponent {
     const next = !this.moreActionsOpen();
     this.moreActionsOpen.set(next);
     if (next) {
-      setTimeout(() => this.focusFirstMenuItem('.cashier-more-menu .cashier-more-item'));
+      setTimeout(() => this.focusFirstMenuItem('.ptb-more-menu .ptb-more-item'));
     }
   }
 
@@ -2125,6 +2631,7 @@ export class PosPageComponent {
 
   openCustomerAction(action: 'add' | 'directory') {
     this.customerActionsOpen.set(false);
+    this.closeCustomerPicker();
     if (action === 'add') {
       this.showCustomerModal.set(true);
       return;
@@ -2137,12 +2644,20 @@ export class PosPageComponent {
     const target = event.target as HTMLElement | null;
     if (!target) return;
 
-    if (!target.closest('.cashier-more-menu') && !target.closest('.more-actions-trigger')) {
+    if (!target.closest('.ptb-more-menu') && !target.closest('.ptb-more-btn')) {
       this.moreActionsOpen.set(false);
     }
 
     if (!target.closest('.customer-actions-menu') && !target.closest('.customer-actions-trigger')) {
       this.customerActionsOpen.set(false);
+    }
+
+    if (!target.closest('.cust-dropdown') && !target.closest('.cust-selected-card')) {
+      this.customerPickerOpen.set(false);
+    }
+
+    if (!target.closest('.ptb-shortcuts-popup') && !target.closest('.ptb-shortcut-btn')) {
+      this.showShortcuts.set(false);
     }
   }
 
@@ -2150,13 +2665,18 @@ export class PosPageComponent {
   onDocumentEscape(event: KeyboardEvent) {
     if (this.moreActionsOpen()) {
       this.moreActionsOpen.set(false);
-      this.focusTrigger('.more-actions-trigger');
+      this.focusTrigger('.ptb-more-btn');
       event.preventDefault();
       return;
     }
     if (this.customerActionsOpen()) {
       this.customerActionsOpen.set(false);
       this.focusTrigger('.customer-actions-trigger');
+      event.preventDefault();
+      return;
+    }
+    if (this.showShortcuts()) {
+      this.showShortcuts.set(false);
       event.preventDefault();
       return;
     }
@@ -2169,7 +2689,7 @@ export class PosPageComponent {
     }
 
     if (this.moreActionsOpen()) {
-      if (this.handleMenuNavigation(event, '.cashier-more-menu .cashier-more-item')) {
+      if (this.handleMenuNavigation(event, '.ptb-more-menu .ptb-more-item')) {
         return;
       }
     }

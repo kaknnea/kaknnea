@@ -135,6 +135,83 @@ body {
   @apply mt-1 w-full rounded-xl px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 transition-all;
 }
 
+/* Better dropdown and select touch targets for tablet/phone */
+select,
+.pos-select,
+.select2-selection__rendered,
+.select2-container .select2-selection--single {
+  min-height: 3rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+select {
+  outline: none;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  background: #ffffff;
+  color: #0f172a;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #6b7280 50%), linear-gradient(135deg, #6b7280 50%, transparent 50%), linear-gradient(to right, #ffffff, #ffffff);
+  background-position: calc(100% - 2rem) center, calc(100% - 1.3rem) center, 0 0;
+  background-size: 0.5rem 0.5rem, 0.5rem 0.5rem, 100% 100%;
+  background-repeat: no-repeat;
+}
+
+@media (max-width: 1024px) {
+  .pos-input,
+  select,
+  .pos-select,
+  .select2-container,
+  .select2-selection--single,
+  .select2-selection__rendered {
+    min-height: 3.5rem;
+    padding: 0.8rem 1rem;
+    font-size: 1.05rem;
+    border-width: 1.5px;
+    line-height: 1.2;
+  }
+
+  select, .pos-select, .select2-container {
+    border-radius: 1rem;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .select2-container {
+    display: block !important;
+    width: 100% !important;
+    min-width: 95vw !important;
+    max-width: 98vw !important;
+  }
+
+  .select2-dropdown {
+    width: 100% !important;
+    min-width: 95vw !important;
+    max-width: 98vw !important;
+    left: 0 !important;
+    right: 0 !important;
+    border-radius: 0.85rem !important;
+    max-height: 70vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .select2-results__options {
+    width: 100% !important;
+    min-width: 95vw !important;
+    max-width: 98vw !important;
+  }
+
+  .select2-results__option {
+    padding: 0.95rem 1rem !important;
+    font-size: 1.05rem !important;
+  }
+}
+
 .pos-label {
   color: #4d645b;
   @apply inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em];
@@ -371,11 +448,14 @@ body {
 }
 
 .pos-modal {
-  @apply fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4;
+  @apply fixed inset-0 z-50 flex items-start justify-center bg-gray-900/40 p-4 overflow-y-auto;
 }
 
 .pos-modal-card {
-  @apply pos-card w-full max-w-2xl p-5;
+  @apply pos-card w-full max-w-2xl p-5 my-auto;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .pos-badge {

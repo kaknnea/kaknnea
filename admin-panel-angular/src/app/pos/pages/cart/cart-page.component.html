@@ -91,6 +91,15 @@
           (checkout)="onCheckout()">
         </app-cart-summary>
 
+        <!-- Clear cart confirm strip -->
+        <div *ngIf="showClearConfirm()" class="confirm-strip confirm-strip-danger">
+          <span>Clear all items from cart?</span>
+          <div class="confirm-strip-actions">
+            <button class="pos-secondary-button text-xs" (click)="showClearConfirm.set(false)">Cancel</button>
+            <button class="pos-button bg-rose-600 hover:bg-rose-700 text-xs" (click)="confirmClearCart()">Clear</button>
+          </div>
+        </div>
+
         <!-- Quick Actions -->
         <div class="quick-actions">
           <button

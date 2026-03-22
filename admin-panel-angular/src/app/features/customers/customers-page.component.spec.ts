@@ -4,9 +4,10 @@ import { of } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CustomersPageComponent } from './customers-page.component';
+import en from '../../../assets/i18n/en.json';
 
 describe('CustomersPageComponent', () => {
-  let fixture: ComponentFixture<CustomersPageComponent>dfdsfsdfdsf
+  let fixture: ComponentFixture<CustomersPageComponent>;
   let component: CustomersPageComponent;
   let api: jasmine.SpyObj<ApiService>;
   let toast: jasmine.SpyObj<ToastService>;
@@ -56,12 +57,23 @@ describe('CustomersPageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: ApiService, useValue: api },
-        { provide: ToastService, useValue: toast }
+        { provide: ToastService, useValue: toast },
+        {
+          provide: 'I18nService',
+          useValue: {
+            lang: 'en',
+            setLang: function(l: string) { this.lang = l; },
+            t: (key: string) => (en as any)[key] || key
+          }
+        }
       ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(CustomersPageComponent);
     component = fixture.componentInstance;
+    // Set language to English for test consistency
+    const i18n = (component as any).i18n || (component as any).i18nService;
+    if (i18n && typeof i18n.setLang === 'function') { i18n.setLang('en'); }
     fixture.detectChanges();
   });
 

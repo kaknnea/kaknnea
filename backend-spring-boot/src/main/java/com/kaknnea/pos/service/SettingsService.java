@@ -236,6 +236,7 @@ public class SettingsService {
         response.setAddress(settings.getAddress());
         response.setPhone(settings.getPhone());
         response.setReceiptFooter(settings.getReceiptFooter());
+        response.setKhqrImageUrl(settings.getKhqrImageUrl());
         return response;
     }
 
@@ -247,6 +248,7 @@ public class SettingsService {
         settings.setAddress(request.getAddress());
         settings.setPhone(request.getPhone());
         settings.setReceiptFooter(request.getReceiptFooter());
+        settings.setKhqrImageUrl(request.getKhqrImageUrl());
         repository.save(settings);
         return getCompanyProfile();
     }

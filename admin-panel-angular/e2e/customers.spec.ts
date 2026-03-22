@@ -17,31 +17,44 @@ test.describe('Customer Management', () => {
   test('search field is present', async ({ page }) => {
     await page.goto('/customers');
     await expect(
-      page.getByRole('searchbox')
+      page.locator('input.pos-input').filter({ hasText: '' }).first()
         .or(page.getByPlaceholder(/search/i))
-        .or(page.locator('input[type="search"], input[type="text"]').first())
     ).toBeVisible({ timeout: 10_000 });
   });
 
   test('create customer button is present', async ({ page }) => {
     await page.goto('/customers');
-    // Primary action button (pos-button class) — text is i18n "Add" or Khmer equivalent
     await expect(
-      page.locator('button.pos-button').first()
+      page.locator('a.pos-button[href="/customers/new"]').first()
     ).toBeVisible({ timeout: 10_000 });
   });
 
-  test('create customer form opens with required fields', async ({ page }) => {
+  test('create customer page opens with required fields', async ({ page }) => {
     await page.goto('/customers');
-    // Use .first() to avoid strict-mode failure when multiple "Add" buttons are present
-    const addBtn = page.locator('button.pos-button').first();
+    const addBtn = page.locator('a.pos-button[href="/customers/new"]').first();
     await addBtn.waitFor({ timeout: 10_000 });
     await addBtn.click();
 
-    // Modal renders pos-input fields — match any visible input inside the modal
-    await expect(
-      page.locator('input.pos-input[placeholder], select.pos-input, textarea.pos-input').first()
-    ).toBeVisible({ timeout: 8_000 });
+    await expect(page).toHaveURL(/\/customers\/new/);
+    await expect(page.locator('input.pos-input[placeholder], select.pos-input, textarea.pos-input').first()).toBeVisible({ timeout: 8_000 });
+  });
+
+  test('edit customer page is accessible from table row', async ({ page }) => {
+    await page.goto('/customers');
+    const firstCustomer = page.locator('tbody tr, [class*="customer-row"], [class*="customer-card"]').first();
+    const hasCustomer = await firstCustomer.isVisible({ timeout: 8_000 }).catch(() => false);
+
+    if (!hasCustomer) {
+      test.skip(true, 'No customers to open edit for');
+      return;
+    }
+
+    // open action menu and click edit
+    await firstCustomer.locator('button.pos-secondary-button').first().click();
+    await page.locator('.customer-action-menu').waitFor({ timeout: 5000 });
+    await page.locator('.customer-action-item').filter({ hasText: /edit/i }).first().click();
+    await expect(page).toHaveURL(/\/customers\/.+\/edit/);
+    await expect(page.locator('input.pos-input[placeholder], select.pos-input, textarea.pos-input').first()).toBeVisible({ timeout: 8_000 });
   });
 
   test('customer table shell is visible', async ({ page }) => {
@@ -80,9 +93,10 @@ test.describe('Customer Management', () => {
     await firstCustomer.click();
     await expect(page).toHaveURL(/\/customers\/.+/);
 
-    await expect(
-      page.getByRole('tab', { name: /credit|ledger|balance/i })
-        .or(page.locator('a, button').filter({ hasText: /credit|ledger/i }).first())
-    ).toBeVisible({ timeout: 10_000 });
+    const ledgerTab = page.locator('button.customer-tab-button').nth(4);
+    await expect(ledgerTab).toBeVisible({ timeout: 10_000 });
+    await ledgerTab.click();
+
+    await expect(page.locator('section').filter({ hasText: /ledger/i })).toBeVisible({ timeout: 10_000 });
   });
 });

@@ -20,6 +20,12 @@ interface OfflineQueueItem {
   payload: any;
 }
 
+export interface OtherCharge {
+  id: string;
+  label: string;
+  amount: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   cartItems = signal<CartItem[]>(this.loadCart());
@@ -27,6 +33,7 @@ export class OrderService {
   taxRate = signal<number>(0);
   lastAddedId = signal<string | null>(null);
   heldOrders = signal<HeldOrder[]>([]);
+  otherCharges = signal<OtherCharge[]>([]);
 
   offlineQueue = signal<OfflineQueueItem[]>(this.loadQueue());
   lastSyncAt = signal<string | null>(null);
@@ -37,7 +44,8 @@ export class OrderService {
     return sum + (unitPrice * item.qty) - (item.discount ?? 0);
   }, 0));
   taxAmount = computed(() => Number(((this.subtotal() - this.invoiceDiscount()) * this.taxRate()).toFixed(2)));
-  total = computed(() => this.subtotal() - this.invoiceDiscount() + this.taxAmount());
+  otherChargesTotal = computed(() => this.otherCharges().reduce((s, c) => s + c.amount, 0));
+  total = computed(() => this.subtotal() - this.invoiceDiscount() + this.taxAmount() + this.otherChargesTotal());
 
   private syncInProgress = false;
 
@@ -137,8 +145,13 @@ export class OrderService {
   }
 
   updateQty(itemId: string, qty: number) {
-    const safeQty = Math.max(1, qty);
+    const safeQty = Math.max(0.001, Math.round(qty * 1000) / 1000);
     this.cartItems.set(this.cartItems().map(i => i.id === itemId ? { ...i, qty: safeQty } : i));
+  }
+
+  updateUnitPrice(itemId: string, price: number) {
+    const safePrice = Math.max(0, price);
+    this.cartItems.set(this.cartItems().map(i => i.id === itemId ? { ...i, unitPrice: safePrice } : i));
   }
 
   removeItem(itemId: string) {
@@ -153,7 +166,21 @@ export class OrderService {
     this.cartItems.set([]);
     this.invoiceDiscount.set(0);
     this.taxRate.set(0);
+    this.otherCharges.set([]);
     localStorage.removeItem('kaknnea_cart');
+  }
+
+  addOtherCharge(label: string, amount: number) {
+    const id = `chg_${Date.now()}`;
+    this.otherCharges.update(list => [...list, { id, label, amount }]);
+  }
+
+  removeOtherCharge(id: string) {
+    this.otherCharges.update(list => list.filter(c => c.id !== id));
+  }
+
+  updateOtherCharge(id: string, label: string, amount: number) {
+    this.otherCharges.update(list => list.map(c => c.id === id ? { ...c, label, amount } : c));
   }
 
   enqueueOffline(payload: any, type: OfflineQueueType = 'create') {

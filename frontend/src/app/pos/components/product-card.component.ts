@@ -39,6 +39,17 @@ import { Product } from '../models/product.model';
           <span class="stock-text">In Stock</span>
         </div>
 
+        <!-- View Image Button -->
+        <button
+          *ngIf="image"
+          class="view-image-btn"
+          type="button"
+          (click)="onViewImage($event)"
+          aria-label="View image"
+        >
+          🔍
+        </button>
+
         <!-- Quick Add Button -->
         <button
           class="quick-add-btn"
@@ -84,6 +95,7 @@ export class ProductCardComponent {
   @Input() product!: Product;
   @Input() currency = 'KHR';
   @Output() add = new EventEmitter<Product>();
+  @Output() viewImage = new EventEmitter<string>();
 
   get image() {
     return this.product.imageUrl || this.product.images?.find(i => i.primary)?.url || null;
@@ -92,6 +104,13 @@ export class ProductCardComponent {
   select() {
     if (this.product.outOfStock) return;
     this.add.emit(this.product);
+  }
+
+  onViewImage(event: MouseEvent) {
+    event.stopPropagation();
+    if (this.image) {
+      this.viewImage.emit(this.image);
+    }
   }
 
   formatMoney(value: number): string {

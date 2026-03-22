@@ -3,8 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { NgClass, NgFor, NgIf } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
+import { formatCurrency } from '../../core/utils/currency.util';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
@@ -100,9 +102,9 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               </div>
               <div class="text-xs text-slate-500">{{ c.phone || '—' }}</div>
               <div class="text-xs text-slate-500">{{ c.email || '—' }}</div>
-              <div class="text-sm font-semibold text-slate-700">$ {{ formatUsd(c.totalSales) }}</div>
+              <div class="text-sm font-semibold text-slate-700">{{ formatCurrency(c.totalSales) }}</div>
               <div>
-                <div class="text-sm font-semibold" [ngClass]="toNumber(c.creditBalance) > 0 ? 'text-amber-700' : 'text-emerald-700'">$ {{ formatUsd(c.creditBalance) }}</div>
+                <div class="text-sm font-semibold" [ngClass]="toNumber(c.creditBalance) > 0 ? 'text-amber-700' : 'text-emerald-700'">{{ formatCurrency(c.creditBalance) }}</div>
                 <div *ngIf="toNumber(c.creditLimit) > 0" class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                   <div class="h-full rounded-full transition-all"
                     [style.width]="creditUsedPct(c) + '%'"
@@ -134,9 +136,19 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         <div class="mt-4 flex items-center justify-between">
           <div class="text-xs text-slate-400">Page {{ page() + 1 }} of {{ totalPages() || 1 }}</div>
           <div class="flex gap-2">
-            <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">Prev</button>
-            <button class="pos-secondary-button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">Next</button>
+            <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">{{ t('common.prev') }}</button>
+            <button class="pos-secondary-button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">{{ t('common.next') }}</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Delete confirmation strip -->
+      <div *ngIf="deleteConfirmCustomer()" class="pos-section" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:0.875rem;padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <span class="material-symbols-outlined" style="color:#ea580c;font-size:1.25rem">warning</span>
+        <p style="flex:1;font-size:0.875rem;color:#431407;margin:0;">{{ t('customers.delete_confirm') }} <strong>{{ deleteConfirmCustomer()?.nameEn }}</strong>?</p>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="pos-secondary-button" (click)="deleteConfirmCustomer.set(null)">{{ t('common.cancel') }}</button>
+          <button class="pos-button" style="background:#dc2626;border-color:#dc2626;" (click)="confirmDeleteCustomer()">{{ t('common.delete') }}</button>
         </div>
       </div>
 
@@ -207,7 +219,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               <input class="pos-input" placeholder="Optional tax number" [ngModel]="form().taxNumber" (ngModelChange)="updateField('taxNumber', $event)" />
             </div>
             <div>
-              <label class="pos-label">Credit Limit (KHR)</label>
+              <label class="pos-label">Credit Limit ({{ currencySymbol() }})</label>
               <input class="pos-input" type="number" placeholder="0" [ngModel]="form().creditLimit" (ngModelChange)="updateNumber('creditLimit', $event)" />
             </div>
             <div class="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3">
@@ -367,10 +379,12 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 })
 export class CustomersPageComponent {
   private api = inject(ApiService);
+  private currency = inject(CurrencyService);
   private toast = inject(ToastService);
   private router = inject(Router);
   private i18n = inject(I18nService);
 
+  readonly currencySymbol = this.currency.symbol;
   t = (key: string) => this.i18n.t(key);
 
   customers = signal<any[]>([]);
@@ -381,6 +395,7 @@ export class CustomersPageComponent {
   statusFilter = signal<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   page = signal(0);
   pageSize = 8;
+  businessSettings = signal<any>({ currency: 'KHR' });
 
   showFormModal = signal(false);
   isEditing = signal(false);
@@ -406,6 +421,7 @@ export class CustomersPageComponent {
   showRepaymentModal = signal(false);
   repaymentCustomer = signal<any | null>(null);
   actionMenuOpen = signal<number | null>(null);
+  deleteConfirmCustomer = signal<any | null>(null);
   repaymentForm = signal<{ amount: number; paymentMethod: string; notes: string }>({
     amount: 0,
     paymentMethod: 'CASH',
@@ -441,6 +457,10 @@ export class CustomersPageComponent {
   });
 
   constructor() {
+    this.currency.load();
+    this.api.get<any>('/api/settings/business').subscribe({
+      next: res => { if (res) this.businessSettings.set(res); }
+    });
     this.load();
   }
 
@@ -495,51 +515,12 @@ export class CustomersPageComponent {
   }
 
   openCreateModal() {
-    this.closeActionMenu();
-    this.isEditing.set(false);
-    this.form.set({
-      id: null,
-      code: '',
-      nameEn: '',
-      nameKm: '',
-      displayName: '',
-      phone: '',
-      email: '',
-      address: '',
-      notes: '',
-      type: 'INDIVIDUAL',
-      status: 'ACTIVE',
-      contactPerson: '',
-      paymentTerms: '',
-      taxNumber: '',
-      creditLimit: 0,
-      creditHold: false
-    });
-    this.showFormModal.set(true);
+    this.router.navigate(['/customers/new']);
   }
 
   openEditModal(customer: any) {
-    this.closeActionMenu();
-    this.isEditing.set(true);
-    this.form.set({
-      id: customer.id,
-      code: customer.code || '',
-      nameEn: customer.nameEn || '',
-      nameKm: customer.nameKm || '',
-      displayName: customer.displayName || '',
-      phone: customer.phone || '',
-      email: customer.email || '',
-      address: customer.address || '',
-      notes: customer.notes || '',
-      type: customer.type || 'RETAIL',
-      status: customer.status || 'ACTIVE',
-      contactPerson: customer.contactPerson || '',
-      paymentTerms: customer.paymentTerms || '',
-      taxNumber: customer.taxNumber || '',
-      creditLimit: customer.creditLimit || 0,
-      creditHold: customer.creditHold || false
-    });
-    this.showFormModal.set(true);
+    if (!customer?.id) return;
+    this.router.navigate(['/customers', customer.id, 'edit']);
   }
 
   closeFormModal() {
@@ -604,13 +585,19 @@ export class CustomersPageComponent {
 
   remove(customer: any) {
     this.closeActionMenu();
-    if (!confirm(`Delete customer ${customer.nameEn}?`)) return;
+    this.deleteConfirmCustomer.set(customer);
+  }
+
+  confirmDeleteCustomer() {
+    const customer = this.deleteConfirmCustomer();
+    if (!customer) return;
+    this.deleteConfirmCustomer.set(null);
     this.api.delete(`/api/customers/${customer.id}`).subscribe({
       next: () => {
-        this.toast.success('Customer deleted');
+        this.toast.success(this.t('customers.deleted_msg'));
         this.load();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to delete customer')
+      error: (err) => this.toast.error(err.error?.message || this.t('customers.error_delete'))
     });
   }
 
@@ -710,10 +697,16 @@ export class CustomersPageComponent {
     this.save();
   }
 
+  getCurrency(): string {
+    return this.businessSettings()?.currency || 'KHR';
+  }
+
+  formatCurrency(value: any, currency?: string): string {
+    return formatCurrency(value, currency || this.getCurrency());
+  }
+
   formatUsd(value: any): string {
-    const num = Number(value ?? 0);
-    if (!Number.isFinite(num)) return '0.00';
-    return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
+    return this.formatCurrency(value, this.getCurrency());
   }
 
   toNumber(value: any): number {

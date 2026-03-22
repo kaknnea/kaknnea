@@ -64,10 +64,19 @@ import { GeneralSettings } from './settings.models';
                     </select>
                   </div>
                   <div class="settings-field-card full">
-                    <label class="settings-toggle">
-                      <input type="checkbox" [(ngModel)]="form.showKhqr" />
-                      <span>Show KHQR block by default</span>
-                    </label>
+                    <div class="khqr-toggle-row">
+                      <div>
+                        <label class="pos-label" style="margin-bottom:2px;">Show KHQR on Receipts</label>
+                        <div class="pos-subtitle" style="font-size:0.75rem;">
+                          Display the KHQR payment QR code on printed receipts. Upload your KHQR image in
+                          <a href="/settings/company-profile" style="color:#27695c;font-weight:700;">Company Profile</a>.
+                        </div>
+                      </div>
+                      <label class="toggle-switch">
+                        <input type="checkbox" [(ngModel)]="form.showKhqr" />
+                        <span class="toggle-slider"></span>
+                      </label>
+                    </div>
                   </div>
                 </div>
               </div>

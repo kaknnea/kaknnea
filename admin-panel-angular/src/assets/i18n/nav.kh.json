@@ -85,6 +85,37 @@
   "nav.item.operations-shifts.label": "វេន",
   "nav.item.operations-tables.label": "តារាង",
 
+  "nav.item.sales-open-tickets.label": "សំបុត្របើក",
+  "nav.item.sales-deliveries.label": "ការដឹកជញ្ជូន",
+
+  "nav.item.purchases-rfq.label": "សំណើសុំសម្រង់",
+  "nav.item.purchases-po.label": "បញ្ជាទិញ",
+  "nav.item.purchases-grn.label": "ទទួលទំនិញ",
+  "nav.item.purchases-returns.label": "ត្រឡប់ឥវ៉ាន់",
+
+  "nav.item.products-modifiers.label": "គ្រឿងបន្ថែម",
+  "nav.item.products-bundles.label": "កញ្ចប់",
+  "nav.item.products-transfers.label": "ផ្ទេរ",
+  "nav.item.products-import-export.label": "នាំចូល/នាំចេញ",
+
+  "nav.item.reports-sales-detail.label": "របាយការណ៍លម្អិតការលក់",
+  "nav.item.reports-profit-loss.label": "របាយការណ៍ប្រាក់ចំណេញ និង ខាត",
+  "nav.item.reports-day-end.label": "របាយការណ៍ចប់ថ្ងៃ",
+
+  "nav.item.accounting-overview.label": "ទិដ្ឋភាពទូទៅ",
+
+  "nav.item.tools-general.label": "ទូទៅ",
+  "nav.item.tools-company.label": "ក្រុមហ៊ុន",
+  "nav.item.tools-payment-methods.label": "វិធីសាស្ត្រទូទាត់",
+  "nav.item.tools-currencies.label": "រូបិយប័ណ្ណ",
+  "nav.item.tools-units.label": "ឯកតា",
+  "nav.item.tools-pos-layout.label": "រចនាសម្ព័ន្ធ POS",
+  "nav.item.tools-printers.label": "ម៉ាស៊ីនបោះពុម្ព",
+  "nav.item.tools-users.label": "អ្នកប្រើ",
+  "nav.item.tools-shifts.label": "វេន",
+  "nav.item.tools-branches.label": "សាខា",
+  "nav.item.tools-tables.label": "តារាង",
+
   "nav.item.create-product.label": "ផលិតផលថ្មី",
   "nav.item.create-product.description": "បន្ថែមផលិតផលថ្មីទៅកាតាឡុក"
 }

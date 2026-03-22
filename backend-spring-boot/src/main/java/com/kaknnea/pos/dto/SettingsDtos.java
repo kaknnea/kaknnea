@@ -116,6 +116,7 @@ public class SettingsDtos {
         private String address;
         private String phone;
         private String receiptFooter;
+        private String khqrImageUrl;
     }
 
     @Data
@@ -126,6 +127,7 @@ public class SettingsDtos {
         private String address;
         private String phone;
         private String receiptFooter;
+        private String khqrImageUrl;
     }
 
     @Data

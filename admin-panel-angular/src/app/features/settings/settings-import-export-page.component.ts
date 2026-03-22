@@ -142,6 +142,18 @@ interface SetupStep {
                   </div>
                 </div>
 
+                <!-- Seed confirm strip -->
+                <div *ngIf="showSeedConfirm()"
+                     class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                  <span class="text-sm font-medium text-amber-800">
+                    This will reset current commercial data and seed a {{ selectedBusinessType().label }} profile. Continue?
+                  </span>
+                  <div class="flex gap-2">
+                    <button class="pos-secondary-button text-xs" (click)="showSeedConfirm.set(false)">Cancel</button>
+                    <button class="pos-button text-xs" (click)="confirmSeedSamples()">Yes, Reset &amp; Seed</button>
+                  </div>
+                </div>
+
                 <div class="settings-inline-actions mt-6">
                   <button class="pos-button" [disabled]="seeding()" (click)="seedSamples()">
                     <app-icon name="bolt" size="1rem" ariaHidden="true"></app-icon>
@@ -584,6 +596,7 @@ export class SettingsImportExportPageComponent {
   ];
 
   seeding = signal(false);
+  showSeedConfirm = signal(false);
   sampleSeed: { businessType: SeedBusinessType; resetAll: boolean } = {
     businessType: 'COFFEE_SHOP',
     resetAll: true
@@ -632,11 +645,18 @@ export class SettingsImportExportPageComponent {
   seedSamples() {
     if (this.seeding()) return;
     if (this.sampleSeed.resetAll) {
-      const confirmed = confirm(
-        `This will reset current commercial data and seed a ${this.selectedBusinessType().label} profile. Continue?`
-      );
-      if (!confirmed) return;
+      this.showSeedConfirm.set(true);
+      return;
     }
+    this.doSeedSamples();
+  }
+
+  confirmSeedSamples() {
+    this.showSeedConfirm.set(false);
+    this.doSeedSamples();
+  }
+
+  private doSeedSamples() {
     this.seeding.set(true);
     this.api.post<any>('/api/products/seed-samples', this.sampleSeed).subscribe({
       next: (res) => {

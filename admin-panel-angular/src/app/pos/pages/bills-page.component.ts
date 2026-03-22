@@ -6,6 +6,7 @@ import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { authSignal } from '../../core/auth/auth.store';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { CurrencyService } from '../../core/services/currency.service';
 
 type TicketFilter = 'ALL' | 'RESTAURANT' | 'RETAIL' | 'MINE' | 'UNASSIGNED';
 type TicketActionType = 'rename' | 'move' | 'merge' | 'split' | 'transfer' | 'delete';
@@ -159,7 +160,7 @@ interface TicketActionState {
 
               <div class="text-right">
                 <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</div>
-                <div class="text-2xl font-black text-slate-900">$ {{ numberValue(hold.total).toFixed(2) }}</div>
+                <div class="text-2xl font-black text-slate-900">{{ currencySymbol() }} {{ numberValue(hold.total).toFixed(2) }}</div>
               </div>
             </div>
 
@@ -217,7 +218,7 @@ interface TicketActionState {
             <label class="pos-label">Target ticket</label>
             <select class="pos-input mt-2" [(ngModel)]="actionForm.targetTicketId">
               <option *ngFor="let candidate of mergeCandidates(modal.hold)" [ngValue]="candidate.id">
-                {{ ticketLabel(candidate) }} • $ {{ numberValue(candidate.total).toFixed(2) }}
+                {{ ticketLabel(candidate) }} • {{ currencySymbol() }} {{ numberValue(candidate.total).toFixed(2) }}
               </option>
             </select>
           </div>
@@ -276,6 +277,8 @@ export class BillsPageComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private toast = inject(ToastService);
+  private currency_svc: CurrencyService = inject(CurrencyService);
+  readonly currencySymbol = this.currency_svc.symbol;
 
   authSignal = authSignal;
   holds = signal<HeldTicket[]>([]);
@@ -325,6 +328,7 @@ export class BillsPageComponent {
   });
 
   constructor() {
+    this.currency_svc.load();
     this.route.queryParamMap.subscribe((params) => {
       const query = params.get('q');
       const filter = params.get('filter') as TicketFilter | null;

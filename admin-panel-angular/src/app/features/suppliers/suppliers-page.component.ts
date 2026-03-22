@@ -3,6 +3,7 @@ import { DatePipe, DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { authSignal } from '../../core/auth/auth.store';
@@ -18,13 +19,13 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="storefront" size="1.25rem" ariaHidden="true"></app-icon> Vendor Management</div>
-            <div class="pos-heading">Suppliers</div>
-            <div class="pos-subtitle">Track approved vendors, purchasing terms, and supplier catalog links.</div>
+            <div class="pos-label"><app-icon name="storefront" size="1.25rem" ariaHidden="true"></app-icon> {{ t('suppliers.label') }}</div>
+            <div class="pos-heading">{{ t('suppliers.heading') }}</div>
+            <div class="pos-subtitle">{{ t('suppliers.subtitle') }}</div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200"><app-icon name="storefront" size="1rem" ariaHidden="true"></app-icon> {{ suppliers().length }} vendors</div>
-            <button class="pos-secondary-button" (click)="loadSuppliers()"><app-icon name="refresh" size="1.1rem" ariaHidden="true"></app-icon> Refresh</button>
+            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200"><app-icon name="storefront" size="1rem" ariaHidden="true"></app-icon> {{ suppliers().length }} {{ t('suppliers.vendors_count') }}</div>
+            <button class="pos-secondary-button" (click)="loadSuppliers()"><app-icon name="refresh" size="1.1rem" ariaHidden="true"></app-icon> {{ t('suppliers.toolbar.refresh') }}</button>
           </div>
         </div>
       </div>
@@ -32,79 +33,79 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="list" size="1.25rem" ariaHidden="true"></app-icon> Vendor List</div>
-            <div class="text-lg font-semibold text-slate-900">Current suppliers</div>
+            <div class="pos-label"><app-icon name="list" size="1.25rem" ariaHidden="true"></app-icon> {{ t('suppliers.toolbar.vendor_list') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.toolbar.current_suppliers') }}</div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button *ngIf="canManageSuppliers()" class="pos-button" (click)="openSupplierDrawer()"><app-icon name="add_business" size="1.1rem" ariaHidden="true"></app-icon> Add Supplier</button>
+            <button *ngIf="canManageSuppliers()" class="pos-button" (click)="openSupplierDrawer()"><app-icon name="add_business" size="1.1rem" ariaHidden="true"></app-icon> {{ t('suppliers.toolbar.add') }}</button>
           </div>
         </div>
 
         <div class="mt-4 supplier-toolbar">
           <div>
-            <label class="pos-label">Search</label>
-            <input class="pos-input" placeholder="Search supplier, contact, phone, email, or tax ID" [(ngModel)]="query" />
+            <label class="pos-label">{{ t('suppliers.toolbar.search') }}</label>
+            <input class="pos-input" [placeholder]="t('suppliers.toolbar.search_placeholder')" [(ngModel)]="query" />
           </div>
           <div>
-            <label class="pos-label">Status</label>
+            <label class="pos-label">{{ t('suppliers.toolbar.status') }}</label>
             <select class="pos-input" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
-              <option [ngValue]="'all'">All</option>
-              <option [ngValue]="'active'">Active</option>
-              <option [ngValue]="'inactive'">Inactive</option>
+              <option [ngValue]="'all'">{{ t('suppliers.toolbar.status_all') }}</option>
+              <option [ngValue]="'active'">{{ t('suppliers.toolbar.status_active') }}</option>
+              <option [ngValue]="'inactive'">{{ t('suppliers.toolbar.status_inactive') }}</option>
             </select>
           </div>
           <div class="supplier-toolbar-actions">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ filteredSuppliers().length }} results</div>
-            <button class="pos-secondary-button" (click)="clearFilters()">Clear</button>
+            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ filteredSuppliers().length }} {{ t('suppliers.toolbar.results') }}</div>
+            <button class="pos-secondary-button" (click)="clearFilters()">{{ t('suppliers.toolbar.clear') }}</button>
           </div>
         </div>
 
         <div *ngIf="filteredSuppliers().length === 0" class="mt-6 flex flex-col items-center justify-center py-12 text-center">
           <div class="text-5xl opacity-30"><app-icon name="storefront" size="5rem" ariaHidden="true"></app-icon></div>
-          <div class="mt-3 text-sm font-semibold text-slate-600">No suppliers found</div>
-          <div class="text-xs text-slate-400">Adjust the filters or add a new supplier</div>
+          <div class="mt-3 text-sm font-semibold text-slate-600">{{ t('suppliers.empty.title') }}</div>
+          <div class="text-xs text-slate-400">{{ t('suppliers.empty.adjust_filters') }}</div>
         </div>
 
         <div class="mt-4 supplier-table-shell overflow-hidden">
           <div class="grid grid-cols-[1.45fr_1fr_0.9fr_0.7fr_0.8fr_0.9fr_0.7fr_0.7fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-            <div>Supplier</div>
-            <div>Contact</div>
-            <div>Terms</div>
-            <div>Catalog</div>
-            <div>AP</div>
-            <div>Last Purchase</div>
-            <div>Status</div>
-            <div class="text-right">Actions</div>
+            <div>{{ t('suppliers.table.supplier') }}</div>
+            <div>{{ t('suppliers.table.contact') }}</div>
+            <div>{{ t('suppliers.table.terms') }}</div>
+            <div>{{ t('suppliers.table.catalog') }}</div>
+            <div>{{ t('suppliers.table.ap') }}</div>
+            <div>{{ t('suppliers.table.last_purchase') }}</div>
+            <div>{{ t('suppliers.table.status') }}</div>
+            <div class="text-right">{{ t('suppliers.table.actions') }}</div>
           </div>
 
           <div class="max-h-[32rem] divide-y divide-slate-200/70 overflow-y-auto bg-white/70">
             <div *ngFor="let supplier of filteredSuppliers()" class="group grid grid-cols-[1.45fr_1fr_0.9fr_0.7fr_0.8fr_0.9fr_0.7fr_0.7fr] items-center gap-3 px-4 py-3 transition hover:bg-blue-50/40">
               <div class="min-w-0">
                 <a class="supplier-row-link line-clamp-1" [routerLink]="['/suppliers', supplier.id]">{{ supplier.name }}</a>
-                <div class="text-xs text-slate-500 line-clamp-1">{{ supplier.defaultCurrency || 'KHR' }}<span *ngIf="supplier.taxId"> • Tax {{ supplier.taxId }}</span></div>
-                <div class="text-xs text-slate-400 line-clamp-1">{{ supplier.address || 'No address' }}</div>
+                <div class="text-xs text-slate-500 line-clamp-1">{{ supplier.defaultCurrency || t('suppliers.row.khr') }}<span *ngIf="supplier.taxId"> • {{ t('suppliers.row.tax') }} {{ supplier.taxId }}</span></div>
+                <div class="text-xs text-slate-400 line-clamp-1">{{ supplier.address || t('suppliers.row.no_address') }}</div>
               </div>
               <div class="min-w-0 text-xs text-slate-500">
-                <div class="line-clamp-1">{{ supplier.contactPerson || 'No contact' }}</div>
-                <div class="line-clamp-1">{{ supplier.phone || 'No phone' }}</div>
-                <div class="line-clamp-1">{{ supplier.email || 'No email' }}</div>
+                <div class="line-clamp-1">{{ supplier.contactPerson || t('suppliers.row.no_contact') }}</div>
+                <div class="line-clamp-1">{{ supplier.phone || t('suppliers.row.no_phone') }}</div>
+                <div class="line-clamp-1">{{ supplier.email || t('suppliers.row.no_email') }}</div>
               </div>
               <div class="text-xs text-slate-500">
-                <div class="line-clamp-1">{{ supplier.paymentTerms || 'No terms' }}</div>
-                <div class="line-clamp-1">Lead {{ supplier.leadTimeDays || 0 }} day(s)</div>
+                <div class="line-clamp-1">{{ supplier.paymentTerms || t('suppliers.row.no_terms') }}</div>
+                <div class="line-clamp-1">{{ t('suppliers.row.lead') }} {{ supplier.leadTimeDays || 0 }} {{ t('suppliers.row.day') }}</div>
               </div>
               <div>
                 <div class="text-sm font-semibold text-slate-700">{{ supplier.catalogItemCount || 0 }}</div>
-                <div class="text-xs text-slate-500">linked items</div>
+                <div class="text-xs text-slate-500">{{ t('suppliers.row.linked_items') }}</div>
               </div>
               <div>
                 <div class="text-sm font-semibold text-slate-700">{{ supplier.openPayable | number:'1.2-2' }}</div>
-                <div class="text-xs text-slate-500">open payable</div>
+                <div class="text-xs text-slate-500">{{ t('suppliers.row.open_payable') }}</div>
               </div>
               <div class="text-xs text-slate-500">{{ supplier.lastPurchaseDate ? (supplier.lastPurchaseDate | date:'mediumDate') : '—' }}</div>
               <div class="flex flex-wrap items-center gap-1">
                 <span class="pos-pill" [ngClass]="supplier.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300'">
-                  {{ supplier.active ? 'Active' : 'Inactive' }}
+                  {{ supplier.active ? t('suppliers.row.active') : t('suppliers.row.inactive') }}
                 </span>
               </div>
               <div class="relative flex justify-end">
@@ -114,24 +115,34 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
                     [attr.data-supplier-id]="supplier.id"
                     (click)="toggleActionMenu(supplier.id)"
                   >
-                    More
+                    {{ t('suppliers.table.more') }}
                   </button>
                   <div *ngIf="actionMenuSupplierId() === supplier.id" class="supplier-action-menu">
-                    <a class="supplier-action-menu-item" [routerLink]="['/suppliers', supplier.id]" (click)="actionMenuSupplierId.set(null)">View</a>
-                    <button class="supplier-action-menu-item" (click)="openCatalogDrawer(supplier)">Catalog</button>
-                    <button *ngIf="canManageSuppliers()" class="supplier-action-menu-item" (click)="openSupplierDrawer(supplier)">Edit</button>
-                    <button *ngIf="canManageSuppliers()" class="supplier-action-menu-item supplier-action-menu-item-danger" (click)="deleteSupplier(supplier)">Delete</button>
+                    <a class="supplier-action-menu-item" [routerLink]="['/suppliers', supplier.id]" (click)="actionMenuSupplierId.set(null)">{{ t('common.view') }}</a>
+                    <button class="supplier-action-menu-item" (click)="openCatalogDrawer(supplier)">{{ t('suppliers.table.catalog') }}</button>
+                    <button *ngIf="canManageSuppliers()" class="supplier-action-menu-item" (click)="openSupplierDrawer(supplier)">{{ t('common.edit') }}</button>
+                    <button *ngIf="canManageSuppliers()" class="supplier-action-menu-item supplier-action-menu-item-danger" (click)="deleteSupplier(supplier)">{{ t('common.delete') }}</button>
                   </div>
                 </div>
               </div>
             </div>
           <div>
-            <div *ngIf="filteredSuppliers().length === 0" class="px-4 py-8 text-center text-sm text-slate-400">No suppliers match the current search and filter.</div>
+            <div *ngIf="filteredSuppliers().length === 0" class="px-4 py-8 text-center text-sm text-slate-400">{{ t('suppliers.row.no_match') }}</div>
           </div>
         </div>
 
         <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          Supplier maintenance is separated from supplier catalog mapping. Open a supplier first, then manage purchasable items, SKU, purchase unit, and last cost in the catalog drawer.
+          {{ t('suppliers.tip') }}
+        </div>
+      </div>
+
+      <!-- Delete confirmation strip -->
+      <div *ngIf="deleteConfirmSupplier()" class="pos-section" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:0.875rem;padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <span class="material-symbols-outlined" style="color:#ea580c;font-size:1.25rem">warning</span>
+        <p style="flex:1;font-size:0.875rem;color:#431407;margin:0;">{{ t('suppliers.delete.prefix') }} <strong>{{ deleteConfirmSupplier()?.name }}</strong>{{ t('suppliers.delete.confirm') }}</p>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="pos-secondary-button" (click)="deleteConfirmSupplier.set(null)">{{ t('suppliers.delete.cancel') }}</button>
+          <button class="pos-button" style="background:#dc2626;border-color:#dc2626;" (click)="confirmDeleteSupplier()">{{ t('suppliers.delete.delete') }}</button>
         </div>
       </div>
 
@@ -139,79 +150,79 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       <aside *ngIf="supplierDrawerOpen()" class="side-drawer" (click)="$event.stopPropagation()">
         <div class="drawer-header">
           <div>
-            <div class="pos-label">Supplier</div>
-            <div class="text-xl font-semibold text-slate-900">{{ supplierForm.id ? 'Edit Supplier' : 'New Supplier' }}</div>
+            <div class="pos-label">{{ t('suppliers.form.label') }}</div>
+            <div class="text-xl font-semibold text-slate-900">{{ supplierForm.id ? t('suppliers.form.edit') : t('suppliers.form.new') }}</div>
           </div>
-          <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeSupplierDrawer()">Close</button>
+          <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeSupplierDrawer()">{{ t('suppliers.form.close') }}</button>
         </div>
 
         <div class="drawer-body">
           <div class="drawer-section">
-            <div class="drawer-section-title">Basics</div>
+            <div class="drawer-section-title">{{ t('suppliers.form.basics') }}</div>
             <div class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">Supplier Name</label>
+                <label class="pos-label">{{ t('suppliers.form.name') }}</label>
                 <input class="pos-input" [(ngModel)]="supplierForm.name" />
               </div>
               <div>
-                <label class="pos-label">Contact Person</label>
+                <label class="pos-label">{{ t('suppliers.form.contact_person') }}</label>
                 <input class="pos-input" [(ngModel)]="supplierForm.contactPerson" />
               </div>
               <div>
-                <label class="pos-label">Phone</label>
+                <label class="pos-label">{{ t('suppliers.form.phone') }}</label>
                 <input class="pos-input" [(ngModel)]="supplierForm.phone" />
               </div>
               <div>
-                <label class="pos-label">Email</label>
+                <label class="pos-label">{{ t('suppliers.form.email') }}</label>
                 <input class="pos-input" [(ngModel)]="supplierForm.email" />
               </div>
             </div>
           </div>
 
           <div class="drawer-section">
-            <div class="drawer-section-title">Commercial</div>
+            <div class="drawer-section-title">{{ t('suppliers.form.commercial') }}</div>
             <div class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">Payment Terms</label>
-                <input class="pos-input" [(ngModel)]="supplierForm.paymentTerms" placeholder="Net 30, COD..." />
+                <label class="pos-label">{{ t('suppliers.form.payment_terms') }}</label>
+                <input class="pos-input" [(ngModel)]="supplierForm.paymentTerms" [placeholder]="t('suppliers.form.payment_terms_placeholder')" />
               </div>
               <div>
-                <label class="pos-label">Lead Time (days)</label>
+                <label class="pos-label">{{ t('suppliers.form.lead_time') }}</label>
                 <input class="pos-input" type="number" [(ngModel)]="supplierForm.leadTimeDays" />
               </div>
               <div>
-                <label class="pos-label">Tax ID</label>
+                <label class="pos-label">{{ t('suppliers.form.tax_id') }}</label>
                 <input class="pos-input" [(ngModel)]="supplierForm.taxId" />
               </div>
               <div>
-                <label class="pos-label">Default Currency</label>
+                <label class="pos-label">{{ t('suppliers.form.currency') }}</label>
                 <input class="pos-input" [(ngModel)]="supplierForm.defaultCurrency" />
               </div>
             </div>
           </div>
 
           <div class="drawer-section">
-            <div class="drawer-section-title">Notes & Status</div>
+            <div class="drawer-section-title">{{ t('suppliers.form.notes_status') }}</div>
             <div class="grid gap-3">
               <div>
-                <label class="pos-label">Address</label>
+                <label class="pos-label">{{ t('suppliers.form.address') }}</label>
                 <textarea class="pos-input min-h-[100px]" [(ngModel)]="supplierForm.address"></textarea>
               </div>
               <div>
-                <label class="pos-label">Notes</label>
+                <label class="pos-label">{{ t('suppliers.form.notes') }}</label>
                 <textarea class="pos-input min-h-[100px]" [(ngModel)]="supplierForm.notes"></textarea>
               </div>
               <label class="toggle-card">
                 <input type="checkbox" [(ngModel)]="supplierForm.active" />
-                <span>Supplier active</span>
+                <span>{{ t('suppliers.form.status_active') }}</span>
               </label>
             </div>
           </div>
         </div>
 
         <div class="drawer-footer">
-          <button class="pos-secondary-button" (click)="closeSupplierDrawer()">Cancel</button>
-          <button class="pos-button" (click)="saveSupplier()">Save Supplier</button>
+          <button class="pos-secondary-button" (click)="closeSupplierDrawer()">{{ t('suppliers.form.cancel') }}</button>
+          <button class="pos-button" (click)="saveSupplier()">{{ t('suppliers.form.save') }}</button>
         </div>
       </aside>
 
@@ -219,45 +230,45 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       <aside *ngIf="catalogDrawerOpen()" class="side-drawer side-drawer-wide" (click)="$event.stopPropagation()">
         <div class="drawer-header">
           <div>
-            <div class="pos-label">Supplier Catalog</div>
+            <div class="pos-label">{{ t('suppliers.catalog.label') }}</div>
             <div class="text-xl font-semibold text-slate-900">{{ selectedSupplier()?.name }}</div>
           </div>
           <div class="flex gap-2">
-            <button *ngIf="canManageCatalog()" class="pos-secondary-button min-h-0 px-3 py-2" (click)="addCatalogItem()">Add Item</button>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeCatalogDrawer()">Close</button>
+            <button *ngIf="canManageCatalog()" class="pos-secondary-button min-h-0 px-3 py-2" (click)="addCatalogItem()">{{ t('suppliers.catalog.add_item') }}</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeCatalogDrawer()">{{ t('suppliers.catalog.close') }}</button>
           </div>
         </div>
 
         <div class="drawer-body">
           <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" *ngIf="!catalogDependenciesLoaded() && canManageCatalog()">
-            Loading purchasable products and units only when the catalog drawer is opened avoids unnecessary permission failures on the supplier list.
+            {{ t('suppliers.catalog.loading_note') }}
           </div>
           <div class="grid gap-3 mt-4">
             <div *ngFor="let item of catalogItems(); let i = index" class="rounded-2xl border border-slate-200 bg-white/90 p-4">
               <div class="grid gap-3 md:grid-cols-[1.3fr_0.8fr_0.75fr_0.75fr_0.75fr_auto]">
                 <select class="pos-input" [ngModel]="item.productId" (ngModelChange)="updateCatalogItem(i, 'productId', $event)" [disabled]="!canManageCatalog()">
-                  <option [ngValue]="null">Select product</option>
+                  <option [ngValue]="null">{{ t('suppliers.catalog.select_product') }}</option>
                   <option *ngFor="let product of purchasableProducts()" [ngValue]="product.id">{{ product.nameEn }}</option>
                 </select>
-                <input class="pos-input" [ngModel]="item.supplierSku" (ngModelChange)="updateCatalogItem(i, 'supplierSku', $event)" placeholder="Supplier SKU" [disabled]="!canManageCatalog()" />
+                <input class="pos-input" [ngModel]="item.supplierSku" (ngModelChange)="updateCatalogItem(i, 'supplierSku', $event)" [placeholder]="t('suppliers.catalog.sku')" [disabled]="!canManageCatalog()" />
                 <select class="pos-input" [ngModel]="item.purchaseUnitId" (ngModelChange)="updateCatalogItem(i, 'purchaseUnitId', $event)" [disabled]="!canManageCatalog()">
-                  <option [ngValue]="null">Unit</option>
+                  <option [ngValue]="null">{{ t('suppliers.catalog.unit') }}</option>
                   <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                 </select>
-                <input class="pos-input" type="number" [ngModel]="item.lastCost" (ngModelChange)="updateCatalogItem(i, 'lastCost', $event)" placeholder="Last cost" [disabled]="!canManageCatalog()" />
-                <input class="pos-input" type="number" [ngModel]="item.minimumOrderQuantity" (ngModelChange)="updateCatalogItem(i, 'minimumOrderQuantity', $event)" placeholder="Min qty" [disabled]="!canManageCatalog()" />
-                <button *ngIf="canManageCatalog()" class="pos-secondary-button" (click)="saveCatalogItem(item)">Save</button>
+                <input class="pos-input" type="number" [ngModel]="item.lastCost" (ngModelChange)="updateCatalogItem(i, 'lastCost', $event)" [placeholder]="t('suppliers.catalog.last_cost')" [disabled]="!canManageCatalog()" />
+                <input class="pos-input" type="number" [ngModel]="item.minimumOrderQuantity" (ngModelChange)="updateCatalogItem(i, 'minimumOrderQuantity', $event)" [placeholder]="t('suppliers.catalog.min_qty')" [disabled]="!canManageCatalog()" />
+                <button *ngIf="canManageCatalog()" class="pos-secondary-button" (click)="saveCatalogItem(item)">{{ t('suppliers.catalog.save') }}</button>
               </div>
               <div class="mt-3 grid gap-3 md:grid-cols-3">
-                <input class="pos-input" type="number" [ngModel]="item.leadTimeDays" (ngModelChange)="updateCatalogItem(i, 'leadTimeDays', $event)" placeholder="Lead days" [disabled]="!canManageCatalog()" />
-                <input class="pos-input" type="number" [ngModel]="item.packSize" (ngModelChange)="updateCatalogItem(i, 'packSize', $event)" placeholder="Pack size" [disabled]="!canManageCatalog()" />
+                <input class="pos-input" type="number" [ngModel]="item.leadTimeDays" (ngModelChange)="updateCatalogItem(i, 'leadTimeDays', $event)" [placeholder]="t('suppliers.catalog.lead_days')" [disabled]="!canManageCatalog()" />
+                <input class="pos-input" type="number" [ngModel]="item.packSize" (ngModelChange)="updateCatalogItem(i, 'packSize', $event)" [placeholder]="t('suppliers.catalog.pack_size')" [disabled]="!canManageCatalog()" />
                 <label class="toggle-card">
                   <input type="checkbox" [ngModel]="item.active" (ngModelChange)="updateCatalogItem(i, 'active', $event)" [disabled]="!canManageCatalog()" />
-                  <span>Catalog item active</span>
+                  <span>{{ t('suppliers.catalog.catalog_item_active') }}</span>
                 </label>
               </div>
             </div>
-            <div *ngIf="catalogItems().length === 0" class="text-sm text-slate-400">No supplier catalog rows yet.</div>
+            <div *ngIf="catalogItems().length === 0" class="text-sm text-slate-400">{{ t('suppliers.catalog.no_rows') }}</div>
           </div>
         </div>
       </aside>
@@ -419,8 +430,10 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 })
 export class SuppliersPageComponent {
   private api = inject(ApiService);
+  private currency = inject(CurrencyService);
   private i18n = inject(I18nService);
   private toast = inject(ToastService);
+  t = (key: string) => this.i18n.t(key);
 
   authSignal = authSignal;
   suppliers = signal<any[]>([]);
@@ -429,6 +442,7 @@ export class SuppliersPageComponent {
   catalogItems = signal<any[]>([]);
   selectedSupplier = signal<any | null>(null);
   actionMenuSupplierId = signal<number | null>(null);
+  deleteConfirmSupplier = signal<any | null>(null);
   supplierDrawerOpen = signal(false);
   catalogDrawerOpen = signal(false);
   catalogDependenciesLoaded = signal(false);
@@ -451,6 +465,7 @@ export class SuppliersPageComponent {
   canManageCatalog = computed(() => this.hasPermission('SUPPLIER_MANAGE') || this.hasPermission('PURCHASE_MANAGE') || this.hasRole('OWNER') || this.hasRole('MANAGER') || this.hasRole('ADMIN'));
 
   constructor() {
+    this.currency.load();
     this.loadSuppliers();
   }
 
@@ -481,7 +496,7 @@ export class SuppliersPageComponent {
       paymentTerms: '',
       leadTimeDays: 0,
       taxId: '',
-      defaultCurrency: 'KHR',
+      defaultCurrency: this.currency.code(),
       active: true,
       notes: ''
     };
@@ -499,7 +514,7 @@ export class SuppliersPageComponent {
   loadSuppliers() {
     this.api.get<any[]>('/api/suppliers').subscribe({
       next: (res) => this.suppliers.set(res || []),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load suppliers')
+      error: (err) => this.toast.error(err.error?.message || this.t('suppliers.toast.load_failed'))
     });
   }
 
@@ -538,11 +553,11 @@ export class SuppliersPageComponent {
 
   saveSupplier() {
     if (!this.canManageSuppliers()) {
-      this.toast.error('You do not have permission to manage suppliers');
+      this.toast.error(this.t('suppliers.toast.no_permission_manage'));
       return;
     }
     if (!this.supplierForm.name?.trim()) {
-      this.toast.error('Supplier name is required');
+      this.toast.error(this.t('suppliers.toast.name_required'));
       return;
     }
     const payload = {
@@ -554,7 +569,7 @@ export class SuppliersPageComponent {
       paymentTerms: this.supplierForm.paymentTerms?.trim() || null,
       leadTimeDays: Number(this.supplierForm.leadTimeDays || 0),
       taxId: this.supplierForm.taxId?.trim() || null,
-      defaultCurrency: (this.supplierForm.defaultCurrency || 'KHR').trim().toUpperCase(),
+      defaultCurrency: (this.supplierForm.defaultCurrency || this.currency.code()).trim().toUpperCase(),
       active: !!this.supplierForm.active,
       notes: this.supplierForm.notes?.trim() || null
     };
@@ -563,32 +578,36 @@ export class SuppliersPageComponent {
       : this.api.post('/api/suppliers', payload);
     request.subscribe({
       next: () => {
-        this.toast.success(this.supplierForm.id ? 'Supplier updated' : 'Supplier created');
+        this.toast.success(this.supplierForm.id ? this.t('suppliers.toast.updated') : this.t('suppliers.toast.created'));
         this.closeSupplierDrawer();
         this.loadSuppliers();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save supplier')
+      error: (err) => this.toast.error(err.error?.message || this.t('suppliers.toast.save_failed'))
     });
   }
 
   deleteSupplier(supplier: any) {
     this.actionMenuSupplierId.set(null);
     if (!this.canManageSuppliers()) {
-      this.toast.error('You do not have permission to delete suppliers');
+      this.toast.error(this.t('suppliers.toast.no_permission_delete'));
       return;
     }
-    if (!window.confirm(`Delete supplier "${supplier.name}"?`)) {
-      return;
-    }
+    this.deleteConfirmSupplier.set(supplier);
+  }
+
+  confirmDeleteSupplier() {
+    const supplier = this.deleteConfirmSupplier();
+    if (!supplier) return;
+    this.deleteConfirmSupplier.set(null);
     this.api.delete(`/api/suppliers/${supplier.id}`).subscribe({
       next: () => {
-        this.toast.success('Supplier deleted');
+        this.toast.success(this.t('suppliers.toast.deleted'));
         this.loadSuppliers();
         if (this.selectedSupplier()?.id === supplier.id) {
           this.closeCatalogDrawer();
         }
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to delete supplier')
+      error: (err) => this.toast.error(err.error?.message || this.t('suppliers.toast.delete_failed'))
     });
   }
 
@@ -599,7 +618,7 @@ export class SuppliersPageComponent {
     this.ensureCatalogDependencies();
     this.api.get<any[]>(`/api/supplier-catalog?supplierId=${supplier.id}`).subscribe({
       next: (res) => this.catalogItems.set(res || []),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load supplier catalog')
+      error: (err) => this.toast.error(err.error?.message || this.t('suppliers.toast.catalog_loaded_failed'))
     });
   }
 
@@ -654,7 +673,7 @@ export class SuppliersPageComponent {
 
   saveCatalogItem(item: any) {
     if (!this.canManageCatalog()) {
-      this.toast.error('You do not have permission to manage supplier catalog');
+      this.toast.error(this.t('suppliers.toast.catalog_no_permission'));
       return;
     }
     const payload = {
@@ -673,13 +692,13 @@ export class SuppliersPageComponent {
       : this.api.post('/api/supplier-catalog', payload);
     request.subscribe({
       next: () => {
-        this.toast.success('Supplier catalog saved');
+        this.toast.success(this.t('suppliers.toast.catalog_saved'));
         if (this.selectedSupplier()) {
           this.openCatalogDrawer(this.selectedSupplier());
           this.loadSuppliers();
         }
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save supplier catalog')
+      error: (err) => this.toast.error(err.error?.message || this.t('suppliers.toast.catalog_save_failed'))
     });
   }
 }

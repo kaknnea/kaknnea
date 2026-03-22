@@ -1,6 +1,6 @@
 import { Component, ElementRef, ViewChild, effect, inject, signal } from '@angular/core';
 import { CommonModule, NgIf, NgFor } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CategoryTabsComponent } from '../../pos/components/category-tabs.component';
 import { ProductCardComponent } from '../../pos/components/product-card.component';
@@ -250,9 +250,17 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
                   [product]="p"
                   [currency]="getCurrency()"
                   (add)="openModifiers(p)"
+                  (viewImage)="openImageModal($event)"
                   class="h-56 w-full min-w-[200px] max-w-[240px] mx-auto flex flex-col justify-between p-2 m-2 transition-all "
                 ></pos-product-card>
               </div>
+            </div>
+          </div>
+
+          <div *ngIf="showImageModal()" class="image-preview-modal" (click)="closeImageModal()">
+            <div class="image-preview-wrapper" (click)="$event.stopPropagation()">
+              <img [src]="imagePreviewUrl()" alt="Product image" />
+              <button type="button" class="close-btn" (click)="closeImageModal()">✕</button>
             </div>
           </div>
         </section>
@@ -504,13 +512,14 @@ export class PosPageComponent {
   productService = inject(ProductService);
   orderService = inject(OrderService);
   shiftService = inject(ShiftService);
+  router = inject(Router);
   network = inject(NetworkService);
   toast = inject(ToastService);
   search = inject(SearchService);
   tableService = inject(TableService);
   api = inject(ApiService);
   layout = inject(LayoutService);
-  route = inject(ActivatedRoute);
+  route = inject(ActivatedRoute, { optional: true });
   keyboard = inject(KeyboardShortcutService);
   customerDisplay = inject(CustomerDisplayService);
   authSignal = authSignal;
@@ -536,6 +545,8 @@ export class PosPageComponent {
   selectedCustomerId: number | null = null;
   private pendingCustomerId: number | null = null;
   customerForm: any = { nameKm: '', nameEn: '', phone: '', type: 'INDIVIDUAL', creditLimit: 0 };
+  showImageModal = signal(false);
+  imagePreviewUrl = signal('');
   invoiceSettings = signal<any>({ defaultInvoiceFormat: 'STANDARD', defaultReceiptFormat: 'THERMAL' });
   businessSettings = signal<any>({ currency: 'KHR' });
 
@@ -559,25 +570,27 @@ export class PosPageComponent {
     this.loadInvoiceSettings();
     this.loadBusinessSettings();
     this.tableService.loadActiveTables();
-    this.route.queryParamMap.subscribe(params => {
-      const id = Number(params.get('customerId'));
-      const requestedMode = params.get('mode');
-      const holdId = Number(params.get('holdId') || params.get('saleId'));
-      this.pendingCustomerId = Number.isFinite(id) && id > 0 ? id : null;
-      if (requestedMode === 'credit') {
-        this.toast.info('Credit sale mode enabled');
-        this.creditMode.set(true);
-        if (this.pendingCustomerId) {
-          this.orderNote = `Credit sale for customer #${this.pendingCustomerId}`;
-        } else {
-          this.showCustomerModal.set(true);
+    if (this.route) {
+      this.route.queryParamMap.subscribe(params => {
+        const id = Number(params.get('customerId'));
+        const requestedMode = params.get('mode');
+        const holdId = Number(params.get('holdId') || params.get('saleId'));
+        this.pendingCustomerId = Number.isFinite(id) && id > 0 ? id : null;
+        if (requestedMode === 'credit') {
+          this.toast.info('Credit sale mode enabled');
+          this.creditMode.set(true);
+          if (this.pendingCustomerId) {
+            this.orderNote = `Credit sale for customer #${this.pendingCustomerId}`;
+          } else {
+            this.showCustomerModal.set(true);
+          }
         }
-      }
-      this.applyPendingCustomer();
-      if (Number.isFinite(holdId) && holdId > 0) {
-        this.resumeHeldSale(holdId, false);
-      }
-    });
+        this.applyPendingCustomer();
+        if (Number.isFinite(holdId) && holdId > 0) {
+          this.resumeHeldSale(holdId, false);
+        }
+      });
+    }
     setTimeout(() => {
       if (!this.shiftService.currentShift()) {
         this.showShiftModal.set(true);
@@ -1001,6 +1014,15 @@ export class PosPageComponent {
     this.orderService.clearCart();
     this.lastDraftSaleId = null;
     this.toast.info('Order discarded');
+  }
+
+  openImageModal(url: string) {
+    this.imagePreviewUrl.set(url);
+    this.showImageModal.set(true);
+  }
+
+  closeImageModal() {
+    this.showImageModal.set(false);
   }
 
   getSelectedCustomer() {

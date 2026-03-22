@@ -4,6 +4,8 @@ import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
+import jakarta.persistence.EntityNotFoundException;
+import org.hibernate.ObjectNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -908,9 +910,16 @@ public class PurchasingWorkflowService {
         response.setLines(receipt.getLines().stream().map(line -> {
             PurchasingWorkflowDtos.PurchaseDocumentLineResponse lineResponse = new PurchasingWorkflowDtos.PurchaseDocumentLineResponse();
             lineResponse.setId(line.getId());
-            lineResponse.setProductId(line.getProduct().getId());
-            lineResponse.setProductNameEn(line.getProduct().getNameEn());
-            lineResponse.setProductNameKm(line.getProduct().getNameKm());
+            try {
+                Product product = line.getProduct();
+                lineResponse.setProductId(product.getId());
+                lineResponse.setProductNameEn(product.getNameEn());
+                lineResponse.setProductNameKm(product.getNameKm());
+            } catch (EntityNotFoundException | ObjectNotFoundException ex) {
+                lineResponse.setProductId(null);
+                lineResponse.setProductNameEn("Unknown product");
+                lineResponse.setProductNameKm("Unknown product");
+            }
             lineResponse.setQuantity(line.getReceivedQuantity());
             lineResponse.setReceivedQuantity(line.getReceivedQuantity());
             lineResponse.setBilledQuantity(BigDecimal.ZERO);
@@ -1000,9 +1009,16 @@ public class PurchasingWorkflowService {
         response.setLines(purchaseReturn.getLines().stream().map(line -> {
             PurchasingWorkflowDtos.PurchaseDocumentLineResponse lineResponse = new PurchasingWorkflowDtos.PurchaseDocumentLineResponse();
             lineResponse.setId(line.getId());
-            lineResponse.setProductId(line.getProduct().getId());
-            lineResponse.setProductNameEn(line.getProduct().getNameEn());
-            lineResponse.setProductNameKm(line.getProduct().getNameKm());
+            try {
+                Product product = line.getProduct();
+                lineResponse.setProductId(product.getId());
+                lineResponse.setProductNameEn(product.getNameEn());
+                lineResponse.setProductNameKm(product.getNameKm());
+            } catch (EntityNotFoundException | ObjectNotFoundException ex) {
+                lineResponse.setProductId(null);
+                lineResponse.setProductNameEn("Unknown product");
+                lineResponse.setProductNameKm("Unknown product");
+            }
             lineResponse.setQuantity(line.getQuantity());
             lineResponse.setReceivedQuantity(line.getQuantity());
             lineResponse.setBilledQuantity(BigDecimal.ZERO);
@@ -1036,8 +1052,14 @@ public class PurchasingWorkflowService {
         response.setLines(rfq.getLines().stream().map(line -> {
             PurchasingWorkflowDtos.PurchaseRfqLineResponse lineResponse = new PurchasingWorkflowDtos.PurchaseRfqLineResponse();
             lineResponse.setId(line.getId());
-            lineResponse.setProductId(line.getProduct().getId());
-            lineResponse.setProductNameEn(line.getProduct().getNameEn());
+            try {
+                Product product = line.getProduct();
+                lineResponse.setProductId(product.getId());
+                lineResponse.setProductNameEn(product.getNameEn());
+            } catch (EntityNotFoundException | ObjectNotFoundException ex) {
+                lineResponse.setProductId(null);
+                lineResponse.setProductNameEn("Unknown product");
+            }
             lineResponse.setQuantity(line.getRequestedQuantity());
             lineResponse.setEstimatedUnitCost(line.getEstimatedUnitCost());
             lineResponse.setLineTotal(line.getLineTotal());
@@ -1051,9 +1073,16 @@ public class PurchasingWorkflowService {
     private PurchasingWorkflowDtos.PurchaseDocumentLineResponse toLineResponse(PurchaseOrderLine line) {
         PurchasingWorkflowDtos.PurchaseDocumentLineResponse response = new PurchasingWorkflowDtos.PurchaseDocumentLineResponse();
         response.setId(line.getId());
-        response.setProductId(line.getProduct().getId());
-        response.setProductNameEn(line.getProduct().getNameEn());
-        response.setProductNameKm(line.getProduct().getNameKm());
+        try {
+            Product product = line.getProduct();
+            response.setProductId(product.getId());
+            response.setProductNameEn(product.getNameEn());
+            response.setProductNameKm(product.getNameKm());
+        } catch (EntityNotFoundException | ObjectNotFoundException ex) {
+            response.setProductId(null);
+            response.setProductNameEn("Unknown product");
+            response.setProductNameKm("Unknown product");
+        }
         response.setQuantity(line.getOrderedQuantity());
         response.setReceivedQuantity(line.getReceivedQuantity());
         response.setBilledQuantity(BigDecimal.ZERO);

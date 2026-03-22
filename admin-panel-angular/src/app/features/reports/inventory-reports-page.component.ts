@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
@@ -112,6 +113,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 })
 export class InventoryReportsPageComponent {
   private api = inject(ApiService);
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
 
   fromDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10); // 30 days ago
   toDate = new Date().toISOString().substring(0, 10);
@@ -120,6 +123,7 @@ export class InventoryReportsPageComponent {
   businessSettings = signal<any>({ currency: 'KHR' });
 
   constructor() {
+    this.currency.load();
     this.loadReports();
     this.loadBusinessSettings();
   }
@@ -162,10 +166,11 @@ export class InventoryReportsPageComponent {
 
   formatMoney(value: number) {
     const numeric = Number(value || 0);
+    const sym = this.currencySymbol();
     if ((this.businessSettings()?.currency || 'KHR') === 'KHR') {
-      return `៛ ${Math.round(numeric).toLocaleString('en-US')}`;
+      return `${sym} ${Math.round(numeric).toLocaleString('en-US')}`;
     }
-    return `$ ${numeric.toFixed(2)}`;
+    return `${sym} ${numeric.toFixed(2)}`;
   }
 
   formatDate(dateStr: string) {

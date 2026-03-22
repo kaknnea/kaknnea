@@ -175,6 +175,32 @@ interface ModifierOptionForm {
         </div>
       </div>
 
+      <!-- Group delete confirm -->
+      <div *ngIf="deleteConfirmGroup()" class="pos-modal">
+        <div class="pos-modal-card max-w-sm" style="text-align:center;gap:1rem;display:flex;flex-direction:column;align-items:center;">
+          <span class="material-symbols-outlined" style="font-size:2.5rem;color:#ea580c">warning</span>
+          <div class="text-lg font-semibold text-slate-900">Delete Modifier Group?</div>
+          <p class="text-sm text-slate-500">Delete <strong>{{ deleteConfirmGroup()?.nameEn }}</strong> and all its options? This cannot be undone.</p>
+          <div style="display:flex;gap:0.5rem;width:100%;">
+            <button class="pos-secondary-button flex-1" (click)="deleteConfirmGroup.set(null)">Cancel</button>
+            <button class="pos-button flex-1" style="background:#dc2626;border-color:#dc2626;" (click)="confirmDeleteGroup()">Delete Group</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Option delete confirm -->
+      <div *ngIf="deleteConfirmOption()" class="pos-modal">
+        <div class="pos-modal-card max-w-sm" style="text-align:center;gap:1rem;display:flex;flex-direction:column;align-items:center;">
+          <span class="material-symbols-outlined" style="font-size:2.5rem;color:#ea580c">warning</span>
+          <div class="text-lg font-semibold text-slate-900">Delete Option?</div>
+          <p class="text-sm text-slate-500">Delete option <strong>{{ deleteConfirmOption()?.nameEn }}</strong>? This cannot be undone.</p>
+          <div style="display:flex;gap:0.5rem;width:100%;">
+            <button class="pos-secondary-button flex-1" (click)="deleteConfirmOption.set(null)">Cancel</button>
+            <button class="pos-button flex-1" style="background:#dc2626;border-color:#dc2626;" (click)="confirmDeleteOption()">Delete Option</button>
+          </div>
+        </div>
+      </div>
+
       <div *ngIf="drawerOpen()" class="drawer-overlay" (click)="closeDrawer()"></div>
       <aside *ngIf="drawerOpen()" class="modifier-drawer">
         <div class="drawer-header">
@@ -355,6 +381,8 @@ export class ModifiersPageComponent {
   products = signal<Product[]>([]);
   assignedProductIds = signal<number[]>([]);
   loading = signal(false);
+  deleteConfirmGroup = signal<ModifierGroup | null>(null);
+  deleteConfirmOption = signal<ModifierOption | null>(null);
 
   drawerOpen = signal(false);
   drawerMode = signal<'group' | 'option'>('group');
@@ -606,7 +634,13 @@ export class ModifiersPageComponent {
   }
 
   deleteGroup(group: ModifierGroup) {
-    if (!confirm(`Delete group ${group.nameEn}?`)) return;
+    this.deleteConfirmGroup.set(group);
+  }
+
+  confirmDeleteGroup() {
+    const group = this.deleteConfirmGroup();
+    if (!group) return;
+    this.deleteConfirmGroup.set(null);
     this.api.delete(`/api/modifiers/groups/${group.id}`).subscribe({
       next: () => {
         this.toast.success('Group deleted');
@@ -648,7 +682,13 @@ export class ModifiersPageComponent {
   }
 
   deleteOption(option: ModifierOption) {
-    if (!confirm(`Delete option ${option.nameEn}?`)) return;
+    this.deleteConfirmOption.set(option);
+  }
+
+  confirmDeleteOption() {
+    const option = this.deleteConfirmOption();
+    if (!option) return;
+    this.deleteConfirmOption.set(null);
     this.api.delete(`/api/modifiers/options/${option.id}`).subscribe({
       next: () => {
         this.toast.success('Option deleted');

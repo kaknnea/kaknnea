@@ -81,7 +81,7 @@ export const APP_NAV_DOMAINS: NavigationDomain[] = [
     id: 'products',
     label: 'Products',
     subtitle: 'Catalog · Inventory · Categories',
-    icon: 'inventory_2',
+    icon: 'sell',
     accent: '#3b82f6',
     defaultOpen: false
   },
@@ -125,7 +125,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'home-dashboard',
     label: 'Dashboard',
-    icon: 'home',
+    icon: 'dashboard',
     domain: 'home',
     path: '/pos',
     permission: 'POS_SALE',
@@ -214,7 +214,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'lists-vendors',
     label: 'Vendors',
-    icon: 'storefront',
+    icon: 'domain',
     domain: 'lists',
     path: '/suppliers',
     permission: 'SUPPLIER_MANAGE',
@@ -226,7 +226,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'lists-products',
     label: 'Products & Services',
-    icon: 'shopping_bag',
+    icon: 'sell',
     domain: 'lists',
     path: '/products',
     permission: 'PRODUCT_MANAGE',
@@ -261,7 +261,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'sales-open-tickets',
     label: 'Open Tickets',
-    icon: 'receipt_long',
+    icon: 'confirmation_number',
     domain: 'sales',
     path: '/bills',
     permission: 'POS_SALE',
@@ -272,7 +272,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'sales-orders',
     label: 'Sales Orders',
-    icon: 'description',
+    icon: 'assignment',
     domain: 'sales',
     path: '/sales-orders',
     permission: 'POS_SALE',
@@ -309,7 +309,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     id: 'purchases-rfq',
     label: 'Request for Quote',
     icon: 'request_quote',
-    domain: 'purchases',
+    domain: 'lists',
     path: '/purchases',
     queryParams: { tab: 'RFQ' },
     permission: 'PURCHASE_MANAGE',
@@ -320,8 +320,8 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'purchases-po',
     label: 'Purchase Orders',
-    icon: 'shopping_cart',
-    domain: 'purchases',
+    icon: 'list_alt',
+    domain: 'lists',
     path: '/purchases',
     queryParams: { tab: 'PO' },
     permission: 'PURCHASE_MANAGE',
@@ -332,8 +332,8 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'purchases-grn',
     label: 'Goods Receipt',
-    icon: 'move_to_inbox',
-    domain: 'purchases',
+    icon: 'download',
+    domain: 'lists',
     path: '/purchases',
     queryParams: { tab: 'GRN' },
     permission: 'PURCHASE_MANAGE',
@@ -345,7 +345,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     id: 'purchases-returns',
     label: 'Purchase Returns',
     icon: 'assignment_return',
-    domain: 'purchases',
+    domain: 'lists',
     path: '/purchases',
     queryParams: { tab: 'RETURN' },
     permission: 'PURCHASE_MANAGE',
@@ -358,7 +358,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'products-catalog',
     label: 'Products',
-    icon: 'shopping_bag',
+    icon: 'sell',
     domain: 'products',
     path: '/products',
     permission: 'PRODUCT_MANAGE',
@@ -425,7 +425,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'products-import-export',
     label: 'Import / Export',
-    icon: 'upload_file',
+    icon: 'import_export',
     domain: 'products',
     path: '/settings/import-export',
     permission: 'ADMIN',
@@ -544,7 +544,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'accounting-ar',
     label: 'Accounts Receivable',
-    icon: 'account_balance_wallet',
+    icon: 'paid',
     domain: 'accounting',
     path: '/finance',
     queryParams: { tab: 'AR' },
@@ -568,13 +568,24 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'accounting-cash',
     label: 'Cash Drawer',
-    icon: 'point_of_sale',
+    icon: 'local_atm',
     domain: 'accounting',
     path: '/cashdrawer',
     permission: 'POS_SALE',
     status: 'live',
     phase: 'Now',
     description: 'Cash balance, cash in/out events'
+  },
+  {
+    id: 'accounting-expenses',
+    label: 'Expenses',
+    icon: 'receipt_long',
+    domain: 'lists',
+    path: '/expenses',
+    permission: 'EXPENSE_MANAGE',
+    status: 'live',
+    phase: 'Now',
+    description: 'Track and approve business expenses'
   },
 
   // ── Tools ─────────────────────────────────────────────────────────────────
@@ -603,7 +614,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'tools-tax',
     label: 'Tax Center',
-    icon: 'receipt_long',
+    icon: 'percent',
     domain: 'tools',
     path: '/settings/tax',
     permission: 'ADMIN',
@@ -681,7 +692,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'tools-shifts',
     label: 'Shifts',
-    icon: 'schedule',
+    icon: 'timer',
     domain: 'tools',
     path: '/shifts',
     permission: 'POS_SALE',

@@ -1,24 +1,166 @@
 # Page snapshot
 
 ```yaml
-- main [ref=e4]:
-  - generic [ref=e7]:
-    - generic [ref=e8]:
-      - img "SVTRUCKING Logo" [ref=e9]
-      - heading "SVTRUCKING Co., Ltd." [level=2] [ref=e10]
-    - heading "Logistics Admin Panel" [level=3] [ref=e11]
-    - generic [ref=e12]:
-      - generic [ref=e13]:
-        - generic [ref=e14]: Username
-        - textbox "Username" [ref=e15]
-      - generic [ref=e16]:
-        - generic [ref=e17]: Password
-        - textbox "Password" [ref=e18]
-      - button "Login" [ref=e19] [cursor=pointer]
-    - generic [ref=e20]:
-      - link "Privacy Policy" [ref=e21] [cursor=pointer]:
-        - /url: https://svtms.svtrucking.biz/privacy
-      - text: •
-      - link "Terms of Service" [ref=e22] [cursor=pointer]:
-        - /url: https://svtms.svtrucking.biz/terms
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - img "Logo" [ref=e8]
+      - generic [ref=e9]:
+        - generic [ref=e10]: Kaknnea
+        - generic [ref=e11]: POS
+    - navigation "Main navigation" [ref=e12]:
+      - button "ផ្ទះ" [ref=e14] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: ផ្ទះ
+        - img [ref=e20]
+      - button "បង្កើត" [ref=e23] [cursor=pointer]:
+        - img [ref=e25]
+        - generic [ref=e27]: បង្កើត
+        - img [ref=e29]
+      - button "បញ្ជី" [ref=e32] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: បញ្ជី
+        - img [ref=e38]
+      - button "ការលក់" [ref=e41] [cursor=pointer]:
+        - img [ref=e43]
+        - generic [ref=e45]: ការលក់
+        - img [ref=e47]
+      - button "ការទិញ" [ref=e50] [cursor=pointer]:
+        - img [ref=e52]
+        - generic [ref=e54]: ការទិញ
+        - img [ref=e56]
+      - button "ផលិតផល" [ref=e59] [cursor=pointer]:
+        - img [ref=e61]
+        - generic [ref=e63]: ផលិតផល
+        - img [ref=e65]
+      - button "ផលិតកម្ម" [ref=e68] [cursor=pointer]:
+        - img [ref=e70]
+        - generic [ref=e72]: ផលិតកម្ម
+        - img [ref=e74]
+      - button "របាយការណ៍" [ref=e77] [cursor=pointer]:
+        - img [ref=e79]
+        - generic [ref=e81]: របាយការណ៍
+        - img [ref=e83]
+      - button "គណនេយ្យ" [ref=e86] [cursor=pointer]:
+        - img [ref=e88]
+        - generic [ref=e90]: គណនេយ្យ
+        - img [ref=e92]
+      - button "ឧបករណ៍" [ref=e95] [cursor=pointer]:
+        - img [ref=e97]
+        - generic [ref=e99]: ឧបករណ៍
+        - img [ref=e101]
+    - generic [ref=e103]:
+      - generic [ref=e104]:
+        - button "KM" [ref=e105] [cursor=pointer]
+        - button "EN" [ref=e106] [cursor=pointer]
+      - generic [ref=e107]:
+        - generic [ref=e108]: OU
+        - generic [ref=e109]:
+          - generic [ref=e110]: Owner User
+          - generic [ref=e111]: OWNER
+      - button "Sign out" [ref=e112] [cursor=pointer]:
+        - img [ref=e114]
+  - main [ref=e116]:
+    - generic [ref=e118]:
+      - generic [ref=e120]:
+        - generic [ref=e121]:
+          - generic [ref=e122]: BO
+          - generic [ref=e123]:
+            - generic [ref=e124]:
+              - img [ref=e126]
+              - text: អតិថិជន
+            - generic [ref=e128]:
+              - text: Borey Café
+              - generic [ref=e129]: Active
+              - generic [ref=e130]: WHOLESALE
+            - generic [ref=e131]: CUST-0008 · +855 12 333 002 · supply@boreycafe.kh
+        - generic [ref=e132]:
+          - link "ត្រឡប់ទៅបញ្ជី" [ref=e133] [cursor=pointer]:
+            - /url: /customers
+            - img [ref=e135]
+            - text: ត្រឡប់ទៅបញ្ជី
+          - button "កែប្រែ" [ref=e137] [cursor=pointer]:
+            - img [ref=e139]
+            - text: កែប្រែ
+          - button "ប្រមូលទឹកប្រាក់" [disabled] [ref=e140]:
+            - img [ref=e142]
+            - text: ប្រមូលទឹកប្រាក់
+          - button "លក់ថ្មី" [ref=e143] [cursor=pointer]:
+            - img [ref=e145]
+            - text: លក់ថ្មី
+          - button [ref=e147] [cursor=pointer]:
+            - img [ref=e149]
+      - generic [ref=e151]:
+        - generic [ref=e152] [cursor=pointer]:
+          - generic [ref=e153]: ទឹកប្រាក់ជាប់ខារ
+          - generic [ref=e154]: ៛ 0
+          - generic [ref=e155]: Fully settled
+          - generic [ref=e156]:
+            - generic [ref=e157]:
+              - generic [ref=e158]: ឥណទានបានប្រើ
+              - generic [ref=e159]: 0%
+            - generic [ref=e161]: ៛ 0 / ៛ 8,000,000 កម្រៃឥណទាន
+        - generic [ref=e162] [cursor=pointer]:
+          - generic [ref=e163]: ការលក់សរុប
+          - generic [ref=e164]: ៛ 0
+          - generic [ref=e165]: 0 ការកត់ត្រាបញ្ជាទិញ
+        - generic [ref=e166]:
+          - generic [ref=e167]: បានបង់សរុប
+          - generic [ref=e168]: ៛ 0
+          - generic [ref=e169]: 0 កំណត់ត្រាចំណាយ
+        - generic [ref=e170]:
+          - generic [ref=e171]: ឥណទានអាចប្រើបាន
+          - generic [ref=e172]: ៛ 8,000,000
+          - generic [ref=e173]: កម្រៃឥណទាន ៛ 8,000,000 · Net 30
+      - generic [ref=e175]:
+        - button "ទិដ្ឋភាពទូទៅ" [ref=e176] [cursor=pointer]
+        - button "បញ្ជាទិញ 0" [ref=e177] [cursor=pointer]:
+          - text: បញ្ជាទិញ
+          - generic [ref=e178]: "0"
+        - button "វិក្កយបត្រ 0" [ref=e179] [cursor=pointer]:
+          - text: វិក្កយបត្រ
+          - generic [ref=e180]: "0"
+        - button "ការបង់ប្រាក់ 0" [ref=e181] [cursor=pointer]:
+          - text: ការបង់ប្រាក់
+          - generic [ref=e182]: "0"
+        - button "កំណត់ហេតុ 0" [active] [ref=e183] [cursor=pointer]:
+          - text: កំណត់ហេតុ
+          - generic [ref=e184]: "0"
+        - button "កំណត់ត្រា" [ref=e185] [cursor=pointer]
+      - generic [ref=e186]:
+        - generic [ref=e187]:
+          - generic [ref=e188]:
+            - generic [ref=e189]:
+              - img [ref=e191]
+              - text: កំណត់ហេតុកណនី
+            - generic [ref=e193]: របាយការណ៍គណនី
+          - generic [ref=e194]:
+            - generic [ref=e195]: 0 ធាតុ
+            - generic [ref=e196]: សមតុល្យ ៛ 0
+            - button "បោះពុម្ព" [ref=e197] [cursor=pointer]:
+              - img [ref=e199]
+              - text: បោះពុម្ព
+        - generic [ref=e201]:
+          - generic [ref=e202]:
+            - generic [ref=e203]: លីមីត
+            - generic [ref=e204]: ៛ 8,000,000
+          - generic [ref=e205]:
+            - generic [ref=e206]: បានប្រើ
+            - generic [ref=e207]: ៛ 0 (0%)
+          - generic [ref=e208]:
+            - generic [ref=e209]: អាចប្រើបាន
+            - generic [ref=e210]: ៛ 8,000,000
+        - generic [ref=e211]:
+          - generic [ref=e212]:
+            - generic [ref=e213]: កាលបរិច្ឆេទ
+            - generic [ref=e214]: យោង
+            - generic [ref=e215]: ប្រភេទ
+            - generic [ref=e216]: អាយុ
+            - generic [ref=e217]: ដេប៊ីត
+            - generic [ref=e218]: ឥណទាន
+            - generic [ref=e219]: សមតុល្យដំណើរការ
+            - generic [ref=e220]: កំណត់សម្គាល់
+          - generic [ref=e222]: គ្មានទិន្នន័យ
+  - generic:
+    - alert
 ```

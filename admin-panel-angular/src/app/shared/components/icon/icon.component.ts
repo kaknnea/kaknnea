@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
       [attr.height]="size"
       [style.color]="color"
       role="img"
+      fill="currentColor"
     >
       <use [attr.href]="spriteHref"></use>
       <title *ngIf="title">{{ title }}</title>
@@ -25,6 +26,15 @@ import { CommonModule } from '@angular/common';
         vertical-align: middle;
         user-select: none;
         line-height: 1;
+        fill: currentColor;
+      }
+      .app-icon path,
+      .app-icon circle,
+      .app-icon rect,
+      .app-icon polygon,
+      .app-icon line,
+      .app-icon polyline {
+        fill: currentColor !important;
       }
     `
   ]

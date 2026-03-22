@@ -1,12 +1,13 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, ViewChild } from '@angular/core';
 import { NgIf, NgClass } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Product } from '../models/product.model';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'pos-product-card',
   standalone: true,
-  imports: [NgIf, NgClass, IconComponent],
+  imports: [NgIf, NgClass, FormsModule, IconComponent],
   styleUrls: ['./product-card.component.css'],
   template: `
     <div
@@ -21,24 +22,32 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       (keydown.enter)="select()"
       (keydown.space)="select()"
     >
+      <!-- Image -->
       <div class="product-image-container">
         <div class="product-image">
-          <img *ngIf="product.imageUrl; else productPlaceholder" class="product-photo" [src]="product.imageUrl" [alt]="product.nameEn || product.nameKm" />
+          <img *ngIf="product.imageUrl; else productPlaceholder"
+               class="product-photo"
+               [src]="product.imageUrl"
+               [alt]="product.nameEn || product.nameKm" />
           <ng-template #productPlaceholder>
-            <div class="placeholder-icon">
-              <app-icon [name]="getPlaceholderIcon()" size="2rem" ariaHidden="true"></app-icon>
+            <div class="placeholder-fill">
+              <app-icon [name]="getPlaceholderIcon()" size="3.5rem" ariaHidden="true"></app-icon>
             </div>
           </ng-template>
         </div>
 
-        <!-- Stock Status Badge -->
-        <div class="stock-badge low-stock" *ngIf="lowStock()">
-          <app-icon name="warning" size="1rem" color="#92400e" ariaHidden="true"></app-icon>
-          <span class="stock-text">Low Stock</span>
+        <!-- Stock qty chip -->
+        <div *ngIf="product.trackInventory && !product.outOfStock" class="stock-qty-chip"
+             [ngClass]="lowStock() ? 'stock-qty-low' : 'stock-qty-ok'">
+          {{ lowStock() ? '⚠ ' : '' }}{{ product.stock ?? 0 }}<span *ngIf="product.saleUnitCode"> {{ product.saleUnitCode }}</span>
         </div>
-        <div class="stock-badge in-stock" *ngIf="product.outOfStock === false && !lowStock() && product.trackInventory">
-          <app-icon name="check_circle" size="1rem" color="#16a34a" ariaHidden="true"></app-icon>
-          <span class="stock-text">In Stock</span>
+
+        <!-- Bestseller badge -->
+        <div *ngIf="product.bestseller" class="bestseller-badge">🔥 Best</div>
+
+        <!-- Cart qty badge (shown when item is in cart) -->
+        <div *ngIf="cartQty > 0" class="cart-qty-overlay">
+          <span class="cart-qty-count">{{ cartQty }}</span>
         </div>
 
         <!-- Quick Add Button -->
@@ -48,91 +57,151 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           (click)="select(); $event.stopPropagation()"
           aria-label="Add to cart"
         >
-          <app-icon name="add" size="1.25rem" ariaHidden="true"></app-icon>
+          <app-icon name="add" size="1.4rem" ariaHidden="true"></app-icon>
         </button>
       </div>
 
-      <!-- Product Info -->
+      <!-- Info -->
       <div class="product-info">
         <div class="product-name">
-          <div class="name-primary" [title]="product.nameKm">{{ product.nameKm }}</div>
-          <div class="name-secondary">{{ product.nameEn }}</div>
+          <div class="name-primary" [title]="product.nameKm || product.nameEn">{{ product.nameKm || product.nameEn }}</div>
+          <div class="name-secondary">{{ product.nameEn !== product.nameKm ? product.nameEn : '' }}</div>
+          <div *ngIf="product.variantLabel" class="name-variant">{{ product.variantLabel }}</div>
         </div>
 
         <div class="product-meta">
           <div class="category-tag">
-            <app-icon [name]="getCategoryIcon(product.categoryId)" size="1rem" ariaHidden="true" class="category-icon"></app-icon>
-            <span class="category-name">{{ getCategoryName(product.categoryId) }}</span>
+            <app-icon [name]="getCategoryIcon()" size="0.95rem" ariaHidden="true"></app-icon>
+            <span>{{ product.categoryNameEn || product.categoryNameKm || 'Other' }}</span>
           </div>
         </div>
 
-        <div class="product-price">
-          <div class="price-amount">{{ formatMoney(product.price) }}</div>
-          <div class="price-label">per item</div>
+        <!-- Editable price -->
+        <div class="product-price" (click)="startEdit($event)">
+          <div *ngIf="!editing" class="price-display">
+            <span class="price-currency">{{ currency === 'KHR' ? '៛' : '$' }}</span>
+            <span class="price-amount">{{ formatNumber(localPrice) }}</span>
+          </div>
+          <div *ngIf="editing" class="price-edit-shell" (click)="$event.stopPropagation()">
+            <span class="price-currency">{{ currency === 'KHR' ? '៛' : '$' }}</span>
+            <input
+              class="price-input"
+              type="number"
+              min="0"
+              step="100"
+              [(ngModel)]="localPrice"
+              (keydown.enter)="commitEdit($event)"
+              (keydown.escape)="cancelEdit($event)"
+              (blur)="commitEdit($event)"
+              #priceInput
+              autocomplete="off"
+            />
+          </div>
+          <div class="price-label">/ {{ product.saleUnitCode || 'item' }}</div>
         </div>
       </div>
 
       <!-- Out of Stock Overlay -->
       <div class="out-of-stock-overlay" *ngIf="product.outOfStock">
         <div class="overlay-content">
-          <app-icon name="block" size="2rem" ariaHidden="true" class="warning-icon"></app-icon>
+          <app-icon name="block" size="2rem" ariaHidden="true"></app-icon>
           <div class="warning-text">Out of Stock</div>
         </div>
       </div>
     </div>
   `
 })
-export class ProductCardComponent {
+export class ProductCardComponent implements OnChanges {
   @Input() product!: Product;
   @Input() currency = 'KHR';
+  @Input() cartQty = 0;
   @Output() add = new EventEmitter<Product>();
+  @ViewChild('priceInput') priceInputRef?: ElementRef<HTMLInputElement>;
+
+  localPrice = 0;
+  editing = false;
+
+  ngOnChanges() {
+    if (!this.editing) {
+      this.localPrice = this.product?.price ?? 0;
+    }
+  }
 
   select() {
     if (this.product.outOfStock) return;
-    this.add.emit(this.product);
+    if (this.editing) return; // don't add while editing price
+    this.add.emit({ ...this.product, price: this.localPrice });
   }
 
-  formatMoney(value: number): string {
-    if (this.currency === 'KHR') {
-      return `៛ ${Math.round(value).toLocaleString('en-US')}`;
+  startEdit(event: MouseEvent) {
+    if (this.product.outOfStock) return;
+    event.stopPropagation();
+    this.editing = true;
+    setTimeout(() => this.priceInputRef?.nativeElement?.select(), 10);
+  }
+
+  commitEdit(event: Event) {
+    event.stopPropagation();
+    if (this.localPrice < 0 || isNaN(this.localPrice)) {
+      this.localPrice = this.product.price;
     }
-    return `$ ${value.toFixed(2)}`;
+    this.editing = false;
+  }
+
+  cancelEdit(event: Event) {
+    event.stopPropagation();
+    this.localPrice = this.product.price;
+    this.editing = false;
+  }
+
+  formatNumber(value: number): string {
+    return Math.round(value).toLocaleString('en-US');
   }
 
   lowStock(): boolean {
-    return !!this.product.trackInventory && (this.product.stock ?? 0) > 0 && (this.product.stock ?? 0) <= 5;
+    return !!this.product.trackInventory
+      && (this.product.stock ?? 0) > 0
+      && (this.product.stock ?? 0) <= 5;
   }
 
   getPlaceholderIcon(): string {
-    const name = `${this.product?.nameEn || ''} ${this.product?.nameKm || ''}`.toLowerCase();
-    if (name.includes('coffee') || name.includes('កាហ្វេ') || name.includes('espresso')) return 'coffee';
-    if (name.includes('tea') || name.includes('តែ')) return 'local_cafe';
-    if (name.includes('bakery') || name.includes('នំ') || name.includes('muffin') || name.includes('croissant')) return 'bakery_dining';
-    if (name.includes('snack') || name.includes('fry') || name.includes('chips') || name.includes('ដំឡូង')) return 'fastfood';
-    return 'restaurant';
+    const name = `${this.product?.nameEn || ''} ${this.product?.nameKm || ''} ${this.product?.categoryNameEn || ''}`.toLowerCase();
+    // Beverages
+    if (name.includes('coffee') || name.includes('កាហ្វេ') || name.includes('latte') || name.includes('espresso')) return 'coffee';
+    if (name.includes('tea') || name.includes('តែ') || name.includes('bubble')) return 'local_cafe';
+    if (name.includes('juice') || name.includes('smoothie') || name.includes('drink') || name.includes('beverage') || name.includes('ភេសជ្ជៈ')) return 'local_drink';
+    if (name.includes('water') || name.includes('ទឹក')) return 'water_drop';
+    if (name.includes('beer') || name.includes('wine') || name.includes('alcohol')) return 'wine_bar';
+    // Bakery & desserts
+    if (name.includes('cake') || name.includes('bakery') || name.includes('bread') || name.includes('pastry') || name.includes('នំ')) return 'bakery_dining';
+    if (name.includes('ice cream') || name.includes('dessert')) return 'icecream';
+    // Meats & proteins
+    if (name.includes('beef') || name.includes('steak') || name.includes('burger') || name.includes('hamburger')) return 'lunch_dining';
+    if (name.includes('fish') || name.includes('seafood') || name.includes('shrimp') || name.includes('prawn') || name.includes('ត្រី')) return 'set_meal';
+    if (name.includes('chicken') || name.includes('pork') || name.includes('meat') || name.includes('sausage') || name.includes('meatball')) return 'kebab_dining';
+    // Rice & noodles
+    if (name.includes('rice') || name.includes('noodle') || name.includes('pasta') || name.includes('បាយ')) return 'rice_bowl';
+    // Pizza
+    if (name.includes('pizza')) return 'local_pizza';
+    // Snacks & fast food
+    if (name.includes('snack') || name.includes('chips') || name.includes('fries') || name.includes('fast food')) return 'fastfood';
+    // Fruit & vegetables
+    if (name.includes('fruit') || name.includes('ផ្លែ') || name.includes('apple') || name.includes('mango')) return 'nutrition';
+    if (name.includes('salad') || name.includes('vegetable') || name.includes('veg')) return 'eco';
+    // Packages & boxes
+    if (name.includes('box') || name.includes('pack') || name.includes('bundle') || name.includes('set')) return 'inventory_2';
+    // Category fallbacks
+    if (name.includes('meal') || name.includes('food') || name.includes('អាហារ') || name.includes('restaurant')) return 'dinner_dining';
+    return 'inventory_2';
   }
 
-  getCategoryIcon(categoryId: number | string | null | undefined): string {
-    const map: { [key: string]: string } = {
-      1: 'coffee',
-      2: 'bakery_dining',
-      3: 'fastfood',
-      4: 'restaurant',
-      5: 'inventory'
-    };
-    if (categoryId == null) return map['5'];
-    return map[categoryId] || map['5'];
-  }
-
-  getCategoryName(categoryId: number | string | null | undefined): string {
-    if (categoryId == null) return 'Other';
-    const categoryMap: { [key: string]: string } = {
-      1: 'Beverages',
-      2: 'Bakery',
-      3: 'Snacks',
-      4: 'Meals',
-      5: 'Other'
-    };
-    return categoryMap[categoryId] || 'Other';
+  getCategoryIcon(): string {
+    const name = `${this.product?.categoryNameEn || ''} ${this.product?.categoryNameKm || ''}`.toLowerCase();
+    if (name.includes('beverage') || name.includes('drink') || name.includes('coffee') || name.includes('ភេសជ្ជៈ')) return 'coffee';
+    if (name.includes('bakery') || name.includes('bread') || name.includes('នំ')) return 'bakery_dining';
+    if (name.includes('snack') || name.includes('fast')) return 'fastfood';
+    if (name.includes('meal') || name.includes('food') || name.includes('rice') || name.includes('អាហារ')) return 'restaurant';
+    if (name.includes('fruit') || name.includes('veg') || name.includes('ផ្លែ')) return 'nutrition';
+    return 'inventory_2';
   }
 }

@@ -3,6 +3,7 @@ import { DatePipe, DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -88,7 +89,7 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
         </div>
         <div class="pos-section">
           <div class="text-xs text-slate-500">Inventory Value</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ valuation().totalValue | number:'1.2-2' }}</div>
+          <div class="text-2xl font-semibold text-slate-900">{{ currencySymbol() }} {{ valuation().totalValue | number:'1.2-2' }}</div>
           <div class="text-xs text-slate-400">Weighted stock value</div>
         </div>
         <div class="pos-section">
@@ -365,6 +366,8 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
 export class InventoryPageComponent {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
 
   tab = signal<InventoryWorkspaceTab>('stock');
   stockAction = signal<'STOCK_IN' | 'ADJUSTMENT'>('STOCK_IN');
@@ -402,6 +405,7 @@ export class InventoryPageComponent {
   );
 
   constructor() {
+    this.currency.load();
     this.loadStores();
     this.loadTrackedProducts();
     this.load();

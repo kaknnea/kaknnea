@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
+import { SettingsDataService } from '../settings/settings-data.service';
+import { formatCurrency } from '../../core/utils/currency.util';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ManagerApprovalModalComponent } from '../../pos/components/manager-approval-modal.component';
 
@@ -31,7 +33,7 @@ interface RefundLineForm {
 @Component({
   selector: 'app-customer-detail-page',
   standalone: true,
-  imports: [NgFor, NgIf, NgClass, FormsModule, RouterLink, IconComponent, ManagerApprovalModalComponent],
+  imports: [NgFor, NgIf, NgClass, FormsModule, RouterLink, IconComponent, ManagerApprovalModalComponent, DecimalPipe],
   template: `
     <div class="pos-page animate-slideUp" (click)="closeActionMenu()">
 
@@ -776,6 +778,16 @@ interface RefundLineForm {
             </div>
           </div>
 
+          <!-- Delete confirm strip -->
+          <div *ngIf="showDeleteCustomerConfirm()"
+               class="mt-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
+            <span class="text-sm font-medium text-rose-700">Permanently delete "{{ customerName() }}"? This cannot be undone.</span>
+            <div class="flex gap-2">
+              <button class="pos-secondary-button text-xs" (click)="showDeleteCustomerConfirm.set(false)">Cancel</button>
+              <button class="pos-button bg-rose-600 hover:bg-rose-700 text-xs" (click)="confirmDeleteCustomer()">Delete</button>
+            </div>
+          </div>
+
           <div class="mt-5 flex justify-between">
             <button class="pos-secondary-button text-rose-600 hover:bg-rose-50 hover:border-rose-200"
                     (click)="deleteCustomer()">Delete Customer</button>
@@ -911,6 +923,7 @@ export class CustomerDetailPageComponent {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private i18n = inject(I18nService);
+  private settingsData = inject(SettingsDataService);
 
   t = (key: string) => this.i18n.t(key);
 
@@ -940,6 +953,7 @@ export class CustomerDetailPageComponent {
   showRefundApprovalModal = signal(false);
   showReceiptModal        = signal(false);
   showEditModal           = signal(false);
+  showDeleteCustomerConfirm = signal(false);
 
   actionMenuOpen   = signal<number | null>(null);
   activeTab        = signal<CustomerDetailTab>('OVERVIEW');
@@ -955,6 +969,7 @@ export class CustomerDetailPageComponent {
   receiptData    = signal<any | null>(null);
 
   invoiceSettings = signal<any>({ defaultInvoiceFormat: 'STANDARD' });
+  businessSettings = signal<any>({ currency: 'KHR' });
 
   // Edit form — plain object (not a signal, simpler with ngModel)
   editForm: any = {};
@@ -1086,6 +1101,9 @@ export class CustomerDetailPageComponent {
     this.api.get<any>('/api/settings/invoice').subscribe({
       next: res => { if (res) this.invoiceSettings.set(res); }
     });
+    this.api.get<any>('/api/settings/business').subscribe({
+      next: res => { if (res) this.businessSettings.set(res); }
+    });
     this.reload();
   }
 
@@ -1146,27 +1164,11 @@ export class CustomerDetailPageComponent {
   }
 
   // ── Edit Customer ───────────────────────────────────────────────────
+  // ── Edit Customer ───────────────────────────────────────────────────
   openEditModal() {
     const c = this.customer();
-    if (!c) return;
-    this.editForm = {
-      nameEn: c.nameEn || '',
-      nameKm: c.nameKm || '',
-      displayName: c.displayName || '',
-      code: c.code || '',
-      phone: c.phone || '',
-      email: c.email || '',
-      address: c.address || '',
-      contactPerson: c.contactPerson || '',
-      taxNumber: c.taxNumber || '',
-      notes: c.notes || '',
-      type: c.type || 'RETAIL',
-      status: c.status || 'ACTIVE',
-      paymentTerms: c.paymentTerms || '',
-      creditLimit: Number(c.creditLimit ?? 0),
-      creditHold: c.creditHold === true
-    };
-    this.showEditModal.set(true);
+    if (!c?.id) return;
+    this.router.navigate(['/customers', c.id, 'edit']);
   }
 
   closeEditModal() { this.showEditModal.set(false); }
@@ -1401,9 +1403,14 @@ export class CustomerDetailPageComponent {
 
   // ── Delete ───────────────────────────────────────────────────────────
   deleteCustomer() {
+    if (!this.customer()) return;
+    this.showDeleteCustomerConfirm.set(true);
+  }
+
+  confirmDeleteCustomer() {
     const c = this.customer();
     if (!c) return;
-    if (!confirm(`Permanently delete customer "${this.customerName()}"? This cannot be undone.`)) return;
+    this.showDeleteCustomerConfirm.set(false);
     this.api.delete(`/api/customers/${c.id}`).subscribe({
       next: () => { this.toast.success('Customer deleted'); this.router.navigate(['/customers']); },
       error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to delete'); }
@@ -1549,10 +1556,19 @@ export class CustomerDetailPageComponent {
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' });
   }
 
-  formatMoney(value: any): string {
-    const n = Number(value ?? 0);
-    return Number.isFinite(n) ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(n)) : '0';
+  getCurrency(): string {
+    return this.businessSettings()?.currency || this.invoiceSettings()?.currency || 'KHR';
   }
 
-  formatCurrency(value: any): string { return `៛ ${this.formatMoney(value)}`; }
+  formatMoney(value: any): string {
+    const n = Number(value ?? 0);
+    if (!Number.isFinite(n)) {
+      return formatCurrency(0, this.getCurrency());
+    }
+    return formatCurrency(n, this.getCurrency());
+  }
+
+  formatCurrency(value: any): string {
+    return this.formatMoney(value);
+  }
 }

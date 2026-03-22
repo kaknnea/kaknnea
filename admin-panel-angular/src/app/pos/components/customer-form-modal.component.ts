@@ -1,7 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
 
 interface CustomerForm {
@@ -31,9 +32,9 @@ interface CustomerForm {
       class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
       (click)="onBackdropClick()"
     >
-      <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl">
-        <!-- Header -->
-        <div class="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white px-6 py-4 flex items-center justify-between">
+      <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl flex flex-col" style="max-height:min(92dvh,780px)">
+        <!-- Header (sticky) -->
+        <div class="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white px-6 py-4 flex items-center justify-between flex-shrink-0 rounded-t-lg">
           <h2 class="text-xl font-bold">
             {{ editingCustomerId ? 'Edit Customer' : 'Create New Customer' }}
           </h2>
@@ -42,8 +43,8 @@ interface CustomerForm {
           </button>
         </div>
 
-        <!-- Form -->
-        <form [formGroup]="form" (ngSubmit)="submit()" class="p-6 space-y-4">
+        <!-- Form (scrollable body) -->
+        <form [formGroup]="form" (ngSubmit)="submit()" class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-4">
           <div class="grid gap-4 md:grid-cols-2">
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1">
@@ -205,7 +206,7 @@ interface CustomerForm {
           <!-- Credit Limit -->
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1">
-              Credit Limit ($)
+              Credit Limit ({{ currencySymbol() }})
             </label>
             <input
               type="number"
@@ -283,6 +284,9 @@ interface CustomerForm {
   `,
 })
 export class CustomerFormModalComponent implements OnInit {
+  private currency = inject(CurrencyService);
+  readonly currencySymbol = this.currency.symbol;
+
   isOpen = signal(false);
   isSubmitting = signal(false);
   editingCustomerId: number | null = null;
@@ -294,6 +298,7 @@ export class CustomerFormModalComponent implements OnInit {
     private fb: FormBuilder,
     private api: ApiService
   ) {
+    this.currency.load();
     this.initForm();
   }
 

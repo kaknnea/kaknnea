@@ -117,22 +117,32 @@ export interface SearchSelectOption {
       min-height: 2.8rem;
     }
     .search-select-list {
-      max-height: min(16rem, calc(100vh - 8rem));
+      max-height: min(22rem, calc(100vh - 8rem));
       overflow: auto;
       display: grid;
-      gap: 0.3rem;
+      gap: 0.2rem;
     }
     .search-select-option {
       width: 100%;
-      border-radius: 0.85rem;
-      padding: 0.8rem 0.9rem;
+      border-radius: 0.65rem;
+      padding: 0.55rem 0.75rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 0.75rem;
       text-align: left;
       color: #16362d;
       background: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      font-size: 0.875rem;
+    }
+    .search-select-option > span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
     }
     .search-select-option:hover:not(:disabled) {
       background: #eef6f2;
@@ -142,11 +152,15 @@ export interface SearchSelectOption {
       cursor: not-allowed;
     }
     .search-select-meta {
-      font-size: 0.72rem;
+      flex-shrink: 0;
+      font-size: 0.7rem;
       font-weight: 700;
       letter-spacing: 0.05em;
       text-transform: uppercase;
       color: #537369;
+      background: #eef6f2;
+      border-radius: 999px;
+      padding: 0.1rem 0.45rem;
     }
     .search-select-empty {
       padding: 0.9rem;
@@ -245,13 +259,17 @@ export class SearchSelectComponent implements ControlValueAccessor {
         ? Math.max(12, rect.top - Math.min(320, maxHeight + 56))
         : rect.bottom + 8;
 
+      const panelWidth = Math.max(380, rect.width);
+      // clamp left so panel doesn't overflow viewport
+      const left = Math.min(rect.left, window.innerWidth - panelWidth - 8);
+
       this.panelStyle = {
         position: 'fixed',
         top: `${top}px`,
-        left: `${rect.left}px`,
-        width: `${rect.width}px`,
+        left: `${Math.max(8, left)}px`,
+        width: `${panelWidth}px`,
         zIndex: '1000',
-        maxHeight: `${Math.max(180, maxHeight + 56)}px`
+        maxHeight: `${Math.max(200, maxHeight + 56)}px`
       };
     });
   }

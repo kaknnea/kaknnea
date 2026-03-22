@@ -1,8 +1,9 @@
 import { Component, computed, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { authSignal, hasAuthPermission } from '../../core/auth/auth.store';
@@ -92,37 +93,37 @@ interface ProductPageResponse {
       <div class="pos-section qb-products-hero">
         <div class="qb-products-hero-top">
           <div>
-            <div class="pos-label"><app-icon name="inventory_2" size="1.25rem" ariaHidden="true"></app-icon> Product Catalog</div>
-            <div class="pos-heading">Products</div>
-            <div class="pos-subtitle">Manage item codes, inventory, pricing, and catalog status from one business-friendly list.</div>
+            <div class="pos-label"><app-icon name="inventory_2" size="1.25rem" ariaHidden="true"></app-icon> {{ t('products.catalog.label') }}</div>
+            <div class="pos-heading">{{ t('products.heading') }}</div>
+            <div class="pos-subtitle">{{ t('products.subtitle') }}</div>
           </div>
           <div class="qb-products-hero-actions">
-            <button class="pos-secondary-button" (click)="exportProducts()"><app-icon name="download" size="1rem" ariaHidden="true"></app-icon> Export</button>
-            <button class="pos-secondary-button" (click)="loadProducts()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh</button>
-            <a class="pos-button" routerLink="/products/new"><app-icon name="add" size="1.1rem" ariaHidden="true"></app-icon> New Product</a>
+            <button class="pos-secondary-button" (click)="exportProducts()"><app-icon name="download" size="1rem" ariaHidden="true"></app-icon> {{ t('products.btn.export') }}</button>
+            <button class="pos-secondary-button" (click)="loadProducts()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('products.btn.refresh') }}</button>
+            <a class="pos-button" routerLink="/products/new"><app-icon name="add" size="1.1rem" ariaHidden="true"></app-icon> {{ t('products.btn.new_product') }}</a>
           </div>
         </div>
 
         <div class="qb-stats-grid">
           <div class="qb-stat-card qb-stat-blue">
-            <div class="qb-stat-label"><app-icon name="inventory" size="1rem" ariaHidden="true"></app-icon> Total Products</div>
+            <div class="qb-stat-label"><app-icon name="inventory" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.total') }}</div>
             <div class="qb-stat-value">{{ totalElements() }}</div>
-            <div class="qb-stat-copy">{{ products().length }} on this page</div>
+            <div class="qb-stat-copy">{{ products().length }} {{ t('products.stat.total_sub') }}</div>
           </div>
           <div class="qb-stat-card qb-stat-green">
-            <div class="qb-stat-label"><app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon> Active</div>
+            <div class="qb-stat-label"><app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.active') }}</div>
             <div class="qb-stat-value">{{ activeCount() }}</div>
-            <div class="qb-stat-copy">Ready to sell or use</div>
+            <div class="qb-stat-copy">{{ t('products.stat.active_sub') }}</div>
           </div>
           <div class="qb-stat-card qb-stat-amber">
-            <div class="qb-stat-label"><app-icon name="warning" size="1rem" ariaHidden="true"></app-icon> Low Stock</div>
+            <div class="qb-stat-label"><app-icon name="warning" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.low_stock') }}</div>
             <div class="qb-stat-value">{{ lowStockCount() }}</div>
-            <div class="qb-stat-copy">Tracked items needing attention</div>
+            <div class="qb-stat-copy">{{ t('products.stat.low_stock_sub') }}</div>
           </div>
           <div class="qb-stat-card qb-stat-emerald">
-            <div class="qb-stat-label"><app-icon name="payments" size="1rem" ariaHidden="true"></app-icon> Est. Stock Value</div>
-            <div class="qb-stat-value">KHR {{ estimatedInventoryValue() | number:'1.0-0' }}</div>
-            <div class="qb-stat-copy">Current page inventory value</div>
+            <div class="qb-stat-label"><app-icon name="payments" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.stock_value') }}</div>
+            <div class="qb-stat-value">{{ currencySymbol() }} {{ estimatedInventoryValue() | number:'1.0-0' }}</div>
+            <div class="qb-stat-copy">{{ t('products.stat.stock_value_sub') }}</div>
           </div>
         </div>
       </div>
@@ -130,52 +131,52 @@ interface ProductPageResponse {
       <div class="pos-section">
         <div class="qb-toolbar">
           <div class="qb-toolbar-search">
-            <label class="pos-label">Search</label>
-            <input class="pos-input" placeholder="Search by code, name, or barcode" [(ngModel)]="query" (keyup.enter)="applyFilters()" />
+            <label class="pos-label">{{ t('products.filter.search') }}</label>
+            <input class="pos-input" [placeholder]="t('products.filter.search_placeholder')" [(ngModel)]="query" (keyup.enter)="applyFilters()" />
           </div>
           <div>
-            <label class="pos-label">Category</label>
+            <label class="pos-label">{{ t('products.filter.category') }}</label>
             <select class="pos-input" [(ngModel)]="categoryFilter" (change)="applyFilters()">
-              <option [ngValue]="null">All categories</option>
+              <option [ngValue]="null">{{ t('products.filter.all_categories') }}</option>
               <option *ngFor="let c of categories()" [ngValue]="c.id">{{ c.nameKm }} • {{ c.nameEn }}</option>
             </select>
           </div>
           <div>
-            <label class="pos-label">Status</label>
+            <label class="pos-label">{{ t('products.filter.status') }}</label>
             <select class="pos-input" [(ngModel)]="statusFilter" (change)="applyFilters()">
-              <option value="ALL">All statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
+              <option value="ALL">{{ t('products.filter.all_statuses') }}</option>
+              <option value="ACTIVE">{{ t('products.filter.status_active') }}</option>
+              <option value="INACTIVE">{{ t('products.filter.status_inactive') }}</option>
             </select>
           </div>
           <div>
-            <label class="pos-label">Type</label>
+            <label class="pos-label">{{ t('products.filter.type') }}</label>
             <select class="pos-input" [(ngModel)]="productTypeFilter" (change)="applyFilters()">
-              <option [ngValue]="null">All types</option>
+              <option [ngValue]="null">{{ t('products.filter.all_types') }}</option>
               <option *ngFor="let type of productTypes" [ngValue]="type">{{ typeLabel(type) }}</option>
             </select>
           </div>
           <div class="qb-toolbar-buttons">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ products().length }} results</div>
-            <button class="pos-secondary-button" (click)="clearFilters()">Clear</button>
+            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ products().length }} {{ t('products.filter.results') }}</div>
+            <button class="pos-secondary-button" (click)="clearFilters()">{{ t('products.btn.clear') }}</button>
           </div>
         </div>
 
         <div *ngIf="products().length === 0" class="empty-state">
           <app-icon name="inventory" size="4rem" ariaHidden="true"></app-icon>
-          <strong>No products found</strong>
-          <span>Try changing filters or add a new product.</span>
+          <strong>{{ t('products.empty.title') }}</strong>
+          <span>{{ t('products.empty.subtitle') }}</span>
         </div>
 
         <div class="products-table-shell overflow-visible">
           <div class="products-table-header">
-            <div>Code</div>
-            <div>Name</div>
-            <div>Category</div>
-            <div>Quantity</div>
-            <div>Price</div>
-            <div>Status</div>
-            <div class="text-right">Actions</div>
+            <div>{{ t('products.table.code') }}</div>
+            <div>{{ t('products.table.name') }}</div>
+            <div>{{ t('products.table.category') }}</div>
+            <div>{{ t('products.table.quantity') }}</div>
+            <div>{{ t('products.table.price') }}</div>
+            <div>{{ t('products.table.status') }}</div>
+            <div class="text-right">{{ t('products.table.actions') }}</div>
           </div>
 
           <div *ngIf="products().length > 0" class="products-table-body">
@@ -194,30 +195,30 @@ interface ProductPageResponse {
                 </div>
                 <div class="min-w-0">
                   <div class="font-semibold text-slate-900 line-clamp-1">{{ product.nameEn }}</div>
-                  <div class="text-sm text-slate-500 line-clamp-1">{{ product.nameKm || 'No Khmer name' }}</div>
+                  <div class="text-sm text-slate-500 line-clamp-1">{{ product.nameKm || t('products.field.no_khmer_name') }}</div>
                   <div class="text-xs text-slate-400 line-clamp-1">{{ typeLabel(product.productType || 'SALE_ITEM') }}</div>
                 </div>
               </div>
 
               <div class="text-sm text-slate-600">
                 <span class="qb-category-pill" [ngClass]="categoryPillClass(product.categoryNameEn || product.categoryNameKm || '')">
-                  {{ product.categoryNameEn || product.categoryNameKm || 'Unassigned' }}
+                  {{ product.categoryNameEn || product.categoryNameKm || t('products.row.unassigned') }}
                 </span>
               </div>
 
               <div class="text-sm text-slate-600">
-                <div class="qb-qty-value">{{ product.stock ?? 0 }} <span>{{ product.stockUnitCode || 'EACH' }}</span></div>
+                <div class="qb-qty-value">{{ product.stock ?? 0 }} <span>{{ product.stockUnitCode || t('products.row.each') }}</span></div>
                 <div class="text-xs" [ngClass]="product.outOfStock ? 'text-rose-600' : product.lowStock ? 'text-amber-600' : 'text-slate-400'">
                   <ng-container *ngIf="product.trackInventory; else noTrack">
-                    {{ product.outOfStock ? 'Out of stock' : product.lowStock ? 'Low stock' : 'In stock' }}
+                    {{ product.outOfStock ? t('products.row.out_of_stock') : product.lowStock ? t('products.row.low_stock') : t('products.row.in_stock') }}
                   </ng-container>
-                  <ng-template #noTrack>Inventory off</ng-template>
+                  <ng-template #noTrack>{{ t('products.row.inventory_off') }}</ng-template>
                 </div>
               </div>
 
               <div class="text-sm text-slate-600">
-                <div class="qb-price-value">KHR {{ product.price | number:'1.2-2' }}</div>
-                <div class="text-xs text-slate-500">Cost {{ product.cost || 0 | number:'1.2-2' }}</div>
+                <div class="qb-price-value">{{ currencySymbol() }} {{ product.price | number:'1.2-2' }}</div>
+                <div class="text-xs text-slate-500">{{ t('products.row.cost') }} {{ product.cost || 0 | number:'1.2-2' }}</div>
               </div>
 
               <div class="behavior-badges">
@@ -229,10 +230,10 @@ interface ProductPageResponse {
               <div class="products-actions relative">
                 <app-more-menu
                   [items]="[
-                    { label: 'Edit', action: 'edit' },
-                    { label: 'History', action: 'history' },
-                    { label: 'Adjust', action: 'adjust', disabled: !product.trackInventory },
-                    { label: product.active ? 'Archive' : 'Restore', action: 'archive' }
+                    { label: t('products.action.edit'), action: 'edit' },
+                    { label: t('products.action.history'), action: 'history' },
+                    { label: t('products.action.adjust'), action: 'adjust', disabled: !product.trackInventory },
+                    { label: product.active ? t('products.action.archive') : t('products.action.restore'), action: 'archive' }
                   ]"
                   (select)="handleProductAction($event, product)">
                 </app-more-menu>
@@ -241,10 +242,10 @@ interface ProductPageResponse {
           </div>
 
           <div class="qb-table-footer mt-4">
-            <div class="text-xs text-slate-400">Page {{ page() + 1 }} of {{ totalPages() || 1 }}</div>
+            <div class="text-xs text-slate-400">{{ t('products.pagination.page') }} {{ page() + 1 }} {{ t('products.pagination.of') }} {{ totalPages() || 1 }}</div>
             <div class="flex gap-2">
-              <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">Prev</button>
-              <button class="pos-secondary-button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">Next</button>
+              <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">{{ t('products.btn.prev') }}</button>
+              <button class="pos-secondary-button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">{{ t('products.btn.next') }}</button>
             </div>
           </div>
         </div>
@@ -254,19 +255,19 @@ interface ProductPageResponse {
       <aside *ngIf="drawerOpen()" class="product-drawer" (click)="$event.stopPropagation()">
         <div class="drawer-header">
           <div>
-            <div class="pos-label"><app-icon name="inventory_2" size="1.1rem" ariaHidden="true"></app-icon> Product workspace</div>
-            <div class="text-2xl font-semibold text-slate-900">{{ isHistoryMode() ? 'Product history' : isEditing() ? 'Edit Product' : 'Add Product' }}</div>
+            <div class="pos-label"><app-icon name="inventory_2" size="1.1rem" ariaHidden="true"></app-icon> {{ t('products.drawer.label') }}</div>
+            <div class="text-2xl font-semibold text-slate-900">{{ isHistoryMode() ? t('products.drawer.history') : isEditing() ? t('products.drawer.edit_product') : t('products.drawer.add_product') }}</div>
             <div class="text-sm text-slate-500" *ngIf="!isHistoryMode()">
-              Configure POS visibility, inventory behavior, purchasing, and conversion rules.
+              {{ t('products.drawer.configure_subtitle') }}
             </div>
           </div>
-          <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">Close</button>
+          <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">{{ t('products.drawer.close') }}</button>
         </div>
 
         <div *ngIf="isHistoryMode()" class="drawer-body">
           <div class="drawer-section">
-            <div class="drawer-section-title">History</div>
-            <div *ngIf="history().length === 0" class="text-sm text-slate-400">No product activity yet.</div>
+            <div class="drawer-section-title">{{ t('products.drawer.history') }}</div>
+            <div *ngIf="history().length === 0" class="text-sm text-slate-400">{{ t('products.drawer.no_activity') }}</div>
             <div class="history-list" *ngIf="history().length > 0">
               <div *ngFor="let entry of history()" class="history-item">
                 <div>
@@ -275,7 +276,7 @@ interface ProductPageResponse {
                 </div>
                 <div class="text-right">
                   <div class="font-semibold">{{ entry.quantity }}</div>
-                  <div class="text-xs text-slate-400">{{ entry.notes || 'No notes' }}</div>
+                  <div class="text-xs text-slate-400">{{ entry.notes || t('products.field.no_notes') }}</div>
                 </div>
               </div>
             </div>
@@ -284,27 +285,27 @@ interface ProductPageResponse {
 
         <div *ngIf="!isHistoryMode()" class="drawer-body">
           <div class="drawer-section">
-            <div class="drawer-section-title">Basics</div>
+            <div class="drawer-section-title">{{ t('products.section.basics') }}</div>
             <div class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">SKU</label>
+                <label class="pos-label">{{ t('products.field.sku') }}</label>
                 <input class="pos-input" [ngModel]="form().sku" (ngModelChange)="updateField('sku', $event)" />
               </div>
               <div>
-                <label class="pos-label">Barcode</label>
+                <label class="pos-label">{{ t('products.field.barcode') }}</label>
                 <input class="pos-input" [ngModel]="form().barcode" (ngModelChange)="updateField('barcode', $event)" />
               </div>
               <div>
-                <label class="pos-label">Name (EN)</label>
+                <label class="pos-label">{{ t('products.field.name_en') }}</label>
                 <input class="pos-input" [ngModel]="form().nameEn" (ngModelChange)="updateField('nameEn', $event)" />
               </div>
               <div>
-                <label class="pos-label">Name (KM)</label>
+                <label class="pos-label">{{ t('products.field.name_km') }}</label>
                 <input class="pos-input" [ngModel]="form().nameKm" (ngModelChange)="updateField('nameKm', $event)" />
               </div>
               <div>
                 <div class="flex items-center justify-between">
-                  <label class="pos-label">Category</label>
+                  <label class="pos-label">{{ t('products.field.category') }}</label>
                   <button
                     *ngIf="canManageCategory()"
                     class="pos-secondary-button min-h-0 px-2.5 py-1.5"
@@ -315,39 +316,39 @@ interface ProductPageResponse {
                   </button>
                 </div>
                 <select class="pos-input" [ngModel]="form().categoryId" (ngModelChange)="updateField('categoryId', $event)">
-                  <option [ngValue]="null">Select category</option>
+                  <option [ngValue]="null">{{ t('products.field.select_category') }}</option>
                   <option *ngFor="let c of categories()" [ngValue]="c.id">{{ c.nameKm }} • {{ c.nameEn }}</option>
                 </select>
               </div>
               <div>
-                <label class="pos-label">Product Type</label>
+                <label class="pos-label">{{ t('products.field.type') }}</label>
                 <select class="pos-input" [ngModel]="form().productType" (ngModelChange)="updateField('productType', $event)">
                   <option *ngFor="let type of productTypes" [ngValue]="type">{{ typeLabel(type) }}</option>
                 </select>
               </div>
               <div>
-                <label class="pos-label">Parent Product</label>
+                <label class="pos-label">{{ t('products.field.parent_product') }}</label>
                 <select class="pos-input" [ngModel]="form().parentProductId" (ngModelChange)="updateField('parentProductId', $event)">
-                  <option [ngValue]="null">No parent</option>
+                  <option [ngValue]="null">{{ t('products.field.no_parent') }}</option>
                   <option *ngFor="let product of inventoryProducts()" [ngValue]="product.id">{{ product.nameEn }}</option>
                 </select>
               </div>
               <div>
-                <label class="pos-label">Variant Label</label>
-                <input class="pos-input" [ngModel]="form().variantLabel" (ngModelChange)="updateField('variantLabel', $event)" placeholder="Size / flavor / color" />
+                <label class="pos-label">{{ t('products.field.variant_label') }}</label>
+                <input class="pos-input" [ngModel]="form().variantLabel" (ngModelChange)="updateField('variantLabel', $event)" [placeholder]="t('products.field.variant_placeholder')" />
               </div>
             </div>
           </div>
 
           <div class="drawer-section">
-            <div class="drawer-section-title">Sales & Pricing</div>
+            <div class="drawer-section-title">{{ t('products.section.sales_pricing') }}</div>
             <div class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">Price (KHR)</label>
+                <label class="pos-label">{{ t('products.field.price') }} ({{ currencySymbol() }})</label>
                 <input class="pos-input" type="number" [ngModel]="form().price" (ngModelChange)="updateNumber('price', $event)" />
               </div>
               <div>
-                <label class="pos-label">Sale Unit</label>
+                <label class="pos-label">{{ t('products.field.sale_unit') }}</label>
                 <select class="pos-input" [ngModel]="form().saleUnitId" (ngModelChange)="updateField('saleUnitId', $event)">
                   <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                 </select>
@@ -356,34 +357,34 @@ interface ProductPageResponse {
             <div class="toggle-grid">
               <label class="toggle-card">
                 <input type="checkbox" [checked]="form().sellable" (change)="updateField('sellable', $any($event.target).checked)" />
-                <span>Show in POS</span>
+                <span>{{ t('products.field.show_in_pos') }}</span>
               </label>
               <label class="toggle-card">
                 <input type="checkbox" [checked]="form().active" (change)="updateField('active', $any($event.target).checked)" />
-                <span>Record active</span>
+                <span>{{ t('products.field.record_active') }}</span>
               </label>
             </div>
           </div>
 
           <div class="drawer-section">
-            <div class="drawer-section-title">Inventory & Purchasing</div>
+            <div class="drawer-section-title">{{ t('products.section.inventory') }}</div>
             <div class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">Cost (KHR)</label>
+                <label class="pos-label">{{ t('products.field.cost') }} ({{ currencySymbol() }})</label>
                 <input class="pos-input" type="number" [ngModel]="form().cost" (ngModelChange)="updateNumber('cost', $event)" />
               </div>
               <div>
-                <label class="pos-label">Low Stock Threshold</label>
+                <label class="pos-label">{{ t('products.field.threshold') }}</label>
                 <input class="pos-input" type="number" [ngModel]="form().lowStockThreshold" (ngModelChange)="updateNumber('lowStockThreshold', $event)" />
               </div>
               <div>
-                <label class="pos-label">Purchase Unit</label>
+                <label class="pos-label">{{ t('products.field.purchase_unit') }}</label>
                 <select class="pos-input" [ngModel]="form().purchaseUnitId" (ngModelChange)="updateField('purchaseUnitId', $event)">
                   <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                 </select>
               </div>
               <div>
-                <label class="pos-label">Stock Unit</label>
+                <label class="pos-label">{{ t('products.field.stock_unit') }}</label>
                 <select class="pos-input" [ngModel]="form().stockUnitId" (ngModelChange)="updateField('stockUnitId', $event)">
                   <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                 </select>
@@ -392,81 +393,81 @@ interface ProductPageResponse {
             <div class="toggle-grid">
               <label class="toggle-card">
                 <input type="checkbox" [checked]="form().trackInventory" (change)="updateField('trackInventory', $any($event.target).checked)" />
-                <span>Track inventory</span>
+                <span>{{ t('products.field.track_inventory') }}</span>
               </label>
               <label class="toggle-card">
                 <input type="checkbox" [checked]="form().purchasable" (change)="updateField('purchasable', $any($event.target).checked)" />
-                <span>Allowed in purchase orders</span>
+                <span>{{ t('products.field.allowed_in_po') }}</span>
               </label>
             </div>
           </div>
 
           <div class="drawer-section">
-            <div class="drawer-section-title">Media</div>
+            <div class="drawer-section-title">{{ t('products.section.media') }}</div>
             <app-image-upload-field
-              title="Primary product image"
+              [title]="t('products.field.primary_image')"
               [value]="form().imageUrl"
               (valueChange)="updateField('imageUrl', $event)"
             ></app-image-upload-field>
 
             <div class="mt-4 flex items-center justify-between">
-              <label class="pos-label">Additional Images</label>
+              <label class="pos-label">{{ t('products.field.additional_images') }}</label>
               <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="addImage()" type="button">
-                <app-icon name="add_photo_alternate" size="1rem" ariaHidden="true"></app-icon> Add Image
+                <app-icon name="add_photo_alternate" size="1rem" ariaHidden="true"></app-icon> {{ t('products.field.add_image') }}
               </button>
             </div>
-            <div *ngIf="form().images.length === 0" class="text-xs text-slate-400">No extra images added.</div>
+            <div *ngIf="form().images.length === 0" class="text-xs text-slate-400">{{ t('products.field.no_extra_images') }}</div>
             <div *ngFor="let img of form().images; let i = index" class="mt-2 grid gap-2 md:grid-cols-[1fr_auto_auto]">
               <app-image-upload-field
-                title="Additional image"
+                [title]="t('products.field.additional_image')"
                 [value]="img.url"
                 (valueChange)="updateImageUrl(i, $event)"
               ></app-image-upload-field>
               <button class="pos-secondary-button" [ngClass]="img.primary ? 'border-emerald-300 text-emerald-700' : ''" (click)="setPrimary(i)" type="button">
-                {{ img.primary ? 'Primary' : 'Set Primary' }}
+                {{ img.primary ? t('products.field.primary') : t('products.field.set_primary') }}
               </button>
-              <button class="pos-secondary-button" (click)="removeImage(i)" type="button">Remove</button>
+              <button class="pos-secondary-button" (click)="removeImage(i)" type="button">{{ t('products.field.remove') }}</button>
             </div>
           </div>
 
           <div class="drawer-section">
             <div class="flex items-center justify-between">
-              <div class="drawer-section-title">Unit Conversion</div>
+              <div class="drawer-section-title">{{ t('products.section.conversion') }}</div>
               <button class="pos-secondary-button min-h-0 px-3 py-2" type="button" (click)="saveConversion()" [disabled]="!form().id">
-                Save Rule
+                {{ t('products.field.save_rule') }}
               </button>
             </div>
-            <div *ngIf="!form().id" class="text-xs text-slate-400">Save the product first to add conversion rules.</div>
+            <div *ngIf="!form().id" class="text-xs text-slate-400">{{ t('products.field.save_first') }}</div>
             <div *ngIf="form().id" class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">Target Product</label>
+                <label class="pos-label">{{ t('products.field.target_product') }}</label>
                 <select class="pos-input" [(ngModel)]="conversionForm.targetProductId">
-                  <option [ngValue]="null">Select target SKU</option>
-                  <option *ngFor="let product of conversionTargets()" [ngValue]="product.id">{{ product.nameEn }} • {{ product.stockUnitCode || 'EACH' }}</option>
+                  <option [ngValue]="null">{{ t('products.field.select_target_sku') }}</option>
+                  <option *ngFor="let product of conversionTargets()" [ngValue]="product.id">{{ product.nameEn }} • {{ product.stockUnitCode || t('products.row.each') }}</option>
                 </select>
               </div>
               <div>
-                <label class="pos-label">Conversion Type</label>
+                <label class="pos-label">{{ t('products.field.conversion_type') }}</label>
                 <select class="pos-input" [(ngModel)]="conversionForm.conversionType">
-                  <option [ngValue]="'PURCHASE_TO_STOCK'">Purchase to stock</option>
-                  <option [ngValue]="'PACK_BREAK'">Pack break</option>
-                  <option [ngValue]="'PRODUCTION'">Production</option>
+                  <option [ngValue]="'PURCHASE_TO_STOCK'">{{ t('products.conversion.purchase_to_stock') }}</option>
+                  <option [ngValue]="'PACK_BREAK'">{{ t('products.conversion.pack_break') }}</option>
+                  <option [ngValue]="'PRODUCTION'">{{ t('products.conversion.production') }}</option>
                 </select>
               </div>
               <div>
-                <label class="pos-label">Source Unit</label>
+                <label class="pos-label">{{ t('products.field.source_unit') }}</label>
                 <select class="pos-input" [(ngModel)]="conversionForm.sourceUnitId">
                   <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                 </select>
               </div>
               <div>
-                <label class="pos-label">Target Unit</label>
+                <label class="pos-label">{{ t('products.field.target_unit') }}</label>
                 <select class="pos-input" [(ngModel)]="conversionForm.targetUnitId">
                   <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                 </select>
               </div>
               <div class="md:col-span-2">
-                <label class="pos-label">Ratio</label>
+                <label class="pos-label">{{ t('products.field.ratio') }}</label>
                 <input class="pos-input" type="number" [(ngModel)]="conversionForm.ratio" />
               </div>
             </div>
@@ -478,7 +479,7 @@ interface ProductPageResponse {
                   <div class="text-xs text-slate-500">{{ rule.conversionType }} • 1 {{ rule.sourceUnitCode }} = {{ rule.ratio }} {{ rule.targetUnitCode }}</div>
                 </div>
                 <button class="pos-secondary-button min-h-0 px-3 py-2" type="button" (click)="executeConversion(rule)">
-                  Execute
+                  {{ t('products.field.execute') }}
                 </button>
               </div>
             </div>
@@ -486,13 +487,13 @@ interface ProductPageResponse {
 
           <div class="drawer-section" *ngIf="form().productType === 'BUNDLE'">
             <div class="flex items-center justify-between">
-              <div class="drawer-section-title">Bundle Components</div>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" type="button" (click)="addBundleComponent()">Add Component</button>
+              <div class="drawer-section-title">{{ t('products.section.bundle') }}</div>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" type="button" (click)="addBundleComponent()">{{ t('products.field.add_component') }}</button>
             </div>
             <div>
-              <label class="pos-label">Bundle Mode</label>
+              <label class="pos-label">{{ t('products.field.purchasable') }}</label>
               <select class="pos-input" [ngModel]="form().bundleMode" (ngModelChange)="updateField('bundleMode', $event)">
-                <option [ngValue]="''">Select bundle mode</option>
+                <option [ngValue]="''">{{ t('products.field.select_bundle_mode') }}</option>
                 <option *ngFor="let mode of bundleModes" [ngValue]="mode">{{ typeLabel(mode) }}</option>
               </select>
             </div>
@@ -500,11 +501,11 @@ interface ProductPageResponse {
               <div *ngFor="let component of form().bundleComponents; let i = index" class="rounded-2xl border border-slate-200 bg-white/80 p-3">
                 <div class="grid gap-3 md:grid-cols-[1.4fr_0.8fr_auto]">
                   <select class="pos-input" [ngModel]="component.componentProductId" (ngModelChange)="updateBundleComponent(i, 'componentProductId', $event)">
-                    <option [ngValue]="0">Select component</option>
+                    <option [ngValue]="0">{{ t('products.field.select_component') }}</option>
                     <option *ngFor="let product of inventoryProducts()" [ngValue]="product.id">{{ product.nameEn }}</option>
                   </select>
                   <input class="pos-input" type="number" [ngModel]="component.componentQuantity" (ngModelChange)="updateBundleComponent(i, 'componentQuantity', $event)" />
-                  <button class="pos-secondary-button" type="button" (click)="removeBundleComponent(i)">Remove</button>
+                  <button class="pos-secondary-button" type="button" (click)="removeBundleComponent(i)">{{ t('products.field.remove') }}</button>
                 </div>
               </div>
             </div>
@@ -512,10 +513,10 @@ interface ProductPageResponse {
         </div>
 
         <div *ngIf="!isHistoryMode()" class="drawer-footer">
-          <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">Reset</button>
+          <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">{{ t('products.btn.reset') }}</button>
           <button class="pos-button" (click)="save()" [disabled]="loading()">
             <app-icon [name]="isEditing() ? 'save' : 'add_circle'" size="1rem" ariaHidden="true"></app-icon>
-            {{ isEditing() ? 'Save Changes' : 'Add Product' }}
+            {{ isEditing() ? t('products.btn.save_changes') : t('products.btn.add_product') }}
           </button>
         </div>
       </aside>
@@ -524,26 +525,26 @@ interface ProductPageResponse {
         <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
           <div class="flex items-center justify-between">
             <div>
-              <div class="pos-label">Category</div>
-              <div class="text-lg font-semibold text-slate-900">Quick Add</div>
+              <div class="pos-label">{{ t('products.modal.category') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('products.modal.quick_add') }}</div>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="cancelQuickCategory()">Close</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="cancelQuickCategory()">{{ t('products.modal.close') }}</button>
           </div>
 
           <div class="mt-6 grid gap-3">
             <div>
-              <label class="pos-label">Name (KM)</label>
-              <input class="pos-input" placeholder="Category name (KM)" [ngModel]="quickCategoryKm()" (ngModelChange)="quickCategoryKm.set($event)" />
+              <label class="pos-label">{{ t('products.field.name_km') }}</label>
+              <input class="pos-input" [placeholder]="t('products.field.name_km')" [ngModel]="quickCategoryKm()" (ngModelChange)="quickCategoryKm.set($event)" />
             </div>
             <div>
-              <label class="pos-label">Name (EN)</label>
-              <input class="pos-input" placeholder="Category name (EN)" [ngModel]="quickCategoryEn()" (ngModelChange)="quickCategoryEn.set($event)" />
+              <label class="pos-label">{{ t('products.field.name_en') }}</label>
+              <input class="pos-input" [placeholder]="t('products.field.name_en')" [ngModel]="quickCategoryEn()" (ngModelChange)="quickCategoryEn.set($event)" />
             </div>
           </div>
 
           <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="cancelQuickCategory()">Cancel</button>
-            <button class="pos-button" (click)="createQuickCategory()" [disabled]="loading()">Add</button>
+            <button class="pos-secondary-button" (click)="cancelQuickCategory()">{{ t('products.modal.cancel') }}</button>
+            <button class="pos-button" (click)="createQuickCategory()" [disabled]="loading()">{{ t('products.modal.add') }}</button>
           </div>
         </div>
       </div>
@@ -552,24 +553,24 @@ interface ProductPageResponse {
         <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
           <div class="flex items-center justify-between">
             <div>
-              <div class="pos-label">Inventory</div>
-              <div class="text-lg font-semibold text-slate-900">Adjust Stock</div>
+              <div class="pos-label">{{ t('products.modal.inventory') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('products.section.adjust_stock') }}</div>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeStockAdjustmentModal()">Close</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeStockAdjustmentModal()">{{ t('products.modal.close') }}</button>
           </div>
           <div class="mt-6 grid gap-3">
             <div>
-              <label class="pos-label">Quantity Delta</label>
+              <label class="pos-label">{{ t('products.modal.qty_delta') }}</label>
               <input class="pos-input" type="number" [ngModel]="stockAdjustmentQuantity()" (ngModelChange)="stockAdjustmentQuantity.set($event)" />
             </div>
             <div>
-              <label class="pos-label">Reason</label>
+              <label class="pos-label">{{ t('products.modal.reason') }}</label>
               <input class="pos-input" [ngModel]="stockAdjustmentReason()" (ngModelChange)="stockAdjustmentReason.set($event)" />
             </div>
           </div>
           <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeStockAdjustmentModal()">Cancel</button>
-            <button class="pos-button" (click)="submitStockAdjustment()">Apply</button>
+            <button class="pos-secondary-button" (click)="closeStockAdjustmentModal()">{{ t('products.modal.cancel') }}</button>
+            <button class="pos-button" (click)="submitStockAdjustment()">{{ t('products.modal.apply') }}</button>
           </div>
         </div>
       </div>
@@ -578,24 +579,24 @@ interface ProductPageResponse {
         <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
           <div class="flex items-center justify-between">
             <div>
-              <div class="pos-label">Conversion</div>
-              <div class="text-lg font-semibold text-slate-900">Execute Rule</div>
+              <div class="pos-label">{{ t('products.modal.conversion') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('products.modal.execute_rule') }}</div>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeConversionExecutionModal()">Close</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeConversionExecutionModal()">{{ t('products.modal.close') }}</button>
           </div>
           <div class="mt-6 grid gap-3">
             <div>
-              <label class="pos-label">Source Quantity</label>
+              <label class="pos-label">{{ t('products.modal.source_qty') }}</label>
               <input class="pos-input" type="number" [ngModel]="conversionExecutionQuantity()" (ngModelChange)="conversionExecutionQuantity.set($event)" />
             </div>
             <div>
-              <label class="pos-label">Reason</label>
+              <label class="pos-label">{{ t('products.modal.reason') }}</label>
               <input class="pos-input" [ngModel]="conversionExecutionReason()" (ngModelChange)="conversionExecutionReason.set($event)" />
             </div>
           </div>
           <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeConversionExecutionModal()">Cancel</button>
-            <button class="pos-button" (click)="submitConversionExecution()">Execute</button>
+            <button class="pos-secondary-button" (click)="closeConversionExecutionModal()">{{ t('products.modal.cancel') }}</button>
+            <button class="pos-button" (click)="submitConversionExecution()">{{ t('products.modal.execute') }}</button>
           </div>
         </div>
       </div>
@@ -981,10 +982,13 @@ interface ProductPageResponse {
 })
 export class ProductsPageComponent {
   private api = inject(ApiService);
+  private currency = inject(CurrencyService);
   private toast = inject(ToastService);
-  private route = inject(ActivatedRoute);
+  private route = inject(ActivatedRoute, { optional: true });
+  private router = inject(Router);
   private i18n = inject(I18nService);
 
+  readonly currencySymbol = this.currency.symbol;
   t = (key: string) => this.i18n.t(key);
 
   authSignal = authSignal;
@@ -1042,12 +1046,13 @@ export class ProductsPageComponent {
   );
 
   constructor() {
+    this.currency.load();
     this.loadCategories();
     this.loadUnits();
     this.loadInventoryProducts();
     this.loadProducts();
     this.loadPriceLists();
-    this.route.queryParamMap.subscribe((params) => {
+    this.route?.queryParamMap?.subscribe((params) => {
       if (params.get('create') === '1' && !this.drawerOpen()) {
         this.openCreateDrawer();
       }
@@ -1062,7 +1067,7 @@ export class ProductsPageComponent {
   handleProductAction(action: string, product: Product) {
     switch (action) {
       case 'edit':
-        this.openEditDrawer(product);
+        this.router.navigateByUrl(`/products/${product.id}/edit`);
         break;
       case 'history':
         this.openHistoryDrawer(product);
@@ -1108,7 +1113,7 @@ export class ProductsPageComponent {
     return {
       id: null,
       name: '',
-      currencyCode: 'KHR',
+      currencyCode: this.currency.code(),
       customerGroup: '',
       storeId: null,
       startsAt: '',
@@ -1182,7 +1187,7 @@ export class ProductsPageComponent {
         this.totalPages.set(res?.totalPages ?? 0);
         this.totalElements.set(res?.totalElements ?? content.length);
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load products'),
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_load')),
       complete: () => this.loading.set(false)
     });
   }
@@ -1236,10 +1241,10 @@ export class ProductsPageComponent {
   }
 
   productStatusLabel(product: Product) {
-    if (!product.active) return 'Inactive';
-    if (product.trackInventory && product.outOfStock) return 'Out of stock';
-    if (product.trackInventory && product.lowStock) return 'Low stock';
-    return 'Active';
+    if (!product.active) return this.t('products.filter.status_inactive');
+    if (product.trackInventory && product.outOfStock) return this.t('products.row.out_of_stock');
+    if (product.trackInventory && product.lowStock) return this.t('products.row.low_stock');
+    return this.t('products.filter.status_active');
   }
 
   statusPillClass(product: Product) {
@@ -1464,7 +1469,7 @@ export class ProductsPageComponent {
     if (!this.form().id) return;
     const ratio = Number(this.conversionForm.ratio);
     if (!this.conversionForm.targetProductId || !this.conversionForm.sourceUnitId || !this.conversionForm.targetUnitId || !Number.isFinite(ratio) || ratio <= 0) {
-      this.toast.error('Please complete target product, units, and ratio');
+      this.toast.error(this.t('products.toast.error_valid_conversion'));
       return;
     }
     const request = {
@@ -1478,10 +1483,10 @@ export class ProductsPageComponent {
     };
     this.api.post('/api/product-conversions', request).subscribe({
       next: () => {
-        this.toast.success('Conversion rule saved');
+        this.toast.success(this.t('products.toast.conversion_saved'));
         this.loadConversions(this.form().id!);
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save conversion rule')
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_conversion'))
     });
   }
 
@@ -1504,7 +1509,7 @@ export class ProductsPageComponent {
     if (!rule?.id) return;
     const sourceQuantity = Number(this.conversionExecutionQuantity());
     if (!Number.isFinite(sourceQuantity) || sourceQuantity <= 0) {
-      this.toast.error('Enter a valid quantity');
+      this.toast.error(this.t('products.toast.error_valid_exec_qty'));
       return;
     }
     const reason = this.conversionExecutionReason().trim() || `${rule.conversionType} conversion`;
@@ -1514,35 +1519,35 @@ export class ProductsPageComponent {
       reason
     }).subscribe({
       next: () => {
-        this.toast.success('Conversion executed');
+        this.toast.success(this.t('products.toast.conversion_executed'));
         this.loadProducts();
         if (this.form().id) this.loadHistory(this.form().id!);
         this.closeConversionExecutionModal();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to execute conversion')
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_execution'))
     });
   }
 
   save() {
     const payload = this.form();
     if (!payload.sku.trim() || !payload.barcode.trim() || !payload.nameEn.trim() || !payload.nameKm.trim()) {
-      this.toast.error('Please fill in SKU, barcode, and both names');
+      this.toast.error(this.t('products.toast.error_valid_fields'));
       return;
     }
     if (!payload.categoryId) {
-      this.toast.error('Please select a category');
+      this.toast.error(this.t('products.toast.error_valid_category'));
       return;
     }
     if (payload.sellable && !payload.saleUnitId) {
-      this.toast.error('Sellable products require a sale unit');
+      this.toast.error(this.t('products.toast.error_valid_sale_unit'));
       return;
     }
     if (payload.trackInventory && (!payload.stockUnitId || payload.lowStockThreshold === null || payload.lowStockThreshold === undefined)) {
-      this.toast.error('Tracked products require stock unit and threshold');
+      this.toast.error(this.t('products.toast.error_valid_stock_unit'));
       return;
     }
     if (payload.purchasable && !payload.purchaseUnitId) {
-      this.toast.error('Purchasable products require a purchase unit');
+      this.toast.error(this.t('products.toast.error_valid_purchase_unit'));
       return;
     }
 
@@ -1580,13 +1585,13 @@ export class ProductsPageComponent {
     const action = payload.id ? this.api.put(`/api/products/${payload.id}`, request) : this.api.post('/api/products', request);
     action.subscribe({
       next: () => {
-        this.toast.success(payload.id ? 'Product updated' : 'Product created');
+        this.toast.success(payload.id ? this.t('products.toast.updated') : this.t('products.toast.created'));
         this.closeDrawer();
         this.loadProducts();
         this.loadInventoryProducts();
         this.loadPriceLists();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save product'),
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_save')),
       complete: () => this.loading.set(false)
     });
   }
@@ -1598,10 +1603,10 @@ export class ProductsPageComponent {
     });
     action.subscribe({
       next: () => {
-        this.toast.success(product.active ? 'Product archived' : 'Product restored');
+        this.toast.success(product.active ? this.t('products.toast.archived') : this.t('products.toast.restored'));
         this.loadProducts();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to update product status')
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_archive'))
     });
   }
 
@@ -1625,23 +1630,23 @@ export class ProductsPageComponent {
     if (!product) return;
     const quantity = Number(this.stockAdjustmentQuantity());
     if (!Number.isFinite(quantity) || quantity === 0) {
-      this.toast.error('Enter a non-zero quantity');
+      this.toast.error(this.t('products.toast.error_valid_quantity'));
       return;
     }
     const reason = this.stockAdjustmentReason().trim() || 'Manual adjustment';
     this.api.post('/api/inventory/stocks/adjust', { productId: product.id, quantity, reason }).subscribe({
       next: () => {
-        this.toast.success('Stock updated');
+        this.toast.success(this.t('products.toast.stock_updated'));
         this.loadProducts();
         this.closeStockAdjustmentModal();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to adjust stock')
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_adjust'))
     });
   }
 
   openQuickCategoryModal() {
     if (!this.canManageCategory()) {
-      this.toast.error('Access denied: missing category permission');
+      this.toast.error(this.t('products.toast.category_access_denied'));
       return;
     }
     this.showQuickCategory.set(true);
@@ -1657,17 +1662,17 @@ export class ProductsPageComponent {
     const nameKm = this.quickCategoryKm().trim();
     const nameEn = this.quickCategoryEn().trim();
     if (!nameKm || !nameEn) {
-      this.toast.error('Please enter both category names');
+      this.toast.error(this.t('products.toast.error_valid_category_names'));
       return;
     }
     this.api.post<Category>('/api/categories', { nameKm, nameEn, active: true }).subscribe({
       next: (category) => {
         this.categories.set([category, ...this.categories()]);
         this.updateField('categoryId', category.id);
-        this.toast.success('Category added');
+        this.toast.success(this.t('products.toast.category_added'));
         this.cancelQuickCategory();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to add category')
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_category'))
     });
   }
 
@@ -1708,7 +1713,7 @@ export class ProductsPageComponent {
 
   savePriceList() {
     if (!this.priceListForm.name?.trim()) {
-      this.toast.error('Price list name is required');
+      this.toast.error(this.t('products.toast.error_valid_price_list_name'));
       return;
     }
     const normalizedItems = (this.priceListForm.items || [])
@@ -1719,13 +1724,13 @@ export class ProductsPageComponent {
       .filter((item) => Number.isInteger(item.productId) && Number(item.productId) > 0 && Number.isFinite(item.price) && item.price > 0) as { productId: number; price: number }[];
 
     if (this.priceListForm.items.length > 0 && normalizedItems.length === 0) {
-      this.toast.error('Add at least one valid price list item');
+      this.toast.error(this.t('products.toast.error_valid_price_list_item'));
       return;
     }
 
     const payload = {
       name: this.priceListForm.name.trim(),
-      currencyCode: (this.priceListForm.currencyCode || 'KHR').trim().toUpperCase(),
+      currencyCode: (this.priceListForm.currencyCode || this.currency.code()).trim().toUpperCase(),
       customerGroup: this.priceListForm.customerGroup?.trim() || null,
       storeId: this.priceListForm.storeId || null,
       startsAt: this.priceListForm.startsAt || null,
@@ -1739,12 +1744,12 @@ export class ProductsPageComponent {
       : this.api.post('/api/price-lists', payload);
     action.subscribe({
       next: () => {
-        this.toast.success(this.priceListForm.id ? 'Price list updated' : 'Price list created');
+        this.toast.success(this.priceListForm.id ? this.t('products.toast.price_list_updated') : this.t('products.toast.price_list_created'));
         this.resetPriceListForm();
         this.loadPriceLists();
         this.loadProducts();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save price list')
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_price_list'))
     });
   }
 }

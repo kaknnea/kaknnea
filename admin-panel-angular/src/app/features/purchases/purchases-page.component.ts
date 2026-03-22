@@ -53,29 +53,29 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
 
       <div class="grid gap-4 md:grid-cols-5">
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Open RFQs</div>
+          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.open_rfqs') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ dashboard().openRfqs || 0 }}</div>
-          <div class="text-xs text-slate-400">Needs supplier follow-up</div>
+          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.needs_follow_up') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Pending Approvals</div>
+          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.pending_approvals') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ dashboard().pendingApprovals || 0 }}</div>
-          <div class="text-xs text-slate-400">RFQs and POs awaiting approval</div>
+          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.rfqs_pos_awaiting') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Ready to Receive</div>
+          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.pending_receipts') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ dashboard().pendingReceipts || 0 }}</div>
-          <div class="text-xs text-slate-400">Approved documents with open qty</div>
+          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.with_approved_docs') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Unpaid Bills</div>
+          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.unpaid_bills') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ dashboard().unpaidVendorBills || 0 }}</div>
-          <div class="text-xs text-slate-400">Vendor bills to settle</div>
+          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.vendor_bills_to_settle') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Overdue AP</div>
+          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.overdue_ap') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ dashboard().overdueAp | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">Amount past bill date</div>
+          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.amount_past_bill_date') }}</div>
         </div>
       </div>
 
@@ -83,15 +83,15 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <div class="pos-section">
           <div class="section-head">
             <div>
-              <div class="pos-label">Work Queues</div>
-              <div class="text-lg font-semibold text-slate-900">Daily purchasing actions</div>
+              <div class="pos-label">{{ t('purchases.queues.label') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('purchases.queues.subtitle') }}</div>
             </div>
           </div>
           <div class="mt-4 grid gap-3">
             <button *ngFor="let queue of dashboard().queues || []" class="queue-card" (click)="selectTab(queue.actionTab)">
               <div>
                 <div class="font-semibold text-slate-900">{{ queue.label }}</div>
-                <div class="text-xs text-slate-500">Open {{ queue.actionTab }} lane</div>
+                <div class="text-xs text-slate-500">{{ t('purchases.queues.open_lane') }} {{ queue.actionTab }}</div>
               </div>
               <div class="queue-card-count">{{ queue.count }}</div>
             </button>
@@ -100,10 +100,10 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <div class="pos-section">
           <div class="section-head">
             <div>
-              <div class="pos-label">Low Stock Reorder Suggestions</div>
-              <div class="text-lg font-semibold text-slate-900">Items that should trigger RFQ or PO</div>
+              <div class="pos-label">{{ t('purchases.low_stock.label') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('purchases.low_stock.subtitle') }}</div>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="openRfqFromLowStock()">Create RFQ</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="openRfqFromLowStock()">{{ t('purchases.low_stock.create_rfq') }}</button>
           </div>
           <div class="mt-4 grid gap-3">
             <div *ngFor="let item of dashboard().lowStockItems || []" class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
@@ -114,11 +114,11 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                 </div>
                 <div class="text-right text-sm">
                   <div class="font-semibold text-rose-700">{{ item.quantity | number:'1.2-2' }}</div>
-                  <div class="text-xs text-slate-400">Threshold {{ item.lowStockThreshold | number:'1.2-2' }}</div>
+                  <div class="text-xs text-slate-400">{{ t('purchases.low_stock.threshold') }} {{ item.lowStockThreshold | number:'1.2-2' }}</div>
                 </div>
               </div>
             </div>
-            <div *ngIf="!(dashboard().lowStockItems || []).length" class="text-sm text-slate-400">No low-stock items need replenishment right now.</div>
+            <div *ngIf="!(dashboard().lowStockItems || []).length" class="text-sm text-slate-400">{{ t('purchases.low_stock.empty') }}</div>
           </div>
         </div>
       </div>
@@ -136,14 +136,14 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
           <div class="text-xs text-slate-400">{{ t('purchases.supplier_bill_total') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Current AP</div>
+          <div class="text-xs text-slate-500">{{ t('purchases.ap.current') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ agingAmount('Current') | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">Not yet overdue</div>
+          <div class="text-xs text-slate-400">{{ t('purchases.ap.not_yet_overdue') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">61+ Days</div>
+          <div class="text-xs text-slate-500">{{ t('purchases.ap.61_days') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ agingAmount('61+ days') | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">Oldest payable bucket</div>
+          <div class="text-xs text-slate-400">{{ t('purchases.ap.oldest_payable') }}</div>
         </div>
       </div>
 
@@ -151,44 +151,44 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       <div class="pos-section" *ngIf="tab() === 'RFQ'">
         <div class="section-head">
           <div>
-            <div class="pos-label">Requests for Quotation</div>
-            <div class="text-lg font-semibold text-slate-900">Pre-commit procurement</div>
+            <div class="pos-label">{{ t('purchases.rfq.label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('purchases.rfq.subtitle') }}</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag">{{ filteredRfqs().length }} RFQs</div>
-            <button class="pos-button" (click)="openDrawer('RFQ')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> New RFQ</button>
+            <div class="pos-tag">{{ filteredRfqs().length }} {{ t('purchases.rfq.count') }}</div>
+            <button class="pos-button" (click)="openDrawer('RFQ')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> {{ t('purchases.rfq.new') }}</button>
           </div>
         </div>
         <div class="mt-4 overflow-x-auto rounded-2xl border border-slate-200">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">#</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Supplier</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Target</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Total</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.rfq.table.num') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.rfq.table.supplier') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.rfq.table.status') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.rfq.table.target') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.rfq.table.total') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.rfq.table.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let rfq of filteredRfqs()" class="align-middle hover:bg-slate-50">
                 <td class="px-4 py-3 font-medium text-slate-900">RFQ&nbsp;#{{ rfq.id }}</td>
-                <td class="px-4 py-3 text-slate-700">{{ rfq.supplierName || 'Unassigned supplier' }}</td>
+                <td class="px-4 py-3 text-slate-700">{{ rfq.supplierName || t('purchases.rfq.unassigned_supplier') }}</td>
                 <td class="px-4 py-3"><span class="pos-pill" [ngClass]="purchaseOrderStatusClass(rfq.status)">{{ rfq.status }}</span></td>
-                <td class="px-4 py-3 text-slate-500">{{ rfq.targetDate || 'No target date' }}</td>
+                <td class="px-4 py-3 text-slate-500">{{ rfq.targetDate || t('purchases.rfq.no_target_date') }}</td>
                 <td class="px-4 py-3 text-right font-medium text-slate-900">{{ rfq.totalAmount | number:'1.2-2' }}</td>
                 <td class="px-4 py-3">
                   <div class="flex justify-end gap-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="editRfq(rfq)" *ngIf="rfq.status === 'DRAFT' || rfq.status === 'SUBMITTED'">Edit</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="transitionRfq(rfq.id, 'submit')" *ngIf="rfq.status === 'DRAFT'">Submit</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="transitionRfq(rfq.id, 'approve')" *ngIf="rfq.status === 'SUBMITTED'">Approve</button>
-                    <button class="pos-button min-h-0 px-3 py-1.5 text-xs" (click)="convertRfqToPo(rfq.id)" *ngIf="rfq.status === 'APPROVED'">Convert to PO</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="editRfq(rfq)" *ngIf="rfq.status === 'DRAFT' || rfq.status === 'SUBMITTED'">{{ t('purchases.rfq.action.edit') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="transitionRfq(rfq.id, 'submit')" *ngIf="rfq.status === 'DRAFT'">{{ t('purchases.rfq.action.submit') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="transitionRfq(rfq.id, 'approve')" *ngIf="rfq.status === 'SUBMITTED'">{{ t('purchases.rfq.action.approve') }}</button>
+                    <button class="pos-button min-h-0 px-3 py-1.5 text-xs" (click)="convertRfqToPo(rfq.id)" *ngIf="rfq.status === 'APPROVED'">{{ t('purchases.rfq.action.convert_to_po') }}</button>
                   </div>
                 </td>
               </tr>
               <tr *ngIf="!filteredRfqs().length">
-                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">No RFQs match the current filters.</td>
+                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">{{ t('purchases.rfq.empty') }}</td>
               </tr>
             </tbody>
           </table>
@@ -199,26 +199,26 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       <div class="pos-section" *ngIf="tab() === 'PO'">
         <div class="section-head">
           <div>
-            <div class="pos-label">Purchase Orders</div>
-            <div class="text-lg font-semibold text-slate-900">Open procurement</div>
+            <div class="pos-label">{{ t('purchases.po.label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('purchases.po.subtitle') }}</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag">{{ filteredPurchaseOrders().length }} orders</div>
-            <button class="pos-button" (click)="openDrawer('PO')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> New PO</button>
+            <div class="pos-tag">{{ filteredPurchaseOrders().length }} {{ t('purchases.po.count') }}</div>
+            <button class="pos-button" (click)="openDrawer('PO')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> {{ t('purchases.po.new') }}</button>
           </div>
         </div>
         <div class="mt-4 overflow-x-auto rounded-2xl border border-slate-200">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">#</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Ref #</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Supplier</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Lines</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Total</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Date</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.po.table.num') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.po.table.ref') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.po.table.supplier') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.po.table.status') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.po.table.lines') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.po.table.total') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.po.table.date') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.po.table.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -231,30 +231,30 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                 <td class="px-4 py-3">
                   <span class="pos-pill" [ngClass]="purchaseOrderStatusClass(po.status)">{{ purchaseOrderStatusLabel(po.status) }}</span>
                 </td>
-                <td class="px-4 py-3 text-slate-500">{{ po.lines?.length || 0 }} line(s)</td>
+                <td class="px-4 py-3 text-slate-500">{{ po.lines?.length || 0 }} {{ t('purchases.po.lines_count') }}</td>
                 <td class="px-4 py-3 text-right font-medium text-slate-900">{{ po.totalAmount | number:'1.2-2' }}</td>
                 <td class="px-4 py-3 text-slate-500">{{ po.orderedAt | date:'mediumDate' }}</td>
                 <td class="px-4 py-3">
                   <div class="flex justify-end gap-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="editPurchaseOrder(po)" *ngIf="po.status === 'DRAFT'">Edit</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareReceipt(po)" *ngIf="po.status !== 'CANCELLED' && po.status !== 'CLOSED' && po.status !== 'RECEIVED'">Receive</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="editPurchaseOrder(po)" *ngIf="po.status === 'DRAFT'">{{ t('purchases.po.action.edit') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareReceipt(po)" *ngIf="po.status !== 'CANCELLED' && po.status !== 'CLOSED' && po.status !== 'RECEIVED'">{{ t('purchases.po.action.receive') }}</button>
                     <div class="relative">
                       <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs purchase-more-trigger" [attr.data-po-id]="po.id" (click)="togglePurchaseOrderMenu(po.id)">
                         <app-icon name="more_vert" size="1rem" ariaHidden="true"></app-icon>
                       </button>
                       <div *ngIf="purchaseOrderMenuId() === po.id" class="purchase-action-menu">
-                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'submit')" *ngIf="po.status === 'DRAFT'">Mark Pending</button>
-                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'approve')" *ngIf="po.status === 'SUBMITTED'">Approve</button>
-                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'send')" *ngIf="po.supplierEmail && (po.status === 'SUBMITTED' || po.status === 'APPROVED' || po.status === 'PARTIALLY_RECEIVED' || po.status === 'RECEIVED')">Send by Email</button>
-                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'close')" *ngIf="po.status === 'RECEIVED' || po.status === 'PARTIALLY_RECEIVED'">Close</button>
-                        <button class="purchase-action-menu-item purchase-action-menu-item-danger" (click)="transitionPurchaseOrder(po.id, 'cancel')" *ngIf="po.status !== 'CANCELLED' && po.status !== 'CLOSED' && po.status !== 'RECEIVED'">Cancel</button>
+                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'submit')" *ngIf="po.status === 'DRAFT'">{{ t('purchases.po.action.mark_pending') }}</button>
+                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'approve')" *ngIf="po.status === 'SUBMITTED'">{{ t('purchases.po.action.approve') }}</button>
+                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'send')" *ngIf="po.supplierEmail && (po.status === 'SUBMITTED' || po.status === 'APPROVED' || po.status === 'PARTIALLY_RECEIVED' || po.status === 'RECEIVED')">{{ t('purchases.po.action.send_email') }}</button>
+                        <button class="purchase-action-menu-item" (click)="transitionPurchaseOrder(po.id, 'close')" *ngIf="po.status === 'RECEIVED' || po.status === 'PARTIALLY_RECEIVED'">{{ t('purchases.po.action.close') }}</button>
+                        <button class="purchase-action-menu-item purchase-action-menu-item-danger" (click)="transitionPurchaseOrder(po.id, 'cancel')" *ngIf="po.status !== 'CANCELLED' && po.status !== 'CLOSED' && po.status !== 'RECEIVED'">{{ t('purchases.po.action.cancel') }}</button>
                       </div>
                     </div>
                   </div>
                 </td>
               </tr>
               <tr *ngIf="!filteredPurchaseOrders().length">
-                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-400">No purchase orders match the current filters.</td>
+                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-400">{{ t('purchases.po.empty') }}</td>
               </tr>
             </tbody>
           </table>
@@ -265,26 +265,26 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       <div class="pos-section" *ngIf="tab() === 'GRN'">
         <div class="section-head">
           <div>
-            <div class="pos-label">Goods Received Notes</div>
-            <div class="text-lg font-semibold text-slate-900">Posted receipts</div>
+            <div class="pos-label">{{ t('purchases.grn.label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('purchases.grn.subtitle') }}</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag">{{ filteredReceipts().length }} GRNs</div>
-            <button class="pos-button" (click)="openDrawer('GRN')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> New GRN</button>
+            <div class="pos-tag">{{ filteredReceipts().length }} {{ t('purchases.grn.count') }}</div>
+            <button class="pos-button" (click)="openDrawer('GRN')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> {{ t('purchases.grn.new') }}</button>
           </div>
         </div>
         <div class="mt-4 overflow-x-auto rounded-2xl border border-slate-200">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">#</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Ref #</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">PO Ref</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Supplier</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Store</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Total</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Received</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.grn.table.num') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.grn.table.ref') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.grn.table.po_ref') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.grn.table.supplier') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.grn.table.store') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.grn.table.total') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.grn.table.received') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.grn.table.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -300,15 +300,15 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                 <td class="px-4 py-3 text-slate-500">{{ receipt.receivedAt | date:'mediumDate' }}</td>
                 <td class="px-4 py-3">
                   <div class="flex justify-end gap-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="openReceipt(receipt)">Open</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="jumpToDocument('PO', 'PO #' + receipt.purchaseOrderId, receipt.supplierId)">Source PO</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareInvoiceFromReceipt(receipt)">Invoice</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareReturnFromReceipt(receipt)">Return</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="openReceipt(receipt)">{{ t('purchases.grn.action.open') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="jumpToDocument('PO', 'PO #' + receipt.purchaseOrderId, receipt.supplierId)">{{ t('purchases.grn.action.source_po') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareInvoiceFromReceipt(receipt)">{{ t('purchases.grn.action.invoice') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareReturnFromReceipt(receipt)">{{ t('purchases.grn.action.return') }}</button>
                   </div>
                 </td>
               </tr>
               <tr *ngIf="!filteredReceipts().length">
-                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-400">No goods receipts match the current filters.</td>
+                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-400">{{ t('purchases.grn.empty') }}</td>
               </tr>
             </tbody>
           </table>
@@ -319,27 +319,27 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       <div class="pos-section" *ngIf="tab() === 'INVOICE'">
         <div class="section-head">
           <div>
-            <div class="pos-label">Supplier Invoices</div>
-            <div class="text-lg font-semibold text-slate-900">Accounts payable</div>
+            <div class="pos-label">{{ t('purchases.invoice.label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('purchases.invoice.subtitle') }}</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag">{{ filteredInvoices().length }} invoices</div>
-            <button class="pos-button" (click)="openDrawer('INVOICE')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> New Invoice</button>
+            <div class="pos-tag">{{ filteredInvoices().length }} {{ t('purchases.invoice.count') }}</div>
+            <button class="pos-button" (click)="openDrawer('INVOICE')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> {{ t('purchases.invoice.new') }}</button>
           </div>
         </div>
         <div class="mt-4 overflow-x-auto rounded-2xl border border-slate-200">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">#</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Invoice No</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Supplier</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Total</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Outstanding</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Invoice Date</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Due Date</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.invoice.table.num') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.invoice.table.invoice_no') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.invoice.table.supplier') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.invoice.table.status') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.invoice.table.total') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.invoice.table.outstanding') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.invoice.table.invoice_date') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.invoice.table.due_date') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.invoice.table.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -357,20 +357,20 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                 <td class="px-4 py-3 text-slate-500">{{ invoice.invoiceDate | date:'mediumDate' }}</td>
                 <td class="px-4 py-3 text-sm" [ngClass]="isOverdue(invoice) ? 'font-semibold text-rose-700' : 'text-slate-500'">
                   {{ invoice.dueDate ? (invoice.dueDate | date:'mediumDate') : '—' }}
-                  <span *ngIf="isOverdue(invoice)" class="ml-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-xs text-rose-700">Overdue</span>
+                  <span *ngIf="isOverdue(invoice)" class="ml-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-xs text-rose-700">{{ t('purchases.invoice.overdue') }}</span>
                 </td>
                 <td class="px-4 py-3">
                   <div class="flex justify-end gap-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="editInvoice(invoice)">Open</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="jumpToLinkedSource(invoice)">Source</button>
-                    <a class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">AP</a>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="preparePayment(invoice)" *ngIf="Number(invoice.outstandingAmount) > 0">Pay</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareReturnFromInvoice(invoice)">Return</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="editInvoice(invoice)">{{ t('purchases.invoice.action.open') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="jumpToLinkedSource(invoice)">{{ t('purchases.invoice.action.source') }}</button>
+                    <a class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">{{ t('purchases.invoice.action.ap') }}</a>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="preparePayment(invoice)" *ngIf="Number(invoice.outstandingAmount) > 0">{{ t('purchases.invoice.action.pay') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="prepareReturnFromInvoice(invoice)">{{ t('purchases.invoice.action.return') }}</button>
                   </div>
                 </td>
               </tr>
               <tr *ngIf="!filteredInvoices().length">
-                <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-400">No supplier invoices match the current filters.</td>
+                <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-400">{{ t('purchases.invoice.empty') }}</td>
               </tr>
             </tbody>
           </table>
@@ -381,27 +381,27 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       <div class="pos-section" *ngIf="tab() === 'PAYMENT'">
         <div class="section-head">
           <div>
-            <div class="pos-label">Payments</div>
-            <div class="text-lg font-semibold text-slate-900">Posted supplier payments</div>
+            <div class="pos-label">{{ t('purchases.payment.label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('purchases.payment.subtitle') }}</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag">{{ filteredPayments().length }} payments</div>
-            <button class="pos-button" (click)="openDrawer('PAYMENT')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> Record Payment</button>
+            <div class="pos-tag">{{ filteredPayments().length }} {{ t('purchases.payment.count') }}</div>
+            <button class="pos-button" (click)="openDrawer('PAYMENT')"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> {{ t('purchases.payment.new') }}</button>
           </div>
         </div>
         <div class="mt-4 overflow-x-auto rounded-2xl border border-slate-200">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">#</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Invoice No</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Supplier</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Amount</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Reference</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Method</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Paid</th>
-                <th class="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.payment.table.num') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.payment.table.invoice_no') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.payment.table.supplier') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.payment.table.amount') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.payment.table.reference') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.payment.table.method') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.payment.table.status') }}</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">{{ t('purchases.payment.table.paid') }}</th>
+                <th class="px-4 py-3 text-right font-semibold text-slate-600">{{ t('purchases.payment.table.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -418,14 +418,14 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                 <td class="px-4 py-3 text-slate-500">{{ payment.paidAt | date:'mediumDate' }}</td>
                 <td class="px-4 py-3">
                   <div class="flex justify-end gap-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="openPayment(payment)">Open</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="jumpToInvoicePayment(payment.supplierInvoiceId)">Invoice</button>
-                    <a class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">AP</a>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="openPayment(payment)">{{ t('purchases.payment.action.open') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="jumpToInvoicePayment(payment.supplierInvoiceId)">{{ t('purchases.payment.action.invoice') }}</button>
+                    <a class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">{{ t('purchases.payment.action.ap') }}</a>
                   </div>
                 </td>
               </tr>
               <tr *ngIf="!filteredPayments().length">
-                <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-400">No supplier payments match the current filters.</td>
+                <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-400">{{ t('purchases.payment.empty') }}</td>
               </tr>
             </tbody>
           </table>
@@ -496,64 +496,64 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <ng-container *ngIf="drawerType() === 'RFQ'">
           <div class="purchase-editor-header">
             <div>
-              <div class="pos-label">Purchases / RFQ</div>
+              <div class="pos-label">{{ t('purchases.rfq.form.label') }}</div>
               <div class="text-2xl font-semibold text-slate-900">{{ rfqDocumentNumber() }}</div>
-              <div class="text-sm text-slate-500">Prepare a quotation request before confirming a commercial purchase order.</div>
+              <div class="text-sm text-slate-500">{{ t('purchases.rfq.form.subtitle') }}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="saveRfq()">Save RFQ</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="saveRfq()">{{ t('purchases.rfq.form.save') }}</button>
               <button class="pos-button min-h-0 px-3 py-2" (click)="saveRfq(rfqConfirmAction())">{{ rfqConfirmLabel() }}</button>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">Close Editor</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">{{ t('purchases.rfq.form.close') }}</button>
             </div>
           </div>
           <div class="purchase-editor-body">
             <div class="purchase-editor-grid purchase-editor-grid-po">
               <div class="drawer-section purchase-document-card">
-                <div class="drawer-section-title">Header</div>
+                <div class="drawer-section-title">{{ t('purchases.rfq.form.header') }}</div>
                 <div class="grid gap-4 md:grid-cols-2">
                   <div class="md:col-span-2">
-                    <label class="pos-label">Supplier</label>
+                    <label class="pos-label">{{ t('purchases.rfq.form.supplier') }}</label>
                     <app-search-select
                       [(ngModel)]="rfqForm.supplierId"
                       [options]="supplierOptions()"
-                      placeholder="Select supplier"
-                      emptyMessage="No suppliers found."
-                      searchPlaceholder="Search supplier" />
+                      [placeholder]="t('purchases.rfq.form.select_supplier')"
+                      [emptyMessage]="t('purchases.no_suppliers')"
+                      [searchPlaceholder]="t('purchases.rfq.form.search_supplier')" />
                   </div>
                   <div>
-                    <label class="pos-label">Store</label>
+                    <label class="pos-label">{{ t('purchases.rfq.form.store') }}</label>
                     <app-search-select
                       [(ngModel)]="rfqForm.storeId"
                       [options]="storeOptions()"
-                      placeholder="Select store"
+                      [placeholder]="t('purchases.rfq.form.select_store')"
                       emptyMessage="No stores found."
-                      searchPlaceholder="Search store" />
+                      [searchPlaceholder]="t('purchases.rfq.form.search_store')" />
                   </div>
                   <div>
-                    <label class="pos-label">Target Date</label>
+                    <label class="pos-label">{{ t('purchases.rfq.form.target_date') }}</label>
                     <input class="pos-input" type="date" [(ngModel)]="rfqForm.targetDate" />
                   </div>
                   <div>
-                    <label class="pos-label">Reference</label>
+                    <label class="pos-label">{{ t('purchases.rfq.form.reference') }}</label>
                     <input class="pos-input" [(ngModel)]="rfqForm.requestReference" />
                   </div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card purchase-document-summary">
-                <div class="drawer-section-title">Quotation Summary</div>
+                <div class="drawer-section-title">{{ t('purchases.rfq.form.summary_title') }}</div>
                 <div class="purchase-summary-grid">
                   <div class="purchase-summary-row">
-                    <span>Estimated Total</span>
+                    <span>{{ t('purchases.rfq.form.estimated_total') }}</span>
                     <strong>{{ rfqTotal() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Status</span>
+                    <span>{{ t('purchases.rfq.form.status') }}</span>
                     <strong>{{ rfqStatus() }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Supplier</span>
-                    <strong>{{ rfqSelectedSupplier()?.name || 'Not chosen' }}</strong>
+                    <span>{{ t('purchases.rfq.form.supplier_label') }}</span>
+                    <strong>{{ rfqSelectedSupplier()?.name || t('purchases.rfq.form.not_chosen') }}</strong>
                   </div>
                 </div>
               </div>
@@ -577,16 +577,16 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
 
               <div class="drawer-section purchase-document-card purchase-document-lines" style="grid-column: 1 / -1;">
                 <div class="flex items-center justify-between">
-                  <div class="drawer-section-title !mb-0">Requested Lines</div>
-                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="addRfqLine()">Add line</button>
+                  <div class="drawer-section-title !mb-0">{{ t('purchases.rfq.form.lines_title') }}</div>
+                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="addRfqLine()">{{ t('purchases.rfq.form.add_line') }}</button>
                 </div>
                 <div class="mt-3 grid gap-3">
                   <div class="purchase-line-table purchase-line-table-head">
-                    <div>Product</div>
-                    <div>Unit</div>
-                    <div>Qty</div>
-                    <div>Estimate</div>
-                    <div>Last Cost</div>
+                    <div>{{ t('purchases.rfq.form.col_product') }}</div>
+                    <div>{{ t('purchases.rfq.form.col_unit') }}</div>
+                    <div>{{ t('purchases.rfq.form.col_qty') }}</div>
+                    <div>{{ t('purchases.rfq.form.col_estimate') }}</div>
+                    <div>{{ t('purchases.rfq.form.col_last_cost') }}</div>
                     <div></div>
                   </div>
                   <div *ngFor="let line of rfqForm.lines; let i = index" class="purchase-line-table purchase-line-table-row">
@@ -594,22 +594,22 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       [ngModel]="line.productId"
                       (ngModelChange)="updateRfqLine(i, 'productId', $event)"
                       [options]="purchasableProductOptions()"
-                      placeholder="Select product"
+                      [placeholder]="t('purchases.rfq.form.select_product')"
                       [emptyMessage]="purchasableProductEmptyMessage()"
-                      searchPlaceholder="Search product" />
+                      [searchPlaceholder]="t('purchases.rfq.form.search_product')" />
                     <div class="purchase-readonly-inline">{{ poLineUnit(line.productId) }}</div>
                     <input class="pos-input" type="number" [ngModel]="line.quantity" (ngModelChange)="updateRfqLine(i, 'quantity', $event)" />
                     <input class="pos-input" type="number" [ngModel]="line.estimatedUnitCost" (ngModelChange)="updateRfqLine(i, 'estimatedUnitCost', $event)" />
                     <div class="purchase-readonly-inline font-semibold">{{ rfqLastCost(line.productId) | number:'1.2-2' }}</div>
                     <button class="pos-secondary-button" (click)="removeRfqLine(i)"><app-icon name="close" size="1rem" ariaHidden="true"></app-icon></button>
                   </div>
-                  <div *ngIf="!rfqForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">No RFQ lines yet. Click "Add line" to start.</div>
+                  <div *ngIf="!rfqForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">{{ t('purchases.rfq.form.empty_lines') }}</div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card" style="grid-column: 1 / -1;">
-                <div class="drawer-section-title">Notes</div>
-                <textarea class="pos-input min-h-[120px]" [(ngModel)]="rfqForm.notes" placeholder="Optional quotation note"></textarea>
+                <div class="drawer-section-title">{{ t('purchases.rfq.form.notes') }}</div>
+                <textarea class="pos-input min-h-[120px]" [(ngModel)]="rfqForm.notes" [placeholder]="t('purchases.rfq.form.notes_placeholder')"></textarea>
               </div>
             </div>
           </div>
@@ -619,29 +619,29 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <ng-container *ngIf="drawerType() === 'PO'">
           <div class="purchase-editor-header">
             <div>
-              <div class="pos-label">Purchases / Orders / Purchase Order</div>
+              <div class="pos-label">{{ t('purchases.po.form.label') }}</div>
               <div class="flex flex-wrap items-center gap-3">
                 <div class="text-2xl font-semibold text-slate-900">{{ poDocumentNumber() }}</div>
-                <span class="pos-pill" [ngClass]="purchaseOrderStatusClass(poDocumentStatus())">Status: {{ purchaseOrderStatusLabel(poDocumentStatus()) }}</span>
+                <span class="pos-pill" [ngClass]="purchaseOrderStatusClass(poDocumentStatus())">{{ t('purchases.po.form.status_prefix') }} {{ purchaseOrderStatusLabel(poDocumentStatus()) }}</span>
               </div>
-              <div class="text-sm text-slate-500">Set the vendor header, review the order lines, and confirm the document when the draft is ready.</div>
+              <div class="text-sm text-slate-500">{{ t('purchases.po.form.subtitle') }}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="savePurchaseOrder()">Save</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="savePurchaseOrder()">{{ t('purchases.po.form.save') }}</button>
               <button class="pos-button min-h-0 px-3 py-2" (click)="savePurchaseOrder(poConfirmAction())">{{ poConfirmLabel() }}</button>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="sendPurchaseOrderEmail()" [disabled]="!poCanSend()">Send by Email</button>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">Close Editor</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="sendPurchaseOrderEmail()" [disabled]="!poCanSend()">{{ t('purchases.po.form.send_email') }}</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">{{ t('purchases.po.form.close') }}</button>
             </div>
           </div>
           <div class="purchase-editor-body">
             <div class="purchase-editor-grid purchase-editor-grid-po">
               <div class="drawer-section purchase-document-card">
-                <div class="drawer-section-title">Header</div>
+                <div class="drawer-section-title">{{ t('purchases.po.form.header') }}</div>
                 <div class="grid gap-4 md:grid-cols-2">
                   <div class="md:col-span-2">
                     <div class="flex items-center justify-between gap-3 mb-2">
-                      <label class="pos-label !mb-0">Vendor</label>
-                      <a class="text-xs font-semibold text-emerald-700 hover:text-emerald-800" routerLink="/suppliers">Manage suppliers</a>
+                      <label class="pos-label !mb-0">{{ t('purchases.po.form.vendor') }}</label>
+                      <a class="text-xs font-semibold text-emerald-700 hover:text-emerald-800" routerLink="/suppliers">{{ t('purchases.po.form.manage_suppliers') }}</a>
                     </div>
                     <app-search-select
                       [(ngModel)]="poForm.supplierId"
@@ -651,7 +651,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       searchPlaceholder="Search supplier" />
                   </div>
                   <div>
-                    <label class="pos-label">Receiving Store</label>
+                    <label class="pos-label">{{ t('purchases.po.form.receiving_store') }}</label>
                     <app-search-select
                       [(ngModel)]="poForm.storeId"
                       [options]="storeOptions()"
@@ -660,15 +660,15 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       searchPlaceholder="Search store" />
                   </div>
                   <div>
-                    <label class="pos-label">Order Deadline</label>
+                    <label class="pos-label">{{ t('purchases.po.form.order_deadline') }}</label>
                     <input class="pos-input" type="date" [(ngModel)]="poForm.orderDeadline" />
                   </div>
                   <div>
-                    <label class="pos-label">Expected Arrival</label>
+                    <label class="pos-label">{{ t('purchases.po.form.expected_arrival') }}</label>
                     <input class="pos-input" type="date" [(ngModel)]="poForm.expectedArrival" />
                   </div>
                   <div>
-                    <label class="pos-label">Purchase Representative</label>
+                    <label class="pos-label">{{ t('purchases.po.form.purchase_rep') }}</label>
                     <app-search-select
                       [(ngModel)]="poForm.purchaseRepresentativeId"
                       [options]="userOptions()"
@@ -677,26 +677,26 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       searchPlaceholder="Search staff" />
                   </div>
                   <div>
-                    <label class="pos-label">Tax Rate (%)</label>
+                    <label class="pos-label">{{ t('purchases.po.form.tax_rate') }}</label>
                     <input class="pos-input" type="number" [(ngModel)]="poForm.taxRate" />
                   </div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card purchase-document-summary">
-                <div class="drawer-section-title">Summary</div>
+                <div class="drawer-section-title">{{ t('purchases.po.form.summary_title') }}</div>
                 <div class="purchase-summary-grid">
                   <div class="purchase-summary-row">
-                    <span>Untaxed Amount</span>
+                    <span>{{ t('purchases.po.form.untaxed') }}</span>
                     <strong>{{ poSubtotal() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Taxes</span>
+                    <span>{{ t('purchases.po.form.taxes') }}</span>
                     <strong>{{ poTaxAmount() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-divider"></div>
                   <div class="purchase-summary-row purchase-summary-row-total">
-                    <span>Total</span>
+                    <span>{{ t('purchases.po.form.total') }}</span>
                     <strong>{{ poTotal() | number:'1.2-2' }}</strong>
                   </div>
                 </div>
@@ -720,25 +720,25 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
               </div>
 
               <div class="purchase-document-tabs">
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'LINES'" (click)="poEditorTab.set('LINES')">Order Lines</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'INFO'" (click)="poEditorTab.set('INFO')">Other Information</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'NOTES'" (click)="poEditorTab.set('NOTES')">Notes</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'ATTACHMENTS'" (click)="poEditorTab.set('ATTACHMENTS')" *ngIf="poForm.id">Attachments</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'ACTIVITY'" (click)="poEditorTab.set('ACTIVITY')" *ngIf="poForm.id">Activity</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'LINES'" (click)="poEditorTab.set('LINES')">{{ t('purchases.po.form.tab_lines') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'INFO'" (click)="poEditorTab.set('INFO')">{{ t('purchases.po.form.tab_info') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'NOTES'" (click)="poEditorTab.set('NOTES')">{{ t('purchases.po.form.tab_notes') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'ATTACHMENTS'" (click)="poEditorTab.set('ATTACHMENTS')" *ngIf="poForm.id">{{ t('purchases.po.form.tab_attachments') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="poEditorTab() === 'ACTIVITY'" (click)="poEditorTab.set('ACTIVITY')" *ngIf="poForm.id">{{ t('purchases.po.form.tab_activity') }}</button>
               </div>
 
               <div class="drawer-section purchase-document-card purchase-document-lines" *ngIf="poEditorTab() === 'LINES'">
                 <div class="flex items-center justify-between">
-                  <div class="drawer-section-title !mb-0">Order Lines</div>
-                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="addPoLine()">Add line</button>
+                  <div class="drawer-section-title !mb-0">{{ t('purchases.po.form.lines_title') }}</div>
+                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="addPoLine()">{{ t('purchases.po.form.add_line') }}</button>
                 </div>
                 <div class="mt-3 grid gap-3">
                   <div class="purchase-line-table purchase-line-table-head">
-                    <div>Product</div>
-                    <div>Unit</div>
-                    <div>Qty</div>
-                    <div>Unit Price</div>
-                    <div>Subtotal</div>
+                    <div>{{ t('purchases.po.form.col_product') }}</div>
+                    <div>{{ t('purchases.po.form.col_unit') }}</div>
+                    <div>{{ t('purchases.po.form.col_qty') }}</div>
+                    <div>{{ t('purchases.po.form.col_unit_price') }}</div>
+                    <div>{{ t('purchases.po.form.col_subtotal') }}</div>
                     <div></div>
                   </div>
                   <div *ngFor="let line of poForm.lines; let i = index" class="purchase-line-table purchase-line-table-row">
@@ -750,65 +750,65 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       [emptyMessage]="purchasableProductEmptyMessage()"
                       searchPlaceholder="Search product" />
                     <div class="purchase-readonly-inline">{{ poLineUnit(line.productId) }}</div>
-                    <input class="pos-input" type="number" placeholder="Qty" [ngModel]="line.quantity" (ngModelChange)="updatePoLine(i, 'quantity', $event)" />
+                    <input class="pos-input" type="number" [placeholder]="t('purchases.common.qty')" [ngModel]="line.quantity" (ngModelChange)="updatePoLine(i, 'quantity', $event)" />
                     <input class="pos-input" type="number" placeholder="Unit cost" [ngModel]="line.unitCost" (ngModelChange)="updatePoLine(i, 'unitCost', $event)" />
                     <div class="purchase-readonly-inline font-semibold">{{ poLineSubtotal(line) | number:'1.2-2' }}</div>
                     <button class="pos-secondary-button" (click)="removePoLine(i)"><app-icon name="close" size="1rem" ariaHidden="true"></app-icon></button>
                   </div>
-                  <div *ngIf="!poForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">No lines yet. Click "Add line" to start.</div>
+                  <div *ngIf="!poForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">{{ t('purchases.po.form.empty_lines') }}</div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card" *ngIf="poEditorTab() === 'INFO'">
-                <div class="drawer-section-title">Other Information</div>
+                <div class="drawer-section-title">{{ t('purchases.po.form.info_title') }}</div>
                 <div class="grid gap-4 md:grid-cols-2">
                   <div>
-                    <label class="pos-label">Vendor</label>
-                    <div class="purchase-readonly-field">{{ poSelectedSupplier()?.name || 'No vendor selected' }}</div>
+                    <label class="pos-label">{{ t('purchases.po.form.vendor') }}</label>
+                    <div class="purchase-readonly-field">{{ poSelectedSupplier()?.name || t('purchases.po.form.no_vendor') }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Vendor Phone</label>
+                    <label class="pos-label">{{ t('purchases.po.form.vendor_phone') }}</label>
                     <div class="purchase-readonly-field">{{ poSelectedSupplier()?.phone || '—' }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Vendor Email</label>
+                    <label class="pos-label">{{ t('purchases.po.form.vendor_email') }}</label>
                     <div class="purchase-readonly-field">{{ poSelectedSupplier()?.email || '—' }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Status</label>
+                    <label class="pos-label">{{ t('purchases.po.form.status_label') }}</label>
                     <div class="purchase-readonly-field">{{ purchaseOrderStatusLabel(poDocumentStatus()) }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Purchase Representative</label>
-                    <div class="purchase-readonly-field">{{ poSelectedRepresentative()?.fullName || 'Not assigned yet' }}</div>
+                    <label class="pos-label">{{ t('purchases.po.form.purchase_rep') }}</label>
+                    <div class="purchase-readonly-field">{{ poSelectedRepresentative()?.fullName || t('purchases.po.form.not_assigned') }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Order Date</label>
-                    <div class="purchase-readonly-field">{{ currentPurchaseOrder()?.orderedAt ? (currentPurchaseOrder()?.orderedAt | date:'dd MMM yyyy') : 'Draft not posted yet' }}</div>
+                    <label class="pos-label">{{ t('purchases.po.form.order_date') }}</label>
+                    <div class="purchase-readonly-field">{{ currentPurchaseOrder()?.orderedAt ? (currentPurchaseOrder()?.orderedAt | date:'dd MMM yyyy') : t('purchases.po.form.draft_not_posted') }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Sent by Email</label>
-                    <div class="purchase-readonly-field">{{ currentPurchaseOrder()?.sentAt ? (currentPurchaseOrder()?.sentAt | date:'dd MMM yyyy, HH:mm') : 'Not sent yet' }}</div>
+                    <label class="pos-label">{{ t('purchases.po.form.sent_by_email') }}</label>
+                    <div class="purchase-readonly-field">{{ currentPurchaseOrder()?.sentAt ? (currentPurchaseOrder()?.sentAt | date:'dd MMM yyyy, HH:mm') : t('purchases.po.form.not_sent') }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Expected Arrival</label>
+                    <label class="pos-label">{{ t('purchases.po.form.expected_arrival') }}</label>
                     <div class="purchase-readonly-field">{{ poForm.expectedArrival || '—' }}</div>
                   </div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card" *ngIf="poEditorTab() === 'NOTES'">
-                <div class="drawer-section-title">Notes</div>
-                <textarea class="pos-input min-h-[140px]" [(ngModel)]="poForm.notes" placeholder="Optional purchasing note"></textarea>
+                <div class="drawer-section-title">{{ t('purchases.po.form.notes_title') }}</div>
+                <textarea class="pos-input min-h-[140px]" [(ngModel)]="poForm.notes" [placeholder]="t('purchases.po.form.notes_placeholder')"></textarea>
               </div>
 
               <div class="drawer-section purchase-document-card" *ngIf="poEditorTab() === 'ATTACHMENTS'">
                 <div class="flex items-center justify-between">
-                  <div class="drawer-section-title !mb-0">Attachments</div>
+                  <div class="drawer-section-title !mb-0">{{ t('purchases.po.form.attachments_title') }}</div>
                   <div class="flex items-center gap-2">
                     <div class="pos-tag">{{ poAttachments().length }} file(s)</div>
                     <input #poAttachmentInput type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" (change)="uploadPoAttachment($event)" />
-                    <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="poAttachmentInput.click()">Upload Image</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="poAttachmentInput.click()">{{ t('purchases.po.form.upload_image') }}</button>
                   </div>
                 </div>
                 <div class="mt-3 grid gap-3">
@@ -816,17 +816,17 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                     <div class="flex items-center justify-between gap-3">
                       <div>
                         <div class="font-semibold text-slate-900">{{ attachment.fileName }}</div>
-                        <div class="text-xs text-slate-500">{{ attachment.contentType || 'File' }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
+                        <div class="text-xs text-slate-500">{{ attachment.contentType || t('purchases.attachment.file_label') }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
                       </div>
                       <div class="text-xs text-slate-400">{{ attachment.createdAt | date:'dd MMM y, HH:mm' }}</div>
                     </div>
                   </a>
-                  <div *ngIf="!poAttachments().length" class="text-sm text-slate-400">No attachments uploaded for this purchase order yet. Upload supplier quotes, signed approvals, or receiving proof here.</div>
+                  <div *ngIf="!poAttachments().length" class="text-sm text-slate-400">{{ t('purchases.po.form.no_attachments') }}</div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card" *ngIf="poEditorTab() === 'ACTIVITY'">
-                <div class="drawer-section-title">Activity</div>
+                <div class="drawer-section-title">{{ t('purchases.po.form.activity_title') }}</div>
                 <div class="grid gap-3">
                   <div *ngFor="let activity of poActivities()" class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
                     <div class="flex items-center justify-between gap-3">
@@ -837,7 +837,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       <div class="text-xs text-slate-400">{{ activity.createdAt | date:'dd MMM y, HH:mm' }}</div>
                     </div>
                   </div>
-                  <div *ngIf="!poActivities().length" class="text-sm text-slate-400">No activity has been recorded for this purchase order yet.</div>
+                  <div *ngIf="!poActivities().length" class="text-sm text-slate-400">{{ t('purchases.po.form.no_activity') }}</div>
                 </div>
               </div>
             </div>

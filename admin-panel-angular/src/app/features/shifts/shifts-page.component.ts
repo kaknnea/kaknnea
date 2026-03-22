@@ -2,10 +2,12 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
+import { CurrencyService } from '../../core/services/currency.service';
 import { ShiftSummaryModalComponent } from '../../pos/components/shift-summary-modal.component';
 import { ManagerApprovalModalComponent } from '../../pos/components/manager-approval-modal.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ToastService } from '../../core/services/toast.service';
+import { I18nService } from '../../core/services/i18n.service';
 
 @Component({
   selector: 'app-shifts-page',
@@ -16,24 +18,27 @@ import { ToastService } from '../../core/services/toast.service';
       <!-- Open Shift Section -->
       <div class="pos-section bg-gradient-to-br from-emerald-50/50 to-white/50">
         <div>
-          <div class="pos-label"><app-icon name="schedule" size="1.25rem" ariaHidden="true"></app-icon> Employees</div>
-          <div class="pos-heading">Shifts</div>
-          <div class="pos-subtitle">Open and close shifts with cash tracking.</div>
+          <div class="pos-label"><app-icon name="schedule" size="1.25rem" ariaHidden="true"></app-icon> {{ t('shifts.label') }}</div>
+          <div class="pos-heading">{{ t('shifts.heading') }}</div>
+          <div class="pos-subtitle">{{ t('shifts.subtitle') }}</div>
         </div>
-        
+
         <div class="mt-6 flex flex-col gap-3 md:flex-row md:items-end">
           <div class="flex-1">
-            <label class="pos-label">Store</label>
+            <label class="pos-label">{{ t('shifts.field_store') }}</label>
             <select class="pos-input" [(ngModel)]="selectedStoreId">
-              <option [ngValue]="null">Select store</option>
+              <option [ngValue]="null">{{ t('shifts.field_store_placeholder') }}</option>
               <option *ngFor="let store of stores()" [ngValue]="store.id">{{ store.name }}</option>
             </select>
           </div>
           <div class="flex-1">
-            <label class="pos-label">Opening Cash ($)</label>
+            <label class="pos-label">{{ t('shifts.field_opening_cash') }} ({{ currencySymbol() }})</label>
             <input class="pos-input" placeholder="0.00" type="number" [(ngModel)]="openCash" />
           </div>
-          <button class="pos-button min-h-[48px]" (click)="openShift()"><app-icon name="play_circle" size="1.25rem" ariaHidden="true"></app-icon> Open Shift</button>
+          <button class="pos-button min-h-[48px]" (click)="openShift()">
+            <app-icon name="play_circle" size="1.25rem" ariaHidden="true"></app-icon>
+            {{ t('shifts.btn_open') }}
+          </button>
         </div>
       </div>
 
@@ -41,33 +46,36 @@ import { ToastService } from '../../core/services/toast.service';
       <div class="pos-section">
         <div class="flex items-center justify-between">
           <div>
-            <div class="pos-label"><app-icon name="history" size="1.25rem" ariaHidden="true"></app-icon> Shift History</div>
-            <div class="text-lg font-semibold text-slate-900">Recent shifts</div>
+            <div class="pos-label"><app-icon name="history" size="1.25rem" ariaHidden="true"></app-icon> {{ t('shifts.history_label') }}</div>
+            <div class="text-lg font-semibold text-slate-900">{{ t('shifts.history_subtitle') }}</div>
           </div>
-          <div class="pos-tag bg-green-100 text-green-700 border-green-200">{{ shifts().length }} records</div>
+          <div class="pos-tag bg-green-100 text-green-700 border-green-200">{{ shifts().length }} {{ t('shifts.records') }}</div>
         </div>
-        
+
         <div *ngIf="shifts().length === 0" class="mt-6 flex flex-col items-center justify-center py-12 text-center">
           <div class="text-5xl opacity-30"><app-icon name="schedule" size="5rem" ariaHidden="true"></app-icon></div>
-          <div class="mt-3 text-sm font-semibold text-slate-600">No shifts yet</div>
-          <div class="text-xs text-slate-400">Open a shift to get started</div>
+          <div class="mt-3 text-sm font-semibold text-slate-600">{{ t('shifts.empty_title') }}</div>
+          <div class="text-xs text-slate-400">{{ t('shifts.empty_subtitle') }}</div>
         </div>
-        
+
         <div class="mt-4 space-y-2 max-h-96 overflow-y-auto">
           <div *ngFor="let s of shifts()" class="animate-scaleIn pos-list-item group hover:bg-green-50/50 hover:border-green-300">
             <div class="flex-1">
-              <div class="font-semibold text-slate-900">Shift #{{ s.id }}</div>
-              <div class="text-xs text-slate-500">Opened: {{ s.openedAt | date:'short' }}</div>
-              <div *ngIf="s.closedAt" class="text-xs text-slate-400">Closed: {{ s.closedAt | date:'short' }}</div>
+              <div class="font-semibold text-slate-900">{{ t('shifts.shift_id') }}{{ s.id }}</div>
+              <div class="text-xs text-slate-500">{{ t('shifts.opened_at') }} {{ s.openedAt | date:'short' }}</div>
+              <div *ngIf="s.closedAt" class="text-xs text-slate-400">{{ t('shifts.closed_at') }} {{ s.closedAt | date:'short' }}</div>
             </div>
             <div class="flex items-center gap-2">
               <div class="text-right">
-                <div class="text-xs text-slate-500">Status</div>
+                <div class="text-xs text-slate-500">{{ t('shifts.col_status') }}</div>
                 <div [ngClass]="{'font-bold text-emerald-600': s.status === 'OPEN', 'font-bold text-slate-600': s.status === 'CLOSED'}" class="uppercase text-sm">
                   <app-icon [name]="s.status === 'OPEN' ? 'check_circle' : 'cancel'" size="1rem" ariaHidden="true"></app-icon> {{ s.status }}
                 </div>
               </div>
-              <button *ngIf="s.status === 'OPEN'" class="pos-secondary-button min-h-[40px] px-3 hover:bg-red-50" (click)="startCloseShift(s)"><app-icon name="stop_circle" size="1rem" ariaHidden="true"></app-icon> Close</button>
+              <button *ngIf="s.status === 'OPEN'" class="pos-secondary-button min-h-[40px] px-3 hover:bg-red-50" (click)="startCloseShift(s)">
+                <app-icon name="stop_circle" size="1rem" ariaHidden="true"></app-icon>
+                {{ t('shifts.btn_close') }}
+              </button>
             </div>
           </div>
         </div>
@@ -89,11 +97,11 @@ import { ToastService } from '../../core/services/toast.service';
     <!-- Manager Approval Modal -->
     <pos-manager-approval-modal
       [open]="showApprovalModal"
-      title="Manager Approval Required"
-      subtitle="Cash variance requires manager approval before closing this shift."
-      confirmLabel="Approve & Close Shift"
-      noteLabel="Override Reason (Optional)"
-      notePlaceholder="Reason for shift close override..."
+      [title]="t('shifts.modal_manager_title')"
+      [subtitle]="t('shifts.modal_manager_subtitle')"
+      [confirmLabel]="t('shifts.modal_manager_confirm')"
+      [noteLabel]="t('shifts.modal_manager_note_label')"
+      [notePlaceholder]="t('shifts.modal_manager_note_placeholder')"
       [expectedCash]="expectedCash"
       [countedCash]="closingCash"
       [variance]="variance"
@@ -103,8 +111,13 @@ import { ToastService } from '../../core/services/toast.service';
   `
 })
 export class ShiftsPageComponent {
-  private api = inject(ApiService);
-  private toast = inject(ToastService);
+  private api      = inject(ApiService);
+  private toast    = inject(ToastService);
+  private currency = inject(CurrencyService);
+  private i18n     = inject(I18nService);
+
+  t = (key: string) => this.i18n.t(key);
+  readonly currencySymbol = this.currency.symbol;
   shifts = signal<any[]>([]);
   stores = signal<any[]>([]);
   selectedStoreId: number | null = null;
@@ -120,6 +133,7 @@ export class ShiftsPageComponent {
   closePrecheck: any = null;
 
   constructor() {
+    this.currency.load();
     this.load();
     this.loadStores();
   }

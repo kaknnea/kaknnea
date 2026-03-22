@@ -29,6 +29,7 @@ import { SettingsCurrencyFormPageComponent } from './features/settings/settings-
 import { SettingsPrintersPageComponent } from './features/settings/settings-printers-page.component';
 import { SettingsImportExportPageComponent } from './features/settings/settings-import-export-page.component';
 import { SettingsPosLayoutPageComponent } from './features/settings/settings-pos-layout-page.component';
+import { SettingsPageComponent } from './features/settings/settings-page.component';
 import { AppShellComponent } from './core/layout/app-shell.component';
 import { SuppliersPageComponent } from './features/suppliers/suppliers-page.component';
 import { SupplierDetailPageComponent } from './features/suppliers/supplier-detail-page.component';
@@ -53,6 +54,7 @@ import { SalesOrderFormPageComponent } from './features/sales-orders/sales-order
 import { CompositesPageComponent } from './features/composites/composites-page.component';
 import { CategoriesPageComponent } from './features/categories/categories-page.component';
 import { PriceListsPageComponent } from './features/price-lists/price-lists-page.component';
+import { ExpensesPageComponent } from './features/expenses/expenses-page.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginPageComponent },
@@ -72,6 +74,7 @@ export const routes: Routes = [
       { path: 'sales-orders/:id/edit', component: SalesOrderFormPageComponent, canDeactivate: [pendingChangesGuard] },
       { path: 'products', component: ProductsPageComponent },
       { path: 'products/new', component: ProductFormPageComponent },
+      { path: 'products/:id/edit', component: ProductFormPageComponent },
       { path: 'price-lists', component: PriceListsPageComponent },
       { path: 'categories', component: CategoriesPageComponent },
       { path: 'modifiers', component: ModifiersPageComponent },
@@ -80,6 +83,7 @@ export const routes: Routes = [
       { path: 'production', component: ProductionPageComponent },
       { path: 'customers', component: CustomersPageComponent },
       { path: 'customers/new', component: CustomerFormPageComponent },
+      { path: 'customers/:id/edit', component: CustomerFormPageComponent },
       { path: 'customers/:id', component: CustomerDetailPageComponent },
       { path: 'shifts', component: ShiftsPageComponent },
       { path: 'reports', component: ReportsPageComponent },
@@ -88,22 +92,28 @@ export const routes: Routes = [
       { path: 'reports/inventory', component: InventoryReportsPageComponent },
       { path: 'reports/shifts', component: ShiftReportsPageComponent },
       { path: 'reports/owner-eod', component: OwnerEodPageComponent },
-      { path: 'settings', redirectTo: 'settings/general', pathMatch: 'full' },
-      { path: 'settings/general', component: SettingsGeneralPageComponent },
-      { path: 'settings/company-profile', component: SettingsCompanyProfilePageComponent },
-      { path: 'settings/tax', component: SettingsTaxPageComponent },
-      { path: 'settings/payment-methods', component: SettingsPaymentMethodsPageComponent },
-      { path: 'settings/payment-methods/new', component: SettingsPaymentMethodFormPageComponent },
-      { path: 'settings/payment-methods/:id/edit', component: SettingsPaymentMethodFormPageComponent },
-      { path: 'settings/units', component: SettingsUnitsPageComponent },
-      { path: 'settings/units/new', component: SettingsUnitFormPageComponent },
-      { path: 'settings/units/:id/edit', component: SettingsUnitFormPageComponent },
-      { path: 'settings/currencies', component: SettingsCurrenciesPageComponent },
-      { path: 'settings/currencies/new', component: SettingsCurrencyFormPageComponent },
-      { path: 'settings/currencies/:id/edit', component: SettingsCurrencyFormPageComponent },
-      { path: 'settings/printers', component: SettingsPrintersPageComponent },
-      { path: 'settings/pos-layout', component: SettingsPosLayoutPageComponent },
-      { path: 'settings/import-export', component: SettingsImportExportPageComponent },
+      {
+        path: 'settings',
+        component: SettingsPageComponent,
+        children: [
+          { path: '', redirectTo: 'general', pathMatch: 'full' },
+          { path: 'general', component: SettingsGeneralPageComponent },
+          { path: 'company-profile', component: SettingsCompanyProfilePageComponent },
+          { path: 'tax', component: SettingsTaxPageComponent },
+          { path: 'payment-methods', component: SettingsPaymentMethodsPageComponent },
+          { path: 'payment-methods/new', component: SettingsPaymentMethodFormPageComponent },
+          { path: 'payment-methods/:id/edit', component: SettingsPaymentMethodFormPageComponent },
+          { path: 'units', component: SettingsUnitsPageComponent },
+          { path: 'units/new', component: SettingsUnitFormPageComponent },
+          { path: 'units/:id/edit', component: SettingsUnitFormPageComponent },
+          { path: 'currencies', component: SettingsCurrenciesPageComponent },
+          { path: 'currencies/new', component: SettingsCurrencyFormPageComponent },
+          { path: 'currencies/:id/edit', component: SettingsCurrencyFormPageComponent },
+          { path: 'printers', component: SettingsPrintersPageComponent },
+          { path: 'pos-layout', component: SettingsPosLayoutPageComponent },
+          { path: 'import-export', component: SettingsImportExportPageComponent },
+        ]
+      },
       { path: 'suppliers', component: SuppliersPageComponent },
       { path: 'suppliers/:id', component: SupplierDetailPageComponent },
       { path: 'purchases', component: PurchasesPageComponent },
@@ -115,6 +125,7 @@ export const routes: Routes = [
       { path: 'cashdrawer', component: CashdrawerPageComponent },
       { path: 'transactions', component: TransactionsPageComponent },
       { path: 'delivery-notes', component: DeliveryNotesPageComponent },
+      { path: 'expenses', component: ExpensesPageComponent },
       { path: 'bills', component: BillsPageComponent },
       { path: 'help', component: HelpPageComponent }
     ]

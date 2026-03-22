@@ -1,6 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -19,8 +19,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               <app-icon name="person_add" size="1rem" ariaHidden="true"></app-icon>
               {{ t('customers.form.label') }}
             </div>
-            <div class="pos-heading">{{ t('customers.new_title') }}</div>
-            <div class="pos-subtitle">{{ t('customers.new_subtitle') }}</div>
+            <div class="pos-heading">{{ isEditing() ? t('customers.edit_title') : t('customers.new_title') }}</div>
+            <div class="pos-subtitle">{{ isEditing() ? t('customers.edit_subtitle') : t('customers.new_subtitle') }}</div>
           </div>
           <div class="customer-form-actions-top">
             <a class="pos-secondary-button" routerLink="/customers">{{ t('common.close') }}</a>
@@ -77,28 +77,28 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
             <input class="pos-input" placeholder="{{ t('customers.form.placeholder.payment_terms') }}" [ngModel]="form().paymentTerms" (ngModelChange)="updateField('paymentTerms', $event)" />
           </div>
           <div>
-            <label class="pos-label">Tax Number</label>
-            <input class="pos-input" placeholder="Optional tax number" [ngModel]="form().taxNumber" (ngModelChange)="updateField('taxNumber', $event)" />
+            <label class="pos-label">{{ t('customers.form.tax_number') }}</label>
+            <input class="pos-input" [placeholder]="t('customers.form.placeholder.tax_number')" [ngModel]="form().taxNumber" (ngModelChange)="updateField('taxNumber', $event)" />
           </div>
           <div>
-            <label class="pos-label">Credit Limit (KHR)</label>
-            <input class="pos-input" type="number" placeholder="0" [ngModel]="form().creditLimit" (ngModelChange)="updateNumber('creditLimit', $event)" />
+            <label class="pos-label">{{ t('customers.form.credit_limit') }}</label>
+            <input class="pos-input" type="number" [placeholder]="t('customers.form.placeholder.credit_limit')" [ngModel]="form().creditLimit" (ngModelChange)="updateNumber('creditLimit', $event)" />
           </div>
           <div class="customer-form-credit-hold">
             <input id="customer-credit-hold-page" type="checkbox" class="h-4 w-4 rounded text-rose-600"
               [ngModel]="form().creditHold" (ngModelChange)="updateField('creditHold', $event)" />
             <label for="customer-credit-hold-page">
-              <span class="customer-form-credit-title">Credit Hold</span>
-              <div class="customer-form-credit-copy">Block new credit sales for this customer</div>
+              <span class="customer-form-credit-title">{{ t('customers.form.credit_hold_title') }}</span>
+              <div class="customer-form-credit-copy">{{ t('customers.form.credit_hold_copy') }}</div>
             </label>
           </div>
           <div class="customer-form-span-2">
-            <label class="pos-label">Address</label>
-            <textarea class="pos-input customer-form-textarea" placeholder="Customer address" [ngModel]="form().address" (ngModelChange)="updateField('address', $event)"></textarea>
+            <label class="pos-label">{{ t('customers.form.address') }}</label>
+            <textarea class="pos-input customer-form-textarea" [placeholder]="t('customers.form.placeholder.address')" [ngModel]="form().address" (ngModelChange)="updateField('address', $event)"></textarea>
           </div>
           <div class="customer-form-span-2">
-            <label class="pos-label">Notes</label>
-            <textarea class="pos-input customer-form-textarea" placeholder="Internal notes" [ngModel]="form().notes" (ngModelChange)="updateField('notes', $event)"></textarea>
+            <label class="pos-label">{{ t('customers.form.notes') }}</label>
+            <textarea class="pos-input customer-form-textarea" [placeholder]="t('customers.form.placeholder.notes')" [ngModel]="form().notes" (ngModelChange)="updateField('notes', $event)"></textarea>
           </div>
         </div>
 
@@ -199,7 +199,12 @@ export class CustomerFormPageComponent {
 
   t = (key: string) => this.i18n.t(key);
 
+  private route = inject(ActivatedRoute);
+
   loading = signal(false);
+  customerId = signal<number | null>(null);
+  isEditing = computed(() => this.customerId() !== null);
+
   form = signal<any>({
     id: null,
     code: '',
@@ -218,6 +223,47 @@ export class CustomerFormPageComponent {
     creditLimit: 0,
     creditHold: false
   });
+
+  constructor() {
+    this.route.paramMap.subscribe((params) => {
+      const id = Number(params.get('id')); 
+      if (Number.isFinite(id) && id > 0) {
+        this.customerId.set(id);
+        this.loadCustomer(id);
+      } else {
+        this.customerId.set(null);
+        this.resetForm();
+      }
+    });
+  }
+
+  private loadCustomer(id: number) {
+    this.loading.set(true);
+    this.api.get<any>(`/api/customers/${id}`).subscribe({
+      next: (customer) => {
+        this.form.set({
+          id: customer.id,
+          code: customer.code || '',
+          nameEn: customer.nameEn || '',
+          nameKm: customer.nameKm || '',
+          displayName: customer.displayName || '',
+          phone: customer.phone || '',
+          email: customer.email || '',
+          address: customer.address || '',
+          notes: customer.notes || '',
+          type: customer.type || 'INDIVIDUAL',
+          status: customer.status || 'ACTIVE',
+          contactPerson: customer.contactPerson || '',
+          paymentTerms: customer.paymentTerms || '',
+          taxNumber: customer.taxNumber || '',
+          creditLimit: Number(customer.creditLimit || 0),
+          creditHold: customer.creditHold === true
+        });
+      },
+      error: () => this.toast.error(this.t('customers.toast.error_load')),
+      complete: () => this.loading.set(false)
+    });
+  }
 
   resetForm() {
     this.form.set({
@@ -252,7 +298,7 @@ export class CustomerFormPageComponent {
   save() {
     const payload = this.form();
     if (!String(payload.nameEn || '').trim() && !String(payload.nameKm || '').trim() && !String(payload.displayName || '').trim()) {
-      this.toast.error('Please enter at least one customer name');
+      this.toast.error(this.t('customers.toast.name_required'));
       return;
     }
     this.loading.set(true);
@@ -274,17 +320,29 @@ export class CustomerFormPageComponent {
       creditHold: payload.creditHold === true
     };
 
-    this.api.post<any>('/api/customers', request).subscribe({
-      next: (customer) => {
-        this.toast.success('Customer created');
-        if (customer?.id) {
-          this.router.navigate(['/customers', customer.id]);
-          return;
-        }
-        this.router.navigate(['/customers']);
-      },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save customer'),
-      complete: () => this.loading.set(false)
-    });
+    const id = this.customerId();
+    if (id) {
+      this.api.put<any>(`/api/customers/${id}`, request).subscribe({
+        next: (customer) => {
+          this.toast.success(this.t('customers.toast.updated'));
+          this.router.navigate(['/customers', id]);
+        },
+        error: (err) => this.toast.error(err.error?.message || this.t('customers.toast.error_update')),
+        complete: () => this.loading.set(false)
+      });
+    } else {
+      this.api.post<any>('/api/customers', request).subscribe({
+        next: (customer) => {
+          this.toast.success(this.t('customers.toast.created'));
+          if (customer?.id) {
+            this.router.navigate(['/customers', customer.id]);
+            return;
+          }
+          this.router.navigate(['/customers']);
+        },
+        error: (err) => this.toast.error(err.error?.message || this.t('customers.toast.error_save')),
+        complete: () => this.loading.set(false)
+      });
+    }
   }
 }

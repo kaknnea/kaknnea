@@ -1,7 +1,7 @@
 import { NgFor, NgIf } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { hasAuthPermission } from '../../core/auth/auth.store';
 import { I18nService } from '../../core/services/i18n.service';
 import { ApiService } from '../../core/services/api.service';
@@ -99,7 +99,7 @@ interface ProductFormModel {
                       <app-icon name="add" size="1rem" ariaHidden="true"></app-icon>
                     </button>
                   </div>
-                  <select class="pos-input" [ngModel]="form().categoryId" (ngModelChange)="updateField('categoryId', $event)">
+                  <select class="pos-input" data-testid="category-select" [ngModel]="form().categoryId" (ngModelChange)="updateField('categoryId', $event)">
                     <option [ngValue]="null">Select category</option>
                     <option *ngFor="let c of categories()" [ngValue]="c.id">{{ c.nameKm }} • {{ c.nameEn }}</option>
                   </select>
@@ -278,7 +278,7 @@ interface ProductFormModel {
               <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">Reset</button>
               <button class="pos-button" (click)="save()" [disabled]="loading()">
                 <app-icon name="add_circle" size="1rem" ariaHidden="true"></app-icon>
-                Add Product
+                {{ isEditMode() ? 'Save' : 'Add Product' }}
               </button>
             </div>
           </div>
@@ -679,7 +679,10 @@ export class ProductFormPageComponent {
   private api = inject(ApiService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private i18n = inject(I18nService);
+
+  isEditMode = computed(() => !!this.form().id);
 
   t(key: string): string {
     return this.i18n.t(key);
@@ -709,6 +712,60 @@ export class ProductFormPageComponent {
     this.loadCategories();
     this.loadUnits();
     this.loadInventoryProducts();
+
+    this.route.paramMap.subscribe(params => {
+      const id = params.get('id');
+      if (id) {
+        const productId = Number(id);
+        if (!Number.isNaN(productId)) {
+          this.loadProductById(productId);
+        }
+      } else {
+        this.form.set(this.emptyForm());
+      }
+    });
+  }
+
+  private loadProductById(productId: number) {
+    this.loading.set(true);
+    this.api.get<Product>(`/api/products/${productId}`).subscribe({
+      next: (product) => {
+        const imageUrl = product.imageUrl || product.images?.find(img => img.primary)?.url || '';
+        this.form.set({
+          id: product.id,
+          sku: product.sku || '',
+          barcode: product.barcode || '',
+          nameEn: product.nameEn || '',
+          nameKm: product.nameKm || '',
+          cost: product.cost || 0,
+          price: product.price || 0,
+          active: product.active ?? true,
+          sellable: product.sellable ?? true,
+          purchasable: product.purchasable ?? false,
+          trackInventory: product.trackInventory ?? false,
+          productType: product.productType || 'SALE_ITEM',
+          parentProductId: product.parentProductId || null,
+          variantLabel: product.variantLabel || '',
+          bundleMode: product.bundleMode || '',
+          lowStockThreshold: product.lowStockThreshold || 5,
+          categoryId: product.categoryId || null,
+          saleUnitId: product.saleUnitId || null,
+          purchaseUnitId: product.purchaseUnitId || null,
+          stockUnitId: product.stockUnitId || null,
+          imageUrl,
+          images: (product.images || []).map(img => ({ url: img.url, primary: !!img.primary })),
+          bundleComponents: (product.bundleComponents || []).map((component: any) => ({
+            componentProductId: component.componentProductId,
+            componentQuantity: component.componentQuantity
+          }))
+        });
+      },
+      error: () => {
+        this.toast.error('Failed to load product data');
+        this.router.navigateByUrl('/products');
+      },
+      complete: () => this.loading.set(false)
+    });
   }
 
   private emptyForm(): ProductFormModel {
@@ -1042,12 +1099,30 @@ export class ProductFormPageComponent {
     };
 
     this.loading.set(true);
-    this.api.post('/api/products', request).subscribe({
+    // Validate ID for edit mode
+    if (this.isEditMode() && (!this.form().id || isNaN(Number(this.form().id)))) {
+      this.toast.error('Product ID is missing or invalid. Cannot update product.');
+      console.error('Edit product error: Missing or invalid ID', this.form());
+      this.loading.set(false);
+      return;
+    }
+    let action$;
+    if (this.isEditMode()) {
+      action$ = this.api.put(`/api/products/${this.form().id}`, request);
+      console.log('PUT /api/products/' + this.form().id, request);
+    } else {
+      action$ = this.api.post('/api/products', request);
+      console.log('POST /api/products', request);
+    }
+    action$.subscribe({
       next: () => {
-        this.toast.success('Product created');
+        this.toast.success(this.form().id ? 'Product updated' : 'Product created');
         this.router.navigateByUrl('/products');
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save product'),
+      error: (err) => {
+        this.toast.error(err.error?.message || 'Failed to save product');
+        console.error('Product save error:', err);
+      },
       complete: () => this.loading.set(false)
     });
   }

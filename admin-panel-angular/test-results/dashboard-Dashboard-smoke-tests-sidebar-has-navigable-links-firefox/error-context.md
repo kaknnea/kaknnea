@@ -1,0 +1,340 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - img "Logo" [ref=e8]
+      - generic [ref=e9]:
+        - generic [ref=e10]: Kaknnea
+        - generic [ref=e11]: POS
+    - navigation "Main navigation" [ref=e12]:
+      - button "ផ្ទះ" [ref=e14] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: ផ្ទះ
+        - img [ref=e20]
+      - button "បង្កើត" [ref=e23] [cursor=pointer]:
+        - img [ref=e25]
+        - generic [ref=e27]: បង្កើត
+        - img [ref=e29]
+      - button "បញ្ជី" [ref=e32] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: បញ្ជី
+        - img [ref=e38]
+      - button "ការលក់" [ref=e41] [cursor=pointer]:
+        - img [ref=e43]
+        - generic [ref=e45]: ការលក់
+        - img [ref=e47]
+      - button "ការទិញ" [ref=e50] [cursor=pointer]:
+        - img [ref=e52]
+        - generic [ref=e54]: ការទិញ
+        - img [ref=e56]
+      - button "ផលិតផល" [ref=e59] [cursor=pointer]:
+        - img [ref=e61]
+        - generic [ref=e63]: ផលិតផល
+        - img [ref=e65]
+      - button "ផលិតកម្ម" [ref=e68] [cursor=pointer]:
+        - img [ref=e70]
+        - generic [ref=e72]: ផលិតកម្ម
+        - img [ref=e74]
+      - button "របាយការណ៍" [ref=e77] [cursor=pointer]:
+        - img [ref=e79]
+        - generic [ref=e81]: របាយការណ៍
+        - img [ref=e83]
+      - button "គណនេយ្យ" [ref=e86] [cursor=pointer]:
+        - img [ref=e88]
+        - generic [ref=e90]: គណនេយ្យ
+        - img [ref=e92]
+      - button "ឧបករណ៍" [ref=e95] [cursor=pointer]:
+        - img [ref=e97]
+        - generic [ref=e99]: ឧបករណ៍
+        - img [ref=e101]
+    - generic [ref=e103]:
+      - generic [ref=e104]:
+        - button "KM" [ref=e105] [cursor=pointer]
+        - button "EN" [ref=e106] [cursor=pointer]
+      - generic [ref=e107]:
+        - generic [ref=e108]: OU
+        - generic [ref=e109]:
+          - generic [ref=e110]: Owner User
+          - generic [ref=e111]: OWNER
+      - button "Sign out" [ref=e112] [cursor=pointer]:
+        - img [ref=e114]
+  - main [ref=e116]:
+    - generic [ref=e118]:
+      - generic [ref=e119]:
+        - generic [ref=e120]:
+          - generic [ref=e121]:
+            - generic [ref=e122]:
+              - img [ref=e124]
+              - text: Product Catalog
+            - generic [ref=e126]: Products
+            - generic [ref=e127]: Manage item codes, inventory, pricing, and catalog status from one business-friendly list.
+          - generic [ref=e128]:
+            - button "Export" [ref=e129] [cursor=pointer]:
+              - img [ref=e131]
+              - text: Export
+            - button "Refresh" [ref=e133] [cursor=pointer]:
+              - img [ref=e135]
+              - text: Refresh
+            - link "New Product" [ref=e137] [cursor=pointer]:
+              - /url: /products/new
+              - img [ref=e139]
+              - text: New Product
+        - generic [ref=e141]:
+          - generic [ref=e142]:
+            - generic [ref=e143]:
+              - img [ref=e145]
+              - text: Total Products
+            - generic [ref=e147]: "9"
+            - generic [ref=e148]: 9 on this page
+          - generic [ref=e149]:
+            - generic [ref=e150]:
+              - img [ref=e152]
+              - text: Active
+            - generic [ref=e154]: "9"
+            - generic [ref=e155]: Ready to sell or use
+          - generic [ref=e156]:
+            - generic [ref=e157]:
+              - img [ref=e159]
+              - text: Low Stock
+            - generic [ref=e161]: "1"
+            - generic [ref=e162]: Tracked items needing attention
+          - generic [ref=e163]:
+            - generic [ref=e164]:
+              - img [ref=e166]
+              - text: Est. Stock Value
+            - generic [ref=e168]: ៛ 1,942,000
+            - generic [ref=e169]: Current page inventory value
+      - generic [ref=e170]:
+        - generic [ref=e171]:
+          - generic [ref=e172]:
+            - generic [ref=e173]: Search
+            - textbox "Search by code, name, or barcode" [ref=e174]
+          - generic [ref=e175]:
+            - generic [ref=e176]: Category
+            - combobox [ref=e177]:
+              - option "All categories" [selected]
+              - option "វត្ថុធាតុដើម • Raw Materials"
+              - option "គ្រឿងផ្សំ និងលាយ • Seasonings & Mixes"
+              - option "ផលិតផលសម្រេច • Finished Goods"
+              - option "សម្ភារៈវេចខ្ចប់ • Packaging"
+          - generic [ref=e178]:
+            - generic [ref=e179]: Status
+            - combobox [ref=e180]:
+              - option "All statuses" [selected]
+              - option "Active"
+              - option "Inactive"
+          - generic [ref=e181]:
+            - generic [ref=e182]: Type
+            - combobox [ref=e183]:
+              - option "All types" [selected]
+              - option "SALE ITEM"
+              - option "STOCK ITEM"
+              - option "SERVICE"
+              - option "INGREDIENT"
+              - option "CONVERSION ONLY"
+              - option "VARIANT PARENT"
+              - option "VARIANT"
+              - option "BUNDLE"
+          - generic [ref=e184]:
+            - generic [ref=e185]: 9 results
+            - button "Clear" [ref=e186] [cursor=pointer]
+        - generic [ref=e187]:
+          - generic [ref=e188]:
+            - generic [ref=e189]: Code
+            - generic [ref=e190]: Name
+            - generic [ref=e191]: Category
+            - generic [ref=e192]: Quantity
+            - generic [ref=e193]: Price
+            - generic [ref=e194]: Status
+            - generic [ref=e195]: Actions
+          - generic [ref=e196]:
+            - generic [ref=e197]:
+              - generic [ref=e198]:
+                - generic [ref=e199]: MB-RAW-001
+                - generic [ref=e200]: "885100001"
+              - generic [ref=e201]:
+                - img [ref=e204]
+                - generic [ref=e206]:
+                  - generic [ref=e207]: Beef
+                  - generic [ref=e208]: សាច់គោ
+                  - generic [ref=e209]: INGREDIENT
+              - generic [ref=e211]: Raw Materials
+              - generic [ref=e212]:
+                - generic [ref=e213]: 40 KG
+                - generic [ref=e214]: In stock
+              - generic [ref=e215]:
+                - generic [ref=e216]: ៛ 0.00
+                - generic [ref=e217]: Cost 40,000.00
+              - generic [ref=e219]: Active
+              - button "More options" [ref=e223] [cursor=pointer]:
+                - img [ref=e225]
+            - generic [ref=e227]:
+              - generic [ref=e228]:
+                - generic [ref=e229]: MB-RAW-002
+                - generic [ref=e230]: "885100002"
+              - generic [ref=e231]:
+                - img [ref=e234]
+                - generic [ref=e236]:
+                  - generic [ref=e237]: Tapioca Starch
+                  - generic [ref=e238]: ម្សៅតាព្យូកា
+                  - generic [ref=e239]: INGREDIENT
+              - generic [ref=e241]: Seasonings & Mixes
+              - generic [ref=e242]:
+                - generic [ref=e243]: 10 KG
+                - generic [ref=e244]: In stock
+              - generic [ref=e245]:
+                - generic [ref=e246]: ៛ 0.00
+                - generic [ref=e247]: Cost 12,000.00
+              - generic [ref=e249]: Active
+              - button "More options" [ref=e253] [cursor=pointer]:
+                - img [ref=e255]
+            - generic [ref=e257]:
+              - generic [ref=e258]:
+                - generic [ref=e259]: MB-RAW-003
+                - generic [ref=e260]: "885100003"
+              - generic [ref=e261]:
+                - img [ref=e264]
+                - generic [ref=e266]:
+                  - generic [ref=e267]: Garlic
+                  - generic [ref=e268]: ខ្ទឹម
+                  - generic [ref=e269]: INGREDIENT
+              - generic [ref=e271]: Seasonings & Mixes
+              - generic [ref=e272]:
+                - generic [ref=e273]: 5 KG
+                - generic [ref=e274]: In stock
+              - generic [ref=e275]:
+                - generic [ref=e276]: ៛ 0.00
+                - generic [ref=e277]: Cost 9,000.00
+              - generic [ref=e279]: Active
+              - button "More options" [ref=e283] [cursor=pointer]:
+                - img [ref=e285]
+            - generic [ref=e287]:
+              - generic [ref=e288]:
+                - generic [ref=e289]: MB-RAW-004
+                - generic [ref=e290]: "885100004"
+              - generic [ref=e291]:
+                - img [ref=e294]
+                - generic [ref=e296]:
+                  - generic [ref=e297]: Sugar
+                  - generic [ref=e298]: ស្ករ
+                  - generic [ref=e299]: INGREDIENT
+              - generic [ref=e301]: Seasonings & Mixes
+              - generic [ref=e302]:
+                - generic [ref=e303]: 4 KG
+                - generic [ref=e304]: In stock
+              - generic [ref=e305]:
+                - generic [ref=e306]: ៛ 0.00
+                - generic [ref=e307]: Cost 5,000.00
+              - generic [ref=e309]: Active
+              - button "More options" [ref=e313] [cursor=pointer]:
+                - img [ref=e315]
+            - generic [ref=e317]:
+              - generic [ref=e318]:
+                - generic [ref=e319]: MB-RAW-005
+                - generic [ref=e320]: "885100005"
+              - generic [ref=e321]:
+                - img [ref=e324]
+                - generic [ref=e326]:
+                  - generic [ref=e327]: Salt
+                  - generic [ref=e328]: អំបិល
+                  - generic [ref=e329]: INGREDIENT
+              - generic [ref=e331]: Seasonings & Mixes
+              - generic [ref=e332]:
+                - generic [ref=e333]: 3 KG
+                - generic [ref=e334]: In stock
+              - generic [ref=e335]:
+                - generic [ref=e336]: ៛ 0.00
+                - generic [ref=e337]: Cost 3,000.00
+              - generic [ref=e339]: Active
+              - button "More options" [ref=e343] [cursor=pointer]:
+                - img [ref=e345]
+            - generic [ref=e347]:
+              - generic [ref=e348]:
+                - generic [ref=e349]: MB-RAW-006
+                - generic [ref=e350]: "885100006"
+              - generic [ref=e351]:
+                - img [ref=e354]
+                - generic [ref=e356]:
+                  - generic [ref=e357]: Black Pepper
+                  - generic [ref=e358]: ម្រេចខ្មៅ
+                  - generic [ref=e359]: INGREDIENT
+              - generic [ref=e361]: Seasonings & Mixes
+              - generic [ref=e362]:
+                - generic [ref=e363]: 1 KG
+                - generic [ref=e364]: In stock
+              - generic [ref=e365]:
+                - generic [ref=e366]: ៛ 0.00
+                - generic [ref=e367]: Cost 25,000.00
+              - generic [ref=e369]: Active
+              - button "More options" [ref=e373] [cursor=pointer]:
+                - img [ref=e375]
+            - generic [ref=e377]:
+              - generic [ref=e378]:
+                - generic [ref=e379]: MB-RAW-007
+                - generic [ref=e380]: "885100007"
+              - generic [ref=e381]:
+                - img [ref=e384]
+                - generic [ref=e386]:
+                  - generic [ref=e387]: Ice Water
+                  - generic [ref=e388]: ទឹកកក
+                  - generic [ref=e389]: INGREDIENT
+              - generic [ref=e391]: Raw Materials
+              - generic [ref=e392]:
+                - generic [ref=e393]: 15 KG
+                - generic [ref=e394]: In stock
+              - generic [ref=e395]:
+                - generic [ref=e396]: ៛ 0.00
+                - generic [ref=e397]: Cost 1,200.00
+              - generic [ref=e399]: Active
+              - button "More options" [ref=e403] [cursor=pointer]:
+                - img [ref=e405]
+            - generic [ref=e407]:
+              - generic [ref=e408]:
+                - generic [ref=e409]: MB-PKG-001
+                - generic [ref=e410]: "885100008"
+              - generic [ref=e411]:
+                - img [ref=e414]
+                - generic [ref=e416]:
+                  - generic [ref=e417]: 1kg Clear Bag
+                  - generic [ref=e418]: ថង់ថ្លា ១គក
+                  - generic [ref=e419]: INGREDIENT
+              - generic [ref=e421]: Packaging
+              - generic [ref=e422]:
+                - generic [ref=e423]: 300 EACH
+                - generic [ref=e424]: In stock
+              - generic [ref=e425]:
+                - generic [ref=e426]: ៛ 0.00
+                - generic [ref=e427]: Cost 350.00
+              - generic [ref=e429]: Active
+              - button "More options" [ref=e433] [cursor=pointer]:
+                - img [ref=e435]
+            - generic [ref=e437]:
+              - generic [ref=e438]:
+                - generic [ref=e439]: MB-FIN-001
+                - generic [ref=e440]: "885100009"
+              - generic [ref=e441]:
+                - img [ref=e444]
+                - generic [ref=e446]:
+                  - generic [ref=e447]: Beef Meatball 1kg Pack
+                  - generic [ref=e448]: ប្រហិតសាច់គោ ១គក
+                  - generic [ref=e449]: STOCK ITEM
+              - generic [ref=e451]: Finished Goods
+              - generic [ref=e452]:
+                - generic [ref=e453]: 0 PACK
+                - generic [ref=e454]: Out of stock
+              - generic [ref=e455]:
+                - generic [ref=e456]: ៛ 18,000.00
+                - generic [ref=e457]: Cost 14,000.00
+              - generic [ref=e459]: Out of stock
+              - button "More options" [ref=e463] [cursor=pointer]:
+                - img [ref=e465]
+          - generic [ref=e467]:
+            - generic [ref=e468]: Page 1 of 1
+            - generic [ref=e469]:
+              - button "Prev" [disabled] [ref=e470]
+              - button "Next" [disabled] [ref=e471]
+  - generic:
+    - alert
+```

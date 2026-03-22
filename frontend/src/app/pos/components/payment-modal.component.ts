@@ -74,7 +74,7 @@ import { ApiService } from '../../core/services/api.service';
               </div>
             </div>
 
-            <div class="pos-section">
+            <!-- <div class="pos-section">
               <div class="pos-label">Quick Cash</div>
               <div class="mt-3 grid grid-cols-5 gap-2">
                 <button *ngFor="let amount of quickAmounts"
@@ -84,9 +84,9 @@ import { ApiService } from '../../core/services/api.service';
                   <span class="cash-icon">💵</span>
                 </button>
               </div>
-            </div>
+            </div> -->
 
-            <div class="pos-section">
+            <!-- <div class="pos-section">
               <div class="pos-label">បង់បំបែក</div>
               <div class="mt-3 space-y-2">
                 <div *ngFor="let p of payments; let i = index" class="flex flex-wrap items-center gap-2">
@@ -101,7 +101,7 @@ import { ApiService } from '../../core/services/api.service';
                 </div>
                 <button class="pos-secondary-button" (click)="addPayment()">បន្ថែមបង់</button>
               </div>
-            </div>
+            </div> -->
           </div>
 
           <div class="space-y-4">
@@ -136,7 +136,7 @@ import { ApiService } from '../../core/services/api.service';
               </div>
             </div>
 
-            <div class="pos-section">
+            <!-- <div class="pos-section">
               <div class="pos-label">Numpad</div>
               <div class="mt-3 grid grid-cols-3 gap-2">
                 <button *ngFor="let num of numpadKeys" class="numpad-btn" (click)="appendNumpad(num)">
@@ -149,7 +149,7 @@ import { ApiService } from '../../core/services/api.service';
                   <span class="numpad-text">Clear</span>
                 </button>
               </div>
-            </div>
+            </div> -->
 
             <div class="pos-section" *ngIf="selectedMethod === 'KHQR'">
               <div class="pos-label">ABA KHQR Payment</div>

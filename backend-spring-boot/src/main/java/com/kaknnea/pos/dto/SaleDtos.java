@@ -39,6 +39,12 @@ public class SaleDtos {
         private BigDecimal invoiceDiscount = BigDecimal.ZERO;
         private double taxRate = 0.0;
         private String clientRef;
+        private String orderMode;
+        private String deliveryRecipientName;
+        private String deliveryPhone;
+        private String deliveryAddress;
+        private String deliveryLandmark;
+        private String deliveryNote;
         @Valid
         @NotNull
         private List<SaleLineRequest> lines;
@@ -71,6 +77,12 @@ public class SaleDtos {
         private Long shiftId;
         private String createdAt;
         private String endDate;
+        private String orderMode;
+        private String deliveryRecipientName;
+        private String deliveryPhone;
+        private String deliveryAddress;
+        private String deliveryLandmark;
+        private String deliveryNote;
         private List<SaleLineResponse> lines;
         private List<PaymentSummary> payments;
     }

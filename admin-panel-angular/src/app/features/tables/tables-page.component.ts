@@ -159,6 +159,26 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         </div>
       </div>
 
+      <!-- Single table delete confirm -->
+      <div *ngIf="deleteConfirmTable()" class="pos-section" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:0.875rem;padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <span class="material-symbols-outlined" style="color:#ea580c;font-size:1.25rem">warning</span>
+        <p style="flex:1;font-size:0.875rem;color:#431407;margin:0;">Delete table <strong>{{ deleteConfirmTable()?.tableNumber }}</strong>? This cannot be undone.</p>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="pos-secondary-button" (click)="deleteConfirmTable.set(null)">Cancel</button>
+          <button class="pos-button" style="background:#dc2626;border-color:#dc2626;" (click)="confirmDeleteTable()">Delete</button>
+        </div>
+      </div>
+
+      <!-- Bulk delete confirm -->
+      <div *ngIf="showBulkDeleteConfirm()" class="pos-section" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:0.875rem;padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <span class="material-symbols-outlined" style="color:#ea580c;font-size:1.25rem">warning</span>
+        <p style="flex:1;font-size:0.875rem;color:#431407;margin:0;">Delete <strong>{{ selectedTables().size }}</strong> selected tables? This cannot be undone.</p>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="pos-secondary-button" (click)="showBulkDeleteConfirm.set(false)">Cancel</button>
+          <button class="pos-button" style="background:#dc2626;border-color:#dc2626;" (click)="confirmBulkDelete()">Delete All</button>
+        </div>
+      </div>
+
       <div *ngIf="drawerOpen()" class="drawer-overlay" (click)="closeDrawer()"></div>
       <aside *ngIf="drawerOpen()" class="table-drawer">
         <div class="drawer-header">
@@ -368,6 +388,8 @@ export class TablesPageComponent {
   deleting = signal<number | null>(null);
   bulkActionLoading = signal(false);
   selectedTables = signal<Set<number>>(new Set());
+  deleteConfirmTable = signal<Table | null>(null);
+  showBulkDeleteConfirm = signal(false);
   drawerOpen = signal(false);
   drawerError = signal<string | null>(null);
   editingTable = signal<Table | null>(null);
@@ -449,7 +471,11 @@ export class TablesPageComponent {
 
   bulkDelete() {
     if (this.selectedTables().size === 0) return;
-    if (!confirm(`Delete ${this.selectedTables().size} selected tables?`)) return;
+    this.showBulkDeleteConfirm.set(true);
+  }
+
+  confirmBulkDelete() {
+    this.showBulkDeleteConfirm.set(false);
     this.bulkActionLoading.set(true);
     this.tableService.bulkDelete(Array.from(this.selectedTables())).subscribe({
       next: () => {
@@ -524,7 +550,13 @@ export class TablesPageComponent {
   }
 
   deleteTable(table: Table) {
-    if (!confirm(`Delete table ${table.tableNumber}?`)) return;
+    this.deleteConfirmTable.set(table);
+  }
+
+  confirmDeleteTable() {
+    const table = this.deleteConfirmTable();
+    if (!table) return;
+    this.deleteConfirmTable.set(null);
     this.deleting.set(table.id);
     this.tableService.deleteTable(table.id).subscribe({
       next: () => {

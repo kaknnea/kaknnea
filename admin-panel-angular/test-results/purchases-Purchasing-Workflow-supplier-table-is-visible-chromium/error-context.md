@@ -1,0 +1,358 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - img "Logo" [ref=e8]
+      - generic [ref=e9]:
+        - generic [ref=e10]: Kaknnea
+        - generic [ref=e11]: POS
+    - navigation "Main navigation" [ref=e12]:
+      - button "ផ្ទះ" [ref=e14] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: ផ្ទះ
+        - img [ref=e20]
+      - button "បង្កើត" [ref=e23] [cursor=pointer]:
+        - img [ref=e25]
+        - generic [ref=e27]: បង្កើត
+        - img [ref=e29]
+      - button "បញ្ជី" [ref=e32] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: បញ្ជី
+        - img [ref=e38]
+      - button "ការលក់" [ref=e41] [cursor=pointer]:
+        - img [ref=e43]
+        - generic [ref=e45]: ការលក់
+        - img [ref=e47]
+      - button "ការទិញ" [ref=e50] [cursor=pointer]:
+        - img [ref=e52]
+        - generic [ref=e54]: ការទិញ
+        - img [ref=e56]
+      - button "ផលិតផល" [ref=e59] [cursor=pointer]:
+        - img [ref=e61]
+        - generic [ref=e63]: ផលិតផល
+        - img [ref=e65]
+      - button "ផលិតកម្ម" [ref=e68] [cursor=pointer]:
+        - img [ref=e70]
+        - generic [ref=e72]: ផលិតកម្ម
+        - img [ref=e74]
+      - button "របាយការណ៍" [ref=e77] [cursor=pointer]:
+        - img [ref=e79]
+        - generic [ref=e81]: របាយការណ៍
+        - img [ref=e83]
+      - button "គណនេយ្យ" [ref=e86] [cursor=pointer]:
+        - img [ref=e88]
+        - generic [ref=e90]: គណនេយ្យ
+        - img [ref=e92]
+      - button "ឧបករណ៍" [ref=e95] [cursor=pointer]:
+        - img [ref=e97]
+        - generic [ref=e99]: ឧបករណ៍
+        - img [ref=e101]
+    - generic [ref=e103]:
+      - generic [ref=e104]:
+        - button "KM" [ref=e105] [cursor=pointer]
+        - button "EN" [ref=e106] [cursor=pointer]
+      - generic [ref=e107]:
+        - generic [ref=e108]: OU
+        - generic [ref=e109]:
+          - generic [ref=e110]: Owner User
+          - generic [ref=e111]: OWNER
+      - button "Sign out" [ref=e112] [cursor=pointer]:
+        - img [ref=e114]
+  - main [ref=e116]:
+    - generic [ref=e118]:
+      - generic [ref=e120]:
+        - generic [ref=e121]:
+          - generic [ref=e122]:
+            - img [ref=e124]
+            - text: Vendor Management
+          - generic [ref=e126]: Suppliers
+          - generic [ref=e127]: Track approved vendors, purchasing terms, and supplier catalog links.
+        - generic [ref=e128]:
+          - generic [ref=e129]:
+            - img [ref=e131]
+            - text: 11 vendors
+          - button "Refresh" [ref=e133] [cursor=pointer]:
+            - img [ref=e135]
+            - text: Refresh
+      - generic [ref=e137]:
+        - generic [ref=e138]:
+          - generic [ref=e139]:
+            - generic [ref=e140]:
+              - img [ref=e142]
+              - text: Vendor List
+            - generic [ref=e143]: Current suppliers
+          - button "Add Supplier" [ref=e145] [cursor=pointer]:
+            - img [ref=e147]
+            - text: Add Supplier
+        - generic [ref=e149]:
+          - generic [ref=e150]:
+            - generic [ref=e151]: Search
+            - textbox "Search supplier, contact, phone, email, or tax ID" [ref=e152]
+          - generic [ref=e153]:
+            - generic [ref=e154]: Status
+            - combobox [ref=e155]:
+              - option "All" [selected]
+              - option "Active"
+              - option "Inactive"
+          - generic [ref=e156]:
+            - generic [ref=e157]: 11 results
+            - button "Clear" [ref=e158] [cursor=pointer]
+        - generic [ref=e159]:
+          - generic [ref=e160]:
+            - generic [ref=e161]: Supplier
+            - generic [ref=e162]: Contact
+            - generic [ref=e163]: Terms
+            - generic [ref=e164]: Catalog
+            - generic [ref=e165]: AP
+            - generic [ref=e166]: Last Purchase
+            - generic [ref=e167]: Status
+            - generic [ref=e168]: Actions
+          - generic [ref=e169]:
+            - generic [ref=e170]:
+              - generic [ref=e171]:
+                - link "ss" [ref=e172] [cursor=pointer]:
+                  - /url: /suppliers/1
+                - generic [ref=e173]: KHR
+                - generic [ref=e174]: Phnom Penh, Cambodia
+              - generic [ref=e175]:
+                - generic [ref=e176]: ss
+                - generic [ref=e177]: "016264343"
+                - generic [ref=e178]: khetsothea@gmail.com
+              - generic [ref=e179]:
+                - generic [ref=e180]: No terms
+                - generic [ref=e181]: Lead 0 day(s)
+              - generic [ref=e182]:
+                - generic [ref=e183]: "0"
+                - generic [ref=e184]: linked items
+              - generic [ref=e185]:
+                - generic [ref=e186]: "0.00"
+                - generic [ref=e187]: open payable
+              - generic [ref=e188]: Mar 15, 2026
+              - generic [ref=e190]: Active
+              - button "More" [ref=e193] [cursor=pointer]
+            - generic [ref=e194]:
+              - generic [ref=e195]:
+                - link "Heng Coffee Distributor" [ref=e196] [cursor=pointer]:
+                  - /url: /suppliers/12
+                - generic [ref=e197]: KHR • Tax TAX-KH-001
+                - generic [ref=e198]: St. 271, Tuol Kork, Phnom Penh
+              - generic [ref=e199]:
+                - generic [ref=e200]: Heng Sokha
+                - generic [ref=e201]: +855 12 345 001
+                - generic [ref=e202]: heng@coffee.kh
+              - generic [ref=e203]:
+                - generic [ref=e204]: Net 15
+                - generic [ref=e205]: Lead 3 day(s)
+              - generic [ref=e206]:
+                - generic [ref=e207]: "0"
+                - generic [ref=e208]: linked items
+              - generic [ref=e209]:
+                - generic [ref=e210]: "0.00"
+                - generic [ref=e211]: open payable
+              - generic [ref=e212]: —
+              - generic [ref=e214]: Active
+              - button "More" [ref=e217] [cursor=pointer]
+            - generic [ref=e218]:
+              - generic [ref=e219]:
+                - link "Cambodia Fresh Produce" [ref=e220] [cursor=pointer]:
+                  - /url: /suppliers/13
+                - generic [ref=e221]: KHR • Tax TAX-KH-002
+                - generic [ref=e222]: Kandal Market, Phnom Penh
+              - generic [ref=e223]:
+                - generic [ref=e224]: Chantha Ly
+                - generic [ref=e225]: +855 12 345 002
+                - generic [ref=e226]: fresh@cambo.kh
+              - generic [ref=e227]:
+                - generic [ref=e228]: COD
+                - generic [ref=e229]: Lead 1 day(s)
+              - generic [ref=e230]:
+                - generic [ref=e231]: "0"
+                - generic [ref=e232]: linked items
+              - generic [ref=e233]:
+                - generic [ref=e234]: "0.00"
+                - generic [ref=e235]: open payable
+              - generic [ref=e236]: —
+              - generic [ref=e238]: Active
+              - button "More" [ref=e241] [cursor=pointer]
+            - generic [ref=e242]:
+              - generic [ref=e243]:
+                - link "Angkor Beverage Co." [ref=e244] [cursor=pointer]:
+                  - /url: /suppliers/14
+                - generic [ref=e245]: KHR • Tax TAX-KH-003
+                - generic [ref=e246]: St. 217, Sen Sok, Phnom Penh
+              - generic [ref=e247]:
+                - generic [ref=e248]: Piseth Morn
+                - generic [ref=e249]: +855 12 345 003
+                - generic [ref=e250]: angkor@bev.kh
+              - generic [ref=e251]:
+                - generic [ref=e252]: Net 30
+                - generic [ref=e253]: Lead 5 day(s)
+              - generic [ref=e254]:
+                - generic [ref=e255]: "0"
+                - generic [ref=e256]: linked items
+              - generic [ref=e257]:
+                - generic [ref=e258]: "0.00"
+                - generic [ref=e259]: open payable
+              - generic [ref=e260]: —
+              - generic [ref=e262]: Active
+              - button "More" [ref=e265] [cursor=pointer]
+            - generic [ref=e266]:
+              - generic [ref=e267]:
+                - link "Phnom Penh Dairy" [ref=e268] [cursor=pointer]:
+                  - /url: /suppliers/15
+                - generic [ref=e269]: KHR • Tax TAX-KH-004
+                - generic [ref=e270]: Chroy Changvar, Phnom Penh
+              - generic [ref=e271]:
+                - generic [ref=e272]: Sokun Keo
+                - generic [ref=e273]: +855 12 345 004
+                - generic [ref=e274]: dairy@ppd.kh
+              - generic [ref=e275]:
+                - generic [ref=e276]: Net 7
+                - generic [ref=e277]: Lead 2 day(s)
+              - generic [ref=e278]:
+                - generic [ref=e279]: "0"
+                - generic [ref=e280]: linked items
+              - generic [ref=e281]:
+                - generic [ref=e282]: "0.00"
+                - generic [ref=e283]: open payable
+              - generic [ref=e284]: —
+              - generic [ref=e286]: Active
+              - button "More" [ref=e289] [cursor=pointer]
+            - generic [ref=e290]:
+              - generic [ref=e291]:
+                - link "Thai Import Trading" [ref=e292] [cursor=pointer]:
+                  - /url: /suppliers/16
+                - generic [ref=e293]: USD • Tax TAX-KH-005
+                - generic [ref=e294]: Steung Meanchey, Phnom Penh
+              - generic [ref=e295]:
+                - generic [ref=e296]: Vannak Rin
+                - generic [ref=e297]: +855 12 345 005
+                - generic [ref=e298]: thai@import.kh
+              - generic [ref=e299]:
+                - generic [ref=e300]: Net 30
+                - generic [ref=e301]: Lead 7 day(s)
+              - generic [ref=e302]:
+                - generic [ref=e303]: "0"
+                - generic [ref=e304]: linked items
+              - generic [ref=e305]:
+                - generic [ref=e306]: "0.00"
+                - generic [ref=e307]: open payable
+              - generic [ref=e308]: —
+              - generic [ref=e310]: Active
+              - button "More" [ref=e313] [cursor=pointer]
+            - generic [ref=e314]:
+              - generic [ref=e315]:
+                - link "KH Packaging Supplies" [ref=e316] [cursor=pointer]:
+                  - /url: /suppliers/17
+                - generic [ref=e317]: KHR • Tax TAX-KH-006
+                - generic [ref=e318]: Por Senchey, Phnom Penh
+              - generic [ref=e319]:
+                - generic [ref=e320]: Ratana Chan
+                - generic [ref=e321]: +855 12 345 006
+                - generic [ref=e322]: pack@khsupply.kh
+              - generic [ref=e323]:
+                - generic [ref=e324]: Net 15
+                - generic [ref=e325]: Lead 4 day(s)
+              - generic [ref=e326]:
+                - generic [ref=e327]: "0"
+                - generic [ref=e328]: linked items
+              - generic [ref=e329]:
+                - generic [ref=e330]: "0.00"
+                - generic [ref=e331]: open payable
+              - generic [ref=e332]: —
+              - generic [ref=e334]: Active
+              - button "More" [ref=e337] [cursor=pointer]
+            - generic [ref=e338]:
+              - generic [ref=e339]:
+                - link "Mekong Frozen Foods" [ref=e340] [cursor=pointer]:
+                  - /url: /suppliers/18
+                - generic [ref=e341]: KHR • Tax TAX-KH-007
+                - generic [ref=e342]: Russey Keo, Phnom Penh
+              - generic [ref=e343]:
+                - generic [ref=e344]: Sophal Dara
+                - generic [ref=e345]: +855 12 345 007
+                - generic [ref=e346]: mekong@frozen.kh
+              - generic [ref=e347]:
+                - generic [ref=e348]: Net 14
+                - generic [ref=e349]: Lead 3 day(s)
+              - generic [ref=e350]:
+                - generic [ref=e351]: "0"
+                - generic [ref=e352]: linked items
+              - generic [ref=e353]:
+                - generic [ref=e354]: "0.00"
+                - generic [ref=e355]: open payable
+              - generic [ref=e356]: —
+              - generic [ref=e358]: Active
+              - button "More" [ref=e361] [cursor=pointer]
+            - generic [ref=e362]:
+              - generic [ref=e363]:
+                - link "Golden Rice Mill" [ref=e364] [cursor=pointer]:
+                  - /url: /suppliers/19
+                - generic [ref=e365]: KHR • Tax TAX-KH-008
+                - generic [ref=e366]: Kampong Speu Province
+              - generic [ref=e367]:
+                - generic [ref=e368]: Bunthan Vuth
+                - generic [ref=e369]: +855 12 345 008
+                - generic [ref=e370]: golden@rice.kh
+              - generic [ref=e371]:
+                - generic [ref=e372]: Net 30
+                - generic [ref=e373]: Lead 7 day(s)
+              - generic [ref=e374]:
+                - generic [ref=e375]: "0"
+                - generic [ref=e376]: linked items
+              - generic [ref=e377]:
+                - generic [ref=e378]: "0.00"
+                - generic [ref=e379]: open payable
+              - generic [ref=e380]: —
+              - generic [ref=e382]: Active
+              - button "More" [ref=e385] [cursor=pointer]
+            - generic [ref=e386]:
+              - generic [ref=e387]:
+                - link "Siem Reap Honey & Herbs" [ref=e388] [cursor=pointer]:
+                  - /url: /suppliers/20
+                - generic [ref=e389]: KHR • Tax TAX-KH-009
+                - generic [ref=e390]: Siem Reap City
+              - generic [ref=e391]:
+                - generic [ref=e392]: Bopha Srey
+                - generic [ref=e393]: +855 12 345 009
+                - generic [ref=e394]: honey@siemreap.kh
+              - generic [ref=e395]:
+                - generic [ref=e396]: COD
+                - generic [ref=e397]: Lead 3 day(s)
+              - generic [ref=e398]:
+                - generic [ref=e399]: "0"
+                - generic [ref=e400]: linked items
+              - generic [ref=e401]:
+                - generic [ref=e402]: "0.00"
+                - generic [ref=e403]: open payable
+              - generic [ref=e404]: —
+              - generic [ref=e406]: Active
+              - button "More" [ref=e409] [cursor=pointer]
+            - generic [ref=e410]:
+              - generic [ref=e411]:
+                - link "PP Paper & Print Co." [ref=e412] [cursor=pointer]:
+                  - /url: /suppliers/21
+                - generic [ref=e413]: KHR • Tax TAX-KH-010
+                - generic [ref=e414]: Daun Penh, Phnom Penh
+              - generic [ref=e415]:
+                - generic [ref=e416]: Virak Noun
+                - generic [ref=e417]: +855 12 345 010
+                - generic [ref=e418]: paper@ppprint.kh
+              - generic [ref=e419]:
+                - generic [ref=e420]: Net 15
+                - generic [ref=e421]: Lead 2 day(s)
+              - generic [ref=e422]:
+                - generic [ref=e423]: "0"
+                - generic [ref=e424]: linked items
+              - generic [ref=e425]:
+                - generic [ref=e426]: "0.00"
+                - generic [ref=e427]: open payable
+              - generic [ref=e428]: —
+              - generic [ref=e430]: Active
+              - button "More" [ref=e433] [cursor=pointer]
+          - generic [ref=e435]: Supplier maintenance is separated from supplier catalog mapping. Open a supplier first, then manage purchasable items, SKU, purchase unit, and last cost in the catalog drawer.
+  - generic:
+    - alert
+```

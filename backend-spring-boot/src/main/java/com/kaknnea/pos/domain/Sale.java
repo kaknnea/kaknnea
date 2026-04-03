@@ -181,6 +181,20 @@ public class Sale extends BaseEntity {
     @Version
     private Long version;
 
+    @Column(name = "credit_issued_at")
+    private Instant creditIssuedAt;
+
+    public Instant getCreditIssuedAt() { return creditIssuedAt; }
+    public void setCreditIssuedAt(Instant v) { this.creditIssuedAt = v; }
+
+    /**
+     * Guards against double stock deduction.
+     * Set to true the first time applyStockForSale() runs for this sale.
+     * Checked before every call so split-payment or pay+credit race cannot deduct stock twice.
+     */
+    @Column(name = "stock_applied", nullable = false)
+    private boolean stockApplied = false;
+
     @Column(name = "credit_due_at")
     private Instant creditDueAt;
 

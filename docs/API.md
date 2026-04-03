@@ -129,27 +129,54 @@ Legacy compatibility only:
 - `GET /api/pos/sales/{id}/invoice.pdf`
 - `GET /api/pos/sales/{id}/invoice.pdf?thermal=true|false`
 
-## Held Tickets
+## POS Open Tickets
 
-Endpoints under `/api/pos/held-tickets` allow the POS frontend to store and
-retrieve carts that have been "held" for later resumption. The request and
-response payloads include the same fields used for sales, with the addition of
-an optional `tableName` string that records the restaurant table associated
-with the ticket (this field is returned in responses when a table has been
-assigned).
+Canonical open-ticket workflow:
+
+- Use `/api/pos/open-tickets` as the preferred endpoint namespace.
+- `/api/pos/held-tickets` remains available as a backward-compatible alias for
+  older clients.
+- Open tickets are the restaurant/retail "save for later" workflow, similar to
+  Loyverse open tickets.
+- A ticket can be named, assigned to a table slot, moved, split, merged,
+  reassigned, or deleted before final payment.
+
+Request/response compatibility:
+
+- Newer clients may send `items`.
+- Older POS clients may send `cart`.
+- The API accepts both and returns both `items` and `cart` in responses for
+  compatibility.
+- `status=open` from older clients is normalized server-side to `HOLD`.
+
+Preferred endpoints:
+
+- `GET /api/pos/open-tickets?storeId=&terminalId=&shiftId=`
+- `POST /api/pos/open-tickets`
+- `PATCH /api/pos/open-tickets/{id}`
+- `POST /api/pos/open-tickets/{id}/split`
+- `POST /api/pos/open-tickets/merge`
+- `POST /api/pos/open-tickets/{id}/move`
+- `POST /api/pos/open-tickets/{id}/assign`
+- `DELETE /api/pos/open-tickets/{id}`
+
+Legacy-compatible aliases:
 
 - `GET /api/pos/held-tickets?storeId=&terminalId=&shiftId=`
-- `POST /api/pos/held-tickets` – body should include `cart`, `status` and may
-  contain `tableName` among other sale-like properties
-- `PATCH /api/pos/held-tickets/{id}` – update existing ticket; payload same as
-  POST
+- `POST /api/pos/held-tickets`
+- `PATCH /api/pos/held-tickets/{id}`
 - `POST /api/pos/held-tickets/{id}/split`
 - `POST /api/pos/held-tickets/merge`
 - `POST /api/pos/held-tickets/{id}/move`
 - `POST /api/pos/held-tickets/{id}/assign`
 - `DELETE /api/pos/held-tickets/{id}`
 
-(see backend DTOs for full JSON schema)
+Related endpoints:
+
+- `GET /api/pos/predefined-tickets`
+- `GET /api/pos/predefined-tickets/occupancy`
+
+(see backend DTOs for the canonical JSON schema)
 
 ## Payments
 

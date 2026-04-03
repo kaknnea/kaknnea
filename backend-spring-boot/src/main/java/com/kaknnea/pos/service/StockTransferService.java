@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.Year;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -34,7 +33,7 @@ public class StockTransferService {
     }
 
     public List<TransferDtos.TransferResponse> list() {
-        return stockTransferRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
+        return stockTransferRepository.findTop200ByOrderByIdDesc().stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional
@@ -64,7 +63,12 @@ public class StockTransferService {
             return line;
         }).collect(Collectors.toList()));
         StockTransfer saved = stockTransferRepository.save(transfer);
-        assignTransferNumber(saved);
+        // Assign the human-readable transfer number now that we have the DB-generated ID
+        if (saved.getTransferNumber() == null) {
+            saved.setTransferNumber(
+                    String.format("TRF-%d-%04d", java.time.Year.now().getValue(), saved.getId()));
+            saved = stockTransferRepository.save(saved);
+        }
         return toResponse(saved);
     }
 
@@ -121,14 +125,6 @@ public class StockTransferService {
         transfer.setStatus("COMPLETED");
         transfer.setCompletedAt(Instant.now());
         return toResponse(stockTransferRepository.save(transfer));
-    }
-
-    private void assignTransferNumber(StockTransfer transfer) {
-        if (transfer.getTransferNumber() == null) {
-            transfer.setTransferNumber(
-                    String.format("TRF-%d-%04d", Year.now().getValue(), transfer.getId()));
-            stockTransferRepository.save(transfer);
-        }
     }
 
     private TransferDtos.TransferResponse toResponse(StockTransfer transfer) {

@@ -90,24 +90,6 @@
           (clearCart)="onClearCart()"
           (checkout)="onCheckout()">
         </app-cart-summary>
-
-        <!-- Quick Actions -->
-        <div class="quick-actions">
-          <button
-            class="action-btn secondary"
-            (click)="onClearCart()"
-            [disabled]="isLoading">
-            <span class="btn-icon">🗑️</span>
-            Clear Cart
-          </button>
-          <button
-            class="action-btn primary"
-            (click)="onCheckout()"
-            [disabled]="isLoading">
-            <span class="btn-icon">💳</span>
-            Proceed to Payment
-          </button>
-        </div>
       </div>
     </div>
   </div>

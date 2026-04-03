@@ -120,6 +120,8 @@ public class ReportDtos {
         private LocalDate toDate;
         private BigDecimal totalGrossSales;
         private BigDecimal totalNetSales;
+        private BigDecimal totalPaidAmount;
+        private BigDecimal totalBalance;
         private BigDecimal totalTax;
         private BigDecimal totalDiscount;
         private long totalSalesCount;
@@ -138,6 +140,8 @@ public class ReportDtos {
         private String cashierName;
         private BigDecimal grossAmount;
         private BigDecimal netAmount;
+        private BigDecimal paidAmount;
+        private BigDecimal balance;
         private BigDecimal taxAmount;
         private BigDecimal discountAmount;
         private String paymentMethod;
@@ -214,6 +218,8 @@ public class ReportDtos {
     public static class EodSummary {
         private LocalDate eodDate;
         private String status;
+        private String source;
+        private Boolean snapshotBacked;
         private BigDecimal netSalesToday;
         private BigDecimal cashCollectedToday;
         private BigDecimal newCreditToday;

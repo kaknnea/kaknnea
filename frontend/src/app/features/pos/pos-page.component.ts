@@ -790,6 +790,7 @@ export class PosPageComponent {
     const pay = (saleId: number) => {
       this.orderService.paySale(saleId, payments).subscribe({
         next: () => {
+          this.refreshProductCatalog();
           if (shouldEmail && customerEmail) {
             this.sendEmailReceipt(saleId, customerEmail);
           }
@@ -1091,6 +1092,7 @@ export class PosPageComponent {
     const finalizeCredit = (saleId: number) => {
       this.orderService.creditSale(saleId).subscribe({
         next: () => {
+          this.refreshProductCatalog();
           this.orderService.clearCart();
           this.lastDraftSaleId = null;
           this.loadCustomers();
@@ -1112,6 +1114,10 @@ export class PosPageComponent {
       next: sale => finalizeCredit(sale.id),
       error: () => this.toast.error('Failed to create sale draft for credit')
     });
+  }
+
+  private refreshProductCatalog() {
+    this.productService.loadProducts(this.query, this.selectedCategory());
   }
 
   openDiscount() {

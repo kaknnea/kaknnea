@@ -12,6 +12,7 @@ import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.HeldTicketDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.PredefinedTicketRepository;
+import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.ProductRepository;
 import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
@@ -24,6 +25,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -41,6 +43,7 @@ public class HeldTicketService {
 
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
+    private final CustomerRepository customerRepository;
     private final ShiftRepository shiftRepository;
     private final TableRepository tableRepository;
     private final UserRepository userRepository;
@@ -50,6 +53,7 @@ public class HeldTicketService {
 
     public HeldTicketService(SaleRepository saleRepository,
             ProductRepository productRepository,
+            CustomerRepository customerRepository,
             ShiftRepository shiftRepository,
             TableRepository tableRepository,
             UserRepository userRepository,
@@ -58,6 +62,7 @@ public class HeldTicketService {
             ObjectMapper objectMapper) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
+        this.customerRepository = customerRepository;
         this.shiftRepository = shiftRepository;
         this.tableRepository = tableRepository;
         this.userRepository = userRepository;
@@ -79,10 +84,16 @@ public class HeldTicketService {
     }
 
     @Transactional
+    public HeldTicketDtos.HeldTicketResponse getById(Long ticketId) {
+        return toHeldTicketResponse(requireOpenTicket(ticketId));
+    }
+
+    @Transactional
     public HeldTicketDtos.HeldTicketResponse upsert(HeldTicketDtos.UpsertRequest request, Long idOverride) {
         Sale sale = idOverride == null
                 ? resolveSaleForUpsert(request)
                 : saleRepository.findById(idOverride).orElseThrow(() -> new ApiException("Ticket not found"));
+        User currentActor = getCurrentActor();
 
         if (!OPEN_STATUSES.contains(sale.getStatus()) && sale.getId() != null) {
             throw new ApiException("Only open tickets can be updated");
@@ -98,15 +109,22 @@ public class HeldTicketService {
                     .orElseThrow(() -> new ApiException("Cashier not found"));
             sale.setCreatedBy(cashier);
         } else if (sale.getCreatedBy() == null) {
-            sale.setCreatedBy(getCurrentActor());
+            sale.setCreatedBy(currentActor);
         }
 
         if (request.getShiftId() != null) {
             sale.setShift(shiftRepository.findById(request.getShiftId())
                     .orElseThrow(() -> new ApiException("Shift not found")));
-        } else if (sale.getShift() == null) {
+        } else if (sale.getShift() == null && currentActor != null) {
             sale.setShift(shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(
-                    getCurrentActor().getId(), "OPEN").orElse(null));
+                    currentActor.getId(), "OPEN").orElse(null));
+        }
+
+        if (request.getCustomerId() != null) {
+            sale.setCustomer(customerRepository.findById(request.getCustomerId())
+                    .orElseThrow(() -> new ApiException("Customer not found")));
+        } else {
+            sale.setCustomer(null);
         }
 
         if (request.getTableName() != null && !request.getTableName().isBlank()) {
@@ -130,7 +148,7 @@ public class HeldTicketService {
             sale.setPredefinedTicket(null);
         }
 
-        syncLinesFromRequest(sale, request.getItems());
+        syncLinesFromRequest(sale, resolveRequestItems(request));
         recalculateTotals(sale);
 
         Sale saved = saleRepository.save(sale);
@@ -520,7 +538,9 @@ public class HeldTicketService {
         response.setUpdatedAt(sale.getUpdatedAt() == null
                 ? response.getCreatedAt()
                 : sale.getUpdatedAt().toString());
-        response.setItems(sale.getLines().stream().map(this::toLineResponse).toList());
+        List<HeldTicketDtos.LineResponse> lines = sale.getLines().stream().map(this::toLineResponse).toList();
+        response.setItems(lines);
+        response.setCart(lines);
         response.setTableName(sale.getTable() == null ? null : sale.getTable().getTableNumber());
         response.setStoreId(sale.getPredefinedTicket() == null ? null : sale.getPredefinedTicket().getStoreId());
         response.setTerminalId(sale.getTerminalId() != null
@@ -528,6 +548,7 @@ public class HeldTicketService {
                 : (sale.getPredefinedTicket() == null ? null : sale.getPredefinedTicket().getTerminalId()));
         response.setShiftId(sale.getShift() == null ? null : sale.getShift().getId());
         response.setCashierId(sale.getCreatedBy() == null ? null : sale.getCreatedBy().getId());
+        response.setCustomerId(sale.getCustomer() == null ? null : sale.getCustomer().getId());
         response.setLockedBy(null);
         response.setLockExpiresAt(null);
         response.setVersion(sale.getVersion());
@@ -608,7 +629,7 @@ public class HeldTicketService {
 
     private User getCurrentActor() {
         String username = SecurityUtil.currentUsername();
-        return userRepository.findByEmail(username).orElseThrow(() -> new ApiException("Actor not found"));
+        return userRepository.findByEmail(username).orElse(null);
     }
 
     private String normalizeOpenStatus(String status) {
@@ -627,5 +648,15 @@ public class HeldTicketService {
             return sale.getSaleNumber();
         }
         return "TICKET-" + sale.getId();
+    }
+
+    private List<HeldTicketDtos.LineRequest> resolveRequestItems(HeldTicketDtos.UpsertRequest request) {
+        if (request.getItems() != null) {
+            return request.getItems();
+        }
+        if (request.getCart() != null) {
+            return request.getCart();
+        }
+        return Collections.emptyList();
     }
 }

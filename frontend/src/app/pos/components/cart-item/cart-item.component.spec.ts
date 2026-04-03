@@ -108,10 +108,86 @@ describe('CartItemComponent', () => {
       emitted = true;
     });
     component.onQuantityChange();
-    
+
     setTimeout(() => {
       expect(emitted).toBe(false);
       done();
     }, 100);
+  });
+
+  // ── Mobile / touch target tests ─────────────────────────────────────────────
+
+  it('should render quantity decrement button in DOM', () => {
+    const compiled = fixture.nativeElement;
+    const qtyBtns = compiled.querySelectorAll('.qty-btn');
+    expect(qtyBtns.length).toBe(2); // decrement + increment
+  });
+
+  it('should render remove button in DOM', () => {
+    const removeBtn = fixture.nativeElement.querySelector('.remove-btn');
+    expect(removeBtn).toBeTruthy();
+  });
+
+  it('quantity buttons should have aria-accessible labels or titles', () => {
+    // Ensures assistive technology and accessibility for mobile screen readers
+    const qtyBtns = fixture.nativeElement.querySelectorAll('.qty-btn');
+    qtyBtns.forEach((btn: HTMLElement) => {
+      const hasLabel = btn.textContent!.trim().length > 0 ||
+                       btn.getAttribute('aria-label') !== null ||
+                       btn.getAttribute('title') !== null;
+      expect(hasLabel).toBeTrue();
+    });
+  });
+
+  it('remove button should have a title attribute for accessibility', () => {
+    const removeBtn = fixture.nativeElement.querySelector('.remove-btn');
+    expect(removeBtn.getAttribute('title')).toBeTruthy();
+  });
+
+  it('should display product name in the rendered template', () => {
+    const compiled = fixture.nativeElement;
+    expect(compiled.querySelector('.product-name').textContent).toContain('Test Product');
+  });
+
+  it('should display product SKU in the rendered template', () => {
+    const compiled = fixture.nativeElement;
+    expect(compiled.querySelector('.product-sku').textContent).toContain('TEST-001');
+  });
+
+  it('should display Khmer product name when provided', () => {
+    const compiled = fixture.nativeElement;
+    const km = compiled.querySelector('.product-name-km');
+    expect(km).toBeTruthy();
+    expect(km.textContent).toContain('ផលិតផល​សាកល្បង');
+  });
+
+  it('should display unit price', () => {
+    const compiled = fixture.nativeElement;
+    expect(compiled.textContent).toContain('15.99');
+  });
+
+  it('should NOT show discount row when discountAmount is 0', () => {
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('.price-row');
+    // Only "Unit Price" and "Total" rows should show; no discount row
+    const texts = Array.from(rows).map((r: any) => r.textContent);
+    expect(texts.some((t: string) => t.includes('Discount'))).toBeFalse();
+  });
+
+  it('should show discount row when discountAmount > 0', () => {
+    component.item = { ...mockCartItem, discountAmount: 2.00, totalPrice: 29.98 };
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('.price-row');
+    const texts = Array.from(rows).map((r: any) => r.textContent);
+    expect(texts.some((t: string) => t.includes('Discount'))).toBeTrue();
+  });
+
+  it('should not overflow horizontally at 375px width', () => {
+    fixture.nativeElement.style.width = '375px';
+    fixture.nativeElement.style.overflow = 'hidden';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.scrollWidth).toBeLessThanOrEqual(
+      fixture.nativeElement.clientWidth + 1
+    );
   });
 });

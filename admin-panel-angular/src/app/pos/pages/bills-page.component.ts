@@ -1,14 +1,16 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
-import { CommonModule, DatePipe, NgClass, NgFor, NgIf } from '@angular/common';
+import { Component, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
+import { CommonModule, DatePipe, NgClass, NgFor, NgIf, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { authSignal } from '../../core/auth/auth.store';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { CurrencyService } from '../../core/services/currency.service';
+import { I18nService } from '../../core/services/i18n.service';
 
-type TicketFilter = 'ALL' | 'RESTAURANT' | 'RETAIL' | 'MINE' | 'UNASSIGNED';
+type TicketFilter = 'ALL' | 'DRAFT' | 'HOLD' | 'RESTAURANT' | 'RETAIL' | 'MINE' | 'UNASSIGNED';
 type TicketActionType = 'rename' | 'move' | 'merge' | 'split' | 'transfer' | 'delete';
 
 interface HeldTicketItemProduct {
@@ -46,6 +48,7 @@ interface HeldTicket {
   comment?: string | null;
   assignedEmployeeId?: number | null;
   predefinedTicketId?: number | null;
+  sourceType?: 'OPEN_TICKET' | 'SALE';
 }
 
 interface PredefinedTicket {
@@ -65,176 +68,538 @@ interface TicketActionState {
 @Component({
   selector: 'app-bills-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgFor, NgIf, NgClass, DatePipe, IconComponent],
+  imports: [CommonModule, FormsModule, NgFor, NgIf, NgClass, DatePipe, DecimalPipe, IconComponent, RouterLink],
   styles: [`
+    /* ── Page layout ── */
+    .bills-page { display: grid; gap: 1.25rem; }
+
+    /* ── Hero ── */
+    .bills-hero {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .bills-hero-text { flex: 1; min-width: 0; }
+    .bills-hero-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+    .bills-hero-stats {
+      display: flex;
+      align-items: stretch;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .bills-hero-actions { display: flex; align-items: center; gap: 0.5rem; }
+
+    /* Stat chips */
+    .bills-stat-chip {
+      display: flex; flex-direction: column; align-items: flex-end;
+      border-radius: 0.9rem; padding: 0.45rem 0.9rem;
+      border: 1.5px solid transparent;
+    }
+    .bills-stat-label {
+      font-size: 0.6rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.07em;
+    }
+    .bills-stat-val { font-size: 1.35rem; font-weight: 900; line-height: 1.1; }
+    .bills-stat-value-chip  { background: #f0fdf4; border-color: #bbf7d0; }
+    .bills-stat-value-chip .bills-stat-label { color: #15803d; }
+    .bills-stat-value-chip .bills-stat-val   { color: #14532d; }
+    .bills-stat-count-chip  { background: #f8fafc; border-color: #e2e8f0; }
+    .bills-stat-count-chip .bills-stat-label { color: #64748b; }
+    .bills-stat-count-chip .bills-stat-val   { color: #1e293b; }
+    .bills-stat-restaurant-chip { background: #fffbeb; border-color: #fde68a; }
+    .bills-stat-restaurant-chip .bills-stat-label { color: #92400e; }
+    .bills-stat-restaurant-chip .bills-stat-val   { color: #78350f; }
+    .bills-stat-retail-chip { background: #f0f9ff; border-color: #bae6fd; }
+    .bills-stat-retail-chip .bills-stat-label { color: #0369a1; }
+    .bills-stat-retail-chip .bills-stat-val   { color: #075985; }
+
+    /* Sale History link (inline in subtitle) */
+    .bills-salehistory-link {
+      color: #16a34a; font-weight: 600; text-decoration: none;
+      border-bottom: 1.5px solid #bbf7d0;
+      transition: color 120ms, border-color 120ms;
+    }
+    .bills-salehistory-link:hover { color: #15803d; border-color: #15803d; }
+
+    /* Sale History button in hero actions */
+    .bills-salehistory-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      min-height: 2.6rem; padding: 0 1rem;
+      font-size: 0.82rem; font-weight: 600;
+      text-decoration: none;
+      color: #0f172a;
+    }
+    .bills-salehistory-btn:hover { color: #16a34a; }
+
+    /* ── Filter bar ── */
+    .bills-filter-bar {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .bills-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .bills-chip {
+      padding: 0.45rem 0.9rem;
+      border-radius: 2rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      cursor: pointer;
+      transition: all 120ms ease;
+      white-space: nowrap;
+    }
+    .bills-chip:hover { background: #f1f5f9; border-color: #cbd5e1; color: #0f172a; }
+    .bills-chip-active {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(21,128,61,0.28);
+    }
+    .bills-chip-active:hover { background: linear-gradient(135deg, #15803d, #166534); }
+
+    /* ── Cards grid ── */
+    .bills-grid { display: grid; gap: 0.85rem; }
+
+    .bills-card {
+      background: #fff;
+      border: 1.5px solid #e8f0ec;
+      border-radius: 1.25rem;
+      padding: 1.1rem 1.25rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      transition: box-shadow 160ms ease, border-color 160ms ease;
+    }
+    .bills-card:hover {
+      border-color: #bbf7d0;
+      box-shadow: 0 4px 16px rgba(21,128,61,0.10);
+    }
+
+    /* Card header row */
+    .bills-card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .bills-card-left { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+    .bills-card-title-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+    /* Type badge */
+    .bills-type-badge {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 2rem;
+      font-size: 0.68rem; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .bills-type-restaurant { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .bills-type-retail     { background: #f0f9ff; color: #075985; border: 1px solid #bae6fd; }
+    .bills-type-source     { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+    .bills-status-hold     { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .bills-status-draft    { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+    .bills-card-name { font-size: 1rem; font-weight: 700; color: #0f172a; }
+    .bills-card-time { font-size: 0.75rem; color: #94a3b8; }
+
+    /* Age badge */
+    .bills-age-badge {
+      display: inline-flex; align-items: center;
+      padding: 0.1rem 0.45rem;
+      border-radius: 2rem;
+      font-size: 0.68rem; font-weight: 700;
+    }
+    .bills-age-fresh { background: #f0fdf4; color: #15803d; }
+    .bills-age-warn  { background: #fffbeb; color: #b45309; }
+    .bills-age-old   { background: #fef2f2; color: #dc2626; }
+
+    /* Amount block */
+    .bills-card-amount { text-align: right; flex-shrink: 0; }
+    .bills-amount-label {
+      font-size: 0.65rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: #94a3b8;
+    }
+    .bills-amount-value { font-size: 1.55rem; font-weight: 900; color: #0f172a; line-height: 1.15; }
+
+    /* Info row */
+    .bills-card-info {
+      display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+      margin-top: 0.45rem;
+      font-size: 0.8rem; color: #475569;
+    }
+    .bills-card-info span { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+    /* Item pills row */
+    .bills-card-items {
+      display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
+      margin-top: 0.55rem;
+    }
+    .bills-items-count { font-size: 0.75rem; color: #64748b; font-weight: 600; margin-right: 0.2rem; }
+    .bills-item-pill {
+      display: inline-flex; align-items: center;
+      padding: 0.15rem 0.55rem;
+      border-radius: 0.45rem;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      font-size: 0.72rem; color: #334155; font-weight: 600;
+    }
+    .bills-item-more { font-size: 0.72rem; color: #94a3b8; }
+
+    /* Action row */
+    .bills-card-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 0.75rem; margin-top: 0.9rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid #f0f4f2;
+    }
+    .bills-footer-left { display: flex; align-items: center; gap: 0.5rem; }
+    .bills-store-info { font-size: 0.72rem; color: #94a3b8; }
+
+    .bills-resume-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.55rem 1.1rem; font-size: 0.85rem;
+    }
+    .bills-more-btn {
+      width: 2.2rem; height: 2.2rem;
+      border-radius: 0.6rem;
+      padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Action dropdown menu */
+    .bills-action-menu-wrap { position: relative; }
     .ticket-action-menu {
       position: absolute;
       right: 0;
       top: calc(100% + 0.45rem);
       z-index: 30;
       display: grid;
-      gap: 0.2rem;
-      min-width: 12rem;
-      padding: 0.45rem;
+      gap: 0.15rem;
+      min-width: 13rem;
+      padding: 0.4rem;
       border-radius: 1rem;
       border: 1px solid rgba(39, 105, 92, 0.12);
-      background: rgba(255, 255, 255, 0.98);
-      box-shadow: 0 16px 34px rgba(20, 46, 38, 0.14);
+      background: rgba(255, 255, 255, 0.99);
+      box-shadow: 0 16px 40px rgba(20, 46, 38, 0.16);
+      backdrop-filter: blur(8px);
     }
-
     .ticket-action-menu-item {
-      width: 100%;
-      text-align: left;
-      border-radius: 0.8rem;
-      padding: 0.72rem 0.85rem;
-      font-weight: 700;
-      color: #16362d;
+      width: 100%; text-align: left;
+      border-radius: 0.7rem;
+      padding: 0.65rem 0.9rem;
+      font-size: 0.85rem; font-weight: 600;
+      color: #1e293b;
+      display: flex; align-items: center; gap: 0.5rem;
+      transition: background 100ms;
+    }
+    .ticket-action-menu-item:hover { background: #f0fdf4; color: #15803d; }
+    .ticket-action-menu-item-danger { color: #dc2626; }
+    .ticket-action-menu-item-danger:hover { background: #fef2f2; color: #b91c1c; }
+    .ticket-action-menu-divider { height: 1px; background: #f0f4f2; margin: 0.25rem 0.4rem; }
+
+    /* ── Loading ── */
+    .bills-loading {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0.75rem; padding: 3rem 1rem;
+      color: #94a3b8; font-size: 0.9rem;
+    }
+    .bills-spinner {
+      width: 1.25rem; height: 1.25rem;
+      border: 2.5px solid #e2e8f0;
+      border-top-color: #16a34a;
+      border-radius: 50%;
+      animation: bills-spin 0.7s linear infinite;
+    }
+    @keyframes bills-spin { to { transform: rotate(360deg); } }
+
+    /* ── Empty state ── */
+    .bills-empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0.75rem;
+      padding: 4rem 1.5rem;
+      border: 2px dashed #d1fae5;
+      border-radius: 1.5rem;
+      background: #f9fefb;
+      text-align: center;
+    }
+    .bills-empty-icon {
+      width: 4rem; height: 4rem;
+      display: flex; align-items: center; justify-content: center;
+      background: #dcfce7; border-radius: 1.25rem;
+      color: #16a34a;
+    }
+    .bills-empty-title { font-size: 1.05rem; font-weight: 700; color: #1e293b; }
+    .bills-empty-sub { font-size: 0.85rem; color: #64748b; max-width: 22rem; line-height: 1.55; }
+
+    /* ── Modal split items ── */
+    .bills-split-item {
+      display: grid;
+      gap: 0.5rem;
+      grid-template-columns: minmax(0,1fr) 7rem;
+      align-items: center;
     }
 
-    .ticket-action-menu-item:hover {
-      background: #eef6f2;
-    }
-
-    .ticket-action-menu-item-danger {
-      color: #b91c1c;
+    @media (max-width: 640px) {
+      .bills-filter-bar { grid-template-columns: 1fr; }
     }
   `],
   template: `
-    <div class="pos-page space-y-4">
-      <section class="pos-section">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div class="pos-label">Unified queue</div>
-            <div class="pos-heading">Open Tickets / Held Sales</div>
-            <div class="pos-subtitle">Restaurant tickets and retail holds are managed from the same queue with quick cashier actions.</div>
-          </div>
-          <div class="rounded-2xl bg-emerald-50 px-4 py-3 text-right">
-            <div class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Visible tickets</div>
-            <div class="text-2xl font-black text-emerald-900">{{ filteredHolds().length }}</div>
-          </div>
-        </div>
+    <div class="bills-page">
 
-        <div class="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <input
-            class="pos-input"
-            [(ngModel)]="query"
-            placeholder="Search by ticket, table, comment, or code"
-          />
-          <div class="flex flex-wrap gap-2">
-            <button
-              *ngFor="let chip of filterChips"
-              class="pos-secondary-button min-h-[40px] px-4"
-              [ngClass]="activeFilter() === chip.id ? 'bg-emerald-600 text-white border-emerald-600' : ''"
-              (click)="activeFilter.set(chip.id)"
-            >
-              {{ chip.label }}
+      <!-- ── Hero ── -->
+      <section class="pos-section bills-hero">
+        <div class="bills-hero-text">
+          <div class="pos-label">{{ t('draftsale.kicker') }}</div>
+          <h1 class="pos-heading">{{ t('draftsale.title') }}</h1>
+          <p class="pos-subtitle">
+            {{ t('draftsale.subtitle_before_link') }}
+            <a routerLink="/salehistory" class="bills-salehistory-link">{{ t('draftsale.sale_history') }}</a>.
+          </p>
+        </div>
+        <div class="bills-hero-right">
+          <div class="bills-hero-stats">
+            <div class="bills-stat-chip bills-stat-value-chip">
+              <span class="bills-stat-label">{{ t('draftsale.stats.total_value') }}</span>
+              <span class="bills-stat-val">{{ currencySymbol() }}{{ totalHeldValue() | number:'1.0-0' }}</span>
+            </div>
+            <div class="bills-stat-chip bills-stat-count-chip" *ngIf="holds().length">
+              <span class="bills-stat-label">{{ t('draftsale.stats.visible') }}</span>
+              <span class="bills-stat-val">{{ filteredHolds().length }}</span>
+            </div>
+            <div class="bills-stat-chip bills-stat-count-chip" *ngIf="draftCount() > 0">
+              <span class="bills-stat-label">{{ t('draftsale.stats.draft') }}</span>
+              <span class="bills-stat-val">{{ draftCount() }}</span>
+            </div>
+            <div class="bills-stat-chip bills-stat-count-chip" *ngIf="holdCount() > 0">
+              <span class="bills-stat-label">{{ t('draftsale.stats.hold') }}</span>
+              <span class="bills-stat-val">{{ holdCount() }}</span>
+            </div>
+            <div class="bills-stat-chip bills-stat-restaurant-chip" *ngIf="restaurantCount() > 0">
+              <span class="bills-stat-label">{{ t('draftsale.stats.restaurant') }}</span>
+              <span class="bills-stat-val">{{ restaurantCount() }}</span>
+            </div>
+            <div class="bills-stat-chip bills-stat-retail-chip" *ngIf="retailCount() > 0">
+              <span class="bills-stat-label">{{ t('draftsale.stats.retail') }}</span>
+              <span class="bills-stat-val">{{ retailCount() }}</span>
+            </div>
+          </div>
+          <div class="bills-hero-actions">
+            <a routerLink="/salehistory" class="pos-secondary-button bills-salehistory-btn">
+              <app-icon name="receipt_long" size="0.9rem" ariaHidden="true"></app-icon>
+              {{ t('draftsale.sale_history') }}
+            </a>
+            <button class="pos-secondary-button" style="min-height:2.6rem;padding:0 0.85rem" (click)="reload()" [disabled]="loading()" [title]="t('common.refresh')">
+              <app-icon name="refresh" size="1.1rem" ariaHidden="true"></app-icon>
             </button>
           </div>
         </div>
       </section>
 
-      <section class="pos-section">
-        <div class="grid gap-3">
-          <article *ngFor="let hold of filteredHolds()" class="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-              <div class="space-y-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="rounded-full px-2.5 py-1 text-xs font-bold"
-                        [ngClass]="ticketMode(hold) === 'RESTAURANT' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'">
-                    {{ ticketMode(hold) }}
-                  </span>
-                  <span class="font-semibold text-slate-900">{{ ticketLabel(hold) }}</span>
-                  <span class="text-xs text-slate-500">{{ hold.updatedAt | date:'MMM d, y • h:mm a' }}</span>
-                </div>
-                <div class="text-sm text-slate-600">
-                  {{ hold.tableName ? 'Table ' + hold.tableName + ' • ' : '' }}
-                  {{ hold.comment || 'No note' }}
-                  <span *ngIf="hold.assignedEmployeeId"> • Staff #{{ hold.assignedEmployeeId }}</span>
-                </div>
-                <div class="text-xs text-slate-500">
-                  {{ hold.items.length }} item{{ hold.items.length === 1 ? '' : 's' }}
-                  <span *ngIf="hold.storeId"> • Store {{ hold.storeId }}</span>
-                  <span *ngIf="hold.terminalId"> • Terminal {{ hold.terminalId }}</span>
-                </div>
-              </div>
+      <!-- ── Filter bar ── -->
+      <section class="pos-section bills-filter-bar">
+        <input
+          class="pos-input"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+          [placeholder]="t('draftsale.search_placeholder')"
+        />
+        <div class="bills-chips">
+          <button
+            *ngFor="let chip of filterChips"
+            class="bills-chip"
+            [class.bills-chip-active]="activeFilter() === chip.id"
+            (click)="activeFilter.set(chip.id)"
+          >{{ filterChipLabel(chip.id) }}</button>
+        </div>
+      </section>
 
-              <div class="text-right">
-                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</div>
-                <div class="text-2xl font-black text-slate-900">{{ currencySymbol() }} {{ numberValue(hold.total).toFixed(2) }}</div>
+      <!-- ── Loading ── -->
+      <div *ngIf="loading()" class="pos-section bills-loading">
+        <div class="bills-spinner"></div>
+        {{ t('draftsale.loading') }}
+      </div>
+
+      <!-- ── Cards grid ── -->
+      <section class="pos-section bills-grid" *ngIf="!loading()">
+
+        <article *ngFor="let hold of filteredHolds()" class="bills-card">
+
+          <!-- Header: type badge + name + amount -->
+          <div class="bills-card-header">
+            <div class="bills-card-left">
+              <div class="bills-card-title-row">
+                <span class="bills-type-badge"
+                  [class.bills-type-restaurant]="ticketMode(hold) === 'RESTAURANT'"
+                  [class.bills-type-retail]="ticketMode(hold) === 'RETAIL'">
+                  <app-icon [name]="ticketMode(hold) === 'RESTAURANT' ? 'restaurant' : 'shopping_bag'" size="0.7rem" ariaHidden="true"></app-icon>
+                  {{ ticketMode(hold) }}
+                </span>
+                <span class="bills-type-badge bills-type-source">
+                  {{ ticketSourceLabel(hold) }}
+                </span>
+                <span class="bills-type-badge"
+                  [class.bills-status-draft]="ticketStatus(hold) === 'DRAFT'"
+                  [class.bills-status-hold]="ticketStatus(hold) !== 'DRAFT'">
+                  {{ ticketStatus(hold) }}
+                </span>
+                <span class="bills-card-name">{{ ticketLabel(hold) }}</span>
+              </div>
+              <div class="bills-card-info">
+                <span *ngIf="hold.tableName">
+                  <app-icon name="table_restaurant" size="0.8rem" ariaHidden="true"></app-icon>
+                  {{ t('draftsale.table') }} {{ hold.tableName }}
+                </span>
+                <span *ngIf="hold.comment">{{ hold.comment }}</span>
+                <span *ngIf="hold.assignedEmployeeId">
+                  <app-icon name="person" size="0.8rem" ariaHidden="true"></app-icon>
+                  {{ t('draftsale.staff') }} #{{ hold.assignedEmployeeId }}
+                </span>
+                <span class="bills-card-time">{{ hold.updatedAt | date:'MMM d • h:mm a' }}</span>
+                <span class="bills-age-badge" [ngClass]="ticketAgeClass(hold)">{{ ticketAgeLabel(hold) }}</span>
               </div>
             </div>
+            <div class="bills-card-amount">
+              <div class="bills-amount-label">{{ t('draftsale.total') }}</div>
+              <div class="bills-amount-value">{{ currencySymbol() }}{{ numberValue(hold.total) | number:'1.0-0' }}</div>
+            </div>
+          </div>
 
-            <div class="mt-4 flex items-center justify-between gap-3">
-              <button class="pos-button" (click)="openHold(hold)">Resume</button>
-              <div class="relative">
-                <button class="pos-secondary-button min-h-[40px] px-3 ticket-action-trigger" [attr.data-ticket-id]="hold.id" (click)="toggleTicketActionMenu(hold.id)">
-                  <app-icon name="more_vert" size="1rem" ariaHidden="true"></app-icon>
-                  More Options
+          <!-- Item pills -->
+          <div class="bills-card-items" *ngIf="hold.items.length">
+            <span class="bills-items-count">{{ hold.items.length }} {{ hold.items.length === 1 ? t('draftsale.item_singular') : t('draftsale.item_plural') }}:</span>
+            <span *ngFor="let item of hold.items.slice(0,4)" class="bills-item-pill">
+              {{ item.product.nameKm || item.product.nameEn || t('draftsale.item_fallback') }} ×{{ item.qty }}
+            </span>
+            <span *ngIf="hold.items.length > 4" class="bills-item-more">+{{ hold.items.length - 4 }} {{ t('draftsale.more') }}</span>
+          </div>
+
+          <!-- Footer: store info + actions -->
+          <div class="bills-card-footer">
+            <div class="bills-footer-left">
+              <span *ngIf="hold.storeId || hold.terminalId" class="bills-store-info">
+                <span *ngIf="hold.storeId">{{ t('common.store') }} {{ hold.storeId }}</span>
+                <span *ngIf="hold.storeId && hold.terminalId"> · </span>
+                <span *ngIf="hold.terminalId">{{ t('draftsale.terminal') }} {{ hold.terminalId }}</span>
+              </span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <button class="pos-button bills-resume-btn" (click)="openHold(hold)">
+                <app-icon name="point_of_sale" size="0.95rem" ariaHidden="true"></app-icon>
+                {{ resumeLabel(hold) }}
+              </button>
+              <div class="bills-action-menu-wrap">
+                <button
+                  class="pos-secondary-button bills-more-btn ticket-action-trigger"
+                  [attr.data-ticket-id]="hold.id"
+                  (click)="toggleTicketActionMenu(hold.id)"
+                  [title]="t('common.more_options')"
+                >
+                  <app-icon name="more_vert" size="1.05rem" ariaHidden="true"></app-icon>
                 </button>
                 <div *ngIf="actionMenuTicketId() === hold.id" class="ticket-action-menu">
-                  <button class="ticket-action-menu-item" (click)="openActionModal('rename', hold)">Rename</button>
-                  <button class="ticket-action-menu-item" (click)="openActionModal('move', hold)">Move</button>
-                  <button class="ticket-action-menu-item" (click)="openActionModal('merge', hold)">Merge</button>
-                  <button class="ticket-action-menu-item" (click)="openActionModal('split', hold)">Split</button>
-                  <button class="ticket-action-menu-item" (click)="openActionModal('transfer', hold)">Transfer</button>
-                  <button class="ticket-action-menu-item ticket-action-menu-item-danger" (click)="openActionModal('delete', hold)">Delete</button>
+                  <button *ngIf="supportsTicketAction(hold, 'rename')" class="ticket-action-menu-item" (click)="openActionModal('rename', hold)">
+                    <app-icon name="edit" size="0.85rem" ariaHidden="true"></app-icon> {{ t('draftsale.actions.rename') }}
+                  </button>
+                  <button *ngIf="supportsTicketAction(hold, 'move')" class="ticket-action-menu-item" (click)="openActionModal('move', hold)">
+                    <app-icon name="swap_horiz" size="0.85rem" ariaHidden="true"></app-icon> {{ t('draftsale.actions.move') }}
+                  </button>
+                  <button *ngIf="supportsTicketAction(hold, 'merge')" class="ticket-action-menu-item" (click)="openActionModal('merge', hold)">
+                    <app-icon name="import_export" size="0.85rem" ariaHidden="true"></app-icon> {{ t('draftsale.actions.merge') }}
+                  </button>
+                  <button *ngIf="supportsTicketAction(hold, 'split')" class="ticket-action-menu-item" (click)="openActionModal('split', hold)">
+                    <app-icon name="straighten" size="0.85rem" ariaHidden="true"></app-icon> {{ t('draftsale.actions.split') }}
+                  </button>
+                  <button *ngIf="supportsTicketAction(hold, 'transfer')" class="ticket-action-menu-item" (click)="openActionModal('transfer', hold)">
+                    <app-icon name="person_add" size="0.85rem" ariaHidden="true"></app-icon> {{ t('draftsale.actions.transfer') }}
+                  </button>
+                  <div *ngIf="showsDeleteDivider(hold)" class="ticket-action-menu-divider"></div>
+                  <button *ngIf="supportsTicketAction(hold, 'delete')" class="ticket-action-menu-item ticket-action-menu-item-danger" (click)="openActionModal('delete', hold)">
+                    <app-icon name="delete" size="0.85rem" ariaHidden="true"></app-icon> {{ deleteActionLabel(hold) }}
+                  </button>
                 </div>
               </div>
             </div>
-          </article>
+          </div>
 
-          <div *ngIf="!filteredHolds().length" class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center text-slate-500">
-            No tickets match the current search and filter.
+        </article>
+
+        <!-- Empty state -->
+        <div *ngIf="!filteredHolds().length" class="bills-empty">
+          <div class="bills-empty-icon">
+            <app-icon name="receipt_long" size="2rem" ariaHidden="true"></app-icon>
+          </div>
+          <div class="bills-empty-title">{{ t('draftsale.empty_title') }}</div>
+          <div class="bills-empty-sub">
+            <ng-container *ngIf="activeFilter() === 'ALL'">
+              {{ t('draftsale.empty_all_before_link') }}
+              <a routerLink="/salehistory" class="bills-salehistory-link">{{ t('draftsale.sale_history') }}</a>.
+            </ng-container>
+            <ng-container *ngIf="activeFilter() !== 'ALL'">
+              {{ t('draftsale.empty_filtered_before') }} <strong>{{ filterChipLabel(activeFilter()) }}</strong> {{ t('draftsale.empty_filtered_after') }}
+            </ng-container>
           </div>
         </div>
+
       </section>
     </div>
 
+    <!-- ── Action modal ── -->
     <div *ngIf="actionModal()" class="pos-modal">
       <div class="pos-modal-card max-w-2xl">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="pos-label">Ticket action</div>
-            <div class="text-lg font-semibold text-slate-900">{{ actionModalTitle() }}</div>
-            <div class="text-sm text-slate-500">{{ actionModal()!.hold.displayName || actionModal()!.hold.code }}</div>
+            <div class="pos-label">{{ t('draftsale.ticket_action') }}</div>
+            <div class="text-lg font-semibold" style="color:#0f172a">{{ actionModalTitle() }}</div>
+            <div class="text-sm" style="color:#64748b">{{ actionModal()!.hold.displayName || actionModal()!.hold.code }}</div>
           </div>
-          <button class="pos-secondary-button min-h-[40px] px-3" (click)="closeActionModal()">Close</button>
+          <button class="pos-secondary-button" style="min-height:2.4rem;padding:0 0.85rem" (click)="closeActionModal()">
+            <app-icon name="close" size="1rem" ariaHidden="true"></app-icon>
+          </button>
         </div>
 
-        <div class="mt-5 grid gap-4" *ngIf="actionModal() as modal">
+        <div style="margin-top:1.25rem;display:grid;gap:1rem" *ngIf="actionModal() as modal">
           <div *ngIf="modal.type === 'rename'">
-            <label class="pos-label">Ticket name</label>
-            <input class="pos-input mt-2" [(ngModel)]="actionForm.name" placeholder="Table 1 • Family order" />
+            <label class="pos-label">{{ t('draftsale.labels.ticket_name') }}</label>
+            <input class="pos-input" style="margin-top:0.5rem" [(ngModel)]="actionForm.name" [placeholder]="t('draftsale.placeholders.ticket_name')" />
           </div>
 
           <div *ngIf="modal.type === 'move'">
-            <label class="pos-label">Predefined ticket slot</label>
-            <select class="pos-input mt-2" [(ngModel)]="actionForm.predefinedTicketId">
+            <label class="pos-label">{{ t('draftsale.labels.predefined_ticket_slot') }}</label>
+            <select class="pos-input" style="margin-top:0.5rem" [(ngModel)]="actionForm.predefinedTicketId">
               <option *ngFor="let slot of availablePredefinedTickets(modal.hold)" [ngValue]="slot.id">{{ slot.name }} (#{{ slot.id }})</option>
             </select>
           </div>
 
           <div *ngIf="modal.type === 'merge'">
-            <label class="pos-label">Target ticket</label>
-            <select class="pos-input mt-2" [(ngModel)]="actionForm.targetTicketId">
+            <label class="pos-label">{{ t('draftsale.labels.target_ticket') }}</label>
+            <select class="pos-input" style="margin-top:0.5rem" [(ngModel)]="actionForm.targetTicketId">
               <option *ngFor="let candidate of mergeCandidates(modal.hold)" [ngValue]="candidate.id">
-                {{ ticketLabel(candidate) }} • {{ currencySymbol() }} {{ numberValue(candidate.total).toFixed(2) }}
+                {{ ticketLabel(candidate) }} · {{ currencySymbol() }}{{ numberValue(candidate.total) | number:'1.0-0' }}
               </option>
             </select>
           </div>
 
-          <div *ngIf="modal.type === 'split'" class="space-y-3">
-            <div>
-              <label class="pos-label">New ticket name</label>
-              <input class="pos-input mt-2" [(ngModel)]="actionForm.name" placeholder="Split ticket" />
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div class="text-sm font-semibold text-slate-800">Select quantities to move</div>
-              <div class="mt-3 grid gap-3">
-                <div *ngFor="let item of modal.hold.items" class="grid gap-2 md:grid-cols-[minmax(0,1fr)_120px]">
+          <div *ngIf="modal.type === 'split'">
+            <label class="pos-label">{{ t('draftsale.labels.new_ticket_name') }}</label>
+            <input class="pos-input" style="margin-top:0.5rem;margin-bottom:0.75rem" [(ngModel)]="actionForm.name" [placeholder]="t('draftsale.placeholders.split_ticket')" />
+            <div style="border-radius:1rem;border:1.5px solid #e2e8f0;background:#f8fafc;padding:1rem">
+              <div style="font-size:0.82rem;font-weight:700;color:#334155;margin-bottom:0.75rem">{{ t('draftsale.labels.select_quantities_to_move') }}</div>
+              <div style="display:grid;gap:0.65rem">
+                <div *ngFor="let item of modal.hold.items" class="bills-split-item">
                   <div>
-                    <div class="font-medium text-slate-900">{{ item.product.nameKm || item.product.nameEn || 'Item' }}</div>
-                    <div class="text-xs text-slate-500">Line #{{ item.id }} • Qty {{ item.qty }}</div>
+                    <div style="font-weight:600;color:#0f172a;font-size:0.88rem">{{ item.product.nameKm || item.product.nameEn || t('draftsale.item_fallback') }}</div>
+                    <div style="font-size:0.72rem;color:#94a3b8">{{ t('draftsale.line') }} #{{ item.id }} · {{ t('draftsale.qty') }} {{ item.qty }}</div>
                   </div>
                   <input
                     class="pos-input"
@@ -250,41 +615,46 @@ interface TicketActionState {
           </div>
 
           <div *ngIf="modal.type === 'transfer'">
-            <label class="pos-label">Assign employee</label>
-            <select class="pos-input mt-2" [(ngModel)]="actionForm.employeeId">
-              <option [ngValue]="null">Unassigned</option>
+            <label class="pos-label">{{ t('draftsale.labels.assign_employee') }}</label>
+            <select class="pos-input" style="margin-top:0.5rem" [(ngModel)]="actionForm.employeeId">
+              <option [ngValue]="null">— {{ t('draftsale.unassigned') }} —</option>
               <option *ngFor="let user of staffUsers()" [ngValue]="user.id">{{ user.fullName }} (#{{ user.id }})</option>
             </select>
           </div>
 
-          <div *ngIf="modal.type === 'delete'" class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-            This will void the ticket and remove it from the open queue.
+          <div *ngIf="modal.type === 'delete'" style="border-radius:0.85rem;border:1.5px solid #fecaca;background:#fff5f5;padding:1rem;font-size:0.85rem;color:#dc2626;display:flex;align-items:flex-start;gap:0.6rem">
+            <app-icon name="warning" size="1rem" ariaHidden="true"></app-icon>
+            {{ deleteWarningText(modal.hold) }}
           </div>
         </div>
 
-        <div class="mt-6 flex justify-end gap-2">
-          <button class="pos-secondary-button" (click)="closeActionModal()">Cancel</button>
+        <div style="margin-top:1.5rem;display:flex;justify-content:flex-end;gap:0.5rem">
+          <button class="pos-secondary-button" (click)="closeActionModal()">{{ t('common.cancel') }}</button>
           <button class="pos-button" [disabled]="submittingAction()" (click)="submitAction()">
-            {{ submittingAction() ? 'Saving...' : actionSubmitLabel() }}
+            {{ submittingAction() ? t('common.saving') : actionSubmitLabel() }}
           </button>
         </div>
       </div>
     </div>
   `
 })
-export class BillsPageComponent {
+export class BillsPageComponent implements OnDestroy {
+  private readonly openTicketsApi = '/api/pos/open-tickets';
+
   private api = inject(ApiService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private toast = inject(ToastService);
   private currency_svc: CurrencyService = inject(CurrencyService);
+  private i18n = inject(I18nService);
   readonly currencySymbol = this.currency_svc.symbol;
 
   authSignal = authSignal;
+  loading = signal(false);
   holds = signal<HeldTicket[]>([]);
   predefinedTickets = signal<PredefinedTicket[]>([]);
   staffUsers = signal<any[]>([]);
-  query = '';
+  query = signal('');
   activeFilter = signal<TicketFilter>('ALL');
   actionMenuTicketId = signal<number | null>(null);
   actionModal = signal<TicketActionState | null>(null);
@@ -304,14 +674,22 @@ export class BillsPageComponent {
 
   filterChips: Array<{ id: TicketFilter; label: string }> = [
     { id: 'ALL', label: 'All' },
+    { id: 'DRAFT', label: 'Draft' },
+    { id: 'HOLD', label: 'Hold' },
     { id: 'RESTAURANT', label: 'Restaurant' },
     { id: 'RETAIL', label: 'Retail' },
     { id: 'MINE', label: 'Mine' },
     { id: 'UNASSIGNED', label: 'Unassigned' }
   ];
 
+  totalHeldValue  = computed(() => this.holds().reduce((s, h) => s + this.numberValue(h.total), 0));
+  draftCount      = computed(() => this.holds().filter(h => this.ticketStatus(h) === 'DRAFT').length);
+  holdCount       = computed(() => this.holds().filter(h => this.ticketStatus(h) === 'HOLD').length);
+  restaurantCount = computed(() => this.holds().filter(h => this.ticketMode(h) === 'RESTAURANT').length);
+  retailCount     = computed(() => this.holds().filter(h => this.ticketMode(h) === 'RETAIL').length);
+
   filteredHolds = computed(() => {
-    const term = this.query.trim().toLowerCase();
+    const term = this.query().trim().toLowerCase();
     return this.holds().filter((hold) => {
       if (!this.matchesFilter(hold, this.activeFilter())) return false;
       if (!term) return true;
@@ -321,40 +699,78 @@ export class BillsPageComponent {
         hold.tableName,
         hold.comment,
         hold.storeId,
-        hold.terminalId
+        hold.terminalId,
+        hold.status,
+        ...hold.items.map(item => item.product.nameKm || item.product.nameEn || item.product.sku || item.product.barcode || '')
       ].join(' ').toLowerCase();
       return haystack.includes(term);
     });
   });
+
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
     this.currency_svc.load();
     this.route.queryParamMap.subscribe((params) => {
       const query = params.get('q');
       const filter = params.get('filter') as TicketFilter | null;
-      this.query = query?.trim() || '';
+      this.query.set(query?.trim() || '');
       this.activeFilter.set(this.isTicketFilter(filter) ? filter : 'ALL');
     });
     this.reload();
     this.loadStaffUsers();
+    this.refreshTimer = setInterval(() => this.silentRefresh(), 30_000);
   }
 
-  reload() {
-    this.api.get<HeldTicket[]>('/api/pos/held-tickets').subscribe({
-      next: (res) => {
-        const holds = res || [];
+  ngOnDestroy() {
+    if (this.refreshTimer !== null) clearInterval(this.refreshTimer);
+  }
+
+  private silentRefresh() {
+    this.loadDraftCards().subscribe({
+      next: (holds) => {
         this.holds.set(holds);
         this.loadPredefinedTickets(holds);
       },
+      error: () => { /* silent — don't show toast on background refresh */ }
+    });
+  }
+
+  reload() {
+    this.loading.set(true);
+    this.loadDraftCards().subscribe({
+      next: (holds) => {
+        this.holds.set(holds);
+        this.loadPredefinedTickets(holds);
+        this.loading.set(false);
+      },
       error: () => {
         this.holds.set([]);
-        this.toast.error('Failed to load held tickets');
+        this.loading.set(false);
+        this.toast.error(this.t('draftsale.toast.load_failed'));
       }
     });
   }
 
+  private loadDraftCards() {
+    return forkJoin({
+      openTickets: this.api.get<HeldTicket[]>(this.openTicketsApi).pipe(catchError(() => of([] as HeldTicket[]))),
+      draftSales: this.api.get<any[]>('/api/pos/sales?status=DRAFT').pipe(catchError(() => of([] as any[]))),
+      heldSales: this.api.get<any[]>('/api/pos/sales?status=HOLD').pipe(catchError(() => of([] as any[])))
+    }).pipe(
+      map(({ openTickets, draftSales, heldSales }) =>
+        this.mergeHeldTickets(
+          (openTickets || []).map(ticket => ({ ...ticket, sourceType: 'OPEN_TICKET' as const })),
+          [...(draftSales || []), ...(heldSales || [])].map(sale => this.mapSaleToHeldTicket(sale))
+        )
+      )
+    );
+  }
+
   private isTicketFilter(value: string | null): value is TicketFilter {
     return value === 'ALL'
+      || value === 'DRAFT'
+      || value === 'HOLD'
       || value === 'RESTAURANT'
       || value === 'RETAIL'
       || value === 'MINE'
@@ -459,42 +875,44 @@ export class BillsPageComponent {
   }
 
   actionModalTitle() {
-    const type = this.actionModal()?.type;
+    const modal = this.actionModal();
+    const type = modal?.type;
     switch (type) {
       case 'rename':
-        return 'Rename Ticket';
+        return this.t('draftsale.actions.rename_ticket');
       case 'move':
-        return 'Move Ticket';
+        return this.t('draftsale.actions.move_ticket');
       case 'merge':
-        return 'Merge Ticket';
+        return this.t('draftsale.actions.merge_ticket');
       case 'split':
-        return 'Split Ticket';
+        return this.t('draftsale.actions.split_ticket');
       case 'transfer':
-        return 'Transfer Ticket';
+        return this.t('draftsale.actions.transfer_ticket');
       case 'delete':
-        return 'Delete Ticket';
+        return this.isOpenTicketRecord(modal!.hold) ? this.t('draftsale.actions.delete_ticket') : this.t('draftsale.actions.void_sale');
       default:
-        return 'Ticket Action';
+        return this.t('draftsale.ticket_action');
     }
   }
 
   actionSubmitLabel() {
-    const type = this.actionModal()?.type;
+    const modal = this.actionModal();
+    const type = modal?.type;
     switch (type) {
       case 'rename':
-        return 'Save Name';
+        return this.t('draftsale.actions.save_name');
       case 'move':
-        return 'Move Ticket';
+        return this.t('draftsale.actions.move_ticket');
       case 'merge':
-        return 'Merge Ticket';
+        return this.t('draftsale.actions.merge_ticket');
       case 'split':
-        return 'Create Split';
+        return this.t('draftsale.actions.create_split');
       case 'transfer':
-        return 'Assign Ticket';
+        return this.t('draftsale.actions.assign_ticket');
       case 'delete':
-        return 'Delete Ticket';
+        return this.isOpenTicketRecord(modal!.hold) ? this.t('draftsale.actions.delete_ticket') : this.t('draftsale.actions.void_sale');
       default:
-        return 'Save';
+        return this.t('common.save');
     }
   }
 
@@ -550,8 +968,99 @@ export class BillsPageComponent {
     return hold.tableName || hold.predefinedTicketId ? 'RESTAURANT' : 'RETAIL';
   }
 
+  ticketStatus(hold: HeldTicket): 'DRAFT' | 'HOLD' {
+    return hold.status === 'HOLD' ? 'HOLD' : 'DRAFT';
+  }
+
+  ticketSourceLabel(hold: HeldTicket): string {
+    return this.isOpenTicketRecord(hold) ? this.t('draftsale.ticket') : this.t('draftsale.sale');
+  }
+
   ticketLabel(hold: HeldTicket): string {
     return hold.displayName || hold.code || `#${hold.id}`;
+  }
+
+  resumeLabel(hold: HeldTicket): string {
+    return this.ticketStatus(hold) === 'HOLD' ? this.t('draftsale.actions.resume_hold') : this.t('draftsale.actions.resume_draft');
+  }
+
+  deleteActionLabel(hold: HeldTicket): string {
+    return this.isOpenTicketRecord(hold) ? this.t('draftsale.actions.delete_ticket') : this.t('draftsale.actions.void_sale');
+  }
+
+  deleteWarningText(hold: HeldTicket): string {
+    return this.isOpenTicketRecord(hold)
+      ? this.t('draftsale.delete_warning_ticket')
+      : this.t('draftsale.delete_warning_sale');
+  }
+
+  isOpenTicketRecord(hold: HeldTicket): boolean {
+    return hold.sourceType !== 'SALE';
+  }
+
+  supportsTicketAction(hold: HeldTicket, action: TicketActionType): boolean {
+    if (this.isOpenTicketRecord(hold)) {
+      return true;
+    }
+    return action === 'delete';
+  }
+
+  showsDeleteDivider(hold: HeldTicket): boolean {
+    return this.supportsTicketAction(hold, 'delete') && (
+      this.supportsTicketAction(hold, 'rename') ||
+      this.supportsTicketAction(hold, 'move') ||
+      this.supportsTicketAction(hold, 'merge') ||
+      this.supportsTicketAction(hold, 'split') ||
+      this.supportsTicketAction(hold, 'transfer')
+    );
+  }
+
+  private mapSaleToHeldTicket(sale: any): HeldTicket {
+    return {
+      id: Number(sale.id),
+      code: sale.invoiceNumber || sale.displayName || `#${sale.id}`,
+      status: sale.status || 'DRAFT',
+      total: this.numberValue(sale.grandTotal),
+      createdAt: sale.createdAt || sale.orderDate || new Date().toISOString(),
+      updatedAt: sale.endDate || sale.createdAt || sale.orderDate || new Date().toISOString(),
+      items: (sale.lines || []).map((line: any, index: number) => ({
+        id: String(line.id ?? `sale_${sale.id}_line_${index}`),
+        qty: this.numberValue(line.quantity) || 1,
+        discount: this.numberValue(line.lineDiscount),
+        unitPrice: this.numberValue(line.unitPrice),
+        note: line.note,
+        product: {
+          id: Number(line.productId ?? 0),
+          sku: line.productSku ?? '',
+          barcode: line.productBarcode ?? '',
+          nameEn: line.productNameEn ?? '',
+          nameKm: line.productNameKm ?? '',
+          price: this.numberValue(line.unitPrice)
+        }
+      })),
+      tableName: sale.tableNumber || null,
+      shiftId: sale.shiftId ?? null,
+      cashierId: null,
+      displayName: sale.displayName || sale.invoiceNumber || null,
+      comment: sale.note || null,
+      sourceType: 'SALE'
+    };
+  }
+
+  private mergeHeldTickets(openTickets: HeldTicket[], saleDrafts: HeldTicket[]): HeldTicket[] {
+    const merged = new Map<number, HeldTicket>();
+    for (const sale of saleDrafts) {
+      merged.set(sale.id, sale);
+    }
+    for (const ticket of openTickets) {
+      merged.set(ticket.id, {
+        ...(merged.get(ticket.id) || {}),
+        ...ticket
+      });
+    }
+    return Array.from(merged.values()).sort(
+      (left, right) => new Date(right.updatedAt || right.createdAt).getTime() - new Date(left.updatedAt || left.createdAt).getTime()
+    );
   }
 
   numberValue(value: unknown): number {
@@ -559,46 +1068,63 @@ export class BillsPageComponent {
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
+  ticketAgeLabel(hold: HeldTicket): string {
+    const ms = Date.now() - new Date(hold.updatedAt).getTime();
+    const mins = Math.floor(ms / 60_000);
+    if (mins < 1)  return 'just now';
+    if (mins < 60) return `${mins} min`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24)  return `${hrs} h`;
+    return `${Math.floor(hrs / 24)} d`;
+  }
+
+  ticketAgeClass(hold: HeldTicket): string {
+    const mins = Math.floor((Date.now() - new Date(hold.updatedAt).getTime()) / 60_000);
+    if (mins >= 120) return 'bills-age-old';
+    if (mins >= 60)  return 'bills-age-warn';
+    return 'bills-age-fresh';
+  }
+
   private submitRename(hold: HeldTicket) {
     const name = this.actionForm.name.trim();
     if (!name) {
-      this.toast.error('Ticket name is required');
+      this.toast.error(this.t('draftsale.toast.ticket_name_required'));
       return;
     }
     this.submittingAction.set(true);
-    this.api.patch<HeldTicket>(`/api/pos/held-tickets/${hold.id}`, this.toUpsertRequest(hold, { displayName: name })).subscribe({
-      next: () => this.finishAction('Ticket renamed'),
-      error: (err) => this.handleActionError(err, 'Failed to rename ticket')
+    this.api.patch<HeldTicket>(`${this.openTicketsApi}/${hold.id}`, this.toUpsertRequest(hold, { displayName: name })).subscribe({
+      next: () => this.finishAction(this.t('draftsale.toast.ticket_renamed')),
+      error: (err) => this.handleActionError(err, this.t('draftsale.toast.rename_failed'))
     });
   }
 
   private submitMove(hold: HeldTicket) {
     if (!this.actionForm.predefinedTicketId) {
-      this.toast.error('Select a predefined ticket slot');
+      this.toast.error(this.t('draftsale.toast.select_predefined_slot'));
       return;
     }
     this.submittingAction.set(true);
-    this.api.post(`/api/pos/held-tickets/${hold.id}/move`, {
+    this.api.post(`${this.openTicketsApi}/${hold.id}/move`, {
       targetPredefinedTicketId: this.actionForm.predefinedTicketId
     }).subscribe({
-      next: () => this.finishAction('Ticket moved'),
-      error: (err) => this.handleActionError(err, 'Failed to move ticket')
+      next: () => this.finishAction(this.t('draftsale.toast.ticket_moved')),
+      error: (err) => this.handleActionError(err, this.t('draftsale.toast.move_failed'))
     });
   }
 
   private submitMerge(hold: HeldTicket) {
     if (!this.actionForm.targetTicketId) {
-      this.toast.error('Select a target ticket');
+      this.toast.error(this.t('draftsale.toast.select_target_ticket'));
       return;
     }
     this.submittingAction.set(true);
-    this.api.post('/api/pos/held-tickets/merge', {
+    this.api.post(`${this.openTicketsApi}/merge`, {
       targetTicketId: this.actionForm.targetTicketId,
       sourceTicketIds: [hold.id],
       idempotencyKey: `merge_${hold.id}_${this.actionForm.targetTicketId}_${Date.now()}`
     }).subscribe({
-      next: () => this.finishAction('Ticket merged'),
-      error: (err) => this.handleActionError(err, 'Failed to merge ticket')
+      next: () => this.finishAction(this.t('draftsale.toast.ticket_merged')),
+      error: (err) => this.handleActionError(err, this.t('draftsale.toast.merge_failed'))
     });
   }
 
@@ -609,39 +1135,42 @@ export class BillsPageComponent {
       .filter(item => Number.isFinite(item.lineId) && item.qty > 0);
 
     if (!name) {
-      this.toast.error('Split ticket name is required');
+      this.toast.error(this.t('draftsale.toast.split_name_required'));
       return;
     }
     if (!items.length) {
-      this.toast.error('Choose at least one quantity to split');
+      this.toast.error(this.t('draftsale.toast.choose_split_qty'));
       return;
     }
 
     this.submittingAction.set(true);
-    this.api.post(`/api/pos/held-tickets/${hold.id}/split`, {
+    this.api.post(`${this.openTicketsApi}/${hold.id}/split`, {
       idempotencyKey: `split_${hold.id}_${Date.now()}`,
       targets: [{ newTicketName: name, items }]
     }).subscribe({
-      next: () => this.finishAction('Ticket split'),
-      error: (err) => this.handleActionError(err, 'Failed to split ticket')
+      next: () => this.finishAction(this.t('draftsale.toast.ticket_split')),
+      error: (err) => this.handleActionError(err, this.t('draftsale.toast.split_failed'))
     });
   }
 
   private submitTransfer(hold: HeldTicket) {
     this.submittingAction.set(true);
-    this.api.post(`/api/pos/held-tickets/${hold.id}/assign`, {
+    this.api.post(`${this.openTicketsApi}/${hold.id}/assign`, {
       assignedEmployeeId: this.actionForm.employeeId
     }).subscribe({
-      next: () => this.finishAction('Ticket transferred'),
-      error: (err) => this.handleActionError(err, 'Failed to transfer ticket')
+      next: () => this.finishAction(this.t('draftsale.toast.ticket_transferred')),
+      error: (err) => this.handleActionError(err, this.t('draftsale.toast.transfer_failed'))
     });
   }
 
   private submitDelete(hold: HeldTicket) {
     this.submittingAction.set(true);
-    this.api.delete(`/api/pos/held-tickets/${hold.id}`).subscribe({
-      next: () => this.finishAction('Ticket deleted'),
-      error: (err) => this.handleActionError(err, 'Failed to delete ticket')
+    const request$ = this.isOpenTicketRecord(hold)
+      ? this.api.delete(`${this.openTicketsApi}/${hold.id}`)
+      : this.api.put(`/api/pos/sales/${hold.id}/void`, { reason: this.t('draftsale.toast.deleted_reason') });
+    request$.subscribe({
+      next: () => this.finishAction(this.t('draftsale.toast.ticket_deleted')),
+      error: (err) => this.handleActionError(err, this.t('draftsale.toast.delete_failed'))
     });
   }
 
@@ -654,6 +1183,23 @@ export class BillsPageComponent {
   private handleActionError(err: any, fallback: string) {
     this.submittingAction.set(false);
     this.toast.error(err?.error?.message || fallback);
+  }
+
+  t(key: string): string {
+    return this.i18n.t(key);
+  }
+
+  filterChipLabel(filter: TicketFilter): string {
+    const keyMap: Record<TicketFilter, string> = {
+      ALL: 'common.all',
+      DRAFT: 'draftsale.filters.draft',
+      HOLD: 'draftsale.filters.hold',
+      RESTAURANT: 'draftsale.filters.restaurant',
+      RETAIL: 'draftsale.filters.retail',
+      MINE: 'draftsale.filters.mine',
+      UNASSIGNED: 'draftsale.filters.unassigned'
+    };
+    return this.t(keyMap[filter]);
   }
 
   private loadPredefinedTickets(holds: HeldTicket[]) {
@@ -717,6 +1263,10 @@ export class BillsPageComponent {
   private matchesFilter(hold: HeldTicket, filter: TicketFilter): boolean {
     const currentUserId = this.authSignal().user?.id;
     switch (filter) {
+      case 'DRAFT':
+        return this.ticketStatus(hold) === 'DRAFT';
+      case 'HOLD':
+        return this.ticketStatus(hold) === 'HOLD';
       case 'RESTAURANT':
         return this.ticketMode(hold) === 'RESTAURANT';
       case 'RETAIL':

@@ -170,6 +170,7 @@ public class PurchasingWorkflowDtos {
         private Long supplierId;
         private Long purchaseOrderId;
         private Long goodsReceiptId;
+        private Long storeId;
         @NotBlank
         private String invoiceNumber;
         @NotNull
@@ -191,6 +192,8 @@ public class PurchasingWorkflowDtos {
         private String poReferenceNumber;
         private Long goodsReceiptId;
         private String grnReferenceNumber;
+        private Long storeId;
+        private String storeName;
         private String status;
         private String invoiceNumber;
         private LocalDate invoiceDate;
@@ -200,6 +203,7 @@ public class PurchasingWorkflowDtos {
         private BigDecimal totalAmount;
         private BigDecimal paidAmount;
         private BigDecimal outstandingAmount;
+        private boolean stockApplied;
         private long attachmentCount;
         private String notes;
         private List<PurchaseDocumentLineResponse> lines;

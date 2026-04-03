@@ -14,6 +14,8 @@ const mockReportResponse = {
       cashierName: 'Test Cashier',
       grossAmount: 100,
       netAmount: 90,
+      paidAmount: 60,
+      balance: 30,
       taxAmount: 5,
       discountAmount: 5,
       paymentMethod: 'CASH',
@@ -27,6 +29,8 @@ const mockReportResponse = {
     toDate: '2026-03-31',
     totalGrossSales: 100,
     totalNetSales: 90,
+    totalPaidAmount: 60,
+    totalBalance: 30,
     totalTax: 5,
     totalDiscount: 5,
     totalSalesCount: 1,
@@ -47,9 +51,57 @@ class MockApiService {
 }
 
 class MockI18nService {
-  lang = () => 'en';
+  lang = () => 'km';
+  private readonly dict: Record<string, string> = {
+    'reports.sales_detail.label': 'របាយការណ៍លម្អិតការលក់',
+    'reports.sales_detail.title': 'របាយការណ៍លម្អិតការលក់',
+    'reports.sales_detail.subtitle': 'មើលលម្អិតតាមវិក្កយបត្រនីមួយៗ រួមមានទំនិញ អតិថិជន អ្នកគិតលុយ វិធីទូទាត់ ចំនួនបានបង់ និងសមតុល្យនៅសល់។',
+    'reports.sales_detail.export_csv': 'នាំចេញ CSV',
+    'reports.sales_detail.empty': 'មិនមានទិន្នន័យការលក់សម្រាប់តម្រងដែលបានជ្រើសរើសទេ។',
+    'reports.sales_detail.kpi.net_sales': 'ការលក់សុទ្ធ',
+    'reports.sales_detail.kpi.tax_collected': 'ពន្ធដែលបានប្រមូល',
+    'reports.sales_detail.table.orders': 'បញ្ជាទិញ',
+    'reports.sales_detail.table.items': 'ទំនិញ',
+    'reports.sales_detail.table.lines': 'បន្ទាត់',
+    'reports.sales_detail.table.gross': 'ចំណូលដើម',
+    'reports.sales_detail.table.discount': 'បញ្ចុះតម្លៃ',
+    'reports.sales_detail.table.tax': 'ពន្ធ',
+    'reports.sales_detail.table.net': 'ការលក់សុទ្ធ',
+    'reports.sales_detail.table.paid': 'បានបង់',
+    'reports.sales_detail.table.balance': 'នៅសល់',
+    'reports.sales_detail.table.unit_price': 'តម្លៃឯកតា',
+    'reports.sales_detail.table.line_total': 'សរុបបន្ទាត់',
+    'reports.sales_detail.footer.total_net_sales': 'សរុបការលក់សុទ្ធ',
+    'reports.sales_detail.footer.orders': 'បញ្ជាទិញ',
+    'reports.sales_detail.footer.items': 'ទំនិញ',
+    'reports.sales_detail.footer.gross': 'ចំណូលដើម',
+    'reports.sales_detail.footer.discount': 'បញ្ចុះតម្លៃ',
+    'reports.sales_detail.footer.tax': 'ពន្ធ',
+    'reports.sales_detail.footer.paid': 'បានបង់',
+    'reports.sales_detail.footer.balance': 'នៅសល់',
+    'reports.sales_detail.footer.avg': 'មធ្យម',
+    'reports.sales_detail.payment.cash': 'សាច់ប្រាក់',
+    'reports.sales_detail.payment.na': 'មិនមាន',
+    'reports.sales_detail.walk_in': 'អតិថិជនដើរចូល',
+    'reports.sales_detail.csv.disc_total': 'បញ្ចុះតម្លៃសរុប',
+    'reports.sales_detail.csv.total': 'សរុប',
+    'common.search': 'ស្វែងរក',
+    'common.print': 'បោះពុម្ព',
+    'common.loading': 'កំពុងផ្ទុក...',
+    'common.date_from': 'ចាប់ពី ថ្ងៃទី',
+    'common.date_to': 'ដល់ ថ្ងៃទី',
+    'common.customer': 'អតិថិជន',
+    'common.cashier': 'អ្នកគិតលុយ',
+    'common.payment': 'ការទូទាត់',
+    'common.all': 'ទាំងអស់',
+    'common.clear_filters': 'សម្អាតតម្រង',
+    'common.date': 'កាលបរិច្ឆេទ',
+    'common.invoice': 'វិក្កយបត្រ',
+    'common.product': 'ផលិតផល',
+    'common.qty': 'បរិមាណ'
+  };
   t(key: string) {
-    return key;
+    return this.dict[key] || key;
   }
 }
 
@@ -76,6 +128,56 @@ describe('DetailSaleReportPageComponent', () => {
   it('loads report data on init and populates rows', () => {
     expect(component.rows().length).toBe(1);
     expect(component.rows()[0].saleNumber).toBe('INV-001');
+    expect(component.rows()[0].paidAmount).toBe(60);
+    expect(component.summary()?.totalBalance).toBe(30);
+  });
+
+  it('renders Khmer report labels', () => {
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('របាយការណ៍លម្អិតការលក់');
+    expect(text).toContain('ការលក់សុទ្ធ');
+    expect(text).toContain('បានបង់');
+    expect(text).toContain('នៅសល់');
+  });
+
+  it('recalculates balance from net minus paid when report values are missing', () => {
+    (component as any).report.set((component as any).normalizeReportResponse({
+      sales: [
+        {
+          saleId: 2,
+          saleNumber: 'INV-002',
+          saleDate: '2026-03-02',
+          customerName: 'Walk-in',
+          cashierName: 'Cashier',
+          grossAmount: 100,
+          netAmount: 100,
+          paidAmount: null,
+          balance: null,
+          taxAmount: 0,
+          discountAmount: 0,
+          paymentMethod: 'N/A',
+          items: []
+        }
+      ],
+      summary: {
+        fromDate: '2026-03-01',
+        toDate: '2026-03-31',
+        totalGrossSales: 100,
+        totalNetSales: 100,
+        totalPaidAmount: null,
+        totalBalance: null,
+        totalTax: 0,
+        totalDiscount: 0,
+        totalSalesCount: 1,
+        totalItemsSold: 0,
+        averageSaleAmount: 100
+      }
+    }));
+
+    expect(component.rows()[0].paidAmount).toBe(0);
+    expect(component.rows()[0].balance).toBe(100);
+    expect(component.summary()?.totalPaidAmount).toBe(0);
+    expect(component.summary()?.totalBalance).toBe(100);
   });
 
   it('calls report API with filters when onFilterChange is invoked', () => {

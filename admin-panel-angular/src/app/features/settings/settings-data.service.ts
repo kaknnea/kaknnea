@@ -24,7 +24,16 @@ import {
 export class SettingsDataService {
   private api = inject(ApiService);
   private posLayoutStorageKey = 'kaknnea.pos-layout';
+  private posLayoutStorageVersionKey = 'kaknnea.pos-layout.version';
   private openTicketStorageKey = 'kaknnea.open-ticket-settings';
+  private openTicketStorageVersionKey = 'kaknnea.open-ticket-settings.version';
+  private readonly storageSchemaVersion = '2026-03-29-pos-layout-v3';
+  private readonly retiredCashierSectionIds = new Set(['payment', 'more']);
+  private readonly renamedQuickActionLabels: Record<string, string> = {
+    hold: 'Save Draft',
+    tickets: 'Open Draft',
+    orders: 'Sale History'
+  };
 
   getGeneral(): Observable<GeneralSettings> {
     return this.api.get<GeneralSettings>('/api/settings/general');
@@ -119,6 +128,7 @@ export class SettingsDataService {
   }
 
   getPosLayout(): Observable<TerminalMenuProfile> {
+    this.ensureStorageVersion(this.posLayoutStorageKey, this.posLayoutStorageVersionKey);
     return this.api.get<Partial<TerminalMenuProfile>>('/api/settings/pos-layout').pipe(
       map((res) => this.normalizePosLayout(res)),
       tap((layout) => this.writeStorage(this.posLayoutStorageKey, layout)),
@@ -127,6 +137,7 @@ export class SettingsDataService {
   }
 
   savePosLayout(payload: TerminalMenuProfile): Observable<TerminalMenuProfile> {
+    this.ensureStorageVersion(this.posLayoutStorageKey, this.posLayoutStorageVersionKey);
     const normalized = this.normalizePosLayout(payload);
     this.writeStorage(this.posLayoutStorageKey, normalized);
     return this.api.put<Partial<TerminalMenuProfile>>('/api/settings/pos-layout', normalized).pipe(
@@ -137,6 +148,7 @@ export class SettingsDataService {
   }
 
   getOpenTicketSettings(): Observable<OpenTicketSettings> {
+    this.ensureStorageVersion(this.openTicketStorageKey, this.openTicketStorageVersionKey);
     return this.api.get<OpenTicketSettings>('/api/settings/open-tickets').pipe(
       tap((settings) => this.writeStorage(this.openTicketStorageKey, settings)),
       catchError(() => of(this.readStorage(this.openTicketStorageKey, this.defaultOpenTicketSettings())))
@@ -144,6 +156,7 @@ export class SettingsDataService {
   }
 
   saveOpenTicketSettings(payload: OpenTicketSettings): Observable<OpenTicketSettings> {
+    this.ensureStorageVersion(this.openTicketStorageKey, this.openTicketStorageVersionKey);
     this.writeStorage(this.openTicketStorageKey, payload);
     return this.api.put<OpenTicketSettings>('/api/settings/open-tickets', payload).pipe(
       tap((settings) => this.writeStorage(this.openTicketStorageKey, settings)),
@@ -156,7 +169,7 @@ export class SettingsDataService {
       preset: 'LOYVERSE_RESTAURANT',
       defaultMode: 'DINE_IN',
       defaultCashierSection: 'sale',
-      enabledCashierSections: ['sale', 'orders', 'customers', 'payment', 'tables', 'more'],
+      enabledCashierSections: ['sale', 'orders', 'customers', 'tables'],
       showBarcode: true,
       showCustomerPanel: true,
       showHeldSales: true,
@@ -166,15 +179,13 @@ export class SettingsDataService {
       showProductionInAdmin: true,
       menuSections: [
         { id: 'sale', label: 'Sale', icon: 'point_of_sale', enabled: true, order: 10, groupKey: 'cashier' },
-        { id: 'orders', label: 'Orders', icon: 'receipt_long', enabled: true, order: 20, groupKey: 'cashier' },
-        { id: 'customers', label: 'Customers', icon: 'people', enabled: true, order: 30, groupKey: 'cashier' },
-        { id: 'payment', label: 'Payment', icon: 'payments', enabled: true, order: 40, groupKey: 'cashier' },
-        { id: 'tables', label: 'Tables', icon: 'event_seat', enabled: true, order: 50, groupKey: 'cashier' },
-        { id: 'more', label: 'More', icon: 'more_horiz', enabled: true, order: 60, groupKey: 'cashier' }
+        { id: 'orders', label: 'Sale History', icon: 'receipt_long', enabled: true, order: 20, groupKey: 'cashier' },
+        { id: 'customers', label: 'Customers', icon: 'people', enabled: false, order: 30, groupKey: 'cashier' },
+        { id: 'tables', label: 'Tables', icon: 'event_seat', enabled: false, order: 40, groupKey: 'cashier' }
       ],
       quickActions: [
-        { id: 'hold', label: 'Save', icon: 'schedule', enabled: true, order: 10, visibleInRestaurant: true, visibleInRetail: true },
-        { id: 'orders', label: 'Orders', icon: 'receipt_long', enabled: true, order: 20, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'hold', label: 'Save Draft', icon: 'schedule', enabled: true, order: 10, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'orders', label: 'Sale History', icon: 'receipt_long', enabled: true, order: 20, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'discount', label: 'Discount', icon: 'sell', enabled: true, order: 30, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'customer', label: 'Customer', icon: 'person', enabled: true, order: 40, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'note', label: 'Note', icon: 'sticky_note_2', enabled: true, order: 50, visibleInRestaurant: true, visibleInRetail: true },
@@ -196,26 +207,53 @@ export class SettingsDataService {
   }
 
   private normalizePosLayout(layout?: Partial<TerminalMenuProfile> | null): TerminalMenuProfile {
-    const fallback = this.readStorage(this.posLayoutStorageKey, this.defaultPosLayout());
+    const fallback = this.pruneLegacyPosLayout(this.readStorage(this.posLayoutStorageKey, this.defaultPosLayout()));
+    const incoming = this.pruneLegacyPosLayout(layout || undefined);
     const defaults = this.defaultPosLayout();
-    return {
+    const normalized: TerminalMenuProfile = {
+      ...defaults,
       ...fallback,
-      ...(layout || {}),
-      preset: (layout?.preset || fallback.preset || 'LOYVERSE_RESTAURANT') as PosLayoutPresetId,
-      defaultCashierSection: (layout?.defaultCashierSection || fallback.defaultCashierSection || 'sale') as TerminalMenuProfile['defaultCashierSection'],
-      enabledCashierSections: layout?.enabledCashierSections || fallback.enabledCashierSections,
-      showDeliveryOrders: layout?.showDeliveryOrders ?? fallback.showDeliveryOrders ?? true,
-      showReceivables: layout?.showReceivables ?? fallback.showReceivables ?? true,
-      quickActions: this.sortByOrder(this.mergeById(layout?.quickActions ?? fallback.quickActions, defaults.quickActions)),
-      menuSections: this.sortByOrder(this.mergeById(layout?.menuSections ?? fallback.menuSections, defaults.menuSections)),
-      categoryPresentation: this.sortCategoryPresentation(layout?.categoryPresentation || fallback.categoryPresentation)
+      ...incoming,
+      preset: (incoming?.preset || fallback.preset || 'LOYVERSE_RESTAURANT') as PosLayoutPresetId,
+      defaultMode: (incoming?.defaultMode || fallback.defaultMode || defaults.defaultMode) as TerminalMenuProfile['defaultMode'],
+      defaultCashierSection: (incoming?.defaultCashierSection || fallback.defaultCashierSection || 'sale') as TerminalMenuProfile['defaultCashierSection'],
+      enabledCashierSections: incoming?.enabledCashierSections || fallback.enabledCashierSections || defaults.enabledCashierSections,
+      showDeliveryOrders: incoming?.showDeliveryOrders ?? fallback.showDeliveryOrders ?? true,
+      showReceivables: incoming?.showReceivables ?? fallback.showReceivables ?? true,
+      quickActions: this.sortByOrder(this.mergeById(incoming?.quickActions ?? fallback.quickActions ?? [], defaults.quickActions)),
+      menuSections: this.sortByOrder(this.mergeById(incoming?.menuSections ?? fallback.menuSections ?? [], defaults.menuSections)),
+      categoryPresentation: this.sortCategoryPresentation(incoming?.categoryPresentation || fallback.categoryPresentation || [])
     };
+    return this.pruneLegacyPosLayout(normalized) as TerminalMenuProfile;
   }
 
   /** Keep saved items; append any default items whose id is not already present. */
   private mergeById<T extends { id: string }>(saved: T[], defaults: T[]): T[] {
     const savedIds = new Set(saved.map(s => s.id));
     return [...saved, ...defaults.filter(d => !savedIds.has(d.id))];
+  }
+
+  private pruneLegacyPosLayout(layout?: Partial<TerminalMenuProfile>): Partial<TerminalMenuProfile> {
+    if (!layout) return {};
+    return {
+      ...layout,
+      defaultCashierSection: this.retiredCashierSectionIds.has(layout.defaultCashierSection || '')
+        ? 'sale'
+        : layout.defaultCashierSection,
+      enabledCashierSections: (layout.enabledCashierSections || []).filter(
+        (id) => !this.retiredCashierSectionIds.has(id)
+      ),
+      quickActions: (layout.quickActions || []).map((action) => ({
+        ...action,
+        label: this.renamedQuickActionLabels[action.id] || action.label
+      })),
+      menuSections: (layout.menuSections || []).filter(
+        (section) => !this.retiredCashierSectionIds.has(section.id)
+      ).map((section) => ({
+        ...section,
+        label: section.id === 'orders' ? 'Sale History' : section.id === 'tickets' ? 'Open Draft' : section.label
+      }))
+    };
   }
 
   private sortByOrder<T extends PosQuickAction | PosMenuSection>(items: T[]): T[] {
@@ -227,6 +265,8 @@ export class SettingsDataService {
   }
 
   private readStorage<T>(key: string, fallback: T): T {
+    const versionKey = this.storageVersionKeyFor(key);
+    if (versionKey) this.ensureStorageVersion(key, versionKey);
     try {
       const raw = localStorage.getItem(key);
       return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
@@ -236,8 +276,27 @@ export class SettingsDataService {
   }
 
   private writeStorage<T>(key: string, value: T): void {
+    const versionKey = this.storageVersionKeyFor(key);
+    if (versionKey) this.ensureStorageVersion(key, versionKey);
     try {
       localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Ignore storage errors and continue with in-memory values.
+    }
+  }
+
+  private storageVersionKeyFor(key: string): string | null {
+    if (key === this.posLayoutStorageKey) return this.posLayoutStorageVersionKey;
+    if (key === this.openTicketStorageKey) return this.openTicketStorageVersionKey;
+    return null;
+  }
+
+  private ensureStorageVersion(storageKey: string, versionKey: string): void {
+    try {
+      const currentVersion = localStorage.getItem(versionKey);
+      if (currentVersion === this.storageSchemaVersion) return;
+      localStorage.removeItem(storageKey);
+      localStorage.setItem(versionKey, this.storageSchemaVersion);
     } catch {
       // Ignore storage errors and continue with in-memory values.
     }

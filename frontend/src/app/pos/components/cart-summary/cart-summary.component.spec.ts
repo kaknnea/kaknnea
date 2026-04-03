@@ -126,4 +126,104 @@ describe('CartSummaryComponent', () => {
     });
     component.onClear();
   });
+
+  // ── Template rendering ──────────────────────────────────────────────────────
+
+  it('should render Order Summary heading', () => {
+    const heading = fixture.nativeElement.querySelector('.summary-header h3');
+    expect(heading).toBeTruthy();
+    expect(heading.textContent).toContain('Order Summary');
+  });
+
+  it('should render subtotal row', () => {
+    const rows = fixture.nativeElement.querySelectorAll('.summary-row');
+    const texts = Array.from(rows).map((r: any) => r.textContent);
+    expect(texts.some((t: string) => t.includes('Subtotal'))).toBeTrue();
+  });
+
+  it('should render tax row', () => {
+    const rows = fixture.nativeElement.querySelectorAll('.summary-row');
+    const texts = Array.from(rows).map((r: any) => r.textContent);
+    expect(texts.some((t: string) => t.includes('Tax'))).toBeTrue();
+  });
+
+  it('should render total row', () => {
+    const rows = fixture.nativeElement.querySelectorAll('.summary-row');
+    const texts = Array.from(rows).map((r: any) => r.textContent);
+    expect(texts.some((t: string) => t.includes('Total'))).toBeTrue();
+  });
+
+  it('should show discount row when totalDiscount > 0', () => {
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('.summary-row');
+    const texts = Array.from(rows).map((r: any) => r.textContent);
+    expect(texts.some((t: string) => t.includes('Discount'))).toBeTrue();
+  });
+
+  it('should NOT show discount row when totalDiscount is 0', () => {
+    const noDiscountCart = {
+      ...mockCart,
+      items: [{ ...mockCartItems[0] }], // only item with 0 discount
+    };
+    component.cart = noDiscountCart;
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('.summary-row');
+    const texts = Array.from(rows).map((r: any) => r.textContent);
+    expect(texts.some((t: string) => t.includes('Discount'))).toBeFalse();
+  });
+
+  // ── Action buttons ──────────────────────────────────────────────────────────
+
+  it('should render exactly one Clear Cart button', () => {
+    const btns = fixture.nativeElement.querySelectorAll('.btn-secondary');
+    expect(btns.length).toBe(1);
+  });
+
+  it('should render exactly one Checkout button', () => {
+    const btns = fixture.nativeElement.querySelectorAll('.btn-primary');
+    expect(btns.length).toBe(1);
+  });
+
+  it('Clear Cart button should be enabled when cart has items', () => {
+    const btn = fixture.nativeElement.querySelector('.btn-secondary');
+    expect(btn.disabled).toBeFalse();
+  });
+
+  it('Checkout button should be enabled when cart has items', () => {
+    const btn = fixture.nativeElement.querySelector('.btn-primary');
+    expect(btn.disabled).toBeFalse();
+  });
+
+  it('both action buttons should be disabled when cart is empty', () => {
+    component.cart = null;
+    fixture.detectChanges();
+    const clearBtn = fixture.nativeElement.querySelector('.btn-secondary');
+    const checkoutBtn = fixture.nativeElement.querySelector('.btn-primary');
+    // Buttons only render when cart exists (*ngIf="cart"); with null cart the
+    // component template hides entirely, so buttons should not exist.
+    expect(clearBtn).toBeFalsy();
+    expect(checkoutBtn).toBeFalsy();
+  });
+
+  // ── Mobile / touch target tests ─────────────────────────────────────────────
+
+  it('should not overflow horizontally at 375px width', () => {
+    fixture.nativeElement.style.width = '375px';
+    fixture.nativeElement.style.overflow = 'hidden';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.scrollWidth).toBeLessThanOrEqual(
+      fixture.nativeElement.clientWidth + 1
+    );
+  });
+
+  it('status badge should be present', () => {
+    const badge = fixture.nativeElement.querySelector('.status-badge');
+    expect(badge).toBeTruthy();
+  });
+
+  it('status badge should reflect cart status', () => {
+    const badge = fixture.nativeElement.querySelector('.status-badge');
+    expect(badge.textContent.trim()).toBe('ACTIVE');
+    expect(badge.classList).toContain('active');
+  });
 });

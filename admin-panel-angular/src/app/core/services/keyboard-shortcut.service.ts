@@ -26,8 +26,8 @@ export class KeyboardShortcutService {
   private registerDefaultShortcuts() {
     this.register('alt+1', () => this.router.navigate(['/pos']));
     this.register('alt+2', () => this.router.navigate(['/pos/cart']));
-    this.register('alt+3', () => this.router.navigate(['/pos/bills']));
-    this.register('alt+4', () => this.router.navigate(['/pos/transactions']));
+    this.register('alt+3', () => this.router.navigate(['/draftsale']));
+    this.register('alt+4', () => this.router.navigate(['/salehistory']));
     this.register('alt+5', () => this.router.navigate(['/pos/cashdrawer']));
 
     // f1-f3 reserved for order modes, rest of F-keys as before

@@ -223,9 +223,7 @@ export class ImageUploadFieldComponent {
         this.valueChange.emit(res?.url || '');
         this.toast.success('Image uploaded');
       },
-      error: err => {
-        this.toast.error(err?.error?.message || 'Failed to upload image');
-      }
+      error: () => { /* handled by global error interceptor */ }
     });
   }
 }

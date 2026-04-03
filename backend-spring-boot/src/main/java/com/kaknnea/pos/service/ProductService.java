@@ -111,7 +111,7 @@ public class ProductService {
         }
 
         public Page<ProductDtos.ProductResponse> search(String q, Long categoryId, Boolean active, Boolean sellable,
-                        Boolean stockTracked, Boolean purchasable, String productType, Pageable pageable) {
+                        Boolean stockTracked, Boolean purchasable, Long storeId, String productType, Pageable pageable) {
                 String normalizedType = productType == null || productType.isBlank() ? null : productType.trim().toUpperCase(Locale.ROOT);
                 return productRepository.search(
                                 q == null ? "" : q.trim(),
@@ -122,7 +122,7 @@ public class ProductService {
                                 purchasable,
                                 normalizedType,
                                 pageable)
-                                .map(this::toProductResponse);
+                                .map(product -> toProductResponse(product, storeId));
         }
 
         @Transactional
@@ -192,21 +192,21 @@ public class ProductService {
                 return toProductResponse(saved);
         }
 
-        public List<ProductDtos.ProductResponse> posCatalog() {
+        public List<ProductDtos.ProductResponse> posCatalog(Long storeId) {
                 return productRepository.findAllByActiveTrueAndSellableTrueOrderByNameEnAsc().stream()
-                                .map(this::toProductResponse)
+                                .map(product -> toProductResponse(product, storeId))
                                 .toList();
         }
 
-        public List<ProductDtos.ProductResponse> inventoryCatalog() {
+        public List<ProductDtos.ProductResponse> inventoryCatalog(Long storeId) {
                 return productRepository.findAllByActiveTrueAndTrackInventoryTrueOrderByNameEnAsc().stream()
-                                .map(this::toProductResponse)
+                                .map(product -> toProductResponse(product, storeId))
                                 .toList();
         }
 
-        public List<ProductDtos.ProductResponse> purchasableCatalog() {
+        public List<ProductDtos.ProductResponse> purchasableCatalog(Long storeId) {
                 return productRepository.findAllByActiveTrueAndPurchasableTrueOrderByNameEnAsc().stream()
-                                .map(this::toProductResponse)
+                                .map(product -> toProductResponse(product, storeId))
                                 .toList();
         }
 
@@ -606,6 +606,10 @@ public class ProductService {
         }
 
         private ProductDtos.ProductResponse toProductResponse(Product product) {
+                return toProductResponse(product, null);
+        }
+
+        private ProductDtos.ProductResponse toProductResponse(Product product, Long storeId) {
                 ProductDtos.ProductResponse response = productMapper.toResponse(product);
                 Unit defaultUnit = defaultUnit();
                 if (response.getSaleUnitId() == null) {
@@ -620,9 +624,20 @@ public class ProductService {
                         response.setStockUnitId(defaultUnit.getId());
                         response.setStockUnitCode(defaultUnit.getCode());
                 }
-                StockItem stockItem = stockItemRepository.findByProductIdAndStoreId(product.getId(), 1L).orElse(null);
-                BigDecimal quantity = stockItem != null ? stockItem.getQuantity() : BigDecimal.ZERO;
-                BigDecimal threshold = stockItem != null ? stockItem.getLowStockThreshold() : product.getLowStockThreshold();
+                BigDecimal quantity = BigDecimal.ZERO;
+                BigDecimal threshold = product.getLowStockThreshold();
+                if (storeId != null) {
+                        StockItem stockItem = stockItemRepository.findByProductIdAndStoreId(product.getId(), storeId).orElse(null);
+                        quantity = stockItem != null ? stockItem.getQuantity() : BigDecimal.ZERO;
+                        if (stockItem != null && stockItem.getLowStockThreshold() != null) {
+                                threshold = stockItem.getLowStockThreshold();
+                        }
+                } else {
+                        List<StockItem> stockItems = stockItemRepository.findAllByProductId(product.getId());
+                        for (StockItem stockItem : stockItems) {
+                                quantity = quantity.add(stockItem.getQuantity() == null ? BigDecimal.ZERO : stockItem.getQuantity());
+                        }
+                }
                 response.setStock(quantity);
                 response.setLowStockThreshold(threshold);
                 response.setOutOfStock(product.isTrackInventory() && quantity.compareTo(BigDecimal.ZERO) <= 0);

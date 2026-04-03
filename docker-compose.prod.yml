@@ -36,6 +36,7 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8081
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
       DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-kaknnea_pos}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -63,6 +64,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    # For production: mount real certificates from host. If the path does not exist,
+    # nginx will fail (certs are missing and the bind mount hides built-in certs).
+    # For local/dev use, comment this volume line to use the self-signed cert generated in Dockerfile.
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro
     networks:

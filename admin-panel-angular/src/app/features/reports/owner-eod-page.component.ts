@@ -7,6 +7,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 interface EodSummary {
   eodDate: string;
   status: string;
+  source: string;
+  snapshotBacked: boolean;
   netSalesToday: number;
   cashCollectedToday: number;
   newCreditToday: number;
@@ -68,8 +70,8 @@ interface EodReportResponse {
       <div class="pos-section bg-gradient-to-br from-blue-50/50 to-white/50">
         <div>
           <div class="pos-label"><app-icon name="security" size="1.25rem" ariaHidden="true"></app-icon> Owner Dashboard</div>
-          <div class="pos-heading">End-of-Day Sales & Collection Report</div>
-          <div class="pos-subtitle">Daily financial overview and accounts receivable analysis.</div>
+          <div class="pos-heading">Daily Sales, Collection, and Credit Report</div>
+          <div class="pos-subtitle">Works without a formal EOD close. Run EOD only when you want to lock a snapshot for the day.</div>
         </div>
 
         <div class="mt-6 flex flex-col gap-3 md:flex-row md:items-end">
@@ -77,16 +79,33 @@ interface EodReportResponse {
             <label class="pos-label">Report Date</label>
             <input class="pos-input" type="date" [(ngModel)]="reportDate" (change)="loadReport()" />
           </div>
-          <button class="pos-button min-h-[48px]" (click)="loadReport()"><app-icon name="refresh" size="1.25rem" ariaHidden="true"></app-icon> Load Report</button>
-          <button class="pos-button min-h-[48px]" (click)="runEodReport()"><app-icon name="bolt" size="1.25rem" ariaHidden="true"></app-icon> Run EOD</button>
+          <button class="pos-button min-h-[48px]" (click)="loadReport()"><app-icon name="refresh" size="1.25rem" ariaHidden="true"></app-icon> Load Daily Report</button>
+          <button class="pos-button min-h-[48px]" (click)="runEodReport()"><app-icon name="bolt" size="1.25rem" ariaHidden="true"></app-icon> Save EOD Snapshot</button>
           <button class="pos-secondary-button min-h-[48px]" (click)="exportPdf()"><app-icon name="picture_as_pdf" size="1.25rem" ariaHidden="true"></app-icon> Export PDF</button>
           <button class="pos-secondary-button min-h-[48px]" (click)="exportExcel()"><app-icon name="table_chart" size="1.25rem" ariaHidden="true"></app-icon> Export Excel</button>
         </div>
       </div>
 
+      <div *ngIf="report()?.summary as summary" class="pos-section" [ngClass]="summary.snapshotBacked ? 'border border-emerald-200 bg-emerald-50/40' : 'border border-amber-200 bg-amber-50/50'">
+        <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <div>
+            <div class="pos-label">{{ summary.snapshotBacked ? 'Saved Snapshot' : 'Live Report' }}</div>
+            <div class="text-sm text-slate-700">
+              {{ summary.snapshotBacked
+                ? 'This report is locked from a saved EOD snapshot.'
+                : 'This report is calculated directly from sales, payments, and receivables because no EOD snapshot exists for the selected date.' }}
+            </div>
+          </div>
+          <button *ngIf="!summary.snapshotBacked" class="pos-secondary-button min-h-[44px]" (click)="runEodReport()">
+            <app-icon name="save" size="1.1rem" ariaHidden="true"></app-icon>
+            Save Snapshot
+          </button>
+        </div>
+      </div>
+
       <!-- EOD Summary Cards -->
       <div *ngIf="report()" class="pos-section">
-        <div class="pos-label"><app-icon name="insights" size="1.25rem" ariaHidden="true"></app-icon> EOD Summary</div>
+        <div class="pos-label"><app-icon name="insights" size="1.25rem" ariaHidden="true"></app-icon> Daily Summary</div>
         <div class="grid gap-3 md:grid-cols-4">
           <div class="rounded-2xl bg-gradient-to-br from-green-50 to-white border-2 border-green-200 p-4">
             <div class="text-xs font-semibold text-green-600 uppercase tracking-wider">Net Sales Today</div>
@@ -209,12 +228,12 @@ interface EodReportResponse {
 
       <!-- Loading/Error States -->
       <div *ngIf="!report() && !loading()" class="pos-section text-center py-12">
-        <div class="text-slate-400 text-lg">Select a date and load the EOD report</div>
+        <div class="text-slate-400 text-lg">Select a date and load the daily report</div>
       </div>
 
       <div *ngIf="loading()" class="pos-section text-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-        <div class="mt-4 text-slate-600">Loading EOD report...</div>
+        <div class="mt-4 text-slate-600">Loading daily report...</div>
       </div>
 
       <div *ngIf="error()" class="pos-section">

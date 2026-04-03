@@ -354,6 +354,10 @@ public class PurchasingWorkflowService {
         applySupplierInvoice(invoice, request);
         invoice.setStatus("OPEN");
         SupplierInvoice saved = supplierInvoiceRepository.save(invoice);
+        if (shouldReceiveOnInvoiceSubmit(saved)) {
+            receiveInvoiceIntoStock(saved);
+            saved = supplierInvoiceRepository.save(saved);
+        }
         purchaseActivityService.log("BILL", saved.getId(), "CREATE", "Supplier bill created");
         if (saved.getPurchaseOrder() != null) {
             purchaseActivityService.log("PO", saved.getPurchaseOrder().getId(), "BILL",
@@ -369,6 +373,9 @@ public class PurchasingWorkflowService {
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
         if (List.of("PAID", "VOID").contains(invoice.getStatus())) {
             throw new ApiException("Paid or void supplier invoices cannot be edited");
+        }
+        if (invoice.isStockApplied() && invoice.getGoodsReceipt() == null) {
+            throw new ApiException("Direct-received supplier bills cannot be edited after posting");
         }
         applySupplierInvoice(invoice, request);
         if (invoice.getPaidAmount() == null) {
@@ -616,6 +623,8 @@ public class PurchasingWorkflowService {
         if (receipt != null && !receipt.getSupplier().getId().equals(supplier.getId())) {
             throw new ApiException("Goods receipt supplier does not match the invoice supplier");
         }
+        Store store = resolveInvoiceStore(request.getStoreId(), order, receipt);
+        invoice.setStore(store);
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
@@ -640,6 +649,56 @@ public class PurchasingWorkflowService {
         invoice.setTaxAmount(taxAmount);
         invoice.setTotalAmount(subtotal.add(taxAmount));
         invoice.setOutstandingAmount(invoice.getTotalAmount().subtract(invoice.getPaidAmount()));
+    }
+
+    private Store resolveInvoiceStore(Long requestedStoreId, PurchaseOrder order, GoodsReceipt receipt) {
+        if (receipt != null) {
+            if (requestedStoreId != null && !receipt.getStore().getId().equals(requestedStoreId)) {
+                throw new ApiException("Goods receipt store does not match the supplier bill store");
+            }
+            return receipt.getStore();
+        }
+        if (order != null) {
+            if (requestedStoreId != null && !order.getStore().getId().equals(requestedStoreId)) {
+                throw new ApiException("Purchase order store does not match the supplier bill store");
+            }
+            return order.getStore();
+        }
+        if (requestedStoreId == null) {
+            throw new ApiException("Store is required for direct supplier bills");
+        }
+        return storeRepository.findById(requestedStoreId)
+                .orElseThrow(() -> new ApiException("Store not found"));
+    }
+
+    private boolean shouldReceiveOnInvoiceSubmit(SupplierInvoice invoice) {
+        return invoice.getGoodsReceipt() == null && !invoice.isStockApplied();
+    }
+
+    private void receiveInvoiceIntoStock(SupplierInvoice invoice) {
+        if (invoice.getStore() == null) {
+            throw new ApiException("Store is required before receiving a supplier bill into stock");
+        }
+        for (SupplierInvoiceLine line : invoice.getLines()) {
+            receiveIntoStock(invoice.getStore(), line.getProduct(), line.getQuantity(), line.getUnitCost(),
+                    "Supplier bill " + invoice.getInvoiceNumber());
+        }
+        invoice.setStockApplied(true);
+        PurchaseOrder order = invoice.getPurchaseOrder();
+        if (order == null) {
+            return;
+        }
+        for (SupplierInvoiceLine invoiceLine : invoice.getLines()) {
+            PurchaseOrderLine orderLine = order.getLines().stream()
+                    .filter(line -> line.getProduct().getId().equals(invoiceLine.getProduct().getId()))
+                    .findFirst()
+                    .orElse(null);
+            if (orderLine != null) {
+                orderLine.setReceivedQuantity(orderLine.getReceivedQuantity().add(invoiceLine.getQuantity()));
+            }
+        }
+        updatePurchaseOrderReceiptStatus(order);
+        purchaseOrderRepository.save(order);
     }
 
     private Store resolveStore(Long requestedStoreId, Long fallbackStoreId) {
@@ -708,6 +767,7 @@ public class PurchasingWorkflowService {
         List<String> warnings = new ArrayList<>();
         PurchaseOrder order = invoice.getPurchaseOrder();
         GoodsReceipt receipt = invoice.getGoodsReceipt();
+        boolean directBillReceipt = receipt == null && invoice.isStockApplied();
         for (SupplierInvoiceLine line : invoice.getLines()) {
             BigDecimal poQty = order == null ? null
                     : order.getLines().stream()
@@ -720,12 +780,16 @@ public class PurchasingWorkflowService {
                             .map(GoodsReceiptLine::getReceivedQuantity)
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
             if (poQty == null) {
-                warnings.add(line.getProduct().getNameEn() + ": bill without linked purchase order line");
+                if (!directBillReceipt) {
+                    warnings.add(line.getProduct().getNameEn() + ": bill without linked purchase order line");
+                }
             } else if (line.getQuantity().compareTo(poQty) > 0) {
                 warnings.add(line.getProduct().getNameEn() + ": billed quantity exceeds ordered quantity");
             }
             if (grnQty == null) {
-                warnings.add(line.getProduct().getNameEn() + ": bill without goods receipt");
+                if (!directBillReceipt) {
+                    warnings.add(line.getProduct().getNameEn() + ": bill without goods receipt");
+                }
             } else if (line.getQuantity().compareTo(grnQty) > 0) {
                 warnings.add(line.getProduct().getNameEn() + ": billed quantity exceeds received quantity");
             } else if (grnQty.compareTo(line.getQuantity()) > 0) {
@@ -767,12 +831,22 @@ public class PurchasingWorkflowService {
         movement.setMovementType("GRN");
         movement.setQuantity(quantity);
         movement.setReason(reason);
+        movement.setCreatedBy(com.kaknnea.pos.util.SecurityUtil.currentUsername());
         stockMovementRepository.save(movement);
     }
 
     private void removeFromStock(Store store, Product product, BigDecimal quantity, String reason) {
         StockItem stockItem = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
-                .orElseThrow(() -> new ApiException("Stock item missing"));
+                .orElseGet(() -> {
+                    // If the product was never stocked here, create a zero row so we can go negative
+                    // and surface the discrepancy rather than crashing the return
+                    StockItem s = new StockItem();
+                    s.setProduct(product);
+                    s.setStore(store);
+                    s.setQuantity(BigDecimal.ZERO);
+                    s.setLowStockThreshold(product.getLowStockThreshold());
+                    return stockItemRepository.save(s);
+                });
         BigDecimal nextQty = stockItem.getQuantity().subtract(quantity);
         if (nextQty.compareTo(BigDecimal.ZERO) < 0) {
             throw new ApiException("Insufficient stock to return " + product.getNameEn());
@@ -785,6 +859,7 @@ public class PurchasingWorkflowService {
         movement.setMovementType("PURCHASE_RETURN");
         movement.setQuantity(quantity.negate());
         movement.setReason(reason);
+        movement.setCreatedBy(com.kaknnea.pos.util.SecurityUtil.currentUsername());
         stockMovementRepository.save(movement);
     }
 
@@ -942,6 +1017,8 @@ public class PurchasingWorkflowService {
         response.setPoReferenceNumber(invoice.getPurchaseOrder() != null ? invoice.getPurchaseOrder().getReferenceNumber() : null);
         response.setGoodsReceiptId(invoice.getGoodsReceipt() != null ? invoice.getGoodsReceipt().getId() : null);
         response.setGrnReferenceNumber(invoice.getGoodsReceipt() != null ? invoice.getGoodsReceipt().getReferenceNumber() : null);
+        response.setStoreId(invoice.getStore() != null ? invoice.getStore().getId() : null);
+        response.setStoreName(invoice.getStore() != null ? invoice.getStore().getName() : null);
         response.setStatus(invoice.getStatus());
         response.setInvoiceNumber(invoice.getInvoiceNumber());
         response.setInvoiceDate(invoice.getInvoiceDate());
@@ -951,6 +1028,7 @@ public class PurchasingWorkflowService {
         response.setTotalAmount(invoice.getTotalAmount());
         response.setPaidAmount(invoice.getPaidAmount());
         response.setOutstandingAmount(invoice.getOutstandingAmount());
+        response.setStockApplied(invoice.isStockApplied());
         response.setAttachmentCount(purchaseAttachmentService.count("BILL", invoice.getId()));
         response.setNotes(invoice.getNotes());
         response.setLines(invoice.getLines().stream().map(line -> {

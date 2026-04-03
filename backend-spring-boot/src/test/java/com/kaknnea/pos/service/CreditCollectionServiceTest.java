@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,6 +16,7 @@ import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.dto.CreditCollectionDtos;
 import com.kaknnea.pos.exception.ApiException;
+import com.kaknnea.pos.repository.CustomerAdjustmentRepository;
 import com.kaknnea.pos.repository.CustomerCreditAccountRepository;
 import com.kaknnea.pos.repository.CustomerCreditAllocationRepository;
 import com.kaknnea.pos.repository.CustomerCreditOpeningBalanceRepository;
@@ -30,9 +32,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class CreditCollectionServiceTest {
@@ -53,15 +55,28 @@ class CreditCollectionServiceTest {
     private CustomerCreditAllocationRepository allocationRepository;
     @Mock
     private CustomerCreditAccountRepository creditAccountRepository;
+    @Mock
+    private CustomerAdjustmentRepository adjustmentRepository;
 
-    @InjectMocks
     private CreditCollectionService service;
 
     private Customer customer;
 
     @BeforeEach
     void setUp() {
+        service = new CreditCollectionService();
+        ReflectionTestUtils.setField(service, "customerRepository", customerRepository);
+        ReflectionTestUtils.setField(service, "saleRepository", saleRepository);
+        ReflectionTestUtils.setField(service, "paymentRepository", paymentRepository);
+        ReflectionTestUtils.setField(service, "transactionRepository", transactionRepository);
+        ReflectionTestUtils.setField(service, "storeRepository", storeRepository);
+        ReflectionTestUtils.setField(service, "openingBalanceRepository", openingBalanceRepository);
+        ReflectionTestUtils.setField(service, "allocationRepository", allocationRepository);
+        ReflectionTestUtils.setField(service, "creditAccountRepository", creditAccountRepository);
+        ReflectionTestUtils.setField(service, "adjustmentRepository", adjustmentRepository);
+
         customer = new Customer();
+        customer.setId(1L);
         customer.setCustomerCode("CUST-CREDIT-T01");
         customer.setType("INDIVIDUAL");
         customer.setNameEn("Credit Test");
@@ -69,7 +84,8 @@ class CreditCollectionServiceTest {
         customer.setPhone("099123456");
         customer.setCreditLimit(new BigDecimal("500.00"));
         customer.setCreditBalance(new BigDecimal("60.00"));
-        customer = customerRepository.save(customer);
+        lenient().when(customerRepository.findById(1L)).thenReturn(Optional.of(customer));
+        lenient().when(adjustmentRepository.findByCustomerIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
     }
 
     @Test
@@ -304,5 +320,41 @@ class CreditCollectionServiceTest {
 
         ApiException exception = assertThrows(ApiException.class, () -> service.collect(1L, request));
         assertTrue(exception.getMessage().contains("Allocation exceeds outstanding amount"));
+    }
+
+    @Test
+    void createOpeningBalance_whenOneAlreadyExists_throwsApiException() {
+        when(openingBalanceRepository.existsByCustomerId(1L)).thenReturn(true);
+
+        com.kaknnea.pos.dto.CustomerDtos.OpeningBalanceRequest request =
+                new com.kaknnea.pos.dto.CustomerDtos.OpeningBalanceRequest();
+        request.setAmount(new BigDecimal("25.00"));
+        request.setNote("Second opening balance");
+
+        ApiException exception = assertThrows(ApiException.class, () -> service.createOpeningBalance(1L, request));
+        assertTrue(exception.getMessage().contains("Opening balance already exists"));
+        verify(openingBalanceRepository, never()).save(any(CustomerCreditOpeningBalance.class));
+    }
+
+    @Test
+    void createAdjustment_requiresReason() {
+        CreditCollectionDtos.AdjustmentRequest request = new CreditCollectionDtos.AdjustmentRequest();
+        request.setType("DEBIT_NOTE");
+        request.setAmount(new BigDecimal("25.00"));
+        request.setReason("  ");
+
+        ApiException exception = assertThrows(ApiException.class, () -> service.createAdjustment(1L, request));
+        assertTrue(exception.getMessage().contains("reason is required"));
+    }
+
+    @Test
+    void createCreditNote_cannotExceedOutstandingBalance() {
+        CreditCollectionDtos.AdjustmentRequest request = new CreditCollectionDtos.AdjustmentRequest();
+        request.setType("CREDIT_NOTE");
+        request.setAmount(new BigDecimal("100.00"));
+        request.setReason("Over-credit");
+
+        ApiException exception = assertThrows(ApiException.class, () -> service.createAdjustment(1L, request));
+        assertTrue(exception.getMessage().contains("cannot exceed"));
     }
 }

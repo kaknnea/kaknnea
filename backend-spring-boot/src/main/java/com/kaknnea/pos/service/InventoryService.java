@@ -119,15 +119,17 @@ public class InventoryService {
     }
 
     public InventoryDtos.StockValuationResponse valuation(Long storeId) {
-        var items = listStocks(storeId);
-        BigDecimal total = items.stream()
-                .map(i -> {
-                    Product p = productRepository.findById(i.getProductId()).orElse(null);
-                    if (p == null)
-                        return BigDecimal.ZERO;
-                    return p.getCost().multiply(i.getQuantity());
+        // Use StockItem entities directly to avoid an N+1 re-fetch of Product per item
+        List<StockItem> stockItems = resolveStockItems(storeId);
+        BigDecimal total = stockItems.stream()
+                .map(item -> {
+                    BigDecimal cost = item.getProduct().getCost();
+                    if (cost == null) return BigDecimal.ZERO;
+                    return cost.multiply(item.getQuantity());
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<InventoryDtos.StockResponse> items = stockItems.stream()
+                .map(this::toStockResponse).collect(Collectors.toList());
         InventoryDtos.StockValuationResponse resp = new InventoryDtos.StockValuationResponse();
         resp.setItems(items);
         resp.setTotalValue(total);
@@ -136,9 +138,10 @@ public class InventoryService {
     }
 
     public List<InventoryDtos.StockMovementResponse> movements(Long storeId) {
+        // Cap at 500 most-recent movements to prevent full-table load; callers should paginate
         List<StockMovement> source = storeId != null
                 ? stockMovementRepository.findAllByStoreIdOrderByCreatedAtDesc(storeId)
-                : stockMovementRepository.findAll();
+                : stockMovementRepository.findTop500ByOrderByCreatedAtDesc();
         return source.stream().map(m -> {
             InventoryDtos.StockMovementResponse resp = new InventoryDtos.StockMovementResponse();
             resp.setId(m.getId());
@@ -268,7 +271,10 @@ public class InventoryService {
     }
 
     private Store resolveStore(Long storeId) {
-        return storeRepository.findById(storeId == null ? 1L : storeId)
+        if (storeId == null) {
+            throw new ApiException("storeId is required");
+        }
+        return storeRepository.findById(storeId)
                 .orElseThrow(() -> new ApiException("Store not found"));
     }
 
@@ -276,10 +282,26 @@ public class InventoryService {
         if (movementType == null) {
             return "";
         }
+        // Normalise legacy aliases written by older code paths
         return switch (movementType) {
-            case "IN" -> "STOCK_IN";
-            case "ADJUST" -> "ADJUSTMENT";
-            default -> movementType;
+            case "IN"              -> "STOCK_IN";
+            case "ADJUST"         -> "ADJUSTMENT";
+            case "PURCHASE"       -> "STOCK_IN";       // legacy PurchaseService.receive()
+            // The following are already canonical — listed here for documentation only
+            case "STOCK_IN"       -> "STOCK_IN";
+            case "ADJUSTMENT"     -> "ADJUSTMENT";
+            case "SALE"           -> "SALE";
+            case "RETURN"         -> "RETURN";
+            case "GRN"            -> "GRN";
+            case "PURCHASE_RETURN"-> "PURCHASE_RETURN";
+            case "TRANSFER_IN"    -> "TRANSFER_IN";
+            case "TRANSFER_OUT"   -> "TRANSFER_OUT";
+            case "PRODUCTION_IN"  -> "PRODUCTION_IN";
+            case "PRODUCTION_OUT" -> "PRODUCTION_OUT";
+            case "PRODUCTION_CANCEL" -> "PRODUCTION_CANCEL";
+            case "WASTE"          -> "WASTE";
+            case "COUNT"          -> "COUNT";
+            default               -> movementType;
         };
     }
 }

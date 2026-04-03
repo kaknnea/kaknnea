@@ -30,6 +30,10 @@ public class SupplierInvoice extends BaseEntity {
     @JoinColumn(name = "goods_receipt_id")
     private GoodsReceipt goodsReceipt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     @Column(nullable = false, length = 40)
     private String status;
 
@@ -56,6 +60,9 @@ public class SupplierInvoice extends BaseEntity {
 
     @Column(name = "outstanding_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal outstandingAmount;
+
+    @Column(name = "stock_applied", nullable = false)
+    private boolean stockApplied = false;
 
     @Column(length = 255)
     private String notes;

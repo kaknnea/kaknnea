@@ -21,6 +21,11 @@ public class Purchase extends BaseEntity {
     @JoinColumn(name = "supplier_id", nullable = false)
     private Supplier supplier;
 
+    /** The store this purchase is being received into. Null means fall back to store 1 (legacy). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     @Column(nullable = false, length = 20)
     private String status;
 

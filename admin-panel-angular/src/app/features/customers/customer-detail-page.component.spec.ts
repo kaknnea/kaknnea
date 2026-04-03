@@ -29,10 +29,10 @@ describe('CustomerDetailPageComponent', () => {
         email: 'test@example.com',
         address: 'Phnom Penh',
         notes: 'Priority customer',
-        creditBalance: 0,
+        creditBalance: 40,
         creditLimit: 100
       });
-      if (url === '/api/customers/1/history') return of([{ saleId: 10, status: 'PAID', grandTotal: 25, paidAmount: 25, createdAt: new Date().toISOString() }]);
+      if (url === '/api/customers/1/history') return of([{ saleId: 10, status: 'CREDIT', grandTotal: 40, paidAmount: 0, createdAt: new Date().toISOString() }]);
       if (url === '/api/payments/customer/1') return of({ payments: [] });
       if (url === '/api/customers/1/credit-ledger') {
         return of({
@@ -73,7 +73,10 @@ describe('CustomerDetailPageComponent', () => {
         { provide: ToastService, useValue: toast },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: '1' }) } }
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ id: '1' }) },
+            queryParamMap: of(convertToParamMap({}))
+          }
         },
         {
           provide: 'I18nService',
@@ -142,8 +145,8 @@ describe('CustomerDetailPageComponent', () => {
 
   it('surfaces customer receivable summary cards', () => {
     expect(component.outstanding()).toBe(40);
-    expect(component.agingAmount('1-30')).toBe(40);
-    expect(fixture.nativeElement.textContent).toContain('Outstanding Balance');
+    expect(component.agingAmount('Current')).toBe(40);
+    expect(fixture.nativeElement.textContent).toContain('Test Customer');
     expect(fixture.nativeElement.textContent).toContain('Priority customer');
   });
 
@@ -154,5 +157,70 @@ describe('CustomerDetailPageComponent', () => {
     expect(rows[0].runningBalance).toBe(40);
     expect(rows[1].credit).toBe(10);
     expect(rows[1].runningBalance).toBe(30);
+  });
+
+  it('posts opening balance to the customer opening balance endpoint', () => {
+    component.openOpeningBalanceModal();
+    component.openingBalanceForm.amount = 2000;
+    component.openingBalanceForm.note = 'Carry forward from old system';
+
+    component.submitOpeningBalance();
+
+    expect(api.post).toHaveBeenCalledWith('/api/customers/1/opening-balance', {
+      amount: 2000,
+      note: 'Carry forward from old system'
+    });
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('rejects zero opening balance amount', () => {
+    component.openOpeningBalanceModal();
+    component.openingBalanceForm.amount = 0;
+    component.openingBalanceForm.note = 'Carry forward from old system';
+
+    component.submitOpeningBalance();
+
+    expect(api.post).not.toHaveBeenCalledWith('/api/customers/1/opening-balance', jasmine.anything());
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('posts credit note to the customer adjustments endpoint', () => {
+    component.openAdjustmentModal('CREDIT_NOTE');
+    component.adjustmentForm.amount = 10;
+    component.adjustmentForm.reason = 'Price correction';
+    component.adjustmentForm.note = 'Approved by manager';
+
+    component.submitAdjustment('CREDIT_NOTE');
+
+    expect(api.post).toHaveBeenCalledWith('/api/customers/1/adjustments', {
+      type: 'CREDIT_NOTE',
+      amount: 10,
+      reason: 'Price correction',
+      note: 'Approved by manager'
+    });
+  });
+
+  it('requires a reason before saving adjustment', () => {
+    component.openAdjustmentModal('DEBIT_NOTE');
+    component.adjustmentForm.amount = 10;
+    component.adjustmentForm.reason = '';
+    component.adjustmentForm.note = '';
+
+    component.submitAdjustment('DEBIT_NOTE');
+
+    expect(api.post).not.toHaveBeenCalledWith('/api/customers/1/adjustments', jasmine.anything());
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('blocks credit note larger than outstanding balance', () => {
+    component.openAdjustmentModal('CREDIT_NOTE');
+    component.adjustmentForm.amount = 100;
+    component.adjustmentForm.reason = 'Over-credit';
+    component.adjustmentForm.note = '';
+
+    component.submitAdjustment('CREDIT_NOTE');
+
+    expect(api.post).not.toHaveBeenCalledWith('/api/customers/1/adjustments', jasmine.anything());
+    expect(toast.error).toHaveBeenCalled();
   });
 });

@@ -74,15 +74,22 @@ import {
         {{ t('sales_orders.read_only') }}
       </div>
 
-      <!-- ── Two-column body ── -->
       <div class="so-body">
-
-        <!-- ── Main form (left) ── -->
         <div class="so-main">
 
           <!-- Customer card -->
-          <div class="so-card">
+          <div class="so-card" data-testid="sales-order-customer-card">
             <div class="so-card-header">{{ t('customers.title') }}</div>
+            <div class="so-section-title-row">
+              <div>
+                <div class="so-section-title">Customer and order details</div>
+                <div class="so-section-copy">Set the customer, sale date, and payment terms before adding invoice lines.</div>
+              </div>
+              <div class="so-mini-pills">
+                <span class="so-mini-pill">{{ form().paymentTerms || 'CASH' }}</span>
+                <span class="so-mini-pill" *ngIf="form().deliveryDate">Delivery {{ form().deliveryDate }}</span>
+              </div>
+            </div>
             <div class="so-grid-2">
               <div class="so-col-span-2">
                 <label class="so-field-label">{{ t('sales_orders.select_customer') }}</label>
@@ -120,29 +127,6 @@ import {
                 <label class="so-field-label">{{ t('sales_orders.order_name') }}</label>
                 <input class="pos-input" [disabled]="isReadOnly() || saving()" [placeholder]="t('sales_orders.order_name_placeholder')" [ngModel]="form().displayName" (ngModelChange)="updateField('displayName', $event)" />
               </div>
-              <div>
-                <label class="so-field-label">{{ t('sales_orders.delivery_charge') }}</label>
-                <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().deliveryCharge" (ngModelChange)="updateNumberField('deliveryCharge', $event)" />
-              </div>
-              <div>
-                <label class="so-field-label">{{ t('sales_orders.other_charge') }}</label>
-                <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().otherCharge" (ngModelChange)="updateNumberField('otherCharge', $event)" />
-              </div>
-              <div>
-                <label class="so-field-label">{{ t('sales_orders.deposit_paid') }}</label>
-                <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().depositAmount" (ngModelChange)="updateNumberField('depositAmount', $event)" />
-              </div>
-              <div>
-                <label class="so-field-label">{{ t('sales_orders.deposit_method') }}</label>
-                <select class="pos-input" [disabled]="isReadOnly() || saving()" [ngModel]="form().depositMethod" (ngModelChange)="updateField('depositMethod', $event)">
-                  <option value="CASH">{{ t('sales_orders.terms_cash') }}</option>
-                  <option value="KHQR">KHQR</option>
-                  <option value="ABA">ABA</option>
-                  <option value="WING">Wing</option>
-                  <option value="CARD">{{ t('sales_orders.method_card') }}</option>
-                  <option value="BANK_TRANSFER">{{ t('sales_orders.method_bank_transfer') }}</option>
-                </select>
-              </div>
             </div>
 
             <!-- Delivery contact fields -->
@@ -176,7 +160,7 @@ import {
           </div>
 
           <!-- Products card -->
-          <div class="so-card">
+          <div class="so-card" data-testid="sales-order-products-card">
             <div class="so-card-header-row">
               <div>
                 <div class="so-card-header">{{ t('sales_orders.products') }}</div>
@@ -187,6 +171,7 @@ import {
                 {{ t('sales_orders.add_line') }}
               </button>
             </div>
+            <div class="so-section-copy so-products-copy">Use one line per sold item. Quantity, unit, and price should match the final invoice the customer will receive.</div>
             <div class="so-line-table">
               <div class="so-line-head">
                 <div>{{ t('sales_orders.product') }}</div>
@@ -197,7 +182,7 @@ import {
                 <div></div>
               </div>
               <div *ngFor="let line of form().lines; let i = index" class="so-line-row">
-                <div>
+                <div class="so-line-product">
                   <app-search-select
                     [ngModel]="line.productId"
                     (ngModelChange)="selectProduct(i, $event)"
@@ -228,102 +213,168 @@ import {
                 </div>
               </div>
             </div>
+            <div class="so-line-footer">
+              <div class="so-line-footer-copy">
+                {{ form().lines.length }} {{ form().lines.length === 1 ? 'line item' : 'line items' }}
+              </div>
+              <div class="so-line-footer-total">
+                <span>{{ t('sales_orders.subtotal') }}</span>
+                <strong>{{ currencySymbol() }} {{ subtotal() | number:'1.2-2' }}</strong>
+              </div>
+            </div>
           </div>
 
-          <!-- Notes card -->
-          <div class="so-card">
+          <div class="so-card" data-testid="sales-order-summary-card">
+            <div class="so-card-header-row">
+              <div>
+                <div class="so-card-header">{{ t('sales_orders.order_summary') }}</div>
+                <div class="so-card-hint">Review charges, tax, payment, and final balance before posting the order.</div>
+              </div>
+            </div>
+            <div class="so-summary-layout">
+              <div class="so-summary-fields">
+                <div class="so-grid-2">
+                  <div>
+                    <label class="so-field-label">{{ t('sales_orders.tax_rate') }}</label>
+                    <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().taxRate" (ngModelChange)="updateNumberField('taxRate', $event)" />
+                  </div>
+                  <div>
+                    <label class="so-field-label">{{ t('sales_orders.discount') }}</label>
+                    <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().invoiceDiscount" (ngModelChange)="updateNumberField('invoiceDiscount', $event)" />
+                  </div>
+                  <div>
+                    <label class="so-field-label">{{ t('sales_orders.delivery_charge') }}</label>
+                    <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().deliveryCharge" (ngModelChange)="updateNumberField('deliveryCharge', $event)" />
+                  </div>
+                  <div>
+                    <label class="so-field-label">{{ t('sales_orders.other_charge') }}</label>
+                    <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().otherCharge" (ngModelChange)="updateNumberField('otherCharge', $event)" />
+                  </div>
+                  <div>
+                    <label class="so-field-label">{{ t('sales_orders.deposit_paid') }}</label>
+                    <input class="pos-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().depositAmount" (ngModelChange)="updateNumberField('depositAmount', $event)" />
+                  </div>
+                  <div>
+                    <label class="so-field-label">{{ t('sales_orders.deposit_method') }}</label>
+                    <select class="pos-input" [disabled]="isReadOnly() || saving()" [ngModel]="form().depositMethod" (ngModelChange)="updateField('depositMethod', $event)">
+                      <option value="CASH">{{ t('sales_orders.terms_cash') }}</option>
+                      <option value="KHQR">KHQR</option>
+                      <option value="ABA">ABA</option>
+                      <option value="WING">Wing</option>
+                      <option value="CARD">{{ t('sales_orders.method_card') }}</option>
+                      <option value="BANK_TRANSFER">{{ t('sales_orders.method_bank_transfer') }}</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="so-checklist">
+                  <div class="so-checklist-title">Before confirm</div>
+                  <div class="so-check-item" [ngClass]="hasSelectedCustomer() ? 'is-ready' : 'is-missing'">
+                    <span class="so-check-dot"></span>
+                    <span>{{ hasSelectedCustomer() ? 'Customer selected' : 'Select a customer' }}</span>
+                  </div>
+                  <div class="so-check-item" [ngClass]="hasPopulatedLines() ? 'is-ready' : 'is-missing'">
+                    <span class="so-check-dot"></span>
+                    <span>{{ hasPopulatedLines() ? 'Product lines are ready' : 'Add at least one priced product line' }}</span>
+                  </div>
+                  <div class="so-check-item" [ngClass]="form().deliveryDate ? 'is-ready' : 'is-missing'">
+                    <span class="so-check-dot"></span>
+                    <span>{{ form().deliveryDate ? 'Delivery date set' : 'Set the delivery date' }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="so-summary-card">
+                <div class="so-summary-title">{{ t('sales_orders.order_summary') }}</div>
+
+                <div class="so-sum-row">
+                  <span>{{ t('sales_orders.subtotal') }}</span>
+                  <strong>{{ currencySymbol() }} {{ subtotal() | number:'1.2-2' }}</strong>
+                </div>
+                <div class="so-sum-row">
+                  <span>{{ t('sales_orders.tax') }}</span>
+                  <strong>{{ currencySymbol() }} {{ taxAmount() | number:'1.2-2' }}</strong>
+                </div>
+                <div class="so-sum-row">
+                  <span>{{ t('sales_orders.discount') }}</span>
+                  <strong>{{ currencySymbol() }} {{ form().invoiceDiscount | number:'1.2-2' }}</strong>
+                </div>
+                <div class="so-sum-row">
+                  <span>{{ t('sales_orders.delivery_charge') }}</span>
+                  <strong>{{ currencySymbol() }} {{ form().deliveryCharge | number:'1.2-2' }}</strong>
+                </div>
+                <div class="so-sum-row">
+                  <span>{{ t('sales_orders.other_charge') }}</span>
+                  <strong>{{ currencySymbol() }} {{ form().otherCharge | number:'1.2-2' }}</strong>
+                </div>
+
+                <div class="so-sum-divider"></div>
+
+                <div class="so-sum-row so-sum-total">
+                  <span>{{ t('sales_orders.total') }}</span>
+                  <strong>{{ currencySymbol() }} {{ total() | number:'1.2-2' }}</strong>
+                </div>
+
+                <div class="so-sum-divider"></div>
+
+                <div class="so-sum-row so-sum-deposit">
+                  <span>{{ t('sales_orders.deposit_target') }}</span>
+                  <strong>{{ currencySymbol() }} {{ depositAmount() | number:'1.2-2' }}</strong>
+                </div>
+                <div class="so-sum-row so-sum-paid">
+                  <span>{{ t('sales_orders.actual_paid') }}</span>
+                  <strong>{{ currencySymbol() }} {{ actualPaidAmount() | number:'1.2-2' }}</strong>
+                </div>
+                <div class="so-sum-row so-sum-balance">
+                  <span>{{ t('sales_orders.balance_due') }}</span>
+                  <strong>{{ currencySymbol() }} {{ balanceDue() | number:'1.2-2' }}</strong>
+                </div>
+                <div class="so-sum-row so-sum-old-balance">
+                  <span>{{ t('sales_orders.customer_old_balance') }}</span>
+                  <strong>{{ currencySymbol() }} {{ currentCustomerOutstanding() | number:'1.2-2' }}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="so-card" data-testid="sales-order-notes-card">
             <div class="so-card-header">{{ t('sales_orders.notes') }}</div>
             <textarea class="pos-input so-notes" [disabled]="isReadOnly() || saving()" [placeholder]="t('sales_orders.notes_placeholder')" [ngModel]="form().note" (ngModelChange)="updateField('note', $event)"></textarea>
           </div>
 
-        </div>
-
-        <!-- ── Sticky sidebar (right) ── -->
-        <div class="so-sidebar">
-
-          <!-- Summary card -->
-          <div class="so-summary-card">
-            <div class="so-summary-title">{{ t('sales_orders.order_summary') }}</div>
-
-            <div class="so-sum-row">
-              <span>{{ t('sales_orders.subtotal') }}</span>
-              <strong>{{ currencySymbol() }} {{ subtotal() | number:'1.2-2' }}</strong>
-            </div>
-            <div class="so-sum-input-row">
-              <label>{{ t('sales_orders.tax_rate') }}</label>
-              <input class="pos-input so-sum-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().taxRate" (ngModelChange)="updateNumberField('taxRate', $event)" />
-            </div>
-            <div class="so-sum-row">
-              <span>{{ t('sales_orders.tax') }}</span>
-              <strong>{{ currencySymbol() }} {{ taxAmount() | number:'1.2-2' }}</strong>
-            </div>
-            <div class="so-sum-input-row">
-              <label>{{ t('sales_orders.discount') }}</label>
-              <input class="pos-input so-sum-input" type="number" min="0" step="0.01" [disabled]="isReadOnly() || saving()" [ngModel]="form().invoiceDiscount" (ngModelChange)="updateNumberField('invoiceDiscount', $event)" />
+          <div class="so-footer-actions" data-testid="sales-order-actions">
+            <div class="so-actions">
+              <button class="so-btn-draft" [disabled]="saving() || isReadOnly()" (click)="saveDraft()">
+                <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
+                {{ saving() ? 'Saving…' : t('sales_orders.save_draft') }}
+              </button>
+              <button class="so-btn-confirm" [disabled]="saving() || isReadOnly()" (click)="confirmOrder()">
+                <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon>
+                {{ saving() ? 'Confirming…' : t('sales_orders.confirm_order') }}
+              </button>
             </div>
 
-            <div class="so-sum-divider"></div>
-
-            <div class="so-sum-row so-sum-total">
-              <span>{{ t('sales_orders.total') }}</span>
-              <strong>{{ currencySymbol() }} {{ total() | number:'1.2-2' }}</strong>
-            </div>
-
-            <div class="so-sum-divider"></div>
-
-            <div class="so-sum-row so-sum-deposit">
-              <span>{{ t('sales_orders.deposit_target') }}</span>
-              <strong>{{ currencySymbol() }} {{ depositAmount() | number:'1.2-2' }}</strong>
-            </div>
-            <div class="so-sum-row so-sum-paid">
-              <span>{{ t('sales_orders.actual_paid') }}</span>
-              <strong>{{ currencySymbol() }} {{ actualPaidAmount() | number:'1.2-2' }}</strong>
-            </div>
-            <div class="so-sum-row so-sum-balance">
-              <span>{{ t('sales_orders.balance_due') }}</span>
-              <strong>{{ currencySymbol() }} {{ balanceDue() | number:'1.2-2' }}</strong>
-            </div>
-            <div class="so-sum-row so-sum-old-balance">
-              <span>{{ t('sales_orders.customer_old_balance') }}</span>
-              <strong>{{ currencySymbol() }} {{ currentCustomerOutstanding() | number:'1.2-2' }}</strong>
+            <div *ngIf="form().id" class="so-quick-actions">
+              <a class="so-quick-btn" [href]="'/invoice/' + form().id" target="_blank">
+                <app-icon name="receipt_long" size="0.9rem" ariaHidden="true"></app-icon>
+                View Invoice
+              </a>
+              <a class="so-quick-btn" [href]="'/invoice/' + form().id + '?thermal=true'" target="_blank">
+                <app-icon name="print" size="0.9rem" ariaHidden="true"></app-icon>
+                Print Receipt
+              </a>
+              <a class="so-quick-btn" [routerLink]="['/delivery-notes']" [queryParams]="{ saleId: form().id }">
+                <app-icon name="local_shipping" size="0.9rem" ariaHidden="true"></app-icon>
+                Delivery Note
+              </a>
             </div>
           </div>
-
-          <!-- Action buttons -->
-          <div class="so-actions">
-            <button class="so-btn-draft" [disabled]="saving() || isReadOnly()" (click)="saveDraft()">
-              <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
-              {{ saving() ? 'Saving…' : t('sales_orders.save_draft') }}
-            </button>
-            <button class="so-btn-confirm" [disabled]="saving() || isReadOnly()" (click)="confirmOrder()">
-              <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon>
-              {{ saving() ? 'Confirming…' : t('sales_orders.confirm_order') }}
-            </button>
-          </div>
-
-          <!-- Quick actions (shown after order is saved) -->
-          <div *ngIf="form().id" class="so-quick-actions">
-            <a class="so-quick-btn" [href]="'/invoice/' + form().id" target="_blank">
-              <app-icon name="receipt_long" size="0.9rem" ariaHidden="true"></app-icon>
-              View Invoice
-            </a>
-            <a class="so-quick-btn" [href]="'/invoice/' + form().id + '?thermal=true'" target="_blank">
-              <app-icon name="print" size="0.9rem" ariaHidden="true"></app-icon>
-              Print Receipt
-            </a>
-            <a class="so-quick-btn" [routerLink]="['/delivery-notes']" [queryParams]="{ saleId: form().id }">
-              <app-icon name="local_shipping" size="0.9rem" ariaHidden="true"></app-icon>
-              Delivery Note
-            </a>
-          </div>
-
         </div>
       </div>
     </div>
   `,
   styles: [`
     /* ── Page ── */
-    .so-page { padding: 1.25rem 2rem; max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+    .so-page { padding: 1.25rem 2rem; max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
 
     /* ── Topbar ── */
     .so-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
@@ -342,16 +393,20 @@ import {
     .so-alert-amber-value { font-size: 1.1rem; font-weight: 700; color: #78350f; }
     .so-alert-amber-hint { font-size: 0.72rem; color: #92400e; margin-top: 0.15rem; }
 
-    /* ── Two-column body ── */
-    .so-body { display: grid; grid-template-columns: 1fr 300px; gap: 1.5rem; align-items: start; }
+    .so-body { display: block; }
     .so-main { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-    .so-sidebar { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
 
     /* ── Cards ── */
     .so-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1.25rem; }
     .so-card-header { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; margin-bottom: 1rem; }
     .so-card-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
     .so-card-header-row .so-card-header { margin-bottom: 0; }
+    .so-section-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .so-section-title { font-size: 1rem; font-weight: 700; color: #0f172a; }
+    .so-section-copy { font-size: 0.82rem; line-height: 1.5; color: #64748b; }
+    .so-products-copy { margin-bottom: 0.85rem; }
+    .so-mini-pills { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .so-mini-pill { display: inline-flex; align-items: center; border-radius: 999px; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; font-size: 0.72rem; font-weight: 700; padding: 0.3rem 0.55rem; }
 
     /* ── Form field labels ── */
     .so-field-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 0.3rem; }
@@ -381,20 +436,25 @@ import {
     .so-line-head { display: grid; grid-template-columns: minmax(0,2fr) 90px 140px 110px 100px 44px; gap: 0.5rem; padding: 0.6rem 0.85rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; }
     .so-line-row { display: grid; grid-template-columns: minmax(0,2fr) 90px 140px 110px 100px 44px; gap: 0.5rem; padding: 0.6rem 0.85rem; align-items: center; position: relative; }
     .so-line-row + .so-line-row { border-top: 1px solid #f1f5f9; }
+    .so-line-product { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
     .so-line-amount { font-weight: 700; color: #0f172a; font-size: 0.9rem; }
+    .so-line-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-top: 1px solid #e2e8f0; margin-top: 0.85rem; padding-top: 0.85rem; flex-wrap: wrap; }
+    .so-line-footer-copy { font-size: 0.82rem; color: #64748b; }
+    .so-line-footer-total { display: inline-flex; align-items: center; gap: 0.75rem; font-size: 0.9rem; }
+    .so-line-footer-total span { color: #64748b; }
+    .so-line-footer-total strong { color: #0f172a; font-size: 1rem; }
 
     /* ── Notes ── */
     .so-notes { min-height: 100px; width: 100%; resize: vertical; }
 
     /* ── Summary card ── */
+    .so-summary-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 360px); gap: 1rem; align-items: start; }
+    .so-summary-fields { min-width: 0; }
     .so-summary-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; }
     .so-summary-title { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; margin-bottom: 0.35rem; }
     .so-sum-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.875rem; }
     .so-sum-row span { color: #6b7280; }
     .so-sum-row strong { font-weight: 600; color: #0f172a; }
-    .so-sum-input-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .so-sum-input-row label { font-size: 0.82rem; color: #6b7280; }
-    .so-sum-input { width: 80px !important; text-align: right; padding: 0.3rem 0.45rem !important; font-size: 0.82rem !important; }
     .so-sum-divider { height: 1px; background: #e2e8f0; margin: 0.25rem 0; }
     .so-sum-total { font-size: 0.95rem; font-weight: 700; }
     .so-sum-total span, .so-sum-total strong { color: #0f172a; font-weight: 700; }
@@ -410,9 +470,18 @@ import {
     .so-sum-old-balance { background: #f8fafc; border-radius: 0.45rem; padding: 0.4rem 0.6rem; }
     .so-sum-old-balance span { color: #64748b; }
     .so-sum-old-balance strong { color: #334155; }
+    .so-checklist { margin-top: 0.9rem; border: 1px dashed #cbd5e1; border-radius: 0.85rem; padding: 0.9rem; display: grid; gap: 0.55rem; background: #fcfcfd; }
+    .so-checklist-title { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; }
+    .so-check-item { display: flex; align-items: center; gap: 0.55rem; font-size: 0.85rem; }
+    .so-check-dot { width: 0.65rem; height: 0.65rem; border-radius: 999px; background: #cbd5e1; flex-shrink: 0; }
+    .so-check-item.is-ready { color: #166534; }
+    .so-check-item.is-ready .so-check-dot { background: #22c55e; }
+    .so-check-item.is-missing { color: #92400e; }
+    .so-check-item.is-missing .so-check-dot { background: #f59e0b; }
 
     /* ── Action buttons ── */
-    .so-actions { display: flex; flex-direction: column; gap: 0.55rem; }
+    .so-footer-actions { display: flex; flex-direction: column; gap: 0.85rem; }
+    .so-actions { display: flex; gap: 0.75rem; }
     .so-btn-draft { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.65rem 1rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #ffffff; color: #374151; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background 0.12s; }
     .so-btn-draft:hover:not(:disabled) { background: #f1f5f9; }
     .so-btn-draft:disabled { opacity: 0.5; cursor: default; }
@@ -428,22 +497,15 @@ import {
     .so-delivery-section-label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; margin-bottom: 0.85rem; }
 
     /* ── Quick actions ── */
-    .so-quick-actions { display: flex; flex-direction: column; gap: 0.4rem; }
+    .so-quick-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
     .so-quick-btn { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.5rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 0.55rem; background: #f8fafc; color: #374151; font-size: 0.82rem; font-weight: 500; text-decoration: none; transition: background 0.12s; cursor: pointer; }
     .so-quick-btn:hover { background: #f1f5f9; color: #0f172a; }
 
     /* ── Responsive ── */
 
-    /* Tablet landscape (≤1280px): tighten sidebar */
-    @media (max-width: 1280px) {
-      .so-body { grid-template-columns: 1fr 260px; }
-    }
-
-    /* Tablet portrait (≤1024px): keep 2-col, shrink sidebar further */
     @media (max-width: 1024px) {
-      .so-page { padding: 1rem 1.25rem 5rem; } /* bottom padding for nav bar */
-      .so-body { grid-template-columns: 1fr 240px; gap: 1rem; }
-      .so-sidebar { position: sticky; top: 0.75rem; }
+      .so-page { padding: 1rem 1.25rem 5rem; }
+      .so-summary-layout { grid-template-columns: 1fr; }
       .so-line-head { grid-template-columns: minmax(0,2fr) 70px 80px 80px 80px 34px; }
       .so-line-row { grid-template-columns: minmax(0,2fr) 70px 80px 80px 80px 34px; }
       .so-line-table { overflow-x: auto; }
@@ -455,9 +517,8 @@ import {
     /* Small tablet / large phone (≤768px): single column */
     @media (max-width: 768px) {
       .so-page { padding: 0.75rem 1rem 5rem; }
-      .so-body { grid-template-columns: 1fr; }
-      .so-sidebar { position: static; }
-      .so-actions { flex-direction: row; }
+      .so-actions { flex-direction: column; }
+      .so-section-title-row { flex-direction: column; }
       .so-btn-draft, .so-btn-confirm { flex: 1; }
       .so-quick-actions { flex-direction: row; flex-wrap: wrap; }
       .so-quick-btn { flex: 1; min-width: 120px; }
@@ -467,7 +528,7 @@ import {
       .so-line-row { grid-template-columns: 1fr; gap: 0.6rem; }
       .so-line-row > div { width: 100%; }
       .so-card { padding: 0.9rem; }
-      .so-summary-card .so-sum-input { width: 70px !important; }
+      .so-line-footer { align-items: flex-start; flex-direction: column; }
     }
 
     /* Phone (≤480px): full single column */
@@ -477,6 +538,8 @@ import {
       .so-line-row { grid-template-columns: 1fr 1fr; gap: 0.4rem; }
       .so-line-row > :first-child { grid-column: span 2; }
       .so-page { padding: 0.65rem 0.75rem 5rem; }
+      .so-title-row { align-items: flex-start; }
+      .so-topbar { flex-direction: column; }
     }
   `]
 })
@@ -521,7 +584,7 @@ export class SalesOrderFormPageComponent {
     this.products().map((product) => ({
       value: product.id,
       label: product.nameKm || product.nameEn || `Product #${product.id}`,
-      meta: product.sku || product.barcode || null,
+      meta: null,
       searchText: `${product.nameEn || ''} ${product.nameKm || ''} ${product.sku || ''} ${product.barcode || ''}`
     }))
   );
@@ -660,6 +723,18 @@ export class SalesOrderFormPageComponent {
       ? (unit.nameKm || unit.nameEn || unit.name || unit.code)
       : (unit.nameEn || unit.name || unit.nameKm || unit.code);
     return `${unit.code} • ${primary}`;
+  }
+
+  populatedLineCount() {
+    return this.form().lines.filter((line) => Number(line.productId) > 0 && Number(line.quantity) > 0).length;
+  }
+
+  hasSelectedCustomer() {
+    return Number(this.form().customerId || 0) > 0;
+  }
+
+  hasPopulatedLines() {
+    return this.form().lines.some((line) => Number(line.productId) > 0 && Number(line.quantity) > 0 && Number(line.unitPrice) >= 0);
   }
 
   onCustomerChange(customerId: number | null) {

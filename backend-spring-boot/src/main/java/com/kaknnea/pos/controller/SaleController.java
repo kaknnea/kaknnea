@@ -113,7 +113,7 @@ public class SaleController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE') or hasRole('OWNER') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('ACCOUNTANT')")
     public java.util.List<SaleDtos.SaleResponse> listSales(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long shiftId,

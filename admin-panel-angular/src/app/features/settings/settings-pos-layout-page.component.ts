@@ -70,7 +70,7 @@ import {
           </label>
           <label class="settings-toggle">
             <input type="checkbox" [(ngModel)]="layout.showHeldSales" />
-            <span>Show Open Tickets / Held Sales</span>
+            <span>Show Draft Sale tab</span>
           </label>
           <label class="settings-toggle">
             <input type="checkbox" [(ngModel)]="layout.showTables" />
@@ -202,14 +202,14 @@ import {
 
         <div class="settings-toolbar mt-8">
           <div>
-            <div class="pos-heading text-xl">Open Ticket Settings</div>
-            <div class="settings-note" style="margin-top:0.35rem;">Configure held sales and table-driven tickets from the same Loyverse-style settings area.</div>
+            <div class="pos-heading text-xl">Draft Sale Settings</div>
+            <div class="settings-note" style="margin-top:0.35rem;">Configure draft sales and table-driven orders from the same settings area.</div>
           </div>
         </div>
         <div class="settings-form-grid">
           <label class="settings-toggle">
             <input type="checkbox" [(ngModel)]="openTickets.enableOpenTickets" />
-            <span>Enable Open Tickets / Held Sales</span>
+            <span>Enable Draft Sales</span>
           </label>
           <label class="settings-toggle">
             <input type="checkbox" [(ngModel)]="openTickets.enableTables" />
@@ -352,7 +352,7 @@ export class SettingsPosLayoutPageComponent {
       preset,
       defaultMode: restaurant ? 'DINE_IN' : 'TAKEAWAY',
       defaultCashierSection: 'sale',
-      enabledCashierSections: ['sale', 'orders', 'customers', 'payment', 'tables', 'more'],
+      enabledCashierSections: ['sale', 'orders', 'customers', 'tables'],
       showBarcode: true,
       showCustomerPanel: true,
       showHeldSales: true,
@@ -362,15 +362,13 @@ export class SettingsPosLayoutPageComponent {
       showProductionInAdmin: true,
       menuSections: [
         { id: 'sale', label: 'Sale', icon: 'point_of_sale', enabled: true, order: 10, groupKey: 'cashier' },
-        { id: 'orders', label: 'Orders', icon: 'receipt_long', enabled: true, order: 20, groupKey: 'cashier' },
-        { id: 'customers', label: 'Customers', icon: 'people', enabled: true, order: 30, groupKey: 'cashier' },
-        { id: 'payment', label: 'Payment', icon: 'payments', enabled: true, order: 40, groupKey: 'cashier' },
-        { id: 'tables', label: 'Tables', icon: 'event_seat', enabled: restaurant, order: 50, groupKey: 'cashier' },
-        { id: 'more', label: 'More', icon: 'more_horiz', enabled: true, order: 60, groupKey: 'cashier' }
+        { id: 'orders', label: 'Sale History', icon: 'receipt_long', enabled: true, order: 20, groupKey: 'cashier' },
+        { id: 'customers', label: 'Customers', icon: 'people', enabled: false, order: 30, groupKey: 'cashier' },
+        { id: 'tables', label: 'Tables', icon: 'event_seat', enabled: false, order: 40, groupKey: 'cashier' }
       ],
       quickActions: [
-        { id: 'hold', label: restaurant ? 'Save Ticket' : 'Hold Sale', icon: 'schedule', enabled: true, order: 10, visibleInRestaurant: true, visibleInRetail: true },
-        { id: 'orders', label: 'Orders', icon: 'receipt_long', enabled: true, order: 20, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'hold', label: 'Save Draft', icon: 'schedule', enabled: true, order: 10, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'orders', label: 'Sale History', icon: 'receipt_long', enabled: true, order: 20, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'discount', label: 'Discount', icon: 'sell', enabled: true, order: 30, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'customer', label: 'Customer', icon: 'person', enabled: true, order: 40, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'note', label: 'Note', icon: 'sticky_note_2', enabled: true, order: 50, visibleInRestaurant: true, visibleInRetail: true },

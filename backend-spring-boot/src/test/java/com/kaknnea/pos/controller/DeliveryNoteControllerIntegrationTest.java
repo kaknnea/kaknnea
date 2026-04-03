@@ -16,6 +16,7 @@ import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.repository.CategoryRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.ProductRepository;
+import com.kaknnea.pos.repository.StockItemRepository;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,9 @@ class DeliveryNoteControllerIntegrationTest {
 
     @Autowired
     private CategoryRepository categoryRepository;
+
+    @Autowired
+    private StockItemRepository stockItemRepository;
 
     private Customer customer;
     private Product product;
@@ -79,6 +83,7 @@ class DeliveryNoteControllerIntegrationTest {
         product.setPrice(new BigDecimal("12.00"));
         product.setCost(new BigDecimal("5.00"));
         product.setActive(true);
+        product.setTrackInventory(true);
         product.setCategory(category);
         product = productRepository.save(product);
     }
@@ -256,6 +261,68 @@ class DeliveryNoteControllerIntegrationTest {
                 .andExpect(jsonPath("$.message", is("Invalid delivery quantity for Delivery Product")));
     }
 
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_POS_SALE", "PERM_SHIFT_MANAGE", "PERM_INVENTORY_MANAGE"
+    })
+    void deliveredNote_deductsStock_andLaterPaymentOnlyDeductsRemainingQuantity() throws Exception {
+        mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":100.00}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/inventory/stock-in")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productId": %d,
+                                  "quantity": 10.00,
+                                  "reason": "Delivery flow stock"
+                                }
+                                """.formatted(product.getId())))
+                .andExpect(status().isOk());
+
+        MvcResult saleResult = mockMvc.perform(post("/api/pos/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createSalePayload("dn-stock-deduct-1")))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        long saleId = asLong(saleResult, "$.id");
+        long saleLineId = asLong(saleResult, "$.lines[0].id");
+
+        String created = mockMvc.perform(post("/api/delivery-notes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(deliveryNotePayload(saleId, saleLineId, "2026-03-13", "1.00")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        long noteId = asLong(created, "$.id");
+
+        mockMvc.perform(put("/api/delivery-notes/" + noteId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DISPATCHED\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/delivery-notes/" + noteId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DELIVERED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("DELIVERED")));
+
+        assertQuantity("9.00");
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payments\":[{\"method\":\"CASH\",\"amount\":26.40}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("PAID")));
+
+        assertQuantity("8.00");
+    }
+
     private String createSalePayload(String clientRef) {
         return """
                 {
@@ -302,5 +369,13 @@ class DeliveryNoteControllerIntegrationTest {
     private long asLong(String json, String jsonPath) {
         Number value = JsonPath.read(json, jsonPath);
         return value.longValue();
+    }
+
+    private void assertQuantity(String expectedQuantity) {
+        BigDecimal actual = stockItemRepository.findAllByProductId(product.getId()).stream()
+                .findFirst()
+                .orElseThrow()
+                .getQuantity();
+        org.junit.jupiter.api.Assertions.assertEquals(new BigDecimal(expectedQuantity), actual);
     }
 }

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { CurrencyService } from '../../core/services/currency.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -49,7 +50,7 @@ interface CountEntryRow {
 }
 
 interface StoreOption { id: number; name: string; }
-interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
+interface TrackedProduct { id: number; nameEn: string; nameKm?: string | null; stockUnitCode?: string; }
 
 @Component({
   selector: 'app-inventory-page',
@@ -60,47 +61,47 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
       <div class="pos-section">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="inventory" size="1.2rem" ariaHidden="true"></app-icon> Daily inventory</div>
-            <div class="pos-heading">Inventory Workspace</div>
-            <div class="pos-subtitle">Review stock levels by store, post day-to-day stock corrections, run counts, and audit movement history from one place.</div>
+            <div class="pos-label"><app-icon name="inventory" size="1.2rem" ariaHidden="true"></app-icon> {{ t('inventory.hero.label') }}</div>
+            <div class="pos-heading">{{ t('inventory.heading') }}</div>
+            <div class="pos-subtitle">{{ t('inventory.subtitle') }}</div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select class="pos-input !min-h-0 w-auto px-3 py-2" [(ngModel)]="selectedStoreId" (ngModelChange)="onStoreChange($event)">
               <option *ngFor="let store of stores()" [ngValue]="store.id">{{ store.name }}</option>
             </select>
-            <button class="pos-secondary-button" (click)="load()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh</button>
-            <button class="pos-button" (click)="createSnapshot()"><app-icon name="inventory" size="1rem" ariaHidden="true"></app-icon> Start Count</button>
+            <button class="pos-secondary-button" (click)="load()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('inventory.toolbar.refresh') }}</button>
+            <button class="pos-button" (click)="createSnapshot()"><app-icon name="inventory" size="1rem" ariaHidden="true"></app-icon> {{ t('inventory.toolbar.start_count') }}</button>
           </div>
         </div>
         <div class="workspace-switch mt-4">
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'stock'" (click)="tab.set('stock')">Stock Levels</button>
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'count'" (click)="tab.set('count')">Inventory Count</button>
+          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'stock'" (click)="tab.set('stock')">{{ t('inventory.tabs.stock') }}</button>
+          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'count'" (click)="tab.set('count')">{{ t('inventory.tabs.count') }}</button>
           <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'movements'" (click)="tab.set('movements')">
-            Inventory History
+            {{ t('inventory.tabs.movements') }}
           </button>
         </div>
       </div>
 
       <div class="grid gap-4 md:grid-cols-4">
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Tracked Items</div>
+          <div class="text-xs text-slate-500">{{ t('inventory.stats.tracked_items') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ stocks().length }}</div>
           <div class="text-xs text-slate-400">{{ selectedStoreName() }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Inventory Value</div>
+          <div class="text-xs text-slate-500">{{ t('inventory.stats.inventory_value') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ currencySymbol() }} {{ valuation().totalValue | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">Weighted stock value</div>
+          <div class="text-xs text-slate-400">{{ t('inventory.stats.inventory_value_hint') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Low Stock Items</div>
+          <div class="text-xs text-slate-500">{{ t('inventory.stats.low_stock_items') }}</div>
           <div class="text-2xl font-semibold text-amber-700">{{ lowStockCount() }}</div>
-          <div class="text-xs text-slate-400">Need replenishment review</div>
+          <div class="text-xs text-slate-400">{{ t('inventory.stats.low_stock_items_hint') }}</div>
         </div>
         <div class="pos-section">
-          <div class="text-xs text-slate-500">Movement Rows</div>
+          <div class="text-xs text-slate-500">{{ t('inventory.stats.movement_rows') }}</div>
           <div class="text-2xl font-semibold text-slate-900">{{ filteredMovements().length }}</div>
-          <div class="text-xs text-slate-400">After current filters</div>
+          <div class="text-xs text-slate-400">{{ t('inventory.stats.movement_rows_hint') }}</div>
         </div>
       </div>
 
@@ -109,39 +110,39 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
         <div class="pos-section">
           <div class="section-head">
             <div>
-              <div class="pos-label">Stock Action</div>
-              <div class="text-lg font-semibold text-slate-900">Stock in or adjust</div>
+              <div class="pos-label">{{ t('inventory.stock_action.label') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('inventory.stock_action.title') }}</div>
             </div>
           </div>
           <div class="mt-4 grid gap-3">
             <div>
-              <label class="pos-label">Action Type</label>
+              <label class="pos-label">{{ t('inventory.stock_action.type') }}</label>
               <div class="workspace-switch">
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="stockAction() === 'STOCK_IN'" (click)="stockAction.set('STOCK_IN')">Stock In</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="stockAction() === 'ADJUSTMENT'" (click)="stockAction.set('ADJUSTMENT')">Adjustment</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="stockAction() === 'STOCK_IN'" (click)="stockAction.set('STOCK_IN')">{{ t('inventory.movement_type.STOCK_IN') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="stockAction() === 'ADJUSTMENT'" (click)="stockAction.set('ADJUSTMENT')">{{ t('inventory.movement_type.ADJUSTMENT') }}</button>
               </div>
             </div>
             <div>
-              <label class="pos-label">Tracked Product</label>
+              <label class="pos-label">{{ t('inventory.stock_action.product') }}</label>
               <select class="pos-input" [(ngModel)]="stockForm.productId">
-                <option *ngFor="let product of trackedProducts()" [ngValue]="product.id">{{ product.nameEn }} • {{ product.stockUnitCode || 'EACH' }}</option>
+                <option *ngFor="let product of trackedProducts()" [ngValue]="product.id">{{ trackedProductLabel(product) }} • {{ product.stockUnitCode || t('inventory.common.each') }}</option>
               </select>
             </div>
             <div class="grid gap-3 md:grid-cols-2">
               <div>
-                <label class="pos-label">Quantity</label>
+                <label class="pos-label">{{ t('inventory.common.quantity') }}</label>
                 <input class="pos-input" type="number" [(ngModel)]="stockForm.quantity" />
               </div>
               <div>
-                <label class="pos-label">Reason</label>
+                <label class="pos-label">{{ t('inventory.common.reason') }}</label>
                 <input class="pos-input" [(ngModel)]="stockForm.reason" />
               </div>
             </div>
             <button class="pos-button" (click)="saveStockAction()">
-              {{ stockAction() === 'STOCK_IN' ? 'Post Stock In' : 'Post Adjustment' }}
+              {{ stockAction() === 'STOCK_IN' ? t('inventory.stock_action.post_stock_in') : t('inventory.stock_action.post_adjustment') }}
             </button>
             <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Use <strong>Stock In</strong> for manual intake or opening balances. Use <strong>Adjustment</strong> for shrinkage, breakage, or audit corrections. Purchase receipts, transfers, and production post through their own modules.
+              {{ t('inventory.stock_action.help') }}
             </div>
           </div>
         </div>
@@ -149,48 +150,48 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
         <div class="pos-section">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="pos-label">Stock Levels</div>
+              <div class="pos-label">{{ t('inventory.stock_levels.label') }}</div>
               <div class="text-lg font-semibold text-slate-900">{{ selectedStoreName() }}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <label class="inline-flex items-center gap-2 text-sm text-slate-600">
                 <input type="checkbox" [(ngModel)]="showLowStockOnly" />
-                Low stock only
+                {{ t('inventory.stock_levels.low_stock_only') }}
               </label>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="exportStockCsv()">Export CSV</button>
-              <a class="pos-secondary-button min-h-0 px-3 py-2" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">Replenish</a>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="exportStockCsv()">{{ t('inventory.common.export_csv') }}</button>
+              <a class="pos-secondary-button min-h-0 px-3 py-2" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">{{ t('inventory.stock_levels.replenish') }}</a>
             </div>
           </div>
           <div class="mt-4 overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-200 text-left text-xs text-slate-500">
-                  <th class="pb-2 pr-3 font-medium">Product</th>
-                  <th class="pb-2 pr-3 font-medium">SKU</th>
-                  <th class="pb-2 pr-3 text-right font-medium">Qty</th>
-                  <th class="pb-2 pr-3 text-right font-medium">Threshold</th>
-                  <th class="pb-2 font-medium">Updated</th>
+                  <th class="pb-2 pr-3 font-medium">{{ t('inventory.table.product') }}</th>
+                  <th class="pb-2 pr-3 font-medium">{{ t('inventory.table.sku') }}</th>
+                  <th class="pb-2 pr-3 text-right font-medium">{{ t('inventory.table.qty') }}</th>
+                  <th class="pb-2 pr-3 text-right font-medium">{{ t('inventory.table.threshold') }}</th>
+                  <th class="pb-2 font-medium">{{ t('inventory.table.updated') }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let stock of displayedStocks()" class="border-b border-slate-100 last:border-0">
                   <td class="py-2 pr-3">
-                    <div class="font-medium text-slate-900">{{ stock.productNameEn }}</div>
-                    <div *ngIf="stock.productNameKm" class="text-xs text-slate-400">{{ stock.productNameKm }}</div>
-                    <div class="text-xs text-slate-400">{{ stock.storeName || ('Store #' + stock.storeId) }}</div>
+                    <div class="font-medium text-slate-900">{{ stockDisplayName(stock) }}</div>
+                    <div *ngIf="stockSecondaryName(stock)" class="text-xs text-slate-400">{{ stockSecondaryName(stock) }}</div>
+                    <div class="text-xs text-slate-400">{{ stock.storeName || storeLabel(stock.storeId) }}</div>
                   </td>
                   <td class="py-2 pr-3 text-xs text-slate-500">{{ stock.productCode || '—' }}</td>
                   <td class="py-2 pr-3 text-right">
                     <span class="font-semibold" [class.text-amber-700]="isLowStock(stock)" [class.text-slate-900]="!isLowStock(stock)">
                       {{ stock.quantity | number:'1.0-2' }}
                     </span>
-                    <span class="ml-1 text-xs text-slate-400">{{ stock.stockUnitCode || 'EACH' }}</span>
+                    <span class="ml-1 text-xs text-slate-400">{{ stock.stockUnitCode || t('inventory.common.each') }}</span>
                   </td>
                   <td class="py-2 pr-3 text-right text-xs text-slate-500">{{ stock.lowStockThreshold ?? '—' }}</td>
                   <td class="py-2 text-xs text-slate-400">{{ stock.updatedAt | date:'MMM d, HH:mm' }}</td>
                 </tr>
                 <tr *ngIf="displayedStocks().length === 0">
-                  <td colspan="5" class="py-4 text-center text-sm text-slate-400">No stock rows match the current store and filter.</td>
+                  <td colspan="5" class="py-4 text-center text-sm text-slate-400">{{ t('inventory.stock_levels.empty') }}</td>
                 </tr>
               </tbody>
             </table>
@@ -203,46 +204,46 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
         <div class="pos-section">
           <div class="section-head">
             <div>
-              <div class="pos-label">Count Session</div>
-              <div class="text-lg font-semibold text-slate-900">Cycle count controls</div>
+              <div class="pos-label">{{ t('inventory.count.label') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('inventory.count.title') }}</div>
             </div>
             <input class="pos-input !min-h-0 w-auto px-3 py-2" type="date" [(ngModel)]="countDate" (change)="loadCounts()" />
           </div>
           <div class="mt-4 grid gap-3">
             <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-              Start a count snapshot for one store and date, record counted quantities, then post only after review. Posted variances update live stock and create count movements.
+              {{ t('inventory.count.help') }}
             </div>
-            <button class="pos-button" (click)="createSnapshot()">Start Count Snapshot</button>
-            <button class="pos-secondary-button" (click)="loadCounts()">Reload Count Entries</button>
-            <a class="pos-secondary-button" [routerLink]="['/transfers']">Review Transfers</a>
+            <button class="pos-button" (click)="createSnapshot()">{{ t('inventory.count.start_snapshot') }}</button>
+            <button class="pos-secondary-button" (click)="loadCounts()">{{ t('inventory.count.reload_entries') }}</button>
+            <a class="pos-secondary-button" [routerLink]="['/transfers']">{{ t('inventory.count.review_transfers') }}</a>
           </div>
         </div>
 
         <div class="pos-section">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <div class="pos-label">Count Entries</div>
+              <div class="pos-label">{{ t('inventory.count.entries') }}</div>
               <div class="text-lg font-semibold text-slate-900">{{ selectedStoreName() }} • {{ countDate }}</div>
             </div>
-            <div class="pos-tag">{{ countEntries().length }} rows</div>
+            <div class="pos-tag">{{ countEntries().length }} {{ t('inventory.common.rows') }}</div>
           </div>
-          <div *ngIf="countEntries().length === 0" class="mt-4 text-sm text-slate-400">No count snapshot loaded for this store and date.</div>
+          <div *ngIf="countEntries().length === 0" class="mt-4 text-sm text-slate-400">{{ t('inventory.count.empty') }}</div>
           <div class="mt-4" *ngIf="countEntries().length > 0">
             <table class="w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-200 text-left text-xs text-slate-500">
-                  <th class="pb-2 pr-3 font-medium">Product</th>
-                  <th class="pb-2 pr-3 text-right font-medium">Expected</th>
-                  <th class="pb-2 pr-3 text-right font-medium">Counted</th>
-                  <th class="pb-2 pr-3 text-right font-medium">Variance</th>
-                  <th class="pb-2 font-medium">Action</th>
+                  <th class="pb-2 pr-3 font-medium">{{ t('inventory.table.product') }}</th>
+                  <th class="pb-2 pr-3 text-right font-medium">{{ t('inventory.count.expected') }}</th>
+                  <th class="pb-2 pr-3 text-right font-medium">{{ t('inventory.count.counted') }}</th>
+                  <th class="pb-2 pr-3 text-right font-medium">{{ t('inventory.count.variance') }}</th>
+                  <th class="pb-2 font-medium">{{ t('inventory.table.action') }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let entry of countEntries()" class="border-b border-slate-100 last:border-0">
                   <td class="py-2 pr-3">
-                    <div class="font-medium text-slate-900">{{ entry.productNameEn }}</div>
-                    <div *ngIf="entry.productNameKm" class="text-xs text-slate-400">{{ entry.productNameKm }}</div>
+                    <div class="font-medium text-slate-900">{{ countEntryDisplayName(entry) }}</div>
+                    <div *ngIf="countEntrySecondaryName(entry)" class="text-xs text-slate-400">{{ countEntrySecondaryName(entry) }}</div>
                   </td>
                   <td class="py-2 pr-3 text-right text-slate-600">{{ entry.expectedQuantity }}</td>
                   <td class="py-2 pr-3">
@@ -252,15 +253,15 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
                     {{ entry.varianceQuantity ?? '—' }}
                   </td>
                   <td class="py-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1 text-xs" (click)="recordCount(entry)">Save</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1 text-xs" (click)="recordCount(entry)">{{ t('common.save') }}</button>
                   </td>
                 </tr>
               </tbody>
             </table>
             <div class="mt-4 flex items-center gap-3">
-              <button class="pos-button" (click)="postCounts()">Post Count Variances</button>
+              <button class="pos-button" (click)="postCounts()">{{ t('inventory.count.post_variances') }}</button>
               <div *ngIf="lastPostResult()" class="text-sm text-slate-600">
-                {{ lastPostResult()!.itemsPosted }} items posted, {{ lastPostResult()!.variancesApplied }} variances applied.
+                {{ t('inventory.count.post_result').replace('{items}', String(lastPostResult()!.itemsPosted)).replace('{variances}', String(lastPostResult()!.variancesApplied)) }}
               </div>
             </div>
           </div>
@@ -272,65 +273,66 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
         <div class="pos-section">
           <div class="section-head">
             <div>
-              <div class="pos-label">Movement Filters</div>
-              <div class="text-lg font-semibold text-slate-900">Audit stock history</div>
+              <div class="pos-label">{{ t('inventory.movements.filters_label') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('inventory.movements.title') }}</div>
             </div>
           </div>
           <div class="mt-4 grid gap-3">
             <div>
-              <label class="pos-label">Movement Type</label>
+              <label class="pos-label">{{ t('inventory.movements.type') }}</label>
               <select class="pos-input" [(ngModel)]="movFilter.type">
-                <option value="">All types</option>
-                <option value="GRN">GRN</option>
-                <option value="SALE">Sale</option>
-                <option value="RETURN">Return</option>
-                <option value="PURCHASE_RETURN">Purchase Return</option>
-                <option value="ADJUSTMENT">Adjustment</option>
-                <option value="STOCK_IN">Stock In</option>
-                <option value="TRANSFER_OUT">Transfer Out</option>
-                <option value="TRANSFER_IN">Transfer In</option>
-                <option value="COUNT">Count</option>
-                <option value="PRODUCTION_IN">Production In</option>
-                <option value="PRODUCTION_OUT">Production Out</option>
-                <option value="WASTE">Waste</option>
+                <option value="">{{ t('inventory.movements.all_types') }}</option>
+                <option value="GRN">{{ t('inventory.movement_type.GRN') }}</option>
+                <option value="SALE">{{ t('inventory.movement_type.SALE') }}</option>
+                <option value="RETURN">{{ t('inventory.movement_type.RETURN') }}</option>
+                <option value="PURCHASE_RETURN">{{ t('inventory.movement_type.PURCHASE_RETURN') }}</option>
+                <option value="ADJUSTMENT">{{ t('inventory.movement_type.ADJUSTMENT') }}</option>
+                <option value="STOCK_IN">{{ t('inventory.movement_type.STOCK_IN') }}</option>
+                <option value="TRANSFER_OUT">{{ t('inventory.movement_type.TRANSFER_OUT') }}</option>
+                <option value="TRANSFER_IN">{{ t('inventory.movement_type.TRANSFER_IN') }}</option>
+                <option value="COUNT">{{ t('inventory.movement_type.COUNT') }}</option>
+                <option value="PRODUCTION_IN">{{ t('inventory.movement_type.PRODUCTION_IN') }}</option>
+                <option value="PRODUCTION_OUT">{{ t('inventory.movement_type.PRODUCTION_OUT') }}</option>
+                <option value="WASTE">{{ t('inventory.movement_type.WASTE') }}</option>
               </select>
             </div>
             <div>
-              <label class="pos-label">Product</label>
+              <label class="pos-label">{{ t('inventory.table.product') }}</label>
               <select class="pos-input" [(ngModel)]="movFilter.productId">
-                <option [ngValue]="null">All products</option>
-                <option *ngFor="let product of trackedProducts()" [ngValue]="product.id">{{ product.nameEn }}</option>
+                <option [ngValue]="null">{{ t('inventory.movements.all_products') }}</option>
+                <option *ngFor="let product of trackedProducts()" [ngValue]="product.id">{{ trackedProductLabel(product) }}</option>
               </select>
             </div>
-            <button class="pos-secondary-button" (click)="clearMovFilter()">Clear Filters</button>
-            <button class="pos-secondary-button" (click)="exportMovementCsv()">Export CSV</button>
+            <button class="pos-secondary-button" (click)="clearMovFilter()">{{ t('inventory.movements.clear_filters') }}</button>
+            <button class="pos-secondary-button" (click)="exportMovementCsv()">{{ t('inventory.common.export_csv') }}</button>
           </div>
         </div>
 
         <div class="pos-section">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <div class="pos-label">Inventory History</div>
+              <div class="pos-label">{{ t('inventory.movements.history_label') }}</div>
               <div class="text-lg font-semibold text-slate-900">{{ selectedStoreName() }}</div>
             </div>
-            <div class="pos-tag">{{ filteredMovements().length }} rows</div>
+            <div class="pos-tag">{{ filteredMovements().length }} {{ t('inventory.common.rows') }}</div>
           </div>
           <div class="mt-4 overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-200 text-left text-xs text-slate-500">
-                  <th class="pb-2 pr-3 font-medium">Product</th>
-                  <th class="pb-2 pr-3 font-medium">Type</th>
-                  <th class="pb-2 pr-3 text-right font-medium">Qty</th>
-                  <th class="pb-2 pr-3 font-medium">Reason / By</th>
-                  <th class="pb-2 font-medium">Date</th>
+                  <th class="pb-2 pr-3 font-medium">{{ t('inventory.table.product') }}</th>
+                  <th class="pb-2 pr-3 font-medium">{{ t('inventory.movements.type') }}</th>
+                  <th class="pb-2 pr-3 text-right font-medium">{{ t('inventory.table.qty') }}</th>
+                  <th class="pb-2 pr-3 font-medium">{{ t('inventory.movements.reason_by') }}</th>
+                  <th class="pb-2 font-medium">{{ t('inventory.table.date') }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let movement of filteredMovements()" class="border-b border-slate-100 last:border-0">
                   <td class="py-2 pr-3">
-                    <div class="font-medium text-slate-900">{{ movement.productNameEn || ('Product #' + movement.productId) }}</div>
-                    <div class="text-xs text-slate-400">{{ movement.storeName || ('Store #' + movement.storeId) }}</div>
+                    <div class="font-medium text-slate-900">{{ movementDisplayName(movement) }}</div>
+                    <div *ngIf="movementSecondaryName(movement)" class="text-xs text-slate-400">{{ movementSecondaryName(movement) }}</div>
+                    <div class="text-xs text-slate-400">{{ movement.storeName || storeLabel(movement.storeId) }}</div>
                   </td>
                   <td class="py-2 pr-3">
                     <span class="rounded-full px-2 py-0.5 text-xs font-medium"
@@ -340,7 +342,7 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
                       [class.text-red-800]="movement.quantity < 0"
                       [class.bg-slate-100]="movement.quantity === 0"
                       [class.text-slate-600]="movement.quantity === 0">
-                      {{ movement.movementType }}
+                      {{ movementTypeLabel(movement.movementType) }}
                     </span>
                   </td>
                   <td class="py-2 pr-3 text-right font-semibold" [class.text-green-700]="movement.quantity > 0" [class.text-red-700]="movement.quantity < 0">
@@ -353,7 +355,7 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
                   <td class="py-2 text-xs text-slate-400">{{ movement.createdAt | date:'MMM d, HH:mm' }}</td>
                 </tr>
                 <tr *ngIf="filteredMovements().length === 0">
-                  <td colspan="5" class="py-4 text-center text-sm text-slate-400">No movements match the current store and filters.</td>
+                  <td colspan="5" class="py-4 text-center text-sm text-slate-400">{{ t('inventory.movements.empty') }}</td>
                 </tr>
               </tbody>
             </table>
@@ -367,6 +369,7 @@ export class InventoryPageComponent {
   private api = inject(ApiService);
   private toast = inject(ToastService);
   private currency = inject(CurrencyService);
+  private i18n = inject(I18nService);
   readonly currencySymbol = this.currency.symbol;
 
   tab = signal<InventoryWorkspaceTab>('stock');
@@ -376,7 +379,7 @@ export class InventoryPageComponent {
   countEntries = signal<CountEntryRow[]>([]);
   valuation = signal<{ totalValue: number; items: StockRow[]; valuedAt?: string }>({ totalValue: 0, items: [] });
   movements = signal<MovementRow[]>([]);
-  stores = signal<StoreOption[]>([{ id: 1, name: 'Main Store' }]);
+  stores = signal<StoreOption[]>([{ id: 1, name: this.t('inventory.store.main') }]);
   lastPostResult = signal<{ itemsPosted: number; variancesApplied: number } | null>(null);
 
   selectedStoreId = 1;
@@ -384,13 +387,13 @@ export class InventoryPageComponent {
   stockForm: { productId: number | null; quantity: number; reason: string } = {
     productId: null,
     quantity: 1,
-    reason: 'Opening or manual stock intake'
+    reason: ''
   };
   movFilter: { type: string; productId: number | null } = { type: '', productId: null };
   showLowStockOnly = false;
 
   selectedStoreName = computed(() =>
-    this.stores().find(s => s.id === this.selectedStoreId)?.name ?? `Store #${this.selectedStoreId}`
+    this.stores().find(s => s.id === this.selectedStoreId)?.name ?? this.storeLabel(this.selectedStoreId)
   );
   lowStockCount = computed(() => this.stocks().filter(s => this.isLowStock(s)).length);
   displayedStocks = computed(() =>
@@ -415,13 +418,13 @@ export class InventoryPageComponent {
   loadStores(): void {
     this.api.get<StoreOption[]>('/api/stores').subscribe({
       next: (res) => {
-        const stores = res?.length ? res : [{ id: 1, name: 'Main Store' }];
+        const stores = res?.length ? res : [{ id: 1, name: this.t('inventory.store.main') }];
         this.stores.set(stores);
         if (!stores.some(s => s.id === this.selectedStoreId)) {
           this.selectedStoreId = stores[0].id;
         }
       },
-      error: () => this.stores.set([{ id: 1, name: 'Main Store' }])
+      error: () => this.stores.set([{ id: 1, name: this.t('inventory.store.main') }])
     });
   }
 
@@ -445,7 +448,7 @@ export class InventoryPageComponent {
   load(): void {
     this.api.get<StockRow[]>(`/api/inventory/stocks?storeId=${this.selectedStoreId}`).subscribe({
       next: (res) => this.stocks.set(res || []),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load stock')
+      error: (err) => this.toast.error(err.error?.message || this.t('inventory.toast.load_stock_failed'))
     });
     this.api.get<{ totalValue: number; items: StockRow[]; valuedAt?: string }>(
       `/api/inventory/valuation?storeId=${this.selectedStoreId}`
@@ -475,21 +478,21 @@ export class InventoryPageComponent {
       : this.api.post<StockRow>('/api/inventory/stocks/adjust', payload);
     request$.subscribe({
       next: () => {
-        this.toast.success(this.stockAction() === 'STOCK_IN' ? 'Stock received' : 'Stock adjusted');
+        this.toast.success(this.stockAction() === 'STOCK_IN' ? this.t('inventory.toast.stock_received') : this.t('inventory.toast.stock_adjusted'));
         this.load();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save stock action')
+      error: (err) => this.toast.error(err.error?.message || this.t('inventory.toast.save_stock_action_failed'))
     });
   }
 
   createSnapshot(): void {
     this.api.post(`/api/inventory/snapshots?date=${this.countDate}&storeId=${this.selectedStoreId}`, {}).subscribe({
       next: () => {
-        this.toast.success(`Count snapshot created for ${this.selectedStoreName()}`);
+        this.toast.success(this.t('inventory.toast.snapshot_created').replace('{store}', this.selectedStoreName()));
         this.loadCounts();
         this.tab.set('count');
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to create snapshot')
+      error: (err) => this.toast.error(err.error?.message || this.t('inventory.toast.snapshot_failed'))
     });
   }
 
@@ -499,13 +502,13 @@ export class InventoryPageComponent {
       storeId: this.selectedStoreId,
       snapshotId: entry.snapshotId,
       countedQuantity: Number(entry.countedQuantity ?? 0),
-      notes: 'Cycle count'
+      notes: this.t('inventory.count.cycle_note')
     }).subscribe({
       next: () => {
-        this.toast.success('Count saved');
+        this.toast.success(this.t('inventory.toast.count_saved'));
         this.loadCounts();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to save count')
+      error: (err) => this.toast.error(err.error?.message || this.t('inventory.toast.count_save_failed'))
     });
   }
 
@@ -517,11 +520,13 @@ export class InventoryPageComponent {
     ).subscribe({
       next: (res) => {
         this.lastPostResult.set(res);
-        this.toast.success(`Posted ${res?.itemsPosted ?? 0} items, ${res?.variancesApplied ?? 0} variances applied`);
+        this.toast.success(this.t('inventory.toast.count_posted')
+          .replace('{items}', String(res?.itemsPosted ?? 0))
+          .replace('{variances}', String(res?.variancesApplied ?? 0)));
         this.load();
         this.loadCounts();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to post count')
+      error: (err) => this.toast.error(err.error?.message || this.t('inventory.toast.count_post_failed'))
     });
   }
 
@@ -535,20 +540,107 @@ export class InventoryPageComponent {
 
   exportStockCsv(): void {
     const rows = this.displayedStocks();
-    const header = 'Product,SKU,Store,Qty,Threshold,Unit';
+    const header = [
+      this.t('inventory.table.product'),
+      this.t('inventory.table.sku'),
+      this.t('inventory.table.store'),
+      this.t('inventory.table.qty'),
+      this.t('inventory.table.threshold'),
+      this.t('inventory.table.unit')
+    ].join(',');
     const lines = rows.map(s =>
-      [s.productNameEn, s.productCode ?? '', s.storeName ?? `Store #${s.storeId}`, s.quantity, s.lowStockThreshold ?? '', s.stockUnitCode].join(',')
+      [this.stockDisplayName(s), s.productCode ?? '', s.storeName ?? this.storeLabel(s.storeId), s.quantity, s.lowStockThreshold ?? '', s.stockUnitCode].join(',')
     );
     this.downloadCsv(`stock-${this.selectedStoreId}-${this.countDate}.csv`, [header, ...lines].join('\n'));
   }
 
   exportMovementCsv(): void {
     const rows = this.filteredMovements();
-    const header = 'Date,Product,Store,Type,Qty,Reason,Posted By';
+    const header = [
+      this.t('inventory.table.date'),
+      this.t('inventory.table.product'),
+      this.t('inventory.table.store'),
+      this.t('inventory.movements.type'),
+      this.t('inventory.table.qty'),
+      this.t('inventory.common.reason'),
+      this.t('inventory.movements.posted_by')
+    ].join(',');
     const lines = rows.map(m =>
-      [m.createdAt ?? '', m.productNameEn, m.storeName ?? `Store #${m.storeId}`, m.movementType, m.quantity, m.reason ?? '', m.createdBy ?? ''].join(',')
+      [m.createdAt ?? '', this.movementDisplayName(m), m.storeName ?? this.storeLabel(m.storeId), this.movementTypeLabel(m.movementType), m.quantity, m.reason ?? '', m.createdBy ?? ''].join(',')
     );
     this.downloadCsv(`movements-${this.selectedStoreId}-${this.countDate}.csv`, [header, ...lines].join('\n'));
+  }
+
+  movementTypeLabel(type: string): string {
+    return this.t(`inventory.movement_type.${type}`, type);
+  }
+
+  storeLabel(storeId: number | null | undefined): string {
+    return this.t('inventory.store.label').replace('{id}', String(storeId ?? ''));
+  }
+
+  productLabel(productId: number | null | undefined): string {
+    return this.t('inventory.product.label').replace('{id}', String(productId ?? ''));
+  }
+
+  trackedProductLabel(product: TrackedProduct | null | undefined): string {
+    if (!product) return this.productLabel(null);
+    const lang = this.i18n.lang();
+    return lang === 'km'
+      ? (product.nameKm || product.nameEn || this.productLabel(product.id))
+      : (product.nameEn || product.nameKm || this.productLabel(product.id));
+  }
+
+  stockDisplayName(stock: StockRow | null | undefined): string {
+    if (!stock) return this.productLabel(null);
+    const lang = this.i18n.lang();
+    return lang === 'km'
+      ? (stock.productNameKm || stock.productNameEn || this.productLabel(stock.productId))
+      : (stock.productNameEn || stock.productNameKm || this.productLabel(stock.productId));
+  }
+
+  stockSecondaryName(stock: StockRow | null | undefined): string {
+    if (!stock) return '';
+    const lang = this.i18n.lang();
+    const secondary = lang === 'km' ? stock.productNameEn : stock.productNameKm;
+    return secondary && secondary !== this.stockDisplayName(stock) ? secondary : '';
+  }
+
+  countEntryDisplayName(entry: CountEntryRow | null | undefined): string {
+    if (!entry) return this.productLabel(null);
+    const lang = this.i18n.lang();
+    return lang === 'km'
+      ? (entry.productNameKm || entry.productNameEn || this.productLabel(entry.productId))
+      : (entry.productNameEn || entry.productNameKm || this.productLabel(entry.productId));
+  }
+
+  countEntrySecondaryName(entry: CountEntryRow | null | undefined): string {
+    if (!entry) return '';
+    const lang = this.i18n.lang();
+    const secondary = lang === 'km' ? entry.productNameEn : entry.productNameKm;
+    return secondary && secondary !== this.countEntryDisplayName(entry) ? secondary : '';
+  }
+
+  movementDisplayName(movement: MovementRow | null | undefined): string {
+    if (!movement) return this.productLabel(null);
+    const tracked = this.trackedProducts().find(product => product.id === movement.productId);
+    if (tracked) return this.trackedProductLabel(tracked);
+    return movement.productNameEn || this.productLabel(movement.productId);
+  }
+
+  movementSecondaryName(movement: MovementRow | null | undefined): string {
+    if (!movement) return '';
+    const tracked = this.trackedProducts().find(product => product.id === movement.productId);
+    if (!tracked) return '';
+    const lang = this.i18n.lang();
+    const primary = this.movementDisplayName(movement);
+    const secondary = lang === 'km' ? tracked.nameEn : tracked.nameKm;
+    return secondary && secondary !== primary ? secondary : '';
+  }
+
+  t(key: string, fallback?: string): string {
+    const value = this.i18n.t(key);
+    return value === key && fallback ? fallback : value;
   }
 
   private downloadCsv(filename: string, content: string): void {

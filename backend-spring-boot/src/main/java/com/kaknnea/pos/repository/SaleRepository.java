@@ -57,14 +57,27 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
   @Query("select coalesce(sum(s.grandTotal), 0) from Sale s where s.customer.id = :customerId and s.status not in ('VOID')")
   BigDecimal totalSalesByCustomerId(@Param("customerId") Long customerId);
 
-  // Added for HeldTicketService compatibility
-  @Query("SELECT s FROM Sale s WHERE (:terminalId IS NULL OR s.terminalId = :terminalId) AND s.status = 'OPEN' ORDER BY s.createdAt DESC")
-  List<Sale> findOpenTickets(@Param("terminalId") Long terminalId);
+  @Query("""
+      select s from Sale s
+      where (:shiftId is null or s.shift.id = :shiftId)
+        and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+      order by s.createdAt desc
+      """)
+  List<Sale> findOpenTickets(@Param("shiftId") Long shiftId);
 
-  @Query("SELECT COUNT(s) FROM Sale s WHERE s.predefinedTicket.id = :predefinedTicketId AND s.status = 'ACTIVE'")
+  @Query("""
+      select count(s) from Sale s
+      where s.predefinedTicket.id = :predefinedTicketId
+        and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+      """)
   long countActiveByPredefinedTicketId(@Param("predefinedTicketId") Long predefinedTicketId);
 
-  @Query("SELECT COUNT(s) FROM Sale s WHERE s.predefinedTicket.id = :predefinedTicketId AND s.id <> :excludeSaleId AND s.status = 'ACTIVE'")
+  @Query("""
+      select count(s) from Sale s
+      where s.predefinedTicket.id = :predefinedTicketId
+        and (:excludeSaleId is null or s.id <> :excludeSaleId)
+        and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+      """)
   long countActiveByPredefinedTicketIdExcluding(@Param("predefinedTicketId") Long predefinedTicketId,
       @Param("excludeSaleId") Long excludeSaleId);
 }

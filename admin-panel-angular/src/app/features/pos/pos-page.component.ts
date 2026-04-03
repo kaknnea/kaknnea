@@ -66,17 +66,8 @@ interface RefundLineForm {
     <div class="pos-page pos-workspace max-w-full overflow-x-hidden" (keydown.enter)="handleEnter($event)" (keydown.escape)="handleEscape()" tabindex="-1">
       <header class="pos-toolbar sticky top-0 z-30 mb-4">
 
-        <!-- ── Row 1: Date/Time | Cashier Sections (from settings) | Customer/Table ── -->
+        <!-- ── Row 1: Cashier Sections (from settings) | Customer/Table ── -->
         <div class="ptb-row1">
-
-          <!-- Date + Time -->
-          <div class="ptb-datetime">
-            <app-icon name="schedule" size="1.25rem" ariaHidden="true" class="ptb-clock-icon"></app-icon>
-            <div>
-              <div class="ptb-date">{{ currentDate | date:'EEE, MMM d, y' }}</div>
-              <div class="ptb-time">{{ currentTime }}</div>
-            </div>
-          </div>
 
           <!-- Cashier sections — driven entirely by posLayout().menuSections -->
           <div class="ptb-sections">
@@ -85,29 +76,54 @@ interface RefundLineForm {
               class="ptb-section-btn"
               [class.ptb-section-active]="sectionActive(section.id)"
               (click)="activateSection(section.id)"
-              [title]="section.label"
+              [title]="sectionLabel(section)"
             >
               <app-icon [name]="section.icon" size="1.05rem" ariaHidden="true"></app-icon>
-              <span class="ptb-section-label">{{ section.label }}</span>
+              <span class="ptb-section-label">{{ sectionLabel(section) }}</span>
             </button>
           </div>
 
-          <!-- Customer + Table chips (shown when posLayout allows) -->
-          <div class="ptb-chips">
-            <button *ngIf="posLayout().showCustomerPanel"
-                    class="ptb-chip"
-                    (click)="showCustomerModal.set(true)">
-              <app-icon name="person" size="1.1rem" ariaHidden="true"></app-icon>
-              <span class="ptb-chip-value">{{ getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || t('pos.cashier.customer') }}</span>
-              <span class="ptb-chip-action">{{ t('common.switch') }}</span>
-            </button>
-            <button *ngIf="mode() === 'DINE_IN' && posLayout().showTables"
-                    class="ptb-chip"
-                    (click)="showTableSelector.set(true)">
-              <app-icon name="table_restaurant" size="1.1rem" ariaHidden="true"></app-icon>
-              <span class="ptb-chip-value">{{ t('pos.cashier.table') }} #{{ selectedTable() }}</span>
-              <span class="ptb-chip-action">{{ t('common.switch') }}</span>
-            </button>
+          <!-- Header actions -->
+          <div class="ptb-top-actions">
+            <div class="relative">
+              <button class="ptb-more-btn ptb-more-btn-prominent" (click)="toggleMoreActionsMenu()">
+                <app-icon name="more_vert" size="1.1rem" ariaHidden="true"></app-icon>
+                <span>{{ t('common.more_options') }}</span>
+              </button>
+
+              <div *ngIf="moreActionsOpen()" class="ptb-more-menu">
+                <!-- Quick actions from settings -->
+                <ng-container *ngIf="cashierQuickActions().length">
+                  <button
+                    *ngFor="let action of cashierQuickActions()"
+                    class="ptb-more-item"
+                    (click)="triggerQuickAction(action.id)"
+                  >
+                    <app-icon [name]="action.icon" size="1rem" ariaHidden="true"></app-icon>
+                    <span>{{ quickActionLabel(action) }}</span>
+                  </button>
+                  <div class="ptb-more-divider"></div>
+                </ng-container>
+                <!-- Fixed system actions -->
+                <button class="ptb-more-item" (click)="openMoreAction('bill')">
+                  <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
+                  <span>{{ t('pos.cashier.print_bill') }}</span>
+                </button>
+                <button class="ptb-more-item" (click)="openMoreAction('refund')">
+                  <app-icon name="undo" size="1rem" ariaHidden="true"></app-icon>
+                  <span>{{ t('pos.cashier.refund_sale') }}</span>
+                </button>
+                <button class="ptb-more-item" [disabled]="!canCreditSale()" (click)="openMoreAction('credit')">
+                  <app-icon name="credit_card" size="1rem" ariaHidden="true"></app-icon>
+                  <span>{{ t('pos.cashier.credit_sale') }}</span>
+                </button>
+                <div class="ptb-more-divider"></div>
+                <button class="ptb-more-item ptb-more-item-muted" (click)="toggleShortcuts()">
+                  <app-icon name="keyboard" size="1rem" ariaHidden="true"></app-icon>
+                  <span>Keyboard shortcuts</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -152,46 +168,6 @@ interface RefundLineForm {
             <app-icon name="keyboard" size="1.1rem" ariaHidden="true"></app-icon>
           </button>
 
-          <!-- More Options — quick actions come from posLayout().quickActions -->
-          <div class="relative">
-            <button class="ptb-more-btn" (click)="toggleMoreActionsMenu()">
-              <app-icon name="more_vert" size="1.1rem" ariaHidden="true"></app-icon>
-              <span>{{ t('common.more_options') }}</span>
-            </button>
-
-            <div *ngIf="moreActionsOpen()" class="ptb-more-menu">
-              <!-- Quick actions from settings -->
-              <ng-container *ngIf="cashierQuickActions().length">
-                <button
-                  *ngFor="let action of cashierQuickActions()"
-                  class="ptb-more-item"
-                  (click)="triggerQuickAction(action.id)"
-                >
-                  <app-icon [name]="action.icon" size="1rem" ariaHidden="true"></app-icon>
-                  <span>{{ action.label }}</span>
-                </button>
-                <div class="ptb-more-divider"></div>
-              </ng-container>
-              <!-- Fixed system actions -->
-              <button class="ptb-more-item" (click)="openMoreAction('bill')">
-                <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
-                <span>{{ t('pos.cashier.print_bill') }}</span>
-              </button>
-              <button class="ptb-more-item" (click)="openMoreAction('refund')">
-                <app-icon name="undo" size="1rem" ariaHidden="true"></app-icon>
-                <span>{{ t('pos.cashier.refund_sale') }}</span>
-              </button>
-              <button class="ptb-more-item" [disabled]="!canCreditSale()" (click)="openMoreAction('credit')">
-                <app-icon name="credit_card" size="1rem" ariaHidden="true"></app-icon>
-                <span>{{ t('pos.cashier.credit_sale') }}</span>
-              </button>
-              <div class="ptb-more-divider"></div>
-              <button class="ptb-more-item ptb-more-item-muted" (click)="toggleShortcuts()">
-                <app-icon name="keyboard" size="1rem" ariaHidden="true"></app-icon>
-                <span>Keyboard shortcuts</span>
-              </button>
-            </div>
-          </div>
         </div>
 
         <!-- Shortcuts popup -->
@@ -200,7 +176,7 @@ interface RefundLineForm {
             <li><kbd>Enter</kbd> Pay now</li>
             <li><kbd>Esc</kbd> Close modal</li>
             <li><kbd>Ctrl+1/2/3</kbd> Switch mode</li>
-            <li><kbd>Ctrl+H</kbd> Hold order</li>
+            <li><kbd>Ctrl+H</kbd> Save as draft</li>
           </ul>
         </div>
 
@@ -481,7 +457,9 @@ interface RefundLineForm {
                 <app-icon name="add_circle" size="1rem" ariaHidden="true" class="text-slate-500"></app-icon>
                 <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">Other Charges</span>
               </div>
-              <button class="charges-add-btn" (click)="showOtherChargeForm.set(!showOtherChargeForm())">
+              <button class="charges-add-btn"
+                      [attr.aria-label]="showOtherChargeForm() ? 'Collapse other charges' : 'Add other charge'"
+                      (click)="showOtherChargeForm.set(!showOtherChargeForm())">
                 <app-icon [name]="showOtherChargeForm() ? 'remove' : 'add'" size="0.9rem" ariaHidden="true"></app-icon>
               </button>
             </div>
@@ -549,12 +527,15 @@ interface RefundLineForm {
             [lastAddedId]="orderService.lastAddedId()"
             [payDisabled]="creditMode() && !selectedCustomerId"
             [payDisabledReason]="creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''"
+            [creditDisabled]="!canCreditSale()"
+            [creditDisabledReason]="creditSaleTooltip()"
             [otherCharges]="orderService.otherCharges()"
             [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
             (increment)="incrementItem($event)"
             (decrement)="decrementItem($event)"
             (remove)="orderService.removeItem($event)"
             (pay)="openPayment()"
+            (creditClick)="creditSale()"
             (discountClick)="openDiscount()"
             (noteClick)="openOrderNote()"
             (discard)="discardOrder()"
@@ -609,12 +590,18 @@ interface RefundLineForm {
             [lastAddedId]="orderService.lastAddedId()"
             [payDisabled]="creditMode() && !selectedCustomerId"
             [payDisabledReason]="creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''"
+            [creditDisabled]="!canCreditSale()"
+            [creditDisabledReason]="creditSaleTooltip()"
             [otherCharges]="orderService.otherCharges()"
             [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
+            [showCustomerSummary]="layout.isMobile()"
+            [customerName]="getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || ''"
+            [customerSubtext]="selectedCustomerId ? ((getSelectedCustomer()?.phone || '') || 'Tap to change customer') : 'Tap to assign customer'"
             (increment)="incrementItem($event)"
             (decrement)="decrementItem($event)"
             (remove)="orderService.removeItem($event)"
             (pay)="cartDrawerOpen.set(false); openPayment()"
+            (creditClick)="cartDrawerOpen.set(false); creditSale()"
             (discountClick)="openDiscount()"
             (noteClick)="openOrderNote()"
             (discard)="discardOrder(); cartDrawerOpen.set(false)"
@@ -623,7 +610,72 @@ interface RefundLineForm {
             (priceChange)="updateItemPrice($event)"
             (qtyChange)="orderService.updateQty($event.id, $event.qty)"
             (editDelivery)="openDeliveryModal()"
+            (customerClick)="openCustomerPicker()"
           ></pos-cart-panel>
+        </div>
+      </div>
+
+      <div *ngIf="customerPickerOpen() && layout.isMobile()" class="pos-modal">
+        <div class="pos-modal-card customer-mobile-card max-w-xl">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="pos-label">Customer</div>
+              <div class="text-lg font-semibold text-slate-900">Select Customer</div>
+            </div>
+            <button class="pos-secondary-button min-h-[40px] px-3" (click)="closeCustomerPicker()">
+              <app-icon name="close" size="1rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+
+          <div class="cust-search-shell mt-4">
+            <app-icon name="search" size="1rem" ariaHidden="true" class="cust-search-icon"></app-icon>
+            <input class="cust-search-input"
+                   type="text"
+                   placeholder="Search name or phone…"
+                   [ngModel]="customerSearchQuery()"
+                   (ngModelChange)="customerSearchQuery.set($event)"
+                   autocomplete="off" />
+            <button *ngIf="customerSearchQuery()" class="cust-search-clear" (click)="customerSearchQuery.set('')">
+              <app-icon name="close" size="0.85rem" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+
+          <div class="cust-mobile-list">
+            <button class="cust-option" [class.cust-option-selected]="!selectedCustomerId" (click)="pickCustomer(null)">
+              <div class="cust-avatar cust-avatar-walkin cust-avatar-sm">
+                <app-icon name="person" size="0.95rem" ariaHidden="true"></app-icon>
+              </div>
+              <div class="cust-option-meta">
+                <div class="cust-option-name">Walk-in Customer</div>
+                <div class="cust-option-sub">No account</div>
+              </div>
+              <app-icon *ngIf="!selectedCustomerId" name="check" size="1rem" class="cust-check" ariaHidden="true"></app-icon>
+            </button>
+
+            <div class="cust-divider"></div>
+
+            <div *ngIf="filteredCustomers().length === 0" class="cust-empty">No customers found</div>
+            <button
+              *ngFor="let c of filteredCustomers(); trackBy: trackByCustomerId"
+              class="cust-option"
+              [class.cust-option-selected]="selectedCustomerId === c.id"
+              (click)="pickCustomer(c.id)">
+              <div class="cust-avatar cust-avatar-sm">{{ customerInitials(c) }}</div>
+              <div class="cust-option-meta">
+                <div class="cust-option-name">{{ c.nameKm || c.nameEn }}</div>
+                <div class="cust-option-sub">
+                  <span *ngIf="c.nameEn && c.nameKm">{{ c.nameEn }}</span>
+                  <span *ngIf="c.phone"> · {{ c.phone }}</span>
+                </div>
+              </div>
+              <app-icon *ngIf="selectedCustomerId === c.id" name="check" size="1rem" class="cust-check" ariaHidden="true"></app-icon>
+            </button>
+          </div>
+
+          <button class="cust-add-new-btn mt-4" (click)="openCustomerAction('add')">
+            <app-icon name="add_circle" size="1rem" ariaHidden="true"></app-icon>
+            Add new customer
+          </button>
         </div>
       </div>
 
@@ -640,9 +692,13 @@ interface RefundLineForm {
         [usdToKhr]="khrPerUsd()"
         [defaultReceiptFormat]="getReceiptFormat()"
         [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
+        [canCreditSale]="canCreditSale()"
+        [creditSaleReason]="creditSaleTooltip()"
+        [selectedCustomerName]="getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || ''"
         (close)="showPayment.set(false)"
         (confirm)="confirmPayment($event)"
         (confirmPrint)="confirmPayment($event, true)"
+        (confirmCredit)="showPayment.set(false); creditSale()"
         (printBill)="printBillBeforePay()"
       ></pos-payment-modal>
 
@@ -1118,6 +1174,12 @@ export class PosPageComponent {
       setTimeout(() => trigger?.focus());
     }
   });
+  private readonly drawerScrollLockEffect = effect(() => {
+    if (typeof document === 'undefined') return;
+    const lock = this.cartDrawerOpen() && this.layout.isMobile();
+    document.documentElement.style.overflow = lock ? 'hidden' : '';
+    document.body.style.overflow = lock ? 'hidden' : '';
+  });
 
     updateTime() {
       const now = new Date();
@@ -1134,6 +1196,7 @@ export class PosPageComponent {
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
   apiBase = (window as any).__env?.apiUrl || 'http://localhost:8080';
   lastDraftSaleId: number | null = null;
+  activeOpenTicketId: number | null = null;
   productService = inject(ProductService);
   orderService = inject(OrderService);
   saleService = inject(SaleService);
@@ -1238,7 +1301,7 @@ export class PosPageComponent {
     preset: 'LOYVERSE_RESTAURANT',
     defaultMode: 'DINE_IN',
     defaultCashierSection: 'sale',
-    enabledCashierSections: ['sale', 'orders', 'customers', 'payment', 'tables', 'more'],
+    enabledCashierSections: ['sale', 'orders', 'customers', 'tables'],
     showBarcode: true,
     showCustomerPanel: true,
     showHeldSales: true,
@@ -1275,6 +1338,7 @@ export class PosPageComponent {
   cashierSections = computed(() =>
     this.posLayout().menuSections
       .filter(section => section.enabled)
+      .filter(section => !['payment', 'more'].includes(section.id))
       .filter(section => this.sectionVisible(section))
       .sort((a, b) => a.order - b.order)
   );
@@ -1357,11 +1421,12 @@ export class PosPageComponent {
         this.resumeHeldSale(holdId, false);
       }
     });
-    setTimeout(() => {
-      if (!this.shiftService.currentShift()) {
-        this.showShiftModal.set(true);
-      }
-    }, 500);
+    // Auto open-shift prompt disabled — shift can still be opened via More Options
+    // setTimeout(() => {
+    //   if (!this.shiftService.currentShift()) {
+    //     this.showShiftModal.set(true);
+    //   }
+    // }, 500);
     window.addEventListener('keyboard-shortcut', (event: Event) => {
       const detail = (event as CustomEvent).detail as { action?: string };
       if (!detail?.action) return;
@@ -1557,20 +1622,67 @@ export class PosPageComponent {
 
   confirmPayment(payload: any, print = false) {
     const payments = Array.isArray(payload) ? payload : payload?.payments ?? [];
+    const workflow = !Array.isArray(payload) ? payload?.workflow : 'FULL';
     const shouldEmail = !Array.isArray(payload) && payload?.sendEmail && payload?.customerEmail;
     const customerEmail = !Array.isArray(payload) ? payload?.customerEmail : null;
     if (!this.network.online()) {
       const salePayload = this.buildSalePayload();
       this.orderService.enqueueOffline({ salePayload, payments }, 'create+pay');
-      this.orderService.clearCart();
       this.showPayment.set(false);
-      this.lastDraftSaleId = null;
-      this.toast.warning('Sale queued for sync when online');
+      if (!this.activeOpenTicketId) {
+        this.orderService.clearCart();
+        this.lastDraftSaleId = null;
+      }
+      this.toast.warning(this.activeOpenTicketId
+        ? 'Sale queued for sync when online. Open ticket preserved for retry.'
+        : 'Sale queued for sync when online');
       return;
     }
     const pay = (saleId: number) => {
+      const activeOpenTicketId = this.activeOpenTicketId;
       this.orderService.paySale(saleId, payments).subscribe({
         next: () => {
+          this.refreshProductCatalog();
+          if (workflow === 'PARTIAL_CREDIT') {
+            this.orderService.creditSale(saleId).subscribe({
+              next: () => {
+                const finishCredit = () => {
+                  this.orderService.clearCart();
+                  this.showPayment.set(false);
+                  this.lastDraftSaleId = null;
+                  this.activeOpenTicketId = null;
+                  this.orderService.loadHeldOrders();
+                  this.loadCustomers();
+                  this.toast.success('Partial payment collected and remaining balance saved to customer credit');
+                };
+                if (activeOpenTicketId) {
+                  this.orderService.deleteOpenTicket(activeOpenTicketId).subscribe({
+                    next: () => finishCredit(),
+                    error: () => {
+                      finishCredit();
+                      this.toast.warning('Credit sale saved, but the open ticket could not be removed automatically.');
+                    }
+                  });
+                  return;
+                }
+                finishCredit();
+              },
+              error: (err) => {
+                const message = err?.error?.message || 'Payment collected, but failed to convert remaining balance to credit';
+                this.showPayment.set(false);
+                this.toast.error(message);
+              }
+            });
+            return;
+          }
+          const finishSuccess = () => {
+            this.orderService.clearCart();
+            this.showPayment.set(false);
+            this.lastDraftSaleId = null;
+            this.activeOpenTicketId = null;
+            this.orderService.loadHeldOrders();
+            this.toast.success(print ? 'Payment completed. Opening print preview...' : 'Payment completed successfully!');
+          };
           if (shouldEmail && customerEmail) {
             this.sendEmailReceipt(saleId, customerEmail);
           }
@@ -1578,17 +1690,24 @@ export class PosPageComponent {
             const thermal = this.getReceiptFormat() === 'THERMAL';
             this.openBrowserInvoice(saleId, thermal, true);
           }
-          this.orderService.clearCart();
-          this.showPayment.set(false);
-          this.lastDraftSaleId = null;
-          this.toast.success(print ? 'Payment completed. Opening print preview...' : 'Payment completed successfully!');
+          if (activeOpenTicketId) {
+            this.orderService.deleteOpenTicket(activeOpenTicketId).subscribe({
+              next: () => finishSuccess(),
+              error: () => {
+                finishSuccess();
+                this.toast.warning('Payment completed, but the open ticket could not be removed automatically.');
+              }
+            });
+            return;
+          }
+          finishSuccess();
         },
         error: () => {
           this.orderService.enqueueOffline({ saleId, payments }, 'pay');
-          this.orderService.clearCart();
           this.showPayment.set(false);
-          this.lastDraftSaleId = null;
-          this.toast.warning('Payment queued for sync');
+          this.toast.warning(this.activeOpenTicketId
+            ? 'Payment queued for sync. Open ticket preserved for retry.'
+            : 'Payment queued for sync');
         }
       });
     };
@@ -1603,10 +1722,14 @@ export class PosPageComponent {
       error: () => {
         const salePayload = this.buildSalePayload();
         this.orderService.enqueueOffline({ salePayload, payments }, 'create+pay');
-        this.orderService.clearCart();
         this.showPayment.set(false);
-        this.lastDraftSaleId = null;
-        this.toast.error('Failed to create sale, queued for retry');
+        if (!this.activeOpenTicketId) {
+          this.orderService.clearCart();
+          this.lastDraftSaleId = null;
+        }
+        this.toast.error(this.activeOpenTicketId
+          ? 'Failed to create sale immediately. Payment was queued and the open ticket was preserved.'
+          : 'Failed to create sale, queued for retry');
       }
     });
   }
@@ -1850,19 +1973,26 @@ export class PosPageComponent {
       this.orderService.enqueueOffline(this.buildSalePayload(), 'create');
       this.orderService.clearCart();
       this.lastDraftSaleId = null;
+      this.activeOpenTicketId = null;
       this.toast.warning('Order queued for sync');
       return;
     }
-    this.orderService.createSaleDraft(this.selectedCustomerId, this.getCombinedNote()).subscribe({
-      next: sale => {
-        this.orderService.holdSale(sale.id).subscribe({
-          next: () => {
-            this.orderService.clearCart();
-            this.lastDraftSaleId = null;
-            this.orderService.loadHeldOrders();
-            this.toast.success('Order held successfully');
-          }
-        });
+    this.orderService.createOrUpdateOpenTicket(
+      this.selectedCustomerId,
+      this.getCombinedNote(),
+      this.mode() === 'DINE_IN' ? this.selectedTable() : null,
+      this.activeOpenTicketId
+    ).subscribe({
+      next: () => {
+        this.orderService.clearCart();
+        this.lastDraftSaleId = null;
+        this.activeOpenTicketId = null;
+        this.orderService.loadHeldOrders();
+        this.toast.success('Order saved as open ticket');
+      },
+      error: (err) => {
+        const message = err?.error?.message || 'Failed to save open ticket';
+        this.toast.error(message);
       }
     });
   }
@@ -1887,21 +2017,117 @@ export class PosPageComponent {
   }
 
   private doResumeSale(id: number, showToast: boolean) {
-    this.orderService.resumeSale(id).subscribe({
-      next: (sale) => {
-        this.orderService.setCartFromSale(sale);
-        this.lastDraftSaleId = sale?.id ?? id;
-        this.selectedCustomerId = sale?.customerId ?? null;
-        this.orderNote = sale?.note || '';
+    const cached = this.orderService.heldOrders().find(ticket => ticket.id === id);
+    if (cached) {
+      this.orderService.setCartFromHeldOrder(cached);
+      this.activeOpenTicketId = id;
+      this.lastDraftSaleId = null;
+      this.selectedCustomerId = cached.customerId ?? null;
+      this.orderNote = cached.comment || '';
+      if (cached.tableName) {
+        this.mode.set('DINE_IN');
+        this.selectedTable.set(cached.tableName);
+      }
+      this.creditMode.set(false);
+      this.showHold.set(false);
+      if (showToast) {
+        this.toast.success('Open ticket resumed');
+      }
+      return;
+    }
+
+    this.orderService.getOpenTicket(id).subscribe({
+      next: (ticket) => {
+        if (!ticket) {
+          this.resumeSaleRecord(id, showToast);
+          return;
+        }
+        const normalized = {
+          id: Number(ticket.id),
+          code: ticket.code || `#${ticket.id}`,
+          status: ticket.status || 'HOLD',
+          total: Number(ticket.total ?? 0),
+          createdAt: ticket.createdAt || new Date().toISOString(),
+          customerId: ticket.customerId ?? null,
+          comment: ticket.comment ?? null,
+          displayName: ticket.displayName ?? null,
+          tableName: ticket.tableName ?? null,
+          items: (ticket.items || ticket.cart || []).map((line: any, index: number) => ({
+            id: String(line.id ?? `ticket_${ticket.id}_line_${index}`),
+            product: {
+              id: Number(line.product?.id ?? 0),
+              sku: line.product?.sku ?? '',
+              barcode: line.product?.barcode ?? '',
+              nameEn: line.product?.nameEn ?? '',
+              nameKm: line.product?.nameKm ?? '',
+              price: Number(line.unitPrice ?? line.product?.price ?? 0),
+              imageUrl: null
+            },
+            qty: Number(line.qty ?? 1),
+            discount: Number(line.discount ?? 0),
+            unitPrice: Number(line.unitPrice ?? line.product?.price ?? 0),
+            note: line.note,
+            addedAt: Number(line.addedAt ?? Date.now())
+          }))
+        };
+        this.orderService.setCartFromHeldOrder(normalized as any);
+        this.activeOpenTicketId = id;
+        this.lastDraftSaleId = null;
+        this.selectedCustomerId = normalized.customerId ?? null;
+        this.orderNote = normalized.comment || '';
+        if (normalized.tableName) {
+          this.mode.set('DINE_IN');
+          this.selectedTable.set(normalized.tableName);
+        }
         this.creditMode.set(false);
         this.showHold.set(false);
-        this.orderService.loadHeldOrders();
         if (showToast) {
-          this.toast.success('Order resumed');
+          this.toast.success('Open ticket resumed');
         }
       },
+      error: () => this.resumeSaleRecord(id, showToast)
+    });
+  }
+
+  private resumeSaleRecord(id: number, showToast: boolean) {
+    this.orderService.getSaleById(id).subscribe({
+      next: (sale) => {
+        if (!sale) {
+          this.toast.error('Draft sale not found');
+          return;
+        }
+        const applySale = (resolvedSale: any, resumedFromHold: boolean) => {
+          this.orderService.setCartFromSale(resolvedSale);
+          this.activeOpenTicketId = null;
+          this.lastDraftSaleId = resolvedSale?.id ?? id;
+          this.selectedCustomerId = resolvedSale?.customerId ?? null;
+          this.orderNote = resolvedSale?.note || '';
+          if (resolvedSale?.tableNumber) {
+            this.mode.set('DINE_IN');
+            this.selectedTable.set(resolvedSale.tableNumber);
+          }
+          this.creditMode.set(false);
+          this.showHold.set(false);
+          if (showToast) {
+            this.toast.success(resumedFromHold ? 'Held sale resumed' : 'Draft sale resumed');
+          }
+        };
+
+        if (sale.status === 'HOLD') {
+          this.orderService.resumeSale(id).subscribe({
+            next: (resumedSale) => applySale(resumedSale, true),
+            error: (err) => {
+              const message = err?.error?.message || 'Failed to resume held sale';
+              this.toast.error(message);
+            }
+          });
+          return;
+        }
+
+        applySale(sale, false);
+      },
       error: (err) => {
-        const message = err?.error?.message || 'Failed to resume held order';
+        const message = err?.error?.message || 'Failed to resume draft sale';
         this.toast.error(message);
       }
     });
@@ -1919,7 +2145,9 @@ export class PosPageComponent {
     this.showDiscardConfirm.set(false);
     this.orderService.clearCart();
     this.lastDraftSaleId = null;
-    this.toast.info('Order discarded');
+    const preservedOpenTicket = this.activeOpenTicketId;
+    this.activeOpenTicketId = null;
+    this.toast.info(preservedOpenTicket ? 'Working copy discarded. Open ticket preserved.' : 'Order discarded');
   }
 
   getSelectedCustomer() {
@@ -2010,19 +2238,36 @@ export class PosPageComponent {
       return;
     }
     const finalizeCredit = (saleId: number) => {
+      const activeOpenTicketId = this.activeOpenTicketId;
       this.orderService.creditSale(saleId).subscribe({
         next: () => {
-          this.orderService.clearCart();
-          this.lastDraftSaleId = null;
-          this.loadCustomers();
-          this.toast.success('Sale saved on customer credit');
+          this.refreshProductCatalog();
+          const finishSuccess = () => {
+            this.orderService.clearCart();
+            this.lastDraftSaleId = null;
+            this.activeOpenTicketId = null;
+            this.orderService.loadHeldOrders();
+            this.loadCustomers();
+            this.toast.success('Sale saved on customer credit');
+          };
+          if (activeOpenTicketId) {
+            this.orderService.deleteOpenTicket(activeOpenTicketId).subscribe({
+              next: () => finishSuccess(),
+              error: () => {
+                finishSuccess();
+                this.toast.warning('Credit sale saved, but the open ticket could not be removed automatically.');
+              }
+            });
+            return;
+          }
+          finishSuccess();
         },
-        error: (err) => {
-          const message = err?.error?.message || 'Failed to save credit sale';
-          this.toast.error(message);
-        }
-      });
-    };
+      error: (err) => {
+        const message = err?.error?.message || 'Failed to save credit sale';
+        this.toast.error(message);
+      }
+    });
+  };
 
     if (this.lastDraftSaleId) {
       finalizeCredit(this.lastDraftSaleId);
@@ -2033,6 +2278,10 @@ export class PosPageComponent {
       next: sale => finalizeCredit(sale.id),
       error: () => this.toast.error('Failed to create sale draft for credit')
     });
+  }
+
+  private refreshProductCatalog() {
+    this.productService.loadProducts(this.query, this.selectedCategory());
   }
 
   openRefundEntryModal() {
@@ -2551,8 +2800,11 @@ export class PosPageComponent {
       case 'sale':
         this.focusSearch();
         break;
+      case 'tickets':
+        this.router.navigate(['/draftsale']);
+        break;
       case 'orders':
-        this.router.navigate(['/bills']);
+        this.router.navigate(['/salehistory']);
         break;
       case 'tables':
         this.showTableSelector.set(true);
@@ -2578,13 +2830,13 @@ export class PosPageComponent {
         this.holdOrder();
         break;
       case 'orders':
-        this.router.navigate(['/bills']);
+        this.router.navigate(['/salehistory']);
         break;
       case 'discount':
         this.openDiscount();
         break;
       case 'customer':
-        this.showCustomerModal.set(true);
+        this.router.navigate(['/customers']);
         break;
       case 'note':
         this.openOrderNote();
@@ -2652,7 +2904,12 @@ export class PosPageComponent {
       this.customerActionsOpen.set(false);
     }
 
-    if (!target.closest('.cust-dropdown') && !target.closest('.cust-selected-card')) {
+    if (
+      !target.closest('.cust-dropdown')
+      && !target.closest('.cust-selected-card')
+      && !target.closest('.customer-mobile-card')
+      && !target.closest('.cart-customer-card')
+    ) {
       this.customerPickerOpen.set(false);
     }
 
@@ -2817,5 +3074,30 @@ export class PosPageComponent {
 
   t(key: string): string {
     return this.i18n.t(key);
+  }
+
+  sectionLabel(section: PosMenuSection): string {
+    const keyMap: Record<string, string> = {
+      sale: 'pos.cashier.sale',
+      orders: 'pos.cashier.sale_history',
+      tickets: 'pos.cashier.open_draft',
+      customers: 'pos.cashier.customers',
+      tables: 'pos.cashier.tables'
+    };
+    return keyMap[section.id] ? this.t(keyMap[section.id]) : section.label;
+  }
+
+  quickActionLabel(action: PosQuickAction): string {
+    const keyMap: Record<string, string> = {
+      hold: 'pos.cashier.save_draft',
+      tickets: 'pos.cashier.open_draft',
+      orders: 'pos.cashier.sale_history',
+      discount: 'pos.cashier.discount',
+      customer: 'pos.cashier.customer',
+      note: 'pos.cashier.note',
+      clear: 'common.clear',
+      charge: 'pos.cashier.charge'
+    };
+    return keyMap[action.id] ? this.t(keyMap[action.id]) : action.label;
   }
 }

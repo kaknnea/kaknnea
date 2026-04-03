@@ -245,11 +245,11 @@ export class AppShellComponent {
   private getDomainOrder(): NavigationDomain['id'][] {
     switch (this.roleProfile()) {
       case 'cashier':
-        return ['home', 'sales', 'lists', 'reports', 'tools'];
+        return ['sales', 'lists', 'reports', 'tools'];
       case 'manager':
-        return ['home', 'create', 'lists', 'sales', 'purchases', 'products', 'production', 'reports', 'accounting', 'tools'];
+        return ['create', 'lists', 'sales', 'purchases', 'products', 'reports', 'accounting', 'tools'];
       default:
-        return ['home', 'create', 'lists', 'sales', 'purchases', 'products', 'production', 'reports', 'accounting', 'tools'];
+        return ['create', 'lists', 'sales', 'purchases', 'products', 'reports', 'accounting', 'tools'];
     }
   }
 

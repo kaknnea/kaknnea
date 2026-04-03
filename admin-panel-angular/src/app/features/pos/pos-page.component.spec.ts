@@ -85,12 +85,21 @@ class MockSearchService {
 }
 
 class MockApiService {
-  get = jasmine.createSpy('get').and.returnValue(of([]));
+  get = jasmine.createSpy('get').and.callFake((url: string) => {
+    if (url === '/api/customers') {
+      return of([
+        { id: 11, nameEn: 'Alice Sok', nameKm: 'អាលីស', phone: '012345678' },
+        { id: 12, nameEn: 'Bora Chan', nameKm: 'បូរ៉ា', phone: '098765432' }
+      ]);
+    }
+    return of([]);
+  });
   post = jasmine.createSpy('post').and.returnValue(of({}));
 }
 
 class MockLayoutService {
   sidebarOpen = signal(false);
+  isMobile = signal(false);
 }
 
 class MockKeyboardShortcutService {
@@ -115,6 +124,7 @@ describe('PosPageComponent UI/UX', () => {
   let component: PosPageComponent;
   let saleService: MockSaleService;
   let api: MockApiService;
+  let layout: MockLayoutService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -147,6 +157,7 @@ describe('PosPageComponent UI/UX', () => {
     component = fixture.componentInstance;
     saleService = TestBed.inject(SaleService) as unknown as MockSaleService;
     api = TestBed.inject(ApiService) as unknown as MockApiService;
+    layout = TestBed.inject(LayoutService) as unknown as MockLayoutService;
 
     fixture.detectChanges();
   });
@@ -180,16 +191,19 @@ describe('PosPageComponent UI/UX', () => {
       const cartPanel = fixture.nativeElement.querySelector('pos-cart-panel');
       expect(cartPanel).toBeTruthy();
       expect(cartPanel.querySelector('.cart-item-image') || cartPanel.querySelector('app-icon')).toBeTruthy();
-      expect(cartPanel.querySelector('.sticky-action-bar')).toBeTruthy();
+      expect(
+        cartPanel.querySelector('.cart-action-shell') ||
+        cartPanel.querySelector('.cart-pay-btn')
+      ).toBeTruthy();
       done();
     }, 100);
   });
 
   it('should render header with logo and date/time', () => {
-    const header = fixture.nativeElement.querySelector('header');
+    const header = fixture.nativeElement.querySelector('header.pos-toolbar');
     expect(header).toBeTruthy();
-    expect(header.querySelector('.logo')).toBeTruthy();
-    expect(header.querySelector('.date-time')).toBeTruthy();
+    expect(header.querySelector('.ptb-datetime')).toBeTruthy();
+    expect(header.querySelector('.ptb-clock-icon')).toBeTruthy();
   });
 
   it('keyboard shortcuts should change modes and focus search', () => {
@@ -255,6 +269,56 @@ describe('PosPageComponent UI/UX', () => {
     const panelIcons = cartPanel.querySelectorAll('app-icon');
     expect(panelIcons.length).toBeGreaterThanOrEqual(1);
   });
+
+  it('should open the mobile customer picker from the cart drawer and keep it visible', fakeAsync(() => {
+    layout.isMobile.set(true);
+    component.cartDrawerOpen.set(true);
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+
+    const customerCard = fixture.nativeElement.querySelector('.cart-customer-card') as HTMLButtonElement | null;
+    expect(customerCard).toBeTruthy();
+
+    customerCard?.click();
+    fixture.detectChanges();
+    tick(60);
+    fixture.detectChanges();
+
+    expect(component.customerPickerOpen()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.customer-mobile-card')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.cart-drawer.cart-drawer-open')).toBeTruthy();
+  }));
+
+  it('should select a customer from the mobile picker and update the cart summary', fakeAsync(() => {
+    layout.isMobile.set(true);
+    component.customers.set([
+      { id: 11, nameEn: 'Alice Sok', nameKm: 'អាលីស', phone: '012345678' },
+      { id: 12, nameEn: 'Bora Chan', nameKm: 'បូរ៉ា', phone: '098765432' }
+    ]);
+    component.cartDrawerOpen.set(true);
+    component.openCustomerPicker();
+    fixture.detectChanges();
+    tick(60);
+    fixture.detectChanges();
+
+    const options = Array.from(fixture.nativeElement.querySelectorAll('.customer-mobile-card .cust-option')) as HTMLButtonElement[];
+    const aliceOption = options.find(button => (button.textContent || '').includes('Alice Sok'));
+    expect(aliceOption).toBeTruthy();
+
+    aliceOption?.click();
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+
+    expect(component.selectedCustomerId).toBe(11);
+    expect(component.customerPickerOpen()).toBeFalse();
+
+    const summaryName = fixture.nativeElement.querySelector('.cart-customer-name') as HTMLElement | null;
+    const summarySub = fixture.nativeElement.querySelector('.cart-customer-sub') as HTMLElement | null;
+    expect(summaryName?.textContent).toContain('អាលីស');
+    expect(summarySub?.textContent).toContain('012345678');
+  }));
 
   it('should be responsive (no horizontal scroll on mobile)', () => {
     fixture.nativeElement.style.width = '375px'; // simulate mobile

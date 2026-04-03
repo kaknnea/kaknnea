@@ -7,6 +7,9 @@ import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.Transaction;
 import com.kaknnea.pos.dto.CreditCollectionDtos;
+import com.kaknnea.pos.dto.CustomerDtos;
+import com.kaknnea.pos.domain.CustomerAdjustment;
+import com.kaknnea.pos.repository.CustomerAdjustmentRepository;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.CustomerCreditAccountRepository;
 import com.kaknnea.pos.repository.CustomerCreditAllocationRepository;
@@ -53,6 +56,8 @@ public class CreditCollectionService {
     private CustomerCreditAllocationRepository allocationRepository;
     @Autowired
     private CustomerCreditAccountRepository creditAccountRepository;
+    @Autowired
+    private CustomerAdjustmentRepository adjustmentRepository;
 
     public CreditCollectionService() {
         // Default constructor for Spring
@@ -172,7 +177,7 @@ public class CreditCollectionService {
         allocationRepository.save(allocation);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public CreditCollectionDtos.LedgerResponse getLedger(Long customerId) {
         synchronizeCustomerState(customerId);
         Customer customer = requireCustomer(customerId);
@@ -252,6 +257,18 @@ public class CreditCollectionService {
             entry.setAmount(scale(payment.getAmount()));
             entry.setNote(payment.getNotes());
             entry.setCreatedAt(payment.getCreatedAt() == null ? null : payment.getCreatedAt().toString());
+            entries.add(entry);
+        }
+
+        // Include credit/debit note adjustments in ledger
+        for (CustomerAdjustment adj : adjustmentRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)) {
+            CreditCollectionDtos.LedgerEntry entry = new CreditCollectionDtos.LedgerEntry();
+            entry.setEntryType(adj.getType().name()); // CREDIT_NOTE or DEBIT_NOTE
+            entry.setTargetType("CUSTOMER");
+            entry.setAmount(adj.getType() == CustomerAdjustment.AdjustmentType.CREDIT_NOTE
+                    ? scale(adj.getAmount().negate()) : scale(adj.getAmount()));
+            entry.setNote((adj.getReason() != null ? adj.getReason() + " | " : "") + (adj.getNote() != null ? adj.getNote() : ""));
+            entry.setCreatedAt(adj.getCreatedAt() == null ? null : adj.getCreatedAt().toString());
             entries.add(entry);
         }
 
@@ -469,6 +486,91 @@ public class CreditCollectionService {
         return response;
     }
 
+    @Transactional
+    public CustomerDtos.OpeningBalanceResponse createOpeningBalance(
+            Long customerId, CustomerDtos.OpeningBalanceRequest request) {
+        Customer customer = requireCustomer(customerId);
+        BigDecimal amount = normalizeAmount(request.getAmount());
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException("Opening balance amount must be greater than zero");
+        }
+        if (openingBalanceRepository.existsByCustomerId(customerId)) {
+            throw new ApiException("Opening balance already exists for this customer. Use Debit Note or Credit Note instead.");
+        }
+        CustomerCreditOpeningBalance ob = new CustomerCreditOpeningBalance();
+        ob.setCustomer(customer);
+        ob.setOriginalAmount(amount);
+        ob.setRemainingAmount(amount);
+        ob.setNote(request.getNote());
+        openingBalanceRepository.save(ob);
+        recalculateCustomerCreditBalance(customer);
+        CustomerDtos.OpeningBalanceResponse resp = new CustomerDtos.OpeningBalanceResponse();
+        resp.setId(ob.getId());
+        resp.setOriginalAmount(ob.getOriginalAmount());
+        resp.setRemainingAmount(ob.getRemainingAmount());
+        resp.setNote(ob.getNote());
+        resp.setCreatedAt(ob.getCreatedAt() == null ? null : ob.getCreatedAt().toString());
+        return resp;
+    }
+
+    @Transactional
+    public CreditCollectionDtos.AdjustmentResponse createAdjustment(
+            Long customerId, CreditCollectionDtos.AdjustmentRequest request) {
+        Customer customer = requireCustomer(customerId);
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException("Adjustment amount must be greater than zero");
+        }
+        if (request.getReason() == null || request.getReason().trim().isEmpty()) {
+            throw new ApiException("Adjustment reason is required");
+        }
+        String typeStr = request.getType() == null ? "" : request.getType().trim().toUpperCase(java.util.Locale.ROOT);
+        CustomerAdjustment.AdjustmentType type;
+        try { type = CustomerAdjustment.AdjustmentType.valueOf(typeStr); }
+        catch (IllegalArgumentException e) { throw new ApiException("type must be CREDIT_NOTE or DEBIT_NOTE"); }
+        BigDecimal amount = scale(request.getAmount());
+        if (type == CustomerAdjustment.AdjustmentType.CREDIT_NOTE) {
+            BigDecimal outstanding = outstandingOfCustomer(customerId);
+            if (amount.compareTo(outstanding) > 0) {
+                throw new ApiException("Credit note amount cannot exceed customer outstanding balance");
+            }
+        }
+        CustomerAdjustment adj = new CustomerAdjustment();
+        adj.setCustomer(customer);
+        adj.setType(type);
+        adj.setReferenceNumber("ADJ-" + customerId + "-" + UUID.randomUUID().toString().substring(0,8).toUpperCase(java.util.Locale.ROOT));
+        adj.setAmount(amount);
+        adj.setReason(request.getReason().trim());
+        adj.setNote(request.getNote());
+        adj.setCreatedBy(SecurityUtil.currentUsername());
+        adjustmentRepository.save(adj);
+        recalculateCustomerCreditBalance(customer);
+        return toAdjustmentResponse(adj);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<CreditCollectionDtos.AdjustmentResponse> listAdjustments(Long customerId) {
+        requireCustomer(customerId);
+        return adjustmentRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)
+                .stream().map(this::toAdjustmentResponse).toList();
+    }
+
+    private CreditCollectionDtos.AdjustmentResponse toAdjustmentResponse(CustomerAdjustment adj) {
+        CreditCollectionDtos.AdjustmentResponse r = new CreditCollectionDtos.AdjustmentResponse();
+        r.setId(adj.getId());
+        r.setType(adj.getType().name());
+        r.setReferenceNumber(adj.getReferenceNumber());
+        r.setAmount(adj.getAmount());
+        r.setReason(adj.getReason());
+        r.setNote(adj.getNote());
+        r.setCreatedBy(adj.getCreatedBy());
+        r.setCreatedAt(adj.getCreatedAt() == null ? null : adj.getCreatedAt().toString());
+        return r;
+    }
+
+    public void syncBalanceForCustomer(Long customerId) {
+        recalculateCustomerCreditBalance(requireCustomer(customerId));
+    }
+
     private void recalculateCustomerCreditBalance(Customer customer) {
         BigDecimal totalCreditSales = saleRepository.findByCustomerIdAndStatusOrderByCreditDueAtAscCreatedAtAsc(
                 customer.getId(),
@@ -485,11 +587,18 @@ public class CreditCollectionService {
                 .map(this::scale)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal next = scale(totalCreditSales.add(openingRemaining));
-        customer.setCreditBalance(next);
+        // CREDIT_NOTE reduces balance; DEBIT_NOTE increases balance
+        BigDecimal adjustmentNet = adjustmentRepository.findByCustomerIdOrderByCreatedAtDesc(customer.getId())
+                .stream()
+                .map(adj -> adj.getType() == CustomerAdjustment.AdjustmentType.CREDIT_NOTE
+                        ? adj.getAmount().negate() : adj.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal next = scale(totalCreditSales.add(openingRemaining).add(adjustmentNet));
+        BigDecimal nextBalance = next.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : next;
+        customer.setCreditBalance(nextBalance);
         customerRepository.save(customer);
         creditAccountRepository.findByCustomerId(customer.getId()).ifPresent(account -> {
-            account.setBalance(next);
+            account.setBalance(nextBalance);
             account.setCreditLimit(customer.getCreditLimit());
             creditAccountRepository.save(account);
         });
@@ -510,7 +619,13 @@ public class CreditCollectionService {
                 .map(this::scale)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return scale(totalCreditSales.add(openingRemaining));
+        BigDecimal adjNet = adjustmentRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)
+                .stream()
+                .map(adj -> adj.getType() == CustomerAdjustment.AdjustmentType.CREDIT_NOTE
+                        ? adj.getAmount().negate() : adj.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal result = scale(totalCreditSales.add(openingRemaining).add(adjNet));
+        return result.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : result;
     }
 
     private Payment.PaymentMethod resolvePaymentMethod(String paymentMethod) {

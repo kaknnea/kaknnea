@@ -79,8 +79,8 @@ export const APP_NAV_DOMAINS: NavigationDomain[] = [
   },
   {
     id: 'products',
-    label: 'Products',
-    subtitle: 'Catalog · Inventory · Categories',
+    label: 'Inventory',
+    subtitle: 'Product/Item · Inventory · Categories',
     icon: 'sell',
     accent: '#3b82f6',
     defaultOpen: false
@@ -138,7 +138,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   // ── Create ────────────────────────────────────────────────────────────────
   {
     id: 'create-sale',
-    label: 'New Sale',
+    label: 'New Sale (POS)',
     icon: 'add_shopping_cart',
     domain: 'create',
     path: '/pos',
@@ -150,7 +150,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   },
   {
     id: 'create-invoice',
-    label: 'New Invoice',
+    label: 'New Sale Invoice',
     icon: 'post_add',
     domain: 'create',
     path: '/sales-orders/new',
@@ -173,17 +173,17 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     dashboardPriority: 3
   },
   {
-    id: 'create-purchase-order',
-    label: 'New Purchase Order',
-    icon: 'add_business',
+    id: 'create-expense',
+    label: 'New Expense',
+    icon: 'receipt_long',
     domain: 'create',
-    path: '/purchases',
-    queryParams: { tab: 'PO', create: '1' },
-    permission: 'PURCHASE_MANAGE',
+    path: '/expenses',
+    queryParams: { create: '1' },
+    permission: 'EXPENSE_MANAGE',
     status: 'live',
     phase: 'Now',
-    description: 'Create a new purchase order',
-    dashboardPriority: 7
+    description: 'Record a new business expense',
+    dashboardPriority: 4
   },
   {
     id: 'create-product',
@@ -195,7 +195,33 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     status: 'live',
     phase: 'Now',
     description: 'Add a new product to the catalog',
-    dashboardPriority: 4
+    dashboardPriority: 5
+  },
+  {
+    id: 'create-purchase-order',
+    label: 'New Purchase Order',
+    icon: 'add_business',
+    domain: 'create',
+    path: '/purchases',
+    queryParams: { tab: 'PO', create: '1' },
+    permission: 'PURCHASE_MANAGE',
+    status: 'live',
+    phase: 'Now',
+    description: 'Create a new purchase order',
+    dashboardPriority: 6
+  },
+  {
+    id: 'create-vendor',
+    label: 'New Vendor',
+    icon: 'storefront',
+    domain: 'create',
+    path: '/suppliers',
+    queryParams: { create: '1' },
+    permission: 'SUPPLIER_MANAGE',
+    status: 'live',
+    phase: 'Now',
+    description: 'Add a new vendor record',
+    dashboardPriority: 7
   },
 
   // ── Lists ─────────────────────────────────────────────────────────────────
@@ -234,18 +260,6 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     phase: 'Now',
     description: 'Full product and service catalog'
   },
-  {
-    id: 'lists-invoices',
-    label: 'Invoices',
-    icon: 'receipt_long',
-    domain: 'lists',
-    path: '/sales-orders',
-    permission: 'POS_SALE',
-    status: 'live',
-    phase: 'Now',
-    description: 'Customer invoice list and payment tracking'
-  },
-
   // ── Sales ─────────────────────────────────────────────────────────────────
   {
     id: 'sales-pos',
@@ -260,18 +274,18 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   },
   {
     id: 'sales-open-tickets',
-    label: 'Open Tickets',
+    label: 'Draft Sale',
     icon: 'confirmation_number',
     domain: 'sales',
-    path: '/bills',
+    path: '/draftsale',
     permission: 'POS_SALE',
     status: 'live',
     phase: 'Now',
-    description: 'Held tickets and open orders'
+    description: 'Unfinished orders saved as drafts'
   },
   {
     id: 'sales-orders',
-    label: 'Sales Orders',
+    label: 'Sale/Invoice',
     icon: 'assignment',
     domain: 'sales',
     path: '/sales-orders',
@@ -285,7 +299,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     label: 'Transactions',
     icon: 'payments',
     domain: 'sales',
-    path: '/transactions',
+    path: '/salehistory',
     permission: 'POS_SALE',
     status: 'live',
     phase: 'Now',
@@ -309,9 +323,8 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     id: 'purchases-rfq',
     label: 'Request for Quote',
     icon: 'request_quote',
-    domain: 'lists',
-    path: '/purchases',
-    queryParams: { tab: 'RFQ' },
+    domain: 'purchases',
+    path: '/purchases/rfqs',
     permission: 'PURCHASE_MANAGE',
     status: 'live',
     phase: 'Now',
@@ -321,9 +334,8 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     id: 'purchases-po',
     label: 'Purchase Orders',
     icon: 'list_alt',
-    domain: 'lists',
-    path: '/purchases',
-    queryParams: { tab: 'PO' },
+    domain: 'purchases',
+    path: '/purchases/orders',
     permission: 'PURCHASE_MANAGE',
     status: 'live',
     phase: 'Now',
@@ -332,32 +344,52 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
   {
     id: 'purchases-grn',
     label: 'Goods Receipt',
-    icon: 'download',
-    domain: 'lists',
-    path: '/purchases',
-    queryParams: { tab: 'GRN' },
+    icon: 'move_to_inbox',
+    domain: 'purchases',
+    path: '/purchases/receipts',
     permission: 'PURCHASE_MANAGE',
     status: 'live',
     phase: 'Now',
-    description: 'Receive and inspect incoming goods'
+    description: 'Receive and inspect incoming goods — stock moves here'
+  },
+  {
+    id: 'purchases-bills',
+    label: 'Supplier Bills',
+    icon: 'description',
+    domain: 'purchases',
+    path: '/purchases/bills',
+    permission: 'PURCHASE_MANAGE',
+    status: 'live',
+    phase: 'Now',
+    description: 'Supplier invoices that can also receive stock immediately'
+  },
+  {
+    id: 'purchases-payments',
+    label: 'Bill Payments',
+    icon: 'payments',
+    domain: 'purchases',
+    path: '/purchases/payments',
+    permission: 'PURCHASE_MANAGE',
+    status: 'live',
+    phase: 'Now',
+    description: 'Record payments against supplier bills'
   },
   {
     id: 'purchases-returns',
     label: 'Purchase Returns',
     icon: 'assignment_return',
-    domain: 'lists',
-    path: '/purchases',
-    queryParams: { tab: 'RETURN' },
+    domain: 'purchases',
+    path: '/purchases/returns',
     permission: 'PURCHASE_MANAGE',
     status: 'live',
     phase: 'Now',
-    description: 'Return goods to vendors'
+    description: 'Return goods to vendors — stock moves here'
   },
 
   // ── Products ──────────────────────────────────────────────────────────────
   {
     id: 'products-catalog',
-    label: 'Products',
+    label: 'Product/Item',
     icon: 'sell',
     domain: 'products',
     path: '/products',
@@ -580,7 +612,7 @@ export const APP_NAV_ITEMS: NavigationItem[] = [
     id: 'accounting-expenses',
     label: 'Expenses',
     icon: 'receipt_long',
-    domain: 'lists',
+    domain: 'accounting',
     path: '/expenses',
     permission: 'EXPENSE_MANAGE',
     status: 'live',

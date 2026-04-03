@@ -610,6 +610,10 @@ public class ReportService {
                                 sales.stream().map(Sale::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add));
                 summary.setTotalNetSales(
                                 sales.stream().map(Sale::getGrandTotal).reduce(BigDecimal.ZERO, BigDecimal::add));
+                summary.setTotalPaidAmount(
+                                sales.stream().map(this::salesReportPaidAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+                summary.setTotalBalance(
+                                sales.stream().map(this::salesReportBalance).reduce(BigDecimal.ZERO, BigDecimal::add));
                 summary.setTotalTax(sales.stream().map(Sale::getTaxAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
                 summary.setTotalDiscount(
                                 sales.stream().map(Sale::getDiscountAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -625,6 +629,8 @@ public class ReportService {
                                 .sorted(Comparator.comparing(Sale::getCreatedAt).reversed())
                                 .map(sale -> {
                                         ReportDtos.SalesDetail detail = new ReportDtos.SalesDetail();
+                                        BigDecimal paidAmount = salesReportPaidAmount(sale);
+                                        BigDecimal balance = salesReportBalance(sale);
                                         detail.setSaleId(sale.getId());
                                         detail.setSaleNumber(sale.getId().toString());
                                         detail.setSaleDate(
@@ -644,6 +650,8 @@ public class ReportService {
                                                                         : "Unknown");
                                         detail.setGrossAmount(sale.getSubtotal());
                                         detail.setNetAmount(sale.getGrandTotal());
+                                        detail.setPaidAmount(paidAmount);
+                                        detail.setBalance(balance);
                                         detail.setTaxAmount(sale.getTaxAmount());
                                         detail.setDiscountAmount(sale.getDiscountAmount());
                                         detail.setPaymentMethod(
@@ -760,6 +768,25 @@ public class ReportService {
                 return response;
         }
 
+        private BigDecimal salesReportPaidAmount(Sale sale) {
+                if (sale.getPaidAmount() != null) {
+                        return sale.getPaidAmount().max(BigDecimal.ZERO);
+                }
+                if (sale.getPayments() == null) {
+                        return BigDecimal.ZERO;
+                }
+                return sale.getPayments().stream()
+                                .map(Payment::getAmount)
+                                .filter(java.util.Objects::nonNull)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                                .max(BigDecimal.ZERO);
+        }
+
+        private BigDecimal salesReportBalance(Sale sale) {
+                BigDecimal total = sale.getGrandTotal() != null ? sale.getGrandTotal() : BigDecimal.ZERO;
+                return total.subtract(salesReportPaidAmount(sale)).max(BigDecimal.ZERO);
+        }
+
         // EOD Owner Report Methods
         @Transactional
         public ReportDtos.EodRunResponse runEodReport(LocalDate eodDate, String processedBy) {
@@ -796,15 +823,21 @@ public class ReportService {
         }
 
         public ReportDtos.EodReportResponse getEodReport(LocalDate date) {
-                EodSnapshot snapshot = eodSnapshotRepository.findCompletedByDate(date)
-                                .orElseThrow(() -> new ApiException("EOD report not found for date: " + date));
+                Optional<EodSnapshot> snapshot = eodSnapshotRepository.findCompletedByDate(date);
+                if (snapshot.isPresent()) {
+                        return buildEodReportFromSnapshot(snapshot.get());
+                }
+                return buildLiveEodReport(date);
+        }
 
+        private ReportDtos.EodReportResponse buildEodReportFromSnapshot(EodSnapshot snapshot) {
                 ReportDtos.EodReportResponse response = new ReportDtos.EodReportResponse();
 
-                // Summary
                 ReportDtos.EodSummary summary = new ReportDtos.EodSummary();
                 summary.setEodDate(snapshot.getEodDate());
                 summary.setStatus(snapshot.getStatus());
+                summary.setSource("SNAPSHOT");
+                summary.setSnapshotBacked(true);
                 summary.setNetSalesToday(snapshot.getNetSalesToday());
                 summary.setCashCollectedToday(snapshot.getCashCollectedToday());
                 summary.setNewCreditToday(snapshot.getNewCreditToday());
@@ -815,31 +848,144 @@ public class ReportService {
                 summary.setProcessedAt(snapshot.getProcessedAt());
                 response.setSummary(summary);
 
-                // Invoice rows
                 List<ReportDtos.EodInvoiceRow> invoiceRows = snapshot.getInvoiceSnapshots().stream()
                                 .map(this::mapToEodInvoiceRow)
                                 .sorted((a, b) -> Integer.compare(b.getDaysOutstanding(), a.getDaysOutstanding()))
                                 .collect(Collectors.toList());
                 response.setInvoices(invoiceRows);
 
-                // Collection summary
                 List<ReportDtos.EodCollectionSummary> collectionSummary = snapshot.getCollectionSummaries().stream()
                                 .map(this::mapToEodCollectionSummary)
                                 .collect(Collectors.toList());
                 response.setCollectionSummary(collectionSummary);
 
-                // Aging summary
                 List<ReportDtos.EodAgingSummary> agingSummary = snapshot.getAgingSummaries().stream()
                                 .map(this::mapToEodAgingSummary)
                                 .collect(Collectors.toList());
                 response.setAgingSummary(agingSummary);
 
-                // Customer credits
                 List<ReportDtos.EodCustomerCredit> customerCredits = snapshot.getCustomerCredits().stream()
                                 .map(this::mapToEodCustomerCredit)
                                 .collect(Collectors.toList());
                 response.setCustomerCredits(customerCredits);
 
+                return response;
+        }
+
+        private ReportDtos.EodReportResponse buildLiveEodReport(LocalDate date) {
+                var start = date.atStartOfDay().toInstant(ZoneOffset.UTC);
+                var end = date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+
+                List<Sale> todaySales = filterSalesByRange(start, end);
+                List<Sale> allSales = saleRepository.findAll();
+                List<Sale> outstandingSales = allSales.stream()
+                                .filter(sale -> calculateBalance(sale).compareTo(BigDecimal.ZERO) > 0)
+                                .toList();
+
+                ReportDtos.EodSummary summary = new ReportDtos.EodSummary();
+                summary.setEodDate(date);
+                summary.setStatus("LIVE");
+                summary.setSource("LIVE");
+                summary.setSnapshotBacked(false);
+                summary.setNetSalesToday(todaySales.stream()
+                                .map(Sale::getGrandTotal)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                summary.setCashCollectedToday(todaySales.stream()
+                                .flatMap(sale -> sale.getPayments().stream())
+                                .filter(payment -> payment.getCreatedAt() != null)
+                                .filter(payment -> payment.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate()
+                                                .equals(date))
+                                .filter(payment -> "CASH".equals(payment.getMethod()) ||
+                                                "CARD".equals(payment.getMethod()) ||
+                                                "QR".equals(payment.getMethod()))
+                                .map(Payment::getAmount)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                summary.setNewCreditToday(todaySales.stream()
+                                .filter(sale -> "CREDIT".equals(sale.getStatus()))
+                                .map(Sale::getGrandTotal)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                summary.setTotalArBalance(outstandingSales.stream()
+                                .map(this::calculateBalance)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                summary.setOverdueGt30Days(outstandingSales.stream()
+                                .filter(sale -> java.time.temporal.ChronoUnit.DAYS.between(
+                                                sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate(),
+                                                date) > 30)
+                                .map(this::calculateBalance)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                summary.setTotalSalesCount(todaySales.size());
+                summary.setTotalPaymentsCount((int) todaySales.stream()
+                                .flatMap(sale -> sale.getPayments().stream())
+                                .filter(payment -> payment.getCreatedAt() != null)
+                                .filter(payment -> payment.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate()
+                                                .equals(date))
+                                .count());
+
+                List<ReportDtos.EodInvoiceRow> invoiceRows = allSales.stream()
+                                .map(sale -> mapSaleToLiveInvoiceRow(sale, date))
+                                .sorted((a, b) -> Integer.compare(b.getDaysOutstanding(), a.getDaysOutstanding()))
+                                .collect(Collectors.toList());
+
+                Map<String, List<Payment>> paymentsByMethod = todaySales.stream()
+                                .flatMap(sale -> sale.getPayments().stream())
+                                .filter(payment -> payment.getCreatedAt() != null)
+                                .filter(payment -> payment.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate()
+                                                .equals(date))
+                                .collect(Collectors.groupingBy(Payment::getMethod));
+                List<ReportDtos.EodCollectionSummary> collectionSummary = paymentsByMethod.entrySet().stream()
+                                .map(entry -> {
+                                        ReportDtos.EodCollectionSummary dto = new ReportDtos.EodCollectionSummary();
+                                        dto.setPaymentMethod(entry.getKey());
+                                        dto.setTotalAmount(entry.getValue().stream()
+                                                        .map(Payment::getAmount)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        dto.setTransactionCount(entry.getValue().size());
+                                        return dto;
+                                })
+                                .collect(Collectors.toList());
+
+                Map<String, List<ReportDtos.EodInvoiceRow>> invoicesByAging = invoiceRows.stream()
+                                .filter(row -> row.getBalance().compareTo(BigDecimal.ZERO) > 0)
+                                .collect(Collectors.groupingBy(ReportDtos.EodInvoiceRow::getAgingBucket));
+                List<ReportDtos.EodAgingSummary> agingSummary = invoicesByAging.entrySet().stream()
+                                .map(entry -> {
+                                        ReportDtos.EodAgingSummary dto = new ReportDtos.EodAgingSummary();
+                                        dto.setAgingBucket(entry.getKey());
+                                        dto.setTotalBalance(entry.getValue().stream()
+                                                        .map(ReportDtos.EodInvoiceRow::getBalance)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        dto.setInvoiceCount(entry.getValue().size());
+                                        return dto;
+                                })
+                                .collect(Collectors.toList());
+
+                List<ReportDtos.EodCustomerCredit> customerCredits = allSales.stream()
+                                .filter(sale -> sale.getCustomer() != null)
+                                .collect(Collectors.groupingBy(sale -> sale.getCustomer().getId()))
+                                .values().stream()
+                                .map(customerSales -> {
+                                        Customer customer = customerSales.get(0).getCustomer();
+                                        BigDecimal currentBalance = customerSales.stream()
+                                                        .map(this::calculateBalance)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                                        ReportDtos.EodCustomerCredit dto = new ReportDtos.EodCustomerCredit();
+                                        dto.setCustomerId(customer.getId());
+                                        dto.setCustomerName(customer.getNameEn());
+                                        dto.setCreditLimit(customer.getCreditLimit());
+                                        dto.setCurrentBalance(currentBalance);
+                                        dto.setStatus(calculateCreditStatus(customer.getCreditLimit(),
+                                                        currentBalance));
+                                        return dto;
+                                })
+                                .collect(Collectors.toList());
+
+                ReportDtos.EodReportResponse response = new ReportDtos.EodReportResponse();
+                response.setSummary(summary);
+                response.setInvoices(invoiceRows);
+                response.setCollectionSummary(collectionSummary);
+                response.setAgingSummary(agingSummary);
+                response.setCustomerCredits(customerCredits);
                 return response;
         }
 
@@ -1021,6 +1167,31 @@ public class ReportService {
                                 .map(Payment::getAmount)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
                 return total.subtract(paid);
+        }
+
+        private ReportDtos.EodInvoiceRow mapSaleToLiveInvoiceRow(Sale sale, LocalDate eodDate) {
+                BigDecimal paidAmount = sale.getPayments().stream()
+                                .map(Payment::getAmount)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal balance = sale.getGrandTotal().subtract(paidAmount);
+                int daysOutstanding = balance.compareTo(BigDecimal.ZERO) > 0
+                                ? (int) java.time.temporal.ChronoUnit.DAYS.between(
+                                                sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate(),
+                                                eodDate)
+                                : 0;
+
+                ReportDtos.EodInvoiceRow row = new ReportDtos.EodInvoiceRow();
+                row.setSaleId(sale.getId());
+                row.setInvoiceNo(sale.getClientRef());
+                row.setInvoiceDate(sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate());
+                row.setCustomerName(sale.getCustomer() != null ? sale.getCustomer().getNameEn() : "Walk-in");
+                row.setTotalSale(sale.getGrandTotal());
+                row.setPaidAmount(paidAmount);
+                row.setBalance(balance);
+                row.setDaysOutstanding(daysOutstanding);
+                row.setAgingBucket(calculateAgingBucket(daysOutstanding));
+                row.setPaymentStatus(calculatePaymentStatus(sale, balance));
+                return row;
         }
 
         private String calculateAgingBucket(int daysOutstanding) {

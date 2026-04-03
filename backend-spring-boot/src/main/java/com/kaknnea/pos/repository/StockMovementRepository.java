@@ -10,5 +10,8 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
 
     List<StockMovement> findAllByStoreIdOrderByCreatedAtDesc(Long storeId);
 
+    /** Replaces unbounded findAll() in movements(). Returns the 500 most recent movements across all stores. */
+    List<StockMovement> findTop500ByOrderByCreatedAtDesc();
+
     boolean existsByProductId(Long productId);
 }

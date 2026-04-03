@@ -36,6 +36,10 @@ interface ProductFormModel {
   bundleComponents: ProductBundleComponent[];
 }
 
+interface ProductTypeMeta {
+  label: string;
+}
+
 @Component({
   selector: 'app-product-form-page',
   standalone: true,
@@ -44,16 +48,14 @@ interface ProductFormModel {
     <div class="pos-page animate-slideUp product-form-page">
       <div class="pos-section product-form-shell">
         <div class="product-form-header">
-          <div>
+          <div class="product-form-header-copy">
             <div class="pos-label">
               <app-icon name="inventory_2" size="1rem" ariaHidden="true"></app-icon>
               {{ t('products.setup_label') }}
             </div>
-            <div class="pos-heading">{{ t('products.new_title') }}</div>
-            <div class="pos-subtitle">{{ t('products.new_subtitle') }}</div>
+            <div class="pos-heading">{{ isEditMode() ? (form().nameEn || form().nameKm || t('products.new_title')) : t('products.new_title') }}</div>
           </div>
           <div class="product-form-header-actions">
-            <a class="pos-secondary-button" routerLink="/price-lists">{{ t('products.price_lists') }}</a>
             <a class="pos-secondary-button" routerLink="/products">{{ t('common.close') }}</a>
           </div>
         </div>
@@ -61,123 +63,125 @@ interface ProductFormModel {
         <div class="product-create-layout">
           <div class="product-create-main">
             <div class="product-section-card">
-              <div class="product-section-title">Choose item type</div>
-              <div class="product-type-grid">
+              <div class="product-section-title">{{ t('products.form.choose_type') }}</div>
+              <div class="product-type-grid product-type-grid-compact">
                 <button
                   *ngFor="let option of quickTypeOptions"
                   type="button"
                   class="product-type-card"
                   [class.product-type-card-active]="form().productType === option.type"
                   (click)="selectProductType(option.type)">
-                  <div class="product-type-name">{{ option.label }}</div>
-                  <div class="product-type-copy">{{ option.description }}</div>
+                  <div class="product-type-name">{{ t('products.type.' + option.type.toLowerCase()) }}</div>
                 </button>
               </div>
             </div>
 
             <div class="product-section-card">
-              <div class="product-form-label-row">
-                <div>
-                  <div class="product-section-title">Essentials</div>
-                  <div class="product-section-copy">Only the fields needed to create the item and start selling or stocking it.</div>
-                </div>
-              </div>
+              <div class="product-section-title">{{ t('products.form.essentials') }}</div>
 
               <div class="product-form-grid">
                 <div>
-                  <label class="pos-label">English name</label>
-                  <input class="pos-input" placeholder="Enter English name" [ngModel]="form().nameEn" (ngModelChange)="updateField('nameEn', $event)" />
+                  <label class="pos-label">{{ t('products.field.name_en') }}</label>
+                  <input class="pos-input" [placeholder]="t('products.form.placeholder.name_en')" [ngModel]="form().nameEn" (ngModelChange)="updateField('nameEn', $event)" />
                 </div>
                 <div>
-                  <label class="pos-label">Khmer name</label>
-                  <input class="pos-input" placeholder="ឈ្មោះខ្មែរ" [ngModel]="form().nameKm" (ngModelChange)="updateField('nameKm', $event)" />
+                  <label class="pos-label">{{ t('products.field.name_km') }}</label>
+                  <input class="pos-input" [placeholder]="t('products.form.placeholder.name_km')" [ngModel]="form().nameKm" (ngModelChange)="updateField('nameKm', $event)" />
                 </div>
                 <div>
                   <div class="product-form-label-row">
-                    <label class="pos-label">Category</label>
+                    <label class="pos-label">{{ t('products.field.category') }}</label>
                     <button *ngIf="canManageCategory()" class="pos-secondary-button min-h-0 px-2.5 py-1.5" type="button" (click)="openQuickCategoryModal()">
                       <app-icon name="add" size="1rem" ariaHidden="true"></app-icon>
                     </button>
                   </div>
                   <select class="pos-input" data-testid="category-select" [ngModel]="form().categoryId" (ngModelChange)="updateField('categoryId', $event)">
-                    <option [ngValue]="null">Select category</option>
+                    <option [ngValue]="null">{{ t('products.field.select_category') }}</option>
                     <option *ngFor="let c of categories()" [ngValue]="c.id">{{ c.nameKm }} • {{ c.nameEn }}</option>
                   </select>
                 </div>
                 <div>
-                  <label class="pos-label">Sales unit</label>
+                  <label class="pos-label">{{ t('products.form.sales_unit') }}</label>
                   <select class="pos-input" [ngModel]="form().saleUnitId" (ngModelChange)="updateField('saleUnitId', $event)">
-                    <option [ngValue]="null">Select unit</option>
+                    <option [ngValue]="null">{{ t('products.form.select_unit') }}</option>
                     <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                   </select>
                 </div>
                 <div>
-                  <label class="pos-label">Sales price (KHR)</label>
+                  <label class="pos-label">{{ t('products.form.sales_price') }}</label>
                   <input class="pos-input" type="number" placeholder="0" [ngModel]="form().price" (ngModelChange)="updateNumber('price', $event)" />
                 </div>
                 <div>
-                  <label class="pos-label">Cost (KHR)</label>
+                  <label class="pos-label">{{ t('products.form.cost_label') }}</label>
                   <input class="pos-input" type="number" placeholder="0" [ngModel]="form().cost" (ngModelChange)="updateNumber('cost', $event)" />
                 </div>
               </div>
 
+              <div class="product-section-title">Options</div>
               <div class="product-toggle-grid">
-                <label class="toggle-card">
+                <label class="toggle-card" [class.toggle-card-checked]="form().sellable">
                   <input type="checkbox" [checked]="form().sellable" (change)="updateField('sellable', $any($event.target).checked)" />
+                  <span class="toggle-card-box">
+                    <app-icon name="check" size="0.9rem" ariaHidden="true"></app-icon>
+                  </span>
                   <span>
-                    <strong>Sell this item</strong>
-                    <small>Show in POS and sales orders.</small>
+                    <strong>{{ t('products.form.toggle.sell') }}</strong>
                   </span>
                 </label>
-                <label class="toggle-card">
+                <label class="toggle-card" [class.toggle-card-checked]="form().trackInventory">
                   <input type="checkbox" [checked]="form().trackInventory" (change)="updateField('trackInventory', $any($event.target).checked)" />
+                  <span class="toggle-card-box">
+                    <app-icon name="check" size="0.9rem" ariaHidden="true"></app-icon>
+                  </span>
                   <span>
-                    <strong>Track inventory</strong>
-                    <small>Keep on-hand stock and low-stock alerts.</small>
+                    <strong>{{ t('products.field.track_inventory') }}</strong>
                   </span>
                 </label>
-                <label class="toggle-card">
+                <label class="toggle-card" [class.toggle-card-checked]="form().purchasable">
                   <input type="checkbox" [checked]="form().purchasable" (change)="updateField('purchasable', $any($event.target).checked)" />
+                  <span class="toggle-card-box">
+                    <app-icon name="check" size="0.9rem" ariaHidden="true"></app-icon>
+                  </span>
                   <span>
-                    <strong>Buy from suppliers</strong>
-                    <small>Allow purchase orders and supplier catalog use.</small>
+                    <strong>{{ t('products.form.toggle.purchase') }}</strong>
                   </span>
                 </label>
-                <label class="toggle-card">
+                <label class="toggle-card" [class.toggle-card-checked]="form().active">
                   <input type="checkbox" [checked]="form().active" (change)="updateField('active', $any($event.target).checked)" />
+                  <span class="toggle-card-box">
+                    <app-icon name="check" size="0.9rem" ariaHidden="true"></app-icon>
+                  </span>
                   <span>
-                    <strong>Active now</strong>
-                    <small>Keep the record ready to use after saving.</small>
+                    <strong>{{ t('products.form.toggle.active') }}</strong>
                   </span>
                 </label>
               </div>
             </div>
 
-            <details class="product-section-card product-accordion" [open]="form().trackInventory || form().purchasable">
+            <details class="product-section-card product-accordion">
               <summary class="product-accordion-summary">
                 <div>
-                  <div class="product-section-title">Inventory & purchasing</div>
-                  <div class="product-section-copy">Use this when the item has stock, supplier buying, or warehouse tracking.</div>
+                  <div class="product-section-title">{{ t('products.section.inventory') }}</div>
                 </div>
-                <span class="product-accordion-hint">Expand</span>
+                <span class="product-accordion-hint">{{ form().trackInventory || form().purchasable ? 'Enabled' : t('products.form.expand') }}</span>
               </summary>
               <div class="product-form-grid">
                 <div>
-                  <label class="pos-label">Purchase unit</label>
+                  <label class="pos-label">{{ t('products.field.purchase_unit') }}</label>
                   <select class="pos-input" [ngModel]="form().purchaseUnitId" (ngModelChange)="updateField('purchaseUnitId', $event)">
-                    <option [ngValue]="null">Select purchase unit</option>
+                    <option [ngValue]="null">{{ t('products.form.select_purchase_unit') }}</option>
                     <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                   </select>
                 </div>
                 <div>
-                  <label class="pos-label">Stock unit</label>
+                  <label class="pos-label">{{ t('products.field.stock_unit') }}</label>
                   <select class="pos-input" [ngModel]="form().stockUnitId" (ngModelChange)="updateField('stockUnitId', $event)">
-                    <option [ngValue]="null">Select stock unit</option>
+                    <option [ngValue]="null">{{ t('products.form.select_stock_unit') }}</option>
                     <option *ngFor="let unit of units()" [ngValue]="unit.id">{{ unitDisplay(unit) }}</option>
                   </select>
                 </div>
                 <div>
-                  <label class="pos-label">Low stock threshold</label>
+                  <label class="pos-label">{{ t('products.form.low_stock_threshold') }}</label>
                   <input class="pos-input" type="number" placeholder="5" [ngModel]="form().lowStockThreshold" (ngModelChange)="updateNumber('lowStockThreshold', $event)" />
                 </div>
               </div>
@@ -186,158 +190,133 @@ interface ProductFormModel {
             <details class="product-section-card product-accordion">
               <summary class="product-accordion-summary">
                 <div>
-                  <div class="product-section-title">Identifiers & advanced</div>
-                  <div class="product-section-copy">Optional codes, variants, parent links, images, and advanced item types.</div>
+                  <div class="product-section-title">{{ t('products.form.identifiers') }}</div>
                 </div>
-                <span class="product-accordion-hint">Expand</span>
+                <span class="product-accordion-hint">SKU</span>
               </summary>
               <div class="product-form-grid">
                 <div>
-                  <label class="pos-label">SKU</label>
-                  <input class="pos-input" placeholder="Auto-generated if blank" [ngModel]="form().sku" (ngModelChange)="updateField('sku', $event)" />
+                  <label class="pos-label">{{ t('products.field.sku') }}</label>
+                  <input class="pos-input" [placeholder]="t('products.form.placeholder.auto_generated')" [ngModel]="form().sku" (ngModelChange)="updateField('sku', $event)" />
                 </div>
                 <div>
-                  <label class="pos-label">Barcode</label>
-                  <input class="pos-input" placeholder="Auto-generated if blank" [ngModel]="form().barcode" (ngModelChange)="updateField('barcode', $event)" />
+                  <label class="pos-label">{{ t('products.field.barcode') }}</label>
+                  <input class="pos-input" [placeholder]="t('products.form.placeholder.auto_generated')" [ngModel]="form().barcode" (ngModelChange)="updateField('barcode', $event)" />
                 </div>
                 <div>
-                  <label class="pos-label">Advanced product type</label>
+                  <label class="pos-label">{{ t('products.form.advanced_type') }}</label>
                   <select class="pos-input" [ngModel]="form().productType" (ngModelChange)="selectProductType($event)">
                     <option *ngFor="let type of productTypes" [ngValue]="type">{{ typeLabel(type) }}</option>
                   </select>
                 </div>
                 <div>
-                  <label class="pos-label">Variant label</label>
-                  <input class="pos-input" placeholder="Size / flavor / color" [ngModel]="form().variantLabel" (ngModelChange)="updateField('variantLabel', $event)" />
+                  <label class="pos-label">{{ t('products.field.variant_label') }}</label>
+                  <input class="pos-input" [placeholder]="t('products.field.variant_placeholder')" [ngModel]="form().variantLabel" (ngModelChange)="updateField('variantLabel', $event)" />
                 </div>
                 <div>
-                  <label class="pos-label">Parent product</label>
+                  <label class="pos-label">{{ t('products.field.parent_product') }}</label>
                   <select class="pos-input" [ngModel]="form().parentProductId" (ngModelChange)="updateField('parentProductId', $event)">
-                    <option [ngValue]="null">No parent</option>
+                    <option [ngValue]="null">{{ t('products.field.no_parent') }}</option>
                     <option *ngFor="let product of inventoryProducts()" [ngValue]="product.id">{{ product.nameEn }}</option>
                   </select>
                 </div>
               </div>
 
-              <app-image-upload-field title="Primary product image" [value]="form().imageUrl" (valueChange)="updateField('imageUrl', $event)"></app-image-upload-field>
+              <app-image-upload-field [title]="t('products.field.primary_image')" [value]="form().imageUrl" (valueChange)="updateField('imageUrl', $event)"></app-image-upload-field>
 
               <div class="product-form-label-row">
-                <label class="pos-label">Additional images</label>
+                <label class="pos-label">{{ t('products.field.additional_images') }}</label>
                 <button class="pos-secondary-button min-h-0 px-3 py-2" type="button" (click)="addImage()">
                   <app-icon name="add_photo_alternate" size="1rem" ariaHidden="true"></app-icon>
-                  Add Image
+                  {{ t('products.field.add_image') }}
                 </button>
               </div>
-              <div *ngIf="form().images.length === 0" class="text-xs text-slate-400">No extra images added.</div>
+              <div *ngIf="form().images.length === 0" class="text-xs text-slate-400">{{ t('products.field.no_extra_images') }}</div>
               <div *ngFor="let img of form().images; let i = index" class="product-image-row">
-                <app-image-upload-field title="Additional image" [value]="img.url" (valueChange)="updateImageUrl(i, $event)"></app-image-upload-field>
+                <app-image-upload-field [title]="t('products.field.additional_image')" [value]="img.url" (valueChange)="updateImageUrl(i, $event)"></app-image-upload-field>
                 <button class="pos-secondary-button" [ngClass]="img.primary ? 'border-emerald-300 text-emerald-700' : ''" type="button" (click)="setPrimary(i)">
-                  {{ img.primary ? 'Primary' : 'Set Primary' }}
+                  {{ img.primary ? t('products.field.primary') : t('products.field.set_primary') }}
                 </button>
-                <button class="pos-secondary-button" type="button" (click)="removeImage(i)">Remove</button>
+                <button class="pos-secondary-button" type="button" (click)="removeImage(i)">{{ t('products.field.remove') }}</button>
               </div>
             </details>
 
             <details class="product-section-card product-accordion" *ngIf="form().productType === 'BUNDLE'" open>
               <summary class="product-accordion-summary">
                 <div>
-                  <div class="product-section-title">Bundle components</div>
-                  <div class="product-section-copy">Define which stocked items are inside this bundle.</div>
+                  <div class="product-section-title">{{ t('products.section.bundle') }}</div>
                 </div>
-                <span class="product-accordion-hint">Expand</span>
+                <span class="product-accordion-hint">Bundle</span>
               </summary>
               <div>
-                <label class="pos-label">Bundle mode</label>
+                <label class="pos-label">{{ t('products.form.bundle_mode') }}</label>
                 <select class="pos-input" [ngModel]="form().bundleMode" (ngModelChange)="updateField('bundleMode', $event)">
-                  <option [ngValue]="''">Select bundle mode</option>
+                  <option [ngValue]="''">{{ t('products.field.select_bundle_mode') }}</option>
                   <option *ngFor="let mode of bundleModes" [ngValue]="mode">{{ typeLabel(mode) }}</option>
                 </select>
               </div>
               <div class="product-form-label-row">
-                <div class="product-section-copy">Add the child items and their quantities.</div>
-                <button class="pos-secondary-button min-h-0 px-3 py-2" type="button" (click)="addBundleComponent()">Add Component</button>
+                <div class="product-section-title">Items</div>
+                <button class="pos-secondary-button min-h-0 px-3 py-2" type="button" (click)="addBundleComponent()">{{ t('products.field.add_component') }}</button>
               </div>
               <div class="product-bundle-list" *ngIf="form().bundleComponents.length > 0">
                 <div *ngFor="let component of form().bundleComponents; let i = index" class="product-bundle-row">
                   <select class="pos-input" [ngModel]="component.componentProductId" (ngModelChange)="updateBundleComponent(i, 'componentProductId', $event)">
-                    <option [ngValue]="0">Select component</option>
+                    <option [ngValue]="0">{{ t('products.field.select_component') }}</option>
                     <option *ngFor="let product of inventoryProducts()" [ngValue]="product.id">{{ product.nameEn }}</option>
                   </select>
                   <input class="pos-input" type="number" [ngModel]="component.componentQuantity" (ngModelChange)="updateBundleComponent(i, 'componentQuantity', $event)" />
-                  <button class="pos-secondary-button" type="button" (click)="removeBundleComponent(i)">Remove</button>
+                  <button class="pos-secondary-button" type="button" (click)="removeBundleComponent(i)">{{ t('products.field.remove') }}</button>
                 </div>
               </div>
-              <div *ngIf="form().bundleComponents.length === 0" class="text-xs text-slate-400">No bundle components added.</div>
+              <div *ngIf="form().bundleComponents.length === 0" class="text-xs text-slate-400">{{ t('products.form.no_bundle_components') }}</div>
             </details>
 
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-              Product-specific conversion rules can still be added after saving from the main product list workspace.
-            </div>
-
             <div class="product-form-footer">
-              <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">Reset</button>
+              <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">{{ t('products.btn.reset') }}</button>
               <button class="pos-button" (click)="save()" [disabled]="loading()">
-                <app-icon name="add_circle" size="1rem" ariaHidden="true"></app-icon>
-                {{ isEditMode() ? 'Save' : 'Add Product' }}
+                <app-icon [name]="isEditMode() ? 'save' : 'add_circle'" size="1rem" ariaHidden="true"></app-icon>
+                {{ isEditMode() ? t('common.save') : t('products.btn.add_product') }}
               </button>
             </div>
           </div>
 
           <aside class="product-create-side">
             <div class="product-summary-card">
-              <div class="product-section-title">Item summary</div>
-              <div class="product-summary-name">{{ form().nameEn || form().nameKm || 'New product' }}</div>
+              <div class="product-summary-topline">
+                <div class="product-section-title">{{ t('products.form.item_summary') }}</div>
+                <span class="product-status-pill" [class.product-status-pill-muted]="!form().active">
+                  {{ form().active ? t('products.form.toggle.active') : 'Draft' }}
+                </span>
+              </div>
+              <div class="product-summary-name">{{ form().nameEn || form().nameKm || t('products.form.new_product_placeholder') }}</div>
               <div class="product-summary-type">{{ typeLabel(form().productType) }}</div>
 
               <div class="product-summary-grid">
                 <div>
-                  <span>Price</span>
+                  <span>{{ t('products.field.price') }}</span>
                   <strong>{{ form().price || 0 }} KHR</strong>
                 </div>
                 <div>
-                  <span>Cost</span>
+                  <span>{{ t('products.field.cost') }}</span>
                   <strong>{{ form().cost || 0 }} KHR</strong>
                 </div>
                 <div>
-                  <span>Sales unit</span>
+                  <span>{{ t('products.form.sales_unit') }}</span>
                   <strong>{{ selectedUnitLabel(form().saleUnitId) }}</strong>
                 </div>
                 <div>
-                  <span>Category</span>
+                  <span>{{ t('products.field.category') }}</span>
                   <strong>{{ selectedCategoryLabel() }}</strong>
                 </div>
-              </div>
-
-              <div class="product-checklist">
-                <div class="product-checklist-item" [class.product-checklist-done]="hasName()">
-                  <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon>
-                  <span>Name ready</span>
+                <div>
+                  <span>{{ t('products.field.sku') }}</span>
+                  <strong>{{ generatedSkuPreview() }}</strong>
                 </div>
-                <div class="product-checklist-item" [class.product-checklist-done]="!!form().categoryId">
-                  <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon>
-                  <span>Category selected</span>
+                <div>
+                  <span>{{ t('products.field.barcode') }}</span>
+                  <strong>{{ generatedBarcodePreview() }}</strong>
                 </div>
-                <div class="product-checklist-item" [class.product-checklist-done]="form().sellable ? !!form().saleUnitId : true">
-                  <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon>
-                  <span>Sales setup complete</span>
-                </div>
-                <div class="product-checklist-item" [class.product-checklist-done]="form().trackInventory ? !!form().stockUnitId : true">
-                  <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon>
-                  <span>Stock setup complete</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="product-summary-card product-summary-card-muted">
-              <div class="product-section-title">Internal codes</div>
-              <div class="product-section-copy">Leave SKU and barcode blank if you want the system to generate them during save.</div>
-              <div class="product-code-preview">
-                <span>SKU preview</span>
-                <strong>{{ generatedSkuPreview() }}</strong>
-              </div>
-              <div class="product-code-preview">
-                <span>Barcode preview</span>
-                <strong>{{ generatedBarcodePreview() }}</strong>
               </div>
             </div>
           </aside>
@@ -348,26 +327,26 @@ interface ProductFormModel {
         <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
           <div class="flex items-center justify-between">
             <div>
-              <div class="pos-label">Category</div>
-              <div class="text-lg font-semibold text-slate-900">Quick Add</div>
+              <div class="pos-label">{{ t('products.field.category') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ t('products.modal.quick_add') }}</div>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="cancelQuickCategory()">Close</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="cancelQuickCategory()">{{ t('products.modal.close') }}</button>
           </div>
 
           <div class="mt-6 grid gap-3">
             <div>
-              <label class="pos-label">Name (KM)</label>
-              <input class="pos-input" placeholder="Category name (KM)" [ngModel]="quickCategoryKm()" (ngModelChange)="quickCategoryKm.set($event)" />
+              <label class="pos-label">{{ t('products.field.name_km') }}</label>
+              <input class="pos-input" [placeholder]="t('products.form.placeholder.category_km')" [ngModel]="quickCategoryKm()" (ngModelChange)="quickCategoryKm.set($event)" />
             </div>
             <div>
-              <label class="pos-label">Name (EN)</label>
-              <input class="pos-input" placeholder="Category name (EN)" [ngModel]="quickCategoryEn()" (ngModelChange)="quickCategoryEn.set($event)" />
+              <label class="pos-label">{{ t('products.field.name_en') }}</label>
+              <input class="pos-input" [placeholder]="t('products.form.placeholder.category_en')" [ngModel]="quickCategoryEn()" (ngModelChange)="quickCategoryEn.set($event)" />
             </div>
           </div>
 
           <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="cancelQuickCategory()">Cancel</button>
-            <button class="pos-button" (click)="createQuickCategory()" [disabled]="loading()">Add</button>
+            <button class="pos-secondary-button" (click)="cancelQuickCategory()">{{ t('products.modal.cancel') }}</button>
+            <button class="pos-button" (click)="createQuickCategory()" [disabled]="loading()">{{ t('products.modal.add') }}</button>
           </div>
         </div>
       </div>
@@ -381,26 +360,33 @@ interface ProductFormModel {
 
     .product-form-shell {
       display: grid;
-      gap: 1.25rem;
+      gap: 1rem;
     }
 
     .product-form-header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 1rem;
       flex-wrap: wrap;
+      padding-bottom: 0.25rem;
+      border-bottom: 1px solid rgba(215, 224, 220, 0.9);
+    }
+
+    .product-form-header-copy {
+      display: grid;
+      gap: 0.2rem;
     }
 
     .product-form-header-actions {
       display: flex;
-      gap: 0.75rem;
+      gap: 0.6rem;
       flex-wrap: wrap;
     }
 
     .product-create-layout {
       display: grid;
-      gap: 1.25rem;
+      gap: 1rem;
       grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.85fr);
       align-items: start;
     }
@@ -413,72 +399,65 @@ interface ProductFormModel {
 
     .product-section-card {
       display: grid;
-      gap: 1rem;
-      padding: 1.2rem;
-      border-radius: 1.25rem;
-      border: 1px solid #d7e0dc;
-      background: rgba(255, 255, 255, 0.92);
-    }
-
-    .product-section-copy {
-      color: #6b7f78;
-      font-size: 0.94rem;
-      line-height: 1.5;
-      margin-top: 0.15rem;
+      gap: 0.9rem;
+      padding: 1rem;
+      border-radius: 1rem;
+      border: 1px solid #dde6e2;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
 
     .product-section-title {
       color: #35574d;
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       font-weight: 800;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
     }
 
     .product-type-grid {
       display: grid;
-      gap: 0.9rem;
+      gap: 0.75rem;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     }
 
+    .product-type-grid-compact {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     .product-type-card {
-      border: 1px solid #d7e0dc;
-      background: linear-gradient(180deg, #ffffff 0%, #f7fbf9 100%);
-      border-radius: 1.1rem;
-      padding: 1rem;
+      border: 1px solid #dbe5e0;
+      background: #fbfcfc;
+      border-radius: 0.9rem;
+      padding: 0.9rem 1rem;
       text-align: left;
-      display: grid;
-      gap: 0.35rem;
+      display: flex;
+      align-items: center;
+      min-height: 4rem;
       transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
     }
 
     .product-type-card:hover {
-      border-color: #8fb5aa;
-      box-shadow: 0 12px 30px rgba(17, 24, 39, 0.08);
+      border-color: #9cb9b0;
+      box-shadow: 0 8px 20px rgba(17, 24, 39, 0.06);
       transform: translateY(-1px);
     }
 
     .product-type-card-active {
       border-color: #20735c;
-      background: linear-gradient(180deg, rgba(32, 115, 92, 0.08) 0%, rgba(32, 115, 92, 0.02) 100%);
+      background: rgba(32, 115, 92, 0.08);
       box-shadow: inset 0 0 0 1px rgba(32, 115, 92, 0.12);
     }
 
     .product-type-name {
       color: #18362e;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 800;
-    }
-
-    .product-type-copy {
-      color: #60756d;
-      font-size: 0.88rem;
-      line-height: 1.45;
     }
 
     .product-form-grid {
       display: grid;
-      gap: 1rem;
+      gap: 0.85rem;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -496,25 +475,59 @@ interface ProductFormModel {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: 0.6rem;
     }
 
     .product-toggle-grid {
       display: grid;
-      gap: 0.75rem;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.65rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .toggle-card {
       display: flex;
-      align-items: flex-start;
-      gap: 0.75rem;
-      padding: 0.9rem 1rem;
-      border-radius: 1rem;
-      border: 1px solid #d7e0dc;
-      background: #f8fbf9;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.8rem 0.9rem;
+      border-radius: 0.9rem;
+      border: 1px solid #dbe5e0;
+      background: #fbfcfc;
       color: #29483f;
       font-weight: 600;
+      cursor: pointer;
+      transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+    }
+
+    .toggle-card input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .toggle-card-box {
+      width: 1.3rem;
+      height: 1.3rem;
+      border-radius: 0.38rem;
+      border: 1.5px solid #c7d6d0;
+      background: #fff;
+      color: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+    }
+
+    .toggle-card-checked {
+      border-color: rgba(32, 115, 92, 0.28);
+      background: rgba(32, 115, 92, 0.06);
+      box-shadow: inset 0 0 0 1px rgba(32, 115, 92, 0.08);
+    }
+
+    .toggle-card-checked .toggle-card-box {
+      border-color: #20735c;
+      background: #20735c;
+      color: #fff;
     }
 
     .toggle-card span {
@@ -529,15 +542,16 @@ interface ProductFormModel {
     }
 
     .product-accordion {
-      padding-top: 0.95rem;
+      padding-top: 0.8rem;
     }
 
     .product-accordion-summary {
       list-style: none;
       display: flex;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 0.85rem;
       cursor: pointer;
+      align-items: center;
     }
 
     .product-accordion-summary::-webkit-details-marker {
@@ -546,7 +560,7 @@ interface ProductFormModel {
 
     .product-accordion-hint {
       color: #6b7f78;
-      font-size: 0.82rem;
+      font-size: 0.74rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -569,29 +583,29 @@ interface ProductFormModel {
     .product-form-footer {
       display: flex;
       justify-content: flex-end;
-      gap: 0.75rem;
+      gap: 0.6rem;
       flex-wrap: wrap;
+      padding: 0.75rem 0 0;
+      position: sticky;
+      bottom: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.94) 24%, rgba(255,255,255,1) 100%);
+      z-index: 2;
     }
 
     .product-summary-card {
       display: grid;
-      gap: 1rem;
-      border-radius: 1.25rem;
-      border: 1px solid #d7e0dc;
-      background: linear-gradient(180deg, rgba(242, 248, 245, 0.98) 0%, rgba(255, 255, 255, 0.96) 100%);
-      padding: 1.2rem;
+      gap: 0.9rem;
+      border-radius: 1rem;
+      border: 1px solid #dbe5e0;
+      background: linear-gradient(180deg, rgba(246, 251, 249, 0.98) 0%, rgba(255, 255, 255, 0.96) 100%);
+      padding: 1rem;
       position: sticky;
       top: 1rem;
     }
 
-    .product-summary-card-muted {
-      position: static;
-      background: #fbfcfb;
-    }
-
     .product-summary-name {
       color: #17362d;
-      font-size: 1.45rem;
+      font-size: 1.25rem;
       font-weight: 800;
       line-height: 1.2;
     }
@@ -606,7 +620,7 @@ interface ProductFormModel {
 
     .product-summary-grid {
       display: grid;
-      gap: 0.9rem;
+      gap: 0.75rem;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -653,6 +667,54 @@ interface ProductFormModel {
       gap: 0.15rem;
     }
 
+    .product-summary-topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .product-status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(32, 115, 92, 0.12);
+      color: #20735c;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .product-status-pill-muted {
+      background: rgba(100, 116, 139, 0.12);
+      color: #64748b;
+    }
+
+    app-image-upload-field ::ng-deep .image-dropzone,
+    app-image-upload-field ::ng-deep .image-dropzone-empty,
+    app-image-upload-field ::ng-deep .image-preview {
+      min-height: 120px;
+      height: 120px;
+    }
+
+    app-image-upload-field ::ng-deep .image-dropzone-empty {
+      gap: 0.35rem;
+      padding: 0.8rem;
+    }
+
+    app-image-upload-field ::ng-deep .image-dropzone-title {
+      font-size: 0.9rem;
+    }
+
+    app-image-upload-field ::ng-deep .image-dropzone-copy,
+    app-image-upload-field ::ng-deep .image-upload-hint {
+      font-size: 0.74rem;
+    }
+
     @media (max-width: 768px) {
       .product-create-layout,
       .product-form-grid,
@@ -669,8 +731,19 @@ interface ProductFormModel {
         grid-template-columns: 1fr;
       }
 
+      .product-toggle-grid,
+      .product-type-grid-compact {
+        grid-template-columns: 1fr;
+      }
+
       .product-summary-card {
         position: static;
+      }
+
+      .product-form-footer {
+        position: static;
+        padding-top: 0.5rem;
+        background: transparent;
       }
     }
   `]
@@ -707,6 +780,16 @@ export class ProductFormPageComponent {
     { type: 'SERVICE', label: 'Service', description: 'Non-stock service such as repair, fee, or labor.' },
     { type: 'BUNDLE', label: 'Bundle', description: 'Sell a group of products together as one item.' }
   ];
+  productTypeMeta: Record<string, ProductTypeMeta> = {
+    SALE_ITEM: { label: 'Sales item' },
+    STOCK_ITEM: { label: 'Inventory item' },
+    SERVICE: { label: 'Service' },
+    INGREDIENT: { label: 'Raw material' },
+    CONVERSION_ONLY: { label: 'Conversion only' },
+    VARIANT_PARENT: { label: 'Variant parent' },
+    VARIANT: { label: 'Variant' },
+    BUNDLE: { label: 'Bundle' }
+  };
 
   constructor() {
     this.loadCategories();
@@ -761,7 +844,7 @@ export class ProductFormPageComponent {
         });
       },
       error: () => {
-        this.toast.error('Failed to load product data');
+        this.toast.error(this.t('products.toast.error_load'));
         this.router.navigateByUrl('/products');
       },
       complete: () => this.loading.set(false)
@@ -830,7 +913,16 @@ export class ProductFormPageComponent {
   }
 
   typeLabel(type: string) {
-    return type.replaceAll('_', ' ');
+    if (this.productTypeMeta[type]) {
+      return this.productTypeMeta[type].label;
+    }
+    if (type === 'ASSEMBLED_ON_SALE') {
+      return 'Assembled on sale';
+    }
+    if (type === 'PREBUILT_STOCK') {
+      return 'Prebuilt stock';
+    }
+    return type.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
   }
 
   hasName() {
@@ -846,16 +938,16 @@ export class ProductFormPageComponent {
 
   selectedUnitLabel(unitId: number | null) {
     if (!unitId) {
-      return 'Not set';
+      return this.t('products.form.not_set');
     }
     const unit = this.units().find((item) => item.id === unitId);
-    return unit ? this.unitDisplay(unit) : 'Not set';
+    return unit ? this.unitDisplay(unit) : this.t('products.form.not_set');
   }
 
   selectedCategoryLabel() {
     const category = this.categories().find((item) => item.id === this.form().categoryId);
     if (!category) {
-      return 'Not set';
+      return this.t('products.form.not_set');
     }
     return this.i18n.lang() === 'km'
       ? `${category.nameKm || category.nameEn} • ${category.nameEn || category.nameKm}`
@@ -1017,17 +1109,17 @@ export class ProductFormPageComponent {
     const nameKm = this.quickCategoryKm().trim();
     const nameEn = this.quickCategoryEn().trim();
     if (!nameKm || !nameEn) {
-      this.toast.error('Please enter both category names');
+      this.toast.error(this.t('products.toast.error_valid_category_names'));
       return;
     }
     this.api.post<Category>('/api/categories', { nameKm, nameEn, active: true }).subscribe({
       next: (category) => {
         this.categories.set([category, ...this.categories()]);
         this.updateField('categoryId', category.id);
-        this.toast.success('Category added');
+        this.toast.success(this.t('products.toast.category_added'));
         this.cancelQuickCategory();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to add category')
+      error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_category'))
     });
   }
 
@@ -1048,23 +1140,23 @@ export class ProductFormPageComponent {
   save() {
     const payload = this.form();
     if (!payload.nameEn.trim() && !payload.nameKm.trim()) {
-      this.toast.error('Please enter at least one product name');
+      this.toast.error(this.t('products.toast.error_valid_name'));
       return;
     }
     if (!payload.categoryId) {
-      this.toast.error('Please select a category');
+      this.toast.error(this.t('products.toast.error_valid_category'));
       return;
     }
     if (payload.sellable && !payload.saleUnitId) {
-      this.toast.error('Sellable products require a sale unit');
+      this.toast.error(this.t('products.toast.error_valid_sale_unit'));
       return;
     }
     if (payload.trackInventory && (!payload.stockUnitId || payload.lowStockThreshold === null || payload.lowStockThreshold === undefined)) {
-      this.toast.error('Tracked products require stock unit and threshold');
+      this.toast.error(this.t('products.toast.error_valid_stock_unit'));
       return;
     }
     if (payload.purchasable && !payload.purchaseUnitId) {
-      this.toast.error('Purchasable products require a purchase unit');
+      this.toast.error(this.t('products.toast.error_valid_purchase_unit'));
       return;
     }
 
@@ -1101,7 +1193,7 @@ export class ProductFormPageComponent {
     this.loading.set(true);
     // Validate ID for edit mode
     if (this.isEditMode() && (!this.form().id || isNaN(Number(this.form().id)))) {
-      this.toast.error('Product ID is missing or invalid. Cannot update product.');
+      this.toast.error(this.t('products.toast.error_invalid_id'));
       console.error('Edit product error: Missing or invalid ID', this.form());
       this.loading.set(false);
       return;
@@ -1116,11 +1208,11 @@ export class ProductFormPageComponent {
     }
     action$.subscribe({
       next: () => {
-        this.toast.success(this.form().id ? 'Product updated' : 'Product created');
+        this.toast.success(this.form().id ? this.t('products.toast.updated') : this.t('products.toast.created'));
         this.router.navigateByUrl('/products');
       },
       error: (err) => {
-        this.toast.error(err.error?.message || 'Failed to save product');
+        this.toast.error(err.error?.message || this.t('products.toast.error_save'));
         console.error('Product save error:', err);
       },
       complete: () => this.loading.set(false)

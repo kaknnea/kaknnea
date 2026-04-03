@@ -47,21 +47,25 @@ import { ApiService } from '../../core/services/api.service';
 export class InventoryPageComponent {
   private api = inject(ApiService);
   stocks = signal<any[]>([]);
-  stockForm: any = { productId: 1, quantity: 1, reason: '' };
+  selectedStoreId = 1;
+  stockForm: any = { productId: 1, quantity: 1, reason: '', storeId: 1 };
 
   constructor() {
     this.load();
   }
 
   load() {
-    this.api.get<any>('/api/inventory/stocks').subscribe(res => this.stocks.set(res || []));
+    this.stockForm.storeId = this.selectedStoreId;
+    this.api.get<any>(`/api/inventory/stocks?storeId=${this.selectedStoreId}`).subscribe(res => this.stocks.set(res || []));
   }
 
   stockIn() {
+    this.stockForm.storeId = this.selectedStoreId;
     this.api.post('/api/inventory/stocks/in', this.stockForm).subscribe(() => this.load());
   }
 
   adjust() {
+    this.stockForm.storeId = this.selectedStoreId;
     this.api.post('/api/inventory/stocks/adjust', this.stockForm).subscribe(() => this.load());
   }
 }

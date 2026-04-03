@@ -23,23 +23,19 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div class="pos-label"><app-icon name="local_shipping" size="1.2rem" ariaHidden="true"></app-icon> {{ t('purchases.label') }}</div>
-            <div class="pos-heading">{{ t('purchases.title') }}</div>
-            <div class="pos-subtitle">{{ t('purchases.subtitle') }}</div>
+            <div class="pos-heading">{{ headerTitle() }}</div>
+            <div class="pos-subtitle">{{ headerSubtitle() }}</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag">{{ purchaseOrders().length }} {{ t('purchases.po_short') }}</div>
+            <div class="pos-tag" *ngIf="isStandalonePage()">{{ currentDocumentCount() }} {{ currentDocumentLabel() }}</div>
+            <div class="pos-tag" *ngIf="!isStandalonePage()">{{ purchaseOrders().length }} {{ t('purchases.po_short') }}</div>
+            <button class="pos-button" *ngIf="isStandalonePage()" (click)="openDrawer(tab())">
+              <app-icon name="add" size="1rem" ariaHidden="true"></app-icon> {{ currentCreateLabel() }}
+            </button>
             <button class="pos-secondary-button" (click)="loadAll()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('purchases.refresh') }}</button>
           </div>
         </div>
-        <div class="workspace-switch mt-4">
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'RFQ'" (click)="selectTab('RFQ')">{{ t('purchases.tabs.rfq') }}</button>
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'PO'" (click)="selectTab('PO')">{{ t('purchases.tabs.po') }}</button>
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'GRN'" (click)="selectTab('GRN')">{{ t('purchases.tabs.grn') }}</button>
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'INVOICE'" (click)="selectTab('INVOICE')">{{ t('purchases.tabs.invoice') }}</button>
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'PAYMENT'" (click)="selectTab('PAYMENT')">{{ t('purchases.tabs.payment') }}</button>
-          <button class="workspace-switch-button" [class.workspace-switch-button-active]="tab() === 'RETURN'" (click)="selectTab('RETURN')">{{ t('purchases.tabs.return') }}</button>
-        </div>
-        <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px_auto]">
+        <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px_auto]" *ngIf="isStandalonePage()">
           <input class="pos-input" [(ngModel)]="query" [placeholder]="t('purchases.search_placeholder')" />
           <app-search-select
             [(ngModel)]="supplierFilterId"
@@ -51,44 +47,54 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         </div>
       </div>
 
-      <div class="grid gap-4 md:grid-cols-5">
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.open_rfqs') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ dashboard().openRfqs || 0 }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.needs_follow_up') }}</div>
-        </div>
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.pending_approvals') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ dashboard().pendingApprovals || 0 }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.rfqs_pos_awaiting') }}</div>
-        </div>
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.pending_receipts') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ dashboard().pendingReceipts || 0 }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.with_approved_docs') }}</div>
-        </div>
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.unpaid_bills') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ dashboard().unpaidVendorBills || 0 }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.vendor_bills_to_settle') }}</div>
-        </div>
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.dashboard.overdue_ap') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ dashboard().overdueAp | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.dashboard.amount_past_bill_date') }}</div>
+      <div class="grid gap-4 lg:grid-cols-3" *ngIf="!isStandalonePage()">
+        <button *ngFor="let card of workspaceCards()" class="purchase-nav-card pos-section" (click)="navigateToTab(card.tab)">
+          <div class="purchase-nav-top">
+            <div>
+              <div class="pos-label">{{ card.kicker }}</div>
+              <div class="text-xl font-semibold text-slate-900">{{ card.title }}</div>
+            </div>
+            <div class="purchase-nav-count">{{ card.count }}</div>
+          </div>
+          <div class="mt-2 text-sm text-slate-500">{{ card.subtitle }}</div>
+        </button>
+      </div>
+
+      <div class="pos-section" *ngIf="!isStandalonePage()">
+        <div class="workspace-summary-strip">
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.dashboard.open_rfqs') }}</span>
+            <strong>{{ dashboard().openRfqs || 0 }}</strong>
+          </div>
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.dashboard.pending_approvals') }}</span>
+            <strong>{{ dashboard().pendingApprovals || 0 }}</strong>
+          </div>
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.dashboard.pending_receipts') }}</span>
+            <strong>{{ dashboard().pendingReceipts || 0 }}</strong>
+          </div>
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.dashboard.unpaid_bills') }}</span>
+            <strong>{{ dashboard().unpaidVendorBills || 0 }}</strong>
+          </div>
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.dashboard.overdue_ap') }}</span>
+            <strong>{{ dashboard().overdueAp | number:'1.2-2' }}</strong>
+          </div>
         </div>
       </div>
 
-      <div class="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
+      <div class="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]" *ngIf="!isStandalonePage()">
         <div class="pos-section">
           <div class="section-head">
             <div>
               <div class="pos-label">{{ t('purchases.queues.label') }}</div>
-              <div class="text-lg font-semibold text-slate-900">{{ t('purchases.queues.subtitle') }}</div>
+              <div class="text-lg font-semibold text-slate-900">Next actions</div>
             </div>
           </div>
           <div class="mt-4 grid gap-3">
-            <button *ngFor="let queue of dashboard().queues || []" class="queue-card" (click)="selectTab(queue.actionTab)">
+            <button *ngFor="let queue of dashboard().queues || []" class="queue-card" (click)="navigateToTab(queue.actionTab)">
               <div>
                 <div class="font-semibold text-slate-900">{{ queue.label }}</div>
                 <div class="text-xs text-slate-500">{{ t('purchases.queues.open_lane') }} {{ queue.actionTab }}</div>
@@ -101,7 +107,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
           <div class="section-head">
             <div>
               <div class="pos-label">{{ t('purchases.low_stock.label') }}</div>
-              <div class="text-lg font-semibold text-slate-900">{{ t('purchases.low_stock.subtitle') }}</div>
+              <div class="text-lg font-semibold text-slate-900">Reorder suggestions</div>
             </div>
             <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="openRfqFromLowStock()">{{ t('purchases.low_stock.create_rfq') }}</button>
           </div>
@@ -124,31 +130,35 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       </div>
 
       <!-- AP summary cards -->
-      <div class="grid gap-4 md:grid-cols-4">
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.ap_outstanding') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ apSummary().totalOutstanding | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">{{ apSummary().invoiceCount }} {{ t('purchases.open_invoices') }}</div>
+      <div class="pos-section" *ngIf="!isStandalonePage()">
+        <div class="section-head">
+          <div>
+            <div class="pos-label">Accounts Payable</div>
+            <div class="text-lg font-semibold text-slate-900">Payables snapshot</div>
+          </div>
         </div>
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.open_invoice_value') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ apSummary().totalOpenInvoices | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.supplier_bill_total') }}</div>
-        </div>
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.ap.current') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ agingAmount('Current') | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.ap.not_yet_overdue') }}</div>
-        </div>
-        <div class="pos-section">
-          <div class="text-xs text-slate-500">{{ t('purchases.ap.61_days') }}</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ agingAmount('61+ days') | number:'1.2-2' }}</div>
-          <div class="text-xs text-slate-400">{{ t('purchases.ap.oldest_payable') }}</div>
+        <div class="workspace-summary-strip mt-4">
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.ap_outstanding') }}</span>
+            <strong>{{ apSummary().totalOutstanding | number:'1.2-2' }}</strong>
+          </div>
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.open_invoice_value') }}</span>
+            <strong>{{ apSummary().totalOpenInvoices | number:'1.2-2' }}</strong>
+          </div>
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.ap.current') }}</span>
+            <strong>{{ agingAmount('Current') | number:'1.2-2' }}</strong>
+          </div>
+          <div class="workspace-summary-pill">
+            <span class="workspace-summary-label">{{ t('purchases.ap.61_days') }}</span>
+            <strong>{{ agingAmount('61+ days') | number:'1.2-2' }}</strong>
+          </div>
         </div>
       </div>
 
       <!-- ── RFQ TABLE ── -->
-      <div class="pos-section" *ngIf="tab() === 'RFQ'">
+      <div class="pos-section" *ngIf="isStandalonePage() && tab() === 'RFQ'">
         <div class="section-head">
           <div>
             <div class="pos-label">{{ t('purchases.rfq.label') }}</div>
@@ -196,7 +206,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       </div>
 
       <!-- ── PURCHASE ORDERS TABLE ── -->
-      <div class="pos-section" *ngIf="tab() === 'PO'">
+      <div class="pos-section" *ngIf="isStandalonePage() && tab() === 'PO'">
         <div class="section-head">
           <div>
             <div class="pos-label">{{ t('purchases.po.label') }}</div>
@@ -262,7 +272,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       </div>
 
       <!-- ── GOODS RECEIPTS TABLE ── -->
-      <div class="pos-section" *ngIf="tab() === 'GRN'">
+      <div class="pos-section" *ngIf="isStandalonePage() && tab() === 'GRN'">
         <div class="section-head">
           <div>
             <div class="pos-label">{{ t('purchases.grn.label') }}</div>
@@ -316,7 +326,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       </div>
 
       <!-- ── SUPPLIER INVOICES TABLE ── -->
-      <div class="pos-section" *ngIf="tab() === 'INVOICE'">
+      <div class="pos-section" *ngIf="isStandalonePage() && tab() === 'INVOICE'">
         <div class="section-head">
           <div>
             <div class="pos-label">{{ t('purchases.invoice.label') }}</div>
@@ -378,7 +388,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       </div>
 
       <!-- ── PAYMENTS TABLE ── -->
-      <div class="pos-section" *ngIf="tab() === 'PAYMENT'">
+      <div class="pos-section" *ngIf="isStandalonePage() && tab() === 'PAYMENT'">
         <div class="section-head">
           <div>
             <div class="pos-label">{{ t('purchases.payment.label') }}</div>
@@ -433,7 +443,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       </div>
 
       <!-- ── PURCHASE RETURNS TABLE ── -->
-      <div class="pos-section" *ngIf="tab() === 'RETURN'">
+      <div class="pos-section" *ngIf="isStandalonePage() && tab() === 'RETURN'">
         <div class="section-head">
           <div>
             <div class="pos-label">{{ t('purchases.return.label') }}</div>
@@ -526,7 +536,7 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       [(ngModel)]="rfqForm.storeId"
                       [options]="storeOptions()"
                       [placeholder]="t('purchases.rfq.form.select_store')"
-                      emptyMessage="No stores found."
+                      [emptyMessage]="t('purchases.grn.form.no_pos')"
                       [searchPlaceholder]="t('purchases.rfq.form.search_store')" />
                   </div>
                   <div>
@@ -646,18 +656,18 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                     <app-search-select
                       [(ngModel)]="poForm.supplierId"
                       [options]="supplierOptions()"
-                      placeholder="Select vendor"
-                      emptyMessage="No suppliers found."
-                      searchPlaceholder="Search supplier" />
+                      [placeholder]="t('purchases.rfq.form.select_supplier')"
+                      [emptyMessage]="t('purchases.no_suppliers')"
+                      [searchPlaceholder]="t('purchases.search_supplier')" />
                   </div>
                   <div>
                     <label class="pos-label">{{ t('purchases.po.form.receiving_store') }}</label>
                     <app-search-select
                       [(ngModel)]="poForm.storeId"
                       [options]="storeOptions()"
-                      placeholder="Select store"
-                      emptyMessage="No stores found."
-                      searchPlaceholder="Search store" />
+                      [placeholder]="t('purchases.rfq.form.select_store')"
+                      [emptyMessage]="t('purchases.grn.form.no_pos')"
+                      [searchPlaceholder]="t('purchases.rfq.form.search_store')" />
                   </div>
                   <div>
                     <label class="pos-label">{{ t('purchases.po.form.order_deadline') }}</label>
@@ -672,9 +682,9 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                     <app-search-select
                       [(ngModel)]="poForm.purchaseRepresentativeId"
                       [options]="userOptions()"
-                      placeholder="Assign representative"
-                      emptyMessage="No staff found."
-                      searchPlaceholder="Search staff" />
+                      [placeholder]="t('purchases.po.form.purchase_rep')"
+                      [emptyMessage]="t('purchases.po.form.not_assigned')"
+                      [searchPlaceholder]="t('purchases.rfq.form.search_supplier')" />
                   </div>
                   <div>
                     <label class="pos-label">{{ t('purchases.po.form.tax_rate') }}</label>
@@ -746,12 +756,12 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       [ngModel]="line.productId"
                       (ngModelChange)="updatePoLine(i, 'productId', $event)"
                       [options]="purchasableProductOptions()"
-                      placeholder="Select product"
+                      [placeholder]="t('purchases.rfq.form.select_product')"
                       [emptyMessage]="purchasableProductEmptyMessage()"
-                      searchPlaceholder="Search product" />
+                      [searchPlaceholder]="t('purchases.rfq.form.search_product')" />
                     <div class="purchase-readonly-inline">{{ poLineUnit(line.productId) }}</div>
                     <input class="pos-input" type="number" [placeholder]="t('purchases.common.qty')" [ngModel]="line.quantity" (ngModelChange)="updatePoLine(i, 'quantity', $event)" />
-                    <input class="pos-input" type="number" placeholder="Unit cost" [ngModel]="line.unitCost" (ngModelChange)="updatePoLine(i, 'unitCost', $event)" />
+                    <input class="pos-input" type="number" [placeholder]="t('purchases.return.unit_cost')" [ngModel]="line.unitCost" (ngModelChange)="updatePoLine(i, 'unitCost', $event)" />
                     <div class="purchase-readonly-inline font-semibold">{{ poLineSubtotal(line) | number:'1.2-2' }}</div>
                     <button class="pos-secondary-button" (click)="removePoLine(i)"><app-icon name="close" size="1rem" ariaHidden="true"></app-icon></button>
                   </div>
@@ -848,52 +858,52 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <ng-container *ngIf="drawerType() === 'GRN'">
           <div class="purchase-editor-header">
             <div>
-              <div class="pos-label">Goods Receipt Workspace</div>
-              <div class="text-2xl font-semibold text-slate-900">{{ receiptForm.id ? ('GRN #' + receiptForm.id) : 'Receive against purchase order' }}</div>
-              <div class="text-sm text-slate-500">Select the purchase order header, then confirm the quantities received line by line.</div>
+              <div class="pos-label">{{ t('purchases.grn.form.label') }}</div>
+              <div class="text-2xl font-semibold text-slate-900">{{ receiptForm.id ? ('GRN #' + receiptForm.id) : t('purchases.grn.form.new_title') }}</div>
+              <div class="text-sm text-slate-500">{{ t('purchases.grn.form.subtitle') }}</div>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">Close Editor</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">{{ t('purchases.grn.form.close') }}</button>
           </div>
           <div class="purchase-editor-body">
             <div class="drawer-section">
-              <div class="drawer-section-title">Purchase Order</div>
+              <div class="drawer-section-title">{{ t('purchases.grn.form.po_section') }}</div>
               <app-search-select
                 [(ngModel)]="receiptForm.purchaseOrderId"
                 (ngModelChange)="selectPurchaseOrderForReceipt($event)"
                 [options]="purchaseOrderOptions()"
-                placeholder="Select approved or open PO"
-                emptyMessage="No purchase orders available."
-                searchPlaceholder="Search purchase order"
+                [placeholder]="t('purchases.grn.form.select_po')"
+                [emptyMessage]="t('purchases.grn.form.no_pos')"
+                [searchPlaceholder]="t('purchases.search_supplier')"
                 [disabled]="receiptReadonly()" />
             </div>
             <div class="drawer-section">
-              <label class="pos-label">Notes</label>
-              <textarea class="pos-input min-h-[80px]" [(ngModel)]="receiptForm.notes" placeholder="Receiving note" [disabled]="receiptReadonly()"></textarea>
+              <label class="pos-label">{{ t('purchases.grn.form.notes') }}</label>
+              <textarea class="pos-input min-h-[80px]" [(ngModel)]="receiptForm.notes" [placeholder]="t('purchases.grn.form.receiving_note')" [disabled]="receiptReadonly()"></textarea>
             </div>
             <div class="drawer-section">
               <div class="flex items-center justify-between">
-                <div class="drawer-section-title !mb-0">Lines to Receive</div>
-                <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="markAllReceived()" [disabled]="receiptReadonly() || !receiptForm.lines.length">Mark All</button>
+                <div class="drawer-section-title !mb-0">{{ t('purchases.grn.form.lines_title') }}</div>
+                <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="markAllReceived()" [disabled]="receiptReadonly() || !receiptForm.lines.length">{{ t('purchases.grn.form.mark_all') }}</button>
               </div>
               <div class="mt-3 grid gap-3">
                 <div *ngFor="let line of receiptForm.lines; let i = index" class="rounded-2xl border border-slate-200 bg-white/80 p-3">
                   <div class="grid gap-3 md:grid-cols-[1.4fr_0.8fr_0.8fr]">
                     <div class="pos-input bg-slate-50">{{ line.productNameEn }}</div>
-                    <input class="pos-input" type="number" placeholder="Qty" [ngModel]="line.quantity" (ngModelChange)="updateReceiptLine(i, 'quantity', $event)" [disabled]="receiptReadonly()" />
-                    <input class="pos-input" type="number" placeholder="Unit cost" [ngModel]="line.unitCost" (ngModelChange)="updateReceiptLine(i, 'unitCost', $event)" [disabled]="receiptReadonly()" />
+                    <input class="pos-input" type="number" [placeholder]="t('purchases.common.qty')" [ngModel]="line.quantity" (ngModelChange)="updateReceiptLine(i, 'quantity', $event)" [disabled]="receiptReadonly()" />
+                    <input class="pos-input" type="number" [placeholder]="t('purchases.return.unit_cost')" [ngModel]="line.unitCost" (ngModelChange)="updateReceiptLine(i, 'unitCost', $event)" [disabled]="receiptReadonly()" />
                   </div>
-                  <div class="mt-1.5 text-xs text-slate-500">PO line #{{ line.purchaseOrderLineId }} · open qty {{ line.openQuantity }}</div>
+                  <div class="mt-1.5 text-xs text-slate-500">{{ t('purchases.grn.form.po_line_ref') }} #{{ line.purchaseOrderLineId }} · {{ t('purchases.grn.form.open_qty') }} {{ line.openQuantity }}</div>
                 </div>
-                <div *ngIf="!receiptForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">Select a PO to load receipt lines.</div>
+                <div *ngIf="!receiptForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">{{ t('purchases.grn.form.select_po_prompt') }}</div>
               </div>
             </div>
             <div class="drawer-section purchase-document-card" *ngIf="receiptForm.id">
               <div class="flex items-center justify-between">
-                <div class="drawer-section-title !mb-0">Attachments</div>
+                <div class="drawer-section-title !mb-0">{{ t('purchases.po.form.attachments_title') }}</div>
                 <div class="flex items-center gap-2">
                   <div class="pos-tag">{{ receiptAttachments().length }} file(s)</div>
                   <input #receiptAttachmentInput type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" (change)="uploadReceiptAttachment($event)" />
-                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="receiptAttachmentInput.click()">Upload Image</button>
+                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="receiptAttachmentInput.click()">{{ t('purchases.grn.form.upload_image') }}</button>
                 </div>
               </div>
               <div class="mt-3 grid gap-3">
@@ -901,16 +911,16 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                   <div class="flex items-center justify-between gap-3">
                     <div>
                       <div class="font-semibold text-slate-900">{{ attachment.fileName }}</div>
-                      <div class="text-xs text-slate-500">{{ attachment.contentType || 'File' }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
+                      <div class="text-xs text-slate-500">{{ attachment.contentType || t('purchases.attachment.file_label') }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
                     </div>
                     <div class="text-xs text-slate-400">{{ attachment.createdAt | date:'dd MMM y, HH:mm' }}</div>
                   </div>
                 </a>
-                <div *ngIf="!receiptAttachments().length" class="text-sm text-slate-400">No receiving attachments uploaded yet. Add delivery slips or receiving proof here.</div>
+                <div *ngIf="!receiptAttachments().length" class="text-sm text-slate-400">{{ t('purchases.attachment.no_attachments_grn') }}</div>
               </div>
             </div>
             <div class="mt-2" *ngIf="!receiptReadonly()">
-              <button class="pos-button w-full" (click)="saveGoodsReceipt()">Post Goods Receipt</button>
+              <button class="pos-button w-full" (click)="saveGoodsReceipt()">{{ t('purchases.grn.form.post_button') }}</button>
             </div>
           </div>
         </ng-container>
@@ -919,101 +929,111 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <ng-container *ngIf="drawerType() === 'INVOICE'">
           <div class="purchase-editor-header">
             <div>
-              <div class="pos-label">Purchase Invoice</div>
+              <div class="pos-label">{{ t('purchases.invoice.form.label') }}</div>
               <div class="text-2xl font-semibold text-slate-900">{{ invoiceDocumentNumber() }}</div>
-              <div class="text-sm text-slate-500">Capture the supplier invoice header, billed item lines, and payable totals in one document.</div>
+              <div class="text-sm text-slate-500">{{ t('purchases.invoice.subtitle') }}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button class="pos-button min-h-0 px-3 py-2" (click)="saveSupplierInvoice()">Save Supplier Invoice</button>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">Close Editor</button>
+              <button class="pos-button min-h-0 px-3 py-2" (click)="saveSupplierInvoice()">{{ t('purchases.invoice.form.save') }}</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">{{ t('purchases.invoice.form.close') }}</button>
             </div>
           </div>
           <div class="purchase-editor-body">
             <div class="purchase-editor-grid purchase-editor-grid-po">
               <div class="drawer-section purchase-document-card">
-                <div class="drawer-section-title">Header</div>
+                <div class="drawer-section-title">{{ t('purchases.invoice.form.header') }}</div>
                 <div class="grid gap-4 md:grid-cols-2">
                   <div class="md:col-span-2">
-                    <label class="pos-label">Supplier</label>
+                    <label class="pos-label">{{ t('purchases.invoice.form.supplier') }}</label>
                     <app-search-select
                       [(ngModel)]="invoiceForm.supplierId"
                       [options]="supplierOptions()"
-                      placeholder="Select supplier"
-                      emptyMessage="No suppliers found."
-                      searchPlaceholder="Search supplier" />
+                      [placeholder]="t('purchases.rfq.form.select_supplier')"
+                      [emptyMessage]="t('purchases.no_suppliers')"
+                      [searchPlaceholder]="t('purchases.search_supplier')" />
                   </div>
                   <div>
-                    <label class="pos-label">Invoice No</label>
+                    <label class="pos-label">{{ t('purchases.invoice.form.invoice_no') }}</label>
                     <input class="pos-input" [(ngModel)]="invoiceForm.invoiceNumber" />
                   </div>
                   <div>
-                    <label class="pos-label">Invoice Date</label>
+                    <label class="pos-label">{{ t('purchases.invoice.form.invoice_date') }}</label>
                     <input class="pos-input" type="date" [(ngModel)]="invoiceForm.invoiceDate" />
                   </div>
                   <div>
-                    <label class="pos-label">Linked PO</label>
-                    <div class="purchase-readonly-field">{{ invoiceForm.purchaseOrderId ? ('PO #' + invoiceForm.purchaseOrderId) : 'Not linked' }}</div>
+                    <label class="pos-label">{{ t('purchases.invoice.form.linked_po') }}</label>
+                    <div class="purchase-readonly-field">{{ invoiceForm.purchaseOrderId ? ('PO #' + invoiceForm.purchaseOrderId) : t('purchases.invoice.form.not_linked') }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Linked GRN</label>
-                    <div class="purchase-readonly-field">{{ invoiceForm.goodsReceiptId ? ('GRN #' + invoiceForm.goodsReceiptId) : 'Not linked' }}</div>
+                    <label class="pos-label">{{ t('purchases.invoice.form.linked_grn') }}</label>
+                    <div class="purchase-readonly-field">{{ invoiceForm.goodsReceiptId ? ('GRN #' + invoiceForm.goodsReceiptId) : t('purchases.invoice.form.not_linked') }}</div>
+                  </div>
+                  <div class="md:col-span-2">
+                    <label class="pos-label">Store</label>
+                    <app-search-select
+                      [(ngModel)]="invoiceForm.storeId"
+                      [options]="storeOptions()"
+                      placeholder="Select store"
+                      emptyMessage="No stores found"
+                      searchPlaceholder="Search store"
+                      [disabled]="!!invoiceForm.goodsReceiptId || !!invoiceForm.purchaseOrderId" />
                   </div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card purchase-document-summary">
-                <div class="drawer-section-title">Totals</div>
+                <div class="drawer-section-title">{{ t('purchases.invoice.form.totals_title') }}</div>
                 <div class="purchase-summary-grid">
                   <div class="purchase-summary-row">
-                    <span>Subtotal</span>
+                    <span>{{ t('purchases.invoice.form.subtotal') }}</span>
                     <strong>{{ invoiceSubtotal() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Tax</span>
+                    <span>{{ t('purchases.invoice.form.tax') }}</span>
                     <strong>{{ invoiceTaxAmount() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-divider"></div>
                   <div class="purchase-summary-row purchase-summary-row-total">
-                    <span>Total</span>
+                    <span>{{ t('purchases.invoice.form.total') }}</span>
                     <strong>{{ invoiceTotal() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-divider"></div>
                   <div class="purchase-summary-row">
-                    <span>Total Paid</span>
+                    <span>{{ t('purchases.invoice.form.total_paid') }}</span>
                     <strong>{{ invoicePaidAmount() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Remaining</span>
+                    <span>{{ t('purchases.invoice.form.remaining') }}</span>
                     <strong>{{ invoiceRemainingAmount() | number:'1.2-2' }}</strong>
                   </div>
                 </div>
               </div>
 
               <div class="purchase-document-tabs">
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'ITEMS'" (click)="invoiceEditorTab.set('ITEMS')">Items</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'NOTES'" (click)="invoiceEditorTab.set('NOTES')">Notes</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'ATTACHMENTS'" (click)="invoiceEditorTab.set('ATTACHMENTS')" *ngIf="invoiceForm.id">Attachments</button>
-                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'PAYMENTS'" (click)="invoiceEditorTab.set('PAYMENTS')">Payments</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'ITEMS'" (click)="invoiceEditorTab.set('ITEMS')">{{ t('purchases.invoice.form.tab_items') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'NOTES'" (click)="invoiceEditorTab.set('NOTES')">{{ t('purchases.invoice.form.tab_notes') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'ATTACHMENTS'" (click)="invoiceEditorTab.set('ATTACHMENTS')" *ngIf="invoiceForm.id">{{ t('purchases.invoice.form.tab_attachments') }}</button>
+                <button class="workspace-switch-button" [class.workspace-switch-button-active]="invoiceEditorTab() === 'PAYMENTS'" (click)="invoiceEditorTab.set('PAYMENTS')">{{ t('purchases.invoice.form.tab_payments') }}</button>
               </div>
 
               <div class="drawer-section purchase-document-card purchase-document-lines" *ngIf="invoiceEditorTab() === 'ITEMS'">
                 <div class="flex items-center justify-between">
-                  <div class="drawer-section-title !mb-0">Items</div>
-                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="addInvoiceLine()">Add line</button>
+                  <div class="drawer-section-title !mb-0">{{ t('purchases.invoice.form.items_title') }}</div>
+                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="addInvoiceLine()">{{ t('purchases.invoice.form.add_line') }}</button>
                 </div>
                 <div class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3" *ngIf="invoiceMatchWarnings().length">
-                  <div class="text-sm font-semibold text-slate-900">Match Warnings</div>
+                  <div class="text-sm font-semibold text-slate-900">{{ t('purchases.invoice.form.match_warnings') }}</div>
                   <div class="mt-2 grid gap-2">
                     <div *ngFor="let warning of invoiceMatchWarnings()" class="text-xs text-amber-900">{{ warning }}</div>
                   </div>
                 </div>
                 <div class="mt-3 grid gap-3">
                   <div class="purchase-line-table purchase-line-table-head">
-                    <div>Product</div>
-                    <div>Unit</div>
-                    <div>Qty</div>
-                    <div>Price</div>
-                    <div>Amount</div>
+                    <div>{{ t('purchases.invoice.form.col_product') }}</div>
+                    <div>{{ t('purchases.invoice.form.col_unit') }}</div>
+                    <div>{{ t('purchases.invoice.form.col_qty') }}</div>
+                    <div>{{ t('purchases.invoice.form.col_price') }}</div>
+                    <div>{{ t('purchases.invoice.form.col_amount') }}</div>
                     <div></div>
                   </div>
                   <div *ngFor="let line of invoiceForm.lines; let i = index" class="purchase-line-table purchase-line-table-row">
@@ -1021,43 +1041,43 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                       [ngModel]="line.productId"
                       (ngModelChange)="updateInvoiceLine(i, 'productId', $event)"
                       [options]="purchasableProductOptions()"
-                      placeholder="Select product"
+                      [placeholder]="t('purchases.rfq.form.select_product')"
                       [emptyMessage]="purchasableProductEmptyMessage()"
-                      searchPlaceholder="Search product" />
+                      [searchPlaceholder]="t('purchases.rfq.form.search_product')" />
                     <div class="purchase-readonly-inline">{{ invoiceLineUnit(line.productId) }}</div>
-                    <input class="pos-input" type="number" placeholder="Qty" [ngModel]="line.quantity" (ngModelChange)="updateInvoiceLine(i, 'quantity', $event)" />
-                    <input class="pos-input" type="number" placeholder="Unit cost" [ngModel]="line.unitCost" (ngModelChange)="updateInvoiceLine(i, 'unitCost', $event)" />
+                    <input class="pos-input" type="number" [placeholder]="t('purchases.common.qty')" [ngModel]="line.quantity" (ngModelChange)="updateInvoiceLine(i, 'quantity', $event)" />
+                    <input class="pos-input" type="number" [placeholder]="t('purchases.return.unit_cost')" [ngModel]="line.unitCost" (ngModelChange)="updateInvoiceLine(i, 'unitCost', $event)" />
                     <div class="purchase-readonly-inline font-semibold">{{ invoiceLineAmount(line) | number:'1.2-2' }}</div>
                     <button class="pos-secondary-button" (click)="removeInvoiceLine(i)"><app-icon name="close" size="1rem" ariaHidden="true"></app-icon></button>
                   </div>
-                  <div *ngIf="!invoiceForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">No lines yet. Click "Add line" to start.</div>
+                  <div *ngIf="!invoiceForm.lines.length" class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">{{ t('purchases.invoice.form.empty_lines') }}</div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card" *ngIf="invoiceEditorTab() === 'NOTES'">
                 <div class="grid gap-4 md:grid-cols-2">
                   <div>
-                    <label class="pos-label">Tax Amount</label>
+                    <label class="pos-label">{{ t('purchases.invoice.form.tax_amount') }}</label>
                     <input class="pos-input" type="number" [(ngModel)]="invoiceForm.taxAmount" />
                   </div>
                   <div>
-                    <label class="pos-label">Supplier Contact</label>
+                    <label class="pos-label">{{ t('purchases.invoice.form.supplier_contact') }}</label>
                     <div class="purchase-readonly-field">{{ invoiceSelectedSupplier()?.contactPerson || '—' }}</div>
                   </div>
                   <div class="md:col-span-2">
-                    <label class="pos-label">Notes</label>
-                    <textarea class="pos-input min-h-[140px]" [(ngModel)]="invoiceForm.notes" placeholder="Optional invoice note"></textarea>
+                    <label class="pos-label">{{ t('purchases.invoice.form.notes') }}</label>
+                    <textarea class="pos-input min-h-[140px]" [(ngModel)]="invoiceForm.notes" [placeholder]="t('purchases.invoice.form.notes_placeholder')"></textarea>
                   </div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card" *ngIf="invoiceEditorTab() === 'ATTACHMENTS'">
                 <div class="flex items-center justify-between">
-                  <div class="drawer-section-title !mb-0">Attachments</div>
+                  <div class="drawer-section-title !mb-0">{{ t('purchases.invoice.form.attachments_title') }}</div>
                   <div class="flex items-center gap-2">
                     <div class="pos-tag">{{ invoiceAttachments().length }} file(s)</div>
                     <input #invoiceAttachmentInput type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" (change)="uploadInvoiceAttachment($event)" />
-                    <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="invoiceAttachmentInput.click()">Upload Image</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="invoiceAttachmentInput.click()">{{ t('purchases.invoice.form.upload_image') }}</button>
                   </div>
                 </div>
                 <div class="mt-3 grid gap-3">
@@ -1065,36 +1085,36 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                     <div class="flex items-center justify-between gap-3">
                       <div>
                         <div class="font-semibold text-slate-900">{{ attachment.fileName }}</div>
-                        <div class="text-xs text-slate-500">{{ attachment.contentType || 'File' }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
+                        <div class="text-xs text-slate-500">{{ attachment.contentType || t('purchases.attachment.file_label') }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
                       </div>
                       <div class="text-xs text-slate-400">{{ attachment.createdAt | date:'dd MMM y, HH:mm' }}</div>
                     </div>
                   </a>
-                  <div *ngIf="!invoiceAttachments().length" class="text-sm text-slate-400">No vendor bill attachments uploaded yet. Add supplier bill images or tax documents here.</div>
+                  <div *ngIf="!invoiceAttachments().length" class="text-sm text-slate-400">{{ t('purchases.attachment.no_attachments_invoice') }}</div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card" *ngIf="invoiceEditorTab() === 'PAYMENTS'">
-                <div class="drawer-section-title">Payments</div>
+                <div class="drawer-section-title">{{ t('purchases.invoice.form.payments_title') }}</div>
                 <div class="purchase-summary-grid">
                   <div class="purchase-summary-row">
-                    <span>Deposit Paid</span>
+                    <span>{{ t('purchases.invoice.form.deposit_paid') }}</span>
                     <strong>{{ invoicePaidAmount() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Total Paid</span>
+                    <span>{{ t('purchases.invoice.form.total_paid') }}</span>
                     <strong>{{ invoicePaidAmount() | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Remaining</span>
+                    <span>{{ t('purchases.invoice.form.remaining') }}</span>
                     <strong>{{ invoiceRemainingAmount() | number:'1.2-2' }}</strong>
                   </div>
                 </div>
                 <div class="mt-4 flex flex-wrap gap-3">
-                  <button class="pos-secondary-button" [disabled]="!paymentInvoicePreview()" (click)="preparePayment(paymentInvoicePreview())">Add Payment</button>
-                  <button class="pos-button" [disabled]="!paymentInvoicePreview()" (click)="preparePayment(paymentInvoicePreview())">Pay Balance</button>
+                  <button class="pos-secondary-button" [disabled]="!paymentInvoicePreview()" (click)="preparePayment(paymentInvoicePreview())">{{ t('purchases.invoice.form.add_payment') }}</button>
+                  <button class="pos-button" [disabled]="!paymentInvoicePreview()" (click)="preparePayment(paymentInvoicePreview())">{{ t('purchases.invoice.form.pay_balance') }}</button>
                 </div>
-                <div class="mt-3 text-xs text-slate-500" *ngIf="!paymentInvoicePreview()">Save the invoice first to unlock payment actions.</div>
+                <div class="mt-3 text-xs text-slate-500" *ngIf="!paymentInvoicePreview()">{{ t('purchases.invoice.form.save_first') }}</div>
               </div>
             </div>
           </div>
@@ -1104,92 +1124,92 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
         <ng-container *ngIf="drawerType() === 'PAYMENT'">
           <div class="purchase-editor-header">
             <div>
-              <div class="pos-label">Purchase Invoice Payment</div>
-              <div class="text-2xl font-semibold text-slate-900">{{ paymentForm.id ? ('Payment #' + paymentForm.id) : (paymentInvoicePreview()?.invoiceNumber || 'Record AP payment') }}</div>
-              <div class="text-sm text-slate-500">Review the supplier invoice totals, then post a payment against the remaining balance.</div>
+              <div class="pos-label">{{ t('purchases.payment.form.label') }}</div>
+              <div class="text-2xl font-semibold text-slate-900">{{ paymentForm.id ? (t('purchases.payment.form.title_existing') + ' #' + paymentForm.id) : (paymentInvoicePreview()?.invoiceNumber || t('purchases.payment.form.title_new')) }}</div>
+              <div class="text-sm text-slate-500">{{ t('purchases.payment.form.subtitle') }}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="payInvoiceBalance()" [disabled]="paymentReadonly() || !paymentInvoicePreview()">Pay Balance</button>
-              <button class="pos-button min-h-0 px-3 py-2" (click)="saveSupplierPayment()" *ngIf="!paymentReadonly()">Add Payment</button>
-              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">Close Editor</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="payInvoiceBalance()" [disabled]="paymentReadonly() || !paymentInvoicePreview()">{{ t('purchases.payment.form.pay_balance') }}</button>
+              <button class="pos-button min-h-0 px-3 py-2" (click)="saveSupplierPayment()" *ngIf="!paymentReadonly()">{{ t('purchases.payment.form.add_payment') }}</button>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeDrawer()">{{ t('purchases.payment.form.close') }}</button>
             </div>
           </div>
           <div class="purchase-editor-body">
             <div class="purchase-editor-grid purchase-editor-grid-po">
               <div class="drawer-section purchase-document-card">
-                <div class="drawer-section-title">Invoice</div>
+                <div class="drawer-section-title">{{ t('purchases.payment.form.invoice_section') }}</div>
                 <div class="grid gap-4 md:grid-cols-2">
                   <div class="md:col-span-2">
                     <app-search-select
                       [(ngModel)]="paymentForm.supplierInvoiceId"
                       (ngModelChange)="selectInvoiceForPayment($event)"
                       [options]="payableInvoiceOptions()"
-                      placeholder="Select invoice"
-                      emptyMessage="No open supplier invoices available."
-                      searchPlaceholder="Search invoice"
+                      [placeholder]="t('purchases.payment.form.select_invoice')"
+                      [emptyMessage]="t('purchases.payment.form.no_invoices')"
+                      [searchPlaceholder]="t('purchases.payment.form.search_invoice')"
                       [disabled]="paymentReadonly()" />
                   </div>
                   <div>
-                    <label class="pos-label">Supplier</label>
+                    <label class="pos-label">{{ t('purchases.payment.form.supplier') }}</label>
                     <div class="purchase-readonly-field">{{ paymentPreviewSupplierName() }}</div>
                   </div>
                   <div>
-                    <label class="pos-label">Invoice Date</label>
+                    <label class="pos-label">{{ t('purchases.payment.form.invoice_date') }}</label>
                     <div class="purchase-readonly-field">{{ paymentPreviewInvoiceDate() ? (paymentPreviewInvoiceDate() | date:'dd-MMM-yyyy') : '—' }}</div>
                   </div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card purchase-document-summary">
-                <div class="drawer-section-title">Payments</div>
+                <div class="drawer-section-title">{{ t('purchases.payment.form.payments_title') }}</div>
                 <div class="purchase-summary-grid">
                   <div class="purchase-summary-row">
-                    <span>Subtotal</span>
+                    <span>{{ t('purchases.payment.form.subtotal') }}</span>
                     <strong>{{ paymentInvoicePreview()?.subtotal | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Tax</span>
+                    <span>{{ t('purchases.payment.form.tax') }}</span>
                     <strong>{{ paymentInvoicePreview()?.taxAmount | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Total</span>
+                    <span>{{ t('purchases.payment.form.total') }}</span>
                     <strong>{{ paymentInvoicePreview()?.totalAmount | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row">
-                    <span>Total Paid</span>
+                    <span>{{ t('purchases.payment.form.total_paid') }}</span>
                     <strong>{{ paymentInvoicePreview()?.paidAmount | number:'1.2-2' }}</strong>
                   </div>
                   <div class="purchase-summary-row purchase-summary-row-total">
-                    <span>Remaining</span>
+                    <span>{{ t('purchases.payment.form.remaining') }}</span>
                     <strong>{{ paymentInvoicePreview()?.outstandingAmount | number:'1.2-2' }}</strong>
                   </div>
                 </div>
               </div>
 
               <div class="drawer-section purchase-document-card purchase-document-lines">
-                <div class="drawer-section-title">Payment Details</div>
+                <div class="drawer-section-title">{{ t('purchases.payment.form.payment_details') }}</div>
                 <div class="grid gap-3 md:grid-cols-2">
                   <div>
-                    <label class="pos-label">Amount</label>
+                    <label class="pos-label">{{ t('purchases.payment.form.amount') }}</label>
                     <input class="pos-input" type="number" [(ngModel)]="paymentForm.amount" [disabled]="paymentReadonly()" />
                   </div>
                   <div>
-                    <label class="pos-label">Reference</label>
+                    <label class="pos-label">{{ t('purchases.payment.form.reference') }}</label>
                     <input class="pos-input" [(ngModel)]="paymentForm.reference" [disabled]="paymentReadonly()" />
                   </div>
                   <div class="md:col-span-2">
-                    <label class="pos-label">Notes</label>
+                    <label class="pos-label">{{ t('purchases.payment.form.notes') }}</label>
                     <textarea class="pos-input min-h-[80px]" [(ngModel)]="paymentForm.notes" [disabled]="paymentReadonly()"></textarea>
                   </div>
                 </div>
               </div>
               <div class="drawer-section purchase-document-card" *ngIf="paymentForm.id">
                 <div class="flex items-center justify-between">
-                  <div class="drawer-section-title !mb-0">Attachments</div>
+                  <div class="drawer-section-title !mb-0">{{ t('purchases.po.form.attachments_title') }}</div>
                   <div class="flex items-center gap-2">
                     <div class="pos-tag">{{ paymentAttachments().length }} file(s)</div>
                     <input #paymentAttachmentInput type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" (change)="uploadPaymentAttachment($event)" />
-                    <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="paymentAttachmentInput.click()">Upload Image</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="paymentAttachmentInput.click()">{{ t('purchases.payment.form.upload_image') }}</button>
                   </div>
                 </div>
                 <div class="mt-3 grid gap-3">
@@ -1197,16 +1217,16 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                     <div class="flex items-center justify-between gap-3">
                       <div>
                         <div class="font-semibold text-slate-900">{{ attachment.fileName }}</div>
-                        <div class="text-xs text-slate-500">{{ attachment.contentType || 'File' }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
+                        <div class="text-xs text-slate-500">{{ attachment.contentType || t('purchases.attachment.file_label') }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
                       </div>
                       <div class="text-xs text-slate-400">{{ attachment.createdAt | date:'dd MMM y, HH:mm' }}</div>
                     </div>
                   </a>
-                  <div *ngIf="!paymentAttachments().length" class="text-sm text-slate-400">No payment proof uploaded yet. Add transfer slips or receipts here.</div>
+                  <div *ngIf="!paymentAttachments().length" class="text-sm text-slate-400">{{ t('purchases.attachment.no_attachments_payment') }}</div>
                 </div>
               </div>
               <div class="mt-2" *ngIf="!paymentReadonly()">
-                <button class="pos-button w-full" (click)="saveSupplierPayment()">Post Supplier Payment</button>
+                <button class="pos-button w-full" (click)="saveSupplierPayment()">{{ t('purchases.payment.form.post_button') }}</button>
               </div>
             </div>
           </div>
@@ -1268,11 +1288,11 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
             </div>
             <div class="drawer-section purchase-document-card" *ngIf="returnForm.id">
               <div class="flex items-center justify-between">
-                <div class="drawer-section-title !mb-0">Attachments</div>
+                <div class="drawer-section-title !mb-0">{{ t('purchases.po.form.attachments_title') }}</div>
                 <div class="flex items-center gap-2">
                   <div class="pos-tag">{{ returnAttachments().length }} file(s)</div>
                   <input #returnAttachmentInput type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" (change)="uploadReturnAttachment($event)" />
-                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="returnAttachmentInput.click()">Upload Image</button>
+                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="returnAttachmentInput.click()">{{ t('purchases.attachment.upload_image') }}</button>
                 </div>
               </div>
               <div class="mt-3 grid gap-3">
@@ -1280,12 +1300,12 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
                   <div class="flex items-center justify-between gap-3">
                     <div>
                       <div class="font-semibold text-slate-900">{{ attachment.fileName }}</div>
-                      <div class="text-xs text-slate-500">{{ attachment.contentType || 'File' }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
+                      <div class="text-xs text-slate-500">{{ attachment.contentType || t('purchases.attachment.file_label') }}<span *ngIf="attachment.createdByEmail"> • {{ attachment.createdByEmail }}</span></div>
                     </div>
                     <div class="text-xs text-slate-400">{{ attachment.createdAt | date:'dd MMM y, HH:mm' }}</div>
                   </div>
                 </a>
-                <div *ngIf="!returnAttachments().length" class="text-sm text-slate-400">No return attachments uploaded yet. Add damaged-item photos or supplier return proof here.</div>
+                <div *ngIf="!returnAttachments().length" class="text-sm text-slate-400">{{ t('purchases.attachment.no_attachments_return') }}</div>
               </div>
             </div>
             <div class="mt-2" *ngIf="!returnReadonly()">
@@ -1325,6 +1345,59 @@ type PurchasingTab = 'RFQ' | 'PO' | 'GRN' | 'INVOICE' | 'PAYMENT' | 'RETURN';
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
+    }
+    .purchase-nav-card {
+      text-align: left;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .purchase-nav-card:hover {
+      transform: translateY(-1px);
+      border-color: rgba(23, 92, 77, 0.22);
+      box-shadow: 0 16px 32px rgba(20, 46, 38, 0.08);
+    }
+    .purchase-nav-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .purchase-nav-count {
+      min-width: 2.7rem;
+      height: 2.7rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: rgba(23, 92, 77, 0.12);
+      color: #175c4d;
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .workspace-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: 0.85rem;
+    }
+    .workspace-summary-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.95rem 1rem;
+      border-radius: 1rem;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(248, 250, 252, 0.9);
+    }
+    .workspace-summary-pill strong {
+      color: #0f172a;
+      font-size: 1rem;
+    }
+    .workspace-summary-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #64748b;
     }
     .queue-card {
       display: flex;
@@ -1542,6 +1615,7 @@ export class PurchasesPageComponent {
   Number = Number;
 
   tab = signal<PurchasingTab>('PO');
+  pageTab = signal<PurchasingTab | null>(null);
   drawerType = signal<PurchasingTab | null>(null);
   poEditorTab = signal<'LINES' | 'INFO' | 'NOTES' | 'ATTACHMENTS' | 'ACTIVITY'>('LINES');
   invoiceEditorTab = signal<'ITEMS' | 'NOTES' | 'ATTACHMENTS' | 'PAYMENTS'>('ITEMS');
@@ -1586,15 +1660,32 @@ export class PurchasesPageComponent {
   returnForm: any = this.emptyReturnForm();
 
   constructor() {
+    const routeTab = this.route.snapshot.data['purchaseTab'];
+    if (this.isPurchasingTab(routeTab)) {
+      this.pageTab.set(routeTab);
+      this.tab.set(routeTab);
+    }
     const requestedTab = this.route.snapshot.queryParamMap.get('tab');
-    if (this.isPurchasingTab(requestedTab)) {
+    if (!this.pageTab() && this.isPurchasingTab(requestedTab)) {
       this.tab.set(requestedTab);
     }
     this.loadSharedResources();
     this.loadTabResources(this.tab());
+    this.route.data.subscribe((data) => {
+      const nextPageTab = data['purchaseTab'];
+      if (this.isPurchasingTab(nextPageTab)) {
+        this.pageTab.set(nextPageTab);
+        if (this.tab() !== nextPageTab) {
+          this.tab.set(nextPageTab);
+          this.loadTabResources(nextPageTab);
+        }
+        return;
+      }
+      this.pageTab.set(null);
+    });
     this.route.queryParamMap.subscribe((params) => {
       const requestedCreateTab = params.get('tab');
-      if (this.isPurchasingTab(requestedCreateTab) && this.tab() !== requestedCreateTab) {
+      if (!this.pageTab() && this.isPurchasingTab(requestedCreateTab) && this.tab() !== requestedCreateTab) {
         this.tab.set(requestedCreateTab);
         this.loadTabResources(requestedCreateTab);
       }
@@ -1635,6 +1726,9 @@ export class PurchasesPageComponent {
       }
     } else if (tab === 'INVOICE') {
       this.invoiceEditorTab.set('ITEMS');
+      if (!this.invoiceForm.storeId && this.stores().length) {
+        this.invoiceForm = { ...this.invoiceForm, storeId: this.stores()[0].id };
+      }
     } else if (tab === 'PAYMENT') {
       this.loadPayments();
     }
@@ -1684,11 +1778,165 @@ export class PurchasesPageComponent {
     if (this.tab() === nextTab) return;
     this.tab.set(nextTab);
     this.loadTabResources(nextTab);
+    if (this.pageTab()) {
+      this.navigateToTab(nextTab);
+      return;
+    }
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { tab: nextTab },
       queryParamsHandling: 'merge'
     });
+  }
+
+  isStandalonePage() {
+    return this.pageTab() !== null;
+  }
+
+  navigateToTab(nextTab: PurchasingTab) {
+    const target = this.routeForTab(nextTab);
+    if (!target) {
+      return;
+    }
+    this.router.navigate([target]);
+  }
+
+  private routeForTab(tab: PurchasingTab): string {
+    switch (tab) {
+      case 'RFQ': return '/purchases/rfqs';
+      case 'PO': return '/purchases/orders';
+      case 'GRN': return '/purchases/receipts';
+      case 'INVOICE': return '/purchases/bills';
+      case 'PAYMENT': return '/purchases/payments';
+      case 'RETURN': return '/purchases/returns';
+    }
+  }
+
+  headerTitle() {
+    if (!this.isStandalonePage()) {
+      return this.t('purchases.title');
+    }
+    return this.currentPageMeta().title;
+  }
+
+  headerSubtitle() {
+    if (!this.isStandalonePage()) {
+      return this.t('purchases.subtitle');
+    }
+    return this.currentPageMeta().subtitle;
+  }
+
+  currentDocumentCount() {
+    switch (this.tab()) {
+      case 'RFQ': return this.filteredRfqs().length;
+      case 'PO': return this.filteredPurchaseOrders().length;
+      case 'GRN': return this.filteredReceipts().length;
+      case 'INVOICE': return this.filteredInvoices().length;
+      case 'PAYMENT': return this.filteredPayments().length;
+      case 'RETURN': return this.filteredReturns().length;
+    }
+  }
+
+  currentDocumentLabel() {
+    return this.currentPageMeta().countLabel;
+  }
+
+  currentCreateLabel() {
+    return this.currentPageMeta().createLabel;
+  }
+
+  workspaceCards() {
+    return [
+      {
+        tab: 'RFQ' as PurchasingTab,
+        kicker: 'Plan',
+        title: 'RFQs',
+        subtitle: 'Collect vendor quotes before ordering.',
+        count: this.filteredRfqs().length
+      },
+      {
+        tab: 'PO' as PurchasingTab,
+        kicker: 'Order',
+        title: 'Purchase Orders',
+        subtitle: 'Approve and send supplier orders.',
+        count: this.filteredPurchaseOrders().length
+      },
+      {
+        tab: 'GRN' as PurchasingTab,
+        kicker: 'Receive',
+        title: 'Goods Receipts',
+        subtitle: 'Post incoming stock accurately.',
+        count: this.filteredReceipts().length
+      },
+      {
+        tab: 'INVOICE' as PurchasingTab,
+        kicker: 'Bill',
+        title: 'Supplier Bills',
+        subtitle: 'Record AP and direct-bill stock intake.',
+        count: this.filteredInvoices().length
+      },
+      {
+        tab: 'PAYMENT' as PurchasingTab,
+        kicker: 'Pay',
+        title: 'Bill Payments',
+        subtitle: 'Settle supplier balances and references.',
+        count: this.filteredPayments().length
+      },
+      {
+        tab: 'RETURN' as PurchasingTab,
+        kicker: 'Return',
+        title: 'Purchase Returns',
+        subtitle: 'Send stock back to vendors cleanly.',
+        count: this.filteredReturns().length
+      }
+    ];
+  }
+
+  private currentPageMeta(): { title: string; subtitle: string; countLabel: string; createLabel: string } {
+    switch (this.tab()) {
+      case 'RFQ':
+        return {
+          title: 'Request for Quotation',
+          subtitle: 'Create, review, and convert supplier quote requests.',
+          countLabel: 'RFQs',
+          createLabel: this.t('purchases.rfq.new')
+        };
+      case 'PO':
+        return {
+          title: 'Purchase Orders',
+          subtitle: 'Manage ordered quantities, approvals, and receiving readiness.',
+          countLabel: this.t('purchases.po.count'),
+          createLabel: this.t('purchases.po.new')
+        };
+      case 'GRN':
+        return {
+          title: 'Goods Receipt Notes',
+          subtitle: 'Post received stock and verify incoming quantities.',
+          countLabel: this.t('purchases.grn.count'),
+          createLabel: this.t('purchases.grn.new')
+        };
+      case 'INVOICE':
+        return {
+          title: 'Supplier Bills',
+          subtitle: 'Record supplier bills and receive stock immediately for direct bills.',
+          countLabel: this.t('purchases.invoice.count'),
+          createLabel: this.t('purchases.invoice.new')
+        };
+      case 'PAYMENT':
+        return {
+          title: 'Bill Payments',
+          subtitle: 'Track supplier bill settlements and open balances.',
+          countLabel: this.t('purchases.payment.count'),
+          createLabel: this.t('purchases.payment.new')
+        };
+      case 'RETURN':
+        return {
+          title: 'Purchase Returns',
+          subtitle: 'Send damaged or excess stock back to suppliers.',
+          countLabel: 'returns',
+          createLabel: this.t('purchases.return.new')
+        };
+    }
   }
 
   togglePurchaseOrderMenu(id: number) {
@@ -1810,7 +2058,7 @@ export class PurchasesPageComponent {
   }
 
   emptyInvoiceForm() {
-    return { id: null, supplierId: null, purchaseOrderId: null, goodsReceiptId: null, invoiceNumber: '', invoiceDate: '', taxAmount: 0, notes: '', lines: [] as any[] };
+    return { id: null, supplierId: null, purchaseOrderId: null, goodsReceiptId: null, storeId: null, invoiceNumber: '', invoiceDate: '', taxAmount: 0, notes: '', lines: [] as any[] };
   }
 
   emptyPaymentForm() {
@@ -1847,7 +2095,14 @@ export class PurchasesPageComponent {
   loadStores() {
     if (this.stores().length) return;
     this.api.get<any[]>('/api/stores').subscribe({
-      next: res => this.stores.set(res || []),
+      next: res => {
+        const stores = res || [];
+        this.stores.set(stores);
+        const defaultStoreId = stores[0]?.id ?? null;
+        if (defaultStoreId && !this.invoiceForm.storeId && !this.invoiceForm.purchaseOrderId && !this.invoiceForm.goodsReceiptId) {
+          this.invoiceForm = { ...this.invoiceForm, storeId: defaultStoreId };
+        }
+      },
       error: () => this.stores.set([])
     });
   }
@@ -2011,7 +2266,7 @@ export class PurchasesPageComponent {
   removePoLine(index: number) { this.poForm.lines = this.poForm.lines.filter((_: any, i: number) => i !== index); }
 
   saveRfq(transitionAfterSave?: 'submit' | 'approve') {
-    if (!this.rfqForm.storeId) { this.toast.error('Store is required'); return; }
+    if (!this.rfqForm.storeId) { this.toast.error(this.t('purchases.toast.rfq_store_required')); return; }
     const payload = {
       supplierId: this.rfqForm.supplierId || null,
       storeId: this.rfqForm.storeId,
@@ -2026,7 +2281,7 @@ export class PurchasesPageComponent {
           estimatedUnitCost: Number(line.estimatedUnitCost || 0)
         }))
     };
-    if (!payload.lines.length) { this.toast.error('Add at least one RFQ line'); return; }
+    if (!payload.lines.length) { this.toast.error(this.t('purchases.toast.rfq_line_required')); return; }
     const request = this.rfqForm.id
       ? this.api.put(`/api/purchase-rfqs/${this.rfqForm.id}`, payload)
       : this.api.post('/api/purchase-rfqs', payload);
@@ -2036,21 +2291,21 @@ export class PurchasesPageComponent {
         if (transitionAfterSave && rfqId) {
           this.api.post(`/api/purchase-rfqs/${rfqId}/${transitionAfterSave}`, {}).subscribe({
             next: () => {
-              this.toast.success(transitionAfterSave === 'approve' ? 'RFQ approved' : 'RFQ submitted');
+              this.toast.success(transitionAfterSave === 'approve' ? this.t('purchases.toast.rfq_approved') : this.t('purchases.toast.rfq_submitted'));
               this.closeDrawer();
               this.loadRfqs(true);
               this.loadDashboard(true);
             },
-            error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to update RFQ'); }
+            error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.rfq_failed_update')); }
           });
           return;
         }
-        this.toast.success(this.rfqForm.id ? 'RFQ updated' : 'RFQ created');
+        this.toast.success(this.rfqForm.id ? this.t('purchases.toast.rfq_updated') : this.t('purchases.toast.rfq_created'));
         this.closeDrawer();
         this.loadRfqs(true);
         this.loadDashboard(true);
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to save RFQ'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.rfq_failed')); }
     });
   }
 
@@ -2074,24 +2329,24 @@ export class PurchasesPageComponent {
   transitionRfq(id: number, action: string) {
     this.api.post(`/api/purchase-rfqs/${id}/${action}`, {}).subscribe({
       next: () => {
-        this.toast.success(`RFQ ${action === 'submit' ? 'submitted' : action === 'approve' ? 'approved' : 'updated'}`);
+        this.toast.success(action === 'submit' ? this.t('purchases.toast.rfq_submitted') : action === 'approve' ? this.t('purchases.toast.rfq_approved') : this.t('purchases.toast.rfq_updated'));
         this.loadRfqs(true);
         this.loadDashboard(true);
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to update RFQ'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.rfq_failed_update')); }
     });
   }
 
   convertRfqToPo(id: number) {
     this.api.post(`/api/purchase-rfqs/${id}/convert-to-po`, {}).subscribe({
       next: () => {
-        this.toast.success('RFQ converted to purchase order');
+        this.toast.success(this.t('purchases.toast.rfq_converted'));
         this.loadRfqs(true);
         this.loadPurchaseOrders(true);
         this.loadDashboard(true);
         this.selectTab('PO');
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to convert RFQ'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.rfq_convert_failed')); }
     });
   }
 
@@ -2111,8 +2366,8 @@ export class PurchasesPageComponent {
   }
 
   savePurchaseOrder(transitionAfterSave?: 'submit' | 'approve') {
-    if (!this.poForm.supplierId) { this.toast.error('Supplier is required'); return; }
-    if (!this.poForm.storeId) { this.toast.error('Store is required'); return; }
+    if (!this.poForm.supplierId) { this.toast.error(this.t('purchases.toast.po_supplier_required')); return; }
+    if (!this.poForm.storeId) { this.toast.error(this.t('purchases.toast.po_store_required')); return; }
     const payload = {
       supplierId: this.poForm.supplierId,
       storeId: this.poForm.storeId,
@@ -2127,7 +2382,7 @@ export class PurchasesPageComponent {
         unitCost: Number(line.unitCost)
       }))
     };
-    if (!payload.lines.length) { this.toast.error('Add at least one valid purchase order line'); return; }
+    if (!payload.lines.length) { this.toast.error(this.t('purchases.toast.po_line_required')); return; }
     const request = this.poForm.id
       ? this.api.put(`/api/purchase-orders/${this.poForm.id}`, payload)
       : this.api.post('/api/purchase-orders', payload);
@@ -2142,16 +2397,16 @@ export class PurchasesPageComponent {
         };
         if (action && purchaseOrderId) {
           this.api.post(`/api/purchase-orders/${purchaseOrderId}/${action}`, {}).subscribe({
-            next: () => complete(action === 'approve' ? 'Purchase order approved' : 'Purchase order confirmed'),
+            next: () => complete(action === 'approve' ? this.t('purchases.toast.po_approved') : this.t('purchases.toast.po_confirmed')),
             error: err => {
-              if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to confirm purchase order');
+              if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.po_failed_confirm'));
             }
           });
           return;
         }
-        complete(this.poForm.id ? 'Purchase order updated' : 'Purchase order created');
+        complete(this.poForm.id ? this.t('purchases.toast.po_updated') : this.t('purchases.toast.po_created'));
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to save purchase order'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.po_failed')); }
     });
   }
 
@@ -2178,20 +2433,20 @@ export class PurchasesPageComponent {
     this.api.post(`/api/purchase-orders/${id}/${action}`, {}).subscribe({
       next: () => {
         const actionLabel = action === 'submit'
-          ? 'submitted'
+          ? this.t('purchases.toast.rfq_submitted')
           : action === 'approve'
-            ? 'approved'
+            ? this.t('purchases.toast.po_approved')
             : action === 'close'
-              ? 'closed'
+              ? this.t('purchases.po.action.close')
               : action === 'cancel'
-                ? 'cancelled'
+                ? this.t('purchases.po.action.cancel')
                 : action === 'send'
-                  ? 'sent'
+                  ? this.t('purchases.po.action.send_email')
                   : action;
-        this.toast.success(`Purchase order ${actionLabel}`);
+        this.toast.success(`${this.t('purchases.toast.po_action_prefix')} ${actionLabel}`);
         this.loadPurchaseOrders(true);
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to update purchase order'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.po_failed_update')); }
     });
   }
 
@@ -2220,7 +2475,7 @@ export class PurchasesPageComponent {
       return;
     }
     if (!this.poForm.id) {
-      this.toast.error('Save the purchase order before uploading attachments');
+      this.toast.error(this.t('purchases.toast.po_attachment_save_first'));
       input!.value = '';
       return;
     }
@@ -2236,7 +2491,7 @@ export class PurchasesPageComponent {
           contentType: file.type || null
         }).subscribe({
           next: () => {
-            this.toast.success('Purchase attachment uploaded');
+            this.toast.success(this.t('purchases.toast.po_attachment_uploaded'));
             this.loadPoAttachments(this.poForm.id);
             this.loadPoActivities(this.poForm.id);
             this.loadPurchaseOrders(true);
@@ -2244,13 +2499,13 @@ export class PurchasesPageComponent {
           },
           error: err => {
             input!.value = '';
-            if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to attach file to the purchase order');
+            if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.attachment_failed'));
           }
         });
       },
       error: err => {
         input!.value = '';
-        if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to upload file');
+        if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.upload_failed'));
       }
     });
   }
@@ -2265,7 +2520,7 @@ export class PurchasesPageComponent {
   }
 
   rfqConfirmLabel() {
-    return this.rfqStatus() === 'SUBMITTED' ? 'Approve RFQ' : 'Submit RFQ';
+    return this.rfqStatus() === 'SUBMITTED' ? this.t('purchases.rfq.form.confirm_approve') : this.t('purchases.rfq.form.confirm_submit');
   }
 
   rfqConfirmAction(): 'submit' | 'approve' {
@@ -2287,18 +2542,18 @@ export class PurchasesPageComponent {
 
   rfqApprovalHeadline() {
     return this.rfqStatus() === 'APPROVED'
-      ? 'RFQ approved'
+      ? this.t('purchases.rfq.form.approval_approved')
       : this.rfqStatus() === 'SUBMITTED'
-        ? 'RFQ awaiting approval'
-        : 'RFQ still in draft';
+        ? this.t('purchases.rfq.form.approval_submitted')
+        : this.t('purchases.rfq.form.approval_draft');
   }
 
   rfqApprovalMessage() {
     return this.rfqStatus() === 'APPROVED'
-      ? 'This quotation request can now be converted into a purchase order.'
+      ? this.t('purchases.rfq.form.approval_msg_approved')
       : this.rfqStatus() === 'SUBMITTED'
-        ? 'A manager or buyer still needs to approve this RFQ before conversion.'
-        : 'Review the supplier, target date, and requested lines before submitting.';
+        ? this.t('purchases.rfq.form.approval_msg_submitted')
+        : this.t('purchases.rfq.form.approval_msg_draft');
   }
 
   poDocumentNumber() {
@@ -2312,7 +2567,7 @@ export class PurchasesPageComponent {
 
   poConfirmLabel() {
     const status = this.poDocumentStatus();
-    return status === 'SUBMITTED' ? 'Approve Order' : 'Confirm Order';
+    return status === 'SUBMITTED' ? this.t('purchases.po.form.confirm_approve') : this.t('purchases.po.form.confirm_order');
   }
 
   poConfirmAction(): 'submit' | 'approve' {
@@ -2333,43 +2588,43 @@ export class PurchasesPageComponent {
 
   poApprovalHeadline() {
     return this.poDocumentStatus() === 'APPROVED'
-      ? 'Purchase order approved'
+      ? this.t('purchases.po.form.approval_approved')
       : this.poDocumentStatus() === 'SUBMITTED'
-        ? 'Purchase order awaiting approval'
+        ? this.t('purchases.po.form.approval_submitted')
         : this.poDocumentStatus() === 'PARTIALLY_RECEIVED'
-          ? 'Purchase order partially received'
+          ? this.t('purchases.po.form.approval_partial')
           : this.poDocumentStatus() === 'RECEIVED'
-            ? 'Purchase order fully received'
+            ? this.t('purchases.po.form.approval_received')
             : this.poDocumentStatus() === 'CLOSED'
-              ? 'Purchase order closed'
-              : 'Purchase order draft';
+              ? this.t('purchases.po.form.approval_closed')
+              : this.t('purchases.po.form.approval_draft');
   }
 
   poApprovalMessage() {
     return this.poDocumentStatus() === 'APPROVED'
-      ? 'Goods can now be received against this purchase order and it can be sent to the vendor.'
+      ? this.t('purchases.po.form.approval_msg_approved')
       : this.poDocumentStatus() === 'SUBMITTED'
-        ? 'The order is waiting for approval before receiving can begin.'
+        ? this.t('purchases.po.form.approval_msg_submitted')
         : this.poDocumentStatus() === 'PARTIALLY_RECEIVED'
-          ? 'Some quantities have been received. Review open quantities before closing.'
+          ? this.t('purchases.po.form.approval_msg_partial')
           : this.poDocumentStatus() === 'RECEIVED'
-            ? 'All ordered quantities are received. Review billing and close when complete.'
+            ? this.t('purchases.po.form.approval_msg_received')
             : this.poDocumentStatus() === 'CLOSED'
-              ? 'This procurement document is operationally complete.'
-              : 'Finish the header and lines, then confirm the order.';
+              ? this.t('purchases.po.form.approval_msg_closed')
+              : this.t('purchases.po.form.approval_msg_draft');
   }
 
   sendPurchaseOrderEmail() {
     if (!this.poForm.id) {
-      this.toast.error('Save the purchase order before sending it');
+      this.toast.error(this.t('purchases.toast.po_email_save_first'));
       return;
     }
     this.api.post(`/api/purchase-orders/${this.poForm.id}/send`, {}).subscribe({
       next: () => {
-        this.toast.success('Purchase order email queued');
+        this.toast.success(this.t('purchases.toast.po_email_queued'));
         this.loadPurchaseOrders(true);
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to send purchase order'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.po_email_failed')); }
     });
   }
 
@@ -2450,7 +2705,7 @@ export class PurchasesPageComponent {
   }
 
   saveGoodsReceipt() {
-    if (!this.receiptForm.purchaseOrderId) { this.toast.error('Purchase order is required'); return; }
+    if (!this.receiptForm.purchaseOrderId) { this.toast.error(this.t('purchases.toast.grn_po_required')); return; }
     const payload = {
       purchaseOrderId: this.receiptForm.purchaseOrderId,
       notes: this.receiptForm.notes?.trim() || null,
@@ -2461,16 +2716,16 @@ export class PurchasesPageComponent {
         unitCost: Number(line.unitCost)
       }))
     };
-    if (!payload.lines.length) { this.toast.error('Add at least one received line'); return; }
+    if (!payload.lines.length) { this.toast.error(this.t('purchases.toast.grn_line_required')); return; }
     this.api.post('/api/goods-receipts', payload).subscribe({
       next: () => {
-        this.toast.success('Goods receipt posted');
+        this.toast.success(this.t('purchases.toast.grn_posted'));
         this.closeDrawer();
         this.loadPurchaseOrders(true);
         this.loadReceipts(true);
         this.loadApSummary(true);
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to post goods receipt'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.grn_failed')); }
     });
   }
 
@@ -2498,12 +2753,17 @@ export class PurchasesPageComponent {
   removeInvoiceLine(index: number) { this.invoiceForm.lines = this.invoiceForm.lines.filter((_: any, i: number) => i !== index); }
 
   saveSupplierInvoice() {
-    if (!this.invoiceForm.supplierId) { this.toast.error('Supplier is required'); return; }
+    if (!this.invoiceForm.supplierId) { this.toast.error(this.t('purchases.toast.invoice_supplier_required')); return; }
+    if (!this.invoiceForm.storeId && !this.invoiceForm.purchaseOrderId && !this.invoiceForm.goodsReceiptId) {
+      this.toast.error('Store is required for direct supplier bills');
+      return;
+    }
     const editingExistingInvoice = Boolean(this.invoiceForm.id);
     const payload = {
       supplierId: this.invoiceForm.supplierId,
       purchaseOrderId: this.invoiceForm.purchaseOrderId || null,
       goodsReceiptId: this.invoiceForm.goodsReceiptId || null,
+      storeId: this.invoiceForm.storeId || null,
       invoiceNumber: this.invoiceForm.invoiceNumber?.trim(),
       invoiceDate: this.invoiceForm.invoiceDate,
       taxAmount: Number(this.invoiceForm.taxAmount || 0),
@@ -2514,15 +2774,15 @@ export class PurchasesPageComponent {
         unitCost: Number(line.unitCost)
       }))
     };
-    if (!payload.invoiceNumber) { this.toast.error('Invoice number is required'); return; }
-    if (!payload.invoiceDate) { this.toast.error('Invoice date is required'); return; }
-    if (!payload.lines.length) { this.toast.error('Add at least one valid invoice line'); return; }
+    if (!payload.invoiceNumber) { this.toast.error(this.t('purchases.toast.invoice_number_required')); return; }
+    if (!payload.invoiceDate) { this.toast.error(this.t('purchases.toast.invoice_date_required')); return; }
+    if (!payload.lines.length) { this.toast.error(this.t('purchases.toast.invoice_line_required')); return; }
     const request = editingExistingInvoice
       ? this.api.put(`/api/supplier-invoices/${this.invoiceForm.id}`, payload)
       : this.api.post('/api/supplier-invoices', payload);
     request.subscribe({
       next: (saved: any) => {
-        this.toast.success(editingExistingInvoice ? 'Supplier invoice updated' : 'Supplier invoice created');
+        this.toast.success(editingExistingInvoice ? this.t('purchases.toast.invoice_updated') : this.t('purchases.toast.invoice_created'));
         this.loadInvoices(true);
         this.loadApSummary(true);
         if (saved?.id) {
@@ -2535,7 +2795,7 @@ export class PurchasesPageComponent {
           this.closeDrawer();
         }
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to save supplier invoice'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.invoice_failed')); }
     });
   }
 
@@ -2545,6 +2805,7 @@ export class PurchasesPageComponent {
       supplierId: invoice.supplierId,
       purchaseOrderId: invoice.purchaseOrderId || null,
       goodsReceiptId: invoice.goodsReceiptId || null,
+      storeId: invoice.storeId || null,
       invoiceNumber: invoice.invoiceNumber || '',
       invoiceDate: invoice.invoiceDate || '',
       taxAmount: invoice.taxAmount || 0,
@@ -2636,10 +2897,10 @@ export class PurchasesPageComponent {
     const purchaseOrder = this.purchaseOrders().find((row) => row.id === this.invoiceForm.purchaseOrderId);
 
     if (!this.invoiceForm.purchaseOrderId && !this.invoiceForm.goodsReceiptId) {
-      warnings.push('This bill is not linked to a purchase order or goods receipt.');
+      warnings.push('This direct supplier bill will receive stock immediately when you submit it.');
     }
     if (this.invoiceForm.purchaseOrderId && !this.invoiceForm.goodsReceiptId) {
-      warnings.push('This bill is linked to a purchase order but not to a goods receipt yet.');
+      warnings.push('This bill is linked to a purchase order and will receive the billed stock without waiting for a goods receipt.');
     }
     if (purchaseOrder && !['PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED'].includes(String(purchaseOrder.status || '').toUpperCase())) {
       warnings.push('The linked purchase order is not yet received, so this bill may be early.');
@@ -2693,7 +2954,7 @@ export class PurchasesPageComponent {
       return;
     }
     if (!this.invoiceForm.id) {
-      this.toast.error('Save the supplier invoice before uploading attachments');
+      this.toast.error(this.t('purchases.toast.invoice_attachment_save_first'));
       input!.value = '';
       return;
     }
@@ -2709,33 +2970,33 @@ export class PurchasesPageComponent {
           contentType: file.type || null
         }).subscribe({
           next: () => {
-            this.toast.success('Supplier invoice attachment uploaded');
+            this.toast.success(this.t('purchases.toast.attachment_uploaded_invoice'));
             this.loadInvoiceAttachments(this.invoiceForm.id);
             input!.value = '';
           },
           error: err => {
             input!.value = '';
-            if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to attach file to the supplier invoice');
+            if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.attachment_failed'));
           }
         });
       },
       error: err => {
         input!.value = '';
-        if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to upload file');
+        if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.upload_failed'));
       }
     });
   }
 
   uploadReceiptAttachment(event: Event) {
-    this.uploadPurchaseAttachment(event, 'GRN', this.receiptForm.id, () => this.loadReceiptAttachments(this.receiptForm.id), 'Goods receipt attachment uploaded', 'Failed to attach file to the goods receipt');
+    this.uploadPurchaseAttachment(event, 'GRN', this.receiptForm.id, () => this.loadReceiptAttachments(this.receiptForm.id), this.t('purchases.toast.attachment_uploaded_grn'), this.t('purchases.toast.attachment_failed'));
   }
 
   uploadPaymentAttachment(event: Event) {
-    this.uploadPurchaseAttachment(event, 'PAYMENT', this.paymentForm.id, () => this.loadPaymentAttachments(this.paymentForm.id), 'Supplier payment attachment uploaded', 'Failed to attach file to the supplier payment');
+    this.uploadPurchaseAttachment(event, 'PAYMENT', this.paymentForm.id, () => this.loadPaymentAttachments(this.paymentForm.id), this.t('purchases.toast.attachment_uploaded_payment'), this.t('purchases.toast.attachment_failed'));
   }
 
   uploadReturnAttachment(event: Event) {
-    this.uploadPurchaseAttachment(event, 'RETURN', this.returnForm.id, () => this.loadReturnAttachments(this.returnForm.id), 'Purchase return attachment uploaded', 'Failed to attach file to the purchase return');
+    this.uploadPurchaseAttachment(event, 'RETURN', this.returnForm.id, () => this.loadReturnAttachments(this.returnForm.id), this.t('purchases.toast.attachment_uploaded_return'), this.t('purchases.toast.attachment_failed'));
   }
 
   private uploadPurchaseAttachment(
@@ -2752,7 +3013,7 @@ export class PurchasesPageComponent {
       return;
     }
     if (!documentId) {
-      this.toast.error('Save the document before uploading attachments');
+      this.toast.error(this.t('purchases.toast.save_first'));
       input!.value = '';
       return;
     }
@@ -2780,7 +3041,7 @@ export class PurchasesPageComponent {
       },
       error: err => {
         input!.value = '';
-        if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to upload file');
+        if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.upload_failed'));
       }
     });
   }
@@ -2855,17 +3116,17 @@ export class PurchasesPageComponent {
   }
 
   saveSupplierPayment() {
-    if (!this.paymentForm.supplierInvoiceId) { this.toast.error('Invoice is required'); return; }
-    if (Number(this.paymentForm.amount || 0) <= 0) { this.toast.error('Payment amount must be greater than zero'); return; }
+    if (!this.paymentForm.supplierInvoiceId) { this.toast.error(this.t('purchases.toast.payment_invoice_required')); return; }
+    if (Number(this.paymentForm.amount || 0) <= 0) { this.toast.error(this.t('purchases.toast.payment_amount_required')); return; }
     this.api.post('/api/supplier-payments', this.paymentForm).subscribe({
       next: () => {
-        this.toast.success('Supplier payment recorded');
+        this.toast.success(this.t('purchases.toast.payment_recorded'));
         this.closeDrawer();
         this.loadInvoices(true);
         this.loadPayments(true);
         this.loadApSummary(true);
       },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to save supplier payment'); }
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || this.t('purchases.toast.payment_failed')); }
     });
   }
 
@@ -3002,6 +3263,7 @@ export class PurchasesPageComponent {
       supplierId: receipt.supplierId,
       purchaseOrderId: receipt.purchaseOrderId,
       goodsReceiptId: receipt.id,
+      storeId: receipt.storeId || null,
       invoiceNumber: '',
       invoiceDate: new Date().toISOString().slice(0, 10),
       taxAmount: 0,

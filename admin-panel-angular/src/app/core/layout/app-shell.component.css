@@ -48,6 +48,8 @@
   gap: 9px;
   margin-right: 16px;
   flex-shrink: 0;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .qb-logo-mark {
@@ -218,9 +220,11 @@
 }
 
 .topbar-lang-btn {
-  min-width: 36px;
-  height: 24px;
-  border-radius: 5px;
+  /* Touch target: ≥44px in both dimensions */
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.65rem;
+  border-radius: 999px; /* pill — visually matches the text width */
   border: none;
   background: transparent;
   color: var(--nav-text);
@@ -228,6 +232,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background 0.12s, color 0.12s;
 }
 
@@ -290,13 +295,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;  /* ≥44px touch target */
+  height: 44px; /* ≥44px touch target */
   border-radius: 7px;
   border: 1px solid var(--nav-border);
   background: transparent;
   color: var(--nav-text);
   cursor: pointer;
+  touch-action: manipulation;
   transition: background 0.12s, color 0.12s;
 }
 
@@ -311,8 +317,8 @@
   display: none;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;  /* ≥44px touch target */
+  height: 44px; /* ≥44px touch target */
   border-radius: 7px;
   border: 1px solid var(--nav-border);
   background: transparent;
@@ -320,6 +326,7 @@
   cursor: pointer;
   margin-left: 6px;
   flex-shrink: 0;
+  touch-action: manipulation;
   transition: background 0.12s;
 }
 
@@ -366,13 +373,40 @@
 
 /* ── Responsive ───────────────────────────────────────────────────────────── */
 
+/* Compact nav for medium-width desktops where all items would overflow */
+@media (min-width: 961px) and (max-width: 1280px) {
+  .qb-nav-btn {
+    padding: 0 7px;
+    font-size: 0.76rem;
+    gap: 3px;
+  }
+  .qb-nav-chev { display: none; } /* hide chevron to reclaim space */
+}
+
 @media (max-width: 960px) {
   /* Hide grouped nav, show hamburger */
   .qb-top-nav         { display: none; }
   .qb-nav-overlay     { display: none; }
   .qb-user-meta       { display: none; }
   .qb-mobile-menu-btn { display: inline-flex; }
-  .qb-user-pill       { padding: 3px; border-radius: 50%; }
+  .qb-navbar          { padding: 0 10px; gap: 8px; }
+  .qb-brand           { margin-right: auto; min-width: 0; }
+  .qb-brand-name      { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+  .qb-navbar-right    { margin-left: auto; gap: 6px; }
+  .topbar-language-switcher {
+    padding: 2px;
+    border-radius: 999px;
+  }
+  .topbar-lang-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 0.45rem;
+    font-size: 0.64rem;
+  }
+  .qb-user-pill       { padding: 2px; border-radius: 999px; }
+  .qb-avatar          { width: 30px; height: 30px; }
+  .qb-logout-btn,
+  .qb-mobile-menu-btn { width: 38px; height: 38px; }
 
   /* Enable mobile drawer */
   .qb-mobile-drawer { display: block; }
@@ -381,9 +415,18 @@
   .qb-content { padding: 16px; }
 }
 
+@media (max-width: 640px) {
+  .topbar-language-switcher { display: none; }
+  .qb-user-pill { display: none; }
+  .qb-brand-name { max-width: 78px; font-size: 0.9rem; }
+  .qb-brand-tag { font-size: 0.55rem; padding: 2px 4px; }
+}
+
 @media (max-width: 480px) {
-  .qb-navbar { padding: 0 10px; }
-  .qb-brand-text { display: none; }
+  .qb-navbar { padding: 0 8px; }
+  .qb-brand-text { display: flex; }
+  .qb-brand { gap: 7px; }
+  .qb-logo-mark { width: 28px; height: 28px; }
   .qb-content { padding: 12px; }
 }
 
@@ -443,11 +486,13 @@
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
+  min-height: 44px; /* ≥44px touch target */
   border-radius: 7px;
   text-decoration: none;
   color: #4b5563;
   font-size: 0.875rem;
   font-weight: 500;
+  touch-action: manipulation;
   transition: background 0.12s, color 0.12s;
 }
 

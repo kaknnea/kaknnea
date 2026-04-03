@@ -20,7 +20,7 @@
 
 .product-info {
   flex: 1;
-  min-width: 200px;
+  min-width: 0;
 }
 
 .product-name {
@@ -44,7 +44,7 @@
 
 .item-pricing {
   flex: 1;
-  min-width: 150px;
+  min-width: 0;
 }
 
 .price-row {
@@ -80,7 +80,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 120px;
+  min-width: 0;
 }
 
 .qty-label {
@@ -101,17 +101,18 @@
 }
 
 .qty-btn {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid #ddd;
   background-color: #f5f5f5;
   border-radius: 4px;
   cursor: pointer;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   color: #333;
   transition: all 0.2s ease;
+  touch-action: manipulation;
 }
 
 .qty-btn:hover:not(:disabled) {
@@ -125,8 +126,8 @@
 }
 
 .remove-btn {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid #ffcccc;
   background-color: #fff5f5;
@@ -135,6 +136,8 @@
   font-size: 18px;
   color: #d32f2f;
   transition: all 0.2s ease;
+  touch-action: manipulation;
+  flex-shrink: 0;
 }
 
 .remove-btn:hover {

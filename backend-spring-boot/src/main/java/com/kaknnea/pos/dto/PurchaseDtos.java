@@ -23,6 +23,8 @@ public class PurchaseDtos {
         @NotNull
         private Long supplierId;
         private double taxRate = 0.0;
+        /** Which store is receiving this stock. Defaults to store 1 when omitted (single-store setups). */
+        private Long storeId;
         @Valid
         @NotNull
         private List<PurchaseLineRequest> lines;

@@ -72,9 +72,24 @@ export class ErrorHandlerService {
         details = 'Rate limit exceeded.';
         break;
 
+      case 413:
+        message = error.error?.message || 'File is too large. Maximum allowed size is 10 MB.';
+        details = 'Please reduce the file size and try again.';
+        break;
+
       case 500:
-        message = 'Server error. Our team has been notified.';
-        details = error.error?.message || 'Please try again later.';
+        message = error.error?.message || 'Server error. Please try again later.';
+        details = 'Please try again later.';
+        break;
+
+      case 502:
+        message = 'Bad gateway. The API server is unreachable.';
+        details = 'Please check if the backend service is running, then retry.';
+        break;
+
+      case 504:
+        message = 'Gateway timeout. The server is taking too long to respond.';
+        details = 'Please try again in a few moments.';
         break;
 
       case 503:

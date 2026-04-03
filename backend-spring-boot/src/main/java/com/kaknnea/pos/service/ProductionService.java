@@ -211,7 +211,14 @@ public class ProductionService {
             BigDecimal consumedQty = line.getPlannedQuantity(); // use planned as consumed on start
             StockItem stockItem = stockItemRepository
                     .findByProductIdAndStoreId(component.getId(), store.getId())
-                    .orElseThrow(() -> new ApiException("Stock item missing for " + component.getNameEn()));
+                    .orElseGet(() -> {
+                        StockItem s = new StockItem();
+                        s.setProduct(component);
+                        s.setStore(store);
+                        s.setQuantity(BigDecimal.ZERO);
+                        s.setLowStockThreshold(component.getLowStockThreshold());
+                        return stockItemRepository.save(s);
+                    });
             if (stockItem.getQuantity().compareTo(consumedQty) < 0) {
                 throw new ApiException("Insufficient stock for " + component.getNameEn()
                         + " (need " + consumedQty.stripTrailingZeros().toPlainString()

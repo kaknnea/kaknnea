@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -10,7 +9,8 @@ import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { buildSalesOrderPayload, toSalesOrderForm } from './sales-orders.shared';
 
-type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE' | 'VOID';
+type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE' | 'VOID' | 'REFUNDED';
+type SourceFilter = 'ALL' | 'POS' | 'INVOICE';
 
 @Component({
   selector: 'app-sales-orders-page',
@@ -70,24 +70,75 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
 
       <section class="pos-section">
         <div class="invoice-toolbar">
-          <div class="invoice-search">
-            <app-icon name="search" size="1.2rem" ariaHidden="true"></app-icon>
-            <input
-              class="invoice-search-input"
-              [ngModel]="query()"
-              (ngModelChange)="query.set($event)"
-              [placeholder]="t('sales_orders.toolbar.search_placeholder')"
-            />
+
+          <!-- Row 1: Search + Date Range -->
+          <div class="invoice-toolbar-row1">
+            <div class="invoice-search">
+              <app-icon name="search" size="1.2rem" ariaHidden="true"></app-icon>
+              <input
+                class="invoice-search-input"
+                [ngModel]="query()"
+                (ngModelChange)="query.set($event)"
+                placeholder="Search by invoice #, customer, note…"
+              />
+              <button *ngIf="query()" class="invoice-search-clear" (click)="query.set('')">
+                <app-icon name="close" size="0.9rem" ariaHidden="true"></app-icon>
+              </button>
+            </div>
+
+            <div class="invoice-date-range">
+              <app-icon name="calendar_today" size="1rem" ariaHidden="true" class="invoice-date-icon"></app-icon>
+              <input
+                type="date"
+                class="invoice-date-input"
+                [ngModel]="dateFrom()"
+                (ngModelChange)="onDateChange('from', $event)"
+                title="From date"
+              />
+              <span class="invoice-date-sep">→</span>
+              <input
+                type="date"
+                class="invoice-date-input"
+                [ngModel]="dateTo()"
+                (ngModelChange)="onDateChange('to', $event)"
+                title="To date"
+              />
+              <button *ngIf="dateFrom() || dateTo()" class="invoice-date-clear" (click)="clearDates()" title="Clear dates">
+                <app-icon name="close" size="0.85rem" ariaHidden="true"></app-icon>
+              </button>
+            </div>
           </div>
 
-          <select class="pos-input invoice-filter" [ngModel]="statusFilter()" (ngModelChange)="setStatusFilter($event)">
-            <option *ngFor="let option of filterOptions" [value]="option.value">{{ option.label }}</option>
-          </select>
+          <!-- Row 2: Status filter + Source chips + Actions -->
+          <div class="invoice-toolbar-row2">
+            <select class="pos-input invoice-filter" [ngModel]="statusFilter()" (ngModelChange)="setStatusFilter($event)">
+              <option *ngFor="let option of filterOptions" [value]="option.value">{{ option.label }}</option>
+            </select>
 
-          <button class="pos-secondary-button" (click)="exportInvoices()">
-            <app-icon name="download" size="1rem" ariaHidden="true"></app-icon>
-            {{ t('sales_orders.toolbar.export') }}
-          </button>
+            <div class="invoice-source-chips">
+              <button class="invoice-source-chip" [class.invoice-source-active]="sourceFilter() === 'ALL'" (click)="sourceFilter.set('ALL')">All</button>
+              <button class="invoice-source-chip invoice-source-pos" [class.invoice-source-active]="sourceFilter() === 'POS'" (click)="sourceFilter.set('POS')">
+                <app-icon name="point_of_sale" size="0.85rem" ariaHidden="true"></app-icon>
+                POS
+              </button>
+              <button class="invoice-source-chip invoice-source-invoice" [class.invoice-source-active]="sourceFilter() === 'INVOICE'" (click)="sourceFilter.set('INVOICE')">
+                <app-icon name="receipt_long" size="0.85rem" ariaHidden="true"></app-icon>
+                Invoice
+              </button>
+            </div>
+
+            <div class="invoice-toolbar-actions">
+              <span class="invoice-count-badge">{{ filteredOrders().length }} orders</span>
+              <button class="pos-secondary-button" (click)="loadAll()" [disabled]="loading()">
+                <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon>
+              </button>
+              <button class="pos-secondary-button" (click)="exportInvoices()">
+                <app-icon name="download" size="1rem" ariaHidden="true"></app-icon>
+                {{ t('sales_orders.toolbar.export') }}
+              </button>
+            </div>
+          </div>
+
         </div>
       </section>
 
@@ -97,6 +148,7 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
             <thead>
               <tr>
                 <th>{{ t('sales_orders.table.invoice_no') }}</th>
+                <th>Type</th>
                 <th>{{ t('sales_orders.table.customer') }}</th>
                 <th>{{ t('sales_orders.table.invoice_date') }}</th>
                 <th>{{ t('sales_orders.table.due_date') }}</th>
@@ -110,6 +162,12 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
               <tr *ngFor="let order of filteredOrders()" class="invoice-row">
                 <td>
                   <div class="invoice-number">{{ invoiceNumber(order) }}</div>
+                </td>
+                <td>
+                  <span class="invoice-source-badge" [ngClass]="isPosOrder(order) ? 'invoice-source-badge-pos' : 'invoice-source-badge-inv'">
+                    <app-icon [name]="isPosOrder(order) ? 'point_of_sale' : 'receipt_long'" size="0.8rem" ariaHidden="true"></app-icon>
+                    {{ isPosOrder(order) ? 'POS' : 'Invoice' }}
+                  </span>
                 </td>
                 <td>
                   <div class="invoice-customer">{{ customerName(order) }}</div>
@@ -137,29 +195,43 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
                 </td>
                 <td>
                   <div class="invoice-actions">
-                    <button class="invoice-icon-button" (click)="viewInvoice(order)" title="View">
-                      <app-icon name="visibility" size="1rem" ariaHidden="true"></app-icon>
+                    <!-- View — always shown, blue -->
+                    <button class="invoice-icon-button invoice-action-view" (click)="viewInvoice(order)" title="View order">
+                      <app-icon name="visibility" size="1.05rem" ariaHidden="true"></app-icon>
                     </button>
-                    <button *ngIf="canEdit(order)" class="invoice-icon-button" (click)="editInvoice(order)" title="Edit">
-                      <app-icon name="edit" size="1rem" ariaHidden="true"></app-icon>
+                    <!-- Print — shown for PAID / REFUNDED / POS orders, purple -->
+                    <button *ngIf="canPrint(order)" class="invoice-icon-button invoice-action-print" (click)="printOrder(order)" title="Print receipt">
+                      <app-icon name="print" size="1.05rem" ariaHidden="true"></app-icon>
                     </button>
-                    <button *ngIf="order.status === 'DRAFT'" class="invoice-icon-button" (click)="confirmExistingOrder(order)" [disabled]="processingId() === order.id" title="Send / Confirm">
-                      <app-icon name="send" size="1rem" ariaHidden="true"></app-icon>
+                    <!-- Collect payment — unpaid / partial / overdue with customer -->
+                    <button *ngIf="canCollectPayment(order)" class="invoice-icon-button invoice-action-payment" (click)="collectPayment(order)" [title]="t('sales_orders.action.collect_payment')">
+                      <app-icon name="payments" size="1.05rem" ariaHidden="true"></app-icon>
                     </button>
-                    <button *ngIf="order.status === 'HOLD'" class="invoice-icon-button" (click)="openOrderInPos(order.id)" title="Open in POS">
-                      <app-icon name="point_of_sale" size="1rem" ariaHidden="true"></app-icon>
+                    <!-- Edit — DRAFT / HOLD only, amber -->
+                    <button *ngIf="canEdit(order)" class="invoice-icon-button invoice-action-edit" (click)="editInvoice(order)" title="Edit order">
+                      <app-icon name="edit" size="1.05rem" ariaHidden="true"></app-icon>
                     </button>
-                    <button *ngIf="order.status === 'HOLD'" class="invoice-icon-button" (click)="openDeliveryNote(order)" title="Delivery note">
-                      <app-icon name="local_shipping" size="1rem" ariaHidden="true"></app-icon>
+                    <!-- Confirm / Send — DRAFT only, green -->
+                    <button *ngIf="order.status === 'DRAFT'" class="invoice-icon-button invoice-action-confirm" (click)="confirmExistingOrder(order)" [disabled]="processingId() === order.id" title="Confirm & send">
+                      <app-icon name="send" size="1.05rem" ariaHidden="true"></app-icon>
                     </button>
-                    <button *ngIf="canVoid(order)" class="invoice-icon-button invoice-icon-danger" (click)="voidOrder(order)" [disabled]="processingId() === order.id" title="Void">
-                      <app-icon name="delete_outline" size="1rem" ariaHidden="true"></app-icon>
+                    <!-- Open in POS — HOLD only -->
+                    <button *ngIf="order.status === 'HOLD'" class="invoice-icon-button invoice-action-pos" (click)="openOrderInPos(order.id)" title="Resume in POS">
+                      <app-icon name="open_in_new" size="1.05rem" ariaHidden="true"></app-icon>
+                    </button>
+                    <!-- Delivery note — HOLD only -->
+                    <button *ngIf="order.status === 'HOLD'" class="invoice-icon-button invoice-action-ship" (click)="openDeliveryNote(order)" title="Delivery note">
+                      <app-icon name="local_shipping" size="1.05rem" ariaHidden="true"></app-icon>
+                    </button>
+                    <!-- Void — DRAFT / HOLD only, red -->
+                    <button *ngIf="canVoid(order)" class="invoice-icon-button invoice-action-void" (click)="voidOrder(order)" [disabled]="processingId() === order.id" title="Void order">
+                      <app-icon name="delete_outline" size="1.05rem" ariaHidden="true"></app-icon>
                     </button>
                   </div>
                 </td>
               </tr>
               <tr *ngIf="!filteredOrders().length">
-                <td colspan="8" class="invoice-empty">
+                <td colspan="9" class="invoice-empty">
                   {{ t('sales_orders.table.empty') }}
                 </td>
               </tr>
@@ -257,21 +329,58 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
 
     .invoice-toolbar {
       display: grid;
-      gap: 1rem;
-      grid-template-columns: minmax(0, 1fr) 18rem auto;
+      gap: 0.75rem;
+    }
+
+    /* Row 1: Search + Date Range */
+    .invoice-toolbar-row1 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem;
       align-items: center;
     }
 
+    /* Row 2: Status + Source chips + Actions */
+    .invoice-toolbar-row2 {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .invoice-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-left: auto;
+    }
+
+    .invoice-count-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #64748b;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 0.25rem 0.7rem;
+      white-space: nowrap;
+    }
+
+    /* Search */
     .invoice-search {
       display: flex;
       align-items: center;
       gap: 0.8rem;
-      min-height: 3.5rem;
-      border: 1px solid #cbd5e1;
-      border-radius: 1rem;
-      padding: 0 1rem;
+      min-height: 2.75rem;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 0.875rem;
+      padding: 0 0.75rem;
       background: #fff;
       color: #94a3b8;
+      transition: border-color 0.15s;
+    }
+    .invoice-search:focus-within {
+      border-color: #27695c;
     }
 
     .invoice-search-input {
@@ -279,13 +388,147 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
       outline: 0;
       width: 100%;
       min-width: 0;
-      font-size: 1rem;
+      font-size: 0.95rem;
       color: #0f172a;
       background: transparent;
     }
 
+    .invoice-search-clear {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 50%;
+      border: none;
+      background: #e2e8f0;
+      color: #64748b;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.12s;
+    }
+    .invoice-search-clear:hover { background: #cbd5e1; }
+
+    /* Date range */
+    .invoice-date-range {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 2.75rem;
+      padding: 0 0.75rem;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 0.875rem;
+      background: #fff;
+      transition: border-color 0.15s;
+      white-space: nowrap;
+    }
+    .invoice-date-range:focus-within {
+      border-color: #27695c;
+    }
+
+    .invoice-date-icon {
+      color: #64748b;
+      flex-shrink: 0;
+    }
+
+    .invoice-date-input {
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 0.88rem;
+      color: #0f172a;
+      font-weight: 500;
+      cursor: pointer;
+      width: 8.5rem;
+    }
+
+    .invoice-date-sep {
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .invoice-date-clear {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.4rem;
+      height: 1.4rem;
+      border-radius: 50%;
+      border: none;
+      background: #e2e8f0;
+      color: #64748b;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.12s;
+    }
+    .invoice-date-clear:hover { background: #cbd5e1; }
+
+    /* Source filter chips */
+    .invoice-source-chips {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      padding: 0.2rem;
+    }
+
+    .invoice-source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.55rem;
+      border: none;
+      background: transparent;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #64748b;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+      white-space: nowrap;
+    }
+    .invoice-source-chip:hover { background: #e2e8f0; }
+
+    .invoice-source-active {
+      background: #fff !important;
+      color: #0f172a !important;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .invoice-source-pos.invoice-source-active { color: #27695c !important; }
+    .invoice-source-invoice.invoice-source-active { color: #1d4ed8 !important; }
+
+    /* Source badge in table */
+    .invoice-source-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .invoice-source-badge-pos {
+      background: #dcfce7;
+      color: #15803d;
+      border: 1px solid #86efac;
+    }
+
+    .invoice-source-badge-inv {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
     .invoice-filter {
       min-width: 0;
+      max-width: 14rem;
     }
 
     .invoice-table-wrap {
@@ -414,40 +657,109 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
       border-color: #cbd5e1;
     }
 
+    .invoice-status-refunded {
+      background: #fdf4ff;
+      color: #7e22ce;
+      border-color: #d8b4fe;
+    }
+
     .invoice-actions {
       display: flex;
       justify-content: flex-end;
-      gap: 0.55rem;
+      align-items: center;
+      gap: 0.4rem;
       flex-wrap: wrap;
     }
 
     .invoice-icon-button {
-      width: 2.45rem;
-      height: 2.45rem;
-      border-radius: 0.85rem;
-      border: 1px solid #cbd5e1;
-      background: #fff;
-      color: #475569;
+      width: 2.1rem;
+      height: 2.1rem;
+      border-radius: 0.6rem;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #64748b;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: 120ms ease;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+      flex-shrink: 0;
     }
 
     .invoice-icon-button:hover:not(:disabled) {
-      background: #f8fafc;
-      border-color: #94a3b8;
-      color: #0f172a;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.10);
+    }
+
+    .invoice-icon-button:active:not(:disabled) {
+      transform: translateY(0);
+      box-shadow: none;
     }
 
     .invoice-icon-button:disabled {
-      opacity: 0.6;
+      opacity: 0.45;
       cursor: not-allowed;
     }
 
-    .invoice-icon-danger {
-      color: #b91c1c;
+    /* View — blue */
+    .invoice-action-view:hover:not(:disabled) {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    /* Print — violet */
+    .invoice-action-print:hover:not(:disabled) {
+      background: #f5f3ff;
+      border-color: #c4b5fd;
+      color: #6d28d9;
+    }
+
+    /* Edit — amber */
+    .invoice-action-edit:hover:not(:disabled) {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #b45309;
+    }
+
+    /* Collect payment — emerald */
+    .invoice-action-payment:hover:not(:disabled) {
+      background: #ecfdf5;
+      border-color: #86efac;
+      color: #15803d;
+    }
+
+    /* Confirm / send — green */
+    .invoice-action-confirm:hover:not(:disabled) {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #15803d;
+    }
+
+    /* Open in POS — teal */
+    .invoice-action-pos:hover:not(:disabled) {
+      background: #f0fdfa;
+      border-color: #5eead4;
+      color: #0f766e;
+    }
+
+    /* Delivery / ship — sky */
+    .invoice-action-ship:hover:not(:disabled) {
+      background: #f0f9ff;
+      border-color: #7dd3fc;
+      color: #0369a1;
+    }
+
+    /* Void — red */
+    .invoice-action-void {
       border-color: #fecaca;
+      color: #dc2626;
+      background: #fff5f5;
+    }
+    .invoice-action-void:hover:not(:disabled) {
+      background: #fef2f2;
+      border-color: #f87171;
+      color: #b91c1c;
     }
 
     .invoice-empty {
@@ -461,9 +773,15 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
       .invoice-stats-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+    }
 
-      .invoice-toolbar {
+    @media (max-width: 860px) {
+      .invoice-toolbar-row1 {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .invoice-date-range {
+        width: 100%;
+        justify-content: flex-start;
       }
     }
 
@@ -471,6 +789,8 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
       .invoice-stats-grid {
         grid-template-columns: 1fr;
       }
+      .invoice-date-input { width: 7rem; }
+      .invoice-toolbar-actions { margin-left: 0; }
     }
   `]
 })
@@ -487,6 +807,9 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
   orders = signal<any[]>([]);
   query = signal('');
   statusFilter = signal<InvoiceFilter>('ALL');
+  sourceFilter = signal<SourceFilter>('ALL');
+  dateFrom = signal('');
+  dateTo = signal('');
   customerFilterId = signal<number | null>(null);
   customerFilterLabel = signal('');
   processingId = signal<number | null>(null);
@@ -500,24 +823,33 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
       { value: 'PARTIAL', label: this.t('sales_orders.filter.partial') },
       { value: 'PAID', label: this.t('sales_orders.filter.paid') },
       { value: 'OVERDUE', label: this.t('sales_orders.filter.overdue') },
-      { value: 'VOID', label: this.t('sales_orders.filter.void') }
+      { value: 'VOID', label: this.t('sales_orders.filter.void') },
+      { value: 'REFUNDED', label: 'Refunded' }
     ];
   }
 
   filteredOrders = computed(() => {
     const query = this.query().trim().toLowerCase();
     const filter = this.statusFilter();
+    const source = this.sourceFilter();
     const customerId = this.customerFilterId();
     return this.orders().filter((order) => {
       if (customerId && Number(order.customerId || 0) !== customerId) return false;
-      if (filter !== 'ALL' && this.invoiceState(order) !== filter) return false;
+      if (filter !== 'ALL') {
+        const state = this.invoiceState(order);
+        if (state !== filter) return false;
+      }
+      if (source === 'POS' && !this.isPosOrder(order)) return false;
+      if (source === 'INVOICE' && this.isPosOrder(order)) return false;
       if (!query) return true;
       const haystack = [
         this.invoiceNumber(order),
         this.customerName(order),
         order.paymentTerms,
         order.note,
-        order.status
+        order.status,
+        order.cashierName,
+        order.tableNumber
       ].join(' ').toLowerCase();
       return haystack.includes(query);
     });
@@ -555,19 +887,34 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
 
   loadAll() {
     this.loading.set(true);
-    forkJoin({
-      drafts: this.api.get<any[]>('/api/pos/sales?status=DRAFT'),
-      holds: this.api.get<any[]>('/api/pos/sales?status=HOLD'),
-      voids: this.api.get<any[]>('/api/pos/sales?status=VOID')
-    }).subscribe({
+    const params: string[] = [];
+    if (this.dateFrom()) {
+      params.push(`dateFrom=${encodeURIComponent(this.dateFrom() + 'T00:00:00Z')}`);
+    }
+    if (this.dateTo()) {
+      params.push(`dateTo=${encodeURIComponent(this.dateTo() + 'T23:59:59Z')}`);
+    }
+    const url = '/api/pos/sales' + (params.length ? '?' + params.join('&') : '');
+    this.api.get<any[]>(url).subscribe({
       next: (res) => {
-        const orders = [...(res.drafts || []), ...(res.holds || []), ...(res.voids || [])]
-          .sort((a, b) => this.timeValue(b.createdAt) - this.timeValue(a.createdAt));
+        const orders = (res || []).sort((a, b) => this.timeValue(b.createdAt) - this.timeValue(a.createdAt));
         this.orders.set(orders);
       },
       error: (err) => this.toast.error(err?.error?.message || this.t('sales_orders.error_save')),
       complete: () => this.loading.set(false)
     });
+  }
+
+  onDateChange(field: 'from' | 'to', value: string) {
+    if (field === 'from') this.dateFrom.set(value);
+    else this.dateTo.set(value);
+    this.loadAll();
+  }
+
+  clearDates() {
+    this.dateFrom.set('');
+    this.dateTo.set('');
+    this.loadAll();
   }
 
   setStatusFilter(value: string) {
@@ -613,13 +960,19 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
     return ms > 0 ? Math.floor(ms / 86400000) : 0;
   }
 
+  isPosOrder(order: any): boolean {
+    // POS sales have a shiftId (created via cashier shift) or a cashierName
+    return !!(order.shiftId || order.cashierName);
+  }
+
   invoiceState(order: any): InvoiceFilter {
     if (order.status === 'VOID') return 'VOID';
+    if (order.status === 'REFUNDED' || order.status === 'PARTIALLY_REFUNDED') return 'REFUNDED';
     const total = this.totalAmount(order);
     const paid = this.paidAmount(order);
     const remaining = this.remainingAmount(order);
     if (order.status === 'DRAFT') return 'DRAFT';
-    if (total > 0 && remaining <= 0) return 'PAID';
+    if (order.status === 'PAID' || (total > 0 && remaining <= 0)) return 'PAID';
     if (this.dueDate(order) && remaining > 0 && (Date.parse(this.dueDate(order)) || 0) < Date.now()) return 'OVERDUE';
     if (paid > 0 && remaining > 0) return 'PARTIAL';
     return 'UNPAID';
@@ -627,39 +980,27 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
 
   invoiceStatusLabel(status: InvoiceFilter) {
     switch (status) {
-      case 'DRAFT':
-        return this.t('sales_orders.filter.draft');
-      case 'UNPAID':
-        return this.t('sales_orders.filter.unpaid');
-      case 'PARTIAL':
-        return this.t('sales_orders.filter.partial');
-      case 'PAID':
-        return this.t('sales_orders.filter.paid');
-      case 'OVERDUE':
-        return this.t('sales_orders.filter.overdue');
-      case 'VOID':
-        return this.t('sales_orders.filter.void');
-      default:
-        return this.t('sales_orders.filter.all_status');
+      case 'DRAFT':   return this.t('sales_orders.filter.draft');
+      case 'UNPAID':  return this.t('sales_orders.filter.unpaid');
+      case 'PARTIAL': return this.t('sales_orders.filter.partial');
+      case 'PAID':    return this.t('sales_orders.filter.paid');
+      case 'OVERDUE': return this.t('sales_orders.filter.overdue');
+      case 'VOID':    return this.t('sales_orders.filter.void');
+      case 'REFUNDED': return 'Refunded';
+      default:        return this.t('sales_orders.filter.all_status');
     }
   }
 
   invoiceStatusClass(status: InvoiceFilter) {
     switch (status) {
-      case 'DRAFT':
-        return 'invoice-status-draft';
-      case 'UNPAID':
-        return 'invoice-status-unpaid';
-      case 'PARTIAL':
-        return 'invoice-status-partial';
-      case 'PAID':
-        return 'invoice-status-paid';
-      case 'OVERDUE':
-        return 'invoice-status-overdue';
-      case 'VOID':
-        return 'invoice-status-void';
-      default:
-        return 'invoice-status-draft';
+      case 'DRAFT':    return 'invoice-status-draft';
+      case 'UNPAID':   return 'invoice-status-unpaid';
+      case 'PARTIAL':  return 'invoice-status-partial';
+      case 'PAID':     return 'invoice-status-paid';
+      case 'OVERDUE':  return 'invoice-status-overdue';
+      case 'VOID':     return 'invoice-status-void';
+      case 'REFUNDED': return 'invoice-status-refunded';
+      default:         return 'invoice-status-draft';
     }
   }
 
@@ -671,12 +1012,37 @@ type InvoiceFilter = 'ALL' | 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE'
     return order.status === 'DRAFT' || order.status === 'HOLD';
   }
 
+  canPrint(order: any) {
+    return order.status === 'PAID' || order.status === 'REFUNDED' || order.status === 'PARTIALLY_REFUNDED' || this.isPosOrder(order);
+  }
+
+  canCollectPayment(order: any) {
+    const state = this.invoiceState(order);
+    const hasCustomer = Number(order.customerId || 0) > 0;
+    return hasCustomer && (state === 'UNPAID' || state === 'PARTIAL' || state === 'OVERDUE');
+  }
+
   viewInvoice(order: any) {
     this.router.navigate(['/sales-orders', order.id, 'edit']);
   }
 
   editInvoice(order: any) {
     this.router.navigate(['/sales-orders', order.id, 'edit']);
+  }
+
+  printOrder(order: any) {
+    this.router.navigate(['/sales-orders', order.id, 'print']);
+  }
+
+  collectPayment(order: any) {
+    const customerId = Number(order.customerId || 0);
+    if (!customerId) return;
+    this.router.navigate(['/customers', customerId], {
+      queryParams: {
+        collect: 1,
+        saleId: Number(order.saleId || order.id) || undefined
+      }
+    });
   }
 
   exportInvoices() {

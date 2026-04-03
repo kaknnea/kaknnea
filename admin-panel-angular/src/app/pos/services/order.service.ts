@@ -28,6 +28,8 @@ export interface OtherCharge {
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
+  private readonly openTicketsApi = '/api/pos/open-tickets';
+
   cartItems = signal<CartItem[]>(this.loadCart());
   invoiceDiscount = signal<number>(0);
   taxRate = signal<number>(0);
@@ -202,18 +204,84 @@ export class OrderService {
   }
 
   loadHeldOrders() {
-    this.api.get<any>('/api/pos/sales?status=HOLD').subscribe(res => {
-      const list = (res || []).map((s: any) => ({
-        id: s.id,
-        code: `#${s.id}`,
-        status: s.status,
-        total: s.grandTotal,
-        createdAt: s.createdAt || new Date().toISOString(),
-        items: [],
-        tableName: s.tableName
+    this.api.get<any[]>(this.openTicketsApi).subscribe(res => {
+      const list = (res || []).map((ticket: any) => ({
+        id: Number(ticket.id),
+        code: ticket.code || `#${ticket.id}`,
+        status: (ticket.status || 'HOLD') as HeldOrder['status'],
+        total: Number(ticket.total ?? ticket.grandTotal ?? 0),
+        createdAt: ticket.createdAt || new Date().toISOString(),
+        customerId: ticket.customerId ?? null,
+        comment: ticket.comment ?? null,
+        displayName: ticket.displayName ?? null,
+        items: (ticket.items || ticket.cart || []).map((line: any, index: number) => {
+          const unitPrice = Number(line.unitPrice ?? line.product?.price ?? 0);
+          return {
+            id: String(line.id ?? `ticket_${ticket.id}_line_${index}`),
+            product: {
+              id: Number(line.product?.id ?? 0),
+              sku: line.product?.sku ?? '',
+              barcode: line.product?.barcode ?? '',
+              nameEn: line.product?.nameEn ?? '',
+              nameKm: line.product?.nameKm ?? '',
+              price: unitPrice,
+              imageUrl: null
+            },
+            qty: Number(line.qty ?? 1),
+            discount: Number(line.discount ?? 0),
+            unitPrice,
+            note: line.note,
+            addedAt: Number(line.addedAt ?? Date.now())
+          } as CartItem;
+        }),
+        tableName: ticket.tableName
       }));
       this.heldOrders.set(list);
     });
+  }
+
+  createOrUpdateOpenTicket(
+    customerId?: number | null,
+    comment?: string | null,
+    tableName?: string | null,
+    ticketId?: number | null
+  ) {
+    const payload = {
+      customerId: customerId ?? null,
+      comment: comment || null,
+      tableName: tableName || null,
+      status: 'HOLD',
+      items: this.cartItems().map(i => ({
+        qty: i.qty,
+        unitPrice: i.unitPrice ?? i.product.price,
+        discount: i.discount,
+        note: i.note,
+        product: {
+          id: i.product.id,
+          sku: i.product.sku,
+          barcode: i.product.barcode,
+          nameEn: i.product.nameEn,
+          nameKm: i.product.nameKm,
+          price: i.unitPrice ?? i.product.price
+        }
+      }))
+    };
+    if (ticketId) {
+      return this.api.patch<any>(`${this.openTicketsApi}/${ticketId}`, payload);
+    }
+    return this.api.post<any>(this.openTicketsApi, payload);
+  }
+
+  getOpenTicket(ticketId: number) {
+    return this.api.get<any>(`${this.openTicketsApi}/${ticketId}`);
+  }
+
+  getSaleById(saleId: number) {
+    return this.api.get<any>(`/api/pos/sales/${saleId}`);
+  }
+
+  deleteOpenTicket(ticketId: number) {
+    return this.api.delete<void>(`${this.openTicketsApi}/${ticketId}`);
   }
 
   createSaleDraft(customerId?: number | null, note?: string) {
@@ -279,6 +347,13 @@ export class OrderService {
     this.cartItems.set(items);
     this.invoiceDiscount.set(Number(sale?.discountAmount ?? 0));
     this.taxRate.set(Number(sale?.taxRate ?? 0));
+    this.saveCart();
+  }
+
+  setCartFromHeldOrder(ticket: HeldOrder) {
+    this.cartItems.set(this.normalizeCartItems(ticket.items as any[]));
+    this.invoiceDiscount.set(0);
+    this.taxRate.set(0);
     this.saveCart();
   }
 

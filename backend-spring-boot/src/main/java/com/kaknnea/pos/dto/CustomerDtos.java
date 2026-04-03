@@ -38,6 +38,22 @@ public class CustomerDtos {
     }
 
     @Data
+    public static class OpeningBalanceRequest {
+        @NotNull
+        private BigDecimal amount;
+        private String note;
+    }
+
+    @Data
+    public static class OpeningBalanceResponse {
+        private Long id;
+        private BigDecimal originalAmount;
+        private BigDecimal remainingAmount;
+        private String note;
+        private String createdAt;
+    }
+
+    @Data
     public static class CustomerRepaymentRequest {
         @NotNull
         private BigDecimal amount;

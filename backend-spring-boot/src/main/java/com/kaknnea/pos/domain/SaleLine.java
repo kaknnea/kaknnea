@@ -35,6 +35,15 @@ public class SaleLine {
     @Column(name = "line_total", nullable = false, precision = 18, scale = 2)
     private BigDecimal lineTotal;
 
+    @Column(name = "refunded_quantity", nullable = false, precision = 18, scale = 2)
+    private BigDecimal refundedQuantity = BigDecimal.ZERO;
+
+    @Column(name = "delivered_quantity", nullable = false, precision = 18, scale = 2)
+    private BigDecimal deliveredQuantity = BigDecimal.ZERO;
+
+    @Column(name = "stock_deducted_quantity", nullable = false, precision = 18, scale = 2)
+    private BigDecimal stockDeductedQuantity = BigDecimal.ZERO;
+
     @Column(name = "line_note", length = 500)
     private String lineNote;
 

@@ -18,6 +18,7 @@ public class HeldTicketDtos {
         private String terminalId;
         private Long shiftId;
         private Long cashierId;
+        private Long customerId;
         private String displayName;
         private String comment;
         private Long assignedEmployeeId;
@@ -25,8 +26,11 @@ public class HeldTicketDtos {
         private Integer version;
 
         @Valid
-        @NotNull
         private List<LineRequest> items;
+
+        // Backward-compatible alias for older POS clients.
+        @Valid
+        private List<LineRequest> cart;
     }
 
     @Data
@@ -63,11 +67,13 @@ public class HeldTicketDtos {
         private String createdAt;
         private String updatedAt;
         private List<LineResponse> items;
+        private List<LineResponse> cart;
         private String tableName;
         private String storeId;
         private String terminalId;
         private Long shiftId;
         private Long cashierId;
+        private Long customerId;
         private String lockedBy;
         private String lockExpiresAt;
         private Long version;

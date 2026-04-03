@@ -17,6 +17,9 @@ export interface HeldOrder {
   total: number;
   createdAt: string;
   items: CartItem[];
+  customerId?: number | null;
+  comment?: string | null;
+  displayName?: string | null;
   tableName?: string;
 }
 

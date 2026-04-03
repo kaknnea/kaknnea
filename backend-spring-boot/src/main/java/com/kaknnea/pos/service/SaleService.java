@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -16,6 +17,7 @@ import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
+import com.kaknnea.pos.domain.CustomerCreditAllocation;
 import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 // import com.kaknnea.pos.service.AuditService;
@@ -47,6 +49,8 @@ public class SaleService {
     private final StoreRepository storeRepository;
     private final PasswordEncoder passwordEncoder;
     private final PriceListService priceListService;
+    private final CreditCollectionService creditCollectionService;
+    private final CustomerCreditAllocationRepository creditAllocationRepository;
 
     public SaleService(SaleRepository saleRepository,
             ProductRepository productRepository,
@@ -65,7 +69,9 @@ public class SaleService {
             UserRepository userRepository,
             StoreRepository storeRepository,
             PasswordEncoder passwordEncoder,
-            PriceListService priceListService) {
+            PriceListService priceListService,
+            CreditCollectionService creditCollectionService,
+            CustomerCreditAllocationRepository creditAllocationRepository) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.stockItemRepository = stockItemRepository;
@@ -84,6 +90,8 @@ public class SaleService {
         this.storeRepository = storeRepository;
         this.passwordEncoder = passwordEncoder;
         this.priceListService = priceListService;
+        this.creditCollectionService = creditCollectionService;
+        this.creditAllocationRepository = creditAllocationRepository;
     }
 
     // All methods (create, update, hold, resume, voidSale, pay, credit, refund,
@@ -356,7 +364,10 @@ public class SaleService {
         if (sale.getPaidAmount().compareTo(sale.getGrandTotal()) >= 0) {
             sale.setStatus("PAID");
             sale.setPaidAt(Instant.now());
-            applyStockForSale(sale);
+            if (!sale.isStockApplied()) {
+                applyStockForSale(sale);
+                sale.setStockApplied(true);
+            }
         }
         Sale saved = saleRepository.save(sale);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
@@ -416,12 +427,27 @@ public class SaleService {
         account.setCreditLimit(customer.getCreditLimit());
         creditAccountRepository.save(account);
 
+        Instant now = Instant.now();
+        int termDays = parseCreditTermDays(sale.getPaymentTerms());
+        sale.setCreditIssuedAt(now);
+        sale.setCreditDueAt(now.plus(termDays, ChronoUnit.DAYS));
+        sale.setCreditTermDays(termDays);
         sale.setStatus("CREDIT");
-        applyStockForSale(sale);
+        if (!sale.isStockApplied()) {
+            applyStockForSale(sale);
+            sale.setStockApplied(true);
+        }
         Sale saved = saleRepository.save(sale);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SALE_CREDIT", "Sale", String.valueOf(saved.getId()), null, saved);
         return toResponse(saved);
+    }
+
+    private int parseCreditTermDays(String paymentTerms) {
+        if (paymentTerms == null || paymentTerms.isBlank()) return 30;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(paymentTerms);
+        if (m.find()) { try { return Integer.parseInt(m.group(1)); } catch (NumberFormatException ignored) {} }
+        return 30;
     }
 
     @Transactional
@@ -577,19 +603,18 @@ public class SaleService {
         }
         Sale saved = saleRepository.save(sale);
 
-        BigDecimal currentBalance = customer.getCreditBalance() == null ? BigDecimal.ZERO : customer.getCreditBalance();
-        BigDecimal nextBalance = currentBalance.subtract(request.getAmount());
-        if (nextBalance.compareTo(BigDecimal.ZERO) < 0) {
-            nextBalance = BigDecimal.ZERO;
-        }
-        customer.setCreditBalance(nextBalance);
-        customerRepository.save(customer);
-        CustomerCreditAccount account = creditAccountRepository.findByCustomerId(customer.getId()).orElse(null);
-        if (account != null) {
-            account.setBalance(nextBalance);
-            account.setCreditLimit(customer.getCreditLimit());
-            creditAccountRepository.save(account);
-        }
+        // Record allocation so this repayment appears in the credit ledger
+        CustomerCreditAllocation allocation = new CustomerCreditAllocation();
+        allocation.setPayment(payment);
+        allocation.setCustomer(customer);
+        allocation.setTargetType(CustomerCreditAllocation.TargetType.SALE);
+        allocation.setSale(saved);
+        allocation.setAmount(request.getAmount());
+        allocation.setNote(request.getNotes());
+        creditAllocationRepository.save(allocation);
+
+        // Recalculate balance from live data instead of manual subtraction
+        creditCollectionService.syncBalanceForCustomer(customer.getId());
 
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SALE_REPAYMENT", "Sale", String.valueOf(saved.getId()), null, saved);
@@ -598,54 +623,70 @@ public class SaleService {
 
     private void applyStockForSale(Sale sale) {
         for (SaleLine line : sale.getLines()) {
+            BigDecimal remainingToDeduct = remainingStockToDeduct(line);
+            if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
             if (isAssembledBundle(line.getProduct())) {
                 for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
                     applyStockMovement(sale, component.getComponentProduct(),
-                            line.getQuantity().multiply(component.getComponentQuantity()), "SALE", "Bundle sale");
+                            remainingToDeduct.multiply(component.getComponentQuantity()), "SALE", "Bundle sale");
                 }
+                line.setStockDeductedQuantity(safeLineQuantity(line.getStockDeductedQuantity()).add(remainingToDeduct));
                 continue;
             }
             // Skip inventory update if product doesn't track inventory
             if (!line.getProduct().isTrackInventory()) {
+                line.setStockDeductedQuantity(safeLineQuantity(line.getStockDeductedQuantity()).add(remainingToDeduct));
                 continue;
             }
-            applyStockMovement(sale, line.getProduct(), line.getQuantity(), "SALE", "Sale");
+            applyStockMovement(sale, line.getProduct(), remainingToDeduct, "SALE", "Sale");
+            line.setStockDeductedQuantity(safeLineQuantity(line.getStockDeductedQuantity()).add(remainingToDeduct));
         }
+        sale.setStockApplied(isStockFullyDeducted(sale));
     }
 
     private void applyReturnStock(Sale sale, List<SaleDtos.RefundLineRequest> refundLines) {
+        if (refundLines == null || refundLines.isEmpty()) {
+            return;
+        }
         java.util.Map<Long, BigDecimal> lineQuantities = new java.util.HashMap<>();
-        if (refundLines != null) {
-            for (SaleDtos.RefundLineRequest refundLine : refundLines) {
-                if (refundLine.getQuantity() == null || refundLine.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
-                    throw new ApiException("Refund quantity must be greater than zero");
-                }
-                lineQuantities.merge(refundLine.getSaleLineId(), refundLine.getQuantity(), BigDecimal::add);
+        for (SaleDtos.RefundLineRequest refundLine : refundLines) {
+            if (refundLine.getQuantity() == null || refundLine.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Refund quantity must be greater than zero");
             }
+            lineQuantities.merge(refundLine.getSaleLineId(), refundLine.getQuantity(), BigDecimal::add);
         }
         for (SaleLine line : sale.getLines()) {
-            BigDecimal returnQty = lineQuantities.isEmpty()
-                    ? line.getQuantity()
-                    : lineQuantities.getOrDefault(line.getId(), BigDecimal.ZERO);
+            BigDecimal returnQty = lineQuantities.getOrDefault(line.getId(), BigDecimal.ZERO);
             if (returnQty.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
-            if (returnQty.compareTo(line.getQuantity()) > 0) {
-                throw new ApiException("Refund quantity exceeds sold quantity");
+            BigDecimal alreadyRefunded = line.getRefundedQuantity() == null ? BigDecimal.ZERO : line.getRefundedQuantity();
+            BigDecimal refundableQty = line.getQuantity().subtract(alreadyRefunded);
+            if (returnQty.compareTo(refundableQty) > 0) {
+                throw new ApiException("Refund quantity exceeds remaining sold quantity");
             }
             if (isAssembledBundle(line.getProduct())) {
                 for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
                     reverseStockMovement(line.getProduct(), component.getComponentProduct(),
                             returnQty.multiply(component.getComponentQuantity()), "RETURN", "Bundle refund", sale);
                 }
+                line.setRefundedQuantity(alreadyRefunded.add(returnQty));
+                reduceStockDeductedQuantity(line, returnQty);
                 continue;
             }
             // Skip inventory update if product doesn't track inventory
             if (!line.getProduct().isTrackInventory()) {
+                line.setRefundedQuantity(alreadyRefunded.add(returnQty));
+                reduceStockDeductedQuantity(line, returnQty);
                 continue;
             }
             reverseStockMovement(line.getProduct(), line.getProduct(), returnQty, "RETURN", "Refund", sale);
+            line.setRefundedQuantity(alreadyRefunded.add(returnQty));
+            reduceStockDeductedQuantity(line, returnQty);
         }
+        sale.setStockApplied(isStockFullyDeducted(sale));
     }
 
     private boolean isAssembledBundle(Product product) {
@@ -655,7 +696,17 @@ public class SaleService {
     private void applyStockMovement(Sale sale, Product product, BigDecimal quantity, String type, String reason) {
         Store store = resolveSaleStore(sale);
         StockItem item = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
-                .orElseThrow(() -> new ApiException("Stock item missing"));
+                .orElseGet(() -> {
+                    // Auto-create a zero-quantity StockItem for products that have never been stocked in.
+                    // This prevents the sale from failing while correctly resulting in negative stock
+                    // that can be investigated and corrected via an adjustment.
+                    StockItem s = new StockItem();
+                    s.setProduct(product);
+                    s.setStore(store);
+                    s.setQuantity(BigDecimal.ZERO);
+                    s.setLowStockThreshold(product.getLowStockThreshold());
+                    return stockItemRepository.save(s);
+                });
         BigDecimal newQty = item.getQuantity().subtract(quantity);
         if (newQty.compareTo(BigDecimal.ZERO) < 0 && !(RoleUtil.hasRole("OWNER") || RoleUtil.hasRole("MANAGER"))) {
             throw new ApiException("Insufficient stock for product " + product.getNameEn());
@@ -667,14 +718,22 @@ public class SaleService {
         movement.setStore(store);
         movement.setMovementType(type);
         movement.setQuantity(quantity.negate());
-        movement.setReason(reason);
+        movement.setReason(movementReason(reason, sale, null));
+        movement.setCreatedBy(SecurityUtil.currentUsername());
         stockMovementRepository.save(movement);
     }
 
     private void reverseStockMovement(Product sourceProduct, Product product, BigDecimal quantity, String type, String reason, Sale sale) {
         Store store = resolveSaleStore(sale);
         StockItem item = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
-                .orElseThrow(() -> new ApiException("Stock item missing"));
+                .orElseGet(() -> {
+                    StockItem s = new StockItem();
+                    s.setProduct(product);
+                    s.setStore(store);
+                    s.setQuantity(BigDecimal.ZERO);
+                    s.setLowStockThreshold(product.getLowStockThreshold());
+                    return stockItemRepository.save(s);
+                });
         item.setQuantity(item.getQuantity().add(quantity));
         stockItemRepository.save(item);
         StockMovement movement = new StockMovement();
@@ -682,8 +741,51 @@ public class SaleService {
         movement.setStore(store);
         movement.setMovementType(type);
         movement.setQuantity(quantity);
-        movement.setReason(reason + (sourceProduct != null && !sourceProduct.getId().equals(product.getId()) ? " • " + sourceProduct.getNameEn() : ""));
+        String sourceProductName = sourceProduct != null && !sourceProduct.getId().equals(product.getId())
+                ? sourceProduct.getNameEn()
+                : null;
+        movement.setReason(movementReason(reason, sale, sourceProductName));
+        movement.setCreatedBy(SecurityUtil.currentUsername());
         stockMovementRepository.save(movement);
+    }
+
+    private String movementReason(String reason, Sale sale, String sourceProductName) {
+        StringBuilder text = new StringBuilder(reason);
+        if (sourceProductName != null && !sourceProductName.isBlank()) {
+            text.append(" - ").append(sourceProductName);
+        }
+        String reference = sale.getSaleNumber() != null && !sale.getSaleNumber().isBlank()
+                ? sale.getSaleNumber()
+                : sale.getId() != null ? "sale#" + sale.getId() : null;
+        if (reference != null) {
+            text.append(" [").append(reference).append(']');
+        }
+        return text.toString();
+    }
+
+    private BigDecimal remainingStockToDeduct(SaleLine line) {
+        return line.getQuantity().subtract(safeLineQuantity(line.getStockDeductedQuantity()));
+    }
+
+    private void reduceStockDeductedQuantity(SaleLine line, BigDecimal quantity) {
+        BigDecimal nextValue = safeLineQuantity(line.getStockDeductedQuantity()).subtract(quantity);
+        if (nextValue.compareTo(BigDecimal.ZERO) < 0) {
+            nextValue = BigDecimal.ZERO;
+        }
+        line.setStockDeductedQuantity(nextValue);
+    }
+
+    private boolean isStockFullyDeducted(Sale sale) {
+        return sale.getLines().stream().allMatch(line -> {
+            if (isAssembledBundle(line.getProduct()) || line.getProduct().isTrackInventory()) {
+                return remainingStockToDeduct(line).compareTo(BigDecimal.ZERO) <= 0;
+            }
+            return true;
+        });
+    }
+
+    private BigDecimal safeLineQuantity(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private SaleDtos.SaleResponse toResponse(Sale sale) {
@@ -976,6 +1078,11 @@ public class SaleService {
             if (lineRequest.getQuantity().compareTo(line.getQuantity()) > 0) {
                 throw new ApiException("Refund quantity exceeds sold quantity");
             }
+            BigDecimal alreadyRefunded = line.getRefundedQuantity() == null ? BigDecimal.ZERO : line.getRefundedQuantity();
+            BigDecimal refundableQty = line.getQuantity().subtract(alreadyRefunded);
+            if (lineRequest.getQuantity().compareTo(refundableQty) > 0) {
+                throw new ApiException("Refund quantity exceeds remaining sold quantity");
+            }
             BigDecimal proportionalLineTotal = line.getLineTotal()
                     .divide(line.getQuantity(), 4, RoundingMode.HALF_UP)
                     .multiply(lineRequest.getQuantity())
@@ -986,18 +1093,7 @@ public class SaleService {
     }
 
     private BigDecimal refundedQuantityForLine(SaleLine line, Sale sale) {
-        if (!"PARTIALLY_REFUNDED".equals(sale.getStatus()) && !"REFUNDED".equals(sale.getStatus())) {
-            return BigDecimal.ZERO;
-        }
-        if ("REFUNDED".equals(sale.getStatus())) {
-            return line.getQuantity();
-        }
-        BigDecimal refundedAmount = totalRefundedAmount(sale);
-        if (refundedAmount.compareTo(BigDecimal.ZERO) <= 0 || sale.getGrandTotal().compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO;
-        }
-        BigDecimal ratio = refundedAmount.divide(sale.getGrandTotal(), 4, RoundingMode.HALF_UP);
-        return line.getQuantity().multiply(ratio).setScale(2, RoundingMode.HALF_UP);
+        return line.getRefundedQuantity() == null ? BigDecimal.ZERO : line.getRefundedQuantity();
     }
 
     private BigDecimal totalRefundedAmount(Sale sale) {

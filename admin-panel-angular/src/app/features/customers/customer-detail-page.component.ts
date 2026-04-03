@@ -63,7 +63,7 @@ interface RefundLineForm {
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-2">
+          <div class="customer-header-actions">
             <a class="pos-secondary-button" routerLink="/customers">
               <app-icon name="arrow_back" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.back_to_list') }}
             </a>
@@ -76,9 +76,37 @@ interface RefundLineForm {
             <button class="pos-secondary-button" (click)="viewInPos()">
               <app-icon name="point_of_sale" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.new_sale') }}
             </button>
-            <button class="pos-secondary-button" (click)="reload()">
+            <button class="pos-secondary-button customer-header-secondary" (click)="openOpeningBalanceModal()" [disabled]="hasOpeningBalanceHistory()" [title]="hasOpeningBalanceHistory() ? t('customers.opening_balance.already_exists') : ''">
+              <app-icon name="account_balance" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.add_opening_balance') }}
+            </button>
+            <button class="pos-secondary-button customer-header-secondary" (click)="openAdjustmentModal('CREDIT_NOTE')">
+              <app-icon name="remove_circle_outline" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.credit_note') }}
+            </button>
+            <button class="pos-secondary-button customer-header-secondary" (click)="openAdjustmentModal('DEBIT_NOTE')">
+              <app-icon name="add_circle_outline" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.debit_note') }}
+            </button>
+            <button class="pos-secondary-button customer-header-secondary" (click)="reload()">
               <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon>
             </button>
+            <div class="relative">
+              <button class="pos-secondary-button customer-header-more" (click)="toggleHeaderMenu(); $event.stopPropagation()">
+                <app-icon name="more_vert" size="1rem" ariaHidden="true"></app-icon> {{ t('common.more_options') }}
+              </button>
+              <div *ngIf="headerMenuOpen()" class="customer-header-menu" (click)="$event.stopPropagation()">
+                <button class="customer-header-menu-item" (click)="openOpeningBalanceModal(); closeHeaderMenu()" [disabled]="hasOpeningBalanceHistory()">
+                  <app-icon name="account_balance" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.add_opening_balance') }}
+                </button>
+                <button class="customer-header-menu-item" (click)="openAdjustmentModal('CREDIT_NOTE'); closeHeaderMenu()">
+                  <app-icon name="remove_circle_outline" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.credit_note') }}
+                </button>
+                <button class="customer-header-menu-item" (click)="openAdjustmentModal('DEBIT_NOTE'); closeHeaderMenu()">
+                  <app-icon name="add_circle_outline" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.debit_note') }}
+                </button>
+                <button class="customer-header-menu-item" (click)="reload(); closeHeaderMenu()">
+                  <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('common.refresh') }}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -150,7 +178,7 @@ interface RefundLineForm {
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'INVOICES'"
                   (click)="activeTab.set('INVOICES')">
-            {{ t('customers.detail.tabs.invoices') }}<span class="customer-tab-count">{{ openReceivables().length }}</span>
+            {{ t('customers.detail.tabs.invoices') }}<span class="customer-tab-count">{{ balanceDocuments().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'PAYMENTS'"
                   (click)="activeTab.set('PAYMENTS')">
@@ -245,7 +273,7 @@ interface RefundLineForm {
         </section>
       </div>
 
-      <!-- ── SALES ORDERS ───────────────────────────────────── -->
+      <!-- ── SALE / INVOICE ─────────────────────────────────── -->
       <section class="pos-section" *ngIf="activeTab() === 'ORDERS'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -344,7 +372,7 @@ interface RefundLineForm {
         </div>
       </section>
 
-      <!-- ── RECEIVABLES ────────────────────────────────────── -->
+      <!-- ── BALANCE DOCUMENTS ──────────────────────────────── -->
       <section class="pos-section" *ngIf="activeTab() === 'INVOICES'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -357,23 +385,31 @@ interface RefundLineForm {
         </div>
 
         <div class="mt-4 customer-table-shell overflow-hidden">
-          <div class="grid grid-cols-[64px_1fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <div>{{ t('customers.detail.receivables.table.sale') }}</div><div>{{ t('customers.detail.receivables.table.status') }}</div><div>{{ t('customers.detail.receivables.table.date') }}</div>
-            <div class="text-right">{{ t('customers.detail.receivables.table.total') }}</div>
-            <div class="text-right">{{ t('customers.detail.receivables.table.paid') }}</div>
-            <div class="text-right">{{ t('customers.detail.receivables.table.outstanding') }}</div>
+          <div class="grid grid-cols-[92px_1fr_1fr_1fr_1fr_56px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <div>{{ t('customers.detail.receivables.table.reference') }}</div>
+            <div>{{ t('customers.detail.receivables.table.type') }}</div>
+            <div>{{ t('customers.detail.receivables.table.date') }}</div>
+            <div class="text-right">{{ t('customers.detail.receivables.table.amount') }}</div>
+            <div>{{ t('customers.detail.receivables.table.note') }}</div>
+            <div></div>
           </div>
           <div class="divide-y divide-slate-100">
-            <div *ngFor="let sale of openReceivables()"
-                 class="grid grid-cols-[64px_1fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-3">
-              <div class="font-mono text-sm font-bold text-slate-700">#{{ sale.saleId }}</div>
-              <div><span class="pos-pill pos-pill-warning">{{ sale.status }}</span></div>
-              <div class="text-xs text-slate-500">{{ formatDate(sale.createdAt) }}</div>
-              <div class="text-right text-sm text-slate-700">{{ formatCurrency(sale.grandTotal) }}</div>
-              <div class="text-right text-sm text-emerald-700">{{ formatCurrency(sale.paidAmount) }}</div>
-              <div class="text-right text-sm font-bold text-amber-700">{{ formatCurrency(saleBalance(sale)) }}</div>
+            <div *ngFor="let entry of balanceDocuments()"
+                 class="grid grid-cols-[92px_1fr_1fr_1fr_1fr_56px] items-center gap-2 px-4 py-3">
+              <div class="font-mono text-sm font-bold text-slate-700">{{ balanceDocumentReference(entry) }}</div>
+              <div><span class="pos-pill" [ngClass]="balanceDocumentClass(entry)">{{ balanceDocumentType(entry) }}</span></div>
+              <div class="text-xs text-slate-500">{{ formatDate(entry.createdAt) }}</div>
+              <div class="text-right text-sm font-bold" [ngClass]="balanceDocumentAmountClass(entry)">{{ formatCurrency(balanceDocumentAmount(entry)) }}</div>
+              <div class="truncate text-xs text-slate-500" [title]="entry.note || ''">{{ entry.note || '—' }}</div>
+              <div class="text-right">
+                <button *ngIf="entry.entryType === 'CREDIT_SALE'"
+                        class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                        (click)="openRepaymentForSale(entry)">
+                  {{ t('customers.actions.collect_payment') }}
+                </button>
+              </div>
             </div>
-            <div *ngIf="!openReceivables().length" class="px-4 py-10 text-center text-sm text-slate-400">
+            <div *ngIf="!balanceDocuments().length" class="px-4 py-10 text-center text-sm text-slate-400">
               {{ t('customers.detail.receivables.empty') }}
             </div>
           </div>
@@ -559,39 +595,68 @@ interface RefundLineForm {
 
           <div class="mt-4 grid grid-cols-3 gap-2">
             <button class="pos-secondary-button text-sm" [ngClass]="repaymentMode() === 'PARTIAL' ? 'border-blue-300 bg-blue-50 !text-blue-800' : ''"
-                    (click)="setRepaymentMode('PARTIAL')">Partial</button>
+                    (click)="setRepaymentMode('PARTIAL')">{{ t('customers.detail.repayment_modal.partial') }}</button>
             <button class="pos-secondary-button text-sm" [ngClass]="repaymentMode() === 'FULL' ? 'border-emerald-300 bg-emerald-50 !text-emerald-800' : ''"
-                    (click)="setRepaymentMode('FULL')">Full Pay</button>
+                    (click)="setRepaymentMode('FULL')">{{ t('customers.detail.repayment_modal.full') }}</button>
             <button class="pos-secondary-button text-sm" [ngClass]="repaymentMode() === 'CREDIT' ? 'border-slate-300 bg-slate-50 !text-slate-700' : ''"
-                    (click)="setRepaymentMode('CREDIT')">Credit Sale</button>
+                    (click)="setRepaymentMode('CREDIT')">{{ t('customers.detail.repayment_modal.credit_sale') }}</button>
           </div>
 
           <div *ngIf="repaymentMode() === 'CREDIT'" class="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
-            No cash to collect. Tap "Open POS" to create a new credit sale.
+            {{ t('customers.detail.repayment_modal.credit_hint') }}
           </div>
 
           <div class="mt-4 grid gap-3">
+            <div *ngIf="openReceivables().length > 1">
+              <label class="pos-label">{{ t('customers.detail.repayment_modal.collect_for') }}</label>
+              <select class="pos-input" [ngModel]="repaymentForm().saleId ?? 'ALL'" (ngModelChange)="selectRepaymentTarget($event)">
+                <option value="ALL">{{ t('customers.detail.repayment_modal.all_open_balance') }}</option>
+                <option *ngFor="let sale of openReceivables()" [ngValue]="sale.saleId">
+                  {{ repaymentSaleOptionLabel(sale) }}
+                </option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.detail.repayment_modal.target_balance') }}</div>
+                <div class="mt-1 text-lg font-bold text-slate-900">{{ formatCurrency(repaymentMaxAmount()) }}</div>
+              </div>
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.detail.repayment_modal.remaining_after_collect') }}</div>
+                <div class="mt-1 text-lg font-bold" [ngClass]="repaymentRemaining() > 0 ? 'text-amber-700' : 'text-emerald-700'">
+                  {{ formatCurrency(repaymentRemaining()) }}
+                </div>
+              </div>
+            </div>
+
             <div>
-              <label class="pos-label">Amount</label>
+              <label class="pos-label">{{ t('customers.detail.repayment_modal.amount') }}</label>
               <input class="pos-input" type="number" min="0" step="1000" placeholder="0"
                      [ngModel]="repaymentForm().amount" (ngModelChange)="updateRepayment('amount', $event)"
                      [disabled]="repaymentMode() === 'CREDIT'" />
             </div>
+            <div *ngIf="repaymentMode() !== 'CREDIT'" class="grid grid-cols-4 gap-2">
+              <button class="pos-secondary-button text-xs" type="button" (click)="applyRepaymentPreset(25)">25%</button>
+              <button class="pos-secondary-button text-xs" type="button" (click)="applyRepaymentPreset(50)">50%</button>
+              <button class="pos-secondary-button text-xs" type="button" (click)="applyRepaymentPreset(75)">75%</button>
+              <button class="pos-secondary-button text-xs" type="button" (click)="applyRepaymentPreset(100)">{{ t('customers.detail.repayment_modal.exact') }}</button>
+            </div>
             <div>
-              <label class="pos-label">Payment Method</label>
+              <label class="pos-label">{{ t('customers.detail.repayment_modal.payment_method') }}</label>
               <select class="pos-input" [ngModel]="repaymentForm().paymentMethod"
                       (ngModelChange)="updateRepayment('paymentMethod', $event)">
-                <option value="CASH">Cash</option>
+                <option value="CASH">{{ t('common.cash') }}</option>
                 <option value="KHQR">KHQR</option>
                 <option value="ABA">ABA</option>
-                <option value="WING">Wing</option>
-                <option value="CARD">Card</option>
-                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="WING">{{ t('common.wing') }}</option>
+                <option value="CARD">{{ t('common.card') }}</option>
+                <option value="BANK_TRANSFER">{{ t('common.bank_transfer') }}</option>
               </select>
             </div>
             <div>
-              <label class="pos-label">Notes</label>
-              <textarea class="pos-input min-h-[72px]" placeholder="Optional notes"
+              <label class="pos-label">{{ t('customers.detail.repayment_modal.notes') }}</label>
+              <textarea class="pos-input min-h-[72px]" [placeholder]="t('customers.detail.repayment_modal.notes_placeholder')"
                         [ngModel]="repaymentForm().notes" (ngModelChange)="updateRepayment('notes', $event)"></textarea>
             </div>
           </div>
@@ -601,7 +666,7 @@ interface RefundLineForm {
             <button *ngIf="repaymentMode() === 'CREDIT'" class="pos-button" (click)="openPosCredit()">{{ t('customers.detail.repayment_modal.open_pos') }}</button>
             <button *ngIf="repaymentMode() !== 'CREDIT'" class="pos-button" (click)="submitRepayment()"
                     [disabled]="repaymentLoading() || !repaymentForm().amount">
-              {{ repaymentLoading() ? t('common.processing') : t('customers.detail.repayment_modal.collect') }}
+              {{ repaymentLoading() ? t('common.processing') : repaymentActionLabel() }}
             </button>
           </div>
         </div>
@@ -865,9 +930,180 @@ interface RefundLineForm {
         </div>
       </div>
 
+
+      <!-- ── OPENING BALANCE MODAL ──────────────────────────── -->
+      <div *ngIf="showOpeningBalanceModal()" class="pos-modal" (click)="closeOpeningBalanceModal()">
+        <div class="pos-modal-card max-w-md" (click)="$event.stopPropagation()">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <div class="pos-label">{{ t('customers.opening_balance.title') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ customerName() }}</div>
+              <div class="mt-1 text-sm text-slate-500">{{ t('customers.opening_balance.simple_hint') }}</div>
+            </div>
+            <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="closeOpeningBalanceModal()">&#x2715;</button>
+          </div>
+          <div class="space-y-3">
+            <div *ngIf="openingBalanceNeedsCare()" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              {{ t('customers.opening_balance.warning_simple') }}
+            </div>
+            <div class="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.opening_balance.current_balance') }}</div>
+                <div class="mt-1 text-lg font-bold text-slate-900">{{ formatCurrency(outstanding()) }}</div>
+              </div>
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.opening_balance.balance_after') }}</div>
+                <div class="mt-1 text-lg font-bold text-amber-700">{{ formatCurrency(openingBalanceProjectedOutstanding()) }}</div>
+              </div>
+            </div>
+            <div>
+              <label class="pos-label">{{ t('customers.opening_balance.amount') }}</label>
+              <input type="number" class="pos-input" min="0.01" step="0.01"
+                     [ngModel]="openingBalanceForm.amount" (ngModelChange)="openingBalanceForm.amount=$event"
+                     [placeholder]="t('customers.opening_balance.amount_placeholder')"/>
+            </div>
+            <div>
+              <label class="pos-label">{{ t('customers.opening_balance.note') }}</label>
+              <textarea class="pos-input min-h-[70px]" [ngModel]="openingBalanceForm.note" (ngModelChange)="openingBalanceForm.note=$event"
+                        [placeholder]="t('customers.opening_balance.note_placeholder')"></textarea>
+            </div>
+          </div>
+          <div class="mt-5 flex justify-end gap-2">
+            <button class="pos-secondary-button" (click)="closeOpeningBalanceModal()">{{ t('common.cancel') }}</button>
+            <button class="pos-button" (click)="submitOpeningBalance()" [disabled]="openingBalanceLoading() || !openingBalanceForm.amount">
+              {{ openingBalanceLoading() ? t('common.saving') : t('customers.opening_balance.submit') }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CREDIT NOTE MODAL ──────────────────────────────── -->
+      <div *ngIf="showCreditNoteModal()" class="pos-modal" (click)="closeAdjustmentModals()">
+        <div class="pos-modal-card max-w-md" (click)="$event.stopPropagation()">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <div class="pos-label">{{ t('customers.adjustment.credit_note_title') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ customerName() }}</div>
+              <div class="mt-1 text-sm text-slate-500">{{ t('customers.adjustment.credit_note_simple') }}</div>
+            </div>
+            <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="closeAdjustmentModals()">&#x2715;</button>
+          </div>
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.opening_balance.current_balance') }}</div>
+                <div class="mt-1 text-lg font-bold text-slate-900">{{ formatCurrency(outstanding()) }}</div>
+              </div>
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.adjustment.balance_after') }}</div>
+                <div class="mt-1 text-lg font-bold text-emerald-700">{{ formatCurrency(projectedAdjustmentBalance('CREDIT_NOTE')) }}</div>
+              </div>
+            </div>
+            <div>
+              <label class="pos-label">{{ t('customers.adjustment.amount') }}</label>
+              <input type="number" class="pos-input" min="0.01" step="0.01"
+                     [ngModel]="adjustmentForm.amount" (ngModelChange)="adjustmentForm.amount=$event"
+                     [placeholder]="t('customers.adjustment.amount_placeholder')"/>
+            </div>
+            <div>
+              <label class="pos-label">{{ t('customers.adjustment.reason') }}</label>
+              <input type="text" class="pos-input" [ngModel]="adjustmentForm.reason" (ngModelChange)="adjustmentForm.reason=$event"
+                     [placeholder]="t('customers.adjustment.reason_placeholder')"/>
+            </div>
+            <div>
+              <label class="pos-label">{{ t('customers.adjustment.note') }}</label>
+              <textarea class="pos-input min-h-[60px]" [ngModel]="adjustmentForm.note" (ngModelChange)="adjustmentForm.note=$event"></textarea>
+            </div>
+          </div>
+          <div class="mt-5 flex justify-end gap-2">
+            <button class="pos-secondary-button" (click)="closeAdjustmentModals()">{{ t('common.cancel') }}</button>
+            <button class="pos-button" (click)="submitAdjustment('CREDIT_NOTE')" [disabled]="adjustmentLoading() || !adjustmentForm.amount">{{ adjustmentLoading() ? t('common.saving') : t('customers.adjustment.submit_credit') }}</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── DEBIT NOTE MODAL ───────────────────────────────── -->
+      <div *ngIf="showDebitNoteModal()" class="pos-modal" (click)="closeAdjustmentModals()">
+        <div class="pos-modal-card max-w-md" (click)="$event.stopPropagation()">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <div class="pos-label">{{ t('customers.adjustment.debit_note_title') }}</div>
+              <div class="text-lg font-semibold text-slate-900">{{ customerName() }}</div>
+              <div class="mt-1 text-sm text-slate-500">{{ t('customers.adjustment.debit_note_simple') }}</div>
+            </div>
+            <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="closeAdjustmentModals()">&#x2715;</button>
+          </div>
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.opening_balance.current_balance') }}</div>
+                <div class="mt-1 text-lg font-bold text-slate-900">{{ formatCurrency(outstanding()) }}</div>
+              </div>
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">{{ t('customers.adjustment.balance_after') }}</div>
+                <div class="mt-1 text-lg font-bold text-amber-700">{{ formatCurrency(projectedAdjustmentBalance('DEBIT_NOTE')) }}</div>
+              </div>
+            </div>
+            <div>
+              <label class="pos-label">{{ t('customers.adjustment.amount') }}</label>
+              <input type="number" class="pos-input" min="0.01" step="0.01"
+                     [ngModel]="adjustmentForm.amount" (ngModelChange)="adjustmentForm.amount=$event"
+                     [placeholder]="t('customers.adjustment.amount_placeholder')"/>
+            </div>
+            <div>
+              <label class="pos-label">{{ t('customers.adjustment.reason') }}</label>
+              <input type="text" class="pos-input" [ngModel]="adjustmentForm.reason" (ngModelChange)="adjustmentForm.reason=$event"
+                     [placeholder]="t('customers.adjustment.reason_placeholder')"/>
+            </div>
+          </div>
+          <div class="mt-5 flex justify-end gap-2">
+            <button class="pos-secondary-button" (click)="closeAdjustmentModals()">{{ t('common.cancel') }}</button>
+            <button class="pos-button bg-amber-600 hover:bg-amber-700" (click)="submitAdjustment('DEBIT_NOTE')" [disabled]="adjustmentLoading() || !adjustmentForm.amount">{{ adjustmentLoading() ? t('common.saving') : t('customers.adjustment.submit_debit') }}</button>
+          </div>
+        </div>
+      </div>
     </div>
   `,
   styles: [`
+    .customer-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .customer-header-more {
+      display: none;
+    }
+    .customer-header-menu {
+      position: absolute;
+      top: calc(100% + 0.45rem);
+      right: 0;
+      z-index: 30;
+      min-width: 13rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.95rem;
+      background: #fff;
+      padding: 0.45rem;
+      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.14);
+    }
+    .customer-header-menu-item {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 0.6rem;
+      border: 0;
+      border-radius: 0.75rem;
+      background: transparent;
+      padding: 0.7rem 0.8rem;
+      color: #334155;
+      text-align: left;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .customer-header-menu-item:hover {
+      background: #f8fafc;
+      color: #0f172a;
+    }
     .customer-tab-shell {
       display: flex; flex-wrap: wrap; gap: 0.5rem;
       padding: 0.35rem;
@@ -912,6 +1148,12 @@ interface RefundLineForm {
       box-shadow: 0 8px 24px rgba(15,23,42,0.05);
     }
     @media (max-width: 640px) {
+      .customer-header-secondary {
+        display: none;
+      }
+      .customer-header-more {
+        display: inline-flex;
+      }
       .customer-tab-shell { gap: 0.4rem; }
       .customer-tab-button { flex: 1 1 calc(50% - 0.4rem); justify-content: center; }
     }
@@ -955,6 +1197,18 @@ export class CustomerDetailPageComponent {
   showEditModal           = signal(false);
   showDeleteCustomerConfirm = signal(false);
 
+  showOpeningBalanceModal = signal(false);
+  showCreditNoteModal     = signal(false);
+  showDebitNoteModal      = signal(false);
+  headerMenuOpen          = signal(false);
+  pendingCollectRepayment = signal(false);
+  pendingCollectSaleId    = signal<number | null>(null);
+  invoicesLoaded          = signal(false);
+  openingBalanceLoading   = signal(false);
+  openingBalanceForm: any = { amount: null, note: "" };
+  adjustmentForm: any     = { amount: null, reason: "", note: "" };
+  adjustmentLoading       = signal(false);
+
   actionMenuOpen   = signal<number | null>(null);
   activeTab        = signal<CustomerDetailTab>('OVERVIEW');
   repaymentMode    = signal<'CREDIT' | 'PARTIAL' | 'FULL'>('PARTIAL');
@@ -979,7 +1233,7 @@ export class CustomerDetailPageComponent {
 
   customerName = computed(() => {
     const c = this.customer();
-    return c ? (c.displayName || c.nameEn || c.nameKm || c.code || 'Customer') : 'Loading…';
+    return c ? (c.displayName || c.nameEn || c.nameKm || c.code || this.t('customer')) : this.t('common.loading');
   });
 
   customerInitials = computed(() => {
@@ -1014,13 +1268,52 @@ export class CustomerDetailPageComponent {
     this.invoices().filter(s => s.status === 'CREDIT')
   );
 
+  balanceDocuments = computed(() =>
+    [...this.ledger()]
+      .filter(entry => ['OPENING_BALANCE', 'CREDIT_SALE', 'CREDIT_NOTE', 'DEBIT_NOTE'].includes(String(entry?.entryType || '').toUpperCase()))
+      .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
+  );
+
+  hasOpeningBalanceHistory = computed(() =>
+    this.ledger().some(entry => String(entry?.entryType || '').toUpperCase() === 'OPENING_BALANCE')
+  );
+
+  openingBalanceProjectedOutstanding = computed(() => {
+    const amount = Math.max(0, Number(this.openingBalanceForm.amount || 0));
+    return this.outstanding() + amount;
+  });
+
+  openingBalanceNeedsCare = computed(() =>
+    this.hasOpeningBalanceHistory() || this.outstanding() > 0 || this.invoices().length > 0 || this.payments().length > 0
+  );
+
+  selectedRepaymentSale = computed(() => {
+    const saleId = this.repaymentForm().saleId;
+    if (!saleId) return null;
+    return this.openReceivables().find(s => Number(s.saleId) === Number(saleId)) || null;
+  });
+
+  repaymentMaxAmount = computed(() => {
+    const selected = this.selectedRepaymentSale();
+    if (selected) {
+      return this.saleBalance(selected);
+    }
+    return this.outstanding();
+  });
+
+  repaymentRemaining = computed(() => {
+    const max = this.repaymentMaxAmount();
+    const amount = Number(this.repaymentForm().amount || 0);
+    return Math.max(0, max - amount);
+  });
+
   lastPaymentAmount = computed(() => {
     const p = this.payments()[0];
     return p ? this.formatCurrency(p.amount) : '—';
   });
   lastPaymentDate = computed(() => {
     const p = this.payments()[0];
-    return p ? this.formatDate(p.createdAt) : 'No payments yet';
+    return p ? this.formatDate(p.createdAt) : this.t('customers.detail.no_payments_yet');
   });
 
   filteredInvoices = computed(() => {
@@ -1104,22 +1397,41 @@ export class CustomerDetailPageComponent {
     this.api.get<any>('/api/settings/business').subscribe({
       next: res => { if (res) this.businessSettings.set(res); }
     });
+    this.route.queryParamMap.subscribe(params => {
+      this.pendingCollectRepayment.set(params.get('collect') === '1');
+      const saleId = Number(params.get('saleId') || 0);
+      this.pendingCollectSaleId.set(saleId > 0 ? saleId : null);
+      this.maybeOpenRepaymentFromQuery();
+    });
     this.reload();
   }
 
   // ── Data Loading ────────────────────────────────────────────────────
   reload() {
     const id = this.customerId();
-    if (!id) { this.toast.error('Invalid customer ID'); return; }
+    if (!id) { this.toast.error(this.t('customers.detail.error_invalid_id')); return; }
+    this.invoicesLoaded.set(false);
 
     this.api.get<any>(`/api/customers/${id}`).subscribe({
-      next: res => this.customer.set(res),
-      error: err => { if (err.status !== 403) this.toast.error('Failed to load customer'); }
+      next: res => {
+        this.customer.set(res);
+        this.maybeOpenRepaymentFromQuery();
+      },
+      error: err => { if (err.status !== 403) this.toast.error(this.t('customers.detail.error_load')); }
     });
 
     this.api.get<any[]>(`/api/customers/${id}/history`).subscribe({
-      next: res => { this.invoices.set(res || []); this.invoicePage.set(0); },
-      error: () => this.invoices.set([])
+      next: res => {
+        this.invoices.set(res || []);
+        this.invoicesLoaded.set(true);
+        this.invoicePage.set(0);
+        this.maybeOpenRepaymentFromQuery();
+      },
+      error: () => {
+        this.invoices.set([]);
+        this.invoicesLoaded.set(true);
+        this.maybeOpenRepaymentFromQuery();
+      }
     });
 
     this.api.get<any>(`/api/payments/customer/${id}`).subscribe({
@@ -1190,10 +1502,73 @@ export class CustomerDetailPageComponent {
   }
 
   // ── Repayment ────────────────────────────────────────────────────────
+  maybeOpenRepaymentFromQuery() {
+    if (!this.pendingCollectRepayment() || this.showRepaymentModal() || this.outstanding() <= 0) return;
+    const saleId = this.pendingCollectSaleId();
+    if (saleId) {
+      if (!this.invoicesLoaded()) return;
+      const sale = this.openReceivables().find(entry => Number(entry.saleId || entry.id) === saleId);
+      if (sale && this.saleBalance(sale) > 0) {
+        this.openRepaymentForSale(sale);
+      } else {
+        this.openRepaymentModal();
+      }
+    } else {
+      this.openRepaymentModal();
+    }
+    this.pendingCollectRepayment.set(false);
+    this.pendingCollectSaleId.set(null);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { collect: null, saleId: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
+
+  openOpeningBalanceModal() {
+    if (this.hasOpeningBalanceHistory()) {
+      this.toast.warning(this.t('customers.opening_balance.already_exists'));
+      return;
+    }
+    this.openingBalanceForm = {
+      amount: null,
+      note: ''
+    };
+    this.closeHeaderMenu();
+    this.showOpeningBalanceModal.set(true);
+  }
+
+  closeOpeningBalanceModal() {
+    this.showOpeningBalanceModal.set(false);
+    this.closeHeaderMenu();
+  }
+
+  openAdjustmentModal(type: 'CREDIT_NOTE' | 'DEBIT_NOTE') {
+    this.adjustmentForm = { amount: null, reason: '', note: '' };
+    this.closeHeaderMenu();
+    this.showCreditNoteModal.set(type === 'CREDIT_NOTE');
+    this.showDebitNoteModal.set(type === 'DEBIT_NOTE');
+  }
+
+  closeAdjustmentModals() {
+    this.showCreditNoteModal.set(false);
+    this.showDebitNoteModal.set(false);
+  }
+
+  projectedAdjustmentBalance(type: 'CREDIT_NOTE' | 'DEBIT_NOTE'): number {
+    const amount = Math.max(0, Number(this.adjustmentForm.amount || 0));
+    if (type === 'CREDIT_NOTE') {
+      return Math.max(0, this.outstanding() - amount);
+    }
+    return this.outstanding() + amount;
+  }
+
   openRepaymentModal() {
     const max = this.outstanding();
     this.repaymentForm.set({ amount: max > 0 ? max : 0, paymentMethod: 'CASH', notes: '', saleId: null, maxAmount: max });
     this.repaymentMode.set(max > 0 ? 'FULL' : 'PARTIAL');
+    this.closeHeaderMenu();
     this.showRepaymentModal.set(true);
   }
 
@@ -1202,7 +1577,7 @@ export class CustomerDetailPageComponent {
     this.repaymentForm.set({
       amount: balance,
       paymentMethod: 'CASH',
-      notes: `Repayment for Sale #${sale.saleId}`,
+      notes: this.repaymentNoteForSale(sale.saleId),
       saleId: sale.saleId,
       maxAmount: balance
     });
@@ -1215,23 +1590,88 @@ export class CustomerDetailPageComponent {
 
   setRepaymentMode(mode: 'CREDIT' | 'PARTIAL' | 'FULL') {
     this.repaymentMode.set(mode);
-    if (mode === 'FULL') {
-      const max = this.repaymentForm().maxAmount ?? this.outstanding();
-      this.repaymentForm.set({ ...this.repaymentForm(), amount: max });
+    if (mode === 'CREDIT') {
+      this.repaymentForm.set({ ...this.repaymentForm(), amount: 0 });
+      return;
     }
+    const max = this.repaymentMaxAmount();
+    if (mode === 'FULL') {
+      this.repaymentForm.set({ ...this.repaymentForm(), amount: max });
+      return;
+    }
+    this.repaymentForm.set({
+      ...this.repaymentForm(),
+      amount: Math.min(Number(this.repaymentForm().amount || 0), max)
+    });
   }
 
   updateRepayment(field: keyof RepaymentForm, value: any) {
+    if (field === 'amount') {
+      const maxAmount = this.repaymentMaxAmount();
+      const amount = Math.max(0, Number(value || 0));
+      this.repaymentForm.set({
+        ...this.repaymentForm(),
+        amount: Math.min(amount, maxAmount)
+      });
+      if (this.repaymentMode() === 'FULL' && Math.min(amount, maxAmount) < maxAmount) {
+        this.repaymentMode.set('PARTIAL');
+      }
+      return;
+    }
     this.repaymentForm.set({ ...this.repaymentForm(), [field]: value });
+  }
+
+  selectRepaymentTarget(value: number | string) {
+    const saleId = value === 'ALL' ? null : Number(value) || null;
+    const selected = saleId
+      ? this.openReceivables().find(s => Number(s.saleId) === saleId) || null
+      : null;
+    const maxAmount = selected ? this.saleBalance(selected) : this.outstanding();
+    const nextAmount = this.repaymentMode() === 'FULL'
+      ? maxAmount
+      : Math.min(Number(this.repaymentForm().amount || 0), maxAmount);
+
+    this.repaymentForm.set({
+      ...this.repaymentForm(),
+      saleId,
+      maxAmount,
+      amount: nextAmount,
+      notes: selected ? this.repaymentNoteForSale(selected.saleId) : ''
+    });
+  }
+
+  applyRepaymentPreset(percent: number) {
+    const max = this.repaymentMaxAmount();
+    const rounded = percent === 100
+      ? max
+      : Math.max(0, Math.round((max * percent) / 100 / 100) * 100);
+    this.repaymentForm.set({ ...this.repaymentForm(), amount: rounded });
+    if (percent === 100) {
+      this.repaymentMode.set('FULL');
+    } else if (this.repaymentMode() === 'FULL') {
+      this.repaymentMode.set('PARTIAL');
+    }
+  }
+
+  repaymentActionLabel(): string {
+    switch (this.repaymentMode()) {
+      case 'FULL':
+        return this.t('customers.detail.repayment_modal.collect_full');
+      case 'PARTIAL':
+        return this.t('customers.detail.repayment_modal.collect_partial');
+      default:
+        return this.t('customers.detail.repayment_modal.collect');
+    }
   }
 
   submitRepayment() {
     if (this.repaymentMode() === 'CREDIT') { this.openPosCredit(); return; }
     const id = this.customerId();
     const payload = this.repaymentForm();
-    if (!payload.amount || Number(payload.amount) <= 0) { this.toast.error('Enter repayment amount'); return; }
-    if (payload.saleId && payload.maxAmount != null && Number(payload.amount) > Number(payload.maxAmount)) {
-      this.toast.error('Repayment exceeds remaining balance'); return;
+    if (!payload.amount || Number(payload.amount) <= 0) { this.toast.error(this.t('customers.detail.repayment_modal.error_amount_required')); return; }
+    const maxAmount = this.repaymentMaxAmount();
+    if (Number(payload.amount) > Number(maxAmount)) {
+      this.toast.error(this.t('customers.detail.repayment_modal.error_exceeds')); return;
     }
     this.repaymentLoading.set(true);
     const endpoint = payload.saleId
@@ -1242,7 +1682,7 @@ export class CustomerDetailPageComponent {
       : { amount: Number(payload.amount), paymentMethod: payload.paymentMethod, notes: payload.notes };
     this.api.post(endpoint, body).subscribe({
       next: () => {
-        this.toast.success('Repayment recorded');
+        this.toast.success(this.t('customers.detail.repayment_modal.success_recorded'));
         this.showRepaymentModal.set(false);
         this.reload();   // triggers balance recalculation on backend
       },
@@ -1435,8 +1875,13 @@ export class CustomerDetailPageComponent {
   }
 
   // ── Action Menu ──────────────────────────────────────────────────────
+  toggleHeaderMenu() { this.headerMenuOpen.set(!this.headerMenuOpen()); }
+  closeHeaderMenu() { this.headerMenuOpen.set(false); }
   toggleActionMenu(saleId: number) { this.actionMenuOpen.set(this.actionMenuOpen() === saleId ? null : saleId); }
-  closeActionMenu() { this.actionMenuOpen.set(null); }
+  closeActionMenu() {
+    this.actionMenuOpen.set(null);
+    this.closeHeaderMenu();
+  }
 
   // ── Pagination ───────────────────────────────────────────────────────
   updateInvoiceQuery(v: string) { this.invoiceQuery.set(v); this.invoicePage.set(0); }
@@ -1465,6 +1910,28 @@ export class CustomerDetailPageComponent {
     }
   }
 
+  balanceDocumentReference(entry: any): string {
+    if (entry.entryType === 'OPENING_BALANCE' && entry.openingBalanceId) return `OPEN-${entry.openingBalanceId}`;
+    if (entry.entryType === 'CREDIT_SALE' && entry.saleId) return `#${entry.saleId}`;
+    return this.ledgerRef(entry);
+  }
+
+  balanceDocumentType(entry: any): string {
+    return this.ledgerTypeLabel(entry);
+  }
+
+  balanceDocumentAmount(entry: any): number {
+    return Math.abs(Number(entry?.amount ?? 0));
+  }
+
+  balanceDocumentAmountClass(entry: any): string {
+    return Number(entry?.amount ?? 0) < 0 ? 'text-emerald-700' : 'text-amber-700';
+  }
+
+  balanceDocumentClass(entry: any): string {
+    return this.ledgerTypeClass(entry);
+  }
+
   customerStatusLabel(): string {
     const s = (this.customer()?.status || '').toUpperCase();
     return s === 'INACTIVE' ? 'Inactive' : s === 'BLOCKED' ? 'Blocked' : 'Active';
@@ -1485,22 +1952,33 @@ export class CustomerDetailPageComponent {
   }
 
   outstandingStatusLabel(): string {
-    const o = this.outstanding();
-    if (o <= 0) return 'Fully settled';
     const n = this.openReceivables().length;
-    return `${n} open invoice${n === 1 ? '' : 's'}`;
+    if (this.outstanding() <= 0) return this.t('customers.detail.outstanding_status.fully_settled');
+    return this.t('customers.detail.outstanding_status.open_invoices')
+      .replace('{count}', String(n));
   }
 
   paymentMethodLabel(method: string | null | undefined): string {
     switch ((method || '').toUpperCase()) {
-      case 'BANK_TRANSFER': return 'Bank Transfer';
+      case 'BANK_TRANSFER': return this.t('common.bank_transfer');
       case 'CREDIT_CARD':
-      case 'CARD':          return 'Card';
+      case 'CARD':          return this.t('common.card');
       case 'KHQR':          return 'KHQR';
       case 'ABA':           return 'ABA';
-      case 'WING':          return 'Wing';
-      default:              return 'Cash';
+      case 'WING':          return this.t('common.wing');
+      default:              return this.t('common.cash');
     }
+  }
+
+  repaymentSaleOptionLabel(sale: any): string {
+    return this.t('customers.detail.repayment_modal.sale_option')
+      .replace('{id}', String(sale.saleId))
+      .replace('{amount}', this.formatCurrency(this.saleBalance(sale)));
+  }
+
+  repaymentNoteForSale(saleId: number | string): string {
+    return this.t('customers.detail.repayment_modal.note_for_sale')
+      .replace('{id}', String(saleId));
   }
 
   paymentMethodClass(method: string | null | undefined): string {
@@ -1525,10 +2003,12 @@ export class CustomerDetailPageComponent {
 
   ledgerTypeLabel(entry: any): string {
     switch ((entry.entryType || '').toUpperCase()) {
-      case 'OPENING_BALANCE': return 'Opening';
-      case 'CREDIT_SALE':     return 'Invoice';
-      case 'COLLECTION':      return 'Payment';
-      case 'SALE_RETURN':     return 'Return';
+      case 'OPENING_BALANCE': return this.t('customers.detail.ledger.table.type_opening');
+      case 'CREDIT_SALE':     return this.t('customers.detail.ledger.table.type_credit_sale');
+      case 'COLLECTION':      return this.t('customers.detail.ledger.table.type_collection');
+      case 'SALE_RETURN':     return this.t('customers.detail.ledger.table.type_sale_return');
+      case 'CREDIT_NOTE':     return this.t('customers.detail.ledger.table.type_credit_note');
+      case 'DEBIT_NOTE':      return this.t('customers.detail.ledger.table.type_debit_note');
       default:                return 'Entry';
     }
   }
@@ -1538,8 +2018,52 @@ export class CustomerDetailPageComponent {
       case 'COLLECTION':      return 'pos-pill-success';
       case 'CREDIT_SALE':     return 'pos-pill-warning';
       case 'SALE_RETURN':     return 'pos-pill-danger';
+      case 'CREDIT_NOTE':     return 'pos-pill-success';
+      case 'DEBIT_NOTE':      return 'pos-pill-danger';
       default:                return 'pos-pill-muted';
     }
+  }
+
+  submitOpeningBalance(): void {
+    const id = this.customerId();
+    const body = {
+      amount: Number(this.openingBalanceForm.amount),
+      note: this.openingBalanceForm.note
+    };
+    if (!body.amount || body.amount <= 0) { this.toast.error(this.t("customers.opening_balance.amount_required")); return; }
+    this.openingBalanceLoading.set(true);
+    this.api.post(`/api/customers/${id}/opening-balance`, body).subscribe({
+      next: () => {
+        this.toast.success(this.t("customers.opening_balance.success"));
+        this.closeOpeningBalanceModal();
+        this.openingBalanceForm = { amount: null, note: "" };
+        this.reload();
+      },
+      error: (e: any) => this.toast.error(e?.error?.message || this.t("customers.opening_balance.error")),
+      complete: () => this.openingBalanceLoading.set(false)
+    });
+  }
+
+  submitAdjustment(type: "CREDIT_NOTE" | "DEBIT_NOTE"): void {
+    const id = this.customerId();
+    const body = { type, amount: Number(this.adjustmentForm.amount), reason: this.adjustmentForm.reason, note: this.adjustmentForm.note };
+    if (!body.amount || body.amount <= 0) { this.toast.error(this.t("customers.adjustment.amount_required")); return; }
+    if (!String(body.reason || '').trim()) { this.toast.error(this.t("customers.adjustment.reason_required")); return; }
+    if (type === 'CREDIT_NOTE' && body.amount > this.outstanding()) {
+      this.toast.error(this.t("customers.adjustment.credit_note_exceeds"));
+      return;
+    }
+    this.adjustmentLoading.set(true);
+    this.api.post(`/api/customers/${id}/adjustments`, body).subscribe({
+      next: () => {
+        this.toast.success(this.t("customers.adjustment.success"));
+        this.closeAdjustmentModals();
+        this.adjustmentForm = { amount: null, reason: "", note: "" };
+        this.adjustmentLoading.set(false);
+        this.reload();
+      },
+      error: (e: any) => { this.toast.error(e?.error?.message || "An error occurred"); this.adjustmentLoading.set(false); }
+    });
   }
 
   formatDate(value: any): string {

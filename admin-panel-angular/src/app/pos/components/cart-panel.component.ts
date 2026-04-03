@@ -6,6 +6,7 @@ import { OtherCharge } from '../services/order.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { CurrencyService } from '../../core/services/currency.service';
+import { I18nService } from '../../core/services/i18n.service';
 
 @Component({
   selector: 'pos-cart-panel',
@@ -15,15 +16,21 @@ import { CurrencyService } from '../../core/services/currency.service';
     :host {
       display: block;
       min-height: 0;
+      width: 100%;
+    }
+
+    .cart-panel-shell {
+      width: 100%;
+      max-width: 420px;
     }
 
     /* ── Summary card ── */
     .cart-summary-card {
-      border: 1px solid rgba(39, 105, 92, 0.12);
-      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(238,246,242,0.98));
+      border: 1px solid rgba(39, 105, 92, 0.1);
+      background: #fff;
       border-radius: 1.25rem;
       padding: 1rem 1.1rem;
-      box-shadow: 0 14px 34px rgba(20,46,38,0.07);
+      box-shadow: 0 1px 3px rgba(20,46,38,0.04), 0 6px 18px rgba(20,46,38,0.06);
     }
 
     .summary-row { display: flex; align-items: center; justify-content: space-between; }
@@ -62,12 +69,12 @@ import { CurrencyService } from '../../core/services/currency.service';
     /* ── Item card ── */
     .cart-item-card {
       border-radius: 1rem;
-      border: 1px solid rgba(39,105,92,0.12);
-      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(246,250,248,0.96));
+      border: 1px solid rgba(39,105,92,0.09);
+      background: #fff;
       padding: 0.7rem;
       transition: box-shadow 160ms ease, border-color 160ms ease;
     }
-    .cart-item-card:hover { border-color: rgba(39,105,92,0.18); box-shadow: 0 12px 28px rgba(20,46,38,0.06); }
+    .cart-item-card:hover { border-color: rgba(39,105,92,0.16); box-shadow: 0 4px 14px rgba(20,46,38,0.06); }
     .cart-item-card.cart-item-fresh {
       border-color: rgba(52,129,107,0.34);
       box-shadow: 0 0 0 2px rgba(105,170,147,0.16), 0 14px 28px rgba(20,46,38,0.08);
@@ -118,6 +125,75 @@ import { CurrencyService } from '../../core/services/currency.service';
       font-size: 0.72rem; font-weight: 700; color: #b45309;
     }
 
+    .cart-customer-card {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.7rem 0.8rem;
+      border-radius: 1rem;
+      border: 1px solid rgba(39,105,92,0.12);
+      background: linear-gradient(135deg, #ffffff, #f6fbf8);
+      box-shadow: 0 1px 3px rgba(20,46,38,0.04);
+      cursor: pointer;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .cart-customer-card:hover {
+      border-color: rgba(39,105,92,0.24);
+      box-shadow: 0 6px 16px rgba(20,46,38,0.08);
+    }
+    .cart-customer-avatar {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(39,105,92,0.14), rgba(103,194,168,0.2));
+      color: #27695c;
+      font-size: 0.82rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .cart-customer-avatar.walkin {
+      background: #eef3f1;
+      color: #64756d;
+    }
+    .cart-customer-meta { flex: 1; min-width: 0; }
+    .cart-customer-label {
+      font-size: 0.66rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6b8278;
+    }
+    .cart-customer-name {
+      margin-top: 0.1rem;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #16362d;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cart-customer-sub {
+      margin-top: 0.05rem;
+      font-size: 0.72rem;
+      color: #6b7280;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cart-customer-change {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: #27695c;
+      font-size: 0.74rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
     .cart-price-edit-shell {
       display: inline-flex; align-items: baseline; gap: 3px;
       margin-top: 0.35rem;
@@ -152,9 +228,9 @@ import { CurrencyService } from '../../core/services/currency.service';
     /* ── Controls ── */
     .cart-remove-btn {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 2rem; height: 2rem; border-radius: 9999px;
+      width: 2.75rem; height: 2.75rem; border-radius: 9999px; /* ≥44px touch target */
       border: 1px solid rgba(239,68,68,0.22); background: rgba(254,242,242,0.9);
-      color: #dc2626; flex-shrink: 0;
+      color: #dc2626; flex-shrink: 0; touch-action: manipulation;
     }
     .cart-remove-btn:hover { background: rgba(254,226,226,0.95); }
 
@@ -162,8 +238,9 @@ import { CurrencyService } from '../../core/services/currency.service';
 
     .cart-qty-btn {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 2rem; height: 2rem; border-radius: 0.7rem;
+      width: 2.75rem; height: 2.75rem; border-radius: 0.7rem; /* ≥44px touch target */
       border: 1px solid rgba(39,105,92,0.18); background: #eef6f2; color: #27695c;
+      touch-action: manipulation;
       transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
     }
     .cart-qty-btn:hover { border-color: rgba(39,105,92,0.32); background: #d9ede6; color: #16362d; }
@@ -173,7 +250,7 @@ import { CurrencyService } from '../../core/services/currency.service';
     .cart-qty-btn.cart-qty-minus:hover { background: #fde4e1; border-color: rgba(239,68,68,0.35); }
 
     .cart-qty-btn.cart-qty-plus {
-      width: 2.6rem; height: 2.6rem; border-radius: 50%;
+      width: 2.75rem; height: 2.75rem; border-radius: 50%; /* ≥44px touch target */
       background: linear-gradient(135deg, #2d7a69 0%, #18443a 100%);
       border-color: #2d7a69; color: #fff;
       box-shadow: 0 8px 20px rgba(45,122,105,0.32);
@@ -206,10 +283,10 @@ import { CurrencyService } from '../../core/services/currency.service';
 
     .cart-note-btn {
       display: inline-flex; align-items: center; justify-content: center;
-      gap: 0.35rem; min-height: 2rem; border-radius: 0.7rem;
+      gap: 0.35rem; min-height: 2.75rem; border-radius: 0.7rem; /* ≥44px touch target */
       border: 1px solid rgba(39,105,92,0.14); background: #f8fbf9;
       color: #52675f; padding: 0.45rem 0.8rem;
-      font-size: 0.82rem; font-weight: 700;
+      font-size: 0.82rem; font-weight: 700; touch-action: manipulation;
     }
     .cart-note-btn:hover { border-color: rgba(39,105,92,0.24); background: #f1f7f4; color: #1f4f43; }
 
@@ -237,59 +314,164 @@ import { CurrencyService } from '../../core/services/currency.service';
     /* ── Pay button & actions ── */
     .cart-pay-btn { display: block; width: 100%; }
     .cart-pay-btn ::ng-deep .app-btn {
-      width: 100%; min-height: 3.75rem; border: 0; border-radius: 1.2rem;
-      background: linear-gradient(135deg, #2d7a69 0%, #18443a 100%);
-      box-shadow: 0 18px 36px rgba(39,105,92,0.26);
-      justify-content: space-between; padding: 0.95rem 1rem 0.95rem 1.05rem;
+      width: 100%; min-height: 4rem; border: 0; border-radius: 1.25rem;
+      background: linear-gradient(135deg, #27695c 0%, #16362d 100%);
+      box-shadow: 0 8px 24px rgba(22, 54, 45, 0.35), 0 2px 6px rgba(22, 54, 45, 0.2);
+      justify-content: space-between; padding: 1rem 1.1rem 1rem 1.15rem;
+      transition: transform 0.15s, box-shadow 0.15s;
     }
     .cart-pay-btn ::ng-deep .app-btn:hover:not(:disabled) {
-      filter: brightness(1.02); box-shadow: 0 22px 40px rgba(39,105,92,0.3);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 32px rgba(22, 54, 45, 0.38), 0 4px 8px rgba(22, 54, 45, 0.22);
+    }
+    .cart-pay-btn ::ng-deep .app-btn:active:not(:disabled) {
+      transform: translateY(0);
     }
 
     .cart-action-shell {
-      border-radius: 1.2rem;
-      background: linear-gradient(180deg, rgba(247,251,249,0.96), rgba(233,242,238,0.96));
+      border-radius: 1.25rem;
+      background: #fff;
       border: 1px solid rgba(39,105,92,0.1);
-      box-shadow: 0 18px 38px rgba(20,46,38,0.08); padding: 0.85rem;
+      box-shadow: 0 1px 3px rgba(20,46,38,0.04), 0 6px 16px rgba(20,46,38,0.06);
+      padding: 0.85rem;
     }
 
     .cart-action-caption {
       display: flex; align-items: center; justify-content: space-between;
       gap: 0.75rem; margin-top: 0.7rem;
-      color: #698076; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+      color: #6b8278; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em;
     }
 
     .cart-action-row {
-      display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 0.75rem;
+      display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 0.65rem;
     }
-    .cart-action-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0.75rem; }
+    .cart-action-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0.65rem; }
     .cart-action-btn { display: block; width: 100%; }
 
     .cart-action-btn ::ng-deep .app-btn {
-      width: 100%; min-height: 3.35rem; border-radius: 1rem;
-      border-color: rgba(39,105,92,0.18);
-      background: linear-gradient(180deg, #fff 0%, #f4faf7 100%);
-      color: #27695c; box-shadow: 0 10px 24px rgba(20,46,38,0.06); justify-content: center;
+      width: 100%; min-height: 3.25rem; border-radius: 1rem;
+      border-color: rgba(39,105,92,0.15);
+      background: #f8fbf9;
+      color: #27695c; box-shadow: none; justify-content: center;
+      transition: background 0.14s, border-color 0.14s;
     }
     .cart-action-btn ::ng-deep .app-btn:hover:not(:disabled) {
-      background: linear-gradient(180deg, #fff 0%, #eef7f3 100%);
-      border-color: rgba(39,105,92,0.28);
+      background: #eef6f1;
+      border-color: rgba(39,105,92,0.25);
     }
 
     .cart-clear-btn ::ng-deep .app-btn {
-      border: 0; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-      color: #fff; box-shadow: 0 14px 28px rgba(220,38,38,0.2);
+      border: 0; background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+      color: #fff; box-shadow: 0 4px 14px rgba(220,38,38,0.22);
     }
-    .cart-clear-btn ::ng-deep .app-btn:hover:not(:disabled) { box-shadow: 0 18px 32px rgba(220,38,38,0.28); }
+    .cart-clear-btn ::ng-deep .app-btn:hover:not(:disabled) {
+      box-shadow: 0 8px 20px rgba(220,38,38,0.3);
+      transform: translateY(-1px);
+    }
+
+    .cart-action-btn.cart-hold-btn ::ng-deep .app-btn {
+      background: #fffdf3;
+      border-color: rgba(245, 158, 11, 0.24);
+      color: #a16207;
+    }
+
+    .cart-action-btn.cart-hold-btn ::ng-deep .app-btn:hover:not(:disabled) {
+      background: #fff7db;
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+
+    .cart-action-btn.cart-credit-btn ::ng-deep .app-btn {
+      background: #eff6ff;
+      border-color: rgba(59, 130, 246, 0.22);
+      color: #1d4ed8;
+    }
+
+    .cart-action-btn.cart-credit-btn ::ng-deep .app-btn:hover:not(:disabled) {
+      background: #dbeafe;
+      border-color: rgba(59, 130, 246, 0.34);
+    }
+
+    .cart-action-btn.cart-discount-btn ::ng-deep .app-btn {
+      background: #fffaf0;
+      border-color: rgba(245, 158, 11, 0.24);
+      color: #b45309;
+    }
+
+    .cart-action-btn.cart-discount-btn ::ng-deep .app-btn:hover:not(:disabled) {
+      background: #fef3c7;
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #92400e;
+    }
+
+    .cart-action-btn.cart-note-btn-main ::ng-deep .app-btn {
+      background: #f0fdf4;
+      border-color: rgba(22, 163, 74, 0.2);
+      color: #166534;
+    }
+
+    .cart-action-btn.cart-note-btn-main ::ng-deep .app-btn:hover:not(:disabled) {
+      background: #dcfce7;
+      border-color: rgba(22, 163, 74, 0.34);
+      color: #14532d;
+    }
+
+    .cart-clear-btn ::ng-deep .app-btn {
+      border: 0;
+      background: linear-gradient(135deg, #fb7185 0%, #ef4444 52%, #dc2626 100%);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(239, 68, 68, 0.22);
+    }
+
+    .cart-clear-btn ::ng-deep .app-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+      box-shadow: 0 14px 28px rgba(225, 29, 72, 0.28);
+      transform: translateY(-1px);
+    }
 
     @media (max-width: 640px) {
+      .cart-panel-shell {
+        max-width: none;
+      }
+
       .cart-summary-card { padding: 0.9rem 0.95rem; }
       .summary-total-value { font-size: 1.8rem; }
-      .cart-action-row, .cart-action-grid { grid-template-columns: 1fr; }
+
+      .cart-action-shell {
+        border-radius: 1rem;
+        padding: 0.7rem;
+      }
+
+      .cart-pay-btn ::ng-deep .app-btn {
+        min-height: 3.35rem;
+        border-radius: 1rem;
+        padding: 0.8rem 0.9rem;
+      }
+
+      .cart-action-caption {
+        margin-top: 0.5rem;
+        font-size: 0.63rem;
+        gap: 0.45rem;
+      }
+
+      .cart-action-row {
+        grid-template-columns: 1fr;
+        gap: 0.55rem;
+      }
+
+      .cart-action-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+      }
+
+      .cart-action-btn ::ng-deep .app-btn {
+        min-height: 2.85rem;
+        border-radius: 0.9rem;
+        font-size: 0.84rem;
+      }
     }
   `],
   template: `
-    <section class="pos-panel flex h-full flex-col relative w-full max-w-[420px] min-w-[320px]">
+    <section class="pos-panel cart-panel-shell flex h-full flex-col relative min-w-0">
 
       <!-- Header -->
       <div class="flex items-center justify-between">
@@ -303,6 +485,26 @@ import { CurrencyService } from '../../core/services/currency.service';
           </span>
         </div>
       </div>
+
+      <button *ngIf="showCustomerSummary" type="button" class="cart-customer-card mt-2" (click)="customerClick.emit()">
+        <div class="cart-customer-avatar" [class.walkin]="!customerName">
+          <ng-container *ngIf="customerName; else walkinIcon">
+            {{ customerInitials }}
+          </ng-container>
+          <ng-template #walkinIcon>
+            <app-icon name="person" size="1rem" ariaHidden="true"></app-icon>
+          </ng-template>
+        </div>
+        <div class="cart-customer-meta">
+          <div class="cart-customer-label">Customer</div>
+          <div class="cart-customer-name">{{ customerName || 'Walk-in Customer' }}</div>
+          <div class="cart-customer-sub">{{ customerSubtext || (customerName ? 'Tap to change customer' : 'Tap to assign customer') }}</div>
+        </div>
+        <div class="cart-customer-change">
+          <app-icon name="swap_horiz" size="0.9rem" ariaHidden="true"></app-icon>
+          Change
+        </div>
+      </button>
 
       <!-- Items list -->
       <div class="mt-2 flex-1 space-y-1.5 overflow-y-auto pr-1">
@@ -564,32 +766,45 @@ import { CurrencyService } from '../../core/services/currency.service';
             class="w-full cart-pay-btn"
             (click)="pay.emit()"
             [disabled]="total <= 0 || payDisabled"
-            [ariaLabel]="payDisabled && payDisabledReason ? payDisabledReason : 'Pay Now (Enter)'"
+            [ariaLabel]="payDisabled && payDisabledReason ? payDisabledReason : t('pos.cart.pay_now_aria')"
           >
             <span class="inline-flex items-center gap-2">
               <app-icon name="credit_card" size="1.35rem" ariaHidden="true"></app-icon>
-              <span>Pay Now</span>
+              <span>{{ t('pos.cart.pay_now') }}</span>
             </span>
             <span class="text-lg font-bold">{{ formatMoney(toNumber(total)) }}</span>
           </app-button>
           <div class="cart-action-caption">
-            <span>Quick actions</span>
-            <span>Enter to pay</span>
+            <span>{{ t('pos.cart.quick_actions') }}</span>
+            <span>{{ t('pos.cart.quick_actions_subtitle') }}</span>
           </div>
           <div class="cart-action-row mt-3">
             <div class="cart-action-grid">
-              <app-button variant="outline" class="cart-action-btn" (click)="discountClick.emit()" ariaLabel="Add discount">
-                <app-icon name="local_offer" size="1rem" ariaHidden="true"></app-icon>
-                Disc
+              <app-button variant="outline" class="cart-action-btn cart-hold-btn" (click)="hold.emit()" [ariaLabel]="t('pos.cart.draft_aria')">
+                <app-icon name="schedule" size="1rem" ariaHidden="true"></app-icon>
+                {{ t('pos.cart.draft') }}
               </app-button>
-              <app-button variant="outline" class="cart-action-btn" (click)="noteClick.emit()" ariaLabel="Add order note">
+              <app-button
+                variant="outline"
+                class="cart-action-btn cart-credit-btn"
+                (click)="creditClick.emit()"
+                [disabled]="creditDisabled"
+                [ariaLabel]="creditDisabled && creditDisabledReason ? creditDisabledReason : t('pos.cart.credit_aria')">
+                <app-icon name="credit_card" size="1rem" ariaHidden="true"></app-icon>
+                {{ t('pos.cart.credit') }}
+              </app-button>
+              <app-button variant="outline" class="cart-action-btn cart-discount-btn" (click)="discountClick.emit()" [ariaLabel]="t('pos.cart.discount_aria')">
+                <app-icon name="local_offer" size="1rem" ariaHidden="true"></app-icon>
+                {{ t('pos.cart.discount_short') }}
+              </app-button>
+              <app-button variant="outline" class="cart-action-btn cart-note-btn-main" (click)="noteClick.emit()" [ariaLabel]="t('pos.cart.note_aria')">
                 <app-icon name="note" size="1rem" ariaHidden="true"></app-icon>
-                Note
+                {{ t('pos.cart.note') }}
               </app-button>
             </div>
-            <app-button variant="danger" class="cart-action-btn cart-clear-btn" (click)="discard.emit()" ariaLabel="Discard order">
-              <app-icon name="clear" size="1rem" ariaHidden="true"></app-icon>
-              Clear
+            <app-button variant="danger" class="cart-action-btn cart-clear-btn" (click)="discard.emit()" [ariaLabel]="t('pos.cart.clear_aria')">
+              <app-icon name="delete" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('pos.cart.clear') }}
             </app-button>
           </div>
         </div>
@@ -599,6 +814,7 @@ import { CurrencyService } from '../../core/services/currency.service';
 })
 export class CartPanelComponent {
   private currency_svc: CurrencyService = inject(CurrencyService);
+  private i18n = inject(I18nService);
   readonly currencySymbol = this.currency_svc.symbol;
 
   constructor() {
@@ -616,14 +832,20 @@ export class CartPanelComponent {
   @Input() lastAddedId: string | null = null;
   @Input() payDisabled = false;
   @Input() payDisabledReason = '';
+  @Input() creditDisabled = false;
+  @Input() creditDisabledReason = '';
   @Input() otherCharges: OtherCharge[] = [];
   @Input() deliveryInfo: { recipientName: string; phone: string; address: string; landmark: string; note: string; fee: number } | null = null;
+  @Input() showCustomerSummary = false;
+  @Input() customerName = '';
+  @Input() customerSubtext = '';
 
   @Output() increment = new EventEmitter<string>();
   @Output() decrement = new EventEmitter<string>();
   @Output() remove = new EventEmitter<string>();
   @Output() noteItem = new EventEmitter<string>();
   @Output() pay = new EventEmitter<void>();
+  @Output() creditClick = new EventEmitter<void>();
   @Output() discountClick = new EventEmitter<void>();
   @Output() noteClick = new EventEmitter<void>();
   @Output() discard = new EventEmitter<void>();
@@ -631,11 +853,18 @@ export class CartPanelComponent {
   @Output() priceChange = new EventEmitter<{ id: string; price: number }>();
   @Output() qtyChange = new EventEmitter<{ id: string; qty: number }>();
   @Output() editDelivery = new EventEmitter<void>();
+  @Output() customerClick = new EventEmitter<void>();
 
   editingPriceId: string | null = null;
   editingPriceValue = 0;
   editingQtyId: string | null = null;
   editingQtyValue = 0;
+
+  get customerInitials(): string {
+    const parts = (this.customerName || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '';
+    return parts.slice(0, 2).map(part => part[0]?.toUpperCase() || '').join('');
+  }
 
   formatQty(qty: number): string {
     return qty % 1 === 0 ? String(qty) : qty.toFixed(qty < 10 ? 2 : 1).replace(/\.?0+$/, '');
@@ -744,6 +973,10 @@ export class CartPanelComponent {
   formatMoney(value: number): string {
     if (this.currency === 'KHR') return `${this.currencySymbol()} ${Math.round(value).toLocaleString('en-US')}`;
     return `${this.currencySymbol()} ${value.toFixed(2)}`;
+  }
+
+  t(key: string): string {
+    return this.i18n.t(key);
   }
 
   getItemIcon(item: CartItem): string {

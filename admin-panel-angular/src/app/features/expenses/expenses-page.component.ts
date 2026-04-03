@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -165,57 +165,6 @@ function emptyCatForm() {
           </div>
         </div>
 
-        <!-- Inline form -->
-        <div class="exp-form-card" *ngIf="showForm()">
-          <div class="exp-form-header">
-            <span class="exp-form-title">{{ editingId() ? t('expenses.edit_expense') : t('expenses.new_expense') }}</span>
-            <button class="exp-btn-ghost-sm" type="button" (click)="closeForm()">✕</button>
-          </div>
-          <div class="exp-form-grid">
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.field_date') }}</label>
-              <input class="pos-input" type="date" [(ngModel)]="form.expenseDate" />
-            </div>
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.field_category') }}</label>
-              <select class="pos-input" [(ngModel)]="form.categoryId">
-                <option [ngValue]="null">{{ t('expenses.select_category') }}</option>
-                <option *ngFor="let cat of categories()" [ngValue]="cat.id">
-                  {{ lang() === 'km' ? cat.nameKm : cat.nameEn }}
-                </option>
-              </select>
-            </div>
-            <div class="exp-field exp-field-wide">
-              <label class="exp-label">{{ t('expenses.field_description') }}</label>
-              <input class="pos-input" type="text" [(ngModel)]="form.description" [placeholder]="t('expenses.description_placeholder')" />
-            </div>
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.field_amount') }}</label>
-              <input class="pos-input" type="number" min="0" step="0.01" [(ngModel)]="form.amount" />
-            </div>
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.field_payment_method') }}</label>
-              <select class="pos-input" [(ngModel)]="form.paymentMethod">
-                <option *ngFor="let m of paymentMethods" [value]="m">{{ t('expenses.method_' + m.toLowerCase()) }}</option>
-              </select>
-            </div>
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.field_reference') }}</label>
-              <input class="pos-input" type="text" [(ngModel)]="form.reference" [placeholder]="t('expenses.reference_placeholder')" />
-            </div>
-            <div class="exp-field exp-field-wide">
-              <label class="exp-label">{{ t('expenses.field_note') }}</label>
-              <textarea class="pos-input exp-textarea" [(ngModel)]="form.note" rows="2" [placeholder]="t('expenses.note_placeholder')"></textarea>
-            </div>
-          </div>
-          <div class="exp-form-actions">
-            <button class="exp-btn-ghost" type="button" (click)="closeForm()" [disabled]="saving()">{{ t('expenses.cancel') }}</button>
-            <button class="exp-btn-primary" type="button" (click)="save()" [disabled]="saving() || !formValid()">
-              {{ saving() ? t('expenses.saving') : t('expenses.save') }}
-            </button>
-          </div>
-        </div>
-
         <!-- Delete confirmation inline -->
         <div class="exp-confirm-card" *ngIf="deleteConfirmId()">
           <span class="material-symbols-outlined exp-confirm-icon">warning</span>
@@ -297,47 +246,6 @@ function emptyCatForm() {
       <!-- ─── CATEGORIES TAB ─── -->
       <ng-container *ngIf="activeTab() === 'categories'">
 
-        <!-- Category form -->
-        <div class="exp-form-card" *ngIf="showCatForm()">
-          <div class="exp-form-header">
-            <span class="exp-form-title">{{ editingCatId() ? t('expenses.edit_category') : t('expenses.new_category') }}</span>
-            <button class="exp-btn-ghost-sm" type="button" (click)="closeCatForm()">✕</button>
-          </div>
-          <div class="exp-form-grid">
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.cat_name_en') }}</label>
-              <input class="pos-input" type="text" [(ngModel)]="catForm.nameEn" [placeholder]="t('expenses.cat_name_en_placeholder')" />
-            </div>
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.cat_name_km') }}</label>
-              <input class="pos-input" type="text" [(ngModel)]="catForm.nameKm" [placeholder]="t('expenses.cat_name_km_placeholder')" />
-            </div>
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.cat_color') }}</label>
-              <div class="exp-color-row">
-                <input class="exp-color-input" type="color" [(ngModel)]="catForm.color" />
-                <div class="exp-color-presets">
-                  <button *ngFor="let c of colorPresets" class="exp-color-chip" [style.background]="c" [class.selected]="catForm.color === c" (click)="catForm.color = c" type="button"></button>
-                </div>
-              </div>
-            </div>
-            <div class="exp-field">
-              <label class="exp-label">{{ t('expenses.cat_active') }}</label>
-              <label class="exp-toggle">
-                <input type="checkbox" [(ngModel)]="catForm.active" />
-                <span class="exp-toggle-track"></span>
-                <span class="exp-toggle-label">{{ catForm.active ? t('common.active') : t('common.inactive') }}</span>
-              </label>
-            </div>
-          </div>
-          <div class="exp-form-actions">
-            <button class="exp-btn-ghost" type="button" (click)="closeCatForm()" [disabled]="savingCat()">{{ t('expenses.cancel') }}</button>
-            <button class="exp-btn-primary" type="button" (click)="saveCat()" [disabled]="savingCat() || !catFormValid()">
-              {{ savingCat() ? t('expenses.saving') : t('expenses.save') }}
-            </button>
-          </div>
-        </div>
-
         <!-- Delete confirmation -->
         <div class="exp-confirm-card" *ngIf="deleteCatConfirmId()">
           <span class="material-symbols-outlined exp-confirm-icon">warning</span>
@@ -397,6 +305,104 @@ function emptyCatForm() {
         <div class="exp-loading">{{ t('expenses.loading') }}</div>
       </ng-template>
     </div>
+
+    <div class="exp-modal-backdrop" *ngIf="showForm()" (click)="closeForm()">
+      <div class="exp-modal-shell" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="exp-form-card exp-form-modal">
+          <div class="exp-form-header">
+            <span class="exp-form-title">{{ editingId() ? t('expenses.edit_expense') : t('expenses.new_expense') }}</span>
+            <button class="exp-btn-ghost-sm" type="button" (click)="closeForm()">✕</button>
+          </div>
+          <div class="exp-form-grid">
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.field_date') }}</label>
+              <input class="pos-input" type="date" [(ngModel)]="form.expenseDate" />
+            </div>
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.field_category') }}</label>
+              <select class="pos-input" [(ngModel)]="form.categoryId">
+                <option [ngValue]="null">{{ t('expenses.select_category') }}</option>
+                <option *ngFor="let cat of categories()" [ngValue]="cat.id">
+                  {{ lang() === 'km' ? cat.nameKm : cat.nameEn }}
+                </option>
+              </select>
+            </div>
+            <div class="exp-field exp-field-wide">
+              <label class="exp-label">{{ t('expenses.field_description') }}</label>
+              <input class="pos-input" type="text" [(ngModel)]="form.description" [placeholder]="t('expenses.description_placeholder')" />
+            </div>
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.field_amount') }}</label>
+              <input class="pos-input" type="number" min="0" step="0.01" [(ngModel)]="form.amount" />
+            </div>
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.field_payment_method') }}</label>
+              <select class="pos-input" [(ngModel)]="form.paymentMethod">
+                <option *ngFor="let m of paymentMethods" [value]="m">{{ t('expenses.method_' + m.toLowerCase()) }}</option>
+              </select>
+            </div>
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.field_reference') }}</label>
+              <input class="pos-input" type="text" [(ngModel)]="form.reference" [placeholder]="t('expenses.reference_placeholder')" />
+            </div>
+            <div class="exp-field exp-field-wide">
+              <label class="exp-label">{{ t('expenses.field_note') }}</label>
+              <textarea class="pos-input exp-textarea" [(ngModel)]="form.note" rows="2" [placeholder]="t('expenses.note_placeholder')"></textarea>
+            </div>
+          </div>
+          <div class="exp-form-actions">
+            <button class="exp-btn-ghost" type="button" (click)="closeForm()" [disabled]="saving()">{{ t('expenses.cancel') }}</button>
+            <button class="exp-btn-primary" type="button" (click)="save()" [disabled]="saving() || !formValid()">
+              {{ saving() ? t('expenses.saving') : t('expenses.save') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="exp-modal-backdrop" *ngIf="showCatForm()" (click)="closeCatForm()">
+      <div class="exp-modal-shell" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="exp-form-card exp-form-modal">
+          <div class="exp-form-header">
+            <span class="exp-form-title">{{ editingCatId() ? t('expenses.edit_category') : t('expenses.new_category') }}</span>
+            <button class="exp-btn-ghost-sm" type="button" (click)="closeCatForm()">✕</button>
+          </div>
+          <div class="exp-form-grid">
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.cat_name_en') }}</label>
+              <input class="pos-input" type="text" [(ngModel)]="catForm.nameEn" [placeholder]="t('expenses.cat_name_en_placeholder')" />
+            </div>
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.cat_name_km') }}</label>
+              <input class="pos-input" type="text" [(ngModel)]="catForm.nameKm" [placeholder]="t('expenses.cat_name_km_placeholder')" />
+            </div>
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.cat_color') }}</label>
+              <div class="exp-color-row">
+                <input class="exp-color-input" type="color" [(ngModel)]="catForm.color" />
+                <div class="exp-color-presets">
+                  <button *ngFor="let c of colorPresets" class="exp-color-chip" [style.background]="c" [class.selected]="catForm.color === c" (click)="catForm.color = c" type="button"></button>
+                </div>
+              </div>
+            </div>
+            <div class="exp-field">
+              <label class="exp-label">{{ t('expenses.cat_active') }}</label>
+              <label class="exp-toggle">
+                <input type="checkbox" [(ngModel)]="catForm.active" />
+                <span class="exp-toggle-track"></span>
+                <span class="exp-toggle-label">{{ catForm.active ? t('common.active') : t('common.inactive') }}</span>
+              </label>
+            </div>
+          </div>
+          <div class="exp-form-actions">
+            <button class="exp-btn-ghost" type="button" (click)="closeCatForm()" [disabled]="savingCat()">{{ t('expenses.cancel') }}</button>
+            <button class="exp-btn-primary" type="button" (click)="saveCat()" [disabled]="savingCat() || !catFormValid()">
+              {{ savingCat() ? t('expenses.saving') : t('expenses.save') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   `,
   styles: [`
     .exp-page { padding: 1.25rem 2rem; max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
@@ -431,6 +437,7 @@ function emptyCatForm() {
 
     /* Form */
     .exp-form-card { background: #fff; border: 1px solid #c7d2fe; border-radius: 0.875rem; padding: 1.25rem; box-shadow: 0 4px 16px rgba(99,102,241,0.08); }
+    .exp-form-modal { width: min(1100px, calc(100vw - 2rem)); max-height: calc(100vh - 3rem); overflow: auto; border-color: #dbeafe; box-shadow: 0 24px 80px rgba(15, 23, 42, 0.18); }
     .exp-form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
     .exp-form-title { font-size: 0.9rem; font-weight: 700; color: #0f172a; }
     .exp-form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.85rem; }
@@ -526,6 +533,8 @@ function emptyCatForm() {
     .exp-empty { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 3rem 1rem; color: #94a3b8; text-align: center; }
     .exp-empty-icon { font-size: 3rem; }
     .exp-loading { padding: 2rem; text-align: center; color: #94a3b8; font-size: 0.875rem; }
+    .exp-modal-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 1.5rem 1rem; background: rgba(15, 23, 42, 0.28); backdrop-filter: blur(6px); }
+    .exp-modal-shell { width: 100%; display: flex; align-items: center; justify-content: center; }
 
     /* Responsive */
     @media (max-width: 1024px) {
@@ -539,6 +548,7 @@ function emptyCatForm() {
       .exp-summary-grid { grid-template-columns: 1fr 1fr; }
       .exp-form-grid { grid-template-columns: 1fr; }
       .exp-field-wide { grid-column: span 1; }
+      .exp-form-modal { width: min(100vw - 1rem, 100%); max-height: calc(100vh - 1rem); padding: 1rem; }
       .exp-filter-row { flex-direction: column; align-items: stretch; }
       .exp-filter-select { width: 100%; }
       .exp-date-range { width: 100%; }
@@ -550,6 +560,8 @@ export class ExpensesPageComponent implements OnInit {
   private toast = inject(ToastService);
   private i18n = inject(I18nService);
   private currency = inject(CurrencyService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   t = (key: string) => this.i18n.t(key);
   readonly lang = this.i18n.lang;
@@ -630,6 +642,9 @@ export class ExpensesPageComponent implements OnInit {
     this.loadCategories();
     this.load();
     this.loadSummary();
+    if (this.route.snapshot.queryParamMap.get('create') === '1') {
+      this.openForm(null);
+    }
   }
 
   load() {
@@ -683,6 +698,7 @@ export class ExpensesPageComponent implements OnInit {
     this.showForm.set(false);
     this.editingId.set(null);
     this.form = emptyForm();
+    this.clearCreateQueryParam();
   }
 
   save() {
@@ -746,6 +762,16 @@ export class ExpensesPageComponent implements OnInit {
     this.filterFrom = '';
     this.filterTo = '';
     this.load();
+  }
+
+  private clearCreateQueryParam() {
+    if (this.route.snapshot.queryParamMap.get('create') !== '1') return;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { create: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   // ── Category management ──────────────────────────────────────────────────

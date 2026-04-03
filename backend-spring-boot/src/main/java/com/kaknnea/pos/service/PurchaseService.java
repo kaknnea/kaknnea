@@ -47,6 +47,12 @@ public class PurchaseService {
         purchase.setSupplier(supplier);
         purchase.setStatus("DRAFT");
         purchase.setPaidAmount(BigDecimal.ZERO);
+        // Persist the destination store so receive() uses the correct store
+        if (request.getStoreId() != null) {
+            Store store = storeRepository.findById(request.getStoreId())
+                    .orElseThrow(() -> new ApiException("Store not found"));
+            purchase.setStore(store);
+        }
 
         List<PurchaseLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
@@ -83,15 +89,19 @@ public class PurchaseService {
         if (!"DRAFT".equals(purchase.getStatus())) {
             throw new ApiException("Purchase already received");
         }
+        // Resolve the destination store: use the stored reference, fall back to store 1 for legacy records
+        Store receiveStore = purchase.getStore() != null
+                ? purchase.getStore()
+                : storeRepository.findById(1L).orElseThrow(() -> new ApiException("No store configured"));
+
         for (PurchaseLine line : purchase.getLines()) {
-            Store store = storeRepository.findById(1L).orElseThrow();
-            StockItem stock = stockItemRepository.findByProductIdAndStoreId(line.getProduct().getId(), store.getId())
+            StockItem stock = stockItemRepository.findByProductIdAndStoreId(line.getProduct().getId(), receiveStore.getId())
                     .orElseGet(() -> {
                         StockItem s = new StockItem();
                         s.setProduct(line.getProduct());
-                        s.setStore(store);
+                        s.setStore(receiveStore);
                         s.setQuantity(BigDecimal.ZERO);
-                        s.setLowStockThreshold(new BigDecimal("5"));
+                        s.setLowStockThreshold(line.getProduct().getLowStockThreshold());
                         return s;
                     });
             BigDecimal oldQty = stock.getQuantity();
@@ -99,9 +109,9 @@ public class PurchaseService {
             stock.setQuantity(newQty);
             stockItemRepository.save(stock);
 
-            // Average costing
+            // Weighted-average costing; guard against null cost on new products
             Product product = line.getProduct();
-            BigDecimal oldCost = product.getCost();
+            BigDecimal oldCost = product.getCost() != null ? product.getCost() : BigDecimal.ZERO;
             if (newQty.compareTo(BigDecimal.ZERO) > 0) {
                 BigDecimal newCost = oldCost.multiply(oldQty).add(line.getUnitCost().multiply(line.getQuantity()))
                         .divide(newQty, 2, RoundingMode.HALF_UP);
@@ -111,10 +121,10 @@ public class PurchaseService {
 
             StockMovement movement = new StockMovement();
             movement.setProduct(line.getProduct());
-            movement.setStore(store);
-            movement.setMovementType("IN");
+            movement.setStore(receiveStore);
+            movement.setMovementType("STOCK_IN");
             movement.setQuantity(line.getQuantity());
-            movement.setReason("PURCHASE");
+            movement.setReason("Purchase #" + purchase.getId());
             stockMovementRepository.save(movement);
         }
         purchase.setStatus("RECEIVED");

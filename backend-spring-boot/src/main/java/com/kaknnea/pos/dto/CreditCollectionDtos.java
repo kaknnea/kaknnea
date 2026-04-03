@@ -96,6 +96,26 @@ public class CreditCollectionDtos {
     }
 
     @Data
+    public static class AdjustmentRequest {
+        private String type; // CREDIT_NOTE or DEBIT_NOTE
+        private java.math.BigDecimal amount;
+        private String reason;
+        private String note;
+    }
+
+    @Data
+    public static class AdjustmentResponse {
+        private Long id;
+        private String type;
+        private String referenceNumber;
+        private java.math.BigDecimal amount;
+        private String reason;
+        private String note;
+        private String createdBy;
+        private String createdAt;
+    }
+
+    @Data
     public static class LedgerResponse {
         private Long customerId;
         private String customerName;

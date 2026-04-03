@@ -3,18 +3,26 @@ package com.kaknnea.pos.service;
 import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.DeliveryNote;
 import com.kaknnea.pos.domain.DeliveryNoteLine;
+import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.SaleLine;
+import com.kaknnea.pos.domain.StockItem;
+import com.kaknnea.pos.domain.StockMovement;
+import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.dto.DeliveryNoteDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.DeliveryNoteRepository;
 import com.kaknnea.pos.repository.SaleRepository;
+import com.kaknnea.pos.repository.StockItemRepository;
+import com.kaknnea.pos.repository.StockMovementRepository;
+import com.kaknnea.pos.repository.StoreRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.kaknnea.pos.util.SecurityUtil;
 
 @Service
 public class DeliveryNoteService {
@@ -23,10 +31,20 @@ public class DeliveryNoteService {
 
     private final DeliveryNoteRepository deliveryNoteRepository;
     private final SaleRepository saleRepository;
+    private final StockItemRepository stockItemRepository;
+    private final StockMovementRepository stockMovementRepository;
+    private final StoreRepository storeRepository;
 
-    public DeliveryNoteService(DeliveryNoteRepository deliveryNoteRepository, SaleRepository saleRepository) {
+    public DeliveryNoteService(DeliveryNoteRepository deliveryNoteRepository,
+            SaleRepository saleRepository,
+            StockItemRepository stockItemRepository,
+            StockMovementRepository stockMovementRepository,
+            StoreRepository storeRepository) {
         this.deliveryNoteRepository = deliveryNoteRepository;
         this.saleRepository = saleRepository;
+        this.stockItemRepository = stockItemRepository;
+        this.stockMovementRepository = stockMovementRepository;
+        this.storeRepository = storeRepository;
     }
 
     public List<DeliveryNoteDtos.DeliveryNoteResponse> list() {
@@ -96,6 +114,9 @@ public class DeliveryNoteService {
             throw new ApiException("Unsupported delivery note status");
         }
         assertStatusTransitionAllowed(note.getStatus(), normalized);
+        if ("DELIVERED".equals(normalized)) {
+            applyDelivery(note);
+        }
         note.setStatus(normalized);
         return toResponse(deliveryNoteRepository.save(note));
     }
@@ -129,7 +150,9 @@ public class DeliveryNoteService {
                     .filter(line -> line.getId().equals(lineRequest.getSaleLineId()))
                     .findFirst()
                     .orElseThrow(() -> new ApiException("Sale line not found"));
-            if (lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0 || lineRequest.getQuantity().compareTo(saleLine.getQuantity()) > 0) {
+            BigDecimal remainingDeliveryQty = saleLine.getQuantity().subtract(safeQuantity(saleLine.getDeliveredQuantity()));
+            if (lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0
+                    || lineRequest.getQuantity().compareTo(remainingDeliveryQty) > 0) {
                 throw new ApiException("Invalid delivery quantity for " + saleLine.getProduct().getNameEn());
             }
             DeliveryNoteLine line = new DeliveryNoteLine();
@@ -161,6 +184,94 @@ public class DeliveryNoteService {
         if ("DISPATCHED".equals(current) && !List.of("DELIVERED", "CANCELLED").contains(nextStatus)) {
             throw new ApiException("Dispatched delivery notes can only be delivered or cancelled");
         }
+    }
+
+    private void applyDelivery(DeliveryNote note) {
+        Sale sale = note.getSale();
+        for (DeliveryNoteLine noteLine : note.getLines()) {
+            SaleLine saleLine = noteLine.getSaleLine();
+            BigDecimal deliveredQty = noteLine.getQuantity();
+            BigDecimal remainingDeliveryQty = saleLine.getQuantity().subtract(safeQuantity(saleLine.getDeliveredQuantity()));
+            if (deliveredQty.compareTo(remainingDeliveryQty) > 0) {
+                throw new ApiException("Delivery quantity exceeds remaining undelivered quantity for "
+                        + saleLine.getProduct().getNameEn());
+            }
+            BigDecimal remainingStockQty = saleLine.getQuantity().subtract(safeQuantity(saleLine.getStockDeductedQuantity()));
+            BigDecimal stockQtyToDeduct = deliveredQty.min(remainingStockQty);
+            if (stockQtyToDeduct.compareTo(BigDecimal.ZERO) > 0) {
+                applyStockForDelivery(sale, saleLine.getProduct(), stockQtyToDeduct, note.getNoteNumber());
+                saleLine.setStockDeductedQuantity(safeQuantity(saleLine.getStockDeductedQuantity()).add(stockQtyToDeduct));
+            }
+            saleLine.setDeliveredQuantity(safeQuantity(saleLine.getDeliveredQuantity()).add(deliveredQty));
+        }
+        sale.setStockApplied(sale.getLines().stream()
+                .allMatch(line -> line.getQuantity().subtract(safeQuantity(line.getStockDeductedQuantity()))
+                        .compareTo(BigDecimal.ZERO) <= 0));
+    }
+
+    private void applyStockForDelivery(Sale sale, Product product, BigDecimal quantity, String noteNumber) {
+        if (isAssembledBundle(product)) {
+            for (var component : product.getBundleComponents()) {
+                applyTrackedStockDeduction(sale,
+                        component.getComponentProduct(),
+                        quantity.multiply(component.getComponentQuantity()),
+                        noteNumber,
+                        product.getNameEn());
+            }
+            return;
+        }
+        applyTrackedStockDeduction(sale, product, quantity, noteNumber, null);
+    }
+
+    private void applyTrackedStockDeduction(Sale sale, Product product, BigDecimal quantity, String noteNumber, String sourceProductName) {
+        if (!product.isTrackInventory()) {
+            return;
+        }
+        Store store = resolveSaleStore(sale);
+        StockItem item = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
+                .orElseGet(() -> {
+                    StockItem stockItem = new StockItem();
+                    stockItem.setProduct(product);
+                    stockItem.setStore(store);
+                    stockItem.setQuantity(BigDecimal.ZERO);
+                    stockItem.setLowStockThreshold(product.getLowStockThreshold());
+                    return stockItemRepository.save(stockItem);
+                });
+        BigDecimal nextQty = item.getQuantity().subtract(quantity);
+        if (nextQty.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ApiException("Insufficient stock for product " + product.getNameEn());
+        }
+        item.setQuantity(nextQty);
+        stockItemRepository.save(item);
+
+        StockMovement movement = new StockMovement();
+        movement.setProduct(product);
+        movement.setStore(store);
+        movement.setMovementType("SALE");
+        movement.setQuantity(quantity.negate());
+        String reason = "Delivery posted";
+        if (sourceProductName != null && !sourceProductName.isBlank()) {
+            reason += " - " + sourceProductName;
+        }
+        movement.setReason(reason + " [" + noteNumber + "]");
+        movement.setCreatedBy(SecurityUtil.currentUsername());
+        stockMovementRepository.save(movement);
+    }
+
+    private boolean isAssembledBundle(Product product) {
+        return "BUNDLE".equals(product.getProductType()) && "ASSEMBLED_ON_SALE".equals(product.getBundleMode());
+    }
+
+    private Store resolveSaleStore(Sale sale) {
+        if (sale.getShift() != null && sale.getShift().getStore() != null) {
+            return sale.getShift().getStore();
+        }
+        return storeRepository.findAll().stream().findFirst()
+                .orElseThrow(() -> new ApiException("No store configured"));
+    }
+
+    private BigDecimal safeQuantity(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private DeliveryNoteDtos.DeliveryNoteResponse toResponse(DeliveryNote note) {

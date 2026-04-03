@@ -1,7 +1,7 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -433,6 +433,7 @@ export class SuppliersPageComponent {
   private currency = inject(CurrencyService);
   private i18n = inject(I18nService);
   private toast = inject(ToastService);
+  private route = inject(ActivatedRoute);
   t = (key: string) => this.i18n.t(key);
 
   authSignal = authSignal;
@@ -467,6 +468,9 @@ export class SuppliersPageComponent {
   constructor() {
     this.currency.load();
     this.loadSuppliers();
+    if (this.route.snapshot.queryParamMap.get('create') === '1') {
+      this.openSupplierDrawer();
+    }
   }
 
   @HostListener('document:click', ['$event'])

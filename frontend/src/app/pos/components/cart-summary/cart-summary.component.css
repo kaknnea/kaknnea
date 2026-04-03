@@ -93,13 +93,15 @@
 }
 
 .btn {
-  padding: 10px 20px;
+  padding: 12px 20px;
+  min-height: 44px;
   border: none;
   border-radius: 4px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
+  touch-action: manipulation;
 }
 
 .btn:disabled {

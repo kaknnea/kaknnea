@@ -9,6 +9,8 @@ import 'cart_service.dart';
 ///
 /// Consider returning a Result/Either type for error handling.
 abstract class HeldTicketService {
+  static const String endpoint = '/api/pos/open-tickets';
+
   /// API service dependency (may be unused by local impls)
   final ApiService api;
 
@@ -73,14 +75,14 @@ class ApiHeldTicketService extends HeldTicketService {
 
   @override
   Future<List<Map<String, dynamic>>> fetchHeldTickets() async {
-    final resp = await api.get<List<dynamic>>('/api/pos/held-tickets');
+    final resp = await api.get<List<dynamic>>(HeldTicketService.endpoint);
     return resp.cast<Map<String, dynamic>>();
   }
 
   @override
   Future<bool> holdTicket({required Map<String, dynamic> ticketData}) async {
     final resp = await api.post<Map<String, dynamic>>(
-      '/api/pos/held-tickets',
+      HeldTicketService.endpoint,
       data: ticketData,
     );
     return resp != null;
@@ -88,7 +90,7 @@ class ApiHeldTicketService extends HeldTicketService {
 
   @override
   Future<bool> releaseTicket({required String ticketId}) async {
-    await api.delete<void>('/api/pos/held-tickets/$ticketId');
+    await api.delete<void>('${HeldTicketService.endpoint}/$ticketId');
     return true;
   }
 }

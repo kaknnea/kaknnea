@@ -426,7 +426,7 @@ export class SettingsImportExportPageComponent {
       title: 'Orders',
       description: 'Use held sales, open tickets, and order queues to validate dine-in, takeaway, or retail recall flow.',
       icon: 'receipt_long',
-      path: '/bills',
+      path: '/draftsale',
       badge: 'Orders'
     },
     {

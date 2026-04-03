@@ -367,6 +367,67 @@ class PurchasingWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.sentAt").isNotEmpty());
     }
 
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    void directSupplierBill_receivesStockImmediatelyWithoutGrn() throws Exception {
+        Supplier supplier = createSupplier();
+        Store store = createStore("Direct Bill Store");
+        Product product = createPurchasableTrackedProduct("PUR-BILL-" + System.nanoTime(), "Direct Bill Beans");
+
+        String poResponse = mockMvc.perform(post("/api/purchase-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "supplierId": %d,
+                                  "storeId": %d,
+                                  "taxRate": 0,
+                                  "lines": [
+                                    { "productId": %d, "quantity": 4, "unitCost": 6 }
+                                  ]
+                                }
+                                """.formatted(supplier.getId(), store.getId(), product.getId())))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        long purchaseOrderId = ((Number) com.jayway.jsonpath.JsonPath.read(poResponse, "$.id")).longValue();
+
+        mockMvc.perform(post("/api/purchase-orders/" + purchaseOrderId + "/submit"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/purchase-orders/" + purchaseOrderId + "/approve"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/supplier-invoices")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "supplierId": %d,
+                                  "purchaseOrderId": %d,
+                                  "storeId": %d,
+                                  "invoiceNumber": "INV-DIRECT-1",
+                                  "invoiceDate": "%s",
+                                  "taxAmount": 0,
+                                  "lines": [
+                                    { "productId": %d, "quantity": 4, "unitCost": 6 }
+                                  ]
+                                }
+                                """.formatted(supplier.getId(), purchaseOrderId, store.getId(), LocalDate.now(), product.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.goodsReceiptId").isEmpty())
+                .andExpect(jsonPath("$.storeId", is(store.getId().intValue())))
+                .andExpect(jsonPath("$.stockApplied", is(true)))
+                .andExpect(jsonPath("$.status", is("OPEN")));
+
+        StockItem stockItem = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(0, stockItem.getQuantity().compareTo(new BigDecimal("4")));
+
+        mockMvc.perform(get("/api/purchase-orders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status", is("RECEIVED")))
+                .andExpect(jsonPath("$[0].lines[0].receivedQuantity", is(4)));
+    }
+
     private Supplier createSupplier() {
         Supplier supplier = new Supplier();
         supplier.setName("Integration Supplier");

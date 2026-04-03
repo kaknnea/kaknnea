@@ -25,11 +25,11 @@ import { NgIf, NgClass } from '@angular/common';
            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-all active:scale-95">
           💰 Cash
         </a>
-        <a routerLink="/transactions" 
+        <a routerLink="/salehistory"
            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-all active:scale-95">
           📊 Trans
         </a>
-        <a routerLink="/bills" 
+        <a routerLink="/draftsale"
            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-all active:scale-95">
           📄 Bills
         </a>

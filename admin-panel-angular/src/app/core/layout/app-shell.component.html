@@ -4,7 +4,7 @@
   <header class="qb-navbar">
 
     <!-- Brand -->
-    <div class="qb-brand">
+    <a class="qb-brand" routerLink="/dashboard" aria-label="Go to dashboard">
       <div class="qb-logo-mark">
         <ng-container *ngIf="businessLogoUrl(); else navLogoFallback">
           <img class="qb-logo-img" [src]="businessLogoUrl()" alt="Logo" />
@@ -15,7 +15,7 @@
         <span class="qb-brand-name">Kaknnea</span>
         <span class="qb-brand-tag">POS</span>
       </div>
-    </div>
+    </a>
 
     <!-- Grouped nav: one button per category, dropdown shows its items -->
     <nav class="qb-top-nav" aria-label="Main navigation">
@@ -54,8 +54,8 @@
     <!-- Right controls -->
     <div class="qb-navbar-right">
       <div class="topbar-language-switcher">
-        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'km'" (click)="setLanguage('km')">KM</button>
-        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'en'" (click)="setLanguage('en')">EN</button>
+        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'km'" (click)="setLanguage('km')" aria-label="Switch to Khmer">KM</button>
+        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'en'" (click)="setLanguage('en')" aria-label="Switch to English">EN</button>
       </div>
       <div class="qb-user-pill">
         <div class="qb-avatar">{{ initials() }}</div>
@@ -114,5 +114,4 @@
   <app-toast-container></app-toast-container>
   <app-loading-overlay></app-loading-overlay>
   <app-notification-container></app-notification-container>
-
 

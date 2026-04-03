@@ -26,23 +26,24 @@ public class ProductController {
             @RequestParam(required = false) Boolean sellable,
             @RequestParam(required = false) Boolean stockTracked,
             @RequestParam(required = false) Boolean purchasable,
+            @RequestParam(required = false) Long storeId,
             @RequestParam(required = false) String productType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return productService.search(q, categoryId, active, sellable, stockTracked, purchasable, productType,
+        return productService.search(q, categoryId, active, sellable, stockTracked, purchasable, storeId, productType,
                 PageRequest.of(page, size));
     }
 
     @GetMapping("/pos-catalog")
     @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
-    public java.util.List<ProductDtos.ProductResponse> posCatalog() {
-        return productService.posCatalog();
+    public java.util.List<ProductDtos.ProductResponse> posCatalog(@RequestParam(required = false) Long storeId) {
+        return productService.posCatalog(storeId);
     }
 
     @GetMapping("/inventory-catalog")
     @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE') or hasRole('ACCOUNTANT')")
-    public java.util.List<ProductDtos.ProductResponse> inventoryCatalog() {
-        return productService.inventoryCatalog();
+    public java.util.List<ProductDtos.ProductResponse> inventoryCatalog(@RequestParam(required = false) Long storeId) {
+        return productService.inventoryCatalog(storeId);
     }
 
     @GetMapping("/purchasable-catalog")
@@ -50,8 +51,8 @@ public class ProductController {
             "hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE') " +
             "or hasAnyRole('OWNER', 'MANAGER', 'ACCOUNTANT', 'ADMIN')"
     )
-    public java.util.List<ProductDtos.ProductResponse> purchasableCatalog() {
-        return productService.purchasableCatalog();
+    public java.util.List<ProductDtos.ProductResponse> purchasableCatalog(@RequestParam(required = false) Long storeId) {
+        return productService.purchasableCatalog(storeId);
     }
 
     @PostMapping

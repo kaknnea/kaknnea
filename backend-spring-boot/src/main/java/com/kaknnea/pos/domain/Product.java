@@ -14,22 +14,22 @@ public class Product extends BaseEntity {
             @Column(name = "parent_product_id", insertable = false, updatable = false)
             private Long parentProductId;
 
-            @Column(name = "parent_product_name_en", length = 150)
+            @Transient
             private String parentProductNameEn;
 
-            @Column(name = "resolved_price", precision = 18, scale = 2)
+            @Transient
             private BigDecimal resolvedPrice;
 
-            @Column(name = "component_product_id")
+            @Transient
             private Long componentProductId;
 
-            @Column(name = "component_product_name_en", length = 150)
+            @Transient
             private String componentProductNameEn;
 
-            @Column(name = "component_product_name_km", length = 150)
+            @Transient
             private String componentProductNameKm;
 
-            @Column(name = "name", length = 150)
+            @Transient
             private String name;
 
             @Column(name = "description", length = 255)

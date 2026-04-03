@@ -81,7 +81,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           <div class="text-xs text-slate-400">{{ t('customers.empty.subtitle') }}</div>
         </div>
 
-        <div class="mt-4 customer-table-shell w-full overflow-x-auto">
+        <div class="mt-4 customer-table-shell w-full">
+          <div class="customer-table-scroll">
           <div class="grid grid-cols-[0.7fr_1.35fr_0.8fr_1fr_0.9fr_0.8fr_0.7fr_0.7fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
               <div>{{ t('customers.table.code') }}</div>
               <div>{{ t('customers.table.name') }}</div>
@@ -93,8 +94,10 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               <div class="text-right">{{ t('customers.table.actions') }}</div>
           </div>
 
-          <div class="max-h-96 divide-y divide-slate-200/70 overflow-y-auto bg-white/70">
-            <div *ngFor="let c of pagedCustomers()" class="group grid grid-cols-[0.7fr_1.35fr_0.8fr_1fr_0.9fr_0.8fr_0.7fr_0.7fr] items-center gap-3 px-4 py-3 transition hover:bg-blue-50/40">
+          <div class="divide-y divide-slate-200/70 overflow-visible bg-white/70">
+            <div *ngFor="let c of pagedCustomers(); let i = index"
+                 class="group customer-row grid grid-cols-[0.7fr_1.35fr_0.8fr_1fr_0.9fr_0.8fr_0.7fr_0.7fr] items-center gap-3 px-4 py-3 transition hover:bg-blue-50/40"
+                 [class.customer-row-menu-open]="actionMenuOpen() === c.id">
               <div class="text-sm font-semibold text-slate-700">{{ customerCode(c) }}</div>
               <div class="min-w-0">
                 <a class="customer-row-link line-clamp-1" [routerLink]="['/customers', c.id]">{{ customerDisplayName(c) }}</a>
@@ -120,7 +123,10 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               </div>
               <div class="relative flex justify-end">
               <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs" (click)="toggleActionMenu(c.id); $event.stopPropagation()">{{ t('common.more_options') }}</button>
-                <div *ngIf="actionMenuOpen() === c.id" class="customer-action-menu" (click)="$event.stopPropagation()">
+                <div *ngIf="actionMenuOpen() === c.id"
+                     class="customer-action-menu"
+                     [class.customer-action-menu-up]="shouldOpenMenuUp(i)"
+                     (click)="$event.stopPropagation()">
                   <a class="customer-action-item" [routerLink]="['/customers', c.id]">{{ t('customers.actions.view') }}</a>
                   <button class="customer-action-item" (click)="openRepaymentModal(c)">{{ t('customers.actions.collect_payment') }}</button>
                   <button class="customer-action-item" (click)="viewInPos(c)">{{ t('customers.actions.open_in_pos') }}</button>
@@ -130,6 +136,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
                 </div>
               </div>
             </div>
+          </div>
           </div>
         </div>
 
@@ -250,43 +257,6 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         </div>
       </div>
 
-      <div *ngIf="showRepaymentModal()" class="pos-modal" (click)="closeRepaymentModal()">
-        <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Collect Repayment</div>
-              <div class="text-lg font-semibold text-slate-900">{{ repaymentCustomerName() }}</div>
-            </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeRepaymentModal()">Close</button>
-          </div>
-
-          <div class="mt-4 grid gap-3">
-            <div>
-              <label class="pos-label">Amount (KHR)</label>
-              <input class="pos-input" type="number" placeholder="0" [ngModel]="repaymentForm().amount" (ngModelChange)="updateRepayment('amount', $event)" />
-            </div>
-            <div>
-              <label class="pos-label">Payment Method</label>
-              <select class="pos-input" [ngModel]="repaymentForm().paymentMethod" (ngModelChange)="updateRepayment('paymentMethod', $event)">
-                <option [ngValue]="'CASH'">Cash</option>
-                <option [ngValue]="'MOBILE_WALLET'">Mobile Wallet</option>
-                <option [ngValue]="'BANK_TRANSFER'">Bank Transfer</option>
-                <option [ngValue]="'DEBIT_CARD'">Debit Card</option>
-                <option [ngValue]="'CREDIT_CARD'">Credit Card</option>
-              </select>
-            </div>
-            <div>
-              <label class="pos-label">Notes</label>
-              <textarea class="pos-input min-h-[80px]" placeholder="Optional notes" [ngModel]="repaymentForm().notes" (ngModelChange)="updateRepayment('notes', $event)"></textarea>
-            </div>
-          </div>
-
-          <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeRepaymentModal()">Cancel</button>
-            <button class="pos-button" (click)="submitRepayment()" [disabled]="loading()">Collect</button>
-          </div>
-        </div>
-      </div>
     </div>
   `,
   styles: [`
@@ -310,6 +280,21 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       border-radius: 1rem;
       background: linear-gradient(180deg, #ffffff, #f8fafc);
       box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+      overflow: visible;
+    }
+
+    .customer-table-scroll {
+      overflow-x: auto;
+      overflow-y: visible;
+    }
+
+    .customer-row {
+      position: relative;
+      z-index: 1;
+    }
+
+    .customer-row-menu-open {
+      z-index: 30;
     }
 
     .customer-row-link {
@@ -327,13 +312,18 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       position: absolute;
       top: calc(100% + 0.45rem);
       right: 0;
-      z-index: 20;
+      z-index: 40;
       min-width: 12rem;
       border: 1px solid #e2e8f0;
       border-radius: 0.95rem;
       background: #fff;
       padding: 0.45rem;
       box-shadow: 0 18px 36px rgba(15, 23, 42, 0.14);
+    }
+
+    .customer-action-menu-up {
+      top: auto;
+      bottom: calc(100% + 0.45rem);
     }
 
     .customer-action-item {
@@ -418,20 +408,8 @@ export class CustomersPageComponent {
     creditHold: false
   });
 
-  showRepaymentModal = signal(false);
-  repaymentCustomer = signal<any | null>(null);
   actionMenuOpen = signal<number | null>(null);
   deleteConfirmCustomer = signal<any | null>(null);
-  repaymentForm = signal<{ amount: number; paymentMethod: string; notes: string }>({
-    amount: 0,
-    paymentMethod: 'CASH',
-    notes: ''
-  });
-
-  repaymentCustomerName = computed(() => {
-    const customer = this.repaymentCustomer();
-    return customer ? `${customer.nameEn} / ${customer.nameKm}` : 'Customer';
-  });
 
   filteredCustomers = computed(() => {
     const query = this.query().trim().toLowerCase();
@@ -529,13 +507,8 @@ export class CustomersPageComponent {
 
   openRepaymentModal(customer: any) {
     this.closeActionMenu();
-    this.repaymentCustomer.set(customer);
-    this.repaymentForm.set({ amount: 0, paymentMethod: 'CASH', notes: '' });
-    this.showRepaymentModal.set(true);
-  }
-
-  closeRepaymentModal() {
-    this.showRepaymentModal.set(false);
+    if (!customer?.id) return;
+    this.router.navigate(['/customers', customer.id], { queryParams: { collect: 1 } });
   }
 
   openImportCustomers() {
@@ -548,34 +521,6 @@ export class CustomersPageComponent {
 
   closeActionMenu() {
     this.actionMenuOpen.set(null);
-  }
-
-  updateRepayment(field: 'amount' | 'paymentMethod' | 'notes', value: any) {
-    this.repaymentForm.set({ ...this.repaymentForm(), [field]: value });
-  }
-
-  submitRepayment() {
-    const customer = this.repaymentCustomer();
-    if (!customer) return;
-    const payload = this.repaymentForm();
-    if (!payload.amount || Number(payload.amount) <= 0) {
-      this.toast.error('Enter repayment amount');
-      return;
-    }
-    this.loading.set(true);
-    this.api.post(`/api/customers/${customer.id}/repayments`, {
-      amount: Number(payload.amount),
-      paymentMethod: payload.paymentMethod,
-      notes: payload.notes
-    }).subscribe({
-      next: () => {
-        this.toast.success('Repayment recorded');
-        this.showRepaymentModal.set(false);
-        this.load();
-      },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to record repayment'),
-      complete: () => this.loading.set(false)
-    });
   }
 
   viewInPos(customer: any) {
@@ -719,5 +664,10 @@ export class CustomersPageComponent {
     const limit = this.toNumber(customer?.creditLimit);
     if (limit <= 0) return 0;
     return Math.min(100, (balance / limit) * 100);
+  }
+
+  shouldOpenMenuUp(rowIndex: number): boolean {
+    const rows = this.pagedCustomers();
+    return rowIndex >= Math.max(0, rows.length - 3);
   }
 }

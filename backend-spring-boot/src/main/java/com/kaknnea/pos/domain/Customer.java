@@ -66,9 +66,9 @@ public class Customer extends BaseEntity {
     @OneToOne(mappedBy = "customer", cascade = CascadeType.ALL, orphanRemoval = true)
     private CustomerCreditAccount creditAccount;
 
-    @Column(name = "code", length = 32)
+    @Transient
     private String code;
 
-    @Column(name = "total_sales", precision = 18, scale = 2)
+    @Transient
     private BigDecimal totalSales = BigDecimal.ZERO;
 }

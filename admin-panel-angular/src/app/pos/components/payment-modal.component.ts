@@ -19,6 +19,30 @@ import { CurrencyService } from '../../core/services/currency.service';
   standalone: true,
   imports: [NgIf, NgFor, FormsModule, ReceiptPreviewModalComponent, LoadingSpinnerComponent, IconComponent],
   styles: [`
+    .business-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .business-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 0.45rem;
+      padding: 0.85rem 0.95rem; border-radius: 0.95rem;
+      border: 1.5px solid rgba(39,105,92,0.14); background: #fff; text-align: left;
+      transition: all 160ms ease;
+    }
+    .business-btn:hover:not(:disabled) {
+      border-color: rgba(39,105,92,0.28);
+      background: #f6fbf8;
+    }
+    .business-btn.active {
+      border-color: #27695c;
+      background: linear-gradient(135deg, rgba(39,105,92,0.08), rgba(103,194,168,0.12));
+      box-shadow: 0 0 0 3px rgba(39,105,92,0.08);
+    }
+    .business-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .business-name { font-size: 0.84rem; font-weight: 800; color: #16362d; }
+    .business-sub { font-size: 0.7rem; color: #7a9a8e; font-weight: 600; }
+
     .method-btn {
       display: flex; align-items: center; gap: 0.65rem;
       padding: 0.65rem 0.9rem; border-radius: 0.85rem;
@@ -113,6 +137,57 @@ import { CurrencyService } from '../../core/services/currency.service';
       border-radius: 0.85rem; border: 1px solid rgba(39,105,92,0.15);
       background: #f8fdf9; padding: 1rem; text-align: center;
     }
+
+    .split-lines { display: grid; gap: 0.65rem; }
+    .split-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) auto;
+      gap: 0.55rem;
+      align-items: center;
+    }
+    .split-remove-btn {
+      width: 2.5rem;
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+      padding: 0;
+      border-radius: 0.8rem;
+      justify-content: center;
+    }
+    .split-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-top: 0.85rem;
+    }
+    .split-status-note {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    @media (max-width: 640px) {
+      .business-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      .business-btn {
+        padding: 0.7rem 0.75rem;
+        border-radius: 0.85rem;
+        gap: 0.3rem;
+      }
+      .business-name { font-size: 0.76rem; }
+      .business-sub { font-size: 0.64rem; line-height: 1.25; }
+      .split-row {
+        grid-template-columns: minmax(0, 1fr) 6.5rem 2.5rem;
+        gap: 0.45rem;
+      }
+      .split-status-row {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
   `],
   template: `
     <div class="pos-modal" *ngIf="open">
@@ -145,8 +220,34 @@ import { CurrencyService } from '../../core/services/currency.service';
             <!-- LEFT: Method + Amount -->
             <div class="space-y-3">
 
-              <!-- Payment methods -->
               <div class="pos-section">
+                <div class="pos-label mb-2">Business Option</div>
+                <div class="business-grid">
+                  <button class="business-btn" [class.active]="workflow === 'FULL'" (click)="setWorkflow('FULL')">
+                    <app-icon name="payments" size="1.1rem" ariaHidden="true"></app-icon>
+                    <div class="business-name">Full Payment</div>
+                    <div class="business-sub">Single method, exact sale close</div>
+                  </button>
+                  <button class="business-btn" [class.active]="workflow === 'SPLIT'" (click)="setWorkflow('SPLIT')">
+                    <app-icon name="import_export" size="1.1rem" ariaHidden="true"></app-icon>
+                    <div class="business-name">Partial / Split Pay</div>
+                    <div class="business-sub">Mix cash, card, bank, wallet</div>
+                  </button>
+                  <button class="business-btn" [class.active]="workflow === 'CREDIT'" [disabled]="!canCreditSale" (click)="setWorkflow('CREDIT')">
+                    <app-icon name="credit_card" size="1.1rem" ariaHidden="true"></app-icon>
+                    <div class="business-name">Credit Sale</div>
+                    <div class="business-sub">{{ canCreditSale ? (selectedCustomerName || 'Save balance on customer credit') : creditSaleReason }}</div>
+                  </button>
+                  <button class="business-btn" [class.active]="workflow === 'PARTIAL_CREDIT'" [disabled]="!canCreditSale" (click)="setWorkflow('PARTIAL_CREDIT')">
+                    <app-icon name="account_balance" size="1.1rem" ariaHidden="true"></app-icon>
+                    <div class="business-name">Pay + Credit Rest</div>
+                    <div class="business-sub">Collect part now, carry remaining balance</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Payment methods -->
+              <div class="pos-section" *ngIf="workflow === 'FULL'">
                 <div class="pos-label mb-2">វិធីទូទាត់ · Payment Method</div>
                 <div class="grid gap-1.5 sm:grid-cols-2">
                   <button
@@ -169,8 +270,64 @@ import { CurrencyService } from '../../core/services/currency.service';
                 </div>
               </div>
 
+              <div *ngIf="workflow === 'SPLIT' || workflow === 'PARTIAL_CREDIT'" class="pos-section">
+                <div class="pos-label mb-2">{{ workflow === 'PARTIAL_CREDIT' ? 'Payment Collected Now' : 'Split Payment Lines' }}</div>
+                <div class="split-lines">
+                  <div *ngFor="let line of payments; let i = index" class="split-row">
+                    <select class="pos-input" [ngModel]="line.method" (ngModelChange)="updatePaymentLineMethod(i, $event)">
+                      <option *ngFor="let method of availablePaymentMethods" [ngValue]="method.code" [disabled]="methodRequiresOnline(method.code) && !online">
+                        {{ method.name }}
+                      </option>
+                    </select>
+                    <input
+                      class="pos-input"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [ngModel]="line.amount"
+                      (ngModelChange)="updatePaymentLineAmount(i, $event)"
+                      placeholder="Amount" />
+                    <button
+                      class="pos-secondary-button split-remove-btn"
+                      [disabled]="payments.length === 1"
+                      [attr.aria-label]="'Remove payment line ' + (i + 1)"
+                      (click)="removeSplitLine(i)">
+                      <app-icon name="close" size="0.9rem" ariaHidden="true"></app-icon>
+                    </button>
+                  </div>
+                </div>
+                <div class="split-status-row">
+                  <div class="flex flex-wrap gap-2">
+                    <span class="status-chip" [class.chip-ok]="remaining <= 0.009" [class.chip-warn]="remaining > 0.009">
+                      <app-icon [name]="remaining > 0.009 ? 'schedule' : 'check_circle'" size="0.85rem" ariaHidden="true"></app-icon>
+                      {{ remaining > 0.009 ? ('Remaining ' + fmt(remaining)) : 'Fully covered' }}
+                    </span>
+                    <span *ngIf="workflow === 'PARTIAL_CREDIT' && remaining > 0.009" class="status-chip chip-change">
+                      <app-icon name="credit_card" size="0.85rem" ariaHidden="true"></app-icon>
+                      Credit later {{ fmt(remaining) }}
+                    </span>
+                  </div>
+                  <div class="split-status-note">
+                    {{ workflow === 'PARTIAL_CREDIT' ? 'Collect only what the customer pays now.' : 'Split payment must cover the full total.' }}
+                  </div>
+                </div>
+                <button class="pos-secondary-button mt-3 text-sm" [disabled]="payments.length >= 3" (click)="addSplitLine()">
+                  <app-icon name="add" size="0.9rem" ariaHidden="true"></app-icon>
+                  Add payment line
+                </button>
+                <div *ngIf="workflow === 'PARTIAL_CREDIT'" class="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                  <div class="font-bold">Remaining balance</div>
+                  <div class="mt-1">
+                    After collecting {{ fmt(paidTotal) }}, the remaining {{ fmt(remaining) }} will be saved as customer credit.
+                  </div>
+                  <div class="mt-2 text-xs font-semibold text-blue-700" *ngIf="selectedCustomerName">
+                    Customer: {{ selectedCustomerName }}
+                  </div>
+                </div>
+              </div>
+
               <!-- Cash received (cash only) -->
-              <div *ngIf="isCash" class="pos-section">
+              <div *ngIf="workflow === 'FULL' && isCash" class="pos-section">
                 <div class="pos-label mb-2">ប្រាក់បានទទួល · Cash Received</div>
                 <div class="flex items-center gap-2">
                   <span class="text-lg font-bold text-slate-500">{{ currencySymbol() }}</span>
@@ -207,12 +364,24 @@ import { CurrencyService } from '../../core/services/currency.service';
               </div>
 
               <!-- QR methods -->
-              <div *ngIf="!isCash" class="pos-section">
+              <div *ngIf="workflow === 'FULL' && !isCash" class="pos-section">
                 <div class="qr-box">
                   <app-icon name="qr_code" size="3rem" ariaHidden="true" class="text-emerald-700"></app-icon>
                   <div class="mt-2 font-bold text-slate-700">{{ selectedMethod }} · Scan to Pay</div>
                   <div class="text-xs text-slate-400 mt-1">អតិថិជនស្កេនដើម្បីបង់ប្រាក់</div>
                   <div class="mt-3 text-2xl font-black text-emerald-700">{{ fmt(total) }}</div>
+                </div>
+              </div>
+
+              <div *ngIf="workflow === 'CREDIT'" class="pos-section">
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <div class="font-bold">Credit Sale</div>
+                  <div class="mt-1">
+                    Remaining total will be saved to the selected customer credit account.
+                  </div>
+                  <div class="mt-2 text-xs font-semibold text-amber-700" *ngIf="selectedCustomerName">
+                    Customer: {{ selectedCustomerName }}
+                  </div>
                 </div>
               </div>
 
@@ -295,15 +464,15 @@ import { CurrencyService } from '../../core/services/currency.service';
                 <button class="confirm-btn" [disabled]="!canPay" (click)="doConfirm(false)">
                   <span class="flex items-center gap-2">
                     <app-icon name="check_circle" size="1.3rem" ariaHidden="true"></app-icon>
-                    Confirm Payment
+                    {{ confirmButtonLabel }}
                   </span>
-                  <span class="text-lg">{{ fmt(total) }}</span>
+                  <span class="text-lg">{{ workflow === 'SPLIT' || workflow === 'PARTIAL_CREDIT' ? fmt(paidTotal) : fmt(total) }}</span>
                 </button>
-                <button class="confirm-btn-print" [disabled]="!canPay" (click)="doConfirm(true)">
+                <button *ngIf="workflow !== 'CREDIT' && workflow !== 'PARTIAL_CREDIT'" class="confirm-btn-print" [disabled]="!canPay" (click)="doConfirm(true)">
                   <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
                   Confirm + Print Receipt
                 </button>
-                <button class="pos-secondary-button w-full text-sm" (click)="previewReceipt()">
+                <button *ngIf="workflow !== 'CREDIT' && workflow !== 'PARTIAL_CREDIT'" class="pos-secondary-button w-full text-sm" (click)="previewReceipt()">
                   <app-icon name="visibility" size="0.9rem" ariaHidden="true"></app-icon>
                   Preview Receipt
                 </button>
@@ -350,15 +519,20 @@ export class PaymentModalComponent implements OnChanges {
   @Input() currency = 'USD';
   @Input() defaultReceiptFormat = 'THERMAL';
   @Input() deliveryInfo: { recipientName: string; phone: string; address: string; landmark: string; note: string; fee: number } | null = null;
+  @Input() canCreditSale = false;
+  @Input() creditSaleReason = '';
+  @Input() selectedCustomerName = '';
 
   @Output() close = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<any>();
   @Output() confirmPrint = new EventEmitter<any>();
   @Output() printBill = new EventEmitter<void>();
+  @Output() confirmCredit = new EventEmitter<void>();
 
   processingPayment = signal(false);
   showReceiptPreview = signal(false);
 
+  workflow: 'FULL' | 'SPLIT' | 'CREDIT' | 'PARTIAL_CREDIT' = 'FULL';
   selectedMethod: PaymentLine['method'] = 'CASH';
   payments: PaymentLine[] = [{ method: 'CASH', amount: 0 }];
   cashReceived = 0;
@@ -406,13 +580,34 @@ export class PaymentModalComponent implements OnChanges {
   get changeDue(): number { return Math.max(0, this.paidTotal - this.total); }
 
   get paymentError(): string | null {
+    if (this.workflow === 'CREDIT') {
+      return this.canCreditSale ? null : (this.creditSaleReason || 'Credit sale is not available');
+    }
+    if (this.workflow === 'PARTIAL_CREDIT') {
+      if (!this.canCreditSale) return this.creditSaleReason || 'Credit sale is not available';
+      if (!this.payments.length || this.paidTotal <= 0) return 'Enter an amount to collect now.';
+      if (this.paidTotal >= this.total) return 'Use Full Payment when customer pays the full amount.';
+      if (this.changeDue > 0) return 'Change is not allowed when crediting the remaining balance.';
+      return null;
+    }
     if (!this.payments.length || this.paidTotal <= 0) return 'Enter an amount received.';
-    if (this.remaining > 0.009) return 'Amount received does not cover the total.';
+    if (this.remaining > 0.009) {
+      return this.workflow === 'SPLIT'
+        ? `Split payment still needs ${this.fmt(this.remaining)}.`
+        : 'Amount received does not cover the total.';
+    }
     if (this.changeDue > 0 && !this.payments.some(p => p.method === 'CASH')) return 'Change only allowed with cash payment.';
     return null;
   }
 
   get canPay(): boolean { return !this.paymentError; }
+
+  get confirmButtonLabel(): string {
+    if (this.workflow === 'CREDIT') return 'Save as Credit Sale';
+    if (this.workflow === 'PARTIAL_CREDIT') return 'Pay Now + Credit Balance';
+    if (this.workflow === 'SPLIT') return 'Confirm Split Payment';
+    return 'Confirm Payment';
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open'] && this.open) this.resetState();
@@ -432,6 +627,7 @@ export class PaymentModalComponent implements OnChanges {
   }
 
   selectConfiguredMethod(code: string) {
+    this.workflow = 'FULL';
     this.selectedMethod = code as PaymentLine['method'];
     if (code === 'CASH') {
       this.cashReceived = this.total;
@@ -456,8 +652,54 @@ export class PaymentModalComponent implements OnChanges {
     this.payments = [{ method: 'CASH', amount: this.cashReceived }];
   }
 
+  setWorkflow(next: 'FULL' | 'SPLIT' | 'CREDIT' | 'PARTIAL_CREDIT') {
+    this.workflow = next;
+    if (next === 'CREDIT') {
+      this.payments = [];
+      this.cashReceived = 0;
+      this.cashInput = 0;
+      return;
+    }
+    if (next === 'SPLIT' || next === 'PARTIAL_CREDIT') {
+      this.selectedMethod = 'CASH';
+      this.payments = [{ method: 'CASH', amount: this.total }];
+      this.cashReceived = 0;
+      this.cashInput = 0;
+      return;
+    }
+    this.selectConfiguredMethod(this.selectedMethod || 'CASH');
+  }
+
+  addSplitLine() {
+    if (this.workflow !== 'SPLIT' || this.payments.length >= 3) return;
+    this.payments = [...this.payments, { method: 'CARD', amount: 0 }];
+  }
+
+  removeSplitLine(index: number) {
+    if (this.workflow !== 'SPLIT' || this.payments.length <= 1) return;
+    this.payments = this.payments.filter((_, i) => i !== index);
+  }
+
+  updatePaymentLineMethod(index: number, method: string) {
+    const next = [...this.payments];
+    next[index] = { ...next[index], method: method as PaymentLine['method'] };
+    this.payments = next;
+  }
+
+  updatePaymentLineAmount(index: number, amount: any) {
+    const parsed = Number(amount);
+    const safeAmount = Number.isFinite(parsed) ? parsed : 0;
+    const next = [...this.payments];
+    next[index] = { ...next[index], amount: safeAmount };
+    this.payments = next;
+  }
+
   doConfirm(print: boolean) {
     if (!this.canPay) return;
+    if (this.workflow === 'CREDIT') {
+      this.confirmCredit.emit();
+      return;
+    }
     this.pendingPrint = print;
     this.showReceiptPreview.set(true);
   }
@@ -476,6 +718,7 @@ export class PaymentModalComponent implements OnChanges {
 
   private buildPayload() {
     return {
+      workflow: this.workflow,
       payments: this.payments.map(p => ({ ...p, amount: Number(p.amount) })),
       sendEmail: this.sendEmail,
       customerEmail: this.customerEmail
@@ -483,6 +726,23 @@ export class PaymentModalComponent implements OnChanges {
   }
 
   private syncTotals() {
+    if (this.workflow === 'CREDIT') {
+      this.payments = [];
+      this.cashReceived = 0;
+      this.cashInput = 0;
+      return;
+    }
+    if (this.workflow === 'SPLIT' || this.workflow === 'PARTIAL_CREDIT') {
+      const next = [...this.payments];
+      if (!next.length) {
+        this.payments = [{ method: 'CASH', amount: this.total }];
+        return;
+      }
+      const trailingTotal = next.slice(1).reduce((sum, line) => sum + this.toNum(line.amount), 0);
+      next[0] = { ...next[0], amount: Math.max(0, this.total - trailingTotal) };
+      this.payments = next;
+      return;
+    }
     this.cashReceived = this.total;
     this.cashInput = this.total;
     if (this.isCash) {
@@ -493,6 +753,7 @@ export class PaymentModalComponent implements OnChanges {
   }
 
   private resetState() {
+    this.workflow = 'FULL';
     this.selectedMethod = 'CASH';
     this.payments = [{ method: 'CASH', amount: this.total }];
     this.cashReceived = this.total;

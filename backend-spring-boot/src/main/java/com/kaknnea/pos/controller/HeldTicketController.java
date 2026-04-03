@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/pos/held-tickets")
+@RequestMapping({"/api/pos/open-tickets", "/api/pos/held-tickets"})
 @PreAuthorize("hasAnyRole('CASHIER','MANAGER','OWNER')")
 public class HeldTicketController {
     private final HeldTicketService heldTicketService;
@@ -31,6 +31,11 @@ public class HeldTicketController {
             @RequestParam(required = false) String terminalId,
             @RequestParam(required = false) Long shiftId) {
         return heldTicketService.list(storeId, terminalId, shiftId);
+    }
+
+    @GetMapping("/{id}")
+    public HeldTicketDtos.HeldTicketResponse getById(@PathVariable Long id) {
+        return heldTicketService.getById(id);
     }
 
     @PostMapping

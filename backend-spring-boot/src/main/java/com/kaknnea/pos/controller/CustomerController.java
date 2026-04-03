@@ -94,4 +94,26 @@ public class CustomerController {
     public CreditCollectionDtos.LedgerResponse getLedger(@PathVariable Long id) {
         return creditCollectionService.getLedger(id);
     }
+
+    @PostMapping("/{id}/opening-balance")
+    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER', 'ACCOUNTANT')")
+    public CustomerDtos.OpeningBalanceResponse addOpeningBalance(
+            @PathVariable Long id,
+            @Valid @RequestBody CustomerDtos.OpeningBalanceRequest request) {
+        return creditCollectionService.createOpeningBalance(id, request);
+    }
+
+    @PostMapping("/{id}/adjustments")
+    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER', 'ACCOUNTANT')")
+    public CreditCollectionDtos.AdjustmentResponse createAdjustment(
+            @PathVariable Long id,
+            @Valid @RequestBody CreditCollectionDtos.AdjustmentRequest request) {
+        return creditCollectionService.createAdjustment(id, request);
+    }
+
+    @GetMapping("/{id}/adjustments")
+    @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'OWNER', 'ACCOUNTANT')")
+    public java.util.List<CreditCollectionDtos.AdjustmentResponse> listAdjustments(@PathVariable Long id) {
+        return creditCollectionService.listAdjustments(id);
+    }
 }

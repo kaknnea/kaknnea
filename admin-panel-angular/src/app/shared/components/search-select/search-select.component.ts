@@ -78,6 +78,9 @@ export interface SearchSelectOption {
       justify-content: space-between;
       gap: 0.75rem;
       text-align: left;
+      min-height: 4.4rem;
+      padding: 0.95rem 1.15rem !important;
+      border-radius: 1rem;
     }
     .search-select-trigger-value {
       min-width: 0;
@@ -90,6 +93,7 @@ export interface SearchSelectOption {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-size: 0.95rem;
     }
     .search-select-trigger-meta {
       flex-shrink: 0;
@@ -106,15 +110,16 @@ export interface SearchSelectOption {
       position: fixed;
       z-index: 35;
       display: grid;
-      gap: 0.55rem;
+      gap: 0.75rem;
       border-radius: 1rem;
       border: 1px solid rgba(39, 105, 92, 0.14);
       background: rgba(255, 255, 255, 0.99);
       box-shadow: 0 18px 36px rgba(15, 23, 42, 0.14);
-      padding: 0.6rem;
+      padding: 0.85rem;
     }
     .search-select-input {
-      min-height: 2.8rem;
+      min-height: 3rem;
+      padding: 0.7rem 0.9rem !important;
     }
     .search-select-list {
       max-height: min(22rem, calc(100vh - 8rem));
@@ -125,7 +130,7 @@ export interface SearchSelectOption {
     .search-select-option {
       width: 100%;
       border-radius: 0.65rem;
-      padding: 0.55rem 0.75rem;
+      padding: 0.8rem 0.9rem;
       display: flex;
       align-items: center;
       justify-content: space-between;

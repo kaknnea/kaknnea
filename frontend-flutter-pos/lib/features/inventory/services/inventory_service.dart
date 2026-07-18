@@ -230,7 +230,8 @@ class ApiInventoryService extends InventoryService {
       title: title,
       status: forcedStatus ?? _resolveCountStatus(entries),
       items: items,
-      createdAt: DateTime.tryParse('$snapshotDateT00:00:00') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse('${snapshotDate}T00:00:00') ?? DateTime.now(),
       completedAt: (forcedStatus ?? _resolveCountStatus(entries)) ==
               CountStatus.completed
           ? DateTime.now()

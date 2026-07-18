@@ -2,29 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
 import '../models/auth_models.dart';
 
-// Auth state
-class AuthState {
-  const AuthState({
-    this.user,
-    this.isLoading = false,
-    this.error,
-  });
-  final User? user;
-  final bool isLoading;
-  final String? error;
-
-  AuthState copyWith({
-    final User? user,
-    final bool? isLoading,
-    final String? error,
-  }) =>
-      AuthState(
-        user: user ?? this.user,
-        isLoading: isLoading ?? this.isLoading,
-        error: error ?? this.error,
-      );
-}
-
 // Auth notifier
 class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
   AuthNotifier(this._authService) : super(const AsyncValue.loading()) {

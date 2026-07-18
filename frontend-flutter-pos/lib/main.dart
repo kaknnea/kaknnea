@@ -4,6 +4,7 @@ import 'core/config/app_config.dart';
 import 'core/config/pos_theme.dart';
 import 'core/models/auth_models.dart';
 import 'core/providers/auth_provider.dart';
+import 'core/services/api_service.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/pos/screens/pos_screen.dart';
 import 'features/pos/screens/settings_modules_screen.dart';
@@ -34,6 +35,10 @@ class PosApp extends ConsumerWidget {
   @override
   Widget build(final BuildContext context, final WidgetRef ref) {
     final authState = ref.watch(authProvider);
+
+    // When the backend rejects the session (HTTP 401), log the user out so
+    // the app returns to the login screen instead of holding a dead token.
+    ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
 
     return MaterialApp(
       title: AppConfig.appName,

@@ -96,19 +96,56 @@ class ApiService {
           final ErrorInterceptorHandler handler,
         ) async {
           if (error.response?.statusCode == 401) {
-            // Handle unauthorized - could trigger logout
-            // For now, just pass the error
+            // Session is no longer valid: clear the stored token and notify
+            // the app so it can route back to login. Without this the app
+            // keeps a dead token and every request fails silently.
+            await _clearAuthToken();
+            onUnauthorized?.call();
           }
           handler.next(error);
         },
       ),
-      // Logging interceptor
-      LogInterceptor(
-        requestBody: true,
-        responseBody: true,
-        logPrint: (final Object object) => debugPrint('API: $object'),
-      ),
+      // Lightweight logging interceptor. Only logs method, path, status and
+      // duration in debug builds. It never logs request/response bodies or
+      // headers, which previously leaked the login password and bearer token
+      // into device logs.
+      if (kDebugMode)
+        InterceptorsWrapper(
+          onRequest: (final RequestOptions options,
+              final RequestInterceptorHandler handler) {
+            options.extra['startTime'] =
+                DateTime.now().millisecondsSinceEpoch;
+            handler.next(options);
+          },
+          onResponse: (final Response<dynamic> response,
+              final ResponseInterceptorHandler handler) {
+            final start = response.requestOptions.extra['startTime'] as int?;
+            final ms = start != null
+                ? DateTime.now().millisecondsSinceEpoch - start
+                : null;
+            debugPrint(
+                'API ${response.requestOptions.method} ${response.requestOptions.path}'
+                ' -> ${response.statusCode}${ms != null ? ' (${ms}ms)' : ''}');
+            handler.next(response);
+          },
+          onError: (final DioException error,
+              final ErrorInterceptorHandler handler) {
+            debugPrint(
+                'API ${error.requestOptions.method} ${error.requestOptions.path}'
+                ' -> ERR ${error.response?.statusCode ?? error.type}');
+            handler.next(error);
+          },
+        ),
     ]);
+  }
+
+  /// Optional callback invoked when the backend rejects the session (HTTP 401).
+  /// Set this from app startup (e.g. to trigger logout / navigate to login).
+  static void Function()? onUnauthorized;
+
+  Future<void> _clearAuthToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(AppConfig.authTokenKey);
   }
 
   Future<String?> _getAuthToken() async {

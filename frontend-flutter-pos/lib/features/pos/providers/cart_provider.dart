@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/money.dart';
 import '../models/cart_models.dart';
 import '../models/product_models.dart';
 import '../services/cart_service.dart';
@@ -63,17 +64,30 @@ class CartState {
     );
   }
 
-  double get total => items.fold(
+  /// Cart subtotal in integer minor units (avoids float accumulation).
+  int get _subtotalMinor => items.fold<int>(
         0,
-        (double sum, CartItem item) => sum + item.product.price * item.qty,
+        (int sum, CartItem item) =>
+            sum + Money.lineTotalMinor(item.product.price, item.qty),
       );
 
-  double get discountAmount => discountType == DiscountType.fixed
-      ? discount
-      : (total * (discount / 100)).clamp(0, total);
+  /// Discount in integer minor units, never more than the subtotal.
+  int get _discountMinor {
+    final int raw = discountType == DiscountType.fixed
+        ? Money.toMinor(discount)
+        : Money.percentOfMinor(_subtotalMinor, discount);
+    return raw.clamp(0, _subtotalMinor);
+  }
 
-  double get finalTotal =>
-      (total - discountAmount - loyalty).clamp(0, double.infinity);
+  double get total => Money.toMajor(_subtotalMinor);
+
+  double get discountAmount => Money.toMajor(_discountMinor);
+
+  double get finalTotal {
+    final int net = (_subtotalMinor - _discountMinor - Money.toMinor(loyalty))
+        .clamp(0, _subtotalMinor);
+    return Money.toMajor(net);
+  }
 }
 
 /// Notifier responsible for loading/modifying the cart.

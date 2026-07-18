@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../services/sale_service.dart';
@@ -130,6 +131,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   SaleResponse? _completedSale;
   bool _isSubmitting = false;
 
+  // Stable idempotency key for this checkout. Generated once so that a retry
+  // after a timeout/network error reuses the same key; the backend dedupes on
+  // `clientRef` (SaleService.findByClientRef) and returns the existing sale
+  // instead of creating a duplicate.
+  final String _clientRef = const Uuid().v4();
+
   double get _totalPaid =>
       _splits.where((s) => s.status == SplitStatus.authorized).fold(0.0, (sum, s) => sum + s.amount);
 
@@ -248,6 +255,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // through the existing cart flow
       final request = <String, dynamic>{
         'lines': widget.saleLines ?? [],
+        // Idempotency: backend dedupes on clientRef, so a retried submit
+        // returns the existing sale instead of creating a duplicate.
+        'clientRef': _clientRef,
         if (payments.isNotEmpty) 'payments': payments,
       };
 

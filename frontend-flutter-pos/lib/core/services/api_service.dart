@@ -49,18 +49,6 @@ class ApiService {
     }
   }
 
-  /// Save a cash event (for drawer open, etc.)
-  Future<void> saveCashEvent(
-      {required String amount, required String reason}) async {
-    await _dio.post(
-      '/api/cash-events',
-      data: <String, dynamic>{
-        'amount': amount,
-        'reason': reason,
-      },
-    );
-  }
-
   ApiService() : _dio = Dio(_createDioOptions()) {
     _setupInterceptors();
   }

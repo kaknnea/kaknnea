@@ -19,6 +19,7 @@ import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.TableRepository;
 import com.kaknnea.pos.repository.TicketOperationLogRepository;
 import com.kaknnea.pos.repository.UserRepository;
+import com.kaknnea.pos.util.DocumentNumberUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
@@ -644,10 +645,7 @@ public class HeldTicketService {
     }
 
     private String defaultCode(Sale sale) {
-        if (sale.getSaleNumber() != null && !sale.getSaleNumber().isBlank()) {
-            return sale.getSaleNumber();
-        }
-        return "TICKET-" + sale.getId();
+        return DocumentNumberUtil.heldTicketNumber(sale);
     }
 
     private List<HeldTicketDtos.LineRequest> resolveRequestItems(HeldTicketDtos.UpsertRequest request) {

@@ -152,12 +152,12 @@
         <span class="detail-value">{{ orderId }}</span>
       </div>
 
-      <!-- Transaction History -->
+      <!-- Payment Activity -->
       <div
         class="transactions-section"
         *ngIf="payment.transactions && payment.transactions.length > 0"
       >
-        <h3 class="transactions-title">Transaction History</h3>
+        <h3 class="transactions-title">Payment Activity</h3>
         <div class="transaction-item" *ngFor="let transaction of payment.transactions">
           <div class="transaction-row">
             <span class="transaction-type">{{ transaction.transactionType }}</span>

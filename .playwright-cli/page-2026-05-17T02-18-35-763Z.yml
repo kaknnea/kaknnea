@@ -1,0 +1,168 @@
+- generic [ref=e137]:
+  - banner [ref=e138]:
+    - link "ទៅផ្ទាំងគ្រប់គ្រង" [ref=e139] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e140]: K
+      - generic [ref=e141]:
+        - generic [ref=e142]: KAKNNEA
+        - generic [ref=e143]: POS
+    - navigation "ម៉ឺនុយចម្បង" [ref=e144]:
+      - button "ការលក់" [ref=e146] [cursor=pointer]:
+        - img [ref=e148]
+        - generic [ref=e150]: ការលក់
+      - button "បញ្ជី" [ref=e152] [cursor=pointer]:
+        - img [ref=e154]
+        - generic [ref=e156]: បញ្ជី
+      - button "របាយការណ៍" [ref=e158] [cursor=pointer]:
+        - img [ref=e160]
+        - generic [ref=e162]: របាយការណ៍
+      - button "ការកំណត់" [ref=e164] [cursor=pointer]:
+        - img [ref=e166]
+        - generic [ref=e168]: ការកំណត់
+    - generic [ref=e169]:
+      - generic [ref=e170]:
+        - button "ប្ដូរទៅភាសាខ្មែរ" [ref=e171] [cursor=pointer]: KM
+        - button "ប្ដូរទៅភាសាអង់គ្លេស" [ref=e172] [cursor=pointer]: EN
+      - button "បើកម៉ឺនុយគណនី" [ref=e174] [cursor=pointer]:
+        - generic [ref=e175]: SA
+        - generic [ref=e176]:
+          - generic [ref=e177]: System Admin
+          - generic [ref=e178]: SYSTEM_ADMIN
+        - img [ref=e180]
+  - main [ref=e182]:
+    - generic [ref=e185]:
+      - generic [ref=e189]:
+        - generic [ref=e190]:
+          - img [ref=e192]
+          - text: ការកំណត់ហាង
+        - generic [ref=e194]: ការកំណត់ប្រព័ន្ធ
+      - generic [ref=e196]:
+        - complementary [ref=e197]:
+          - generic [ref=e198]:
+            - generic [ref=e199]: Business Core
+            - link "ការកំណត់ទូទៅ" [ref=e200] [cursor=pointer]:
+              - /url: /settings/general
+              - img [ref=e203]
+              - generic [ref=e206]: ការកំណត់ទូទៅ
+            - link "ព័ត៌មានក្រុមហ៊ុន" [ref=e207] [cursor=pointer]:
+              - /url: /settings/company-profile
+              - img [ref=e210]
+              - generic [ref=e213]: ព័ត៌មានក្រុមហ៊ុន
+            - link "ពន្ធ" [ref=e214] [cursor=pointer]:
+              - /url: /settings/tax
+              - img [ref=e217]
+              - generic [ref=e220]: ពន្ធ
+          - generic [ref=e221]:
+            - generic [ref=e222]: Cashier and Commerce
+            - link "វិធីសាស្ត្រទូទាត់" [ref=e223] [cursor=pointer]:
+              - /url: /settings/payment-methods
+              - img [ref=e226]
+              - generic [ref=e229]: វិធីសាស្ត្រទូទាត់
+            - link "រូបិយប័ណ្ណ" [ref=e230] [cursor=pointer]:
+              - /url: /settings/currencies
+              - img [ref=e233]
+              - generic [ref=e235]: រូបិយប័ណ្ណ
+            - link "ឯកតា និងរង្វាស់" [ref=e236] [cursor=pointer]:
+              - /url: /settings/units
+              - img [ref=e239]
+              - generic [ref=e242]: ឯកតា និងរង្វាស់
+            - link "ការរចនា POS" [ref=e243] [cursor=pointer]:
+              - /url: /settings/pos-layout
+              - img [ref=e246]
+              - generic [ref=e249]: ការរចនា POS
+          - generic [ref=e250]:
+            - generic [ref=e251]: Hardware
+            - link "ម៉ាស៊ីនបោះពុម្ព" [ref=e252] [cursor=pointer]:
+              - /url: /settings/printers
+              - img [ref=e255]
+              - generic [ref=e258]: ម៉ាស៊ីនបោះពុម្ព
+          - generic [ref=e259]:
+            - generic [ref=e260]: Sample and Data Setup
+            - link "នាំចូល/នាំចេញ" [ref=e261] [cursor=pointer]:
+              - /url: /settings/import-export
+              - img [ref=e264]
+              - generic [ref=e267]: នាំចូល/នាំចេញ
+        - generic [ref=e270]:
+          - generic [ref=e271]:
+            - generic [ref=e272]:
+              - generic [ref=e273]:
+                - img [ref=e275]
+                - text: Core
+              - generic [ref=e277]: ការកំណត់ទូទៅ
+            - button "រក្សាទុក" [ref=e278] [cursor=pointer]:
+              - img [ref=e280]
+              - text: រក្សាទុក
+          - generic [ref=e283]:
+            - generic [ref=e284]:
+              - generic [ref=e285]:
+                - generic [ref=e287]: Defaults
+                - generic [ref=e289]:
+                  - generic [ref=e290]:
+                    - generic [ref=e291]: ភាសាលំនាំដើម
+                    - combobox [ref=e292]:
+                      - option "ខ្មែរ" [selected]
+                      - option "ភាសាអង់គ្លេស"
+                  - generic [ref=e293]:
+                    - generic [ref=e294]: រូបិយប័ណ្ណប្រតិបត្តិការ
+                    - textbox "KHR" [ref=e295]
+                  - generic [ref=e296]:
+                    - generic [ref=e297]: ទម្រង់វិក្កយបត្រលំនាំដើម
+                    - combobox [ref=e298]:
+                      - option "ស្តង់ដារ (A4)"
+                      - option "កំដៅ (80mm)" [selected]
+                  - generic [ref=e299]:
+                    - generic [ref=e300]: ទម្រង់បង្កាន់ដៃលំនាំដើម
+                    - combobox [ref=e301]:
+                      - option "កំដៅ (80mm)" [selected]
+                      - option "ស្តង់ដារ (A4)"
+                  - generic [ref=e303]:
+                    - generic [ref=e304]:
+                      - generic [ref=e305]:
+                        - generic [ref=e306]: បង្ហាញ KHQR នៅលើបង្កាន់ដៃ
+                        - generic [ref=e307]: Print your uploaded bank KHQR on A4 invoices and terminal receipts so customers can scan to pay.
+                      - generic [ref=e308]:
+                        - checkbox
+                    - generic [ref=e310]:
+                      - generic [ref=e311]: "Off"
+                      - button "Upload KHQR image" [ref=e312] [cursor=pointer]:
+                        - img [ref=e314]
+                        - text: Upload KHQR image
+                  - generic [ref=e316]:
+                    - generic [ref=e317]:
+                      - generic [ref=e318]: Require Shift for Sales
+                      - generic [ref=e319]: When enabled, cashiers must open a shift before taking payments, credit sales, or repayments.
+                    - generic [ref=e320]:
+                      - checkbox [checked]
+              - generic [ref=e322]:
+                - generic [ref=e324]: បាតកថាបង្កាន់ដៃ
+                - generic [ref=e325]:
+                  - generic [ref=e327]:
+                    - generic [ref=e328]: បាតកថាបង្កាន់ដៃលំនាំដើម
+                    - textbox [ref=e329]
+                  - button "រក្សាទុក" [ref=e331] [cursor=pointer]:
+                    - img [ref=e333]
+                    - text: រក្សាទុក
+            - complementary [ref=e335]:
+              - generic [ref=e336]:
+                - generic [ref=e337]: ទិដ្ឋភាពបច្ចុប្បន្ន
+                - generic [ref=e338]:
+                  - generic [ref=e339]:
+                    - generic [ref=e340]: ភាសា
+                    - generic [ref=e341]: ខ្មែរ
+                  - generic [ref=e342]:
+                    - generic [ref=e343]: រូបិយប័ណ្ណ
+                    - generic [ref=e344]: KHR
+                  - generic [ref=e345]:
+                    - generic [ref=e346]: វិក្កយបត្រ
+                    - generic [ref=e347]: THERMAL
+                  - generic [ref=e348]:
+                    - generic [ref=e349]: បង្កាន់ដៃ
+                    - generic [ref=e350]: THERMAL
+                  - generic [ref=e351]:
+                    - generic [ref=e352]: វេន
+                    - generic [ref=e353]: ទាមទារ
+                  - generic [ref=e354]:
+                    - generic [ref=e355]: KHQR
+                    - generic [ref=e356]: "Off"
+  - generic:
+    - alert

@@ -34,4 +34,10 @@ public class StockTransferController {
     public TransferDtos.TransferResponse complete(@PathVariable Long id) {
         return stockTransferService.complete(id);
     }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('PERM_TRANSFER_MANAGE')")
+    public TransferDtos.TransferResponse cancel(@PathVariable Long id) {
+        return stockTransferService.cancel(id);
+    }
 }

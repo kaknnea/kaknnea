@@ -6,6 +6,8 @@ import { BillsPageComponent } from './bills-page.component';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CurrencyService } from '../../core/services/currency.service';
+import { I18nService } from '../../core/services/i18n.service';
+import en from '../../../assets/i18n/en.json';
 
 class MockApiService {
   get = jasmine.createSpy('get').and.callFake((url: string) => {
@@ -93,6 +95,15 @@ class MockCurrencyService {
   load() {}
 }
 
+class MockI18nService {
+  lang = signal<'en' | 'km'>('en').asReadonly();
+  dict = signal(en as Record<string, string>).asReadonly();
+
+  t(key: string): string {
+    return (en as Record<string, string>)[key] || key;
+  }
+}
+
 describe('BillsPageComponent', () => {
   let fixture: ComponentFixture<BillsPageComponent>;
   let component: BillsPageComponent;
@@ -106,7 +117,8 @@ describe('BillsPageComponent', () => {
         { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
         { provide: ApiService, useClass: MockApiService },
         { provide: ToastService, useClass: MockToastService },
-        { provide: CurrencyService, useClass: MockCurrencyService }
+        { provide: CurrencyService, useClass: MockCurrencyService },
+        { provide: I18nService, useClass: MockI18nService }
       ]
     }).compileComponents();
 

@@ -90,6 +90,64 @@ public class ReportDtos {
     }
 
     @Data
+    public static class AuditTrailRow {
+        private Instant dateTime;
+        private String user;
+        private String module;
+        private String action;
+        private String reference;
+        private String entity;
+        private String entityId;
+        private String beforeJson;
+        private String afterJson;
+    }
+
+    @Data
+    public static class LoginHistoryRow {
+        private String user;
+        private String email;
+        private String ipAddress;
+        private String device;
+        private String browser;
+        private Instant loginTime;
+        private Instant logoutTime;
+        private String status;
+    }
+
+    @Data
+    public static class StockAdjustmentAuditRow {
+        private String adjustmentNo;
+        private String product;
+        private BigDecimal oldQty;
+        private BigDecimal newQty;
+        private BigDecimal difference;
+        private String reason;
+        private String createdBy;
+        private Instant dateTime;
+    }
+
+    @Data
+    public static class StockCountVarianceRow {
+        private String product;
+        private String store;
+        private LocalDate date;
+        private BigDecimal systemQty;
+        private BigDecimal countedQty;
+        private BigDecimal variance;
+        private String status;
+    }
+
+    @Data
+    public static class CashAdjustmentRow {
+        private LocalDate date;
+        private String cashier;
+        private BigDecimal expectedCash;
+        private BigDecimal actualCash;
+        private BigDecimal difference;
+        private String status;
+    }
+
+    @Data
     public static class DailyZReport {
         private String date;
         private BigDecimal totalSales;
@@ -145,6 +203,8 @@ public class ReportDtos {
         private BigDecimal taxAmount;
         private BigDecimal discountAmount;
         private String paymentMethod;
+        private String status;
+        private boolean creditSale;
         private List<SaleItemDetail> items;
     }
 
@@ -157,7 +217,10 @@ public class ReportDtos {
         private BigDecimal quantity;
         private BigDecimal unitPrice;
         private BigDecimal totalPrice;
+        private BigDecimal unitCost;
+        private BigDecimal totalCost;
         private BigDecimal discount;
+        private BigDecimal refundedQuantity;
     }
 
     @Data
@@ -167,6 +230,7 @@ public class ReportDtos {
         private List<PaymentBreakdown> paymentBreakdown;
         private List<TopProduct> topProducts;
         private List<SalesSummaryFilterOption> customers;
+        private List<SalesSummaryFilterOption> stores;
         private List<SalesSummaryFilterOption> cashiers;
         private List<SalesSummaryFilterOption> paymentOptions;
     }
@@ -211,6 +275,216 @@ public class ReportDtos {
         private List<SalesSummaryFilterOption> payments;
         private List<SalesSummaryRow> rows;
         private SalesSummaryTotals totals;
+    }
+
+    @Data
+    public static class PurchaseSummaryRow {
+        private LocalDate date;
+        private long purchaseOrders;
+        private long goodsReceipts;
+        private long supplierBills;
+        private BigDecimal orderedValue;
+        private BigDecimal receivedValue;
+        private BigDecimal billedValue;
+        private BigDecimal paidValue;
+        private BigDecimal outstandingValue;
+    }
+
+    @Data
+    public static class PurchaseSummaryTotals {
+        private BigDecimal orderedValue;
+        private BigDecimal receivedValue;
+        private BigDecimal billedValue;
+        private BigDecimal paidValue;
+        private BigDecimal outstandingValue;
+        private BigDecimal openCommitmentValue;
+        private long purchaseOrders;
+        private long goodsReceipts;
+        private long supplierBills;
+        private long suppliers;
+    }
+
+    @Data
+    public static class PurchaseSummaryReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private Long selectedStoreId;
+        private Long selectedSupplierId;
+        private List<SalesSummaryFilterOption> stores;
+        private List<SalesSummaryFilterOption> suppliers;
+        private List<PurchaseSummaryRow> rows;
+        private PurchaseSummaryTotals totals;
+    }
+
+    @Data
+    public static class PaymentMovementRow {
+        private LocalDate date;
+        private String direction;
+        private String sourceType;
+        private Long saleId;
+        private Long customerId;
+        private Long supplierId;
+        private String documentNumber;
+        private String referenceNumber;
+        private String counterpartyName;
+        private Long storeId;
+        private String storeName;
+        private String paymentMethod;
+        private BigDecimal amount;
+    }
+
+    @Data
+    public static class PaymentMovementTotals {
+        private BigDecimal incomingAmount;
+        private BigDecimal outgoingAmount;
+        private BigDecimal netAmount;
+        private long incomingCount;
+        private long outgoingCount;
+        private long totalCount;
+    }
+
+    @Data
+    public static class PaymentMovementReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private Long selectedStoreId;
+        private String selectedMethod;
+        private String selectedDirection;
+        private List<SalesSummaryFilterOption> stores;
+        private List<SalesSummaryFilterOption> methods;
+        private List<PaymentMovementRow> rows;
+        private PaymentMovementTotals totals;
+    }
+
+    @Data
+    public static class ExpenseReportRow {
+        private LocalDate date;
+        private String expenseNumber;
+        private Long categoryId;
+        private String categoryNameEn;
+        private String categoryNameKm;
+        private String description;
+        private String status;
+        private String paymentMethod;
+        private String reference;
+        private String approvedByName;
+        private BigDecimal amount;
+    }
+
+    @Data
+    public static class ExpenseCategorySummary {
+        private Long categoryId;
+        private String categoryNameEn;
+        private String categoryNameKm;
+        private String color;
+        private BigDecimal totalAmount;
+        private long count;
+    }
+
+    @Data
+    public static class ExpenseReportTotals {
+        private BigDecimal totalAmount;
+        private BigDecimal approvedAmount;
+        private BigDecimal draftAmount;
+        private long totalCount;
+        private long approvedCount;
+        private long draftCount;
+        private long categories;
+    }
+
+    @Data
+    public static class ExpenseReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private Long selectedCategoryId;
+        private String selectedStatus;
+        private String selectedMethod;
+        private List<SalesSummaryFilterOption> categories;
+        private List<SalesSummaryFilterOption> methods;
+        private List<ExpenseReportRow> rows;
+        private List<ExpenseCategorySummary> byCategory;
+        private ExpenseReportTotals totals;
+    }
+
+    @Data
+    public static class ProfitLossInvoiceRow {
+        private Long saleId;
+        private String invoiceNumber;
+        private LocalDate invoiceDate;
+        private String customerName;
+        private String status;
+        private String paymentMethod;
+        private BigDecimal grossAmount;
+        private BigDecimal discountAmount;
+        private BigDecimal taxAmount;
+        private BigDecimal netAmount;
+        private BigDecimal paidAmount;
+        private BigDecimal balance;
+    }
+
+    @Data
+    public static class ProfitLossExpenseRow {
+        private Long expenseId;
+        private LocalDate expenseDate;
+        private String expenseNumber;
+        private String categoryNameEn;
+        private String categoryNameKm;
+        private String description;
+        private String paymentMethod;
+        private String reference;
+        private BigDecimal amount;
+    }
+
+    @Data
+    public static class ProfitLossOtherIncomeRow {
+        private Long incomeId;
+        private LocalDate incomeDate;
+        private String incomeNumber;
+        private String categoryNameEn;
+        private String categoryNameKm;
+        private String payerName;
+        private String description;
+        private String paymentMethod;
+        private String reference;
+        private BigDecimal amount;
+    }
+
+    @Data
+    public static class ProfitLossDailyRow {
+        private LocalDate date;
+        private long invoiceCount;
+        private BigDecimal salesAmount;
+        private BigDecimal expenseAmount;
+        private BigDecimal profitAmount;
+    }
+
+    @Data
+    public static class ProfitLossTotals {
+        private long invoiceCount;
+        private BigDecimal totalGrossSales;
+        private BigDecimal totalDiscount;
+        private BigDecimal totalTax;
+        private BigDecimal totalNetSales;
+        private BigDecimal totalPaidAmount;
+        private BigDecimal totalBalance;
+        private BigDecimal totalOtherIncome;
+        private BigDecimal totalIncome;
+        private BigDecimal totalDirectCost;
+        private BigDecimal grossProfit;
+        private BigDecimal totalPayrollExpense;
+        private BigDecimal totalExpenses;
+        private BigDecimal netProfit;
+    }
+
+    @Data
+    public static class ProfitLossReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private List<ProfitLossDailyRow> daily;
+        private List<ProfitLossInvoiceRow> invoices;
+        private List<ProfitLossOtherIncomeRow> otherIncomes;
+        private List<ProfitLossExpenseRow> expenses;
+        private ProfitLossTotals totals;
     }
 
     // EOD Owner Report DTOs

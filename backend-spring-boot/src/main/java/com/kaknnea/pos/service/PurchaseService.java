@@ -35,6 +35,7 @@ public class PurchaseService {
         this.storeRepository = storeRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<PurchaseDtos.PurchaseResponse> list() {
         return purchaseRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
     }
@@ -45,7 +46,7 @@ public class PurchaseService {
                 .orElseThrow(() -> new ApiException("Supplier not found"));
         Purchase purchase = new Purchase();
         purchase.setSupplier(supplier);
-        purchase.setStatus("DRAFT");
+        purchase.setStatus("APPROVED");
         purchase.setPaidAmount(BigDecimal.ZERO);
         // Persist the destination store so receive() uses the correct store
         if (request.getStoreId() != null) {
@@ -86,7 +87,7 @@ public class PurchaseService {
     @Transactional
     public PurchaseDtos.PurchaseResponse receive(Long id) {
         Purchase purchase = purchaseRepository.findById(id).orElseThrow(() -> new ApiException("Purchase not found"));
-        if (!"DRAFT".equals(purchase.getStatus())) {
+        if (!List.of("DRAFT", "APPROVED").contains(purchase.getStatus())) {
             throw new ApiException("Purchase already received");
         }
         // Resolve the destination store: use the stored reference, fall back to store 1 for legacy records

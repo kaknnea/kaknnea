@@ -55,10 +55,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             .map(p -> new SimpleGrantedAuthority(p.startsWith("PERM_") ? p : "PERM_" + p))
                             .collect(Collectors.toSet()));
                 }
-                // Grant all permissions when running in dev permit-all mode OR for OWNER/ADMIN roles.
+                // Grant all permissions when running in dev permit-all mode OR for elevated admin roles.
                 // This ensures @PreAuthorize method-level checks are also bypassed in dev mode.
                 boolean isElevated = jwtUser.roles() != null &&
-                        jwtUser.roles().stream().anyMatch(role -> "OWNER".equals(role) || "ADMIN".equals(role));
+                        jwtUser.roles().stream().anyMatch(role ->
+                                "OWNER".equals(role) || "ADMIN".equals(role) || "SYSTEM_ADMIN".equals(role));
                 if (devPermitAll || isElevated) {
                     authorities.addAll(permissionRepository.findAll().stream()
                             .map(Permission::getName)

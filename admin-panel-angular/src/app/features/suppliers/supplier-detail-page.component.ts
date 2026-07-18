@@ -14,82 +14,61 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
   standalone: true,
   imports: [NgIf, NgFor, NgClass, RouterLink, DatePipe, DecimalPipe, IconComponent],
   template: `
-    <div class="pos-page animate-slideUp">
-      <div class="pos-section">
+    <div class="pos-page supplier-detail-page animate-slideUp">
+      <div class="pos-section supplier-detail-header">
         <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div class="pos-label"><app-icon name="storefront" size="1.2rem" ariaHidden="true"></app-icon> {{ t('suppliers.detail.label') }}</div>
-            <div class="pos-heading">{{ supplier()?.name || t('suppliers.detail.heading') }}</div>
-            <div class="pos-subtitle">{{ t('suppliers.detail.phone_prefix') }} {{ supplier()?.phone || '—' }}<span *ngIf="supplier()?.email"> • {{ supplier()?.email }}</span><span *ngIf="supplier()?.address"> • {{ supplier()?.address }}</span></div>
+          <div class="flex items-start gap-4">
+            <div class="supplier-avatar flex h-14 w-14 shrink-0 items-center justify-center text-xl font-bold">
+              {{ supplierInitials() }}
+            </div>
+            <div>
+              <div class="pos-label"><app-icon name="storefront" size="1.1rem" ariaHidden="true"></app-icon> {{ t('suppliers.detail.label') }}</div>
+              <div class="pos-heading flex items-center gap-2">
+                {{ supplier()?.name || t('suppliers.detail.heading') }}
+                <span class="pos-tag text-xs" [ngClass]="supplier()?.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'">
+                  {{ supplier()?.active ? t('suppliers.detail.status.active') : t('suppliers.detail.status.inactive') }}
+                </span>
+              </div>
+              <div class="pos-subtitle mt-0.5">
+                {{ t('suppliers.detail.phone_prefix') }} {{ supplier()?.phone || '—' }}
+                <span *ngIf="supplier()?.email"> · {{ supplier()?.email }}</span>
+                <span *ngIf="supplier()?.address"> · {{ supplier()?.address }}</span>
+              </div>
+            </div>
           </div>
-          <div class="flex flex-wrap gap-2">
+          <div class="supplier-header-actions">
             <a class="pos-secondary-button" routerLink="/suppliers"><app-icon name="arrow_back" size="1rem" ariaHidden="true"></app-icon> {{ t('suppliers.detail.back') }}</a>
-            <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">{{ t('suppliers.detail.purchase_orders_link') }}</a>
-            <a class="pos-secondary-button" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">{{ t('suppliers.detail.ap_center') }}</a>
-            <button class="pos-secondary-button" (click)="reload()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('suppliers.detail.refresh') }}</button>
+            <button class="pos-secondary-button" (click)="reload()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon></button>
           </div>
         </div>
       </div>
 
-      <div class="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-        <section class="pos-section supplier-hero-card">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="pos-label">{{ t('suppliers.detail.contact_label') }}</div>
-              <div class="text-lg font-semibold text-slate-900">{{ supplier()?.contactPerson || supplier()?.name || t('suppliers.detail.label') }}</div>
-            </div>
-            <span class="pos-tag" [ngClass]="supplier()?.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'">
-              {{ supplier()?.active ? t('suppliers.detail.status.active') : t('suppliers.detail.status.inactive') }}
-            </span>
+      <div class="supplier-summary-strip grid gap-0 sm:grid-cols-2 xl:grid-cols-4">
+        <section class="supplier-summary-panel cursor-pointer" (click)="activeTab.set('BILLS')">
+          <div class="pos-label">{{ t('suppliers.detail.outstanding_payable') }}</div>
+          <div class="mt-1 text-3xl font-bold" [ngClass]="outstandingAmount() > 0 ? 'text-amber-700' : 'text-emerald-700'">
+            {{ currencySymbol() }} {{ outstandingAmount() | number:'1.2-2' }}
           </div>
-
-          <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.form.phone') }}</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.phone || t('suppliers.detail.not_set') }}</div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.form.email') }}</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.email || t('suppliers.detail.not_set') }}</div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.form.address') }}</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.address || t('suppliers.detail.not_set') }}</div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.credit_terms') }}</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.paymentTerms || t('suppliers.detail.not_set') }}</div>
-            </div>
-          </div>
+          <div class="mt-1 text-xs text-slate-500">{{ openInvoices().length }} {{ t('suppliers.detail.open_bills') }}</div>
         </section>
-
-        <section class="pos-section supplier-hero-card supplier-finance-card">
-          <div>
-            <div class="pos-label">{{ t('suppliers.detail.financial_summary') }}</div>
-            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.purchasing_rollup') }}</div>
-          </div>
-          <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.total_purchases') }}</div>
-              <div class="mt-1 text-2xl font-semibold text-slate-900">{{ currencySymbol() }} {{ totalPurchases() | number:'1.2-2' }}</div>
-            </div>
-            <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.outstanding_payable') }}</div>
-              <div class="mt-1 text-2xl font-semibold text-amber-700">{{ currencySymbol() }} {{ outstandingAmount() | number:'1.2-2' }}</div>
-            </div>
-            <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.total_paid') }}</div>
-              <div class="mt-1 text-2xl font-semibold text-emerald-700">{{ currencySymbol() }} {{ totalPayments() | number:'1.2-2' }}</div>
-            </div>
-            <div class="supplier-metric-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.credit_terms') }}</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">{{ supplier()?.paymentTerms || t('suppliers.detail.not_set') }}</div>
-            </div>
-          </div>
+        <section class="supplier-summary-panel cursor-pointer" (click)="activeTab.set('BILLS')">
+          <div class="pos-label">{{ t('suppliers.detail.total_purchases') }}</div>
+          <div class="mt-1 text-3xl font-bold text-slate-800">{{ currencySymbol() }} {{ totalPurchases() | number:'1.2-2' }}</div>
+          <div class="mt-1 text-xs text-slate-500">{{ recentInvoicesFull().length }} {{ t('suppliers.detail.recorded_bills') }}</div>
+        </section>
+        <section class="supplier-summary-panel cursor-pointer" (click)="activeTab.set('PAYMENTS')">
+          <div class="pos-label">{{ t('suppliers.detail.total_paid') }}</div>
+          <div class="mt-1 text-3xl font-bold text-emerald-700">{{ currencySymbol() }} {{ totalPayments() | number:'1.2-2' }}</div>
+          <div class="mt-1 text-xs text-slate-500">{{ recentPaymentsFull().length }} {{ t('suppliers.detail.settlement_records') }}</div>
+        </section>
+        <section class="supplier-summary-panel">
+          <div class="pos-label">{{ t('suppliers.detail.credit_terms') }}</div>
+          <div class="mt-1 text-2xl font-bold text-slate-700">{{ supplier()?.paymentTerms || t('suppliers.detail.not_set') }}</div>
+          <div class="mt-1 text-xs text-slate-500">{{ t('suppliers.detail.lead_time') }} {{ supplier()?.leadTimeDays || 0 }} {{ t('suppliers.detail.days') }}</div>
         </section>
       </div>
 
-      <div class="pos-section">
+      <div class="pos-section supplier-tabs-section">
         <div class="supplier-tab-shell">
           <button class="supplier-tab-button" [class.supplier-tab-button-active]="activeTab() === 'OVERVIEW'" (click)="activeTab.set('OVERVIEW')">
             <span>{{ t('suppliers.detail.tab.overview') }}</span>
@@ -116,79 +95,81 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
         </div>
       </div>
 
-      <div class="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]" *ngIf="activeTab() === 'OVERVIEW'">
+      <div class="supplier-overview-grid grid gap-4 xl:grid-cols-[1fr_1fr]" *ngIf="activeTab() === 'OVERVIEW'">
+        <section class="pos-section">
+          <div class="pos-label">{{ t('suppliers.detail.contact_information') }}</div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="supplier-info-card">
+              <div class="info-label">{{ t('suppliers.form.phone') }}</div>
+              <div class="info-value">{{ supplier()?.phone || '—' }}</div>
+            </div>
+            <div class="supplier-info-card">
+              <div class="info-label">{{ t('suppliers.form.email') }}</div>
+              <div class="info-value">{{ supplier()?.email || '—' }}</div>
+            </div>
+            <div class="supplier-info-card" *ngIf="supplier()?.contactPerson">
+              <div class="info-label">{{ t('suppliers.form.contact_person') }}</div>
+              <div class="info-value">{{ supplier()?.contactPerson }}</div>
+            </div>
+            <div class="supplier-info-card">
+              <div class="info-label">{{ t('suppliers.detail.credit_terms') }}</div>
+              <div class="info-value">{{ supplier()?.paymentTerms || t('suppliers.detail.not_set') }}</div>
+            </div>
+            <div class="supplier-info-card" *ngIf="supplier()?.taxId">
+              <div class="info-label">{{ t('suppliers.form.tax_id') }}</div>
+              <div class="info-value">{{ supplier()?.taxId }}</div>
+            </div>
+            <div class="supplier-info-card sm:col-span-2" *ngIf="supplier()?.address">
+              <div class="info-label">{{ t('suppliers.form.address') }}</div>
+              <div class="info-value">{{ supplier()?.address }}</div>
+            </div>
+          </div>
+
+        </section>
+
         <section class="pos-section">
           <div class="pos-label">{{ t('suppliers.detail.overview') }}</div>
           <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.overview_flow') }}</div>
           <div class="mt-4 grid gap-3">
             <div *ngFor="let item of overviewCards()" class="supplier-flow-card">
-              <div class="flex items-center justify-between gap-3">
-                <div>
-                  <div class="font-semibold text-slate-900">{{ item.title }}</div>
-                  <div class="text-xs text-slate-500">{{ item.meta }}</div>
-                </div>
-                <div class="text-right">
-                  <div class="text-sm font-semibold text-slate-900">{{ item.amount }}</div>
-                  <div class="text-xs text-slate-400">{{ item.type }}</div>
-                </div>
+              <div class="min-w-0">
+                <div class="font-semibold text-slate-900">{{ item.title }}</div>
+                <div class="text-xs text-slate-500">{{ item.meta }}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-semibold text-slate-900">{{ item.amount }}</div>
+                <div class="text-xs text-slate-400">{{ item.type }}</div>
               </div>
             </div>
-            <div *ngIf="!overviewCards().length" class="text-sm text-slate-500">{{ t('suppliers.detail.no_recent_docs') }}</div>
+            <div *ngIf="!overviewCards().length" class="supplier-empty-state">{{ t('suppliers.detail.no_recent_docs') }}</div>
           </div>
-        </section>
 
-        <section class="pos-section">
-          <div class="pos-label">{{ t('suppliers.detail.current_snapshot') }}</div>
-          <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.operational_context') }}</div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <div class="supplier-snapshot-card">
+            <div class="supplier-info-card">
               <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.open_bills') }}</div>
               <div class="mt-1 text-xl font-semibold text-slate-900">{{ openInvoices().length }}</div>
             </div>
-            <div class="supplier-snapshot-card">
+            <div class="supplier-info-card">
               <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.catalog_products') }}</div>
               <div class="mt-1 text-xl font-semibold text-slate-900">{{ catalogItems().length }}</div>
             </div>
-            <div class="supplier-snapshot-card">
+            <div class="supplier-info-card">
               <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.last_purchase_date') }}</div>
               <div class="mt-1 text-sm font-semibold text-slate-900">{{ supplier()?.lastPurchaseDate ? (supplier()?.lastPurchaseDate | date:'mediumDate') : t('suppliers.detail.no_purchase_yet') }}</div>
             </div>
-            <div class="supplier-snapshot-card">
+            <div class="supplier-info-card">
               <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.latest_activity') }}</div>
               <div class="mt-1 text-sm font-semibold text-slate-900">{{ latestActivityLabel() }}</div>
               <div class="text-xs text-slate-500">{{ latestActivityDate() || t('suppliers.detail.no_activity') }}</div>
             </div>
           </div>
-          <div class="supplier-insight-strip mt-4">
-            <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.average_bill') }}</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">{{ currencySymbol() }} {{ averageInvoiceAmount() | number:'1.2-2' }}</div>
-              <div class="text-xs text-slate-500">{{ recentInvoicesFull().length }} {{ t('suppliers.detail.recorded_bills') }}</div>
-            </div>
-            <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.average_payment') }}</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">{{ currencySymbol() }} {{ averagePaymentAmount() | number:'1.2-2' }}</div>
-              <div class="text-xs text-slate-500">{{ recentPaymentsFull().length }} {{ t('suppliers.detail.settlement_records') }}</div>
-            </div>
-            <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.lead_time') }}</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">{{ supplier()?.leadTimeDays || 0 }} {{ t('suppliers.detail.days') }}</div>
-              <div class="text-xs text-slate-500">{{ supplier()?.paymentTerms || t('suppliers.detail.no_payment_terms') }}</div>
-            </div>
-            <div class="supplier-insight-card">
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.returns_logged') }}</div>
-              <div class="mt-1 text-lg font-semibold text-slate-900">{{ returns().length }}</div>
-              <div class="text-xs text-slate-500">{{ lastReturnDate() || t('suppliers.detail.no_return_activity') }}</div>
-            </div>
-          </div>
-          <div class="supplier-note-panel mt-4">
+          <div class="supplier-rule-note mt-4">
             <div>
-              <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('suppliers.detail.notes_preview') }}</div>
-              <div class="mt-1 text-sm font-semibold text-slate-900">{{ t('suppliers.detail.notes_remarks') }}</div>
+              <strong>{{ t('suppliers.detail.notes_preview') }}:</strong>
+              {{ supplier()?.notes || t('suppliers.detail.no_internal_notes') }}
             </div>
-            <div class="text-sm text-slate-600">{{ supplier()?.notes || t('suppliers.detail.no_internal_notes') }}</div>
           </div>
-          <div *ngIf="accessWarnings().length" class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div *ngIf="accessWarnings().length" class="supplier-access-note mt-4">
             <div class="font-semibold">{{ t('suppliers.detail.limited_access') }}</div>
             <div class="mt-1">{{ accessWarnings().join(' • ') }}</div>
           </div>
@@ -202,7 +183,7 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
             <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.confirmed_procurement') }}</div>
             <div class="text-sm text-slate-500">{{ recentOrdersFull().length }} {{ t('suppliers.detail.po_label') }}</div>
           </div>
-          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">{{ t('suppliers.detail.open_purchases') }}</a>
+          <a class="pos-secondary-button" [routerLink]="['/purchases/orders']">{{ t('suppliers.detail.open_purchases') }}</a>
         </div>
         <div class="mt-4 supplier-table-shell">
           <table class="supplier-table min-w-full divide-y divide-slate-200 text-sm">
@@ -218,7 +199,7 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let order of recentOrdersFull()">
                 <td class="px-4 py-3 font-semibold text-slate-900">
-                  <a class="supplier-row-link" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PO' }">{{ t('suppliers.detail.po_number') }}{{ order.id }}</a>
+                  <a class="supplier-row-link" [routerLink]="['/purchases/orders', order.id, 'edit']">{{ t('suppliers.detail.po_number') }}{{ order.id }}</a>
                 </td>
                 <td class="px-4 py-3"><span class="pos-pill pos-pill-muted">{{ order.status || 'DRAFT' }}</span></td>
                 <td class="px-4 py-3 text-slate-600">{{ order.storeName || '—' }}</td>
@@ -242,7 +223,7 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
             <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.bills_subtitle') }}</div>
             <div class="text-sm text-slate-500">{{ recentInvoicesFull().length }} {{ t('suppliers.detail.bills_count') }} {{ openInvoices().length }} {{ t('suppliers.detail.bills_still_open') }}</div>
           </div>
-          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'INVOICE' }">{{ t('suppliers.detail.open_bills') }}</a>
+          <a class="pos-secondary-button" [routerLink]="['/purchases/bills']" [queryParams]="{ supplierId: supplierId }">{{ t('suppliers.detail.open_bills') }}</a>
         </div>
         <div class="mt-4 supplier-table-shell">
           <table class="supplier-table min-w-full divide-y divide-slate-200 text-sm">
@@ -258,7 +239,7 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let invoice of recentInvoicesFull()">
                 <td class="px-4 py-3 font-semibold text-slate-900">
-                  <a class="supplier-row-link" [routerLink]="['/purchases']" [queryParams]="{ tab: 'INVOICE' }">{{ invoice.invoiceNumber }}</a>
+                  <a class="supplier-row-link" [routerLink]="['/purchases/bills', invoice.id, 'edit']">{{ invoice.invoiceNumber }}</a>
                 </td>
                 <td class="px-4 py-3"><span class="pos-pill" [ngClass]="invoiceStatusClass(invoice.status)">{{ invoice.status || 'OPEN' }}</span></td>
                 <td class="px-4 py-3 text-slate-500">{{ invoice.invoiceDate | date:'mediumDate' }}</td>
@@ -282,7 +263,7 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
             <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.detail.payments_subtitle') }}</div>
             <div class="text-sm text-slate-500">{{ currencySymbol() }} {{ totalPayments() | number:'1.2-2' }} {{ t('suppliers.detail.payments_paid_across') }} {{ recentPaymentsFull().length }} {{ t('suppliers.detail.payments') }}</div>
           </div>
-          <a class="pos-secondary-button" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PAYMENT' }">{{ t('suppliers.detail.open_payments') }}</a>
+          <a class="pos-secondary-button" [routerLink]="['/purchases/payments']" [queryParams]="{ supplierId: supplierId }">{{ t('suppliers.detail.open_payments') }}</a>
         </div>
         <div class="mt-4 supplier-table-shell">
           <table class="supplier-table min-w-full divide-y divide-slate-200 text-sm">
@@ -297,10 +278,10 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let payment of recentPaymentsFull()">
                 <td class="px-4 py-3 font-semibold text-slate-900">
-                  <a class="supplier-row-link" [routerLink]="['/purchases']" [queryParams]="{ tab: 'PAYMENT' }">{{ payment.reference || (t('suppliers.detail.table.payment_no') + payment.id) }}</a>
+                  <a class="supplier-row-link" [routerLink]="['/purchases/payments', payment.id, 'edit']">{{ payment.reference || (t('suppliers.detail.table.payment_no') + payment.id) }}</a>
                 </td>
                 <td class="px-4 py-3 text-slate-600">
-                  <a class="supplier-sub-link" [routerLink]="['/finance']" [queryParams]="{ tab: 'AP' }">{{ payment.invoiceNumber || (t('suppliers.detail.table.invoice_no') + payment.supplierInvoiceId) }}</a>
+                  <a class="supplier-sub-link" [routerLink]="payment.supplierInvoiceId ? ['/purchases/bills', payment.supplierInvoiceId, 'edit'] : ['/purchases/bills']">{{ payment.invoiceNumber || (t('suppliers.detail.table.invoice_no') + payment.supplierInvoiceId) }}</a>
                 </td>
                 <td class="px-4 py-3 text-slate-500">{{ payment.paidAt | date:'mediumDate' }}</td>
                 <td class="px-4 py-3 text-right font-semibold text-emerald-700">{{ currencySymbol() }} {{ toNumber(payment.amount) | number:'1.2-2' }}</td>
@@ -361,106 +342,188 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
     </div>
   `,
   styles: [`
-    .supplier-hero-card {
-      position: relative;
-      overflow: hidden;
+    :host {
+      display: block;
     }
 
-    .supplier-finance-card {
-      background:
-        radial-gradient(circle at top right, rgba(16, 185, 129, 0.12), transparent 34%),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.96));
+    .supplier-detail-page {
+      width: min(100%, 1720px);
+      margin: 0 auto;
+      gap: 0.9rem;
     }
 
-    .supplier-metric-card,
-    .supplier-snapshot-card,
-    .supplier-flow-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 1rem;
+    .supplier-detail-page .pos-section {
+      border-radius: 0.45rem;
+      border-color: #d9e2ea;
       background: #fff;
-      padding: 0.9rem 1rem;
-      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
+      box-shadow: none;
     }
 
-    .supplier-snapshot-card {
-      background: linear-gradient(180deg, #f8fafc, #f1f5f9);
+    .supplier-detail-header {
+      padding: 1.05rem 1.25rem;
     }
 
-    .supplier-flow-card {
-      transition: transform 160ms ease, box-shadow 160ms ease;
+    .supplier-avatar {
+      border: 1px solid #cbd5e1;
+      border-radius: 0.4rem;
+      background: #ecfdf5;
+      color: #176b0b;
+      box-shadow: none;
     }
 
-    .supplier-flow-card:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+    .supplier-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+
+    .supplier-summary-strip {
+      overflow: hidden;
+      border: 1px solid #d9e2ea;
+      border-radius: 0.45rem;
+      background: #fff;
+    }
+
+    .supplier-summary-panel {
+      min-height: 8.25rem;
+      border-right: 1px solid #e2e8f0;
+      background: #fff;
+      padding: 1rem 1.15rem;
+    }
+
+    .supplier-summary-panel:nth-child(1) { box-shadow: inset 0 -0.38rem 0 #fb923c; }
+    .supplier-summary-panel:nth-child(2) { box-shadow: inset 0 -0.38rem 0 #60a5fa; }
+    .supplier-summary-panel:nth-child(3) { box-shadow: inset 0 -0.38rem 0 #2ca01c; }
+    .supplier-summary-panel:nth-child(4) { box-shadow: inset 0 -0.38rem 0 #cbd5e1; }
+
+    .supplier-summary-panel:hover {
+      background: #f8fbf9;
+    }
+
+    .supplier-summary-panel:last-child {
+      border-right: 0;
+    }
+
+    .supplier-tabs-section {
+      padding: 0;
+      border: 0 !important;
+      background: transparent !important;
     }
 
     .supplier-tab-shell {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.75rem;
-      padding: 0.35rem;
-      border: 1px solid #dbe4dc;
-      border-radius: 1.25rem;
-      background: linear-gradient(180deg, #f8fbf9, #eef4f0);
+      gap: 0;
+      border-bottom: 1px solid #d9e2ea;
+      background: #fff;
     }
 
     .supplier-tab-button {
       display: inline-flex;
       align-items: center;
-      gap: 0.55rem;
-      min-height: 2.75rem;
-      padding: 0.72rem 1rem;
+      gap: 0.5rem;
+      min-height: 2.9rem;
+      padding: 0.65rem 1.05rem;
       border: 0;
-      border-radius: 1rem;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
       background: transparent;
       color: #475569;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       font-weight: 700;
-      transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+      transition: background 140ms, color 140ms, border-color 140ms;
     }
 
     .supplier-tab-button:hover {
-      background: rgba(255, 255, 255, 0.85);
+      background: #f8fafc;
       color: #0f172a;
-      transform: translateY(-1px);
     }
 
     .supplier-tab-button-active {
-      background: linear-gradient(135deg, #0f766e, #14532d);
-      color: #fff;
-      box-shadow: 0 14px 30px rgba(15, 118, 110, 0.24);
+      background: #fff;
+      border-bottom-color: #2ca01c;
+      color: #1f7a1f;
+      box-shadow: none;
     }
 
     .supplier-tab-count {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 1.65rem;
-      padding: 0.12rem 0.48rem;
+      min-width: 1.5rem;
+      padding: 0.1rem 0.4rem;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.08);
       color: inherit;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 800;
       line-height: 1.2;
     }
 
     .supplier-tab-button-active .supplier-tab-count {
-      background: rgba(255, 255, 255, 0.18);
-      color: #fff;
+      background: #e8f5e6;
+    }
+
+    .supplier-info-card,
+    .supplier-flow-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 0.35rem;
+      background: #fff;
+      padding: 0.85rem 1rem;
+      box-shadow: none;
+    }
+
+    .info-label {
+      color: #64748b;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .info-value {
+      margin-top: 0.2rem;
+      color: #1e293b;
+      font-size: 0.9rem;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .supplier-flow-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
     }
 
     .supplier-table-shell {
       overflow-x: auto;
-      border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      background: linear-gradient(180deg, #ffffff, #f8fafc);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+      border: 0;
+      border-radius: 0;
+      background: #fff;
+      box-shadow: none;
     }
 
     .supplier-table thead th {
+      border-top: 1px solid #d8dee3;
+      border-bottom: 1px solid #c7d0d8;
+      background: #fff;
+      color: #333;
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
       white-space: nowrap;
+    }
+
+    .supplier-table tbody td {
+      border-bottom: 1px solid #d8dee3;
+      color: #333;
+    }
+
+    .supplier-table tbody tr:hover {
+      background: #f5f8f6;
     }
 
     .supplier-row-link,
@@ -489,8 +552,8 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       justify-content: center;
       min-height: 5.5rem;
       border: 1px dashed #cbd5e1;
-      border-radius: 1rem;
-      background: linear-gradient(180deg, #f8fafc, #f1f5f9);
+      border-radius: 0.35rem;
+      background: #f8fafc;
       color: #64748b;
       font-size: 0.9rem;
       font-weight: 600;
@@ -501,7 +564,7 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       align-items: center;
       min-height: 1.8rem;
       padding: 0.15rem 0.55rem;
-      border-radius: 999px;
+      border-radius: 0.2rem;
       background: #ecfdf5;
       color: #047857;
       font-size: 0.78rem;
@@ -509,35 +572,72 @@ type SupplierDetailTab = 'OVERVIEW' | 'PO' | 'BILLS' | 'PAYMENTS' | 'PRODUCTS' |
       letter-spacing: 0.02em;
     }
 
-    .supplier-insight-strip {
-      display: grid;
-      gap: 0.75rem;
-      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    .supplier-rule-note,
+    .supplier-access-note {
+      border: 1px solid #d8e4df;
+      border-radius: 0.35rem;
+      background: #f7faf8;
+      color: #40554d;
+      padding: 0.7rem 0.85rem;
+      font-size: 0.82rem;
+      line-height: 1.45;
     }
 
-    .supplier-insight-card,
-    .supplier-note-panel {
-      border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      background: linear-gradient(180deg, #ffffff, #f8fafc);
-      padding: 0.95rem 1rem;
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
+    .supplier-rule-note strong {
+      color: #1f3d35;
+      font-weight: 800;
     }
 
-    .supplier-note-panel {
-      display: grid;
-      gap: 0.6rem;
+    .supplier-access-note {
+      border-color: #f6d287;
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .supplier-detail-page section.pos-section > div:first-child .pos-tag {
+      border-radius: 0.25rem;
+      font-weight: 800;
+      box-shadow: none;
+    }
+
+    .supplier-overview-grid .pos-section {
+      min-height: 100%;
     }
 
     @media (max-width: 640px) {
+      .supplier-detail-page {
+        width: 100%;
+      }
+
+      .supplier-header-actions {
+        justify-content: flex-start;
+      }
+
+      .supplier-header-actions .pos-secondary-button,
+      .supplier-header-actions .pos-button {
+        flex: 1 1 calc(50% - 0.5rem);
+        justify-content: center;
+        min-width: 0;
+      }
+
+      .supplier-summary-panel {
+        border-right: 0;
+        border-bottom: 1px solid #e2e8f0;
+      }
+
+      .supplier-summary-panel:last-child {
+        border-bottom: 0;
+      }
+
       .supplier-tab-shell {
-        gap: 0.5rem;
+        gap: 0.4rem;
       }
 
       .supplier-tab-button {
-        flex: 1 1 calc(50% - 0.5rem);
+        flex: 1 1 calc(50% - 0.4rem);
         justify-content: center;
       }
+
     }
   `]
 })
@@ -549,6 +649,7 @@ export class SupplierDetailPageComponent {
   private currency = inject(CurrencyService);
   t = (key: string) => this.i18n.t(key);
   readonly currencySymbol = this.currency.symbol;
+  readonly supplierId = Number(this.route.snapshot.paramMap.get('id')) || null;
 
   activeTab = signal<SupplierDetailTab>('OVERVIEW');
   supplier = signal<any | null>(null);
@@ -614,6 +715,12 @@ export class SupplierDetailPageComponent {
     const sortedReturns = [...this.returns()].sort((a, b) => this.timeValue(b.returnDate) - this.timeValue(a.returnDate));
     return sortedReturns.length && sortedReturns[0].returnDate ? new Date(sortedReturns[0].returnDate).toLocaleDateString() : '';
   });
+
+  supplierInitials() {
+    const name = String(this.supplier()?.name || this.t('suppliers.detail.label') || '').trim();
+    const parts = name.split(/\s+/).filter(Boolean);
+    return (parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : name.slice(0, 2)).toUpperCase();
+  }
 
   constructor() {
     this.currency.load();

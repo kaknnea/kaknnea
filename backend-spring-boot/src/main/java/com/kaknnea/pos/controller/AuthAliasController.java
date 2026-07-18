@@ -5,6 +5,7 @@ import com.kaknnea.pos.dto.SecurityDtos;
 import com.kaknnea.pos.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -30,5 +31,12 @@ public class AuthAliasController {
     @PostMapping("/reset")
     public SecurityDtos.PasswordResetResponse reset(@Valid @RequestBody SecurityDtos.PasswordResetConfirm request) {
         return authService.resetPassword(request);
+    }
+
+    @PostMapping("/change-password")
+    public SecurityDtos.PasswordResetResponse changePassword(
+            @Valid @RequestBody SecurityDtos.PasswordChangeRequest request,
+            Authentication authentication) {
+        return authService.changePassword(authentication.getName(), request);
     }
 }

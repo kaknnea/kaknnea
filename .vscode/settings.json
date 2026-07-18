@@ -43,6 +43,8 @@
     "chatgpt.conversationEditor": true,
     "workbench.editorinputs.searchEditorInput": true
   },
+  "typescript.tsdk": "admin-panel-angular/node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": false,
   "java.compile.nullAnalysis.mode": "disabled",
   "claudeCode.useTerminal": true
 }

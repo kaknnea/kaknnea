@@ -85,26 +85,47 @@ function emptyCatForm() {
 
     <div class="exp-page animate-slideUp" *ngIf="!accessDenied()">
       <!-- Header -->
-      <div class="exp-header">
-        <div class="exp-header-left">
-          <h1 class="exp-title">{{ t('expenses.title') }}</h1>
-          <p class="exp-subtitle">{{ t('expenses.subtitle') }}</p>
+      <section class="exp-qb-shell">
+        <div class="exp-qb-head">
+          <div>
+            <div class="exp-qb-eyebrow">Business expense</div>
+            <h1>{{ t('expenses.title') }}</h1>
+          </div>
+          <div class="exp-header-actions">
+            <button class="exp-qb-icon-btn" type="button" (click)="activeTab() === 'expenses' ? load() : loadCategories()" [disabled]="loading()" [title]="t('expenses.refresh')">
+              <span class="material-symbols-outlined">refresh</span>
+            </button>
+            <button class="exp-qb-primary" type="button" *ngIf="activeTab() === 'expenses'" (click)="openForm(null)" [disabled]="showForm()">
+              <span class="material-symbols-outlined">add</span>
+              {{ t('expenses.new_expense') }}
+            </button>
+            <button class="exp-qb-primary" type="button" *ngIf="activeTab() === 'categories'" (click)="openCatForm(null)" [disabled]="showCatForm()">
+              <span class="material-symbols-outlined">add</span>
+              {{ t('expenses.new_category') }}
+            </button>
+          </div>
         </div>
-        <div class="exp-header-actions">
-          <button class="exp-btn-outline" (click)="activeTab() === 'expenses' ? load() : loadCategories()" [disabled]="loading()">
-            <span class="material-symbols-outlined" style="font-size:1rem">refresh</span>
-            {{ t('expenses.refresh') }}
-          </button>
-          <button class="exp-btn-primary" *ngIf="activeTab() === 'expenses'" (click)="openForm(null)" [disabled]="showForm()">
-            <span class="material-symbols-outlined" style="font-size:1rem">add</span>
-            {{ t('expenses.new_expense') }}
-          </button>
-          <button class="exp-btn-primary" *ngIf="activeTab() === 'categories'" (click)="openCatForm(null)" [disabled]="showCatForm()">
-            <span class="material-symbols-outlined" style="font-size:1rem">add</span>
-            {{ t('expenses.new_category') }}
-          </button>
+
+        <div class="exp-qb-summary" *ngIf="summary()">
+          <div class="exp-qb-metric">
+            <strong>{{ currencySymbol() }} {{ (summary()?.totalThisMonth || 0) | number:'1.2-2' }}</strong>
+            <span>{{ t('expenses.this_month') }}</span>
+          </div>
+          <div class="exp-qb-metric">
+            <strong>{{ currencySymbol() }} {{ (summary()?.totalLastMonth || 0) | number:'1.2-2' }}</strong>
+            <span>{{ t('expenses.last_month') }}</span>
+          </div>
+          <div class="exp-qb-metric">
+            <strong>{{ summary()?.countApproved || 0 }}</strong>
+            <span>{{ t('expenses.approved') }}</span>
+          </div>
+          <div class="exp-qb-metric">
+            <strong>{{ currencySymbol() }} {{ filteredTotal() | number:'1.2-2' }}</strong>
+            <span>{{ filtered().length }} {{ t('inventory.common.rows') }}</span>
+          </div>
         </div>
-      </div>
+        <div class="exp-qb-bar"><span></span><span></span><span></span><span></span></div>
+      </section>
 
       <!-- Tabs -->
       <div class="exp-tabs">
@@ -121,49 +142,30 @@ function emptyCatForm() {
       <!-- ─── EXPENSES TAB ─── -->
       <ng-container *ngIf="activeTab() === 'expenses'">
 
-        <!-- Summary cards -->
-        <div class="exp-summary-grid" *ngIf="summary()">
-          <div class="exp-summary-card">
-            <div class="exp-summary-label">{{ t('expenses.this_month') }}</div>
-            <div class="exp-summary-value">{{ currencySymbol() }} {{ (summary()?.totalThisMonth || 0) | number:'1.2-2' }}</div>
-          </div>
-          <div class="exp-summary-card">
-            <div class="exp-summary-label">{{ t('expenses.last_month') }}</div>
-            <div class="exp-summary-value muted">{{ currencySymbol() }} {{ (summary()?.totalLastMonth || 0) | number:'1.2-2' }}</div>
-          </div>
-          <div class="exp-summary-card">
-            <div class="exp-summary-label">{{ t('expenses.pending_approval') }}</div>
-            <div class="exp-summary-value warning">{{ summary()?.countDraft || 0 }}</div>
-          </div>
-          <div class="exp-summary-card">
-            <div class="exp-summary-label">{{ t('expenses.approved') }}</div>
-            <div class="exp-summary-value success">{{ summary()?.countApproved || 0 }}</div>
-          </div>
-        </div>
-
         <!-- Filters -->
-        <div class="exp-filters">
+        <section class="exp-qb-table-section">
           <div class="exp-filter-row">
-            <input class="pos-input exp-search" type="text" [(ngModel)]="searchQuery" [placeholder]="t('expenses.search_placeholder')" />
-            <select class="pos-input exp-filter-select" [(ngModel)]="filterCategoryId" (ngModelChange)="load()">
+            <input class="pos-input exp-search" type="text" [ngModel]="searchQuery" (ngModelChange)="setSearchQuery($event)" [placeholder]="t('expenses.search_placeholder')" />
+            <select class="pos-input exp-filter-select" [(ngModel)]="filterCategoryId" (ngModelChange)="onServerFilterChange()">
               <option [ngValue]="null">{{ t('expenses.all_categories') }}</option>
               <option *ngFor="let cat of categories()" [ngValue]="cat.id">{{ lang() === 'km' ? cat.nameKm : cat.nameEn }}</option>
             </select>
-            <select class="pos-input exp-filter-select" [(ngModel)]="filterStatus" (ngModelChange)="load()">
+            <select class="pos-input exp-filter-select" [(ngModel)]="filterStatus" (ngModelChange)="onServerFilterChange()">
               <option value="">{{ t('expenses.all_statuses') }}</option>
-              <option value="DRAFT">{{ t('expenses.status_draft') }}</option>
               <option value="APPROVED">{{ t('expenses.status_approved') }}</option>
             </select>
             <div class="exp-date-range">
-              <input class="pos-input" type="date" [(ngModel)]="filterFrom" (ngModelChange)="load()" />
+              <input class="pos-input" type="date" [(ngModel)]="filterFrom" (ngModelChange)="onServerFilterChange()" />
               <span class="exp-date-sep">–</span>
-              <input class="pos-input" type="date" [(ngModel)]="filterTo" (ngModelChange)="load()" />
+              <input class="pos-input" type="date" [(ngModel)]="filterTo" (ngModelChange)="onServerFilterChange()" />
             </div>
             <button class="exp-btn-ghost" (click)="clearFilters()" *ngIf="hasFilters()">
               {{ t('expenses.clear_filters') }}
             </button>
           </div>
-        </div>
+          <div class="exp-qb-subtoolbar">
+            <span>{{ expensePageRangeLabel() }}</span>
+          </div>
 
         <!-- Delete confirmation inline -->
         <div class="exp-confirm-card" *ngIf="deleteConfirmId()">
@@ -197,7 +199,7 @@ function emptyCatForm() {
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let exp of filtered()" [class.exp-row-editing]="editingId() === exp.id">
+              <tr *ngFor="let exp of pagedExpenses()" [class.exp-row-editing]="editingId() === exp.id">
                 <td class="exp-num">{{ exp.expenseNumber || '—' }}</td>
                 <td>{{ exp.expenseDate }}</td>
                 <td>
@@ -216,16 +218,13 @@ function emptyCatForm() {
                   </span>
                 </td>
                 <td class="exp-actions">
-                  <button class="exp-action-btn" (click)="openForm(exp)" *ngIf="exp.status !== 'APPROVED'" [title]="t('expenses.edit_expense')">
+                  <button class="exp-action-btn" (click)="openForm(exp)" [title]="t('expenses.edit_expense')">
                     <span class="material-symbols-outlined">edit</span>
                   </button>
                   <button class="exp-action-btn success" (click)="approve(exp)" *ngIf="exp.status === 'DRAFT'" [title]="t('expenses.approve')">
                     <span class="material-symbols-outlined">check_circle</span>
                   </button>
-                  <button class="exp-action-btn muted" (click)="revert(exp)" *ngIf="exp.status === 'APPROVED'" [title]="t('expenses.revert_to_draft')">
-                    <span class="material-symbols-outlined">undo</span>
-                  </button>
-                  <button class="exp-action-btn danger" (click)="requestDelete(exp)" *ngIf="exp.status !== 'APPROVED'" [title]="t('expenses.delete')">
+                  <button class="exp-action-btn danger" (click)="requestDelete(exp)" [title]="t('expenses.delete')">
                     <span class="material-symbols-outlined">delete</span>
                   </button>
                 </td>
@@ -240,6 +239,28 @@ function emptyCatForm() {
             </tfoot>
           </table>
         </div>
+        <div class="exp-pagination" *ngIf="filtered().length > 0">
+          <div class="exp-page-size">
+            <span>Rows per page</span>
+            <select [ngModel]="expensePageSize()" (ngModelChange)="setExpensePageSize($event)">
+              <option [ngValue]="10">10</option>
+              <option [ngValue]="25">25</option>
+              <option [ngValue]="50">50</option>
+              <option [ngValue]="100">100</option>
+              <option [ngValue]="200">200</option>
+              <option [ngValue]="500">500</option>
+              <option [ngValue]="0">All</option>
+            </select>
+          </div>
+          <div class="exp-page-controls">
+            <button type="button" class="exp-page-btn" [disabled]="boundedExpensePage() <= 1" (click)="goToExpensePage(1)">&laquo;</button>
+            <button type="button" class="exp-page-btn" [disabled]="boundedExpensePage() <= 1" (click)="goToExpensePage(boundedExpensePage() - 1)">&lsaquo;</button>
+            <span>Page {{ boundedExpensePage() }} of {{ expenseTotalPages() }}</span>
+            <button type="button" class="exp-page-btn" [disabled]="boundedExpensePage() >= expenseTotalPages()" (click)="goToExpensePage(boundedExpensePage() + 1)">&rsaquo;</button>
+            <button type="button" class="exp-page-btn" [disabled]="boundedExpensePage() >= expenseTotalPages()" (click)="goToExpensePage(expenseTotalPages())">&raquo;</button>
+          </div>
+        </div>
+        </section>
 
       </ng-container>
 
@@ -405,7 +426,26 @@ function emptyCatForm() {
     </div>
   `,
   styles: [`
-    .exp-page { padding: 1.25rem 2rem; max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+    .exp-page { padding: 0 1rem 5rem; max-width: none; margin: 0; display: flex; flex-direction: column; gap: 1rem; }
+    .exp-qb-shell { display: grid; gap: 1rem; margin: 0 -1rem; padding: 1.35rem 1.5rem 1.25rem; border-bottom: 1px solid #d9e2ea; background: #eef3f4; }
+    .exp-qb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .exp-qb-eyebrow { color: #4b5563; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    .exp-qb-head h1 { margin: 0.25rem 0 0; color: #111827; font-size: clamp(1.45rem, 2vw, 1.9rem); line-height: 1.15; font-weight: 800; }
+    .exp-qb-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+    .exp-qb-metric { min-width: 0; padding: 0.45rem 1.25rem 0.35rem 0; }
+    .exp-qb-metric strong { display: block; color: #1f2937; font-size: clamp(1.1rem, 1.45vw, 1.45rem); line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; }
+    .exp-qb-metric span { display: block; margin-top: 0.25rem; color: #4b5563; font-size: 0.86rem; font-weight: 650; }
+    .exp-qb-bar { display: grid; grid-template-columns: 2.6fr 1.2fr 3fr 1fr; gap: 2px; height: 1.15rem; overflow: hidden; border-radius: 0.2rem; background: #cfd8dc; }
+    .exp-qb-bar span:nth-child(1) { background: #61a8e8; }
+    .exp-qb-bar span:nth-child(2) { background: #2ca01c; }
+    .exp-qb-bar span:nth-child(3) { background: #ff7a00; }
+    .exp-qb-bar span:nth-child(4) { background: #b9c0c4; }
+    .exp-qb-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 2.35rem; padding: 0 1rem; border: 1px solid #108000; border-radius: 0.25rem; background: #2ca01c; color: #fff; font-size: 0.9rem; font-weight: 800; white-space: nowrap; cursor: pointer; }
+    .exp-qb-primary:hover:not(:disabled) { background: #23830f; }
+    .exp-qb-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.35rem; height: 2.35rem; border: 1px solid #b9c4cc; border-radius: 0.25rem; background: #fff; color: #374151; cursor: pointer; }
+    .exp-qb-icon-btn:hover:not(:disabled) { border-color: #6b7280; background: #f4f6f8; }
+    .exp-qb-table-section { margin: 0 -1rem; padding: 1rem 1.5rem 1.5rem; background: #fff; }
+    .exp-qb-subtoolbar { display: flex; justify-content: flex-end; margin: 0.7rem 0; color: #4b5563; font-size: 0.82rem; font-weight: 700; }
 
     /* Header */
     .exp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
@@ -471,10 +511,10 @@ function emptyCatForm() {
     .exp-confirm-actions { display: flex; gap: 0.5rem; }
 
     /* Table */
-    .exp-table-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 0.875rem; overflow: hidden; }
+    .exp-table-wrap { background: #fff; border: 0; border-radius: 0; overflow-x: auto; }
     .exp-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-    .exp-table th { padding: 0.75rem 1rem; text-align: left; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
-    .exp-table td { padding: 0.75rem 1rem; border-bottom: 1px solid #f1f5f9; color: #374151; vertical-align: middle; }
+    .exp-table th { padding: 0.7rem 0.85rem; text-align: left; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; color: #333; background: #fff; border-top: 1px solid #d8dee3; border-bottom: 1px solid #c7d0d8; }
+    .exp-table td { padding: 0.78rem 0.85rem; border-bottom: 1px solid #d8dee3; color: #333; vertical-align: middle; }
     .exp-table tr:last-child td { border-bottom: none; }
     .exp-table tr:hover td { background: #f8fafc; }
     .exp-row-editing td { background: #f0f9ff !important; }
@@ -508,6 +548,11 @@ function emptyCatForm() {
     .exp-action-btn.danger { color: #dc2626; }
     .exp-action-btn.danger:hover { background: #fee2e2; }
     .exp-action-btn .material-symbols-outlined { font-size: 1rem; }
+    .exp-pagination { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.9rem 0 0; color: #4b5563; font-size: 0.82rem; font-weight: 700; }
+    .exp-page-size, .exp-page-controls { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .exp-page-size select { min-height: 2rem; border: 1px solid #b8c4ce; border-radius: 0.25rem; background: #fff; padding: 0 0.45rem; font-weight: 700; }
+    .exp-page-btn { width: 2rem; height: 2rem; border: 1px solid #cbd5e1; border-radius: 0.25rem; background: #fff; color: #334155; font-weight: 900; cursor: pointer; }
+    .exp-page-btn:disabled { opacity: 0.45; cursor: default; }
 
     /* Buttons */
     .exp-btn-primary { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.1rem; background: #1f6a57; color: #fff; border: none; border-radius: 0.6rem; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background 0.12s; white-space: nowrap; }
@@ -540,6 +585,7 @@ function emptyCatForm() {
     @media (max-width: 1024px) {
       .exp-page { padding: 1rem 1.25rem 5rem; }
       .exp-summary-grid { grid-template-columns: 1fr 1fr; }
+      .exp-qb-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .exp-form-grid { grid-template-columns: 1fr 1fr; }
       .exp-field-wide { grid-column: span 2; }
     }
@@ -552,6 +598,7 @@ function emptyCatForm() {
       .exp-filter-row { flex-direction: column; align-items: stretch; }
       .exp-filter-select { width: 100%; }
       .exp-date-range { width: 100%; }
+      .exp-pagination { flex-direction: column; align-items: flex-start; }
     }
   `]
 })
@@ -579,6 +626,8 @@ export class ExpensesPageComponent implements OnInit {
   showForm = signal(false);
   editingId = signal<number | null>(null);
   deleteConfirmId = signal<number | null>(null);
+  expensePage = signal(1);
+  expensePageSize = signal(25);
   deleteConfirmExpense: Expense | null = null;
 
   searchQuery = '';
@@ -614,6 +663,28 @@ export class ExpensesPageComponent implements OnInit {
   filteredTotal = computed(() =>
     this.filtered().reduce((sum, e) => sum + Number(e.amount || 0), 0)
   );
+  expenseTotalPages = computed(() => {
+    const pageSize = this.expensePageSize();
+    if (pageSize === 0) return 1;
+    return Math.max(1, Math.ceil(this.filtered().length / pageSize));
+  });
+  boundedExpensePage = computed(() => Math.min(this.expensePage(), this.expenseTotalPages()));
+  pagedExpenses = computed(() => {
+    const rows = this.filtered();
+    const pageSize = this.expensePageSize();
+    if (pageSize === 0) return rows;
+    const start = (this.boundedExpensePage() - 1) * pageSize;
+    return rows.slice(start, start + pageSize);
+  });
+  expensePageRangeLabel = computed(() => {
+    const total = this.filtered().length;
+    if (!total) return `0 ${this.t('inventory.common.rows')}`;
+    const pageSize = this.expensePageSize();
+    if (pageSize === 0) return `1-${total} of ${total}`;
+    const start = (this.boundedExpensePage() - 1) * pageSize + 1;
+    const end = Math.min(total, start + pageSize - 1);
+    return `${start}-${end} of ${total}`;
+  });
 
   hasFilters = computed(() =>
     !!this.filterCategoryId || !!this.filterStatus || !!this.filterFrom || !!this.filterTo
@@ -659,6 +730,25 @@ export class ExpensesPageComponent implements OnInit {
       next: (data) => { this.expenses.set(data); this.loading.set(false); },
       error: () => { this.toast.error(this.t('expenses.error_load')); this.loading.set(false); }
     });
+  }
+
+  setSearchQuery(value: string) {
+    this.searchQuery = value;
+    this.expensePage.set(1);
+  }
+
+  onServerFilterChange() {
+    this.expensePage.set(1);
+    this.load();
+  }
+
+  setExpensePageSize(value: number) {
+    this.expensePageSize.set(Number(value));
+    this.expensePage.set(1);
+  }
+
+  goToExpensePage(page: number) {
+    this.expensePage.set(Math.max(1, Math.min(page, this.expenseTotalPages())));
   }
 
   loadCategories() {
@@ -761,6 +851,7 @@ export class ExpensesPageComponent implements OnInit {
     this.filterStatus = '';
     this.filterFrom = '';
     this.filterTo = '';
+    this.expensePage.set(1);
     this.load();
   }
 

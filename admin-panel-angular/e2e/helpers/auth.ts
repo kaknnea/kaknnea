@@ -1,22 +1,31 @@
 import { Page } from '@playwright/test';
 
 export const TEST_CREDENTIALS = {
-  username: 'owner@kaknnea.local',
+  username: 'system.admin@kaknnea.local',
   password: 'Password123!',
   terminalId: 'POS-1',
 };
 
 export async function login(page: Page, credentials = TEST_CREDENTIALS) {
+  await page.addInitScript(() => {
+    localStorage.setItem('kaknnea_lang', 'en');
+  });
   await page.goto('/login');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('kaknnea_lang', 'en');
+  });
   await page.goto('/login');
-  await page.locator('[formControlName="email"]').fill(credentials.username);
-  await page.locator('[formControlName="password"]').fill(credentials.password);
-  await page.locator('[formControlName="terminalId"]').fill(credentials.terminalId);
+  await page.locator('[formControlName="email"]').or(page.locator('input').nth(0)).fill(credentials.username);
+  await page.locator('[formControlName="password"]').or(page.locator('input').nth(1)).fill(credentials.password);
+  const terminal = page.locator('[formControlName="terminalId"]');
+  if (await terminal.count() > 0) {
+    await terminal.fill(credentials.terminalId);
+  }
 
 
   // Try by class selector (robust to i18n)
-  const loginButton = page.locator('button.login-submit');
+  const loginButton = page.locator('[data-testid="login-submit"], button.login-submit, button.sign-in-button');
   if (await loginButton.count() > 0) {
     await loginButton.first().click();
   } else {

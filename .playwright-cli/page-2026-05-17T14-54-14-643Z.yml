@@ -1,0 +1,256 @@
+- generic [ref=e137]:
+  - banner [ref=e138]:
+    - link "ទៅផ្ទាំងគ្រប់គ្រង" [ref=e139] [cursor=pointer]:
+      - /url: /dashboard
+      - img "ឡូហ្គោ" [ref=e141]
+      - generic [ref=e142]:
+        - generic [ref=e143]: KAKNNEA
+        - generic [ref=e144]: POS
+    - navigation "ម៉ឺនុយចម្បង" [ref=e145]:
+      - button "បង្កើត" [ref=e147] [cursor=pointer]:
+        - img [ref=e149]
+      - button "បញ្ជី" [ref=e152] [cursor=pointer]:
+        - img [ref=e154]
+        - generic [ref=e156]: បញ្ជី
+      - generic [ref=e157]:
+        - button "ការលក់" [expanded] [active] [ref=e158] [cursor=pointer]:
+          - img [ref=e160]
+          - generic [ref=e162]: ការលក់
+        - generic [ref=e415]:
+          - link "បង្កាន់ដៃលក់" [ref=e416] [cursor=pointer]:
+            - /url: /sales-receipts
+            - img [ref=e418]
+            - text: បង្កាន់ដៃលក់
+          - link "វិក័យបត្រ" [ref=e420] [cursor=pointer]:
+            - /url: /sales-orders
+            - img [ref=e422]
+            - text: វិក័យបត្រ
+          - link "វិក្កយបត្រលក់" [ref=e424] [cursor=pointer]:
+            - /url: /sales-invoice-transactions
+            - img [ref=e426]
+            - text: វិក្កយបត្រលក់
+          - link "ការទទួលប្រាក់ពីអតិថិជន" [ref=e428] [cursor=pointer]:
+            - /url: /sales-payments/new
+            - img [ref=e430]
+            - text: ការទទួលប្រាក់ពីអតិថិជន
+          - link "ប្រវត្តិការសងប្រាក់អតិថិជន" [ref=e432] [cursor=pointer]:
+            - /url: /sales-payments
+            - img [ref=e434]
+            - text: ប្រវត្តិការសងប្រាក់អតិថិជន
+          - link "សងប្រាក់" [ref=e436] [cursor=pointer]:
+            - /url: /sales-refunds
+            - img [ref=e438]
+            - text: សងប្រាក់
+      - button "ការទិញ" [ref=e164] [cursor=pointer]:
+        - img [ref=e166]
+        - generic [ref=e168]: ការទិញ
+      - button "ស្តុក" [ref=e170] [cursor=pointer]:
+        - img [ref=e172]
+        - generic [ref=e174]: ស្តុក
+      - button "បុគ្គលិក" [ref=e176] [cursor=pointer]:
+        - img [ref=e178]
+        - generic [ref=e180]: បុគ្គលិក
+      - button "ផ្សេងៗ" [ref=e182] [cursor=pointer]:
+        - img [ref=e184]
+        - generic [ref=e186]: ផ្សេងៗ
+      - button "របាយការណ៍" [ref=e188] [cursor=pointer]:
+        - img [ref=e190]
+        - generic [ref=e192]: របាយការណ៍
+    - generic [ref=e193]:
+      - generic [ref=e194]:
+        - button "ប្ដូរទៅភាសាខ្មែរ" [ref=e195] [cursor=pointer]: KM
+        - button "ប្ដូរទៅភាសាអង់គ្លេស" [ref=e196] [cursor=pointer]: EN
+      - button "បើកម៉ឺនុយគណនី" [ref=e198] [cursor=pointer]:
+        - generic [ref=e199]: OU
+        - generic [ref=e200]:
+          - generic [ref=e201]: Owner User
+          - generic [ref=e202]: OWNER
+        - img [ref=e204]
+  - main [ref=e206]:
+    - generic [ref=e208]:
+      - banner "សូមស្វាគមន៍ត្រឡប់មកវិញ, Owner User" [ref=e209]:
+        - generic [ref=e210]:
+          - paragraph [ref=e211]: សាយ័ណ្ហសួស្តី
+          - heading "សូមស្វាគមន៍ត្រឡប់មកវិញ, Owner User" [level=1] [ref=e212]
+          - paragraph [ref=e213]: Sunday, 17 May 2026. នេះគឺជាទិដ្ឋភាពផ្ទាល់នៃការលក់ ស្ថានភាពវេន និងសម្ពាធស្តុក។
+        - generic [ref=e214]:
+          - generic [ref=e217]: មិនមានវេនបើក
+          - strong [ref=e218]: 0h 0m
+          - generic [ref=e219]: 0 ប្រតិបត្តិការបានដំណើរការថ្ងៃនេះ
+      - generic [ref=e220]:
+        - generic [ref=e221]:
+          - generic [ref=e222]:
+            - paragraph [ref=e223]: ទិដ្ឋភាពរួម
+            - heading "សង្ខេបអាជីវកម្ម" [level=2] [ref=e224]
+          - generic [ref=e225]:
+            - generic [ref=e226]: ចាប់ពី
+            - textbox "ចាប់ពី" [ref=e227]: 2026-04-30
+            - generic [ref=e228]: ដល់
+            - textbox "ដល់" [ref=e229]: 2026-05-17
+            - button "ធ្វើឱ្យស្រស់" [ref=e230] [cursor=pointer]:
+              - img [ref=e232]
+        - generic [ref=e234]:
+          - generic [ref=e235]:
+            - generic [ref=e236]:
+              - button "សង្ខេបការលក់ 4" [ref=e237] [cursor=pointer]:
+                - img [ref=e239]
+                - heading "សង្ខេបការលក់" [level=3] [ref=e241]
+                - generic [ref=e242]: "4"
+              - button "មើលទាំងអស់" [ref=e243] [cursor=pointer]:
+                - text: មើលទាំងអស់
+                - img [ref=e245]
+            - table [ref=e247]:
+              - rowgroup [ref=e248]:
+                - 'row "វិក្កយបត្រ # អតិថិជន ចំនួន ស្ថានភាព កាលបរិច្ឆេទ" [ref=e249]':
+                  - 'columnheader "វិក្កយបត្រ #" [ref=e250]'
+                  - columnheader "អតិថិជន" [ref=e251]
+                  - columnheader "ចំនួន" [ref=e252]
+                  - columnheader "ស្ថានភាព" [ref=e253]
+                  - columnheader "កាលបរិច្ឆេទ" [ref=e254]
+              - rowgroup [ref=e255]:
+                - row "HOLD-DEMO-0004 Golden Hotel Supply ៛ 180,000 ព្យួរ May 17, 2026" [ref=e256]:
+                  - cell "HOLD-DEMO-0004" [ref=e257]:
+                    - button "HOLD-DEMO-0004" [ref=e258] [cursor=pointer]
+                  - cell "Golden Hotel Supply" [ref=e259]:
+                    - button "Golden Hotel Supply" [ref=e260] [cursor=pointer]
+                  - cell "៛ 180,000" [ref=e261]
+                  - cell "ព្យួរ" [ref=e262]:
+                    - generic [ref=e263]: ព្យួរ
+                  - cell "May 17, 2026" [ref=e264]
+                - row "HOLD-DEMO-0003 Sokha Retail Customer ៛ 56,000 ព្យួរ May 17, 2026" [ref=e265]:
+                  - cell "HOLD-DEMO-0003" [ref=e266]:
+                    - button "HOLD-DEMO-0003" [ref=e267] [cursor=pointer]
+                  - cell "Sokha Retail Customer" [ref=e268]:
+                    - button "Sokha Retail Customer" [ref=e269] [cursor=pointer]
+                  - cell "៛ 56,000" [ref=e270]
+                  - cell "ព្យួរ" [ref=e271]:
+                    - generic [ref=e272]: ព្យួរ
+                  - cell "May 17, 2026" [ref=e273]
+                - row "INV-DEMO-0002 Lotus Mini Mart ៛ 380,000 CREDIT May 17, 2026" [ref=e274]:
+                  - cell "INV-DEMO-0002" [ref=e275]:
+                    - button "INV-DEMO-0002" [ref=e276] [cursor=pointer]
+                  - cell "Lotus Mini Mart" [ref=e277]:
+                    - button "Lotus Mini Mart" [ref=e278] [cursor=pointer]
+                  - cell "៛ 380,000" [ref=e279]
+                  - cell "CREDIT" [ref=e280]:
+                    - generic [ref=e281]: CREDIT
+                  - cell "May 17, 2026" [ref=e282]
+                - row "INV-DEMO-0001 អតិថិជនដើរចូល ៛ 58,500 បានបង់ប្រាក់ May 17, 2026" [ref=e283]:
+                  - cell "INV-DEMO-0001" [ref=e284]:
+                    - button "INV-DEMO-0001" [ref=e285] [cursor=pointer]
+                  - cell "អតិថិជនដើរចូល" [ref=e286]:
+                    - button "អតិថិជនដើរចូល" [ref=e287] [cursor=pointer]
+                  - cell "៛ 58,500" [ref=e288]
+                  - cell "បានបង់ប្រាក់" [ref=e289]:
+                    - generic [ref=e290]: បានបង់ប្រាក់
+                  - cell "May 17, 2026" [ref=e291]
+          - generic [ref=e292]:
+            - generic [ref=e293]:
+              - button "សង្ខេបការទិញ 0" [ref=e294] [cursor=pointer]:
+                - img [ref=e296]
+                - heading "សង្ខេបការទិញ" [level=3] [ref=e298]
+                - generic [ref=e299]: "0"
+              - button "មើលទាំងអស់" [ref=e300] [cursor=pointer]:
+                - text: មើលទាំងអស់
+                - img [ref=e302]
+            - table [ref=e304]:
+              - rowgroup [ref=e305]:
+                - 'row "លេខ PO # អ្នកផ្គត់ផ្គង់ ចំនួន ស្ថានភាព កាលបរិច្ឆេទ" [ref=e306]':
+                  - 'columnheader "លេខ PO #" [ref=e307]'
+                  - columnheader "អ្នកផ្គត់ផ្គង់" [ref=e308]
+                  - columnheader "ចំនួន" [ref=e309]
+                  - columnheader "ស្ថានភាព" [ref=e310]
+                  - columnheader "កាលបរិច្ឆេទ" [ref=e311]
+              - rowgroup [ref=e312]:
+                - row "គ្មានការទិញក្នុងចន្លោះពេលនេះ" [ref=e313]:
+                  - cell "គ្មានការទិញក្នុងចន្លោះពេលនេះ" [ref=e314]
+          - generic [ref=e315]:
+            - generic [ref=e316]:
+              - button "សង្ខេបចំណាយ 0" [ref=e317] [cursor=pointer]:
+                - img [ref=e319]
+                - heading "សង្ខេបចំណាយ" [level=3] [ref=e321]
+                - generic [ref=e322]: "0"
+              - button "មើលទាំងអស់" [ref=e323] [cursor=pointer]:
+                - text: មើលទាំងអស់
+                - img [ref=e325]
+            - table [ref=e327]:
+              - rowgroup [ref=e328]:
+                - 'row "ចំណាយ # ប្រភេទ ចំនួន ស្ថានភាព កាលបរិច្ឆេទ" [ref=e329]':
+                  - 'columnheader "ចំណាយ #" [ref=e330]'
+                  - columnheader "ប្រភេទ" [ref=e331]
+                  - columnheader "ចំនួន" [ref=e332]
+                  - columnheader "ស្ថានភាព" [ref=e333]
+                  - columnheader "កាលបរិច្ឆេទ" [ref=e334]
+              - rowgroup [ref=e335]:
+                - row "គ្មានចំណាយក្នុងចន្លោះពេលនេះ" [ref=e336]:
+                  - cell "គ្មានចំណាយក្នុងចន្លោះពេលនេះ" [ref=e337]
+          - generic [ref=e338]:
+            - generic [ref=e339]:
+              - button "ត្រូវទទួល 1" [ref=e340] [cursor=pointer]:
+                - img [ref=e342]
+                - heading "ត្រូវទទួល" [level=3] [ref=e344]
+                - generic [ref=e345]: "1"
+              - button "មើលទាំងអស់" [ref=e346] [cursor=pointer]:
+                - text: មើលទាំងអស់
+                - img [ref=e348]
+            - table [ref=e350]:
+              - rowgroup [ref=e351]:
+                - 'row "វិក្កយបត្រ # អតិថិជន ចំនួនត្រូវទទួល កាលបរិច្ឆេទកំណត់ ស្ថានភាព" [ref=e352]':
+                  - 'columnheader "វិក្កយបត្រ #" [ref=e353]'
+                  - columnheader "អតិថិជន" [ref=e354]
+                  - columnheader "ចំនួនត្រូវទទួល" [ref=e355]
+                  - columnheader "កាលបរិច្ឆេទកំណត់" [ref=e356]
+                  - columnheader "ស្ថានភាព" [ref=e357]
+              - rowgroup [ref=e358]:
+                - row "INV-DEMO-0002 Lotus Mini Mart ៛ 380,000 Jun 01, 2026 ជំពាក់" [ref=e359]:
+                  - cell "INV-DEMO-0002" [ref=e360]:
+                    - button "INV-DEMO-0002" [ref=e361] [cursor=pointer]
+                  - cell "Lotus Mini Mart" [ref=e362]:
+                    - button "Lotus Mini Mart" [ref=e363] [cursor=pointer]
+                  - cell "៛ 380,000" [ref=e364]
+                  - cell "Jun 01, 2026" [ref=e365]:
+                    - generic [ref=e367]: Jun 01, 2026
+                  - cell "ជំពាក់" [ref=e368]:
+                    - generic [ref=e369]: ជំពាក់
+          - generic [ref=e370]:
+            - generic [ref=e371]:
+              - button "ត្រូវបង់ 0" [ref=e372] [cursor=pointer]:
+                - img [ref=e374]
+                - heading "ត្រូវបង់" [level=3] [ref=e375]
+                - generic [ref=e376]: "0"
+              - button "មើលទាំងអស់" [ref=e377] [cursor=pointer]:
+                - text: មើលទាំងអស់
+                - img [ref=e379]
+            - table [ref=e381]:
+              - rowgroup [ref=e382]:
+                - 'row "លេខ PO # អ្នកផ្គត់ផ្គង់ ចំនួនត្រូវបង់ កាលបរិច្ឆេទកំណត់ ស្ថានភាព" [ref=e383]':
+                  - 'columnheader "លេខ PO #" [ref=e384]'
+                  - columnheader "អ្នកផ្គត់ផ្គង់" [ref=e385]
+                  - columnheader "ចំនួនត្រូវបង់" [ref=e386]
+                  - columnheader "កាលបរិច្ឆេទកំណត់" [ref=e387]
+                  - columnheader "ស្ថានភាព" [ref=e388]
+              - rowgroup [ref=e389]:
+                - row "គ្មានការទូទាត់ដែលមិនទាន់បង់" [ref=e390]:
+                  - cell "គ្មានការទូទាត់ដែលមិនទាន់បង់" [ref=e391]
+          - generic [ref=e392]:
+            - generic [ref=e393]:
+              - button "ការជូនដំណឹងស្តុក 0" [ref=e394] [cursor=pointer]:
+                - img [ref=e396]
+                - heading "ការជូនដំណឹងស្តុក" [level=3] [ref=e398]
+                - generic [ref=e399]: "0"
+              - button "មើលទាំងអស់" [ref=e400] [cursor=pointer]:
+                - text: មើលទាំងអស់
+                - img [ref=e402]
+            - table [ref=e404]:
+              - rowgroup [ref=e405]:
+                - row "ផលិតផល SKU បច្ចុប្បន្ន កម្រិតអប្បបរមា ស្ថានភាព" [ref=e406]:
+                  - columnheader "ផលិតផល" [ref=e407]
+                  - columnheader "SKU" [ref=e408]
+                  - columnheader "បច្ចុប្បន្ន" [ref=e409]
+                  - columnheader "កម្រិតអប្បបរមា" [ref=e410]
+                  - columnheader "ស្ថានភាព" [ref=e411]
+              - rowgroup [ref=e412]:
+                - row "ស្តុកទាំងអស់ស្ថានភាពល្អ" [ref=e413]:
+                  - cell "ស្តុកទាំងអស់ស្ថានភាពល្អ" [ref=e414]
+  - generic:
+    - alert

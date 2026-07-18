@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { NgFor, NgClass } from '@angular/common';
 import { ToastService } from '../services/toast.service';
+import { I18nService } from '../services/i18n.service';
 
 @Component({
   selector: 'app-toast-container',
@@ -34,7 +35,7 @@ import { ToastService } from '../services/toast.service';
           <button
             class="text-current opacity-50 hover:opacity-100 transition-opacity"
             (click)="fadeOut(toast)"
-            aria-label="Dismiss"
+            [attr.aria-label]="i18n.t('common.dismiss')"
           >
             ✕
           </button>
@@ -68,9 +69,11 @@ import { ToastService } from '../services/toast.service';
       }
     `,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToastContainerComponent {
   toastService = inject(ToastService);
+  i18n = inject(I18nService);
 
   trackById(index: number, toast: any): string {
     return toast.id;

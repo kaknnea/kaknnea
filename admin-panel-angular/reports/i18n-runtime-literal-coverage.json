@@ -1,0 +1,289 @@
+{
+  "generatedAt": "2026-05-11T14:36:24.360Z",
+  "totalHardcodedHits": 1934,
+  "covered": 1846,
+  "ignored": 88,
+  "uncovered": 0,
+  "coveredByModule": {
+    "settings": 233,
+    "customers": 214,
+    "pos-components": 212,
+    "pos": 117,
+    "sales-orders": 115,
+    "reports": 111,
+    "inventory": 108,
+    "purchases": 94,
+    "production": 92,
+    "tables": 69,
+    "other-income": 66,
+    "pos-pages": 57,
+    "modifiers": 51,
+    "sales-payments": 46,
+    "composites": 38,
+    "finance": 36,
+    "price-lists": 35,
+    "products": 35,
+    "transfers": 30,
+    "invoice": 21,
+    "help": 20,
+    "users": 18,
+    "stores": 15,
+    "core/shared": 8,
+    "expenses": 3,
+    "suppliers": 2
+  },
+  "uncoveredByModule": {},
+  "uncoveredSamples": [],
+  "ignoredSamples": [
+    {
+      "file": "src/app/features/customers/customer-detail-page.component.ts",
+      "line": 1089,
+      "text": "email@example.com"
+    },
+    {
+      "file": "src/app/features/customers/customer-detail-page.component.ts",
+      "line": 1263,
+      "text": "✕"
+    },
+    {
+      "file": "src/app/features/customers/customer-detail-page.component.ts",
+      "line": 1309,
+      "text": "✕"
+    },
+    {
+      "file": "src/app/features/customers/customer-detail-page.component.ts",
+      "line": 1354,
+      "text": "✕"
+    },
+    {
+      "file": "src/app/features/customers/customers-page.component.ts",
+      "line": 189,
+      "text": "warning"
+    },
+    {
+      "file": "src/app/features/customers/customers-page.component.ts",
+      "line": 233,
+      "text": "customer@email.com"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 81,
+      "text": "lock"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 96,
+      "text": "refresh"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 99,
+      "text": "add"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 103,
+      "text": "add"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 133,
+      "text": "receipt_long"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 137,
+      "text": "label"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 172,
+      "text": "warning"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 183,
+      "text": "receipt_long"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 222,
+      "text": "edit"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 225,
+      "text": "check_circle"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 256,
+      "text": "«"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 257,
+      "text": "‹"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 259,
+      "text": "›"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 260,
+      "text": "»"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 272,
+      "text": "warning"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 283,
+      "text": "label"
+    },
+    {
+      "file": "src/app/features/expenses/expenses-page.component.ts",
+      "line": 312,
+      "text": "edit"
+    },
+    {
+      "file": "src/app/features/help/help-page.component.ts",
+      "line": 78,
+      "text": "Alt"
+    },
+    {
+      "file": "src/app/features/help/help-page.component.ts",
+      "line": 82,
+      "text": "Alt"
+    },
+    {
+      "file": "src/app/features/help/help-page.component.ts",
+      "line": 86,
+      "text": "Alt"
+    },
+    {
+      "file": "src/app/features/help/help-page.component.ts",
+      "line": 90,
+      "text": "Esc"
+    },
+    {
+      "file": "src/app/features/inventory/inventory-page.component.ts",
+      "line": 264,
+      "text": "0\" [class.stock-out]=\"movement.quantity"
+    },
+    {
+      "file": "src/app/features/inventory/inventory-page.component.ts",
+      "line": 357,
+      "text": "0\" [class.stock-out]=\"movement.quantity"
+    },
+    {
+      "file": "src/app/features/inventory/inventory-page.component.ts",
+      "line": 731,
+      "text": "0\" [class.inventory-history-type-out]=\"movement.quantity"
+    },
+    {
+      "file": "src/app/features/inventory/inventory-page.component.ts",
+      "line": 739,
+      "text": "0\" [class.stock-out]=\"movement.quantity"
+    },
+    {
+      "file": "src/app/features/modifiers/modifiers-page.component.ts",
+      "line": 181,
+      "text": "warning"
+    },
+    {
+      "file": "src/app/features/modifiers/modifiers-page.component.ts",
+      "line": 194,
+      "text": "warning"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 69,
+      "text": "lock"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 83,
+      "text": "refresh"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 86,
+      "text": "add"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 90,
+      "text": "add"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 122,
+      "text": "label"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 146,
+      "text": "warning"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 184,
+      "text": "edit"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 185,
+      "text": "check_circle"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 213,
+      "text": "«"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 214,
+      "text": "‹"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 216,
+      "text": "›"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 217,
+      "text": "»"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 225,
+      "text": "warning"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 243,
+      "text": "edit"
+    },
+    {
+      "file": "src/app/features/other-income/other-income-page.component.ts",
+      "line": 250,
+      "text": "label"
+    },
+    {
+      "file": "src/app/features/pos/pos-page.component.ts",
+      "line": 177,
+      "text": "Enter"
+    },
+    {
+      "file": "src/app/features/pos/pos-page.component.ts",
+      "line": 178,
+      "text": "Esc"
+    }
+  ]
+}

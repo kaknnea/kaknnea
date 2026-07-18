@@ -10,7 +10,7 @@ import { formatCurrency } from '../../core/utils/currency.util';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ManagerApprovalModalComponent } from '../../pos/components/manager-approval-modal.component';
 
-type CustomerDetailTab = 'OVERVIEW' | 'ORDERS' | 'INVOICES' | 'PAYMENTS' | 'LEDGER' | 'NOTES';
+type CustomerDetailTab = 'OVERVIEW' | 'RECEIPTS' | 'INVOICES' | 'OPEN_BALANCE' | 'PAYMENTS' | 'REFUNDS' | 'ADJUSTMENTS' | 'LEDGER' | 'NOTES';
 
 interface RepaymentForm {
   amount: number;
@@ -35,14 +35,14 @@ interface RefundLineForm {
   standalone: true,
   imports: [NgFor, NgIf, NgClass, FormsModule, RouterLink, IconComponent, ManagerApprovalModalComponent, DecimalPipe],
   template: `
-    <div class="pos-page animate-slideUp" (click)="closeActionMenu()">
+    <div class="pos-page customer-detail-page animate-slideUp" (click)="closeActionMenu()">
 
       <!-- ── Page Header ────────────────────────────────────── -->
-      <div class="pos-section">
+      <div class="pos-section customer-detail-header">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex items-start gap-4">
             <!-- Avatar ring -->
-            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-xl font-bold shadow-md"
+            <div class="customer-avatar flex h-14 w-14 shrink-0 items-center justify-center text-xl font-bold"
                  [ngClass]="customerAvatarClass()">
               {{ customerInitials() }}
             </div>
@@ -73,7 +73,7 @@ interface RefundLineForm {
             <button class="pos-secondary-button" (click)="openRepaymentModal()" [disabled]="outstanding() <= 0">
               <app-icon name="add_card" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.collect_payment') }}
             </button>
-            <button class="pos-secondary-button" (click)="viewInPos()">
+            <button class="pos-button customer-primary-action" (click)="viewInPos()">
               <app-icon name="point_of_sale" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.new_sale') }}
             </button>
             <button class="pos-secondary-button customer-header-secondary" (click)="openOpeningBalanceModal()" [disabled]="hasOpeningBalanceHistory()" [title]="hasOpeningBalanceHistory() ? t('customers.opening_balance.already_exists') : ''">
@@ -90,17 +90,20 @@ interface RefundLineForm {
             </button>
             <div class="relative">
               <button class="pos-secondary-button customer-header-more" (click)="toggleHeaderMenu(); $event.stopPropagation()">
-                <app-icon name="more_vert" size="1rem" ariaHidden="true"></app-icon> {{ t('common.more_options') }}
+                <app-icon name="more_vert" size="1rem" ariaHidden="true"></app-icon> Balance Actions
               </button>
               <div *ngIf="headerMenuOpen()" class="customer-header-menu" (click)="$event.stopPropagation()">
                 <button class="customer-header-menu-item" (click)="openOpeningBalanceModal(); closeHeaderMenu()" [disabled]="hasOpeningBalanceHistory()">
-                  <app-icon name="account_balance" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.add_opening_balance') }}
+                  <app-icon name="account_balance" size="1rem" ariaHidden="true"></app-icon>
+                  <span><strong>Opening Balance</strong><small>Old debt before this system</small></span>
                 </button>
                 <button class="customer-header-menu-item" (click)="openAdjustmentModal('CREDIT_NOTE'); closeHeaderMenu()">
-                  <app-icon name="remove_circle_outline" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.credit_note') }}
+                  <app-icon name="remove_circle_outline" size="1rem" ariaHidden="true"></app-icon>
+                  <span><strong>Credit Note</strong><small>Reduce what customer owes</small></span>
                 </button>
                 <button class="customer-header-menu-item" (click)="openAdjustmentModal('DEBIT_NOTE'); closeHeaderMenu()">
-                  <app-icon name="add_circle_outline" size="1rem" ariaHidden="true"></app-icon> {{ t('customers.actions.debit_note') }}
+                  <app-icon name="add_circle_outline" size="1rem" ariaHidden="true"></app-icon>
+                  <span><strong>Debit Note</strong><small>Add extra amount owed</small></span>
                 </button>
                 <button class="customer-header-menu-item" (click)="reload(); closeHeaderMenu()">
                   <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('common.refresh') }}
@@ -112,11 +115,11 @@ interface RefundLineForm {
       </div>
 
       <!-- ── Financial Summary Row ──────────────────────────── -->
-      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="customer-summary-strip grid gap-0 sm:grid-cols-2 xl:grid-cols-4">
 
         <!-- Outstanding -->
-        <section class="pos-section cursor-pointer hover:border-amber-300 transition-colors"
-                 (click)="activeTab.set('INVOICES')">
+        <section class="customer-summary-panel cursor-pointer transition-colors"
+                 (click)="activeTab.set('OPEN_BALANCE')">
           <div class="pos-label">{{ t('customers.detail.outstanding_balance') }}</div>
           <div class="mt-1 text-3xl font-bold" [ngClass]="outstanding() > 0 ? 'text-amber-700' : 'text-emerald-700'">
             {{ formatCurrency(outstanding()) }}
@@ -141,24 +144,24 @@ interface RefundLineForm {
         </section>
 
         <!-- Total Sales -->
-        <section class="pos-section cursor-pointer hover:border-slate-300 transition-colors"
-                 (click)="activeTab.set('ORDERS')">
+        <section class="customer-summary-panel cursor-pointer transition-colors"
+                 (click)="activeTab.set('RECEIPTS')">
           <div class="pos-label">{{ t('customers.detail.total_sales') }}</div>
           <div class="mt-1 text-3xl font-bold text-slate-800">{{ formatCurrency(totalSales()) }}</div>
-          <div class="mt-1 text-xs text-slate-500">{{ invoices().length }} {{ t('customers.detail.orders_recorded') }}</div>
+          <div class="mt-1 text-xs text-slate-500">{{ invoices().length }} {{ t('customers.detail.sales_count') }}</div>
         </section>
 
         <!-- Total Paid -->
-        <section class="pos-section">
-          <div class="pos-label">{{ t('customers.detail.total_paid') }}</div>
+        <section class="customer-summary-panel">
+          <div class="pos-label">{{ t('customers.detail.collected_total') }}</div>
           <div class="mt-1 text-3xl font-bold text-emerald-700">{{ formatCurrency(totalPaid()) }}</div>
           <div class="mt-1 text-xs text-slate-500">{{ payments().length }} {{ t('customers.detail.payment_records') }}</div>
         </section>
 
         <!-- Credit Limit -->
-        <section class="pos-section">
+        <section class="customer-summary-panel">
           <div class="pos-label">{{ t('customers.detail.credit_available') }}</div>
-          <div class="mt-1 text-3xl font-bold text-slate-700">{{ formatCurrency(creditAvailable()) }}</div>
+          <div class="mt-1 text-3xl font-bold text-slate-700">{{ creditLimit() > 0 ? formatCurrency(creditAvailable()) : '—' }}</div>
           <div *ngIf="creditLimit() > 0" class="mt-1 text-xs text-slate-500">
             {{ t('customers.detail.limit') }} {{ formatCurrency(creditLimit()) }}
             <span *ngIf="customer()?.paymentTerms"> · {{ customer()?.paymentTerms }}</span>
@@ -168,33 +171,45 @@ interface RefundLineForm {
       </div>
 
       <!-- ── Tabs ───────────────────────────────────────────── -->
-      <div class="pos-section">
+      <div class="pos-section customer-tabs-section">
         <div class="customer-tab-shell">
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'OVERVIEW'"
-                  (click)="activeTab.set('OVERVIEW')">{{ t('customers.detail.tabs.overview') }}</button>
-          <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'ORDERS'"
-                  (click)="activeTab.set('ORDERS')">
-            {{ t('customers.detail.tabs.orders') }}<span class="customer-tab-count">{{ filteredInvoices().length }}</span>
+                  (click)="activeTab.set('OVERVIEW')">Overview</button>
+          <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'RECEIPTS'"
+                  (click)="activeTab.set('RECEIPTS')">
+            Sales Receipts<span class="customer-tab-count">{{ salesReceipts().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'INVOICES'"
                   (click)="activeTab.set('INVOICES')">
-            {{ t('customers.detail.tabs.invoices') }}<span class="customer-tab-count">{{ balanceDocuments().length }}</span>
+            Invoices<span class="customer-tab-count">{{ customerInvoices().length }}</span>
+          </button>
+          <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'OPEN_BALANCE'"
+                  (click)="activeTab.set('OPEN_BALANCE')">
+            Open Balance<span class="customer-tab-count">{{ balanceDocuments().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'PAYMENTS'"
                   (click)="activeTab.set('PAYMENTS')">
-            {{ t('customers.detail.tabs.payments') }}<span class="customer-tab-count">{{ filteredPayments().length }}</span>
+            Payments<span class="customer-tab-count">{{ filteredPayments().length }}</span>
+          </button>
+          <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'REFUNDS'"
+                  (click)="activeTab.set('REFUNDS')">
+            Refunds<span class="customer-tab-count">{{ refundRows().length }}</span>
+          </button>
+          <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'ADJUSTMENTS'"
+                  (click)="activeTab.set('ADJUSTMENTS')">
+            Adjustments<span class="customer-tab-count">{{ adjustmentRows().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'LEDGER'"
                   (click)="activeTab.set('LEDGER')">
-            {{ t('customers.detail.tabs.ledger') }}<span class="customer-tab-count">{{ ledgerRows().length }}</span>
+            Account History<span class="customer-tab-count">{{ ledgerRows().length }}</span>
           </button>
           <button class="customer-tab-button" [class.customer-tab-button-active]="activeTab() === 'NOTES'"
-                  (click)="activeTab.set('NOTES')">{{ t('customers.detail.tabs.notes') }}</button>
+                  (click)="activeTab.set('NOTES')">Notes</button>
         </div>
       </div>
 
       <!-- ── OVERVIEW ───────────────────────────────────────── -->
-      <div class="grid gap-4 xl:grid-cols-[1fr_1fr]" *ngIf="activeTab() === 'OVERVIEW'">
+      <div class="customer-overview-grid grid gap-4 xl:grid-cols-[1fr_1fr]" *ngIf="activeTab() === 'OVERVIEW'">
 
         <!-- Contact Details -->
         <section class="pos-section">
@@ -262,7 +277,7 @@ interface RefundLineForm {
             <div class="customer-flow-card">
               <div class="info-label">{{ t('customers.detail.average_sale') }}</div>
               <div class="mt-1 text-lg font-semibold text-slate-800">{{ formatCurrency(averageSale()) }}</div>
-              <div class="text-xs text-slate-400">{{ invoices().length }} {{ t('customers.detail.total_orders') }}</div>
+              <div class="text-xs text-slate-400">{{ invoices().length }} {{ t('customers.detail.sales_count') }}</div>
             </div>
             <div class="customer-flow-card">
               <div class="info-label">{{ t('customers.detail.last_payment') }}</div>
@@ -273,12 +288,13 @@ interface RefundLineForm {
         </section>
       </div>
 
-      <!-- ── SALE / INVOICE ─────────────────────────────────── -->
-      <section class="pos-section" *ngIf="activeTab() === 'ORDERS'">
+      <!-- ── SALES RECEIPTS ─────────────────────────────────── -->
+      <section class="pos-section" *ngIf="activeTab() === 'RECEIPTS'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="receipt_long" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.sales_orders.title') }}</div>
-            <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.sales_orders.subtitle') }}</div>
+            <div class="pos-label"><app-icon name="receipt_long" size="1.1rem" ariaHidden="true"></app-icon> Sales Receipts</div>
+            <div class="text-lg font-semibold text-slate-900">Paid sales where cash came in at sale time</div>
+            <div class="mt-1 text-sm text-slate-500">These are completed sales. They normally do not remain in customer balance.</div>
           </div>
           <div class="flex flex-wrap gap-2">
             <button class="pos-secondary-button" (click)="openCustomerSalesOrders()">{{ t('customers.detail.sales_orders.all') }}</button>
@@ -286,31 +302,30 @@ interface RefundLineForm {
         </div>
 
         <div class="mt-3 flex flex-wrap gap-2">
-          <span class="pos-pill pos-pill-muted text-[11px]">DRAFT</span>
-          <span class="pos-pill pos-pill-warning text-[11px]">CREDIT</span>
-          <span class="pos-pill pos-pill-success text-[11px]">PAID</span>
-          <span class="pos-pill pos-pill-danger text-[11px]">VOID</span>
-          <span class="pos-pill pos-pill-danger text-[11px]">REFUNDED</span>
+          <span class="pos-pill pos-pill-success text-[11px]">Paid immediately</span>
+          <span class="pos-pill pos-pill-muted text-[11px]">Print anytime</span>
+          <span class="pos-pill pos-pill-warning text-[11px]">Refund to correct</span>
+          <span class="pos-pill pos-pill-muted text-[11px]">Edit from Options</span>
         </div>
 
         <div class="mt-3 flex flex-wrap items-center gap-2">
           <input class="pos-input flex-1" placeholder="Search by #, status..."
                  [ngModel]="invoiceQuery()" (ngModelChange)="updateInvoiceQuery($event)" />
-          <div class="pos-tag">{{ filteredInvoices().length }} results</div>
+          <div class="pos-tag">{{ salesReceipts().length }} receipts</div>
         </div>
 
-        <div class="mt-4 customer-table-shell overflow-hidden">
-          <div class="grid grid-cols-[64px_1fr_1fr_1fr_1fr_1fr_48px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <div>{{ t('customers.detail.sales_orders.table.sale') }}</div><div>{{ t('customers.detail.sales_orders.table.status') }}</div><div>{{ t('customers.detail.sales_orders.table.date') }}</div>
+        <div class="mt-4 customer-table-shell overflow-visible">
+          <div class="grid grid-cols-[120px_1fr_1fr_1fr_1fr_1fr_80px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <div>Receipt</div><div>Status</div><div>Date</div>
             <div class="text-right">{{ t('customers.detail.sales_orders.table.total') }}</div>
             <div class="text-right">{{ t('customers.detail.sales_orders.table.paid') }}</div>
             <div class="text-right">{{ t('customers.detail.sales_orders.table.balance') }}</div>
-            <div></div>
+            <div class="text-right">Action</div>
           </div>
           <div class="max-h-[420px] divide-y divide-slate-100 overflow-y-auto">
             <div *ngFor="let sale of pagedInvoices()"
-                 class="grid grid-cols-[64px_1fr_1fr_1fr_1fr_1fr_48px] items-center gap-2 px-4 py-3 transition-colors hover:bg-slate-50">
-              <div class="font-mono text-sm font-bold text-slate-700">#{{ sale.saleId }}</div>
+                 class="grid grid-cols-[120px_1fr_1fr_1fr_1fr_1fr_80px] items-center gap-2 px-4 py-3 transition-colors hover:bg-slate-50">
+              <div class="font-mono text-sm font-bold text-slate-700">{{ saleDocumentNumber(sale) }}</div>
               <div>
                 <span class="pos-pill" [ngClass]="saleStatusClass(sale.status)">{{ sale.status }}</span>
               </div>
@@ -323,21 +338,23 @@ interface RefundLineForm {
               </div>
               <div class="relative">
                 <button class="h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"
-                        (click)="toggleActionMenu(sale.saleId); $event.stopPropagation()">⋯</button>
+                        (click)="toggleActionMenu($event, sale.saleId); $event.stopPropagation()">⋯</button>
                 <div *ngIf="actionMenuOpen() === sale.saleId"
-                     class="absolute right-0 top-10 z-20 min-w-[180px] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                     class="fixed z-[90] min-w-[180px] -translate-y-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                     [style.top.px]="actionMenuPosition()?.top"
+                     [style.left.px]="actionMenuPosition()?.left"
                      (click)="$event.stopPropagation()">
                   <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
-                          (click)="openInvoicePdf(sale.saleId)">
-                    <app-icon name="picture_as_pdf" size="0.9rem" ariaHidden="true"></app-icon> Invoice PDF
+                          (click)="openInvoicePdf(sale)">
+                    <app-icon name="picture_as_pdf" size="0.9rem" ariaHidden="true"></app-icon> A4 Receipt
                   </button>
                   <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
-                          (click)="openInvoicePdf(sale.saleId, true)">
+                          (click)="openInvoicePdf(sale, true)">
                     <app-icon name="print" size="0.9rem" ariaHidden="true"></app-icon> Thermal Print
                   </button>
                   <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
-                          (click)="openReceiptModal(sale.saleId)">
-                    <app-icon name="receipt" size="0.9rem" ariaHidden="true"></app-icon> Receipt
+                          (click)="openReceiptModal(sale)">
+                    <app-icon name="receipt" size="0.9rem" ariaHidden="true"></app-icon> Preview Receipt
                   </button>
                   <div class="my-1 border-t border-slate-100"></div>
                   <button *ngIf="sale.status === 'CREDIT'"
@@ -350,20 +367,28 @@ interface RefundLineForm {
                           (click)="openRefundModal(sale)">
                     <app-icon name="undo" size="0.9rem" ariaHidden="true"></app-icon> Issue Refund
                   </button>
-                  <button *ngIf="canVoidSale(sale.status)"
-                          class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          (click)="editSale(sale)">
+                    <app-icon name="edit" size="0.9rem" ariaHidden="true"></app-icon> Edit
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
                           (click)="voidSale(sale.saleId)">
-                    <app-icon name="cancel" size="0.9rem" ariaHidden="true"></app-icon> Void Sale
+                    <app-icon name="cancel" size="0.9rem" ariaHidden="true"></app-icon> Cancel/Void
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
+                          type="button"
+                          (click)="deleteSale(sale)">
+                    <app-icon name="delete" size="0.9rem" ariaHidden="true"></app-icon> Delete
                   </button>
                 </div>
               </div>
             </div>
-            <div *ngIf="!filteredInvoices().length" class="px-4 py-10 text-center text-sm text-slate-400">
-              {{ t('customers.detail.sales_orders.empty') }}
+            <div *ngIf="!salesReceipts().length" class="px-4 py-10 text-center text-sm text-slate-400">
+              No paid sales receipts for this customer.
             </div>
           </div>
         </div>
-        <div class="mt-3 flex items-center justify-between text-xs text-slate-400" *ngIf="filteredInvoices().length">
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400" *ngIf="salesReceipts().length > invoicePageSize">
           <span>{{ t('common.page') }} {{ invoicePage() + 1 }} {{ t('common.of') }} {{ Math.max(1, invoiceTotalPages()) }}</span>
           <div class="flex gap-2">
             <button class="pos-secondary-button" (click)="previousInvoicePage()" [disabled]="invoicePage() === 0">←</button>
@@ -372,41 +397,168 @@ interface RefundLineForm {
         </div>
       </section>
 
-      <!-- ── BALANCE DOCUMENTS ──────────────────────────────── -->
+      <!-- ── INVOICES ───────────────────────────────────────── -->
       <section class="pos-section" *ngIf="activeTab() === 'INVOICES'">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="pending_actions" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.receivables.title') }}</div>
-            <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.receivables.subtitle') }}</div>
+            <div class="pos-label"><app-icon name="receipt_long" size="1.1rem" ariaHidden="true"></app-icon> Invoices</div>
+            <div class="text-lg font-semibold text-slate-900">Bills the customer needs to pay</div>
+            <div class="mt-1 text-sm text-slate-500">Invoices increase customer balance until payment is collected.</div>
+          </div>
+          <div class="pos-tag bg-amber-100 text-amber-700 border-amber-200 text-sm font-bold">
+            {{ customerInvoices().length }} invoices
+          </div>
+        </div>
+
+        <div class="mt-4 customer-table-shell overflow-hidden">
+          <div class="grid grid-cols-[130px_130px_130px_110px_120px_minmax(120px,1fr)_minmax(120px,1fr)_280px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <div>Invoice #</div>
+            <div>Invoice Date</div>
+            <div>Due Date</div>
+            <div>Age</div>
+            <div>Status</div>
+            <div class="text-right">Remaining</div>
+            <div class="text-right">Amount</div>
+            <div class="text-right">Action</div>
+          </div>
+          <div class="divide-y divide-slate-100">
+            <div *ngFor="let sale of customerInvoices()"
+                 class="grid grid-cols-[130px_130px_130px_110px_120px_minmax(120px,1fr)_minmax(120px,1fr)_280px] items-center gap-2 px-4 py-3">
+              <div class="font-mono text-sm font-bold text-slate-700">{{ saleDocumentNumber(sale) }}</div>
+              <div class="text-xs text-slate-500">{{ formatDateOnly(sale.createdAt) }}</div>
+              <div class="text-xs font-semibold" [ngClass]="invoiceDueClass(sale)">{{ formatDateOnly(invoiceDueDate(sale)) }}</div>
+              <div><span class="pos-pill text-[10px]" [ngClass]="invoiceAgeClass(sale)">{{ invoiceAgeText(sale) }}</span></div>
+              <div><span class="pos-pill" [ngClass]="saleStatusClass(sale.status)">{{ invoiceBusinessStatus(sale) }}</span></div>
+              <div class="text-right text-sm font-bold" [ngClass]="saleBalance(sale) > 0 ? 'text-amber-700' : 'text-emerald-600'">
+                {{ saleBalance(sale) > 0 ? formatCurrency(saleBalance(sale)) : 'Settled' }}
+              </div>
+              <div class="text-right text-sm font-semibold text-slate-700">{{ formatCurrency(sale.grandTotal) }}</div>
+              <div class="relative flex justify-end">
+                <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="toggleActionMenu($event, sale.saleId); $event.stopPropagation()">
+                  Options
+                </button>
+                <div *ngIf="actionMenuOpen() === sale.saleId"
+                     class="fixed z-[90] min-w-[190px] -translate-y-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                     [style.top.px]="actionMenuPosition()?.top"
+                     [style.left.px]="actionMenuPosition()?.left"
+                     (click)="$event.stopPropagation()">
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" (click)="openInvoicePdf(sale)">
+                    <app-icon name="visibility" size="0.9rem" ariaHidden="true"></app-icon> View
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" (click)="editSale(sale)">
+                    <app-icon name="edit" size="0.9rem" ariaHidden="true"></app-icon> Edit
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-blue-700 hover:bg-blue-50" (click)="openRepaymentForSale(sale)">
+                    <app-icon name="add_card" size="0.9rem" ariaHidden="true"></app-icon> Collect
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-amber-700 hover:bg-amber-50" (click)="openRefundModal(sale)">
+                    <app-icon name="undo" size="0.9rem" ariaHidden="true"></app-icon> Refund
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50" (click)="voidSale(sale.saleId)">
+                    <app-icon name="cancel" size="0.9rem" ariaHidden="true"></app-icon> Cancel/Void
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50" (click)="deleteSale(sale)">
+                    <app-icon name="delete" size="0.9rem" ariaHidden="true"></app-icon> Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div *ngIf="!customerInvoices().length" class="px-4 py-10 text-center text-sm text-slate-400">
+              No unpaid or credit invoices for this customer.
+            </div>
+          </div>
+        </div>
+        <div class="customer-rule-note mt-3">
+          <strong>Business rule:</strong> use Options to view, edit, collect, refund, cancel, or delete invoice transactions. Delete is kept as an auditable cancellation so reports and balances stay traceable.
+        </div>
+      </section>
+
+      <!-- ── BALANCE DOCUMENTS ──────────────────────────────── -->
+      <section class="pos-section" *ngIf="activeTab() === 'OPEN_BALANCE'">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="pos-label"><app-icon name="pending_actions" size="1.1rem" ariaHidden="true"></app-icon> Open Balance</div>
+            <div class="text-lg font-semibold text-slate-900">What this customer still owes today</div>
+            <div class="mt-1 text-sm text-slate-500">Use this page for collection and balance corrections.</div>
           </div>
           <div class="pos-tag bg-amber-100 text-amber-700 border-amber-200 text-sm font-bold">
             {{ t('customers.detail.receivables.total') }}: {{ formatCurrency(outstanding()) }}
           </div>
         </div>
 
+        <div class="customer-business-actions">
+          <button type="button" class="customer-business-action customer-business-action-primary" (click)="openRepaymentModal()" [disabled]="outstanding() <= 0">
+            <strong>Collect Payment</strong>
+            <span>Cash comes in, balance goes down</span>
+          </button>
+          <button type="button" class="customer-business-action" (click)="openOpeningBalanceModal()" [disabled]="hasOpeningBalanceHistory()" [title]="hasOpeningBalanceHistory() ? t('customers.opening_balance.already_exists') : ''">
+            <strong>Opening Balance</strong>
+            <span>Old debt before using system</span>
+          </button>
+          <button type="button" class="customer-business-action" (click)="openAdjustmentModal('DEBIT_NOTE')">
+            <strong>Debit Note</strong>
+            <span>Add extra amount owed</span>
+          </button>
+          <button type="button" class="customer-business-action" (click)="openAdjustmentModal('CREDIT_NOTE')">
+            <strong>Credit Note</strong>
+            <span>Reduce what customer owes</span>
+          </button>
+        </div>
+
         <div class="mt-4 customer-table-shell overflow-hidden">
-          <div class="grid grid-cols-[92px_1fr_1fr_1fr_1fr_56px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <div class="grid grid-cols-[120px_140px_170px_minmax(140px,1fr)_minmax(220px,1.2fr)_220px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             <div>{{ t('customers.detail.receivables.table.reference') }}</div>
-            <div>{{ t('customers.detail.receivables.table.type') }}</div>
+            <div>Reason</div>
             <div>{{ t('customers.detail.receivables.table.date') }}</div>
-            <div class="text-right">{{ t('customers.detail.receivables.table.amount') }}</div>
+            <div class="text-right">{{ t('customers.detail.receivables.table.amount_due') }}</div>
             <div>{{ t('customers.detail.receivables.table.note') }}</div>
-            <div></div>
+            <div class="text-right">{{ t('sales_orders.table.actions') }}</div>
           </div>
           <div class="divide-y divide-slate-100">
             <div *ngFor="let entry of balanceDocuments()"
-                 class="grid grid-cols-[92px_1fr_1fr_1fr_1fr_56px] items-center gap-2 px-4 py-3">
+                 class="grid grid-cols-[120px_140px_170px_minmax(140px,1fr)_minmax(220px,1.2fr)_220px] items-center gap-2 px-4 py-3">
               <div class="font-mono text-sm font-bold text-slate-700">{{ balanceDocumentReference(entry) }}</div>
               <div><span class="pos-pill" [ngClass]="balanceDocumentClass(entry)">{{ balanceDocumentType(entry) }}</span></div>
               <div class="text-xs text-slate-500">{{ formatDate(entry.createdAt) }}</div>
               <div class="text-right text-sm font-bold" [ngClass]="balanceDocumentAmountClass(entry)">{{ formatCurrency(balanceDocumentAmount(entry)) }}</div>
               <div class="truncate text-xs text-slate-500" [title]="entry.note || ''">{{ entry.note || '—' }}</div>
-              <div class="text-right">
-                <button *ngIf="entry.entryType === 'CREDIT_SALE'"
-                        class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
-                        (click)="openRepaymentForSale(entry)">
-                  {{ t('customers.actions.collect_payment') }}
+              <div class="relative flex justify-end">
+                <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" type="button"
+                        (click)="toggleActionMenu($event, balanceActionKey(entry)); $event.stopPropagation()">
+                  Options
                 </button>
+                <div *ngIf="actionMenuOpen() === balanceActionKey(entry)"
+                     class="fixed z-[90] min-w-[190px] -translate-y-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                     [style.top.px]="actionMenuPosition()?.top"
+                     [style.left.px]="actionMenuPosition()?.left"
+                     (click)="$event.stopPropagation()">
+                  <button *ngIf="entry.entryType === 'CREDIT_SALE'"
+                          class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          (click)="openInvoicePdf(entry)">
+                    <app-icon name="visibility" size="0.9rem" ariaHidden="true"></app-icon> View
+                  </button>
+                  <button *ngIf="entry.entryType === 'CREDIT_SALE'"
+                          class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-blue-700 hover:bg-blue-50"
+                          (click)="openRepaymentForSale(entry)">
+                    <app-icon name="add_card" size="0.9rem" ariaHidden="true"></app-icon> Collect
+                  </button>
+                  <button *ngIf="entry.entryType === 'CREDIT_SALE'"
+                          class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          (click)="editSale(entry)">
+                    <app-icon name="edit" size="0.9rem" ariaHidden="true"></app-icon> Edit
+                  </button>
+                  <button *ngIf="entry.entryType === 'CREDIT_SALE'"
+                          class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
+                          (click)="deleteSale(entry)">
+                    <app-icon name="delete" size="0.9rem" ariaHidden="true"></app-icon> Delete
+                  </button>
+                  <button *ngIf="entry.entryType !== 'CREDIT_SALE'"
+                          class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          type="button"
+                          (click)="showLedgerLockedReason(entry)">
+                    <app-icon name="info" size="0.9rem" ariaHidden="true"></app-icon> Details
+                  </button>
+                </div>
               </div>
             </div>
             <div *ngIf="!balanceDocuments().length" class="px-4 py-10 text-center text-sm text-slate-400">
@@ -436,21 +588,32 @@ interface RefundLineForm {
         </div>
 
         <div class="mt-4 customer-table-shell overflow-hidden">
-          <div class="grid grid-cols-[1fr_1fr_1fr_1fr_80px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <div>{{ t('customers.detail.payments.table.date') }}</div><div>{{ t('customers.detail.payments.table.method') }}</div><div>{{ t('customers.detail.payments.table.reference') }}</div>
+          <div class="grid grid-cols-[1fr_1fr_1.1fr_1fr_1fr_90px_120px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <div>{{ t('customers.detail.payments.table.date') }}</div><div>Type</div><div>Source</div><div>{{ t('customers.detail.payments.table.method') }}</div>
             <div class="text-right">{{ t('customers.detail.payments.table.amount') }}</div>
             <div class="text-center">{{ t('customers.detail.payments.table.status') }}</div>
+            <div class="text-right">Action</div>
           </div>
           <div class="max-h-[420px] divide-y divide-slate-100 overflow-y-auto">
             <div *ngFor="let p of pagedPayments()"
-                 class="grid grid-cols-[1fr_1fr_1fr_1fr_80px] items-center gap-2 px-4 py-3">
+                 class="grid grid-cols-[1fr_1fr_1.1fr_1fr_1fr_90px_120px] items-center gap-2 px-4 py-3">
               <div class="text-xs text-slate-500">{{ formatDate(p.createdAt) }}</div>
+              <div><span class="pos-pill text-[10px]" [ngClass]="paymentBusinessTypeClass(p)">{{ paymentBusinessType(p) }}</span></div>
+              <div class="font-mono text-xs font-semibold">
+                <a *ngIf="paymentSourceRoute(p) as sourceRoute; else paymentSourceText"
+                   class="text-blue-700 underline-offset-2 hover:text-blue-900 hover:underline"
+                   [routerLink]="sourceRoute">
+                  {{ paymentSourceReference(p) }}
+                </a>
+                <ng-template #paymentSourceText>
+                  <span class="text-slate-600">{{ paymentSourceReference(p) }}</span>
+                </ng-template>
+              </div>
               <div>
                 <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [ngClass]="paymentMethodClass(p.paymentMethod)">
                   {{ paymentMethodLabel(p.paymentMethod) }}
                 </span>
               </div>
-              <div class="font-mono text-xs text-slate-500">{{ p.referenceNumber || '—' }}</div>
               <div class="text-right text-sm font-bold" [ngClass]="Number(p.amount) < 0 ? 'text-rose-600' : 'text-emerald-700'">
                 {{ formatCurrency(p.amount) }}
               </div>
@@ -459,11 +622,38 @@ interface RefundLineForm {
                   {{ p.status }}
                 </span>
               </div>
+              <div class="relative flex justify-end">
+                <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" type="button"
+                        (click)="toggleActionMenu($event, paymentActionKey(p)); $event.stopPropagation()">
+                  Options
+                </button>
+                <div *ngIf="actionMenuOpen() === paymentActionKey(p)"
+                     class="fixed z-[90] min-w-[190px] -translate-y-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                     [style.top.px]="actionMenuPosition()?.top"
+                     [style.left.px]="actionMenuPosition()?.left"
+                     (click)="$event.stopPropagation()">
+                  <button *ngIf="p.saleId" class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" (click)="openPaymentSource(p)">
+                    <app-icon name="visibility" size="0.9rem" ariaHidden="true"></app-icon> View Source
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" type="button" (click)="editPayment(p)">
+                    <app-icon name="edit" size="0.9rem" ariaHidden="true"></app-icon> Edit
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50" type="button" (click)="deletePayment(p)">
+                    <app-icon name="delete" size="0.9rem" ariaHidden="true"></app-icon> Delete
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" type="button" (click)="showPaymentLockedReason(p)">
+                    <app-icon name="info" size="0.9rem" ariaHidden="true"></app-icon> Details
+                  </button>
+                </div>
+              </div>
             </div>
             <div *ngIf="!filteredPayments().length" class="px-4 py-10 text-center text-sm text-slate-400">
               {{ t('customers.detail.payments.empty') }}
             </div>
           </div>
+        </div>
+        <div class="customer-rule-note mt-3">
+          <strong>Business rule:</strong> payment actions are under Options. For cash accuracy, payment mistakes are corrected with refund, credit note, debit note, or a new collection entry.
         </div>
         <div class="mt-3 flex items-center justify-between text-xs text-slate-400" *ngIf="filteredPayments().length">
           <span>Page {{ paymentPage() + 1 }} / {{ Math.max(1, paymentTotalPages()) }}</span>
@@ -474,6 +664,116 @@ interface RefundLineForm {
         </div>
       </section>
 
+      <!-- ── REFUNDS ────────────────────────────────────────── -->
+      <section class="pos-section" *ngIf="activeTab() === 'REFUNDS'">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="pos-label"><app-icon name="undo" size="1.1rem" ariaHidden="true"></app-icon> Refunds</div>
+            <div class="text-lg font-semibold text-slate-900">Money returned to the customer</div>
+            <div class="mt-1 text-sm text-slate-500">Use this tab to explain returned goods, reversed sales, and customer cash going out.</div>
+          </div>
+          <div class="pos-tag bg-rose-100 text-rose-700 border-rose-200">{{ refundRows().length }} refunds</div>
+        </div>
+
+        <div class="mt-4 customer-table-shell overflow-hidden">
+          <div class="grid grid-cols-[130px_170px_170px_minmax(140px,1fr)_minmax(220px,1.4fr)_120px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <div>Reference</div><div>Date</div><div class="text-right">Amount</div><div>Status</div><div>Reason</div><div class="text-right">Action</div>
+          </div>
+          <div class="divide-y divide-slate-100">
+            <div *ngFor="let row of refundRows()"
+                 class="grid grid-cols-[130px_170px_170px_minmax(140px,1fr)_minmax(220px,1.4fr)_120px] items-center gap-2 px-4 py-3">
+              <div class="font-mono text-sm font-bold text-slate-700">{{ row.reference }}</div>
+              <div class="text-xs text-slate-500">{{ formatDate(row.createdAt) }}</div>
+              <div class="text-right text-sm font-bold text-rose-700">{{ formatCurrency(row.amount) }}</div>
+              <div><span class="pos-pill pos-pill-danger">{{ row.status }}</span></div>
+              <div class="truncate text-xs text-slate-500" [title]="row.reason">{{ row.reason || '—' }}</div>
+              <div class="relative flex justify-end">
+                <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" type="button"
+                        (click)="toggleActionMenu($event, row.actionId); $event.stopPropagation()">
+                  Options
+                </button>
+                <div *ngIf="actionMenuOpen() === row.actionId"
+                     class="fixed z-[90] min-w-[190px] -translate-y-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                     [style.top.px]="actionMenuPosition()?.top"
+                     [style.left.px]="actionMenuPosition()?.left"
+                     (click)="$event.stopPropagation()">
+                  <button *ngIf="row.saleId" class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" (click)="openInvoicePdf(row)">
+                    <app-icon name="visibility" size="0.9rem" ariaHidden="true"></app-icon> View Source
+                  </button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" type="button" (click)="showRefundLockedReason(row)">
+                    <app-icon name="info" size="0.9rem" ariaHidden="true"></app-icon> Details
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div *ngIf="!refundRows().length" class="px-4 py-10 text-center text-sm text-slate-400">
+              No refunds recorded for this customer.
+            </div>
+          </div>
+        </div>
+        <div class="customer-rule-note mt-3">
+          <strong>Business rule:</strong> refunds reverse paid sales and explain money returned to the customer. They should remain visible for audit and cash reconciliation.
+        </div>
+      </section>
+
+      <!-- ── ADJUSTMENTS ────────────────────────────────────── -->
+      <section class="pos-section" *ngIf="activeTab() === 'ADJUSTMENTS'">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="pos-label"><app-icon name="tune" size="1.1rem" ariaHidden="true"></app-icon> Adjustments</div>
+            <div class="text-lg font-semibold text-slate-900">Opening balance, debit notes, and credit notes</div>
+            <div class="mt-1 text-sm text-slate-500">Use this tab for old debt before the system and manager-approved balance corrections.</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs" (click)="openOpeningBalanceModal()" [disabled]="hasOpeningBalanceHistory()">Opening Balance</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs" (click)="openAdjustmentModal('DEBIT_NOTE')">Debit Note</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs" (click)="openAdjustmentModal('CREDIT_NOTE')">Credit Note</button>
+          </div>
+        </div>
+
+        <div class="mt-4 customer-table-shell overflow-hidden">
+          <div class="grid grid-cols-[170px_150px_150px_minmax(130px,1fr)_150px_minmax(220px,1.3fr)_120px] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <div>Date</div><div>Type</div><div>Reference</div><div class="text-right">Amount</div><div>Balance Impact</div><div>Note</div><div class="text-right">Action</div>
+          </div>
+          <div class="divide-y divide-slate-100">
+            <div *ngFor="let row of adjustmentRows()"
+                 class="grid grid-cols-[170px_150px_150px_minmax(130px,1fr)_150px_minmax(220px,1.3fr)_120px] items-center gap-2 px-4 py-3">
+              <div class="text-xs text-slate-500">{{ formatDate(row.createdAt) }}</div>
+              <div><span class="pos-pill" [ngClass]="ledgerTypeClass(row)">{{ ledgerTypeLabel(row) }}</span></div>
+              <div class="font-mono text-xs font-semibold text-slate-700">{{ ledgerRef(row) }}</div>
+              <div class="text-right text-sm font-bold" [ngClass]="Number(row.amount) >= 0 ? 'text-amber-700' : 'text-emerald-700'">
+                {{ formatCurrency(Math.abs(Number(row.amount || 0))) }}
+              </div>
+              <div class="text-sm font-semibold" [ngClass]="adjustmentImpactClass(row)">
+                {{ adjustmentImpactLabel(row) }}
+              </div>
+              <div class="truncate text-xs text-slate-500" [title]="row.note || row.reason || ''">{{ row.note || row.reason || '—' }}</div>
+              <div class="relative flex justify-end">
+                <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" type="button"
+                        (click)="toggleActionMenu($event, ledgerActionKey(row)); $event.stopPropagation()">
+                  Options
+                </button>
+                <div *ngIf="actionMenuOpen() === ledgerActionKey(row)"
+                     class="fixed z-[90] min-w-[190px] -translate-y-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                     [style.top.px]="actionMenuPosition()?.top"
+                     [style.left.px]="actionMenuPosition()?.left"
+                     (click)="$event.stopPropagation()">
+                  <button class="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" type="button" (click)="showLedgerLockedReason(row)">
+                    <app-icon name="info" size="0.9rem" ariaHidden="true"></app-icon> Details
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div *ngIf="!adjustmentRows().length" class="px-4 py-10 text-center text-sm text-slate-400">
+              No opening balance or adjustment notes for this customer.
+            </div>
+          </div>
+        </div>
+        <div class="customer-rule-note mt-3">
+          <strong>Business rule:</strong> adjustments are manager corrections. Use Debit Note to add owed amount, Credit Note to reduce owed amount, and Opening Balance only once for old debt before this system.
+        </div>
+      </section>
+
       <!-- ── LEDGER ─────────────────────────────────────────── -->
       <section class="pos-section" *ngIf="activeTab() === 'LEDGER'">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -481,15 +781,21 @@ interface RefundLineForm {
             <div class="pos-label"><app-icon name="account_balance" size="1.1rem" ariaHidden="true"></app-icon> {{ t('customers.detail.ledger.title') }}</div>
             <div class="text-lg font-semibold text-slate-900">{{ t('customers.detail.ledger.subtitle') }}</div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center justify-end gap-2">
             <div class="pos-tag bg-slate-100 text-slate-700 border-slate-200">{{ ledgerRows().length }} {{ t('customers.detail.ledger.entries') }}</div>
             <div class="pos-tag" [ngClass]="ledgerClosingBalance() > 0 ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200'">
               {{ t('customers.detail.ledger.balance') }} {{ formatCurrency(ledgerClosingBalance()) }}
             </div>
-            <button class="pos-secondary-button" (click)="printLedger()">
+            <button class="pos-secondary-button inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2" (click)="printLedger()">
               <app-icon name="print" size="1rem" ariaHidden="true"></app-icon> {{ t('common.print') }}
             </button>
           </div>
+        </div>
+        <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          <div class="font-semibold text-slate-800">{{ t('customers.detail.ledger.summary_title') }}</div>
+          <div class="mt-1">{{ t('customers.detail.ledger.summary_copy')
+            .replace('{balance}', formatCurrency(outstanding()))
+            .replace('{entries}', String(ledgerRows().length)) }}</div>
         </div>
 
         <!-- Credit Hold warning banner -->
@@ -521,9 +827,9 @@ interface RefundLineForm {
           <div class="grid grid-cols-[100px_120px_90px_70px_100px_100px_110px_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             <div>{{ t('customers.detail.ledger.table.date') }}</div><div>{{ t('customers.detail.ledger.table.reference') }}</div><div>{{ t('customers.detail.ledger.table.type') }}</div>
             <div class="text-right">{{ t('customers.detail.ledger.table.aging') }}</div>
-            <div class="text-right">{{ t('customers.detail.ledger.table.debit') }}</div>
-            <div class="text-right">{{ t('customers.detail.ledger.table.credit') }}</div>
-            <div class="text-right">{{ t('customers.detail.ledger.table.running_balance') }}</div>
+            <div class="text-right">{{ t('customers.detail.ledger.table.increase') }}</div>
+            <div class="text-right">{{ t('customers.detail.ledger.table.payment') }}</div>
+            <div class="text-right">{{ t('customers.detail.ledger.table.balance_after') }}</div>
             <div>{{ t('customers.detail.ledger.table.note') }}</div>
           </div>
           <div class="max-h-[480px] divide-y divide-slate-100 overflow-y-auto">
@@ -590,7 +896,7 @@ interface RefundLineForm {
           <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
             <div class="text-xs font-semibold uppercase tracking-wide text-amber-700">{{ t('customers.detail.repayment_modal.outstanding_balance') }}</div>
             <div class="mt-1 text-2xl font-bold text-amber-800">{{ formatCurrency(outstanding()) }}</div>
-            <div class="mt-0.5 text-xs text-amber-600">{{ openReceivables().length }} {{ t('customers.detail.repayment_modal.open_invoices') }}</div>
+            <div class="mt-0.5 text-xs text-amber-600">{{ collectableSales().length }} {{ t('customers.detail.repayment_modal.open_invoices') }}</div>
           </div>
 
           <div class="mt-4 grid grid-cols-3 gap-2">
@@ -607,11 +913,11 @@ interface RefundLineForm {
           </div>
 
           <div class="mt-4 grid gap-3">
-            <div *ngIf="openReceivables().length > 1">
+            <div *ngIf="collectableSales().length > 1">
               <label class="pos-label">{{ t('customers.detail.repayment_modal.collect_for') }}</label>
               <select class="pos-input" [ngModel]="repaymentForm().saleId ?? 'ALL'" (ngModelChange)="selectRepaymentTarget($event)">
                 <option value="ALL">{{ t('customers.detail.repayment_modal.all_open_balance') }}</option>
-                <option *ngFor="let sale of openReceivables()" [ngValue]="sale.saleId">
+                <option *ngFor="let sale of collectableSales()" [ngValue]="sale.saleId">
                   {{ repaymentSaleOptionLabel(sale) }}
                 </option>
               </select>
@@ -845,17 +1151,25 @@ interface RefundLineForm {
 
           <!-- Delete confirm strip -->
           <div *ngIf="showDeleteCustomerConfirm()"
-               class="mt-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
-            <span class="text-sm font-medium text-rose-700">Permanently delete "{{ customerName() }}"? This cannot be undone.</span>
+               class="mt-4 flex items-center justify-between rounded-lg border px-4 py-3"
+               [ngClass]="canDeleteCustomer() ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'">
+            <span class="text-sm font-medium" [ngClass]="canDeleteCustomer() ? 'text-rose-700' : 'text-amber-800'">
+              {{ canDeleteCustomer()
+                ? 'Permanently delete "' + customerName() + '"? This cannot be undone.'
+                : 'This customer has business history. Set status to Inactive instead of deleting, so receipts, invoices, payments, and ledger stay auditable.' }}
+            </span>
             <div class="flex gap-2">
               <button class="pos-secondary-button text-xs" (click)="showDeleteCustomerConfirm.set(false)">Cancel</button>
-              <button class="pos-button bg-rose-600 hover:bg-rose-700 text-xs" (click)="confirmDeleteCustomer()">Delete</button>
+              <button class="pos-button bg-rose-600 hover:bg-rose-700 text-xs" (click)="confirmDeleteCustomer()" [disabled]="!canDeleteCustomer()">Delete</button>
             </div>
           </div>
 
           <div class="mt-5 flex justify-between">
             <button class="pos-secondary-button text-rose-600 hover:bg-rose-50 hover:border-rose-200"
-                    (click)="deleteCustomer()">Delete Customer</button>
+                    (click)="deleteCustomer()"
+                    [title]="canDeleteCustomer() ? 'Delete this customer' : 'Cannot delete customers with transaction history. Change status to Inactive.'">
+              {{ canDeleteCustomer() ? 'Delete Customer' : 'Cannot Delete - Has History' }}
+            </button>
             <div class="flex gap-2">
               <button class="pos-secondary-button" (click)="closeEditModal()">Cancel</button>
               <button class="pos-button" (click)="submitEdit()" [disabled]="editLoading()">
@@ -918,6 +1232,12 @@ interface RefundLineForm {
               <div class="mt-2 flex justify-between border-t border-slate-200 pt-2 text-sm font-bold">
                 <span>Total</span><span class="font-mono">{{ formatCurrency(receiptData()?.total) }}</span>
               </div>
+              <div *ngIf="receiptData()?.customerName && receiptData()?.oldBalance !== undefined" class="mt-2 flex justify-between text-slate-600">
+                <span>Old Balance</span><span class="font-mono">{{ formatCurrency(receiptData()?.oldBalance) }}</span>
+              </div>
+              <div *ngIf="receiptData()?.customerName && receiptData()?.totalBalance !== undefined" class="flex justify-between font-semibold text-amber-700">
+                <span>Total Balance</span><span class="font-mono">{{ formatCurrency(receiptData()?.totalBalance) }}</span>
+              </div>
               <div *ngIf="receiptData()?.payments?.length" class="mt-3 border-t border-slate-200 pt-3 space-y-1">
                 <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Payments</div>
                 <div *ngFor="let p of receiptData()?.payments" class="flex justify-between">
@@ -970,7 +1290,7 @@ interface RefundLineForm {
           </div>
           <div class="mt-5 flex justify-end gap-2">
             <button class="pos-secondary-button" (click)="closeOpeningBalanceModal()">{{ t('common.cancel') }}</button>
-            <button class="pos-button" (click)="submitOpeningBalance()" [disabled]="openingBalanceLoading() || !openingBalanceForm.amount">
+            <button class="pos-button" (click)="submitOpeningBalance()" [disabled]="openingBalanceLoading() || !hasPositiveAmount(openingBalanceForm.amount)">
               {{ openingBalanceLoading() ? t('common.saving') : t('customers.opening_balance.submit') }}
             </button>
           </div>
@@ -1017,7 +1337,7 @@ interface RefundLineForm {
           </div>
           <div class="mt-5 flex justify-end gap-2">
             <button class="pos-secondary-button" (click)="closeAdjustmentModals()">{{ t('common.cancel') }}</button>
-            <button class="pos-button" (click)="submitAdjustment('CREDIT_NOTE')" [disabled]="adjustmentLoading() || !adjustmentForm.amount">{{ adjustmentLoading() ? t('common.saving') : t('customers.adjustment.submit_credit') }}</button>
+            <button class="pos-button" (click)="submitAdjustment('CREDIT_NOTE')" [disabled]="adjustmentLoading() || !hasPositiveAmount(adjustmentForm.amount)">{{ adjustmentLoading() ? t('common.saving') : t('customers.adjustment.submit_credit') }}</button>
           </div>
         </div>
       </div>
@@ -1058,41 +1378,74 @@ interface RefundLineForm {
           </div>
           <div class="mt-5 flex justify-end gap-2">
             <button class="pos-secondary-button" (click)="closeAdjustmentModals()">{{ t('common.cancel') }}</button>
-            <button class="pos-button bg-amber-600 hover:bg-amber-700" (click)="submitAdjustment('DEBIT_NOTE')" [disabled]="adjustmentLoading() || !adjustmentForm.amount">{{ adjustmentLoading() ? t('common.saving') : t('customers.adjustment.submit_debit') }}</button>
+            <button class="pos-button bg-amber-600 hover:bg-amber-700" (click)="submitAdjustment('DEBIT_NOTE')" [disabled]="adjustmentLoading() || !hasPositiveAmount(adjustmentForm.amount)">{{ adjustmentLoading() ? t('common.saving') : t('customers.adjustment.submit_debit') }}</button>
           </div>
         </div>
       </div>
     </div>
   `,
   styles: [`
+    :host {
+      display: block;
+    }
+    .customer-detail-page {
+      width: min(100%, 1720px);
+      margin: 0 auto;
+      gap: 0.9rem;
+    }
+    .customer-detail-page .pos-section {
+      border-radius: 0.45rem;
+      border-color: #d9e2ea;
+      background: #fff;
+      box-shadow: none;
+    }
+    .customer-detail-header {
+      padding: 1.05rem 1.25rem;
+    }
+    .customer-avatar {
+      border: 1px solid #cbd5e1;
+      border-radius: 0.4rem;
+      box-shadow: none;
+    }
     .customer-header-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
       align-items: center;
+      justify-content: flex-end;
     }
     .customer-header-more {
+      display: inline-flex;
+    }
+    .customer-header-secondary {
       display: none;
+    }
+    .customer-primary-action {
+      min-height: 2.5rem;
+      border-color: #2ca01c;
+      background: #2ca01c;
+      color: #fff;
+      box-shadow: none;
     }
     .customer-header-menu {
       position: absolute;
-      top: calc(100% + 0.45rem);
+      top: calc(100% + 0.35rem);
       right: 0;
       z-index: 30;
       min-width: 13rem;
       border: 1px solid #e2e8f0;
-      border-radius: 0.95rem;
+      border-radius: 0.35rem;
       background: #fff;
       padding: 0.45rem;
-      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
     }
     .customer-header-menu-item {
       display: flex;
       width: 100%;
-      align-items: center;
+      align-items: flex-start;
       gap: 0.6rem;
       border: 0;
-      border-radius: 0.75rem;
+      border-radius: 0.3rem;
       background: transparent;
       padding: 0.7rem 0.8rem;
       color: #334155;
@@ -1100,28 +1453,70 @@ interface RefundLineForm {
       font-size: 0.9rem;
       font-weight: 600;
     }
+    .customer-header-menu-item span {
+      display: grid;
+      gap: 0.12rem;
+    }
+    .customer-header-menu-item strong {
+      color: #1f2937;
+      font-size: 0.88rem;
+      line-height: 1.1;
+    }
+    .customer-header-menu-item small {
+      color: #64748b;
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
     .customer-header-menu-item:hover {
       background: #f8fafc;
       color: #0f172a;
     }
+    .customer-summary-strip {
+      overflow: hidden;
+      border: 1px solid #d9e2ea;
+      border-radius: 0.45rem;
+      background: #fff;
+    }
+    .customer-summary-panel {
+      min-height: 8.25rem;
+      border-right: 1px solid #e2e8f0;
+      background: #fff;
+      padding: 1rem 1.15rem;
+    }
+    .customer-summary-panel:nth-child(1) { box-shadow: inset 0 -0.38rem 0 #fb923c; }
+    .customer-summary-panel:nth-child(2) { box-shadow: inset 0 -0.38rem 0 #60a5fa; }
+    .customer-summary-panel:nth-child(3) { box-shadow: inset 0 -0.38rem 0 #2ca01c; }
+    .customer-summary-panel:nth-child(4) { box-shadow: inset 0 -0.38rem 0 #cbd5e1; }
+    .customer-summary-panel:hover {
+      background: #f8fbf9;
+    }
+    .customer-summary-panel:last-child {
+      border-right: 0;
+    }
+    .customer-tabs-section {
+      padding: 0;
+      border: 0 !important;
+      background: transparent !important;
+    }
     .customer-tab-shell {
-      display: flex; flex-wrap: wrap; gap: 0.5rem;
-      padding: 0.35rem;
-      border: 1px solid #dbe4dc; border-radius: 1.25rem;
-      background: linear-gradient(180deg, #f8fbf9, #eef4f0);
+      display: flex; flex-wrap: wrap; gap: 0;
+      border-bottom: 1px solid #d9e2ea;
+      background: #fff;
     }
     .customer-tab-button {
       display: inline-flex; align-items: center; gap: 0.5rem;
-      min-height: 2.6rem; padding: 0.6rem 1rem;
-      border: 0; border-radius: 0.9rem; background: transparent;
+      min-height: 2.9rem; padding: 0.65rem 1.05rem;
+      border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent;
       color: #475569; font-size: 0.88rem; font-weight: 700;
-      transition: background 140ms, color 140ms;
+      transition: background 140ms, color 140ms, border-color 140ms;
     }
-    .customer-tab-button:hover { background: rgba(255,255,255,0.85); color: #0f172a; }
+    .customer-tab-button:hover { background: #f8fafc; color: #0f172a; }
     .customer-tab-button-active {
-      background: linear-gradient(135deg, #0f766e, #14532d);
-      color: #fff;
-      box-shadow: 0 10px 24px rgba(15, 118, 110, 0.22);
+      background: #fff;
+      border-bottom-color: #2ca01c;
+      color: #1f7a1f;
+      box-shadow: none;
     }
     .customer-tab-count {
       display: inline-flex; align-items: center; justify-content: center;
@@ -1129,33 +1524,206 @@ interface RefundLineForm {
       background: rgba(15,23,42,0.08); color: inherit;
       font-size: 0.72rem; font-weight: 800;
     }
-    .customer-tab-button-active .customer-tab-count { background: rgba(255,255,255,0.18); }
+    .customer-tab-button-active .customer-tab-count { background: #e8f5e6; }
 
     .customer-info-card, .customer-metric-card, .customer-flow-card {
-      border: 1px solid #e2e8f0; border-radius: 1rem;
-      background: linear-gradient(180deg, #f8fafc, #f1f5f9);
+      border: 1px solid #e2e8f0; border-radius: 0.35rem;
+      background: #fff;
       padding: 0.85rem 1rem;
-      box-shadow: 0 4px 12px rgba(15,23,42,0.04);
+      box-shadow: none;
     }
-    .customer-metric-card { background: linear-gradient(180deg, #ffffff, #f8fafc); }
+    .customer-metric-card { background: #fff; }
 
-    .info-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; }
+    .info-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; }
     .info-value { margin-top: 0.2rem; font-size: 0.9rem; font-weight: 600; color: #1e293b; }
 
+    .customer-business-actions {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .customer-business-action {
+      display: grid;
+      gap: 0.22rem;
+      min-height: 4.4rem;
+      border: 1px solid #d9e2ea;
+      border-radius: 0.35rem;
+      background: #fff;
+      padding: 0.85rem 0.95rem;
+      text-align: left;
+      cursor: pointer;
+      box-shadow: none;
+    }
+    .customer-business-action strong {
+      color: #1f2937;
+      font-size: 0.94rem;
+      line-height: 1.15;
+      font-weight: 800;
+    }
+    .customer-business-action span {
+      color: #64748b;
+      font-size: 0.76rem;
+      line-height: 1.25;
+      font-weight: 650;
+    }
+    .customer-business-action:hover:not(:disabled) {
+      border-color: #8fb8a0;
+      background: #f8fbf9;
+    }
+    .customer-business-action-primary {
+      border-color: #2ca01c;
+      background: #f0f9ee;
+    }
+    .customer-business-action-primary strong {
+      color: #176b0b;
+    }
+    .customer-business-action:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
     .customer-table-shell {
-      border: 1px solid #e2e8f0; border-radius: 1rem;
-      background: linear-gradient(180deg, #ffffff, #f8fafc);
-      box-shadow: 0 8px 24px rgba(15,23,42,0.05);
+      border: 0;
+      border-radius: 0;
+      background: #fff;
+      box-shadow: none;
+      overflow-x: auto !important;
+    }
+    .customer-table-shell > div[class*="grid"]:first-child {
+      min-width: 920px;
+      border-top: 1px solid #d8dee3 !important;
+      border-bottom: 1px solid #c7d0d8 !important;
+      background: #fff !important;
+      color: #333 !important;
+      padding: 0.72rem 0.85rem !important;
+      font-size: 0.76rem !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.02em !important;
+    }
+    .customer-table-shell > div:not(:first-child) {
+      min-width: 920px;
+    }
+    .customer-table-shell > div:nth-child(2) > div[class*="grid"] {
+      min-height: 3.35rem;
+      padding: 0.72rem 0.85rem !important;
+      border-bottom: 1px solid #d8dee3;
+      color: #333;
+    }
+    .customer-table-shell > div:nth-child(2) > div[class*="grid"]:hover {
+      background: #f5f8f6 !important;
+    }
+    .customer-table-shell > div:nth-child(2) > div[class*="grid"] > div {
+      min-width: 0;
+      align-self: center;
+    }
+    .customer-table-shell .font-mono {
+      font-family: inherit;
+    }
+    .customer-rule-note {
+      border: 1px solid #d8e4df;
+      background: #f7faf8;
+      color: #40554d;
+      border-radius: 0.35rem;
+      padding: 0.7rem 0.85rem;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .customer-rule-note strong {
+      color: #1f3d35;
+      font-weight: 800;
+    }
+    .customer-table-shell .pos-pill,
+    .customer-table-shell .rounded-full {
+      border-radius: 0.2rem !important;
+      padding: 0.25rem 0.5rem !important;
+      font-size: 0.72rem !important;
+      font-weight: 800 !important;
+      white-space: nowrap;
+    }
+    .customer-table-shell .pos-secondary-button {
+      min-height: 2rem;
+      border-radius: 0.25rem;
+      border-color: #b8c4ce;
+      color: #126b86;
+      font-size: 0.8rem;
+      font-weight: 800;
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .customer-table-shell .pos-secondary-button:hover:not(:disabled) {
+      background: #f4f6f8;
+      border-color: #6b7280;
+      color: #0b5d72;
+    }
+    .customer-table-shell button[class*="rounded-lg"] {
+      border: 1px solid #b8c4ce;
+      border-radius: 0.25rem !important;
+      background: #fff;
+      color: #374151;
+      font-weight: 900;
+    }
+    .customer-table-shell button[class*="rounded-lg"]:hover {
+      background: #f4f6f8 !important;
+      color: #111827 !important;
+    }
+    .customer-table-shell + div,
+    section.pos-section > div[class*="justify-between"][class*="text-xs"] {
+      color: #4b5563 !important;
+      font-size: 0.84rem !important;
+      font-weight: 700;
+    }
+    section.pos-section > div[class*="justify-between"][class*="text-xs"] .pos-secondary-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2.1rem;
+      min-height: 2rem;
+      border-radius: 0.25rem;
+      border-color: #b8c4ce;
+      background: #fff;
+      color: #374151;
+      font-size: 1rem;
+      font-weight: 900;
+      box-shadow: none;
+    }
+    section.pos-section > div[class*="justify-between"][class*="text-xs"] .pos-secondary-button:hover:not(:disabled) {
+      background: #f4f6f8;
+      border-color: #6b7280;
+    }
+    .customer-detail-page section.pos-section > div:first-child .pos-tag {
+      border-radius: 0.25rem;
+      font-weight: 800;
+      box-shadow: none;
+    }
+    .customer-detail-page section.pos-section input.pos-input {
+      border-radius: 0.25rem;
+      border-color: #b8c4ce;
+      box-shadow: none;
+    }
+    .customer-detail-page section.pos-section input.pos-input:focus {
+      border-color: #2ca01c;
+      box-shadow: 0 0 0 1px #2ca01c inset;
+    }
+    .customer-overview-grid .pos-section {
+      min-height: 100%;
     }
     @media (max-width: 640px) {
-      .customer-header-secondary {
-        display: none;
-      }
-      .customer-header-more {
-        display: inline-flex;
+      .customer-detail-page {
+        width: 100%;
       }
       .customer-tab-shell { gap: 0.4rem; }
       .customer-tab-button { flex: 1 1 calc(50% - 0.4rem); justify-content: center; }
+      .customer-summary-panel {
+        border-right: 0;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .customer-summary-panel:last-child {
+        border-bottom: 0;
+      }
+      .customer-business-actions {
+        grid-template-columns: 1fr;
+      }
     }
   `]
 })
@@ -1171,6 +1739,7 @@ export class CustomerDetailPageComponent {
 
   readonly Math = Math;
   readonly Number = Number;
+  readonly String = String;
 
   // ── State ───────────────────────────────────────────────────────────
   repaymentLoading = signal(false);
@@ -1210,6 +1779,7 @@ export class CustomerDetailPageComponent {
   adjustmentLoading       = signal(false);
 
   actionMenuOpen   = signal<number | null>(null);
+  actionMenuPosition = signal<{ top: number; left: number } | null>(null);
   activeTab        = signal<CustomerDetailTab>('OVERVIEW');
   repaymentMode    = signal<'CREDIT' | 'PARTIAL' | 'FULL'>('PARTIAL');
 
@@ -1241,14 +1811,28 @@ export class CustomerDetailPageComponent {
     return name.slice(0, 2).toUpperCase();
   });
 
+  hasBusinessHistory = computed(() =>
+    this.invoices().length > 0 ||
+    this.payments().length > 0 ||
+    this.ledger().length > 0 ||
+    Number(this.customer()?.totalSales ?? 0) > 0 ||
+    Number(this.customer()?.openingBalance ?? 0) > 0 ||
+    Number(this.customer()?.creditBalance ?? 0) > 0
+  );
+
+  canDeleteCustomer = computed(() => !this.hasBusinessHistory());
+
   // ── AUTHORITATIVE BALANCE — from backend sync ────────────────────
   // `creditBalance` is recalculated by synchronizeCustomerState on every GET
   outstanding = computed(() => Math.max(0, Number(this.customer()?.creditBalance ?? 0)));
   creditLimit  = computed(() => Math.max(0, Number(this.customer()?.creditLimit  ?? 0)));
   totalSales   = computed(() => Number(this.customer()?.totalSales ?? 0));
 
-  // Total paid = what has actually been settled (formula: totalSales − outstanding)
-  totalPaid = computed(() => Math.max(0, this.totalSales() - this.outstanding()));
+  totalPaid = computed(() =>
+    this.payments()
+      .filter(payment => Number(payment?.amount ?? 0) > 0)
+      .reduce((sum, payment) => sum + Number(payment?.amount ?? 0), 0)
+  );
 
   creditAvailable = computed(() =>
     this.creditLimit() > 0 ? Math.max(0, this.creditLimit() - this.outstanding()) : 0
@@ -1265,12 +1849,69 @@ export class CustomerDetailPageComponent {
   );
 
   openReceivables = computed(() =>
-    this.invoices().filter(s => s.status === 'CREDIT')
+    this.invoices().filter(s => this.isCustomerInvoiceSale(s) && this.saleBalance(s) > 0)
+  );
+
+  collectableSales = computed(() =>
+    this.invoices().filter(s => this.isCollectableSale(s))
+  );
+
+  salesReceipts = computed(() =>
+    this.filteredInvoices().filter(sale => this.isSalesReceiptSale(sale))
+  );
+
+  customerInvoices = computed(() =>
+    this.filteredInvoices().filter(sale => this.isCustomerInvoiceSale(sale))
+  );
+
+  refundRows = computed(() => {
+    const refundedSales = this.invoices()
+      .filter(sale => ['REFUNDED', 'PARTIALLY_REFUNDED'].includes(String(sale?.status || '').toUpperCase()))
+      .map(sale => ({
+        actionId: this.saleActionKey(sale),
+        saleId: Number(sale?.saleId ?? sale?.id ?? 0),
+        reference: this.saleDocumentNumber(sale),
+        createdAt: sale.updatedAt || sale.createdAt,
+        amount: Math.max(0, Number(sale?.paidAmount ?? sale?.grandTotal ?? 0)),
+        status: String(sale?.status || 'REFUNDED').replace(/_/g, ' '),
+        reason: sale.refundReason || sale.notes || 'Sale refund'
+      }));
+
+    const negativePayments = this.payments()
+      .filter(payment => Number(payment?.amount ?? 0) < 0)
+      .map(payment => ({
+        actionId: this.paymentActionKey(payment),
+        paymentId: Number(payment?.id ?? payment?.paymentId ?? 0),
+        saleId: Number(payment?.saleId ?? 0),
+        reference: payment.referenceNumber || `PAY-${payment.id || payment.paymentId || ''}`,
+        createdAt: payment.createdAt,
+        amount: Math.abs(Number(payment.amount || 0)),
+        status: payment.status || 'REFUND',
+        reason: payment.notes || payment.description || 'Refund payment'
+      }));
+
+    return [...refundedSales, ...negativePayments]
+      .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''));
+  });
+
+  adjustmentRows = computed(() =>
+    [...this.ledger()]
+      .filter(entry => ['OPENING_BALANCE', 'CREDIT_NOTE', 'DEBIT_NOTE', 'WRITE_OFF'].includes(String(entry?.entryType || '').toUpperCase()))
+      .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
   );
 
   balanceDocuments = computed(() =>
     [...this.ledger()]
-      .filter(entry => ['OPENING_BALANCE', 'CREDIT_SALE', 'CREDIT_NOTE', 'DEBIT_NOTE'].includes(String(entry?.entryType || '').toUpperCase()))
+      .filter(entry => {
+        const entryType = String(entry?.entryType || '').toUpperCase();
+        if (entryType === 'OPENING_BALANCE' || entryType === 'CREDIT_SALE') {
+          return Number(entry?.remainingAmount ?? entry?.amount ?? 0) > 0;
+        }
+        if (entryType === 'DEBIT_NOTE') {
+          return Number(entry?.remainingAmount ?? entry?.amount ?? 0) > 0;
+        }
+        return false;
+      })
       .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
   );
 
@@ -1287,10 +1928,14 @@ export class CustomerDetailPageComponent {
     this.hasOpeningBalanceHistory() || this.outstanding() > 0 || this.invoices().length > 0 || this.payments().length > 0
   );
 
+  hasPositiveAmount(value: any): boolean {
+    return Number(value || 0) > 0;
+  }
+
   selectedRepaymentSale = computed(() => {
     const saleId = this.repaymentForm().saleId;
     if (!saleId) return null;
-    return this.openReceivables().find(s => Number(s.saleId) === Number(saleId)) || null;
+    return this.collectableSales().find(s => Number(s.saleId) === Number(saleId)) || null;
   });
 
   repaymentMaxAmount = computed(() => {
@@ -1307,12 +1952,18 @@ export class CustomerDetailPageComponent {
     return Math.max(0, max - amount);
   });
 
+  latestPayment = computed(() => {
+    const payments = [...this.payments()];
+    payments.sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''));
+    return payments[0] || null;
+  });
+
   lastPaymentAmount = computed(() => {
-    const p = this.payments()[0];
+    const p = this.latestPayment();
     return p ? this.formatCurrency(p.amount) : '—';
   });
   lastPaymentDate = computed(() => {
-    const p = this.payments()[0];
+    const p = this.latestPayment();
     return p ? this.formatDate(p.createdAt) : this.t('customers.detail.no_payments_yet');
   });
 
@@ -1322,6 +1973,8 @@ export class CustomerDetailPageComponent {
     const filtered = q
       ? list.filter(s =>
           String(s.saleId).includes(q) ||
+          this.saleDocumentNumber(s).toLowerCase().includes(q) ||
+          String(s.documentType || '').toLowerCase().includes(q) ||
           (s.status || '').toLowerCase().includes(q))
       : list;
     return [...filtered].sort((a, b) =>
@@ -1329,10 +1982,10 @@ export class CustomerDetailPageComponent {
     );
   });
 
-  invoiceTotalPages = computed(() => Math.ceil(this.filteredInvoices().length / this.invoicePageSize));
+  invoiceTotalPages = computed(() => Math.ceil(this.salesReceipts().length / this.invoicePageSize));
   pagedInvoices = computed(() => {
     const s = this.invoicePage() * this.invoicePageSize;
-    return this.filteredInvoices().slice(s, s + this.invoicePageSize);
+    return this.salesReceipts().slice(s, s + this.invoicePageSize);
   });
 
   filteredPayments = computed(() => {
@@ -1503,17 +2156,20 @@ export class CustomerDetailPageComponent {
 
   // ── Repayment ────────────────────────────────────────────────────────
   maybeOpenRepaymentFromQuery() {
-    if (!this.pendingCollectRepayment() || this.showRepaymentModal() || this.outstanding() <= 0) return;
+    if (!this.pendingCollectRepayment() || this.showRepaymentModal()) return;
     const saleId = this.pendingCollectSaleId();
     if (saleId) {
       if (!this.invoicesLoaded()) return;
-      const sale = this.openReceivables().find(entry => Number(entry.saleId || entry.id) === saleId);
+      const sale = this.collectableSales().find(entry => Number(entry.saleId || entry.id) === saleId);
       if (sale && this.saleBalance(sale) > 0) {
         this.openRepaymentForSale(sale);
-      } else {
+      } else if (this.outstanding() > 0) {
         this.openRepaymentModal();
+      } else {
+        this.toast.warning('This sale does not have a collectable balance.');
       }
     } else {
+      if (this.outstanding() <= 0) return;
       this.openRepaymentModal();
     }
     this.pendingCollectRepayment.set(false);
@@ -1624,7 +2280,7 @@ export class CustomerDetailPageComponent {
   selectRepaymentTarget(value: number | string) {
     const saleId = value === 'ALL' ? null : Number(value) || null;
     const selected = saleId
-      ? this.openReceivables().find(s => Number(s.saleId) === saleId) || null
+      ? this.collectableSales().find(s => Number(s.saleId) === saleId) || null
       : null;
     const maxAmount = selected ? this.saleBalance(selected) : this.outstanding();
     const nextAmount = this.repaymentMode() === 'FULL'
@@ -1674,11 +2330,19 @@ export class CustomerDetailPageComponent {
       this.toast.error(this.t('customers.detail.repayment_modal.error_exceeds')); return;
     }
     this.repaymentLoading.set(true);
+    const selectedSale = payload.saleId
+      ? this.collectableSales().find(s => Number(s.saleId) === Number(payload.saleId)) || null
+      : null;
+    const useCreditRepayment = selectedSale ? this.isCreditReceivableSale(selectedSale) : false;
     const endpoint = payload.saleId
-      ? `/api/pos/sales/${payload.saleId}/repayments`
+      ? (useCreditRepayment
+          ? `/api/pos/sales/${payload.saleId}/repayments`
+          : `/api/pos/sales/${payload.saleId}/pay`)
       : `/api/customers/${id}/repayments`;
     const body = payload.saleId
-      ? { amount: Number(payload.amount), method: payload.paymentMethod, notes: payload.notes }
+      ? (useCreditRepayment
+          ? { amount: Number(payload.amount), method: payload.paymentMethod, notes: payload.notes }
+          : { payments: [{ method: payload.paymentMethod, amount: Number(payload.amount) }] })
       : { amount: Number(payload.amount), paymentMethod: payload.paymentMethod, notes: payload.notes };
     this.api.post(endpoint, body).subscribe({
       next: () => {
@@ -1807,10 +2471,12 @@ export class CustomerDetailPageComponent {
   }
 
   // ── Receipt / PDF ────────────────────────────────────────────────────
-  openReceiptModal(saleId: number) {
+  openReceiptModal(saleOrId: any) {
     this.actionMenuOpen.set(null);
+    const sale = typeof saleOrId === 'object' ? saleOrId : null;
+    const saleId = Number(sale?.saleId ?? sale?.id ?? saleOrId);
     const fmt = this.invoiceSettings()?.defaultInvoiceFormat;
-    if (fmt === 'STANDARD' || fmt === 'THERMAL') { this.openInvoicePdf(saleId, fmt === 'THERMAL'); return; }
+    if (fmt === 'STANDARD' || fmt === 'THERMAL') { this.openInvoicePdf(sale || saleId, fmt === 'THERMAL'); return; }
     this.showReceiptModal.set(true);
     this.receiptLoading.set(true);
     this.api.get<any>(`/api/pos/sales/${saleId}/receipt`).subscribe({
@@ -1822,34 +2488,174 @@ export class CustomerDetailPageComponent {
 
   closeReceiptModal() { this.showReceiptModal.set(false); this.receiptData.set(null); }
 
-  openInvoicePdf(saleId: number, thermal = false) {
-    const url = `/invoice/${saleId}${thermal ? '?thermal=true' : ''}`;
+  openInvoicePdf(saleOrId: any, thermal = false) {
+    const sale = typeof saleOrId === 'object' ? saleOrId : null;
+    const saleId = Number(sale?.saleId ?? sale?.id ?? saleOrId);
+    const baseUrl = sale && this.isSalesReceiptSale(sale) ? `/sales-receipts/${saleId}` : `/invoice/${saleId}`;
+    const url = `${baseUrl}${thermal ? '?thermal=true' : ''}`;
     const w = window.open(url, '_blank');
     if (!w) this.toast.error('Popup blocked. Allow popups to print.');
     this.actionMenuOpen.set(null);
+  }
+
+  openPaymentSource(payment: any) {
+    const saleId = Number(payment?.saleId || 0);
+    if (!saleId) {
+      this.showPaymentLockedReason(payment);
+      return;
+    }
+    const source = String(payment?.saleDocumentNumber || '').toUpperCase();
+    const baseUrl = source.startsWith('SR-') ? `/sales-receipts/${saleId}` : `/invoice/${saleId}`;
+    const w = window.open(baseUrl, '_blank');
+    if (!w) this.toast.error('Popup blocked. Allow popups to view the source document.');
+  }
+
+  editPayment(payment: any) {
+    const paymentId = Number(payment?.id ?? payment?.paymentId ?? 0);
+    if (!paymentId) return;
+    const amountInput = prompt('Payment amount:', String(Number(payment?.amount || 0)));
+    if (amountInput === null) return;
+    const amount = Number(amountInput);
+    if (!Number.isFinite(amount) || amount < 0) {
+      this.toast.error('Payment amount must be zero or greater.');
+      return;
+    }
+    const methodInput = prompt('Payment method (CASH, KHQR, ABA, WING, CARD, BANK_TRANSFER):', this.paymentMethodCode(payment?.paymentMethod));
+    if (methodInput === null) return;
+    const method = this.paymentMethodCode(methodInput);
+    if (!method) {
+      this.toast.error('Payment method is required.');
+      return;
+    }
+    const notes = prompt('Payment notes:', payment?.notes || '') ?? '';
+    const reason = prompt('Reason for edit (required for audit):', '') ?? '';
+    if (!reason.trim()) {
+      this.toast.warning('Payment edit needs a reason for audit history.');
+      return;
+    }
+    this.actionMenuOpen.set(null);
+    this.api.put(`/api/payments/${paymentId}`, {
+      amount,
+      paymentMethod: method,
+      notes,
+      reason
+    }).subscribe({
+      next: () => { this.toast.success('Payment updated'); this.reload(); },
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to update payment'); }
+    });
+  }
+
+  deletePayment(payment: any) {
+    const paymentId = Number(payment?.id ?? payment?.paymentId ?? 0);
+    if (!paymentId) return;
+    const reason = prompt('Reason for delete payment (required for audit):') ?? '';
+    if (!reason.trim()) {
+      this.toast.warning('Payment delete needs a reason for audit history.');
+      return;
+    }
+    this.actionMenuOpen.set(null);
+    this.api.delete(`/api/payments/${paymentId}?reason=${encodeURIComponent(reason)}`).subscribe({
+      next: () => { this.toast.success('Payment deleted'); this.reload(); },
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to delete payment'); }
+    });
+  }
+
+  private paymentMethodCode(value: any): string {
+    const raw = String(value || 'CASH').trim().toUpperCase().replace(/\s+/g, '_');
+    if (raw === 'BANK_TRANSFER' || raw === 'TRANSFER') return 'BANK_TRANSFER';
+    if (raw === 'CREDIT_CARD' || raw === 'DEBIT_CARD') return 'CARD';
+    if (['CASH', 'KHQR', 'ABA', 'WING', 'CARD'].includes(raw)) return raw;
+    return raw || 'CASH';
+  }
+
+  paymentSourceRoute(payment: any): any[] | null {
+    const saleId = Number(payment?.saleId || 0);
+    if (!saleId) return null;
+    const source = String(payment?.saleDocumentNumber || '').toUpperCase();
+    return source.startsWith('SR-') ? ['/sales-receipts', saleId] : ['/invoice', saleId];
   }
 
   getDefaultInvoiceFormat(): string { return this.invoiceSettings()?.defaultInvoiceFormat || 'STANDARD'; }
 
   // ── Void ─────────────────────────────────────────────────────────────
   voidSale(saleId: number) {
-    const reason = prompt('Reason for void (optional):') ?? '';
+    const reason = prompt('Reason for cancel/void (required for audit):') ?? '';
+    if (!reason.trim()) {
+      this.toast.warning('Cancel/void needs a reason for audit history.');
+      return;
+    }
     this.api.put(`/api/pos/sales/${saleId}/void`, { reason }).subscribe({
-      next: () => { this.toast.success('Sale voided'); this.reload(); },
-      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to void'); }
+      next: () => { this.toast.success('Transaction cancelled/voided'); this.reload(); },
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to cancel/void'); }
     });
     this.actionMenuOpen.set(null);
+  }
+
+  editSale(sale: any) {
+    const saleId = Number(sale?.saleId ?? sale?.id ?? 0);
+    if (!saleId) return;
+    this.actionMenuOpen.set(null);
+    this.router.navigate(['/sales-orders', saleId, 'edit']);
+  }
+
+  deleteSale(sale: any) {
+    const saleId = Number(sale?.saleId ?? sale?.id ?? 0);
+    if (!saleId) return;
+    const reason = prompt('Reason for delete (required for audit):') ?? '';
+    if (!reason.trim()) {
+      this.toast.warning('Delete needs a reason for audit history.');
+      return;
+    }
+    this.api.delete(`/api/pos/sales/${saleId}?reason=${encodeURIComponent(reason)}`).subscribe({
+      next: () => { this.toast.success('Transaction deleted'); this.reload(); },
+      error: err => { if (err.status !== 403) this.toast.error(err.error?.message || 'Failed to delete transaction'); }
+    });
+    this.actionMenuOpen.set(null);
+  }
+
+  showTransactionLockedReason(sale: any) {
+    const status = String(sale?.status || '').toUpperCase();
+    if (['PAID', 'CREDIT'].includes(status) || this.saleBalance(sale) > 0 || Number(sale?.paidAmount || 0) > 0) {
+      this.toast.info('Posted transactions are locked. Use collect payment, refund, credit note, debit note, or cancel/void only when business rules allow it.');
+      return;
+    }
+    if (['VOID', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(status)) {
+      this.toast.info('Cancelled and refunded transactions stay read-only for audit.');
+      return;
+    }
+    this.toast.info('This transaction is read-only from customer detail.');
+  }
+
+  showPaymentLockedReason(_payment: any) {
+    this.toast.info('Payment details are audit history. Use the source sale, refund, credit note, debit note, or another collection entry to correct cash and balance.');
+  }
+
+  showRefundLockedReason(_refund: any) {
+    this.toast.info('Refund details are audit history. Use the source transaction or a new correction note if the customer balance needs another adjustment.');
+  }
+
+  showLedgerLockedReason(_entry: any) {
+    this.toast.info('Ledger rows explain balance history. Use Debit Note, Credit Note, or Opening Balance actions to make corrections.');
   }
 
   // ── Delete ───────────────────────────────────────────────────────────
   deleteCustomer() {
     if (!this.customer()) return;
+    if (!this.canDeleteCustomer()) {
+      this.showDeleteCustomerConfirm.set(true);
+      this.toast.warning('This customer has business history. Set status to Inactive instead of deleting.');
+      return;
+    }
     this.showDeleteCustomerConfirm.set(true);
   }
 
   confirmDeleteCustomer() {
     const c = this.customer();
     if (!c) return;
+    if (!this.canDeleteCustomer()) {
+      this.toast.warning('Cannot delete customers with receipts, invoices, payments, or ledger history.');
+      return;
+    }
     this.showDeleteCustomerConfirm.set(false);
     this.api.delete(`/api/customers/${c.id}`).subscribe({
       next: () => { this.toast.success('Customer deleted'); this.router.navigate(['/customers']); },
@@ -1866,7 +2672,7 @@ export class CustomerDetailPageComponent {
   }
 
   openCustomerSalesOrders() {
-    this.router.navigate(['/sales-orders'], { queryParams: { customerId: this.customerId(), customer: this.customerName() } });
+    this.router.navigate(['/sales-invoices'], { queryParams: { customerId: this.customerId(), customer: this.customerName() } });
   }
 
   openPosCredit() {
@@ -1877,9 +2683,52 @@ export class CustomerDetailPageComponent {
   // ── Action Menu ──────────────────────────────────────────────────────
   toggleHeaderMenu() { this.headerMenuOpen.set(!this.headerMenuOpen()); }
   closeHeaderMenu() { this.headerMenuOpen.set(false); }
-  toggleActionMenu(saleId: number) { this.actionMenuOpen.set(this.actionMenuOpen() === saleId ? null : saleId); }
+  toggleActionMenu(event: MouseEvent, saleId: number) {
+    if (this.actionMenuOpen() === saleId) {
+      this.actionMenuOpen.set(null);
+      this.actionMenuPosition.set(null);
+      return;
+    }
+
+    const trigger = event.currentTarget as HTMLElement | null;
+    if (!trigger) {
+      this.actionMenuOpen.set(saleId);
+      this.actionMenuPosition.set(null);
+      return;
+    }
+
+    const rect = trigger.getBoundingClientRect();
+    const menuWidth = 196;
+    const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : rect.right + menuWidth;
+    const left = Math.min(Math.max(12, rect.right - menuWidth), Math.max(12, viewportWidth - menuWidth - 12));
+    const top = Math.max(12, rect.top - 8);
+
+    this.actionMenuOpen.set(saleId);
+    this.actionMenuPosition.set({ top, left });
+  }
+
+  saleActionKey(sale: any): number {
+    return Number(sale?.saleId ?? sale?.id ?? 0);
+  }
+
+  balanceActionKey(entry: any): number {
+    if (String(entry?.entryType || '').toUpperCase() === 'CREDIT_SALE') {
+      return this.saleActionKey(entry);
+    }
+    return 1000000 + Number(entry?.id ?? entry?.ledgerId ?? entry?.entryId ?? 0);
+  }
+
+  paymentActionKey(payment: any): number {
+    return 2000000 + Number(payment?.id ?? payment?.paymentId ?? 0);
+  }
+
+  ledgerActionKey(entry: any): number {
+    return 3000000 + Number(entry?.id ?? entry?.ledgerId ?? entry?.entryId ?? 0);
+  }
+
   closeActionMenu() {
     this.actionMenuOpen.set(null);
+    this.actionMenuPosition.set(null);
     this.closeHeaderMenu();
   }
 
@@ -1893,11 +2742,130 @@ export class CustomerDetailPageComponent {
 
   // ── Helpers ──────────────────────────────────────────────────────────
   saleBalance(sale: any): number {
-    return Math.max(0, Number(sale?.grandTotal ?? 0) - Number(sale?.paidAmount ?? 0));
+    if (sale?.remainingAmount != null && sale?.grandTotal == null) {
+      return Math.max(0, Number(sale.remainingAmount || 0));
+    }
+    return Math.max(0, Number(sale?.grandTotal ?? sale?.amount ?? 0) - Number(sale?.paidAmount ?? 0));
   }
 
-  canVoidSale(status: string) { return !['PAID', 'VOID', 'REFUNDED', 'CREDIT'].includes(status); }
-  canRefundSale(status: string, paid: any) { return ['PAID', 'PARTIALLY_REFUNDED'].includes(status) && Number(paid || 0) > 0; }
+  isCreditReceivableSale(sale: any): boolean {
+    return String(sale?.status || '').toUpperCase() === 'CREDIT';
+  }
+
+  isCollectableSale(sale: any): boolean {
+    const status = String(sale?.status || '').toUpperCase();
+    if (['DRAFT', 'HOLD', 'VOID', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(status)) {
+      return false;
+    }
+    return this.saleBalance(sale) > 0;
+  }
+
+  isSalesReceiptSale(sale: any): boolean {
+    const docType = String(sale?.documentType || '').toUpperCase();
+    if (docType === 'SALE_RECEIPT') return true;
+    if (docType === 'INVOICE') return false;
+
+    const status = String(sale?.status || '').toUpperCase();
+    const terms = String(sale?.paymentTerms || sale?.terms || '').toUpperCase();
+    const receiptSource = terms === 'CASH' || !!(sale?.shiftId || sale?.cashierName);
+    if (['VOID', 'REFUNDED', 'PARTIALLY_REFUNDED', 'DRAFT', 'HOLD', 'CREDIT'].includes(status)) {
+      return false;
+    }
+    return receiptSource && Number(sale?.paidAmount ?? 0) > 0 && this.saleBalance(sale) <= 0;
+  }
+
+  isCustomerInvoiceSale(sale: any): boolean {
+    const docType = String(sale?.documentType || '').toUpperCase();
+    if (docType === 'SALE_RECEIPT') return false;
+    if (docType === 'INVOICE') {
+      const status = String(sale?.status || '').toUpperCase();
+      return !['VOID', 'REFUNDED', 'PARTIALLY_REFUNDED', 'DRAFT', 'HOLD'].includes(status);
+    }
+
+    const status = String(sale?.status || '').toUpperCase();
+    if (['VOID', 'REFUNDED', 'PARTIALLY_REFUNDED', 'DRAFT', 'HOLD'].includes(status)) {
+      return false;
+    }
+    return status === 'CREDIT' || this.saleBalance(sale) > 0 || !this.isSalesReceiptSale(sale);
+  }
+
+  saleDocumentNumber(sale: any): string {
+    const explicit = String(sale?.documentNumber || '').trim();
+    if (explicit) return explicit;
+
+    const id = Number(sale?.saleId ?? sale?.id ?? 0);
+    const prefix = this.isSalesReceiptSale(sale) ? 'SR' : 'INV';
+    return `${prefix}-${String(id).padStart(5, '0')}`;
+  }
+
+  invoiceBusinessStatus(sale: any): string {
+    const balance = this.saleBalance(sale);
+    const paid = Number(sale?.paidAmount ?? 0);
+    if (balance <= 0 && paid > 0) return 'PAID';
+    if (paid > 0 && balance > 0) return 'PARTIAL';
+    return 'UNPAID';
+  }
+
+  invoiceDueDate(sale: any): any {
+    if (sale?.creditDueAt) return sale.creditDueAt;
+    const createdAt = sale?.createdAt;
+    if (!createdAt) return null;
+    const d = new Date(createdAt);
+    if (isNaN(d.getTime())) return createdAt;
+    d.setDate(d.getDate() + this.paymentTermDays(sale?.paymentTerms));
+    return d;
+  }
+
+  invoiceDueClass(sale: any): string {
+    if (this.saleBalance(sale) <= 0) return 'text-emerald-600';
+    const due = new Date(this.invoiceDueDate(sale));
+    if (isNaN(due.getTime())) return 'text-slate-500';
+    return due.getTime() < Date.now() ? 'text-rose-600' : 'text-slate-600';
+  }
+
+  invoiceAgeText(sale: any): string {
+    if (this.saleBalance(sale) <= 0) return 'Settled';
+    const days = this.invoiceAgeDays(sale);
+    if (days === null) return '—';
+    if (days < 0) return 'Current';
+    if (days === 0) return 'Due today';
+    return `${days}d overdue`;
+  }
+
+  invoiceAgeClass(sale: any): string {
+    if (this.saleBalance(sale) <= 0) return 'pos-pill-success';
+    const days = this.invoiceAgeDays(sale);
+    if (days === null || days < 0) return 'pos-pill-muted';
+    if (days === 0) return 'pos-pill-warning';
+    return 'pos-pill-danger';
+  }
+
+  private invoiceAgeDays(sale: any): number | null {
+    const due = this.invoiceDueDate(sale);
+    if (!due) return null;
+    const dueDate = new Date(due);
+    if (isNaN(dueDate.getTime())) return null;
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const dueStart = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate()).getTime();
+    return Math.floor((todayStart - dueStart) / 86400000);
+  }
+
+  private paymentTermDays(value: any): number {
+    const terms = String(value || '').toUpperCase();
+    if (!terms || terms === 'CASH') return 0;
+    const match = terms.match(/(\d+)/);
+    return match ? Number(match[1]) : 0;
+  }
+
+  canEditSale(sale: any): boolean {
+    return !!sale;
+  }
+
+  canVoidSale(status: string) {
+    return true;
+  }
+  canRefundSale(status: string, paid: any) { return ['PAID', 'PARTIALLY_REFUNDED'].includes(String(status || '').toUpperCase()) && Number(paid || 0) > 0; }
 
   saleStatusClass(status: string): string {
     switch (status) {
@@ -1912,8 +2880,19 @@ export class CustomerDetailPageComponent {
 
   balanceDocumentReference(entry: any): string {
     if (entry.entryType === 'OPENING_BALANCE' && entry.openingBalanceId) return `OPEN-${entry.openingBalanceId}`;
-    if (entry.entryType === 'CREDIT_SALE' && entry.saleId) return `#${entry.saleId}`;
     return this.ledgerRef(entry);
+  }
+
+  adjustmentImpactLabel(entry: any): string {
+    const entryType = String(entry?.entryType || '').toUpperCase();
+    if (entryType === 'CREDIT_NOTE' || entryType === 'WRITE_OFF' || Number(entry?.amount || 0) < 0) {
+      return 'Balance decreases';
+    }
+    return 'Balance increases';
+  }
+
+  adjustmentImpactClass(entry: any): string {
+    return this.adjustmentImpactLabel(entry) === 'Balance decreases' ? 'text-emerald-700' : 'text-amber-700';
   }
 
   balanceDocumentType(entry: any): string {
@@ -1921,6 +2900,10 @@ export class CustomerDetailPageComponent {
   }
 
   balanceDocumentAmount(entry: any): number {
+    const entryType = String(entry?.entryType || '').toUpperCase();
+    if (entryType === 'OPENING_BALANCE' || entryType === 'CREDIT_SALE') {
+      return Math.abs(Number(entry?.remainingAmount ?? entry?.amount ?? 0));
+    }
     return Math.abs(Number(entry?.amount ?? 0));
   }
 
@@ -1952,9 +2935,9 @@ export class CustomerDetailPageComponent {
   }
 
   outstandingStatusLabel(): string {
-    const n = this.openReceivables().length;
+    const n = this.balanceDocuments().length;
     if (this.outstanding() <= 0) return this.t('customers.detail.outstanding_status.fully_settled');
-    return this.t('customers.detail.outstanding_status.open_invoices')
+    return this.t('customers.detail.outstanding_status.open_items')
       .replace('{count}', String(n));
   }
 
@@ -1994,6 +2977,26 @@ export class CustomerDetailPageComponent {
     }
   }
 
+  paymentBusinessType(payment: any): string {
+    if (Number(payment?.amount ?? 0) < 0) return 'Refund';
+    const source = String(payment?.saleDocumentNumber || '').toUpperCase();
+    if (source.startsWith('SR-')) return 'Sale receipt';
+    if (source.startsWith('INV-')) return 'Invoice payment';
+    return 'Balance payment';
+  }
+
+  paymentBusinessTypeClass(payment: any): string {
+    const type = this.paymentBusinessType(payment);
+    if (type === 'Refund') return 'pos-pill-danger';
+    if (type === 'Sale receipt') return 'pos-pill-success';
+    if (type === 'Invoice payment') return 'pos-pill-warning';
+    return 'pos-pill-muted';
+  }
+
+  paymentSourceReference(payment: any): string {
+    return payment?.saleDocumentNumber || payment?.referenceNumber || '—';
+  }
+
   ledgerRef(entry: any): string {
     if (entry.invoiceNumber) return entry.invoiceNumber;
     if (entry.paymentId)     return `PAY-${entry.paymentId}`;
@@ -2005,7 +3008,10 @@ export class CustomerDetailPageComponent {
     switch ((entry.entryType || '').toUpperCase()) {
       case 'OPENING_BALANCE': return this.t('customers.detail.ledger.table.type_opening');
       case 'CREDIT_SALE':     return this.t('customers.detail.ledger.table.type_credit_sale');
-      case 'COLLECTION':      return this.t('customers.detail.ledger.table.type_collection');
+      case 'COLLECTION':
+        return String(entry?.targetType || '').toUpperCase() === 'OPENING_BALANCE'
+          ? this.t('customers.detail.ledger.table.type_collection_opening')
+          : this.t('customers.detail.ledger.table.type_collection');
       case 'SALE_RETURN':     return this.t('customers.detail.ledger.table.type_sale_return');
       case 'CREDIT_NOTE':     return this.t('customers.detail.ledger.table.type_credit_note');
       case 'DEBIT_NOTE':      return this.t('customers.detail.ledger.table.type_debit_note');
@@ -2071,6 +3077,16 @@ export class CustomerDetailPageComponent {
     const d = new Date(value);
     if (isNaN(d.getTime())) return String(value);
     return d.toLocaleString('en-GB', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  formatDateOnly(value: any): string {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return String(value);
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}-${month}-${year}`;
   }
 
   formatDateShort(value: any): string {

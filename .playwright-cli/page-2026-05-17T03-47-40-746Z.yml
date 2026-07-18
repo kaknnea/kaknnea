@@ -1,0 +1,531 @@
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - link "Go to dashboard" [ref=e6] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e7]: K
+      - generic [ref=e8]:
+        - generic [ref=e9]: KAKNNEA
+        - generic [ref=e10]: POS
+    - navigation "Main navigation" [ref=e11]:
+      - button "Sales" [ref=e13] [cursor=pointer]:
+        - img [ref=e15]
+        - generic [ref=e17]: Sales
+      - button "Lists" [ref=e19] [cursor=pointer]:
+        - img [ref=e21]
+        - generic [ref=e23]: Lists
+      - button "Reports" [ref=e25] [cursor=pointer]:
+        - img [ref=e27]
+        - generic [ref=e29]: Reports
+      - button "Setting" [ref=e31] [cursor=pointer]:
+        - img [ref=e33]
+        - generic [ref=e35]: Setting
+    - generic [ref=e36]:
+      - generic [ref=e37]:
+        - button "Switch to Khmer" [ref=e38] [cursor=pointer]: KM
+        - button "Switch to English" [ref=e39] [cursor=pointer]: EN
+      - button "Open account menu" [ref=e41] [cursor=pointer]:
+        - generic [ref=e42]: SA
+        - generic [ref=e43]:
+          - generic [ref=e44]: System Admin
+          - generic [ref=e45]: SYSTEM_ADMIN
+        - img [ref=e47]
+  - main [ref=e49]:
+    - generic [ref=e51]:
+      - generic [ref=e52]:
+        - generic [ref=e53]:
+          - generic [ref=e228]:
+            - button "Sale" [ref=e229] [cursor=pointer]:
+              - img [ref=e231]
+              - generic [ref=e233]: Sale
+            - button "Sales Activity" [ref=e234] [cursor=pointer]:
+              - img [ref=e236]
+              - generic [ref=e238]: Sales Activity
+          - generic [ref=e55]:
+            - button "More Options" [ref=e56] [cursor=pointer]:
+              - img [ref=e58]
+              - generic [ref=e60]: More Options
+            - generic [ref=e771]:
+              - button "Save Draft" [active] [ref=e772] [cursor=pointer]:
+                - img [ref=e774]
+                - generic [ref=e776]: Save Draft
+              - button "Sales Activity" [ref=e777] [cursor=pointer]:
+                - img [ref=e779]
+                - generic [ref=e781]: Sales Activity
+              - button "Discount" [ref=e782] [cursor=pointer]:
+                - img [ref=e784]
+                - generic [ref=e786]: Discount
+              - button "Customer" [ref=e787] [cursor=pointer]:
+                - img [ref=e789]
+                - generic [ref=e791]: Customer
+              - button "Note" [ref=e792] [cursor=pointer]:
+                - img [ref=e794]
+                - generic [ref=e796]: Note
+              - button "Clear" [ref=e797] [cursor=pointer]:
+                - img [ref=e799]
+                - generic [ref=e801]: Clear
+              - button "Charge" [ref=e802] [cursor=pointer]:
+                - img [ref=e804]
+                - generic [ref=e806]: Charge
+              - button "Print Bill" [ref=e808] [cursor=pointer]:
+                - img [ref=e810]
+                - generic [ref=e812]: Print Bill
+              - button "Refund Sale" [ref=e813] [cursor=pointer]:
+                - img [ref=e815]
+                - generic [ref=e817]: Refund Sale
+              - button "Credit Sale" [disabled] [ref=e818]:
+                - img [ref=e820]
+                - generic [ref=e822]: Credit Sale
+              - button "Keyboard shortcuts" [ref=e824] [cursor=pointer]:
+                - img [ref=e826]
+                - generic [ref=e828]: Keyboard shortcuts
+        - generic [ref=e61]:
+          - generic [ref=e63]:
+            - button "Dining In" [ref=e64] [cursor=pointer]:
+              - img [ref=e66]
+              - generic [ref=e68]: Dining In
+            - button "Takeaway" [ref=e69] [cursor=pointer]:
+              - img [ref=e71]
+              - generic [ref=e73]: Takeaway
+            - button "Delivery" [ref=e74] [cursor=pointer]:
+              - img [ref=e76]
+              - generic [ref=e78]: Delivery
+          - generic [ref=e79]:
+            - generic [ref=e80]:
+              - img [ref=e82]
+              - text: "Table #B1"
+            - button "Change" [ref=e84] [cursor=pointer]:
+              - img [ref=e86]
+              - text: Change
+          - button "Keyboard shortcuts" [ref=e88] [cursor=pointer]:
+            - img [ref=e90]
+      - generic [ref=e92]:
+        - generic [ref=e93]:
+          - generic [ref=e96]:
+            - button "All Items" [ref=e97] [cursor=pointer]:
+              - img [ref=e99]
+              - text: ទាំងអស់
+            - button "beff" [ref=e101] [cursor=pointer]:
+              - img [ref=e103]
+              - text: សាច់គោ
+            - button "buffalo meat" [ref=e105] [cursor=pointer]:
+              - img [ref=e107]
+              - text: សាច់ក្របី
+            - button "meatballs" [ref=e109] [cursor=pointer]:
+              - img [ref=e111]
+              - text: ប្រហិត
+            - button "pork" [ref=e113] [cursor=pointer]:
+              - img [ref=e115]
+              - text: សាច់ជ្រូក
+          - generic [ref=e117]:
+            - generic [ref=e118]:
+              - generic [ref=e119]:
+                - img [ref=e122]
+                - generic [ref=e124]:
+                  - generic [ref=e125]: Product Search
+                  - generic [ref=e126]: Find products
+              - generic [ref=e239]:
+                - generic [ref=e240]: "20"
+                - generic [ref=e241]: Products
+            - generic [ref=e127]:
+              - img [ref=e130]
+              - textbox "Search products by name or scan barcode..." [ref=e132]
+              - button "Scan barcode" [ref=e134] [cursor=pointer]:
+                - img [ref=e136]
+            - generic [ref=e243]:
+              - button "4523.9 KG Add to cart ប្រហិត 90 លេខ1 ប្រហិត 90 លេខ1 (E2E Edited) (E2E Edited) (E2E Edited) meatballs ៛ 20,000 / KG" [ref=e245] [cursor=pointer]:
+                - generic [ref=e246]:
+                  - img [ref=e250]
+                  - generic [ref=e251]:
+                    - text: "4523.9"
+                    - generic [ref=e252]: KG
+                  - button "Add to cart" [ref=e253]:
+                    - img [ref=e255]
+                - generic [ref=e257]:
+                  - generic [ref=e258]:
+                    - generic "ប្រហិត 90 លេខ1" [ref=e259]
+                    - generic [ref=e260]: ប្រហិត 90 លេខ1 (E2E Edited) (E2E Edited) (E2E Edited)
+                  - generic [ref=e262]:
+                    - img [ref=e264]
+                    - generic [ref=e266]: meatballs
+                  - generic [ref=e267]:
+                    - generic [ref=e268]:
+                      - generic [ref=e269]: ៛
+                      - generic [ref=e270]: 20,000
+                    - generic [ref=e271]: / KG
+              - button "1000.7 KG Add to cart ប្រហិត 170 លេខ 1 ប្រហិត 170 លេខ (1) meatballs ៛ 0 / KG" [ref=e273] [cursor=pointer]:
+                - generic [ref=e274]:
+                  - img [ref=e278]
+                  - generic [ref=e279]:
+                    - text: "1000.7"
+                    - generic [ref=e280]: KG
+                  - button "Add to cart" [ref=e281]:
+                    - img [ref=e283]
+                - generic [ref=e285]:
+                  - generic [ref=e286]:
+                    - generic "ប្រហិត 170 លេខ 1" [ref=e287]
+                    - generic [ref=e288]: ប្រហិត 170 លេខ (1)
+                  - generic [ref=e290]:
+                    - img [ref=e292]
+                    - generic [ref=e294]: meatballs
+                  - generic [ref=e295]:
+                    - generic [ref=e296]:
+                      - generic [ref=e297]: ៛
+                      - generic [ref=e298]: "0"
+                    - generic [ref=e299]: / KG
+              - button "ប្រហិត 60 លេខ (1) meatballs ៛ 0 / KG Out of Stock" [ref=e301]:
+                - img [ref=e306]
+                - generic [ref=e307]:
+                  - generic "ប្រហិត 60 លេខ (1)" [ref=e309]
+                  - generic [ref=e311]:
+                    - img [ref=e313]
+                    - generic [ref=e315]: meatballs
+                  - generic [ref=e316]:
+                    - generic [ref=e317]:
+                      - generic [ref=e318]: ៛
+                      - generic [ref=e319]: "0"
+                    - generic [ref=e320]: / KG
+                - generic [ref=e322]:
+                  - img [ref=e324]
+                  - generic [ref=e326]: Out of Stock
+              - button "ប្រហិត 50 លេខ (1) meatballs ៛ 0 / KG Out of Stock" [ref=e328]:
+                - img [ref=e333]
+                - generic [ref=e334]:
+                  - generic "ប្រហិត 50 លេខ (1)" [ref=e336]
+                  - generic [ref=e338]:
+                    - img [ref=e340]
+                    - generic [ref=e342]: meatballs
+                  - generic [ref=e343]:
+                    - generic [ref=e344]:
+                      - generic [ref=e345]: ៛
+                      - generic [ref=e346]: "0"
+                    - generic [ref=e347]: / KG
+                - generic [ref=e349]:
+                  - img [ref=e351]
+                  - generic [ref=e353]: Out of Stock
+              - button "ប្រហិត 90 លេខ (2) meatballs ៛ 0 / KG Out of Stock" [ref=e355]:
+                - img [ref=e360]
+                - generic [ref=e361]:
+                  - generic "ប្រហិត 90 លេខ (2)" [ref=e363]
+                  - generic [ref=e365]:
+                    - img [ref=e367]
+                    - generic [ref=e369]: meatballs
+                  - generic [ref=e370]:
+                    - generic [ref=e371]:
+                      - generic [ref=e372]: ៛
+                      - generic [ref=e373]: "0"
+                    - generic [ref=e374]: / KG
+                - generic [ref=e376]:
+                  - img [ref=e378]
+                  - generic [ref=e380]: Out of Stock
+              - button "18 KG Add to cart ប្រហិត 170 លេខ (2) meatballs ៛ 0 / KG" [ref=e382] [cursor=pointer]:
+                - generic [ref=e383]:
+                  - img [ref=e387]
+                  - generic [ref=e388]:
+                    - text: "18"
+                    - generic [ref=e389]: KG
+                  - button "Add to cart" [ref=e390]:
+                    - img [ref=e392]
+                - generic [ref=e394]:
+                  - generic "ប្រហិត 170 លេខ (2)" [ref=e396]
+                  - generic [ref=e398]:
+                    - img [ref=e400]
+                    - generic [ref=e402]: meatballs
+                  - generic [ref=e403]:
+                    - generic [ref=e404]:
+                      - generic [ref=e405]: ៛
+                      - generic [ref=e406]: "0"
+                    - generic [ref=e407]: / KG
+              - button "សាច់ក្រកគោ សាច់ក្រកគោ beff ៛ 0 / KG Out of Stock" [ref=e409]:
+                - img "សាច់ក្រកគោ" [ref=e412]
+                - generic [ref=e413]:
+                  - generic "សាច់ក្រកគោ" [ref=e415]
+                  - generic [ref=e417]:
+                    - img [ref=e419]
+                    - generic [ref=e421]: beff
+                  - generic [ref=e422]:
+                    - generic [ref=e423]:
+                      - generic [ref=e424]: ៛
+                      - generic [ref=e425]: "0"
+                    - generic [ref=e426]: / KG
+                - generic [ref=e428]:
+                  - img [ref=e430]
+                  - generic [ref=e432]: Out of Stock
+              - button "គោបន្ទះ គោបន្ទះ beff ៛ 0 / KG Out of Stock" [ref=e434]:
+                - img "គោបន្ទះ" [ref=e437]
+                - generic [ref=e438]:
+                  - generic "គោបន្ទះ" [ref=e440]
+                  - generic [ref=e442]:
+                    - img [ref=e444]
+                    - generic [ref=e446]: beff
+                  - generic [ref=e447]:
+                    - generic [ref=e448]:
+                      - generic [ref=e449]: ៛
+                      - generic [ref=e450]: "0"
+                    - generic [ref=e451]: / KG
+                - generic [ref=e453]:
+                  - img [ref=e455]
+                  - generic [ref=e457]: Out of Stock
+              - button "ក្របីបន្ទះ 1000 KG Add to cart ក្របីបន្ទះ buffalo meat ៛ 0 / KG" [ref=e459] [cursor=pointer]:
+                - generic [ref=e460]:
+                  - img "ក្របីបន្ទះ" [ref=e462]
+                  - generic [ref=e463]:
+                    - text: "1000"
+                    - generic [ref=e464]: KG
+                  - button "Add to cart" [ref=e465]:
+                    - img [ref=e467]
+                - generic [ref=e469]:
+                  - generic "ក្របីបន្ទះ" [ref=e471]
+                  - generic [ref=e473]:
+                    - img [ref=e475]
+                    - generic [ref=e477]: buffalo meat
+                  - generic [ref=e478]:
+                    - generic [ref=e479]:
+                      - generic [ref=e480]: ៛
+                      - generic [ref=e481]: "0"
+                    - generic [ref=e482]: / KG
+              - button "ក្របីមូល 1026 KG Add to cart ក្របីមូល buffalo meat ៛ 0 / KG" [ref=e484] [cursor=pointer]:
+                - generic [ref=e485]:
+                  - img "ក្របីមូល" [ref=e487]
+                  - generic [ref=e488]:
+                    - text: "1026"
+                    - generic [ref=e489]: KG
+                  - button "Add to cart" [ref=e490]:
+                    - img [ref=e492]
+                - generic [ref=e494]:
+                  - generic "ក្របីមូល" [ref=e496]
+                  - generic [ref=e498]:
+                    - img [ref=e500]
+                    - generic [ref=e502]: buffalo meat
+                  - generic [ref=e503]:
+                    - generic [ref=e504]:
+                      - generic [ref=e505]: ៛
+                      - generic [ref=e506]: "0"
+                    - generic [ref=e507]: / KG
+              - button "ប្រហិតថង់កន្លះគីឡូ meatballs ៛ 0 / KG Out of Stock" [ref=e509]:
+                - img [ref=e514]
+                - generic [ref=e515]:
+                  - generic "ប្រហិតថង់កន្លះគីឡូ" [ref=e517]
+                  - generic [ref=e519]:
+                    - img [ref=e521]
+                    - generic [ref=e523]: meatballs
+                  - generic [ref=e524]:
+                    - generic [ref=e525]:
+                      - generic [ref=e526]: ៛
+                      - generic [ref=e527]: "0"
+                    - generic [ref=e528]: / KG
+                - generic [ref=e530]:
+                  - img [ref=e532]
+                  - generic [ref=e534]: Out of Stock
+              - button "30 EACH Add to cart គោមូល 'គោមូល beff ៛ 0 / EACH" [ref=e536] [cursor=pointer]:
+                - generic [ref=e537]:
+                  - img [ref=e541]
+                  - generic [ref=e543]:
+                    - text: "30"
+                    - generic [ref=e544]: EACH
+                  - button "Add to cart" [ref=e545]:
+                    - img [ref=e547]
+                - generic [ref=e549]:
+                  - generic [ref=e550]:
+                    - generic "គោមូល" [ref=e551]
+                    - generic [ref=e552]: "'គោមូល"
+                  - generic [ref=e554]:
+                    - img [ref=e556]
+                    - generic [ref=e558]: beff
+                  - generic [ref=e559]:
+                    - generic [ref=e560]:
+                      - generic [ref=e561]: ៛
+                      - generic [ref=e562]: "0"
+                    - generic [ref=e563]: / EACH
+              - button "345678 beff ៛ 20,000 / KG Out of Stock" [ref=e565]:
+                - img [ref=e570]
+                - generic [ref=e572]:
+                  - generic "345678" [ref=e574]
+                  - generic [ref=e576]:
+                    - img [ref=e578]
+                    - generic [ref=e580]: beff
+                  - generic [ref=e581]:
+                    - generic [ref=e582]:
+                      - generic [ref=e583]: ៛
+                      - generic [ref=e584]: 20,000
+                    - generic [ref=e585]: / KG
+                - generic [ref=e587]:
+                  - img [ref=e589]
+                  - generic [ref=e591]: Out of Stock
+              - button "740 KG Add to cart 345678 beff ៛ 80,000 / KG" [ref=e593] [cursor=pointer]:
+                - generic [ref=e594]:
+                  - img [ref=e598]
+                  - generic [ref=e600]:
+                    - text: "740"
+                    - generic [ref=e601]: KG
+                  - button "Add to cart" [ref=e602]:
+                    - img [ref=e604]
+                - generic [ref=e606]:
+                  - generic "345678" [ref=e608]
+                  - generic [ref=e610]:
+                    - img [ref=e612]
+                    - generic [ref=e614]: beff
+                  - generic [ref=e615]:
+                    - generic [ref=e616]:
+                      - generic [ref=e617]: ៛
+                      - generic [ref=e618]: 80,000
+                    - generic [ref=e619]: / KG
+              - button "7 EACH Add to cart QA Stock 1778354994634 beff ៛ 1,200 / EACH" [ref=e621] [cursor=pointer]:
+                - generic [ref=e622]:
+                  - img [ref=e626]
+                  - generic [ref=e628]:
+                    - text: "7"
+                    - generic [ref=e629]: EACH
+                  - button "Add to cart" [ref=e630]:
+                    - img [ref=e632]
+                - generic [ref=e634]:
+                  - generic "QA Stock 1778354994634" [ref=e636]
+                  - generic [ref=e638]:
+                    - img [ref=e640]
+                    - generic [ref=e642]: beff
+                  - generic [ref=e643]:
+                    - generic [ref=e644]:
+                      - generic [ref=e645]: ៛
+                      - generic [ref=e646]: 1,200
+                    - generic [ref=e647]: / EACH
+              - button "E2E Product E2E-1778444538372 Add to cart ផលិតផល E2E-1778444538372 E2E Product E2E-1778444538372 beff ៛ 19,000 / EACH" [ref=e649] [cursor=pointer]:
+                - generic [ref=e650]:
+                  - img "E2E Product E2E-1778444538372" [ref=e652]
+                  - button "Add to cart" [ref=e653]:
+                    - img [ref=e655]
+                - generic [ref=e657]:
+                  - generic [ref=e658]:
+                    - generic "ផលិតផល E2E-1778444538372" [ref=e659]
+                    - generic [ref=e660]: E2E Product E2E-1778444538372
+                  - generic [ref=e662]:
+                    - img [ref=e664]
+                    - generic [ref=e666]: beff
+                  - generic [ref=e667]:
+                    - generic [ref=e668]:
+                      - generic [ref=e669]: ៛
+                      - generic [ref=e670]: 19,000
+                    - generic [ref=e671]: / EACH
+              - button "E2E Product E2E-1778444558252 Add to cart ផលិតផល E2E-1778444558252 E2E Product E2E-1778444558252 beff ៛ 19,000 / EACH" [ref=e673] [cursor=pointer]:
+                - generic [ref=e674]:
+                  - img "E2E Product E2E-1778444558252" [ref=e676]
+                  - button "Add to cart" [ref=e677]:
+                    - img [ref=e679]
+                - generic [ref=e681]:
+                  - generic [ref=e682]:
+                    - generic "ផលិតផល E2E-1778444558252" [ref=e683]
+                    - generic [ref=e684]: E2E Product E2E-1778444558252
+                  - generic [ref=e686]:
+                    - img [ref=e688]
+                    - generic [ref=e690]: beff
+                  - generic [ref=e691]:
+                    - generic [ref=e692]:
+                      - generic [ref=e693]: ៛
+                      - generic [ref=e694]: 19,000
+                    - generic [ref=e695]: / EACH
+              - button "E2E Product E2E-1778446734550 Add to cart ផលិតផល E2E-1778446734550 E2E Product E2E-1778446734550 beff ៛ 19,000 / EACH" [ref=e697] [cursor=pointer]:
+                - generic [ref=e698]:
+                  - img "E2E Product E2E-1778446734550" [ref=e700]
+                  - button "Add to cart" [ref=e701]:
+                    - img [ref=e703]
+                - generic [ref=e705]:
+                  - generic [ref=e706]:
+                    - generic "ផលិតផល E2E-1778446734550" [ref=e707]
+                    - generic [ref=e708]: E2E Product E2E-1778446734550
+                  - generic [ref=e710]:
+                    - img [ref=e712]
+                    - generic [ref=e714]: beff
+                  - generic [ref=e715]:
+                    - generic [ref=e716]:
+                      - generic [ref=e717]: ៛
+                      - generic [ref=e718]: 19,000
+                    - generic [ref=e719]: / EACH
+              - button "E2E Product E2E-1778446757557 Add to cart ផលិតផល E2E-1778446757557 E2E Product E2E-1778446757557 beff ៛ 19,000 / EACH" [ref=e721] [cursor=pointer]:
+                - generic [ref=e722]:
+                  - img "E2E Product E2E-1778446757557" [ref=e724]
+                  - button "Add to cart" [ref=e725]:
+                    - img [ref=e727]
+                - generic [ref=e729]:
+                  - generic [ref=e730]:
+                    - generic "ផលិតផល E2E-1778446757557" [ref=e731]
+                    - generic [ref=e732]: E2E Product E2E-1778446757557
+                  - generic [ref=e734]:
+                    - img [ref=e736]
+                    - generic [ref=e738]: beff
+                  - generic [ref=e739]:
+                    - generic [ref=e740]:
+                      - generic [ref=e741]: ៛
+                      - generic [ref=e742]: 19,000
+                    - generic [ref=e743]: / EACH
+              - button "Add to cart ផលិតផល 1778446828586 E2E Product 1778446828586 beff ៛ 15,000 / EACH" [ref=e745] [cursor=pointer]:
+                - generic [ref=e746]:
+                  - img [ref=e750]
+                  - button "Add to cart" [ref=e752]:
+                    - img [ref=e754]
+                - generic [ref=e756]:
+                  - generic [ref=e757]:
+                    - generic "ផលិតផល 1778446828586" [ref=e758]
+                    - generic [ref=e759]: E2E Product 1778446828586
+                  - generic [ref=e761]:
+                    - img [ref=e763]
+                    - generic [ref=e765]: beff
+                  - generic [ref=e766]:
+                    - generic [ref=e767]:
+                      - generic [ref=e768]: ៛
+                      - generic [ref=e769]: 15,000
+                    - generic [ref=e770]: / EACH
+        - generic [ref=e149]:
+          - generic [ref=e150]:
+            - generic [ref=e151]:
+              - generic [ref=e152]:
+                - img [ref=e155]
+                - generic [ref=e157]:
+                  - generic [ref=e158]: Customers
+                  - generic [ref=e159]: 717 registered
+              - button "New" [ref=e160] [cursor=pointer]:
+                - img [ref=e162]
+                - generic [ref=e164]: New
+            - generic [ref=e165] [cursor=pointer]:
+              - img [ref=e168]
+              - generic [ref=e170]:
+                - generic [ref=e171]: Walk-in Customer
+                - generic [ref=e172]: Tap to assign customer
+              - img [ref=e175]
+          - generic [ref=e176]:
+            - generic [ref=e177]:
+              - generic [ref=e178]:
+                - img [ref=e180]
+                - generic [ref=e182]: Other Charges
+              - button "Add other charge" [ref=e183] [cursor=pointer]:
+                - img [ref=e185]
+            - generic [ref=e187]:
+              - button "Pack" [ref=e188] [cursor=pointer]:
+                - img [ref=e190]
+                - text: Pack
+              - button "Service 10%" [ref=e192] [cursor=pointer]:
+                - img [ref=e194]
+                - text: Service 10%
+              - button "Rush" [ref=e195] [cursor=pointer]:
+                - img [ref=e197]
+                - text: Rush
+            - generic [ref=e198]: No extra charges
+          - generic [ref=e200]:
+            - generic [ref=e201]:
+              - generic [ref=e202]: CART
+              - generic [ref=e204]: 0 items
+            - generic [ref=e206]:
+              - img [ref=e209]
+              - generic [ref=e211]: រទេះទំនិញទទេ
+              - generic [ref=e212]: Empty Cart
+              - generic [ref=e213]: Add products to start
+            - generic [ref=e214]:
+              - generic [ref=e215]:
+                - generic [ref=e217]: 0 products, 0 units
+                - generic [ref=e218]:
+                  - generic [ref=e219]: សរុបរង
+                  - generic [ref=e220]: ៛ 0
+              - generic [ref=e222]:
+                - generic [ref=e224]: ត្រូវបង់
+                - generic [ref=e225]:
+                  - generic [ref=e226]: ៛ 0
+                  - generic [ref=e227]: ≈ ៛ 0.00
+  - generic:
+    - alert

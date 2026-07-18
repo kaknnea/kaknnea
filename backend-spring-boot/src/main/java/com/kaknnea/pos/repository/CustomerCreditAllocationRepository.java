@@ -6,4 +6,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface CustomerCreditAllocationRepository extends JpaRepository<CustomerCreditAllocation, Long> {
     List<CustomerCreditAllocation> findByCustomerIdOrderByCreatedAtDesc(Long customerId);
+    List<CustomerCreditAllocation> findByPaymentIdOrderByCreatedAtAsc(Long paymentId);
 }

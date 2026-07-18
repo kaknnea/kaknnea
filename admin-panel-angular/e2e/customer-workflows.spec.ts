@@ -1,6 +1,10 @@
 import { test, expect, Page } from '@playwright/test';
 import { skipIfNoBackend } from './helpers/backend';
-import { getFirstCustomer } from './helpers/api';
+import {
+  addCustomerAdjustment,
+  addOpeningBalance,
+  createTestCustomer,
+} from './helpers/api';
 
 // ─── shared helpers ────────────────────────────────────────────────────────────
 
@@ -8,25 +12,40 @@ import { getFirstCustomer } from './helpers/api';
 const TOAST_SUCCESS = '.border-green-500';
 const TOAST_ERROR   = '.border-red-500';
 
+const CUSTOMER_NAME_INPUT = /enter english name|បញ្ចូលឈ្មោះអង់គ្លេស/i;
+const CUSTOMER_CREATE_BUTTON = /add customer|បន្ថែមអតិថិជន/i;
+const OPENING_BALANCE_BUTTON = /opening balance|បើកសមតុល្យ|បន្ថែមសមតុល្យចាស់/i;
+const CREDIT_NOTE_BUTTON = /credit note|កំណត់សម្គាល់ឥណទាន|លិខិតឥណទាន/i;
+const DEBIT_NOTE_BUTTON = /debit note|កំណត់សម្គាល់ឥណពន្ធ|លិខិតឥណពន្ធ/i;
+const COLLECT_PAYMENT_BUTTON = /collect.*payment|payment|ទូទាត់|ប្រមូលទឹកប្រាក់/i;
+const EDIT_BUTTON = /edit|កែប្រែ/i;
+const LEDGER_TAB = /ledger|សៀវភៅ|បញ្ជី|ប្រវត្តិគណនី/i;
+const CANCEL_BUTTON = /cancel|បោះបង់/i;
+
+function visiblePrimaryButton(page: Page) {
+  return page.locator('.pos-modal button.pos-button:visible').first();
+}
+
+async function openCustomerDetail(page: Page, customerId: number) {
+  await page.goto(`/customers/${customerId}`);
+  await expect(page.locator('.pos-heading').first()).toBeVisible({ timeout: 10_000 });
+}
+
 /** Wait for a success toast to appear. */
 async function expectToast(page: Page, type: 'success' | 'error' = 'success', timeout = 10_000) {
   const sel = type === 'success' ? TOAST_SUCCESS : TOAST_ERROR;
   await expect(page.locator(sel).first()).toBeVisible({ timeout });
 }
 
-/** Navigate to the customer list, open the first row, and return its URL. */
-async function navigateToFirstCustomer(page: Page): Promise<string | null> {
-  await page.goto('/customers');
-  const row = page.locator('tbody tr, [class*="customer-row"], [class*="customer-card"]').first();
-  if (!await row.isVisible({ timeout: 10_000 }).catch(() => false)) return null;
-  await row.click();
-  await page.waitForURL(/\/customers\/\d+/, { timeout: 10_000 });
-  return page.url();
-}
-
 /** Click a header action button matching a pattern. */
 async function clickHeaderBtn(page: Page, pattern: RegExp) {
-  await page.locator('button').filter({ hasText: pattern }).first().click();
+  const direct = page.locator('button:visible').filter({ hasText: pattern }).first();
+  if (await direct.isVisible({ timeout: 1_000 }).catch(() => false)) {
+    await direct.click();
+    return;
+  }
+  await page.locator('button:visible').filter({ hasText: /balance actions|more options/i }).first().click();
+  await page.locator('button:visible').filter({ hasText: pattern }).first().click();
 }
 
 // ─── Suite ─────────────────────────────────────────────────────────────────────
@@ -45,12 +64,12 @@ test.describe('Customer Workflows — Interactions', () => {
     await page.goto('/customers/new');
 
     // Fill English name (required)
-    await page.locator('input[placeholder="Enter English name"]').fill(name);
+    await page.getByPlaceholder(CUSTOMER_NAME_INPUT).fill(name);
     // Phone (optional but common)
     await page.locator('input[placeholder="+855 XX XXX XXX"]').fill('+855 12 000 000');
 
     // Submit
-    await page.locator('button.pos-button').filter({ hasText: /add customer/i }).click();
+    await page.locator('button').filter({ hasText: CUSTOMER_CREATE_BUTTON }).first().click();
 
     // Should redirect to the detail page of the new customer
     await expect(page).toHaveURL(/\/customers\/\d+/, { timeout: 12_000 });
@@ -65,7 +84,7 @@ test.describe('Customer Workflows — Interactions', () => {
   test('create customer form validates empty required fields', async ({ page }) => {
     await page.goto('/customers/new');
     // Submit without filling anything
-    await page.locator('button.pos-button').filter({ hasText: /add customer/i }).click();
+    await page.locator('button').filter({ hasText: CUSTOMER_CREATE_BUTTON }).first().click();
 
     // Should stay on /customers/new or show an error toast — not redirect
     await page.waitForTimeout(1_500);
@@ -77,141 +96,122 @@ test.describe('Customer Workflows — Interactions', () => {
   // ── Opening Balance ─────────────────────────────────────────────────────────
 
   test('add opening balance to a customer', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await openCustomerDetail(page, customer.id);
 
     // Open the modal
-    await clickHeaderBtn(page, /opening balance/i);
+    await clickHeaderBtn(page, OPENING_BALANCE_BUTTON);
     await expect(page.locator('input[type="number"]').first()).toBeVisible({ timeout: 6_000 });
 
     // Fill amount
     await page.locator('input[type="number"]').first().fill('500');
     // Optional note
     await page.locator('textarea.pos-input').first().fill('Balance carried forward from old system');
-    await page.locator('input[type="checkbox"]').first().check();
 
     // Submit
-    await page.locator('button.pos-button').filter({ hasText: /add balance/i }).click();
+    await visiblePrimaryButton(page).click();
 
     // Modal should close
     await expect(page.locator('input[type="number"]').first()).toBeHidden({ timeout: 8_000 });
 
     // Success toast
     await expectToast(page, 'success');
+    await expect(page.getByText(/500/)).toBeVisible({ timeout: 8_000 });
   });
 
   test('opening balance rejects zero amount', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await openCustomerDetail(page, customer.id);
 
-    await clickHeaderBtn(page, /opening balance/i);
+    await clickHeaderBtn(page, OPENING_BALANCE_BUTTON);
     await expect(page.locator('input[type="number"]').first()).toBeVisible({ timeout: 6_000 });
 
     // Enter 0 and submit
     await page.locator('input[type="number"]').first().fill('0');
-    await page.locator('input[type="checkbox"]').first().check();
-    await page.locator('button.pos-button').filter({ hasText: /add balance/i }).click();
-
-    // Should stay open (validation error)
-    await page.waitForTimeout(1_000);
-    const modalStillOpen = await page.locator('input[type="number"]').first().isVisible();
-    const errorToast = await page.locator(TOAST_ERROR).isVisible({ timeout: 3_000 }).catch(() => false);
-    expect(modalStillOpen || errorToast).toBe(true);
+    await expect(visiblePrimaryButton(page)).toBeDisabled();
   });
 
   // ── Credit Note ─────────────────────────────────────────────────────────────
 
   test('issue a credit note to a customer', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await addOpeningBalance(customer.id, 200, 'Credit note seed balance');
+    await openCustomerDetail(page, customer.id);
 
-    await clickHeaderBtn(page, /credit note/i);
+    await clickHeaderBtn(page, CREDIT_NOTE_BUTTON);
 
-    // Green hint banner must be visible
-    await expect(page.locator('.bg-emerald-50').first()).toBeVisible({ timeout: 6_000 });
+    await expect(page.locator('.pos-modal input[type="number"]').first()).toBeVisible({ timeout: 6_000 });
 
     // Fill amount and reason
     await page.locator('input[type="number"]').first().fill('100');
     await page.locator('input[type="text"]').first().fill('Price correction — over-charged');
 
     // Submit
-    await page.locator('button.pos-button').filter({ hasText: /issue credit note/i }).click();
-
-    // Modal closes
-    await expect(page.locator('.bg-emerald-50').first()).toBeHidden({ timeout: 8_000 });
+    await visiblePrimaryButton(page).click();
 
     // Success toast
     await expectToast(page, 'success');
+    await expect(page.getByText(/៛ 100/).first()).toBeVisible({ timeout: 8_000 });
   });
 
   test('credit note rejects zero amount', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await openCustomerDetail(page, customer.id);
 
-    await clickHeaderBtn(page, /credit note/i);
-    await expect(page.locator('.bg-emerald-50').first()).toBeVisible({ timeout: 6_000 });
+    await clickHeaderBtn(page, CREDIT_NOTE_BUTTON);
+    await expect(page.locator('.pos-modal input[type="number"]').first()).toBeVisible({ timeout: 6_000 });
 
     await page.locator('input[type="number"]').first().fill('0');
-    await page.locator('button.pos-button').filter({ hasText: /issue credit note/i }).click();
-
-    await page.waitForTimeout(1_000);
-    const stillOpen = await page.locator('.bg-emerald-50').first().isVisible();
-    const errorToast = await page.locator(TOAST_ERROR).isVisible({ timeout: 3_000 }).catch(() => false);
-    expect(stillOpen || errorToast).toBe(true);
+    await expect(visiblePrimaryButton(page)).toBeDisabled();
   });
 
   // ── Debit Note ──────────────────────────────────────────────────────────────
 
   test('issue a debit note to a customer', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await openCustomerDetail(page, customer.id);
 
-    await clickHeaderBtn(page, /debit note/i);
+    await clickHeaderBtn(page, DEBIT_NOTE_BUTTON);
 
-    // Amber hint banner
-    await expect(page.locator('.bg-amber-50').first()).toBeVisible({ timeout: 6_000 });
+    await expect(page.locator('.pos-modal input[type="number"]').first()).toBeVisible({ timeout: 6_000 });
 
     await page.locator('input[type="number"]').first().fill('250');
     await page.locator('input[type="text"]').first().fill('Additional charge — late payment fee');
 
-    await page.locator('button.pos-button').filter({ hasText: /issue debit note/i }).click();
+    await visiblePrimaryButton(page).click();
 
-    await expect(page.locator('.bg-amber-50').first()).toBeHidden({ timeout: 8_000 });
+    await expect(page.locator('.pos-modal input[type="number"]').first()).toBeHidden({ timeout: 8_000 });
     await expectToast(page, 'success');
   });
 
   // ── Ledger reflects adjustments ─────────────────────────────────────────────
 
   test('ledger tab shows entries after adjustments', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await addOpeningBalance(customer.id, 500, 'Ledger seed opening balance');
+    await addCustomerAdjustment(customer.id, 'CREDIT_NOTE', 100, 'Ledger seed credit');
+    await addCustomerAdjustment(customer.id, 'DEBIT_NOTE', 50, 'Ledger seed debit');
+    await openCustomerDetail(page, customer.id);
 
     // Switch to Ledger tab
-    const ledgerTab = page.locator('button.customer-tab-button').filter({ hasText: /ledger/i }).first();
+    const ledgerTab = page.locator('button.customer-tab-button').filter({ hasText: /account history|ledger|ប្រវត្តិគណនី/i }).first();
     await expect(ledgerTab).toBeVisible({ timeout: 10_000 });
     await ledgerTab.click();
 
-    // Table or entries must render (or empty state if no history yet)
-    await expect(
-      page.locator('table, [class*="ledger-entry"], [class*="empty"]').first()
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/account history|full account history/i).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/3 entries|3 ប្រតិបត្តិការ|transactions/i).first()).toBeVisible({ timeout: 10_000 });
   });
 
   // ── Collect Payment (repayment) ─────────────────────────────────────────────
 
   test('collect payment modal opens and shows amount input', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await addOpeningBalance(customer.id, 700, 'Repayment modal seed');
+    await openCustomerDetail(page, customer.id);
 
-    const collectBtn = page.locator('button').filter({ hasText: /collect.*payment|payment/i }).first();
+    const collectBtn = page.locator('button').filter({ hasText: COLLECT_PAYMENT_BUTTON }).first();
     await expect(collectBtn).toBeVisible({ timeout: 8_000 });
-
-    // If outstanding = 0 the button is disabled; check and handle
-    const isDisabled = await collectBtn.isDisabled();
-    if (isDisabled) {
-      test.skip(true, 'No outstanding balance to collect — seed a credit sale first');
-      return;
-    }
+    await expect(collectBtn).toBeEnabled({ timeout: 8_000 });
 
     await collectBtn.click();
     // Repayment modal should open
@@ -220,14 +220,12 @@ test.describe('Customer Workflows — Interactions', () => {
   });
 
   test('repayment modal can submit a partial payment', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await addOpeningBalance(customer.id, 700, 'Partial repayment seed');
+    await openCustomerDetail(page, customer.id);
 
-    const collectBtn = page.locator('button').filter({ hasText: /collect.*payment|payment/i }).first();
-    if (await collectBtn.isDisabled()) {
-      test.skip(true, 'No outstanding balance');
-      return;
-    }
+    const collectBtn = page.locator('button').filter({ hasText: COLLECT_PAYMENT_BUTTON }).first();
+    await expect(collectBtn).toBeEnabled({ timeout: 8_000 });
 
     await collectBtn.click();
 
@@ -240,31 +238,29 @@ test.describe('Customer Workflows — Interactions', () => {
     await page.locator('select.pos-input').first().selectOption({ index: 0 });
 
     // Submit
-    const submitBtn = page.locator('button.pos-button').filter({ hasText: /collect|pay|submit/i }).first();
+    const submitBtn = visiblePrimaryButton(page);
     await submitBtn.click();
 
     // Either success toast or modal closes
-    const toastVisible = await page.locator(TOAST_SUCCESS).isVisible({ timeout: 8_000 }).catch(() => false);
-    const modalClosed  = await amountInput.isHidden({ timeout: 8_000 }).catch(() => false);
-    expect(toastVisible || modalClosed).toBe(true);
+    await expect(page.getByText(/បានកត់ត្រាការទូទាត់|payment recorded/i).first()).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByText(/៛ 600/).first()).toBeVisible({ timeout: 8_000 });
   });
 
   // ── Edit customer ───────────────────────────────────────────────────────────
 
   test('edit customer modal saves changes', async ({ page }) => {
-    const url = await navigateToFirstCustomer(page);
-    if (!url) { test.skip(true, 'No customers in DB'); return; }
+    const customer = await createTestCustomer();
+    await openCustomerDetail(page, customer.id);
 
-    // Open edit modal
-    await page.locator('button').filter({ hasText: /edit/i }).first().click();
+    await page.locator('button').filter({ hasText: EDIT_BUTTON }).first().click();
+    await expect(page).toHaveURL(/\/customers\/\d+\/edit/, { timeout: 8_000 });
 
-    const noteField = page.locator('textarea.pos-input').filter({ hasAttribute: 'placeholder' }).last();
+    const noteField = page.locator('textarea.pos-input').last();
     await expect(noteField).toBeVisible({ timeout: 6_000 });
 
     await noteField.fill(`E2E note ${Date.now()}`);
 
-    // Save
-    await page.locator('button.pos-button').filter({ hasText: /save changes/i }).click();
+    await page.locator('button.pos-button').last().click();
 
     await expectToast(page, 'success');
   });
@@ -272,22 +268,16 @@ test.describe('Customer Workflows — Interactions', () => {
   // ── Customer search ─────────────────────────────────────────────────────────
 
   test('search filters the customer list', async ({ page }) => {
+    const customer = await createTestCustomer({ nameEn: `ZZZ Searchable ${Date.now()}` });
     await page.goto('/customers');
 
     const searchInput = page.getByPlaceholder(/search/i)
       .or(page.locator('input.pos-input').first());
     await expect(searchInput).toBeVisible({ timeout: 10_000 });
 
-    // Type a query unlikely to match any customer
-    await searchInput.fill('ZZZNOTEXIST999');
+    await searchInput.fill(customer.name);
     await page.waitForTimeout(600); // debounce
 
-    // Either no rows or an empty-state message
-    const rowCount = await page.locator('tbody tr, [class*="customer-row"]').count();
-    const hasEmpty  = await page.locator('[class*="empty"], [class*="no-result"]').isVisible({ timeout: 3_000 }).catch(() => false);
-    expect(rowCount === 0 || hasEmpty).toBe(true);
-
-    // Clear the search
-    await searchInput.fill('');
+    await expect(page.getByText(customer.name)).toBeVisible({ timeout: 8_000 });
   });
 });

@@ -12,10 +12,17 @@ public class CustomerDtos {
     @Data
     public static class CustomerSaleResponse {
         private Long saleId;
+        private String documentNumber;
+        private String documentType;
         private String status;
         private String createdAt;
+        private String updatedAt;
+        private String creditDueAt;
         private java.math.BigDecimal grandTotal;
         private java.math.BigDecimal paidAmount;
+        private String paymentTerms;
+        private Long shiftId;
+        private String cashierName;
     }
 
     @Data
@@ -61,6 +68,7 @@ public class CustomerDtos {
         private String paymentMethod;
         private String notes;
         private Long storeId;
+        private java.util.List<CreditCollectionDtos.AllocationInput> allocations;
     }
 
     @Data
@@ -83,6 +91,12 @@ public class CustomerDtos {
         private BigDecimal creditLimit;
         private boolean creditHold;
         private BigDecimal totalSales;
+        private BigDecimal openingBalance;
+        private String createdAt;
+        private String updatedAt;
+        private String lastPurchaseDate;
+        private String lastPaymentDate;
+        private boolean overdue;
     }
 
     @Data

@@ -10,7 +10,7 @@ import { Cart, CartItem, CartStatus, AddItemRequest, UpdateItemRequest } from '.
 describe('CartService', () => {
   let service: CartService;
   let httpMock: HttpTestingController;
-  const apiUrl = 'http://localhost:8080/api/carts';
+  const apiUrl = 'http://localhost:8081/api/carts';
 
   beforeEach(() => {
     TestBed.configureTestingModule({

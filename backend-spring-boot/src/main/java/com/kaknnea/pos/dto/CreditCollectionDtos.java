@@ -90,6 +90,7 @@ public class CreditCollectionDtos {
         private Long openingBalanceId;
         private Long paymentId;
         private BigDecimal amount;
+        private BigDecimal remainingAmount;
         private String note;
         private String createdAt;
         private Integer agingDays; // days since credit due date; null for non-CREDIT_SALE entries

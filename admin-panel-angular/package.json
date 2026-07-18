@@ -22,6 +22,7 @@
     "e2e:headed": "playwright test --headed",
     "e2e:debug": "playwright test --debug",
     "i18n:check": "node ./scripts/check-i18n.js",
+    "i18n:hardcoded": "node ./scripts/check-hardcoded-text.js",
     "i18n:nav-check": "node ./scripts/check-nav-translation.js"
   },
   "dependencies": {

@@ -15,6 +15,7 @@ import {
   PosMenuSection,
   PosQuickAction,
   PrinterSettings,
+  PublicSettings,
   TaxSettings,
   TerminalMenuProfile,
   UnitSetting
@@ -32,11 +33,15 @@ export class SettingsDataService {
   private readonly renamedQuickActionLabels: Record<string, string> = {
     hold: 'Save Draft',
     tickets: 'Open Draft',
-    orders: 'Sale History'
+    orders: 'Sales Activity'
   };
 
   getGeneral(): Observable<GeneralSettings> {
     return this.api.get<GeneralSettings>('/api/settings/general');
+  }
+
+  getPublicSettings(): Observable<PublicSettings> {
+    return this.api.get<PublicSettings>('/api/settings/public');
   }
 
   saveGeneral(payload: GeneralSettings): Observable<GeneralSettings> {
@@ -177,20 +182,40 @@ export class SettingsDataService {
       showDeliveryOrders: true,
       showReceivables: true,
       showProductionInAdmin: true,
-      menuSections: [
-        { id: 'sale', label: 'Sale', icon: 'point_of_sale', enabled: true, order: 10, groupKey: 'cashier' },
-        { id: 'orders', label: 'Sale History', icon: 'receipt_long', enabled: true, order: 20, groupKey: 'cashier' },
-        { id: 'customers', label: 'Customers', icon: 'people', enabled: false, order: 30, groupKey: 'cashier' },
-        { id: 'tables', label: 'Tables', icon: 'event_seat', enabled: false, order: 40, groupKey: 'cashier' }
+      showMoreOptionsButton: true,
+      moreOptionsLabel: 'More Options',
+      moreOptionsIcon: 'more_vert',
+      showKeyboardShortcuts: true,
+      showPayButton: true,
+      payButtonLabel: 'Pay Now',
+      payButtonIcon: 'credit_card',
+      orderModes: [
+        { id: 'DINE_IN', label: 'Dining In', icon: 'restaurant', enabled: true, order: 10 },
+        { id: 'TAKEAWAY', label: 'Takeaway', icon: 'shopping_bag', enabled: true, order: 20 },
+        { id: 'DELIVERY', label: 'Delivery', icon: 'local_shipping', enabled: true, order: 30 }
       ],
+      showOtherCharges: true,
+      otherChargesTitle: 'Other Charges',
+      otherChargesIcon: 'add_circle',
+      allowCustomOtherCharges: true,
+      otherChargePresets: [
+        { id: 'packaging', label: 'Pack', chargeLabel: 'Packaging', icon: 'inventory_2', enabled: true, order: 10, amountType: 'FIXED', amount: 1000, percent: 0, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'service_10', label: 'Service 10%', chargeLabel: 'Service Charge', icon: 'room_service', enabled: true, order: 20, amountType: 'PERCENT', amount: 0, percent: 10, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'rush', label: 'Rush', chargeLabel: 'Rush Fee', icon: 'bolt', enabled: true, order: 30, amountType: 'FIXED', amount: 2000, percent: 0, visibleInRestaurant: true, visibleInRetail: true }
+      ],
+      menuSections: [],
       quickActions: [
         { id: 'hold', label: 'Save Draft', icon: 'schedule', enabled: true, order: 10, visibleInRestaurant: true, visibleInRetail: true },
-        { id: 'orders', label: 'Sale History', icon: 'receipt_long', enabled: true, order: 20, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'orders', label: 'Sales Activity', icon: 'receipt_long', enabled: true, order: 20, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'discount', label: 'Discount', icon: 'sell', enabled: true, order: 30, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'customer', label: 'Customer', icon: 'person', enabled: true, order: 40, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'note', label: 'Note', icon: 'sticky_note_2', enabled: true, order: 50, visibleInRestaurant: true, visibleInRetail: true },
         { id: 'clear', label: 'Clear', icon: 'delete_sweep', enabled: true, order: 60, visibleInRestaurant: true, visibleInRetail: true },
-        { id: 'charge', label: 'Charge', icon: 'payments', enabled: true, order: 70, visibleInRestaurant: true, visibleInRetail: true }
+        { id: 'charge', label: 'Charge', icon: 'payments', enabled: true, order: 70, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'bill', label: 'Print Bill', icon: 'receipt_long', enabled: true, order: 80, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'refund', label: 'Refund Sale', icon: 'undo', enabled: true, order: 90, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'credit', label: 'Credit Sale', icon: 'credit_card', enabled: true, order: 100, visibleInRestaurant: true, visibleInRetail: true },
+        { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: 'keyboard', enabled: true, order: 110, visibleInRestaurant: true, visibleInRetail: true }
       ],
       categoryPresentation: []
     };
@@ -220,6 +245,19 @@ export class SettingsDataService {
       enabledCashierSections: incoming?.enabledCashierSections || fallback.enabledCashierSections || defaults.enabledCashierSections,
       showDeliveryOrders: incoming?.showDeliveryOrders ?? fallback.showDeliveryOrders ?? true,
       showReceivables: incoming?.showReceivables ?? fallback.showReceivables ?? true,
+      showMoreOptionsButton: incoming?.showMoreOptionsButton ?? fallback.showMoreOptionsButton ?? true,
+      moreOptionsLabel: incoming?.moreOptionsLabel || fallback.moreOptionsLabel || defaults.moreOptionsLabel,
+      moreOptionsIcon: incoming?.moreOptionsIcon || fallback.moreOptionsIcon || defaults.moreOptionsIcon,
+      showKeyboardShortcuts: incoming?.showKeyboardShortcuts ?? fallback.showKeyboardShortcuts ?? true,
+      showPayButton: incoming?.showPayButton ?? fallback.showPayButton ?? true,
+      payButtonLabel: incoming?.payButtonLabel || fallback.payButtonLabel || defaults.payButtonLabel,
+      payButtonIcon: incoming?.payButtonIcon || fallback.payButtonIcon || defaults.payButtonIcon,
+      orderModes: this.sortByOrder(this.mergeById(incoming?.orderModes ?? fallback.orderModes ?? [], defaults.orderModes || [])),
+      showOtherCharges: incoming?.showOtherCharges ?? fallback.showOtherCharges ?? true,
+      otherChargesTitle: incoming?.otherChargesTitle || fallback.otherChargesTitle || defaults.otherChargesTitle,
+      otherChargesIcon: incoming?.otherChargesIcon || fallback.otherChargesIcon || defaults.otherChargesIcon,
+      allowCustomOtherCharges: incoming?.allowCustomOtherCharges ?? fallback.allowCustomOtherCharges ?? true,
+      otherChargePresets: this.sortByOrder(this.mergeById(incoming?.otherChargePresets ?? fallback.otherChargePresets ?? [], defaults.otherChargePresets || [])),
       quickActions: this.sortByOrder(this.mergeById(incoming?.quickActions ?? fallback.quickActions ?? [], defaults.quickActions)),
       menuSections: this.sortByOrder(this.mergeById(incoming?.menuSections ?? fallback.menuSections ?? [], defaults.menuSections)),
       categoryPresentation: this.sortCategoryPresentation(incoming?.categoryPresentation || fallback.categoryPresentation || [])
@@ -247,16 +285,25 @@ export class SettingsDataService {
         ...action,
         label: this.renamedQuickActionLabels[action.id] || action.label
       })),
+      orderModes: (layout.orderModes || []).filter((mode) =>
+        ['DINE_IN', 'TAKEAWAY', 'DELIVERY'].includes(mode.id)
+      ),
+      otherChargePresets: (layout.otherChargePresets || []).map((preset) => ({
+        ...preset,
+        amountType: preset.amountType === 'PERCENT' ? 'PERCENT' : 'FIXED',
+        amount: Math.max(0, Number(preset.amount || 0)),
+        percent: Math.max(0, Number(preset.percent || 0))
+      })),
       menuSections: (layout.menuSections || []).filter(
         (section) => !this.retiredCashierSectionIds.has(section.id)
       ).map((section) => ({
         ...section,
-        label: section.id === 'orders' ? 'Sale History' : section.id === 'tickets' ? 'Open Draft' : section.label
+        label: section.id === 'orders' ? 'Sales Activity' : section.id === 'tickets' ? 'Open Draft' : section.label
       }))
     };
   }
 
-  private sortByOrder<T extends PosQuickAction | PosMenuSection>(items: T[]): T[] {
+  private sortByOrder<T extends { order: number }>(items: T[]): T[] {
     return [...items].sort((a, b) => a.order - b.order);
   }
 

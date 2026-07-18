@@ -154,8 +154,7 @@ class CartNotifier extends StateNotifier<CartState> {
 
   /// Finds a product by its barcode and adds it to the cart.
   Future<void> addProductByBarcode(String barcode) async {
-    final productsState = _ref.read(productsProvider);
-    final products = productsState.asData?.value ?? [];
+    final products = _ref.read(productsProvider).products;
     try {
       final product = products.firstWhere((p) => p.barcode == barcode);
       await addItemFromProduct(product);

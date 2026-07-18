@@ -118,10 +118,11 @@ export class OrderService {
       });
   }
 
-  addItem(product: Product, modifiers?: ModifierSelection) {
+  addItem(product: Product, modifiers?: ModifierSelection, qty = 1) {
+    const safeQty = this.normalizeQty(qty);
     const existing = this.cartItems().find(i => i.product.id === product.id && JSON.stringify(i.modifiers) === JSON.stringify(modifiers));
     if (existing) {
-      existing.qty += 1;
+      existing.qty = this.normalizeQty(existing.qty + safeQty);
       this.cartItems.set([...this.cartItems()]);
       this.lastAddedId.set(existing.id);
       this.clearLastAdded();
@@ -135,7 +136,7 @@ export class OrderService {
       {
         id,
         product,
-        qty: 1,
+        qty: safeQty,
         discount: 0,
         unitPrice,
         modifiers,
@@ -147,8 +148,12 @@ export class OrderService {
   }
 
   updateQty(itemId: string, qty: number) {
-    const safeQty = Math.max(0.001, Math.round(qty * 1000) / 1000);
+    const safeQty = this.normalizeQty(qty);
     this.cartItems.set(this.cartItems().map(i => i.id === itemId ? { ...i, qty: safeQty } : i));
+  }
+
+  private normalizeQty(qty: number): number {
+    return Math.max(0.001, Math.round((Number(qty) || 0) * 1000) / 1000);
   }
 
   updateUnitPrice(itemId: string, price: number) {
@@ -284,24 +289,12 @@ export class OrderService {
     return this.api.delete<void>(`${this.openTicketsApi}/${ticketId}`);
   }
 
-  createSaleDraft(customerId?: number | null, note?: string) {
-    const payload = {
-      customerId: customerId || null,
-      note: note || null,
-      invoiceDiscount: this.invoiceDiscount(),
-      taxRate: this.taxRate(),
-      clientRef: `pos_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      lines: this.cartItems().map(i => ({
-        productId: i.product.id,
-        quantity: i.qty,
-        unitPrice: i.unitPrice ?? i.product.price,
-        lineDiscount: i.discount,
-        note: i.note,
-        modifierSummary: i.modifiers?.summary || null,
-        modifierData: i.modifiers ? JSON.stringify(i.modifiers) : null
-      }))
-    };
+  createSaleDraft(payload: any) {
     return this.api.post<any>('/api/pos/sales', payload);
+  }
+
+  updateSaleDraft(saleId: number, payload: any) {
+    return this.api.put<any>(`/api/pos/sales/${saleId}`, payload);
   }
 
   holdSale(saleId: number) {

@@ -32,6 +32,7 @@ public class PriceListService {
         this.storeRepository = storeRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<PriceListDtos.PriceListResponse> list() {
         return priceListRepository.findAll().stream().map(this::toResponse).toList();
     }
@@ -56,6 +57,7 @@ public class PriceListService {
      * Resolve the best price for a product given a customer's type (RETAIL/WHOLESALE/etc.).
      * Returns null if no matching active price list covers this customer group + product.
      */
+    @Transactional(readOnly = true)
     public PriceResolution resolvePriceForCustomer(Customer customer, Long productId, Instant now) {
         if (customer == null || customer.getType() == null) return null;
         String customerGroup = customer.getType().trim().toUpperCase();

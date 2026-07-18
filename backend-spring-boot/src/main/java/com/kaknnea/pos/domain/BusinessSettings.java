@@ -40,6 +40,12 @@ public class BusinessSettings extends BaseEntity {
     @Column(name = "default_language", length = 5)
     private String defaultLanguage;
 
+    @Column(name = "require_shift_for_sales", nullable = false)
+    private boolean requireShiftForSales = true;
+
+    @Column(name = "show_demo_account", nullable = false)
+    private boolean showDemoAccount = true;
+
     @Column(name = "pos_layout_config", columnDefinition = "LONGTEXT")
     private String posLayoutConfig;
 

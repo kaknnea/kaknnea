@@ -50,6 +50,21 @@ export async function apiPost<T = any>(path: string, body: unknown): Promise<T> 
   return res.json();
 }
 
+export async function apiPut<T = any>(path: string, body: unknown): Promise<T> {
+  const token = await getToken();
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(`PUT ${path} → ${res.status}: ${txt}`);
+  }
+  return res.json();
+}
+
 export async function apiDelete(path: string): Promise<void> {
   const token = await getToken();
   const res = await fetch(`${BASE}${path}`, {
@@ -84,4 +99,91 @@ export async function getFirstProduct(): Promise<{ id: number; name: string } | 
   } catch {
     return null;
   }
+}
+
+export async function ensurePosCatalogSeeded(): Promise<{ id: number; name: string } | null> {
+  try {
+    const catalog = await apiGet<any[]>('/api/products/pos-catalog');
+    if (Array.isArray(catalog) && catalog.length > 0) {
+      const first = catalog[0];
+      return { id: first.id, name: first.nameEn ?? first.nameKm ?? first.name ?? 'Product' };
+    }
+
+    await apiPost('/api/products/seed-samples', {
+      businessType: 'MART',
+      resetAll: false,
+    });
+
+    const seededCatalog = await apiGet<any[]>('/api/products/pos-catalog');
+    if (!Array.isArray(seededCatalog) || seededCatalog.length === 0) return null;
+    const first = seededCatalog[0];
+    return { id: first.id, name: first.nameEn ?? first.nameKm ?? first.name ?? 'Product' };
+  } catch {
+    return null;
+  }
+}
+
+export async function getPosCatalogProducts(): Promise<Array<{ id: number; name: string }>> {
+  try {
+    const catalog = await apiGet<any[]>('/api/products/pos-catalog');
+    return (catalog ?? []).map((product) => ({
+      id: product.id,
+      name: product.nameEn ?? product.nameKm ?? product.name ?? 'Product',
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function createTestCustomer(overrides: Record<string, unknown> = {}): Promise<{ id: number; name: string }> {
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const payload = {
+    type: 'INDIVIDUAL',
+    status: 'ACTIVE',
+    nameEn: `E2E Seed Customer ${suffix}`,
+    code: `E2E${suffix}`.slice(0, 20),
+    phone: `099${String(suffix).slice(-6)}`,
+    creditLimit: 0,
+    creditHold: false,
+    ...overrides,
+  };
+  const created = await apiPost<any>('/api/customers', payload);
+  return { id: created.id, name: created.nameEn ?? created.displayName ?? payload.nameEn };
+}
+
+export async function createTestEmployee(overrides: Record<string, unknown> = {}): Promise<{ id: number; name: string }> {
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const payload = {
+    employeeCode: `E2E-EMP-${String(suffix).slice(-8)}`,
+    fullName: `E2E Employee ${suffix}`,
+    phone: `088${String(suffix).slice(-6)}`,
+    position: 'Cashier',
+    department: 'Store',
+    hireDate: new Date().toISOString().slice(0, 10),
+    baseSalary: 250,
+    payType: 'MONTHLY',
+    status: 'ACTIVE',
+    notes: 'Created by payroll e2e test',
+    ...overrides,
+  };
+  const created = await apiPost<any>('/api/employees', payload);
+  return { id: created.id, name: created.fullName ?? payload.fullName };
+}
+
+export async function addOpeningBalance(customerId: number, amount: number, note = 'E2E opening balance') {
+  return apiPost(`/api/customers/${customerId}/opening-balance`, { amount, note });
+}
+
+export async function addCustomerAdjustment(
+  customerId: number,
+  type: 'CREDIT_NOTE' | 'DEBIT_NOTE',
+  amount: number,
+  reason = `E2E ${type.toLowerCase()}`
+) {
+  return apiPost(`/api/customers/${customerId}/adjustments`, {
+    type,
+    amount,
+    reason,
+    note: reason,
+  });
 }

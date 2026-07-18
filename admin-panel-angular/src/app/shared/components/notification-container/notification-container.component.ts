@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NotificationService, Notification } from '../../../core/services/notification.service';
 import { IconComponent } from '../icon/icon.component';
@@ -79,7 +79,8 @@ import { IconComponent } from '../icon/icon.component';
         opacity: 1;
       }
     }
-  `]
+  `],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NotificationContainerComponent {
   notificationService = inject(NotificationService);

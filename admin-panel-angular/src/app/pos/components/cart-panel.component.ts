@@ -8,6 +8,13 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 
+export interface CartActionConfig {
+  id: string;
+  label: string;
+  icon: string;
+  enabled: boolean;
+}
+
 @Component({
   selector: 'pos-cart-panel',
   standalone: true,
@@ -478,7 +485,7 @@ import { I18nService } from '../../core/services/i18n.service';
         <div class="pos-label text-xs">CART</div>
         <div class="flex items-center gap-2">
           <span *ngIf="items.length > 0" class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">
-            {{ totalQty }} {{ totalQty === 1 ? 'unit' : 'units' }}
+            {{ formatQty(totalQty) }} {{ totalQty === 1 ? 'unit' : 'units' }}
           </span>
           <span class="text-xs font-bold" [ngClass]="items.length > 0 ? 'text-emerald-700' : 'text-slate-500'">
             {{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}
@@ -602,7 +609,7 @@ import { I18nService } from '../../core/services/i18n.service';
                   </ng-template>
 
                   <span class="cart-calc-sep">×</span>
-                  <span class="cart-calc-sep">{{ item.qty }}</span>
+                  <span class="cart-calc-sep">{{ formatQty(item.qty) }}</span>
                   <span class="cart-calc-sep">=</span>
                   <span class="cart-calc-subtotal">{{ formatMoney(getLineGross(item)) }}</span>
                 </div>
@@ -645,7 +652,7 @@ import { I18nService } from '../../core/services/i18n.service';
                   <input class="cart-qty-input"
                          type="number"
                          min="0.001"
-                         step="0.5"
+                         [step]="getQtyInputStep(item)"
                          [value]="editingQtyValue"
                          (change)="commitQty(item, $any($event.target).value)"
                          (blur)="commitQty(item, $any($event.target).value)"
@@ -702,7 +709,7 @@ import { I18nService } from '../../core/services/i18n.service';
 
           <!-- Item count -->
           <div class="summary-row text-slate-400 text-[11px] font-semibold mb-1">
-            <span>{{ items.length }} {{ items.length === 1 ? 'product' : 'products' }}, {{ totalQty }} {{ totalQty === 1 ? 'unit' : 'units' }}</span>
+            <span>{{ items.length }} {{ items.length === 1 ? 'product' : 'products' }}, {{ formatQty(totalQty) }} {{ totalQty === 1 ? 'unit' : 'units' }}</span>
           </div>
 
           <!-- Subtotal -->
@@ -762,6 +769,7 @@ import { I18nService } from '../../core/services/i18n.service';
            class="sticky bottom-0 left-0 right-0 z-10 mt-4 bg-gradient-to-t from-white/95 to-white/60 pt-2 pb-1 px-0">
         <div class="cart-action-shell">
           <app-button
+            *ngIf="showPayButton"
             variant="primary"
             class="w-full cart-pay-btn"
             (click)="pay.emit()"
@@ -769,42 +777,37 @@ import { I18nService } from '../../core/services/i18n.service';
             [ariaLabel]="payDisabled && payDisabledReason ? payDisabledReason : t('pos.cart.pay_now_aria')"
           >
             <span class="inline-flex items-center gap-2">
-              <app-icon name="credit_card" size="1.35rem" ariaHidden="true"></app-icon>
-              <span>{{ t('pos.cart.pay_now') }}</span>
+              <app-icon [name]="payButtonIcon || 'credit_card'" size="1.35rem" ariaHidden="true"></app-icon>
+              <span>{{ payButtonLabel || t('pos.cart.pay_now') }}</span>
             </span>
             <span class="text-lg font-bold">{{ formatMoney(toNumber(total)) }}</span>
           </app-button>
-          <div class="cart-action-caption">
+          <div *ngIf="cartActions.length" class="cart-action-caption">
             <span>{{ t('pos.cart.quick_actions') }}</span>
             <span>{{ t('pos.cart.quick_actions_subtitle') }}</span>
           </div>
-          <div class="cart-action-row mt-3">
+          <div *ngIf="cartActions.length" class="cart-action-row mt-3">
             <div class="cart-action-grid">
-              <app-button variant="outline" class="cart-action-btn cart-hold-btn" (click)="hold.emit()" [ariaLabel]="t('pos.cart.draft_aria')">
-                <app-icon name="schedule" size="1rem" ariaHidden="true"></app-icon>
-                {{ t('pos.cart.draft') }}
-              </app-button>
               <app-button
+                *ngFor="let action of nonDangerCartActions"
                 variant="outline"
-                class="cart-action-btn cart-credit-btn"
-                (click)="creditClick.emit()"
-                [disabled]="creditDisabled"
-                [ariaLabel]="creditDisabled && creditDisabledReason ? creditDisabledReason : t('pos.cart.credit_aria')">
-                <app-icon name="credit_card" size="1rem" ariaHidden="true"></app-icon>
-                {{ t('pos.cart.credit') }}
-              </app-button>
-              <app-button variant="outline" class="cart-action-btn cart-discount-btn" (click)="discountClick.emit()" [ariaLabel]="t('pos.cart.discount_aria')">
-                <app-icon name="local_offer" size="1rem" ariaHidden="true"></app-icon>
-                {{ t('pos.cart.discount_short') }}
-              </app-button>
-              <app-button variant="outline" class="cart-action-btn cart-note-btn-main" (click)="noteClick.emit()" [ariaLabel]="t('pos.cart.note_aria')">
-                <app-icon name="note" size="1rem" ariaHidden="true"></app-icon>
-                {{ t('pos.cart.note') }}
+                class="cart-action-btn"
+                [ngClass]="cartActionClass(action.id)"
+                (click)="emitCartAction(action.id)"
+                [disabled]="action.id === 'credit' && creditDisabled"
+                [ariaLabel]="cartActionAria(action.id)">
+                <app-icon [name]="action.icon" size="1rem" ariaHidden="true"></app-icon>
+                {{ action.label }}
               </app-button>
             </div>
-            <app-button variant="danger" class="cart-action-btn cart-clear-btn" (click)="discard.emit()" [ariaLabel]="t('pos.cart.clear_aria')">
-              <app-icon name="delete" size="1rem" ariaHidden="true"></app-icon>
-              {{ t('pos.cart.clear') }}
+            <app-button
+              *ngFor="let action of dangerCartActions"
+              variant="danger"
+              class="cart-action-btn cart-clear-btn"
+              (click)="emitCartAction(action.id)"
+              [ariaLabel]="cartActionAria(action.id)">
+              <app-icon [name]="action.icon" size="1rem" ariaHidden="true"></app-icon>
+              {{ action.label }}
             </app-button>
           </div>
         </div>
@@ -834,6 +837,10 @@ export class CartPanelComponent {
   @Input() payDisabledReason = '';
   @Input() creditDisabled = false;
   @Input() creditDisabledReason = '';
+  @Input() showPayButton = true;
+  @Input() payButtonLabel = '';
+  @Input() payButtonIcon = 'credit_card';
+  @Input() cartActions: CartActionConfig[] = [];
   @Input() otherCharges: OtherCharge[] = [];
   @Input() deliveryInfo: { recipientName: string; phone: string; address: string; landmark: string; note: string; fee: number } | null = null;
   @Input() showCustomerSummary = false;
@@ -859,6 +866,42 @@ export class CartPanelComponent {
   editingPriceValue = 0;
   editingQtyId: string | null = null;
   editingQtyValue = 0;
+
+  get nonDangerCartActions(): CartActionConfig[] {
+    return this.cartActions.filter((action) => action.enabled && action.id !== 'clear');
+  }
+
+  get dangerCartActions(): CartActionConfig[] {
+    return this.cartActions.filter((action) => action.enabled && action.id === 'clear');
+  }
+
+  emitCartAction(actionId: string): void {
+    if (actionId === 'hold') this.hold.emit();
+    if (actionId === 'credit') this.creditClick.emit();
+    if (actionId === 'discount') this.discountClick.emit();
+    if (actionId === 'note') this.noteClick.emit();
+    if (actionId === 'clear') this.discard.emit();
+  }
+
+  cartActionClass(actionId: string): string {
+    return {
+      hold: 'cart-hold-btn',
+      credit: 'cart-credit-btn',
+      discount: 'cart-discount-btn',
+      note: 'cart-note-btn-main'
+    }[actionId] || '';
+  }
+
+  cartActionAria(actionId: string): string {
+    if (actionId === 'credit' && this.creditDisabled && this.creditDisabledReason) return this.creditDisabledReason;
+    return {
+      hold: this.t('pos.cart.draft_aria'),
+      credit: this.t('pos.cart.credit_aria'),
+      discount: this.t('pos.cart.discount_aria'),
+      note: this.t('pos.cart.note_aria'),
+      clear: this.t('pos.cart.clear_aria')
+    }[actionId] || actionId;
+  }
 
   get customerInitials(): string {
     const parts = (this.customerName || '').trim().split(/\s+/).filter(Boolean);
@@ -906,11 +949,34 @@ export class CartPanelComponent {
 
   /** Decrement with guard: qty 1 → remove */
   onDecrement(item: CartItem) {
-    if ((item.qty || 0) <= 1) {
+    if ((item.qty || 0) <= this.getQtyStep(item)) {
       this.remove.emit(item.id);
     } else {
       this.decrement.emit(item.id);
     }
+  }
+
+  getQtyInputStep(item: CartItem): string {
+    const step = this.getQtyStep(item);
+    return Number.isInteger(step) ? String(step) : step.toString();
+  }
+
+  private getQtyStep(item: CartItem): number {
+    const baseGroup = (item.product?.saleUnitBaseGroup || '').toUpperCase();
+    const code = (item.product?.saleUnitCode || '').toUpperCase();
+    if (baseGroup === 'COUNT' || code === 'EACH') {
+      return 1;
+    }
+    if (code === 'KG' || code === 'L') {
+      return 0.1;
+    }
+    if (code === 'G' || code === 'ML') {
+      return 1;
+    }
+    if (baseGroup === 'WEIGHT' || baseGroup === 'VOLUME') {
+      return 0.1;
+    }
+    return 1;
   }
 
   startPriceEdit(event: MouseEvent, item: CartItem) {

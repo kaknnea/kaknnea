@@ -1,6 +1,5 @@
 package com.kaknnea.pos.service;
 
-import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.SupplierPayment;
 import com.kaknnea.pos.domain.PurchaseReturn;
@@ -11,6 +10,7 @@ import com.kaknnea.pos.repository.PurchaseReturnRepository;
 import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.SupplierInvoiceRepository;
 import com.kaknnea.pos.repository.SupplierPaymentRepository;
+import com.kaknnea.pos.util.DocumentNumberUtil;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,75 +18,70 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class FinanceService {
+    private static final int SUMMARY_DETAIL_LIMIT = 200;
+    private static final int DEFAULT_LEDGER_LIMIT = 500;
+
     private final SupplierInvoiceRepository supplierInvoiceRepository;
     private final SupplierPaymentRepository supplierPaymentRepository;
     private final PurchaseReturnRepository purchaseReturnRepository;
     private final SaleRepository saleRepository;
     private final CustomerRepository customerRepository;
-    private final CreditCollectionService creditCollectionService;
 
     public FinanceService(
             SupplierInvoiceRepository supplierInvoiceRepository,
             SupplierPaymentRepository supplierPaymentRepository,
             PurchaseReturnRepository purchaseReturnRepository,
             SaleRepository saleRepository,
-            CustomerRepository customerRepository,
-            CreditCollectionService creditCollectionService) {
+            CustomerRepository customerRepository) {
         this.supplierInvoiceRepository = supplierInvoiceRepository;
         this.supplierPaymentRepository = supplierPaymentRepository;
         this.purchaseReturnRepository = purchaseReturnRepository;
         this.saleRepository = saleRepository;
         this.customerRepository = customerRepository;
-        this.creditCollectionService = creditCollectionService;
     }
 
+    @Transactional(readOnly = true)
     public FinanceDtos.PayablesSummaryResponse payablesSummary() {
-        List<SupplierInvoice> invoices = supplierInvoiceRepository.findAll().stream()
-                .filter(invoice -> invoice.getOutstandingAmount() != null
-                        && invoice.getOutstandingAmount().compareTo(BigDecimal.ZERO) > 0)
-                .toList();
+        List<SupplierInvoice> invoices = supplierInvoiceRepository.findOpenPayables(PageRequest.of(0, SUMMARY_DETAIL_LIMIT));
 
         FinanceDtos.PayablesSummaryResponse response = new FinanceDtos.PayablesSummaryResponse();
-        response.setInvoiceCount(invoices.size());
-        response.setTotalOutstanding(invoices.stream()
-                .map(SupplierInvoice::getOutstandingAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
-        response.setTotalOpenInvoices(invoices.stream()
-                .map(SupplierInvoice::getTotalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        response.setInvoiceCount(Math.toIntExact(Math.min(Integer.MAX_VALUE, supplierInvoiceRepository.countOpenPayables())));
+        response.setTotalOutstanding(supplierInvoiceRepository.sumOpenPayableOutstanding());
+        response.setTotalOpenInvoices(supplierInvoiceRepository.sumOpenPayableTotal());
         response.setInvoices(invoices.stream().map(this::toPayableRow).toList());
         response.setAging(buildPayableAging(response.getInvoices()));
         return response;
     }
 
+    @Transactional(readOnly = true)
     public FinanceDtos.ReceivablesSummaryResponse receivablesSummary() {
-        creditCollectionService.synchronizeAllCustomerStates();
-        List<Sale> sales = saleRepository.findAll().stream()
-                .filter(sale -> "CREDIT".equalsIgnoreCase(sale.getStatus()))
-                .filter(sale -> sale.getGrandTotal() != null && sale.getPaidAmount() != null)
-                .filter(sale -> sale.getGrandTotal().subtract(sale.getPaidAmount()).compareTo(BigDecimal.ZERO) > 0)
-                .toList();
+        List<Sale> sales = saleRepository.findOpenReceivables(PageRequest.of(0, SUMMARY_DETAIL_LIMIT));
 
         FinanceDtos.ReceivablesSummaryResponse response = new FinanceDtos.ReceivablesSummaryResponse();
-        response.setInvoiceCount(sales.size());
-        response.setTotalOutstanding(sales.stream()
-                .map(sale -> sale.getGrandTotal().subtract(sale.getPaidAmount()))
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
-        response.setTotalCreditLimit(customerRepository.findAll().stream()
-                .map(Customer::getCreditLimit)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        response.setInvoiceCount(Math.toIntExact(Math.min(Integer.MAX_VALUE, saleRepository.countOpenReceivables())));
+        response.setTotalOutstanding(saleRepository.sumOpenReceivableOutstanding());
+        response.setTotalCreditLimit(customerRepository.sumCreditLimit());
         response.setInvoices(sales.stream().map(this::toReceivableRow).toList());
         response.setAging(buildReceivableAging(response.getInvoices()));
         return response;
     }
 
+    @Transactional(readOnly = true)
     public List<FinanceDtos.ApLedgerEntry> apLedger() {
+        return apLedger(DEFAULT_LEDGER_LIMIT);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FinanceDtos.ApLedgerEntry> apLedger(int limit) {
+        int rowLimit = Math.min(Math.max(1, limit), 2_000);
         List<FinanceDtos.ApLedgerEntry> entries = new ArrayList<>();
-        for (SupplierInvoice invoice : supplierInvoiceRepository.findAll()) {
+        for (SupplierInvoice invoice : supplierInvoiceRepository.findRecentForLedger(PageRequest.of(0, rowLimit))) {
             FinanceDtos.ApLedgerEntry entry = new FinanceDtos.ApLedgerEntry();
             entry.setEntryType("BILL");
             entry.setSupplierId(invoice.getSupplier().getId());
@@ -99,20 +94,20 @@ public class FinanceService {
             entry.setNote("Vendor bill posted");
             entries.add(entry);
         }
-        for (SupplierPayment payment : supplierPaymentRepository.findAll()) {
+        for (SupplierPayment payment : supplierPaymentRepository.findRecentForLedger(PageRequest.of(0, rowLimit))) {
             FinanceDtos.ApLedgerEntry entry = new FinanceDtos.ApLedgerEntry();
             entry.setEntryType("PAYMENT");
             entry.setSupplierId(payment.getSupplierInvoice().getSupplier().getId());
             entry.setSupplierName(payment.getSupplierInvoice().getSupplier().getName());
             entry.setDocumentId(payment.getId());
-            entry.setDocumentNumber(payment.getReference() != null && !payment.getReference().isBlank() ? payment.getReference() : "PAY-" + payment.getId());
+            entry.setDocumentNumber(payment.getReference() != null && !payment.getReference().isBlank() ? payment.getReference() : DocumentNumberUtil.format("PAY", payment.getId()));
             entry.setOccurredAt(payment.getPaidAt());
             entry.setDebit(payment.getAmount());
             entry.setBalanceImpact(payment.getAmount().negate());
             entry.setNote("Supplier payment posted");
             entries.add(entry);
         }
-        for (PurchaseReturn purchaseReturn : purchaseReturnRepository.findAll()) {
+        for (PurchaseReturn purchaseReturn : purchaseReturnRepository.findRecentForLedger(PageRequest.of(0, rowLimit))) {
             FinanceDtos.ApLedgerEntry entry = new FinanceDtos.ApLedgerEntry();
             entry.setEntryType("RETURN");
             entry.setSupplierId(purchaseReturn.getSupplier().getId());
@@ -131,6 +126,7 @@ public class FinanceService {
                     Instant left = a.getOccurredAt() != null ? a.getOccurredAt() : Instant.EPOCH;
                     return right.compareTo(left);
                 })
+                .limit(rowLimit)
                 .toList();
     }
 
@@ -151,7 +147,7 @@ public class FinanceService {
     private FinanceDtos.ReceivableRow toReceivableRow(Sale sale) {
         FinanceDtos.ReceivableRow row = new FinanceDtos.ReceivableRow();
         row.setSaleId(sale.getId());
-        row.setInvoiceNumber(sale.getSaleNumber());
+        row.setInvoiceNumber(DocumentNumberUtil.saleNumber(sale));
         row.setCustomerId(sale.getCustomer() != null ? sale.getCustomer().getId() : null);
         row.setCustomerName(sale.getCustomer() != null ? sale.getCustomer().getNameEn() : "Walk-in");
         row.setCreatedAt(sale.getCreatedAt() == null ? null : sale.getCreatedAt().toString());

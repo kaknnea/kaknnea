@@ -1,10 +1,14 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.SaleDtos;
+import com.kaknnea.pos.service.EmailService;
 import com.kaknnea.pos.service.SaleService;
 import com.kaknnea.pos.service.ShiftService;
 import jakarta.validation.Valid;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,10 +17,13 @@ import org.springframework.web.bind.annotation.*;
 public class SaleController {
     private final SaleService saleService;
     private final ShiftService shiftService;
+    private final EmailService emailService;
 
-    public SaleController(SaleService saleService, ShiftService shiftService) {
+    public SaleController(SaleService saleService, ShiftService shiftService,
+                          EmailService emailService) {
         this.saleService = saleService;
         this.shiftService = shiftService;
+        this.emailService = emailService;
     }
 
     @PostMapping
@@ -63,6 +70,15 @@ public class SaleController {
         return saleService.voidSale(id, reason);
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public SaleDtos.SaleResponse deleteSale(@PathVariable Long id,
+            @RequestParam(required = false) String reason,
+            @RequestBody(required = false) java.util.Map<String, String> body) {
+        String resolvedReason = reason != null ? reason : (body != null ? body.get("reason") : "Deleted by user");
+        return saleService.deleteSale(id, resolvedReason);
+    }
+
     @PostMapping("/{id}/pay")
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public SaleDtos.SaleResponse pay(@PathVariable Long id, @Valid @RequestBody SaleDtos.PayRequest request) {
@@ -73,6 +89,12 @@ public class SaleController {
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public SaleDtos.SaleResponse credit(@PathVariable Long id) {
         return saleService.credit(id);
+    }
+
+    @PostMapping("/{id}/confirm")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public SaleDtos.SaleResponse confirm(@PathVariable Long id) {
+        return saleService.confirmInvoice(id);
     }
 
     @PostMapping("/{id}/refund")
@@ -101,6 +123,21 @@ public class SaleController {
         return saleService.invoicePdf(id, thermal);
     }
 
+    @PostMapping("/{id}/email")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public Map<String, Object> emailInvoice(@PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        String recipientEmail = body.get("email");
+        if (recipientEmail == null || recipientEmail.isBlank()) {
+            throw new IllegalArgumentException("Email is required");
+        }
+        var receipt = saleService.receipt(id);
+        String customerName = receipt.getCustomerName();
+        byte[] pdf = saleService.invoicePdf(id, false);
+        emailService.sendReceipt(recipientEmail, customerName, receipt, pdf);
+        return Map.of("success", true, "message", "Invoice emailed to " + recipientEmail);
+    }
+
     @GetMapping("/active-shift")
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public java.util.List<SaleDtos.SaleResponse> listByActiveShift(
@@ -121,5 +158,58 @@ public class SaleController {
             @RequestParam(required = false) Instant dateTo,
             @RequestParam(required = false) String query) {
         return saleService.listFiltered(shiftId, status, dateFrom, dateTo, query);
+    }
+
+    @PostMapping("/maintenance/migrate-legacy-confirmed-holds")
+    @PreAuthorize("hasRole('OWNER') or hasRole('ADMIN')")
+    public java.util.Map<String, Object> migrateLegacyConfirmedHolds() {
+        int migrated = saleService.migrateLegacyConfirmedHolds();
+        return java.util.Map.of("migratedCount", migrated);
+    }
+
+    // ── Deprecated: estimate endpoints moved to EstimateController ─────────
+    // Keep backward-compatible aliases during migration.
+    @PostMapping("/estimates")
+    @Deprecated
+    public SaleDtos.SaleResponse createEstimate(@Valid @RequestBody SaleDtos.SaleCreateRequest request) {
+        return saleService.createEstimate(request);
+    }
+
+    @GetMapping("/estimates")
+    @Deprecated
+    public List<SaleDtos.SaleResponse> listEstimates(
+            @RequestParam(required = false) String status) {
+        return saleService.listEstimates(status);
+    }
+
+    @PostMapping("/{id}/send-estimate")
+    @Deprecated
+    public SaleDtos.SaleResponse sendEstimate(@PathVariable Long id) {
+        return saleService.sendEstimate(id);
+    }
+
+    @PostMapping("/{id}/accept-estimate")
+    @Deprecated
+    public SaleDtos.SaleResponse acceptEstimate(@PathVariable Long id) {
+        return saleService.acceptEstimate(id);
+    }
+
+    @PostMapping("/{id}/decline-estimate")
+    @Deprecated
+    public SaleDtos.SaleResponse declineEstimate(@PathVariable Long id,
+            @Valid @RequestBody SaleDtos.DeclineEstimateRequest request) {
+        return saleService.declineEstimate(id, request.getReason());
+    }
+
+    @PostMapping("/{id}/convert-from-estimate")
+    @Deprecated
+    public SaleDtos.SaleResponse convertEstimateToSale(@PathVariable Long id) {
+        return saleService.convertEstimateToSale(id);
+    }
+
+    @GetMapping(value = "/{id}/estimate.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Deprecated
+    public byte[] estimatePdf(@PathVariable Long id) {
+        return saleService.estimatePdf(id);
     }
 }

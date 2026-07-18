@@ -1,6 +1,8 @@
 package com.kaknnea.pos.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -14,6 +16,7 @@ public class TransferDtos {
         @NotNull
         private Long productId;
         @NotNull
+        @DecimalMin(value = "0.01", message = "Transfer quantity must be greater than zero")
         private BigDecimal quantity;
     }
 
@@ -25,7 +28,7 @@ public class TransferDtos {
         private Long toStoreId;
         private String notes;
         @Valid
-        @NotNull
+        @NotEmpty(message = "Add at least one transfer line")
         private List<TransferLineRequest> lines;
     }
 

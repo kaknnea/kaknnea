@@ -18,6 +18,7 @@ public class SettingsDtos {
         private String currency;
         private String receiptFooter;
         private String defaultLanguage;
+        private Boolean requireShiftForSales;
     }
 
     @Data
@@ -31,6 +32,7 @@ public class SettingsDtos {
         private String currency;
         private String receiptFooter;
         private String defaultLanguage;
+        private boolean requireShiftForSales;
     }
 
     @Data
@@ -73,6 +75,7 @@ public class SettingsDtos {
         private String currency;
         private String receiptFooter;
         private String defaultLanguage;
+        private Boolean requireShiftForSales;
     }
 
     @Data
@@ -86,6 +89,12 @@ public class SettingsDtos {
         private String currency;
         private String receiptFooter;
         private String defaultLanguage;
+        private boolean requireShiftForSales;
+    }
+
+    @Data
+    public static class PublicSettingsResponse {
+        private boolean showDemoAccount;
     }
 
     @Data
@@ -96,6 +105,8 @@ public class SettingsDtos {
         private String defaultInvoiceFormat;
         private String defaultReceiptFormat;
         private Boolean showKhqr;
+        private Boolean requireShiftForSales;
+        private Boolean showDemoAccount;
     }
 
     @Data
@@ -106,6 +117,8 @@ public class SettingsDtos {
         private String defaultInvoiceFormat;
         private String defaultReceiptFormat;
         private boolean showKhqr;
+        private boolean requireShiftForSales;
+        private boolean showDemoAccount;
     }
 
     @Data
@@ -250,6 +263,30 @@ public class SettingsDtos {
     }
 
     @Data
+    public static class PosOrderModeConfig {
+        private String id;
+        private String label;
+        private String icon;
+        private Boolean enabled;
+        private Integer order;
+    }
+
+    @Data
+    public static class PosOtherChargePresetConfig {
+        private String id;
+        private String label;
+        private String chargeLabel;
+        private String icon;
+        private Boolean enabled;
+        private Integer order;
+        private String amountType;
+        private java.math.BigDecimal amount;
+        private java.math.BigDecimal percent;
+        private Boolean visibleInRestaurant;
+        private Boolean visibleInRetail;
+    }
+
+    @Data
     public static class PosCategoryPresentationConfig {
         private Long categoryId;
         private String label;
@@ -273,6 +310,19 @@ public class SettingsDtos {
         private Boolean showHeldSales;
         private Boolean showTables;
         private Boolean showProductionInAdmin;
+        private Boolean showMoreOptionsButton;
+        private String moreOptionsLabel;
+        private String moreOptionsIcon;
+        private Boolean showKeyboardShortcuts;
+        private Boolean showPayButton;
+        private String payButtonLabel;
+        private String payButtonIcon;
+        private List<PosOrderModeConfig> orderModes;
+        private Boolean showOtherCharges;
+        private String otherChargesTitle;
+        private String otherChargesIcon;
+        private Boolean allowCustomOtherCharges;
+        private List<PosOtherChargePresetConfig> otherChargePresets;
         private List<PosQuickActionConfig> quickActions;
         private List<PosMenuSectionConfig> menuSections;
         private List<PosCategoryPresentationConfig> categoryPresentation;
@@ -287,6 +337,19 @@ public class SettingsDtos {
         private Boolean showHeldSales;
         private Boolean showTables;
         private Boolean showProductionInAdmin;
+        private Boolean showMoreOptionsButton;
+        private String moreOptionsLabel;
+        private String moreOptionsIcon;
+        private Boolean showKeyboardShortcuts;
+        private Boolean showPayButton;
+        private String payButtonLabel;
+        private String payButtonIcon;
+        private List<PosOrderModeConfig> orderModes;
+        private Boolean showOtherCharges;
+        private String otherChargesTitle;
+        private String otherChargesIcon;
+        private Boolean allowCustomOtherCharges;
+        private List<PosOtherChargePresetConfig> otherChargePresets;
         private List<PosQuickActionConfig> quickActions;
         private List<PosMenuSectionConfig> menuSections;
         private List<PosCategoryPresentationConfig> categoryPresentation;

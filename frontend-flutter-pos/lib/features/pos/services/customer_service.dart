@@ -1,30 +1,58 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/services/api_service.dart';
+import '../models/customer_models.dart';
 
 /// Abstract service for customer operations in POS.
 /// Extend this class to provide concrete implementations.
 ///
 /// Consider returning a Result/Either type for error handling.
 abstract class CustomerService {
-  // Add customer-related methods here.
+  Future<List<Customer>> listCustomers({String query = ''});
+  Future<Customer> createCustomer(CreateCustomerRequest request);
+  Future<Customer> updateCustomer(int id, CreateCustomerRequest request);
 }
 
 /// Concrete implementation of CustomerService using API calls.
 class ApiCustomerService extends CustomerService {
-  // You may want to inject an API service here
-  ApiCustomerService();
+  ApiCustomerService(this._api);
 
-  // Example method: fetch customer by ID
-  Future<dynamic> fetchCustomer(int customerId) async {
-    // Example: fetch from API
-    // return await api.get('/customers/$customerId');
-    return {};
+  final ApiService _api;
+
+  @override
+  Future<List<Customer>> listCustomers({String query = ''}) async {
+    final response = await _api.get<List<dynamic>>(
+      '/api/customers',
+      queryParameters: {'q': query},
+    );
+    return response
+        .cast<Map<String, dynamic>>()
+        .map(Customer.fromJson)
+        .toList();
+  }
+
+  @override
+  Future<Customer> createCustomer(CreateCustomerRequest request) async {
+    final response = await _api.post<Map<String, dynamic>>(
+      '/api/customers',
+      data: request.toJson(),
+    );
+    return Customer.fromJson(response);
+  }
+
+  @override
+  Future<Customer> updateCustomer(int id, CreateCustomerRequest request) async {
+    final response = await _api.put<Map<String, dynamic>>(
+      '/api/customers/$id',
+      data: request.toJson(),
+    );
+    return Customer.fromJson(response);
   }
 }
 
 /// Provider for CustomerService using ApiCustomerService.
 final Provider<CustomerService> customerServiceProvider =
     Provider<CustomerService>((final ref) {
-  return ApiCustomerService();
+  return ApiCustomerService(ref.read(apiServiceProvider));
 });
 
 // For testing, create a FakeCustomerService or MockCustomerService.

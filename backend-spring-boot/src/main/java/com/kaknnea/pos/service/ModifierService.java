@@ -157,6 +157,7 @@ public class ModifierService {
         productRepository.saveAll(selected);
     }
 
+    @Transactional(readOnly = true)
     public List<ModifierDtos.ProductModifiersResponse> getProductModifiers(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ApiException("Product not found"));

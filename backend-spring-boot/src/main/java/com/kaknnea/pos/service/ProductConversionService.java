@@ -43,6 +43,7 @@ public class ProductConversionService {
         this.storeRepository = storeRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<ProductConversionDtos.ConversionResponse> listForProduct(Long productId) {
         return conversionRepository.findBySourceProductIdOrTargetProductId(productId, productId).stream()
                 .map(this::toResponse)

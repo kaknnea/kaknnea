@@ -21,6 +21,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 /* ── Navbar ───────────────────────────────────────────────────────────────── */
@@ -34,8 +35,8 @@
   display: flex;
   align-items: center;
   gap: 0;
-  padding: 0 16px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.20);
+  padding: 0 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.22);
   flex-shrink: 0;
   overflow: visible; /* allow dropdowns to render below the bar */
 }
@@ -46,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  margin-right: 16px;
+  margin-right: 20px;
   flex-shrink: 0;
   text-decoration: none;
   cursor: pointer;
@@ -80,21 +81,21 @@
 }
 
 .qb-brand-name {
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: 1.1rem;
+  font-weight: 900;
   color: var(--nav-text-strong);
   letter-spacing: -0.3px;
   line-height: 1;
 }
 
 .qb-brand-tag {
-  font-size: 0.6rem;
-  font-weight: 700;
+  font-size: 0.62rem;
+  font-weight: 800;
   background: var(--accent-soft);
   color: var(--nav-bg);
-  padding: 2px 5px;
+  padding: 2px 6px;
   border-radius: 4px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -121,7 +122,7 @@
   align-items: center;
   gap: 5px;
   height: 34px;
-  padding: 0 11px;
+  padding: 0 12px;
   border: none;
   background: transparent;
   color: var(--nav-text);
@@ -143,7 +144,24 @@
   color: var(--nav-text-strong);
 }
 
-.qb-nav-btn-icon { font-size: 0.95rem; opacity: 0.7; }
+.qb-nav-btn-icon {
+  font-size: 1rem;
+  opacity: 0.82;
+  flex-shrink: 0;
+}
+
+.qb-nav-btn-icon-only {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.qb-nav-btn-icon-only .qb-nav-btn-icon {
+  font-size: 1rem;
+  opacity: 0.78;
+}
 
 .qb-nav-chev {
   font-size: 0.85rem;
@@ -159,7 +177,9 @@
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  min-width: 190px;
+  min-width: 240px;
+  max-height: min(78vh, 520px);
+  overflow-y: auto;
   background: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 10px;
@@ -178,7 +198,8 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 9px 11px;
+  min-height: 38px;
+  padding: 8px 11px;
   border-radius: 7px;
   text-decoration: none;
   color: #374151;
@@ -189,11 +210,39 @@
   white-space: nowrap;
 }
 
+.qb-nav-dd-section {
+  padding: 10px 11px 4px;
+  border-top: 1px solid #edf2f7;
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.qb-nav-dd-section:first-child { border-top: 0; padding-top: 6px; }
+
 .qb-nav-dd-item:hover { background: #eef6f2; color: var(--accent); }
 .qb-nav-dd-item.active { background: #d4ede6; color: #0f3d2e; font-weight: 700; }
 
-.qb-dd-icon { font-size: 1rem; color: var(--accent); opacity: 0.65; flex-shrink: 0; }
-.qb-nav-dd-item.active .qb-dd-icon { opacity: 1; }
+.qb-dd-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, #ffffff);
+  color: var(--accent);
+  font-size: 0.98rem;
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+.qb-nav-dd-item:hover .qb-dd-icon,
+.qb-nav-dd-item.active .qb-dd-icon {
+  background: color-mix(in srgb, var(--accent) 18%, #ffffff);
+  opacity: 1;
+}
 
 .qb-nav-dd-disabled { opacity: 0.38; cursor: default; pointer-events: none; }
 
@@ -205,17 +254,17 @@
 .qb-navbar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
-  margin-left: 8px;
+  margin-left: auto;
 }
 
 .topbar-language-switcher {
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
-  border-radius: 7px;
-  background: rgba(255,255,255,0.08);
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.06);
   border: 1px solid var(--nav-border);
 }
 
@@ -223,13 +272,13 @@
   /* Touch target: ≥44px in both dimensions */
   min-height: 44px;
   min-width: 44px;
-  padding: 0 0.65rem;
+  padding: 0 0.7rem;
   border-radius: 999px; /* pill — visually matches the text width */
   border: none;
   background: transparent;
   color: var(--nav-text);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 800;
   letter-spacing: 0.06em;
   cursor: pointer;
   touch-action: manipulation;
@@ -246,6 +295,10 @@
   color: var(--nav-bg);
 }
 
+.qb-account-wrap {
+  position: relative;
+}
+
 .qb-user-pill {
   display: inline-flex;
   align-items: center;
@@ -254,18 +307,29 @@
   border-radius: 999px;
   background: rgba(255,255,255,0.08);
   border: 1px solid var(--nav-border);
+  color: inherit;
+  cursor: pointer;
+  min-height: 44px;
+  touch-action: manipulation;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.qb-user-pill:hover,
+.qb-user-pill-open {
+  background: var(--nav-hover);
+  border-color: rgba(111, 217, 188, 0.42);
 }
 
 .qb-avatar {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--nav-bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 800;
   flex-shrink: 0;
 }
@@ -277,7 +341,7 @@
 }
 
 .qb-user-name {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--nav-text-strong);
   white-space: nowrap;
@@ -291,25 +355,296 @@
   color: var(--accent-soft);
 }
 
-.qb-logout-btn {
+.qb-account-chev {
+  width: 18px;
+  height: 18px;
+  color: var(--nav-text);
+  transition: transform 0.12s;
+}
+
+.qb-account-chev-open {
+  transform: rotate(180deg);
+}
+
+.qb-account-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 230;
+  width: 268px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22);
+  color: #0f172a;
+}
+
+.qb-account-summary {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 8px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 4px;
+}
+
+.qb-account-avatar {
+  width: 38px;
+  height: 38px;
+  font-size: 0.82rem;
+}
+
+.qb-account-summary-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qb-account-summary-text strong {
+  font-size: 0.88rem;
+  line-height: 1.2;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qb-account-summary-text span {
+  font-size: 0.72rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qb-account-item {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 44px;  /* ≥44px touch target */
-  height: 44px; /* ≥44px touch target */
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
   border-radius: 7px;
-  border: 1px solid var(--nav-border);
+  border: 0;
   background: transparent;
-  color: var(--nav-text);
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
   cursor: pointer;
-  touch-action: manipulation;
   transition: background 0.12s, color 0.12s;
 }
 
-.qb-logout-btn:hover {
-  background: rgba(239,68,68,0.22);
-  color: #fca5a5;
-  border-color: rgba(239,68,68,0.3);
+.qb-account-item app-icon {
+  width: 18px;
+  height: 18px;
+  color: #64748b;
+}
+
+.qb-account-item:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.qb-account-item-danger {
+  color: #b91c1c;
+}
+
+.qb-account-item-danger app-icon {
+  color: #dc2626;
+}
+
+.qb-account-item-danger:hover {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.account-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.46);
+}
+
+.account-modal {
+  width: min(100%, 440px);
+  max-height: min(720px, calc(100vh - 48px));
+  overflow: auto;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+  border: 1px solid #e2e8f0;
+  padding: 20px;
+}
+
+.account-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.account-modal-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.account-modal h2 {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: #0f172a;
+}
+
+.account-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.account-icon-button:hover {
+  background: #f8fafc;
+}
+
+.account-profile-card {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.account-profile-avatar {
+  width: 54px;
+  height: 54px;
+  font-size: 1rem;
+}
+
+.account-profile-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.account-profile-email {
+  margin-top: 2px;
+  font-size: 0.82rem;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.account-detail-list {
+  margin: 16px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.account-detail-list div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.account-detail-list dt {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.account-detail-list dd {
+  margin: 0;
+  text-align: right;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.account-password-form {
+  display: grid;
+  gap: 12px;
+}
+
+.account-password-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #334155;
+}
+
+.account-input {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  padding: 0 12px;
+  font: inherit;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.account-input:focus {
+  outline: 2px solid rgba(39, 105, 92, 0.24);
+  border-color: #27695c;
+}
+
+.account-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.account-secondary-button,
+.account-primary-button {
+  min-height: 40px;
+  border-radius: 7px;
+  padding: 0 14px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.account-secondary-button {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.account-primary-button {
+  border: 1px solid #27695c;
+  background: #27695c;
+  color: #ffffff;
+}
+
+.account-secondary-button:disabled,
+.account-primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* Mobile hamburger — hidden on desktop */
@@ -403,10 +738,11 @@
     padding: 0 0.45rem;
     font-size: 0.64rem;
   }
-  .qb-user-pill       { padding: 2px; border-radius: 999px; }
+  .qb-user-pill       { padding: 2px; border-radius: 999px; min-height: 38px; }
   .qb-avatar          { width: 30px; height: 30px; }
-  .qb-logout-btn,
   .qb-mobile-menu-btn { width: 38px; height: 38px; }
+  .qb-account-chev    { display: none; }
+  .qb-account-menu    { right: -48px; width: min(268px, calc(100vw - 24px)); }
 
   /* Enable mobile drawer */
   .qb-mobile-drawer { display: block; }
@@ -417,9 +753,14 @@
 
 @media (max-width: 640px) {
   .topbar-language-switcher { display: none; }
-  .qb-user-pill { display: none; }
+  .qb-user-pill { padding-right: 2px; }
   .qb-brand-name { max-width: 78px; font-size: 0.9rem; }
   .qb-brand-tag { font-size: 0.55rem; padding: 2px 4px; }
+  .account-modal-overlay { padding: 12px; align-items: flex-end; }
+  .account-modal { width: 100%; max-height: calc(100vh - 24px); }
+  .account-modal-actions { flex-direction: column-reverse; }
+  .account-secondary-button,
+  .account-primary-button { width: 100%; }
 }
 
 @media (max-width: 480px) {
@@ -494,6 +835,27 @@
   font-weight: 500;
   touch-action: manipulation;
   transition: background 0.12s, color 0.12s;
+}
+
+.qb-mobile-item app-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, #ffffff);
+  color: var(--accent);
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.qb-mobile-section {
+  padding: 10px 10px 2px;
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .qb-mobile-item:hover { background: #eef6f2; color: var(--accent); }

@@ -1,0 +1,73 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: kaknnea-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-kaknnea_pos}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - kaknnea
+
+  backend:
+    image: kaknnea-pos-backend:latest
+    container_name: kaknnea-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-kaknnea_pos}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      QR_BASE_URL: ${QR_BASE_URL:-https://kpos001.kaknnea.com}
+      CORS_ALLOWED_ORIGINS: https://kpos001.kaknnea.com,http://38.242.243.27
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - kaknnea
+
+  admin:
+    image: kaknnea-pos-admin:latest
+    container_name: kaknnea-admin
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      # Host nginx owns public 80/443 and proxies production here.
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      - kaknnea
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: kaknnea-uptime-kuma
+    restart: unless-stopped
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks:
+      - kaknnea
+
+volumes:
+  db_data:
+  uploads:
+  uptime_kuma_data:
+
+networks:
+  kaknnea:
+    driver: bridge

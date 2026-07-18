@@ -19,7 +19,6 @@ set -euo pipefail
 ###############################################################################
 
 ### CONFIG ####################################################################
-# Notes: ssh: root@38.242.243.27 password: Sp20071731
 # SSH user and host for your VPS
 VPS_HOST="${VPS_HOST:-root@38.242.243.27}"
 
@@ -29,9 +28,13 @@ REMOTE_DIR="${REMOTE_DIR:-/opt/kaknnea-backups}"
 # Local project directory (this repo) on your Mac
 PROJECT_DIR="${PROJECT_DIR:-$HOME/Documents/develop/kaknnea-pos}"
 
-# Optional override for deploy backup + deploy scripts
-BACKUP_CMD="${BACKUP_CMD:-backup-kaknnea-pos}"
-DEPLOY_CMD="${DEPLOY_CMD:-deploy-kaknnea-pos}"
+# Deployment target: prod or uat
+DEPLOY_ENV="${DEPLOY_ENV:-prod}"
+
+# Optional override for deploy backup + deploy scripts. Defaults are selected
+# after DEPLOY_ENV is known.
+BACKUP_CMD="${BACKUP_CMD:-}"
+DEPLOY_CMD="${DEPLOY_CMD:-}"
 
 # Optional skip backup (set SKIP_BACKUP=1 to skip running the backup step)
 SKIP_BACKUP="${SKIP_BACKUP:-0}"
@@ -40,9 +43,15 @@ SKIP_BACKUP="${SKIP_BACKUP:-0}"
 SYNC_DB="${SYNC_DB:-0}"
 # When SYNC_ONLY=1 the script will only sync the DB and exit (no build / deploy)
 SYNC_ONLY="${SYNC_ONLY:-0}"
+#
+# Production safety:
+# - By default this script refuses to overwrite the production DB.
+# - To intentionally allow a production DB sync, set ALLOW_PROD_DB_SYNC=1.
+ALLOW_PROD_DB_SYNC="${ALLOW_PROD_DB_SYNC:-0}"
+PRODUCTION_HOST_MATCH="${PRODUCTION_HOST_MATCH:-38.242.243.27}"
 LOCAL_DB_CONTAINER="${LOCAL_DB_CONTAINER:-kaknnea-pos-mysql-1}"
-REMOTE_DB_CONTAINER="${REMOTE_DB_CONTAINER:-kaknnea-mysql}"
-DB_NAME="${DB_NAME:-kaknnea_pos}"
+REMOTE_DB_CONTAINER="${REMOTE_DB_CONTAINER:-}"
+DB_NAME="${DB_NAME:-}"
 DB_USER="${DB_USER:-root}"
 # Passwords can differ between local and remote; set either/both as needed.
 DB_PASS="${DB_PASS:-}"
@@ -61,14 +70,49 @@ FIX_REMOTE_PERMS="${FIX_REMOTE_PERMS:-1}"
 # Set to 1 to run smoke tests after deployment.
 RUN_SMOKE_TESTS="${RUN_SMOKE_TESTS:-0}"
 
+case "$DEPLOY_ENV" in
+  prod)
+    BACKUP_CMD="${BACKUP_CMD:-backup-kaknnea-pos}"
+    DEPLOY_CMD="${DEPLOY_CMD:-deploy-kaknnea-pos}"
+    REMOTE_DB_CONTAINER="${REMOTE_DB_CONTAINER:-kaknnea-mysql}"
+    DB_NAME="${DB_NAME:-kaknnea_pos}"
+    ADMIN_IMAGE="${ADMIN_IMAGE:-kaknnea-pos-admin:latest}"
+    BACKEND_IMAGE="${BACKEND_IMAGE:-kaknnea-pos-backend:latest}"
+    ADMIN_DOCKERFILE="${ADMIN_DOCKERFILE:-admin-panel-angular/Dockerfile.prod}"
+    ADMIN_TAR="${ADMIN_TAR:-kaknnea-pos-admin-new.tar}"
+    BACKEND_TAR="${BACKEND_TAR:-kaknnea-pos-backend-new.tar}"
+    REMOTE_BACKEND_CONTAINER="${REMOTE_BACKEND_CONTAINER:-kaknnea-backend}"
+    ;;
+  uat)
+    BACKUP_CMD="${BACKUP_CMD:-backup-kaknnea-pos-uat}"
+    DEPLOY_CMD="${DEPLOY_CMD:-deploy-kaknnea-pos-uat}"
+    REMOTE_DB_CONTAINER="${REMOTE_DB_CONTAINER:-kaknnea-mysql-uat}"
+    DB_NAME="${DB_NAME:-kaknnea_pos_uat}"
+    ADMIN_IMAGE="${ADMIN_IMAGE:-kaknnea-pos-admin-uat:latest}"
+    BACKEND_IMAGE="${BACKEND_IMAGE:-kaknnea-pos-backend-uat:latest}"
+    ADMIN_DOCKERFILE="${ADMIN_DOCKERFILE:-admin-panel-angular/Dockerfile.uat}"
+    ADMIN_TAR="${ADMIN_TAR:-kaknnea-pos-admin-uat-new.tar}"
+    BACKEND_TAR="${BACKEND_TAR:-kaknnea-pos-backend-uat-new.tar}"
+    REMOTE_BACKEND_CONTAINER="${REMOTE_BACKEND_CONTAINER:-kaknnea-backend-uat}"
+    ;;
+  *)
+    echo "ERROR: DEPLOY_ENV must be prod or uat, got '$DEPLOY_ENV'." >&2
+    exit 1
+    ;;
+esac
+
 ### HELPERS ###################################################################
 
 info() {
   echo ">>> $*"
 }
 
+is_production_host() {
+  [[ "$VPS_HOST" == *"$PRODUCTION_HOST_MATCH"* ]]
+}
+
 cleanup() {
-  rm -f "$PROJECT_DIR/kaknnea-pos-admin-new.tar" "$PROJECT_DIR/kaknnea-pos-backend-new.tar" || true
+  rm -f "$PROJECT_DIR/$ADMIN_TAR" "$PROJECT_DIR/$BACKEND_TAR" || true
 }
 
 trap cleanup EXIT
@@ -76,6 +120,7 @@ trap cleanup EXIT
 ### IMPLEMENTATION ############################################################
 
 info "Using VPS host: $VPS_HOST"
+info "Using deploy environment: $DEPLOY_ENV"
 info "Using remote dir on VPS: $REMOTE_DIR"
 info "Using local project dir: $PROJECT_DIR"
 
@@ -131,6 +176,12 @@ fi
 cd "$PROJECT_DIR"
 
 if [[ "$SYNC_DB" == "1" ]]; then
+  if [[ "$DEPLOY_ENV" == "prod" ]] && is_production_host && [[ "$ALLOW_PROD_DB_SYNC" != "1" ]]; then
+    echo "ERROR: refusing to overwrite the production database on $VPS_HOST." >&2
+    echo "Set ALLOW_PROD_DB_SYNC=1 only if you explicitly intend to replace production data." >&2
+    exit 1
+  fi
+
   info "Syncing database from local -> remote (local: $LOCAL_DB_CONTAINER, remote: $REMOTE_DB_CONTAINER, db: $DB_NAME)"
 
   # Auto-detect local and remote MySQL passwords if not explicitly provided
@@ -165,6 +216,13 @@ if [[ "$SYNC_DB" == "1" ]]; then
     DB_PASS_ARG_REMOTE="-p$DB_PASS_REMOTE"
   else
     DB_PASS_ARG_REMOTE=""
+  fi
+
+  if [[ "$SKIP_BACKUP" != "1" ]]; then
+    info "Running remote backup before database sync..."
+    SSH_CMD "$VPS_HOST" "$BACKUP_CMD"
+  else
+    info "Skipping remote backup before database sync (SKIP_BACKUP=1)"
   fi
 
   # Dump from local and restore on remote (non-interactive)
@@ -218,27 +276,27 @@ fi
 
 info "Building Docker images locally..."
 
-info "Building frontend image: kaknnea-pos-admin:latest"
-docker build --platform=linux/amd64 --pull -t kaknnea-pos-admin:latest \
-  -f admin-panel-angular/Dockerfile.prod \
+info "Building frontend image: $ADMIN_IMAGE"
+docker build --platform=linux/amd64 --pull -t "$ADMIN_IMAGE" \
+  -f "$ADMIN_DOCKERFILE" \
   admin-panel-angular
 
-info "Building backend image: kaknnea-pos-backend:latest"
-docker build --platform=linux/amd64 --pull -t kaknnea-pos-backend:latest \
+info "Building backend image: $BACKEND_IMAGE"
+docker build --platform=linux/amd64 --pull -t "$BACKEND_IMAGE" \
   backend-spring-boot
 
 info "Exporting images to tar files..."
-docker save -o kaknnea-pos-admin-new.tar kaknnea-pos-admin:latest
-docker save -o kaknnea-pos-backend-new.tar kaknnea-pos-backend:latest
+docker save -o "$ADMIN_TAR" "$ADMIN_IMAGE"
+docker save -o "$BACKEND_TAR" "$BACKEND_IMAGE"
 
 info "Ensuring remote backup directory exists on VPS..."
 SSH_CMD "$VPS_HOST" "mkdir -p '$REMOTE_DIR'"
 
 info "Copying image tar files to VPS..."
-SCP_CMD kaknnea-pos-admin-new.tar kaknnea-pos-backend-new.tar "$VPS_HOST":"$REMOTE_DIR/"
+SCP_CMD "$ADMIN_TAR" "$BACKEND_TAR" "$VPS_HOST":"$REMOTE_DIR/"
 
 info "Loading images and running backup + deploy on VPS..."
-SSH_CMD "$VPS_HOST" "BACKUP_CMD='$BACKUP_CMD' DEPLOY_CMD='$DEPLOY_CMD' SKIP_BACKUP='$SKIP_BACKUP' FIX_REMOTE_PERMS='${FIX_REMOTE_PERMS:-0}' REMOTE_DIR='$REMOTE_DIR' bash -s" <<'EOF'
+SSH_CMD "$VPS_HOST" "BACKUP_CMD='$BACKUP_CMD' DEPLOY_CMD='$DEPLOY_CMD' SKIP_BACKUP='$SKIP_BACKUP' FIX_REMOTE_PERMS='${FIX_REMOTE_PERMS:-0}' REMOTE_DIR='$REMOTE_DIR' ADMIN_TAR='$ADMIN_TAR' BACKEND_TAR='$BACKEND_TAR' REMOTE_BACKEND_CONTAINER='$REMOTE_BACKEND_CONTAINER' bash -s" <<'EOF'
 set -euo pipefail
 cd "$REMOTE_DIR"
 
@@ -256,12 +314,12 @@ if ! command -v "$DEPLOY_CMD" >/dev/null 2>&1; then
   exit 1
 fi
 
-docker load -i kaknnea-pos-admin-new.tar
-docker load -i kaknnea-pos-backend-new.tar
+docker load -i "$ADMIN_TAR"
+docker load -i "$BACKEND_TAR"
 
 if [[ "${FIX_REMOTE_PERMS:-0}" != "0" ]]; then
   echo ">>> Fixing remote permissions for deploy scripts and tarballs"
-  chmod +x "$REMOTE_DIR/kaknnea-pos-admin-new.tar" "$REMOTE_DIR/kaknnea-pos-backend-new.tar" 2>/dev/null || true
+  chmod +x "$REMOTE_DIR/$ADMIN_TAR" "$REMOTE_DIR/$BACKEND_TAR" 2>/dev/null || true
   chmod +x "$(command -v "$BACKUP_CMD" 2>/dev/null || echo /usr/local/bin/$BACKUP_CMD)" 2>/dev/null || true
   chmod +x "$(command -v "$DEPLOY_CMD" 2>/dev/null || echo /usr/local/bin/$DEPLOY_CMD)" 2>/dev/null || true
 fi
@@ -275,8 +333,8 @@ echo '>>> Verifying backend health on VPS...'
 # Backend port is not published on the host; check health from inside the backend container.
 health_ok=0
 for i in {1..20}; do
-  if docker exec -i kaknnea-backend curl -s -o /dev/null -w "%{http_code}" http://localhost:8081/actuator/health >/dev/null 2>&1; then
-    http_code=$(docker exec -i kaknnea-backend curl -s -o /dev/null -w "%{http_code}" http://localhost:8081/actuator/health 2>/dev/null || echo "000")
+  if docker exec -i "$REMOTE_BACKEND_CONTAINER" curl -s -o /dev/null -w "%{http_code}" http://localhost:8081/actuator/health >/dev/null 2>&1; then
+    http_code=$(docker exec -i "$REMOTE_BACKEND_CONTAINER" curl -s -o /dev/null -w "%{http_code}" http://localhost:8081/actuator/health 2>/dev/null || echo "000")
   else
     http_code="000"
   fi
@@ -295,6 +353,16 @@ if [[ "$health_ok" != "1" ]]; then
   echo "Last HTTP status: $http_code" >&2
   exit 1
 fi
+
+echo '>>> Running full post-deploy validation...'
+if command -v post-deploy-check >/dev/null 2>&1; then
+  post-deploy-check || {
+    echo "ERROR: post-deploy validation FAILED!" >&2
+    exit 1
+  }
+else
+  echo "  post-deploy-check not found — skipping"
+fi
 EOF
 
   info "Deployment completed successfully. Backend health check passed."
@@ -304,4 +372,3 @@ if [[ "${RUN_SMOKE_TESTS:-0}" == "1" ]]; then
   (cd "$PROJECT_DIR/admin-panel-angular" && npx playwright test e2e/sales.spec.ts --config=playwright.config.ts)
   info "Smoke tests complete."
 fi
-

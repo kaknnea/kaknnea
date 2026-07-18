@@ -13,6 +13,7 @@ describe('SettingsGeneralPageComponent', () => {
   beforeEach(async () => {
     settingsService = jasmine.createSpyObj<SettingsDataService>('SettingsDataService', [
       'getGeneral',
+      'getCompanyProfile',
       'saveGeneral'
     ]);
     toastService = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']);
@@ -24,7 +25,18 @@ describe('SettingsGeneralPageComponent', () => {
         receiptFooter: 'See you again',
         defaultInvoiceFormat: 'STANDARD',
         defaultReceiptFormat: 'THERMAL',
-        showKhqr: false
+        showKhqr: false,
+        requireShiftForSales: false
+      })
+    );
+    settingsService.getCompanyProfile.and.returnValue(
+      of({
+        businessName: 'KAKNNEA',
+        logoUrl: '',
+        address: '',
+        phone: '',
+        receiptFooter: '',
+        khqrImageUrl: ''
       })
     );
     settingsService.saveGeneral.and.callFake(payload => of(payload));
@@ -47,13 +59,18 @@ describe('SettingsGeneralPageComponent', () => {
     expect(component.form.defaultLanguage).toBe('km');
     expect(component.form.currency).toBe('USD');
     expect(component.form.showKhqr).toBeFalse();
+    expect(component.form.requireShiftForSales).toBeFalse();
   });
 
   it('saves the form and shows success feedback', () => {
     component.form.currency = 'KHR';
+    component.form.requireShiftForSales = false;
     component.save();
 
-    expect(settingsService.saveGeneral).toHaveBeenCalledWith(jasmine.objectContaining({ currency: 'KHR' }));
+    expect(settingsService.saveGeneral).toHaveBeenCalledWith(jasmine.objectContaining({
+      currency: 'KHR',
+      requireShiftForSales: false
+    }));
     expect(toastService.success).toHaveBeenCalledWith('General settings saved');
     expect(component.saving()).toBeFalse();
   });

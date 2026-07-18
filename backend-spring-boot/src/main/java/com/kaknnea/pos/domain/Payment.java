@@ -204,6 +204,7 @@ public class Payment {
         PROCESSING("Processing"),
         COMPLETED("Completed"),
         FAILED("Failed"),
+        VOID("Void"),
         REFUNDED("Refunded");
 
         private final String displayName;

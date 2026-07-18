@@ -85,9 +85,9 @@ class PurchasingWorkflowIntegrationTest {
                                     { "productId": %d, "quantity": 12, "unitCost": 5 }
                                   ]
                                 }
-                                """.formatted(supplier.getId(), store.getId(), LocalDate.now().plusDays(3), LocalDate.now().plusDays(6), product.getId())))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("DRAFT")))
+                """.formatted(supplier.getId(), store.getId(), LocalDate.now().plusDays(3), LocalDate.now().plusDays(6), product.getId())))
+        .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("SUBMITTED")))
                 .andExpect(jsonPath("$.orderDeadline", is(LocalDate.now().plusDays(3).toString())))
                 .andExpect(jsonPath("$.expectedArrival", is(LocalDate.now().plusDays(6).toString())))
                 .andReturn()
@@ -365,6 +365,34 @@ class PurchasingWorkflowIntegrationTest {
         mockMvc.perform(post("/api/purchase-orders/" + purchaseOrderId + "/send"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sentAt").isNotEmpty());
+    }
+
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    void zeroTotalSupplierBill_isPaidWhenSaved() throws Exception {
+        Supplier supplier = createSupplier();
+        Store store = createStore("Zero Bill Store");
+        Product product = createPurchasableTrackedProduct("PUR-ZERO-" + System.nanoTime(), "Zero Cost Beans");
+
+        mockMvc.perform(post("/api/supplier-invoices")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "supplierId": %d,
+                                  "storeId": %d,
+                                  "invoiceNumber": "INV-ZERO-1",
+                                  "invoiceDate": "%s",
+                                  "taxAmount": 0,
+                                  "lines": [
+                                    { "productId": %d, "quantity": 2, "unitCost": 0 }
+                                  ]
+                                }
+                                """.formatted(supplier.getId(), store.getId(), LocalDate.now(), product.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("PAID")))
+                .andExpect(jsonPath("$.totalAmount", is(0)))
+                .andExpect(jsonPath("$.paidAmount", is(0)))
+                .andExpect(jsonPath("$.outstandingAmount", is(0)));
     }
 
     @Test

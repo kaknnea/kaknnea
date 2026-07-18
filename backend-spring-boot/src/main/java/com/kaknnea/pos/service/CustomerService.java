@@ -2,17 +2,23 @@ package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.CustomerCreditAccount;
+import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.dto.CustomerDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.mapper.CustomerMapper;
 import com.kaknnea.pos.repository.CustomerCreditAccountRepository;
+import com.kaknnea.pos.repository.CustomerCreditOpeningBalanceRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
+import com.kaknnea.pos.repository.PaymentRepository;
 import com.kaknnea.pos.repository.SaleRepository;
+import com.kaknnea.pos.util.DocumentNumberUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,22 +30,30 @@ public class CustomerService {
     private final SaleRepository saleRepository;
     private final CustomerCreditAccountRepository creditAccountRepository;
     private final CreditCollectionService creditCollectionService;
+    private final CustomerCreditOpeningBalanceRepository openingBalanceRepository;
+    private final PaymentRepository paymentRepository;
 
     public CustomerService(CustomerRepository customerRepository, CustomerMapper customerMapper,
             SaleRepository saleRepository, CustomerCreditAccountRepository creditAccountRepository,
-            CreditCollectionService creditCollectionService) {
+            CreditCollectionService creditCollectionService,
+            CustomerCreditOpeningBalanceRepository openingBalanceRepository,
+            PaymentRepository paymentRepository) {
         this.customerRepository = customerRepository;
         this.customerMapper = customerMapper;
         this.saleRepository = saleRepository;
         this.creditAccountRepository = creditAccountRepository;
         this.creditCollectionService = creditCollectionService;
+        this.openingBalanceRepository = openingBalanceRepository;
+        this.paymentRepository = paymentRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<CustomerDtos.CustomerResponse> list(String q, String type, String status) {
         return search(q, type, status, 0, Math.max(200, (int) customerRepository.count()))
                 .getContent();
     }
 
+    @Transactional(readOnly = true)
     public Page<CustomerDtos.CustomerResponse> search(String q, String type, String status, int page, int size) {
         String normalizedQuery = q == null ? "" : q.trim();
         String normalizedType = normalizeText(type);
@@ -48,6 +62,7 @@ public class CustomerService {
                 .map(this::toCustomerResponse);
     }
 
+    @Transactional(readOnly = true)
     public CustomerDtos.CustomerResponse getById(Long id) {
         creditCollectionService.synchronizeCustomerState(id);
         Customer customer = customerRepository.findById(id)
@@ -55,6 +70,7 @@ public class CustomerService {
         return toCustomerResponse(customer);
     }
 
+    @Transactional
     public CustomerDtos.CustomerResponse create(CustomerDtos.CustomerRequest request) {
         Customer customer = new Customer();
         applyRequest(customer, request, true);
@@ -63,6 +79,7 @@ public class CustomerService {
         return toCustomerResponse(saved);
     }
 
+    @Transactional
     public CustomerDtos.CustomerResponse update(Long id, CustomerDtos.CustomerRequest request) {
         Customer customer = customerRepository.findById(id).orElseThrow(() -> new ApiException("Customer not found"));
         applyRequest(customer, request, false);
@@ -71,6 +88,7 @@ public class CustomerService {
         return toCustomerResponse(saved);
     }
 
+    @Transactional
     public void delete(Long id) {
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Customer not found"));
@@ -93,8 +111,21 @@ public class CustomerService {
         response.setCode(customer.getCustomerCode());
         response.setStatus(customer.getStatus());
         response.setDisplayName(resolveDisplayName(customer));
+        response.setCreatedAt(customer.getCreatedAt() != null ? customer.getCreatedAt().toString() : null);
+        response.setUpdatedAt(customer.getUpdatedAt() != null ? customer.getUpdatedAt().toString() : null);
         BigDecimal totalSales = saleRepository.totalSalesByCustomerId(customer.getId());
         response.setTotalSales(totalSales == null ? BigDecimal.ZERO : totalSales);
+        Instant lastPurchaseDate = saleRepository.latestPurchaseDateByCustomerId(customer.getId());
+        response.setLastPurchaseDate(lastPurchaseDate != null ? lastPurchaseDate.toString() : null);
+        BigDecimal openingBalance = openingBalanceRepository.sumOriginalAmountByCustomerId(customer.getId());
+        response.setOpeningBalance(openingBalance == null ? BigDecimal.ZERO : openingBalance);
+        paymentRepository.findCustomerOrSaleCustomerPaymentsByStatus(customer.getId(), Payment.PaymentStatus.COMPLETED)
+                .stream()
+                .findFirst()
+                .map(Payment::getCreatedAt)
+                .ifPresent(createdAt -> response.setLastPaymentDate(createdAt.toString()));
+        response.setOverdue(saleRepository.existsByCustomerIdAndStatusAndCreditDueAtBefore(
+                customer.getId(), "CREDIT", Instant.now()));
         return response;
     }
 
@@ -176,16 +207,45 @@ public class CustomerService {
         return null;
     }
 
+    @Transactional(readOnly = true)
     public List<CustomerDtos.CustomerSaleResponse> history(Long customerId) {
         creditCollectionService.synchronizeCustomerState(customerId);
         return saleRepository.findByCustomerId(customerId).stream().map(sale -> {
             CustomerDtos.CustomerSaleResponse resp = new CustomerDtos.CustomerSaleResponse();
             resp.setSaleId(sale.getId());
+            boolean saleReceipt = isSaleReceiptSale(sale);
+            resp.setDocumentType(saleReceipt ? "SALE_RECEIPT" : "INVOICE");
+            resp.setDocumentNumber(saleReceipt
+                    ? DocumentNumberUtil.saleReceiptNumber(sale)
+                    : DocumentNumberUtil.saleNumber(sale));
             resp.setStatus(sale.getStatus());
             resp.setCreatedAt(sale.getCreatedAt() != null ? sale.getCreatedAt().toString() : null);
+            resp.setUpdatedAt(sale.getUpdatedAt() != null ? sale.getUpdatedAt().toString() : null);
+            resp.setCreditDueAt(sale.getCreditDueAt() != null ? sale.getCreditDueAt().toString() : null);
             resp.setGrandTotal(sale.getGrandTotal());
             resp.setPaidAmount(sale.getPaidAmount());
+            resp.setPaymentTerms(sale.getPaymentTerms());
+            resp.setShiftId(sale.getShift() != null ? sale.getShift().getId() : null);
+            resp.setCashierName(sale.getCreatedBy() != null ? sale.getCreatedBy().getFullName() : null);
             return resp;
         }).collect(Collectors.toList());
+    }
+
+    private boolean isSaleReceiptSale(com.kaknnea.pos.domain.Sale sale) {
+        if (sale == null) {
+            return false;
+        }
+        String status = sale.getStatus() == null ? "" : sale.getStatus().toUpperCase(Locale.ROOT);
+        String terms = sale.getPaymentTerms() == null ? "" : sale.getPaymentTerms().toUpperCase(Locale.ROOT);
+        boolean receiptSource = sale.getShift() != null || "CASH".equals(terms);
+        if (!receiptSource || "CREDIT".equals(status) || "DRAFT".equals(status) || "HOLD".equals(status)) {
+            return false;
+        }
+        if ("REFUNDED".equals(status) || "PARTIALLY_REFUNDED".equals(status) || "VOID".equals(status)) {
+            return true;
+        }
+        BigDecimal paid = sale.getPaidAmount() == null ? BigDecimal.ZERO : sale.getPaidAmount();
+        BigDecimal total = sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal();
+        return paid.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(total) >= 0;
     }
 }

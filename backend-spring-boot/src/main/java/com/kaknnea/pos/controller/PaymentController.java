@@ -9,6 +9,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+
 @Slf4j
 @RestController
 @RequestMapping("/api/payments")
@@ -17,6 +20,20 @@ public class PaymentController {
 
     @Autowired
     private PaymentService paymentService;
+
+    @GetMapping
+    public ResponseEntity<PaymentDtos.PaymentListResponse> getPayments(
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        try {
+            LocalDateTime fromDate = parseDateTime(from);
+            LocalDateTime toDate = parseDateTime(to);
+            return ResponseEntity.ok(paymentService.getPayments(fromDate, toDate));
+        } catch (Exception e) {
+            log.error("Error fetching payments", e);
+            throw new RuntimeException("Failed to fetch payments: " + e.getMessage());
+        }
+    }
 
     /**
      * Create a new payment for a cart
@@ -47,6 +64,36 @@ public class PaymentController {
         } catch (Exception e) {
             log.error("Error fetching payment", e);
             throw new RuntimeException("Failed to fetch payment: " + e.getMessage());
+        }
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER')")
+    public ResponseEntity<PaymentDtos.PaymentResponse> updatePayment(
+            @PathVariable Long id,
+            @RequestBody PaymentDtos.UpdatePaymentRequest request) {
+        try {
+            log.info("Updating payment: {}", id);
+            PaymentDtos.PaymentResponse response = paymentService.updatePayment(id, request);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.error("Error updating payment", e);
+            throw new RuntimeException("Failed to update payment: " + e.getMessage());
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER')")
+    public ResponseEntity<PaymentDtos.PaymentResponse> deletePayment(
+            @PathVariable Long id,
+            @RequestParam(required = false) String reason) {
+        try {
+            log.info("Deleting payment: {}", id);
+            PaymentDtos.PaymentResponse response = paymentService.deletePayment(id, reason);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.error("Error deleting payment", e);
+            throw new RuntimeException("Failed to delete payment: " + e.getMessage());
         }
     }
 
@@ -147,6 +194,17 @@ public class PaymentController {
         } catch (Exception e) {
             log.error("Error fetching daily payments", e);
             throw new RuntimeException("Failed to fetch daily payments: " + e.getMessage());
+        }
+    }
+
+    private LocalDateTime parseDateTime(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(value).toLocalDateTime();
+        } catch (Exception ignored) {
+            return LocalDateTime.parse(value.replace("Z", ""));
         }
     }
 }

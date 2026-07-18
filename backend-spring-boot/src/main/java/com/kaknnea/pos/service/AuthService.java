@@ -81,7 +81,7 @@ public class AuthService {
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)
                 .collect(Collectors.toSet()));
-        if (roles.stream().anyMatch(role -> "OWNER".equals(role) || "ADMIN".equals(role))) {
+        if (roles.stream().anyMatch(role -> "OWNER".equals(role) || "ADMIN".equals(role) || "SYSTEM_ADMIN".equals(role))) {
             permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName).toList());
         }
         List<String> permissionList = List.copyOf(permissions);
@@ -147,6 +147,25 @@ public class AuthService {
         passwordResetTokenRepository.save(token);
         SecurityDtos.PasswordResetResponse resp = new SecurityDtos.PasswordResetResponse();
         resp.setMessage("Password reset successful");
+        return resp;
+    }
+
+    public SecurityDtos.PasswordResetResponse changePassword(String email, SecurityDtos.PasswordChangeRequest request) {
+        User user = userRepository.findByEmail(email).orElseThrow(() -> new ApiException("User not found"));
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new ApiException("Current password is incorrect");
+        }
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
+            throw new ApiException("New password must be different from the current password");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setFailedLoginAttempts(0);
+        user.setLockoutUntil(null);
+        userRepository.save(user);
+
+        SecurityDtos.PasswordResetResponse resp = new SecurityDtos.PasswordResetResponse();
+        resp.setMessage("Password changed successfully");
         return resp;
     }
 }

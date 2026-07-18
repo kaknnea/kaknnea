@@ -4,8 +4,15 @@ import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
+import com.kaknnea.pos.util.DocumentNumberUtil;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import org.hibernate.ObjectNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,11 +21,13 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class PurchasingWorkflowService {
+    private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Phnom_Penh");
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
     private final PurchaseRfqRepository purchaseRfqRepository;
@@ -68,14 +77,29 @@ public class PurchasingWorkflowService {
         this.emailService = emailService;
     }
 
+    @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.PurchaseOrderResponse> listPurchaseOrders() {
         return purchaseOrderRepository.findAll().stream().map(this::toPurchaseOrderResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public Page<PurchasingWorkflowDtos.PurchaseOrderResponse> listPurchaseOrdersPage(
+            String query,
+            String status,
+            Long supplierId,
+            LocalDate from,
+            LocalDate to,
+            Pageable pageable) {
+        return purchaseOrderRepository.findAll(purchaseOrderSpec(query, status, supplierId, from, to), pageable)
+                .map(this::toPurchaseOrderResponse);
+    }
+
+    @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.PurchaseRfqResponse> listPurchaseRfqs() {
         return purchaseRfqRepository.findAll().stream().map(this::toPurchaseRfqResponse).toList();
     }
 
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.PurchaseRfqResponse getPurchaseRfq(Long id) {
         PurchaseRfq rfq = purchaseRfqRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Purchase RFQ not found"));
@@ -87,7 +111,7 @@ public class PurchasingWorkflowService {
             PurchasingWorkflowDtos.PurchaseRfqRequest request) {
         PurchaseRfq rfq = new PurchaseRfq();
         applyPurchaseRfq(rfq, request);
-        rfq.setStatus("DRAFT");
+        rfq.setStatus("SUBMITTED");
         PurchaseRfq saved = purchaseRfqRepository.save(rfq);
         purchaseActivityService.log("RFQ", saved.getId(), "CREATE", "RFQ created");
         return toPurchaseRfqResponse(saved);
@@ -113,6 +137,9 @@ public class PurchasingWorkflowService {
                 .orElseThrow(() -> new ApiException("Purchase RFQ not found"));
         switch (action) {
             case "submit" -> {
+                if ("SUBMITTED".equals(rfq.getStatus())) {
+                    return toPurchaseRfqResponse(rfq);
+                }
                 if (!"DRAFT".equals(rfq.getStatus())) {
                     throw new ApiException("Only draft RFQs can be submitted");
                 }
@@ -152,7 +179,7 @@ public class PurchasingWorkflowService {
         PurchaseOrder order = new PurchaseOrder();
         order.setSupplier(rfq.getSupplier());
         order.setStore(rfq.getStore() != null ? rfq.getStore() : resolveStore(null, 1L));
-        order.setStatus("DRAFT");
+        order.setStatus("SUBMITTED");
         order.setTaxRate(BigDecimal.ZERO);
         order.setSubtotal(rfq.getSubtotal());
         order.setTaxAmount(rfq.getTaxAmount());
@@ -181,6 +208,7 @@ public class PurchasingWorkflowService {
         return toPurchaseOrderResponse(savedOrder);
     }
 
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.PurchaseOrderResponse getPurchaseOrder(Long id) {
         PurchaseOrder order = purchaseOrderRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Purchase order not found"));
@@ -192,7 +220,7 @@ public class PurchasingWorkflowService {
             PurchasingWorkflowDtos.PurchaseOrderRequest request) {
         PurchaseOrder order = new PurchaseOrder();
         applyPurchaseOrder(order, request);
-        order.setStatus("DRAFT");
+        order.setStatus("SUBMITTED");
         order.setOrderedAt(Instant.now());
         PurchaseOrder saved = purchaseOrderRepository.save(order);
         assignPoReference(saved);
@@ -220,6 +248,9 @@ public class PurchasingWorkflowService {
                 .orElseThrow(() -> new ApiException("Purchase order not found"));
         switch (action) {
             case "submit" -> {
+                if ("SUBMITTED".equals(order.getStatus())) {
+                    return toPurchaseOrderResponse(order);
+                }
                 if (!"DRAFT".equals(order.getStatus())) {
                     throw new ApiException("Only draft purchase orders can be submitted");
                 }
@@ -264,10 +295,12 @@ public class PurchasingWorkflowService {
         return toPurchaseOrderResponse(saved);
     }
 
+    @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.GoodsReceiptResponse> listGoodsReceipts() {
         return goodsReceiptRepository.findAll().stream().map(this::toGoodsReceiptResponse).toList();
     }
 
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.GoodsReceiptResponse getGoodsReceipt(Long id) {
         GoodsReceipt receipt = goodsReceiptRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Goods receipt not found"));
@@ -337,10 +370,24 @@ public class PurchasingWorkflowService {
         return toGoodsReceiptResponse(saved);
     }
 
+    @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.SupplierInvoiceResponse> listSupplierInvoices() {
         return supplierInvoiceRepository.findAll().stream().map(this::toSupplierInvoiceResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public Page<PurchasingWorkflowDtos.SupplierInvoiceResponse> listSupplierInvoicesPage(
+            String query,
+            String status,
+            Long supplierId,
+            LocalDate from,
+            LocalDate to,
+            Pageable pageable) {
+        return supplierInvoiceRepository.findAll(supplierInvoiceSpec(query, status, supplierId, from, to), pageable)
+                .map(this::toSupplierInvoiceResponse);
+    }
+
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.SupplierInvoiceResponse getSupplierInvoice(Long id) {
         SupplierInvoice invoice = supplierInvoiceRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
@@ -352,7 +399,7 @@ public class PurchasingWorkflowService {
             PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
         SupplierInvoice invoice = new SupplierInvoice();
         applySupplierInvoice(invoice, request);
-        invoice.setStatus("OPEN");
+        recalculateSupplierInvoiceBalanceAndStatus(invoice);
         SupplierInvoice saved = supplierInvoiceRepository.save(invoice);
         if (shouldReceiveOnInvoiceSubmit(saved)) {
             receiveInvoiceIntoStock(saved);
@@ -384,23 +431,56 @@ public class PurchasingWorkflowService {
         if (invoice.getPaidAmount().compareTo(invoice.getTotalAmount()) > 0) {
             throw new ApiException("Paid amount cannot exceed the updated invoice total");
         }
-        invoice.setOutstandingAmount(invoice.getTotalAmount().subtract(invoice.getPaidAmount()));
-        if (invoice.getOutstandingAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            invoice.setStatus("PAID");
-        } else if (invoice.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
-            invoice.setStatus("PARTIAL");
-        } else {
-            invoice.setStatus("OPEN");
-        }
+        recalculateSupplierInvoiceBalanceAndStatus(invoice);
         SupplierInvoice saved = supplierInvoiceRepository.save(invoice);
         purchaseActivityService.log("BILL", saved.getId(), "UPDATE", "Supplier bill updated");
         return toSupplierInvoiceResponse(saved);
     }
 
+    @Transactional
+    public PurchasingWorkflowDtos.SupplierInvoiceResponse voidSupplierInvoice(Long id) {
+        SupplierInvoice invoice = supplierInvoiceRepository.findById(id)
+                .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        if ("VOID".equalsIgnoreCase(invoice.getStatus())) {
+            return toSupplierInvoiceResponse(invoice);
+        }
+        ensureSupplierInvoiceCanBeRemoved(invoice);
+        reverseDirectSupplierBillStock(invoice, "Void supplier bill " + invoice.getInvoiceNumber());
+        invoice.setPaidAmount(BigDecimal.ZERO);
+        invoice.setOutstandingAmount(BigDecimal.ZERO);
+        invoice.setStatus("VOID");
+        SupplierInvoice saved = supplierInvoiceRepository.save(invoice);
+        purchaseActivityService.log("BILL", saved.getId(), "VOID", "Supplier bill voided");
+        return toSupplierInvoiceResponse(saved);
+    }
+
+    @Transactional
+    public void deleteSupplierInvoice(Long id) {
+        SupplierInvoice invoice = supplierInvoiceRepository.findById(id)
+                .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        ensureSupplierInvoiceCanBeRemoved(invoice);
+        reverseDirectSupplierBillStock(invoice, "Delete supplier bill " + invoice.getInvoiceNumber());
+        purchaseActivityService.log("BILL", invoice.getId(), "DELETE", "Supplier bill deleted");
+        supplierInvoiceRepository.delete(invoice);
+    }
+
+    @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.SupplierPaymentResponse> listSupplierPayments() {
         return supplierPaymentRepository.findAll().stream().map(this::toSupplierPaymentResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public Page<PurchasingWorkflowDtos.SupplierPaymentResponse> listSupplierPaymentsPage(
+            String query,
+            Long supplierId,
+            LocalDate from,
+            LocalDate to,
+            Pageable pageable) {
+        return supplierPaymentRepository.findAll(supplierPaymentSpec(query, supplierId, from, to), pageable)
+                .map(this::toSupplierPaymentResponse);
+    }
+
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.SupplierPaymentResponse getSupplierPayment(Long id) {
         SupplierPayment payment = supplierPaymentRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier payment not found"));
@@ -414,6 +494,9 @@ public class PurchasingWorkflowService {
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Payment amount must be greater than zero");
+        }
+        if ("VOID".equalsIgnoreCase(invoice.getStatus())) {
+            throw new ApiException("Void supplier bills cannot be paid");
         }
         if (invoice.getOutstandingAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Supplier invoice has no remaining balance");
@@ -429,9 +512,7 @@ public class PurchasingWorkflowService {
         payment.setPaymentMethod(request.getPaymentMethod());
         payment.setNotes(request.getNotes());
         payment.setStatus("POSTED");
-        invoice.setPaidAmount(invoice.getPaidAmount().add(request.getAmount()));
-        invoice.setOutstandingAmount(invoice.getTotalAmount().subtract(invoice.getPaidAmount()));
-        invoice.setStatus(invoice.getOutstandingAmount().compareTo(BigDecimal.ZERO) <= 0 ? "PAID" : "PARTIAL");
+        applySupplierPayment(invoice, request.getAmount());
         supplierInvoiceRepository.save(invoice);
         SupplierPayment saved = supplierPaymentRepository.save(payment);
         purchaseActivityService.log("PAYMENT", saved.getId(), "POST", "Supplier payment posted");
@@ -439,10 +520,62 @@ public class PurchasingWorkflowService {
         return toSupplierPaymentResponse(saved);
     }
 
+    @Transactional
+    public PurchasingWorkflowDtos.SupplierPaymentResponse updateSupplierPayment(Long id,
+            PurchasingWorkflowDtos.SupplierPaymentRequest request) {
+        SupplierPayment payment = supplierPaymentRepository.findById(id)
+                .orElseThrow(() -> new ApiException("Supplier payment not found"));
+        SupplierInvoice currentInvoice = payment.getSupplierInvoice();
+        SupplierInvoice targetInvoice = supplierInvoiceRepository.findById(request.getSupplierInvoiceId())
+                .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException("Payment amount must be greater than zero");
+        }
+        if ("VOID".equalsIgnoreCase(targetInvoice.getStatus())) {
+            throw new ApiException("Void supplier bills cannot be paid");
+        }
+
+        reverseSupplierPayment(currentInvoice, payment.getAmount());
+        BigDecimal targetRemainingBeforePayment = targetInvoice.getOutstandingAmount();
+        if (request.getAmount().compareTo(targetRemainingBeforePayment) > 0) {
+            applySupplierPayment(currentInvoice, payment.getAmount());
+            throw new ApiException("Payment amount cannot exceed the remaining balance");
+        }
+
+        payment.setSupplierInvoice(targetInvoice);
+        payment.setAmount(request.getAmount());
+        payment.setPaidAt(request.getPaidAt() != null ? request.getPaidAt() : payment.getPaidAt());
+        payment.setReference(request.getReference());
+        payment.setPaymentMethod(request.getPaymentMethod());
+        payment.setNotes(request.getNotes());
+        payment.setStatus("POSTED");
+        applySupplierPayment(targetInvoice, request.getAmount());
+        supplierInvoiceRepository.save(currentInvoice);
+        supplierInvoiceRepository.save(targetInvoice);
+        SupplierPayment saved = supplierPaymentRepository.save(payment);
+        purchaseActivityService.log("PAYMENT", saved.getId(), "UPDATE", "Supplier payment updated");
+        purchaseActivityService.log("BILL", targetInvoice.getId(), "PAYMENT_UPDATE", "Payment updated: " + request.getAmount());
+        return toSupplierPaymentResponse(saved);
+    }
+
+    @Transactional
+    public void deleteSupplierPayment(Long id) {
+        SupplierPayment payment = supplierPaymentRepository.findById(id)
+                .orElseThrow(() -> new ApiException("Supplier payment not found"));
+        SupplierInvoice invoice = payment.getSupplierInvoice();
+        reverseSupplierPayment(invoice, payment.getAmount());
+        supplierInvoiceRepository.save(invoice);
+        purchaseActivityService.log("PAYMENT", payment.getId(), "DELETE", "Supplier payment deleted");
+        purchaseActivityService.log("BILL", invoice.getId(), "PAYMENT_DELETE", "Payment deleted: " + payment.getAmount());
+        supplierPaymentRepository.delete(payment);
+    }
+
+    @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.PurchaseReturnResponse> listPurchaseReturns() {
         return purchaseReturnRepository.findAll().stream().map(this::toPurchaseReturnResponse).toList();
     }
 
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.PurchaseReturnResponse getPurchaseReturn(Long id) {
         PurchaseReturn purchaseReturn = purchaseReturnRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Purchase return not found"));
@@ -648,6 +781,7 @@ public class PurchasingWorkflowService {
         invoice.setSubtotal(subtotal);
         invoice.setTaxAmount(taxAmount);
         invoice.setTotalAmount(subtotal.add(taxAmount));
+        invoice.setPaidAmount(safeAmount(invoice.getPaidAmount()));
         invoice.setOutstandingAmount(invoice.getTotalAmount().subtract(invoice.getPaidAmount()));
     }
 
@@ -701,41 +835,88 @@ public class PurchasingWorkflowService {
         purchaseOrderRepository.save(order);
     }
 
+    private void ensureSupplierInvoiceCanBeRemoved(SupplierInvoice invoice) {
+        if (invoice.getPaidAmount() != null && invoice.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+            throw new ApiException("Supplier bill has payments. Void or delete the payments before changing the bill.");
+        }
+        if (supplierPaymentRepository.existsBySupplierInvoiceId(invoice.getId())) {
+            throw new ApiException("Supplier bill has payment history. Void or delete the payments before changing the bill.");
+        }
+    }
+
+    private void reverseDirectSupplierBillStock(SupplierInvoice invoice, String reason) {
+        if (!invoice.isStockApplied() || invoice.getGoodsReceipt() != null) {
+            return;
+        }
+        if (invoice.getStore() == null) {
+            throw new ApiException("Supplier bill store is missing; stock cannot be reversed");
+        }
+        for (SupplierInvoiceLine line : invoice.getLines()) {
+            removeFromStock(invoice.getStore(), line.getProduct(), line.getQuantity(), reason);
+        }
+        invoice.setStockApplied(false);
+    }
+
+    private void applySupplierPayment(SupplierInvoice invoice, BigDecimal amount) {
+        invoice.setPaidAmount(safeAmount(invoice.getPaidAmount()).add(amount));
+        recalculateSupplierInvoiceBalanceAndStatus(invoice);
+    }
+
+    private void reverseSupplierPayment(SupplierInvoice invoice, BigDecimal amount) {
+        invoice.setPaidAmount(safeAmount(invoice.getPaidAmount()).subtract(amount));
+        if (invoice.getPaidAmount().compareTo(BigDecimal.ZERO) < 0) {
+            invoice.setPaidAmount(BigDecimal.ZERO);
+        }
+        recalculateSupplierInvoiceBalanceAndStatus(invoice);
+    }
+
+    private void recalculateSupplierInvoiceBalanceAndStatus(SupplierInvoice invoice) {
+        BigDecimal totalAmount = safeAmount(invoice.getTotalAmount());
+        BigDecimal paidAmount = safeAmount(invoice.getPaidAmount());
+        if (paidAmount.compareTo(totalAmount) > 0) {
+            paidAmount = totalAmount;
+        }
+        BigDecimal outstandingAmount = totalAmount.subtract(paidAmount);
+        if (outstandingAmount.compareTo(BigDecimal.ZERO) < 0) {
+            outstandingAmount = BigDecimal.ZERO;
+        }
+        invoice.setTotalAmount(totalAmount);
+        invoice.setPaidAmount(paidAmount);
+        invoice.setOutstandingAmount(outstandingAmount);
+        if ("VOID".equalsIgnoreCase(invoice.getStatus())) {
+            return;
+        }
+        if (outstandingAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            invoice.setStatus("PAID");
+        } else if (paidAmount.compareTo(BigDecimal.ZERO) > 0) {
+            invoice.setStatus("PARTIAL");
+        } else {
+            invoice.setStatus("OPEN");
+        }
+    }
+
+    private BigDecimal safeAmount(BigDecimal amount) {
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+
     private Store resolveStore(Long requestedStoreId, Long fallbackStoreId) {
         Long storeId = requestedStoreId != null ? requestedStoreId : fallbackStoreId;
         return storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
     }
 
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.PurchaseDashboardResponse purchasingDashboard() {
-        List<PurchaseRfq> rfqs = purchaseRfqRepository.findAll();
-        List<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findAll();
-        List<SupplierInvoice> invoices = supplierInvoiceRepository.findAll();
-        List<StockItem> lowStockItems = stockItemRepository.findAll().stream()
-                .filter(item -> item.getLowStockThreshold() != null
-                        && item.getQuantity().compareTo(item.getLowStockThreshold()) <= 0)
-                .sorted((a, b) -> a.getQuantity().compareTo(b.getQuantity()))
-                .limit(8)
-                .toList();
+        List<StockItem> lowStockItems = stockItemRepository.findLowStockItems(PageRequest.of(0, 8));
 
         PurchasingWorkflowDtos.PurchaseDashboardResponse response = new PurchasingWorkflowDtos.PurchaseDashboardResponse();
-        response.setOpenRfqs((int) rfqs.stream()
-                .filter(rfq -> List.of("DRAFT", "SUBMITTED", "APPROVED").contains(rfq.getStatus())).count());
-        response.setPendingApprovals((int) rfqs.stream().filter(rfq -> "SUBMITTED".equals(rfq.getStatus())).count()
-                + (int) purchaseOrders.stream().filter(po -> "SUBMITTED".equals(po.getStatus())).count());
-        response.setPendingReceipts((int) purchaseOrders.stream()
-                .filter(po -> List.of("APPROVED", "PARTIALLY_RECEIVED").contains(po.getStatus()))
-                .count());
-        response.setUnpaidVendorBills((int) invoices.stream()
-                .filter(invoice -> invoice.getOutstandingAmount() != null
-                        && invoice.getOutstandingAmount().compareTo(BigDecimal.ZERO) > 0)
-                .count());
-        response.setOverdueAp(invoices.stream()
-                .filter(invoice -> invoice.getOutstandingAmount() != null
-                        && invoice.getOutstandingAmount().compareTo(BigDecimal.ZERO) > 0)
-                .filter(invoice -> invoice.getInvoiceDate() != null
-                        && invoice.getInvoiceDate().isBefore(LocalDate.now()))
-                .map(SupplierInvoice::getOutstandingAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        response.setOpenRfqs(toDashboardCount(purchaseRfqRepository.countByStatusIn(List.of("DRAFT", "SUBMITTED", "APPROVED"))));
+        response.setPendingApprovals(toDashboardCount(
+                purchaseRfqRepository.countByStatus("SUBMITTED")
+                        + purchaseOrderRepository.countByStatus("SUBMITTED")));
+        response.setPendingReceipts(toDashboardCount(
+                purchaseOrderRepository.countByStatusIn(List.of("APPROVED", "PARTIALLY_RECEIVED"))));
+        response.setUnpaidVendorBills(toDashboardCount(supplierInvoiceRepository.countOpenPayables()));
+        response.setOverdueAp(supplierInvoiceRepository.sumOverdueOpenPayables(LocalDate.now()));
         response.setLowStockItems(lowStockItems.stream().map(item -> {
             PurchasingWorkflowDtos.LowStockItem lowStockItem = new PurchasingWorkflowDtos.LowStockItem();
             lowStockItem.setProductId(item.getProduct().getId());
@@ -757,10 +938,16 @@ public class PurchasingWorkflowService {
         return response;
     }
 
+    private int toDashboardCount(long count) {
+        return Math.toIntExact(Math.min(Integer.MAX_VALUE, count));
+    }
+
+    @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.PurchaseActivityResponse> listActivities(String documentType, Long documentId) {
         return purchaseActivityService.list(documentType, documentId);
     }
 
+    @Transactional(readOnly = true)
     public PurchasingWorkflowDtos.PurchaseMatchWarningResponse invoiceMatchWarnings(Long invoiceId) {
         SupplierInvoice invoice = supplierInvoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
@@ -926,14 +1113,14 @@ public class PurchasingWorkflowService {
 
     private void assignPoReference(PurchaseOrder po) {
         if (po.getReferenceNumber() == null) {
-            po.setReferenceNumber(String.format("PO-%d-%04d", Year.now().getValue(), po.getId()));
+            po.setReferenceNumber(DocumentNumberUtil.purchaseOrderNumber(po));
             purchaseOrderRepository.save(po);
         }
     }
 
     private void assignGrnReference(GoodsReceipt grn) {
         if (grn.getReferenceNumber() == null) {
-            grn.setReferenceNumber(String.format("GRN-%d-%04d", Year.now().getValue(), grn.getId()));
+            grn.setReferenceNumber(DocumentNumberUtil.goodsReceiptNumber(grn));
             goodsReceiptRepository.save(grn);
         }
     }
@@ -941,7 +1128,7 @@ public class PurchasingWorkflowService {
     private PurchasingWorkflowDtos.PurchaseOrderResponse toPurchaseOrderResponse(PurchaseOrder order) {
         PurchasingWorkflowDtos.PurchaseOrderResponse response = new PurchasingWorkflowDtos.PurchaseOrderResponse();
         response.setId(order.getId());
-        response.setReferenceNumber(order.getReferenceNumber());
+        response.setReferenceNumber(DocumentNumberUtil.purchaseOrderNumber(order));
         response.setSupplierId(order.getSupplier().getId());
         response.setSupplierName(order.getSupplier().getName());
         response.setSupplierEmail(order.getSupplier().getEmail());
@@ -970,9 +1157,9 @@ public class PurchasingWorkflowService {
     private PurchasingWorkflowDtos.GoodsReceiptResponse toGoodsReceiptResponse(GoodsReceipt receipt) {
         PurchasingWorkflowDtos.GoodsReceiptResponse response = new PurchasingWorkflowDtos.GoodsReceiptResponse();
         response.setId(receipt.getId());
-        response.setReferenceNumber(receipt.getReferenceNumber());
+        response.setReferenceNumber(DocumentNumberUtil.goodsReceiptNumber(receipt));
         response.setPurchaseOrderId(receipt.getPurchaseOrder().getId());
-        response.setPoReferenceNumber(receipt.getPurchaseOrder().getReferenceNumber());
+        response.setPoReferenceNumber(DocumentNumberUtil.purchaseOrderNumber(receipt.getPurchaseOrder()));
         response.setSupplierId(receipt.getSupplier().getId());
         response.setSupplierName(receipt.getSupplier().getName());
         response.setStoreId(receipt.getStore().getId());
@@ -1171,5 +1358,125 @@ public class PurchasingWorkflowService {
         response.setMatchStatus(line.getReceivedQuantity().compareTo(line.getOrderedQuantity()) >= 0 ? "RECEIVED"
                 : line.getReceivedQuantity().compareTo(BigDecimal.ZERO) > 0 ? "PARTIAL" : "OPEN");
         return response;
+    }
+
+    private Specification<PurchaseOrder> purchaseOrderSpec(
+            String query,
+            String status,
+            Long supplierId,
+            LocalDate from,
+            LocalDate to) {
+        return (root, criteriaQuery, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            var supplier = root.join("supplier", JoinType.LEFT);
+            if (supplierId != null) {
+                predicates.add(criteriaBuilder.equal(supplier.get("id"), supplierId));
+            }
+            if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
+                String normalizedStatus = status.toUpperCase();
+                if ("OPEN".equals(normalizedStatus)) {
+                    predicates.add(criteriaBuilder.upper(root.get("status")).in("DRAFT", "SUBMITTED", "APPROVED", "PARTIALLY_RECEIVED", "SENT"));
+                } else if ("RECEIVING".equals(normalizedStatus)) {
+                    predicates.add(criteriaBuilder.upper(root.get("status")).in("APPROVED", "PARTIALLY_RECEIVED"));
+                } else {
+                    predicates.add(criteriaBuilder.equal(criteriaBuilder.upper(root.get("status")), normalizedStatus));
+                }
+            }
+            if (from != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("orderedAt"),
+                        from.atStartOfDay(REPORT_ZONE).toInstant()));
+            }
+            if (to != null) {
+                predicates.add(criteriaBuilder.lessThan(root.get("orderedAt"),
+                        to.plusDays(1).atStartOfDay(REPORT_ZONE).toInstant()));
+            }
+            String normalizedQuery = normalizeSearch(query);
+            if (normalizedQuery != null) {
+                String pattern = "%" + normalizedQuery + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(supplier.get("name")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("referenceNumber")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("status")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("notes")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(criteriaBuilder.concat("po #", root.get("id").as(String.class))), pattern)));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    private Specification<SupplierInvoice> supplierInvoiceSpec(
+            String query,
+            String status,
+            Long supplierId,
+            LocalDate from,
+            LocalDate to) {
+        return (root, criteriaQuery, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            var supplier = root.join("supplier", JoinType.LEFT);
+            if (supplierId != null) {
+                predicates.add(criteriaBuilder.equal(supplier.get("id"), supplierId));
+            }
+            if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
+                predicates.add(criteriaBuilder.equal(criteriaBuilder.upper(root.get("status")), status.toUpperCase()));
+            }
+            if (from != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("invoiceDate"), from));
+            }
+            if (to != null) {
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("invoiceDate"), to));
+            }
+            String normalizedQuery = normalizeSearch(query);
+            if (normalizedQuery != null) {
+                String pattern = "%" + normalizedQuery + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(supplier.get("name")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("invoiceNumber")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("status")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("notes")), pattern)));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    private Specification<SupplierPayment> supplierPaymentSpec(
+            String query,
+            Long supplierId,
+            LocalDate from,
+            LocalDate to) {
+        return (root, criteriaQuery, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            var invoice = root.join("supplierInvoice", JoinType.LEFT);
+            var supplier = invoice.join("supplier", JoinType.LEFT);
+            if (supplierId != null) {
+                predicates.add(criteriaBuilder.equal(supplier.get("id"), supplierId));
+            }
+            if (from != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("paidAt"),
+                        from.atStartOfDay(REPORT_ZONE).toInstant()));
+            }
+            if (to != null) {
+                predicates.add(criteriaBuilder.lessThan(root.get("paidAt"),
+                        to.plusDays(1).atStartOfDay(REPORT_ZONE).toInstant()));
+            }
+            String normalizedQuery = normalizeSearch(query);
+            if (normalizedQuery != null) {
+                String pattern = "%" + normalizedQuery + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(supplier.get("name")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(invoice.get("invoiceNumber")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("reference")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("paymentMethod")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("status")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("notes")), pattern)));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    private String normalizeSearch(String query) {
+        if (query == null || query.isBlank()) {
+            return null;
+        }
+        return query.trim().toLowerCase();
     }
 }

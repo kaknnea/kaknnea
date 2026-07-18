@@ -4,39 +4,45 @@
   <header class="qb-navbar">
 
     <!-- Brand -->
-    <a class="qb-brand" routerLink="/dashboard" aria-label="Go to dashboard">
+    <a class="qb-brand" routerLink="/dashboard" [attr.aria-label]="t('shell.go_dashboard', 'Go to dashboard')">
       <div class="qb-logo-mark">
         <ng-container *ngIf="businessLogoUrl(); else navLogoFallback">
-          <img class="qb-logo-img" [src]="businessLogoUrl()" alt="Logo" />
+          <img class="qb-logo-img" [src]="businessLogoUrl()" [alt]="t('shell.logo_alt', 'Logo')" />
         </ng-container>
         <ng-template #navLogoFallback>K</ng-template>
       </div>
       <div class="qb-brand-text">
-        <span class="qb-brand-name">Kaknnea</span>
+        <span class="qb-brand-name">KAKNNEA</span>
         <span class="qb-brand-tag">POS</span>
       </div>
     </a>
 
     <!-- Grouped nav: one button per category, dropdown shows its items -->
-    <nav class="qb-top-nav" aria-label="Main navigation">
-      <div *ngFor="let group of sidebarGroups()"
+    <nav class="qb-top-nav" [attr.aria-label]="t('shell.main_navigation', 'Main navigation')">
+      <div *ngFor="let group of sidebarGroups(); trackBy: trackDomain"
            class="qb-nav-group"
            [class.qb-nav-group-open]="navGroupOpen(group.label)">
         <button class="qb-nav-btn"
+                [class.qb-nav-btn-icon-only]="group.id === 'create'"
                 (click)="toggleNavGroup(group.label)"
+                [attr.aria-label]="groupLabel(group)"
+                [attr.title]="groupLabel(group)"
                 [attr.aria-expanded]="navGroupOpen(group.label)">
           <app-icon [name]="group.icon" class="qb-nav-btn-icon" ariaHidden="true"></app-icon>
-          <span>{{ groupLabel(group) }}</span>
-          <app-icon name="expand_more" class="qb-nav-chev" [class.qb-nav-chev-open]="navGroupOpen(group.label)" ariaHidden="true"></app-icon>
+          <span *ngIf="group.id !== 'create'">{{ groupLabel(group) }}</span>
+          <app-icon *ngIf="group.id !== 'create'" name="expand_more" class="qb-nav-chev" [class.qb-nav-chev-open]="navGroupOpen(group.label)" ariaHidden="true"></app-icon>
         </button>
         <div class="qb-nav-dropdown" *ngIf="navGroupOpen(group.label)">
-          <ng-container *ngFor="let item of group.items">
+          <ng-container *ngFor="let item of group.items; let itemIndex = index; trackBy: trackItem">
+            <div *ngIf="showSectionHeader(group.items, itemIndex)" class="qb-nav-dd-section">
+              {{ itemSectionLabel(item) }}
+            </div>
             <a *ngIf="isItemNavigable(item); else disabledDdItem"
                [routerLink]="item.path" [queryParams]="item.queryParams"
                [routerLinkActiveOptions]="{ exact: false }"
                routerLinkActive="active"
                class="qb-nav-dd-item"
-               (click)="closeNavDropdowns()">
+               (click)="navigateFromMenu($event, item)">
               <app-icon [name]="item.icon" class="qb-dd-icon" ariaHidden="true"></app-icon>
               {{ itemLabel(item) }}
             </a>
@@ -54,34 +60,62 @@
     <!-- Right controls -->
     <div class="qb-navbar-right">
       <div class="topbar-language-switcher">
-        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'km'" (click)="setLanguage('km')" aria-label="Switch to Khmer">KM</button>
-        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'en'" (click)="setLanguage('en')" aria-label="Switch to English">EN</button>
+        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'km'" (click)="setLanguage('km')" [attr.aria-label]="t('shell.switch_khmer', 'Switch to Khmer')">KM</button>
+        <button type="button" class="topbar-lang-btn" [class.active]="language() === 'en'" (click)="setLanguage('en')" [attr.aria-label]="t('shell.switch_english', 'Switch to English')">EN</button>
       </div>
-      <div class="qb-user-pill">
-        <div class="qb-avatar">{{ initials() }}</div>
-        <div class="qb-user-meta">
-          <span class="qb-user-name">{{ authSignal().user?.fullName || 'User' }}</span>
-          <span class="qb-user-role">{{ primaryRoleLabel() }}</span>
+      <div class="qb-account-wrap">
+        <button
+          type="button"
+          class="qb-user-pill"
+          [class.qb-user-pill-open]="accountMenuOpen()"
+          (click)="toggleAccountMenu()"
+          [attr.aria-label]="t('shell.account.open_menu', 'Open account menu')"
+          [attr.aria-expanded]="accountMenuOpen()">
+          <div class="qb-avatar">{{ initials() }}</div>
+          <div class="qb-user-meta">
+            <span class="qb-user-name">{{ authSignal().user?.fullName || 'User' }}</span>
+            <span class="qb-user-role">{{ primaryRoleLabel() }}</span>
+          </div>
+          <app-icon name="expand_more" class="qb-account-chev" [class.qb-account-chev-open]="accountMenuOpen()" ariaHidden="true"></app-icon>
+        </button>
+
+        <div *ngIf="accountMenuOpen()" class="qb-account-menu" role="menu">
+          <div class="qb-account-summary">
+            <div class="qb-avatar qb-account-avatar">{{ initials() }}</div>
+            <div class="qb-account-summary-text">
+              <strong>{{ authSignal().user?.fullName || 'User' }}</strong>
+              <span>{{ authSignal().user?.email }}</span>
+            </div>
+          </div>
+          <button type="button" class="qb-account-item" role="menuitem" (click)="openProfileModal()">
+            <app-icon name="person" ariaHidden="true"></app-icon>
+            <span>{{ t('shell.account.view_profile', 'View profile') }}</span>
+          </button>
+          <button type="button" class="qb-account-item" role="menuitem" (click)="openPasswordModal()">
+            <app-icon name="lock_reset" ariaHidden="true"></app-icon>
+            <span>{{ t('shell.account.change_password', 'Change password') }}</span>
+          </button>
+          <button type="button" class="qb-account-item qb-account-item-danger" role="menuitem" (click)="logout()">
+            <app-icon name="logout" ariaHidden="true"></app-icon>
+            <span>{{ t('shell.sign_out', 'Sign out') }}</span>
+          </button>
         </div>
       </div>
-      <button type="button" class="qb-logout-btn" (click)="logout()" aria-label="Sign out">
-        <app-icon name="logout" ariaHidden="true"></app-icon>
-      </button>
     </div>
 
     <!-- Mobile hamburger -->
-    <button type="button" class="qb-mobile-menu-btn" (click)="toggleSidebar()" aria-label="Open menu">
+    <button type="button" class="qb-mobile-menu-btn" (click)="toggleSidebar()" [attr.aria-label]="t('shell.open_menu', 'Open menu')">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
     </button>
 
   </header>
 
   <!-- Click-away overlay for open dropdown -->
-  <div *ngIf="navDropdownOpen()" class="qb-nav-overlay" (click)="closeNavDropdowns()"></div>
+  <div *ngIf="navDropdownOpen() || accountMenuOpen()" class="qb-nav-overlay" (click)="closeFloatingMenus()"></div>
 
   <!-- Mobile nav drawer -->
   <div class="qb-mobile-drawer" [class.qb-mobile-drawer-open]="layout.sidebarOpen()">
-    <ng-container *ngFor="let group of sidebarGroups()">
+    <ng-container *ngFor="let group of sidebarGroups(); trackBy: trackDomain">
       <div class="qb-mobile-group">
         <button class="qb-mobile-group-btn" (click)="toggleGroup(group.label)">
           <app-icon [name]="group.icon" class="qb-mobile-group-icon" ariaHidden="true"></app-icon>
@@ -89,13 +123,16 @@
           <app-icon name="expand_more" class="qb-nav-chev" [class.qb-nav-chev-open]="isGroupOpen(group.label)" ariaHidden="true"></app-icon>
         </button>
         <div *ngIf="isGroupOpen(group.label)" class="qb-mobile-items">
-          <ng-container *ngFor="let item of group.items">
+          <ng-container *ngFor="let item of group.items; let itemIndex = index; trackBy: trackItem">
+            <div *ngIf="showSectionHeader(group.items, itemIndex)" class="qb-mobile-section">
+              {{ itemSectionLabel(item) }}
+            </div>
             <a *ngIf="isItemNavigable(item)"
                [routerLink]="item.path" [queryParams]="item.queryParams"
                [routerLinkActiveOptions]="{ exact: false }"
                routerLinkActive="active"
                class="qb-mobile-item"
-               (click)="closeSidebarMobile()">
+               (click)="navigateFromMenu($event, item, true)">
               <app-icon [name]="item.icon" ariaHidden="true"></app-icon>
               {{ itemLabel(item) }}
             </a>
@@ -115,3 +152,75 @@
   <app-loading-overlay></app-loading-overlay>
   <app-notification-container></app-notification-container>
 
+  <div *ngIf="profileModalOpen()" class="account-modal-overlay" (click)="closeProfileModal()">
+    <section class="account-modal account-profile-modal" role="dialog" aria-modal="true" [attr.aria-label]="t('shell.account.profile_title', 'Profile')" (click)="$event.stopPropagation()">
+      <div class="account-modal-header">
+        <div>
+          <div class="account-modal-kicker">{{ t('shell.account.profile_kicker', 'Signed in account') }}</div>
+          <h2>{{ t('shell.account.profile_title', 'Profile') }}</h2>
+        </div>
+        <button type="button" class="account-icon-button" (click)="closeProfileModal()" [attr.aria-label]="t('common.close', 'Close')">
+          <app-icon name="close" ariaHidden="true"></app-icon>
+        </button>
+      </div>
+      <div class="account-profile-card">
+        <div class="qb-avatar account-profile-avatar">{{ initials() }}</div>
+        <div>
+          <div class="account-profile-name">{{ authSignal().user?.fullName || 'User' }}</div>
+          <div class="account-profile-email">{{ authSignal().user?.email }}</div>
+        </div>
+      </div>
+      <dl class="account-detail-list">
+        <div>
+          <dt>{{ t('shell.account.role', 'Role') }}</dt>
+          <dd>{{ userRolesLabel() }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('shell.account.permissions', 'Permissions') }}</dt>
+          <dd>{{ userPermissionsCount() }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('shell.account.user_id', 'User ID') }}</dt>
+          <dd>{{ authSignal().user?.id || '-' }}</dd>
+        </div>
+      </dl>
+      <div class="account-modal-actions">
+        <button type="button" class="account-secondary-button" (click)="closeProfileModal()">{{ t('common.close', 'Close') }}</button>
+        <button type="button" class="account-primary-button" (click)="closeProfileModal(); openPasswordModal()">{{ t('shell.account.change_password', 'Change password') }}</button>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="passwordModalOpen()" class="account-modal-overlay" (click)="closePasswordModal()">
+    <section class="account-modal" role="dialog" aria-modal="true" [attr.aria-label]="t('shell.account.change_password', 'Change password')" (click)="$event.stopPropagation()">
+      <div class="account-modal-header">
+        <div>
+          <div class="account-modal-kicker">{{ authSignal().user?.email }}</div>
+          <h2>{{ t('shell.account.change_password', 'Change password') }}</h2>
+        </div>
+        <button type="button" class="account-icon-button" (click)="closePasswordModal()" [disabled]="passwordSaving()" [attr.aria-label]="t('common.close', 'Close')">
+          <app-icon name="close" ariaHidden="true"></app-icon>
+        </button>
+      </div>
+      <form class="account-password-form" (ngSubmit)="submitPasswordChange()">
+        <label>
+          <span>{{ t('shell.account.current_password', 'Current password') }}</span>
+          <input class="account-input" type="password" name="currentPassword" [(ngModel)]="passwordForm.currentPassword" autocomplete="current-password" />
+        </label>
+        <label>
+          <span>{{ t('shell.account.new_password', 'New password') }}</span>
+          <input class="account-input" type="password" name="newPassword" [(ngModel)]="passwordForm.newPassword" autocomplete="new-password" />
+        </label>
+        <label>
+          <span>{{ t('shell.account.confirm_password', 'Confirm password') }}</span>
+          <input class="account-input" type="password" name="confirmPassword" [(ngModel)]="passwordForm.confirmPassword" autocomplete="new-password" />
+        </label>
+        <div class="account-modal-actions">
+          <button type="button" class="account-secondary-button" (click)="closePasswordModal()" [disabled]="passwordSaving()">{{ t('common.cancel', 'Cancel') }}</button>
+          <button type="submit" class="account-primary-button" [disabled]="passwordSaving()">
+            {{ passwordSaving() ? t('common.saving', 'Saving...') : t('shell.account.save_password', 'Save password') }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>

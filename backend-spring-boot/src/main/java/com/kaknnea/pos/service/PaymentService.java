@@ -4,12 +4,14 @@ import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.CreditCollectionDtos;
 import com.kaknnea.pos.dto.PaymentDtos;
 import com.kaknnea.pos.repository.*;
+import com.kaknnea.pos.util.DocumentNumberUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -40,6 +42,15 @@ public class PaymentService {
 
     @Autowired
     private CreditCollectionService creditCollectionService;
+
+    @Autowired
+    private CustomerCreditAllocationRepository allocationRepository;
+
+    @Autowired
+    private CustomerCreditOpeningBalanceRepository openingBalanceRepository;
+
+    @Autowired
+    private SaleRepository saleRepository;
 
     // Create payment from cart
     public PaymentDtos.PaymentResponse createPayment(PaymentDtos.CreatePaymentRequest request) {
@@ -72,6 +83,8 @@ public class PaymentService {
                 .build();
 
         Payment savedPayment = paymentRepository.save(payment);
+        savedPayment.setReferenceNumber(DocumentNumberUtil.paymentReference(savedPayment));
+        savedPayment = paymentRepository.save(savedPayment);
         log.info("Created payment with ID: {} for cart: {}", savedPayment.getId(), cart.getId());
 
         return mapPaymentToResponse(savedPayment);
@@ -82,6 +95,69 @@ public class PaymentService {
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new RuntimeException("Payment not found with ID: " + paymentId));
 
+        return mapPaymentToResponse(payment);
+    }
+
+    @Transactional
+    public PaymentDtos.PaymentResponse updatePayment(Long paymentId, PaymentDtos.UpdatePaymentRequest request) {
+        request.validate();
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new RuntimeException("Payment not found with ID: " + paymentId));
+
+        Customer affectedCustomer = resolvePaymentCustomer(payment);
+        List<CustomerCreditAllocation> oldAllocations = allocationRepository.findByPaymentIdOrderByCreatedAtAsc(paymentId);
+        reversePaymentEffects(payment, oldAllocations);
+
+        BigDecimal nextAmount = scale(request.getAmount());
+        Payment.PaymentMethod method = Payment.PaymentMethod.valueOf(request.getPaymentMethod().trim().toUpperCase());
+        payment.setAmount(nextAmount);
+        payment.setPaymentMethod(method);
+        payment.setMethod(method.name());
+        payment.setNotes(request.getNotes());
+        payment.setStatus(nextAmount.compareTo(BigDecimal.ZERO) > 0
+                ? Payment.PaymentStatus.COMPLETED
+                : Payment.PaymentStatus.VOID);
+        payment = paymentRepository.save(payment);
+
+        if (nextAmount.compareTo(BigDecimal.ZERO) > 0) {
+            applyPaymentEffects(payment, oldAllocations, nextAmount);
+        }
+        transactionRepository.save(Transaction.builder()
+                .payment(payment)
+                .transactionType(Transaction.TransactionType.SETTLEMENT)
+                .amount(nextAmount)
+                .status(Transaction.TransactionStatus.SUCCESS)
+                .processorName("Manual")
+                .notes("Payment edited" + (request.getReason() == null || request.getReason().isBlank() ? "" : ": " + request.getReason()))
+                .build());
+
+        syncCustomer(affectedCustomer);
+        return mapPaymentToResponse(payment);
+    }
+
+    @Transactional
+    public PaymentDtos.PaymentResponse deletePayment(Long paymentId, String reason) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new RuntimeException("Payment not found with ID: " + paymentId));
+        Customer affectedCustomer = resolvePaymentCustomer(payment);
+        List<CustomerCreditAllocation> oldAllocations = allocationRepository.findByPaymentIdOrderByCreatedAtAsc(paymentId);
+        reversePaymentEffects(payment, oldAllocations);
+
+        String resolvedReason = reason == null || reason.isBlank() ? "Deleted by user" : reason.trim();
+        payment.setAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        payment.setStatus(Payment.PaymentStatus.VOID);
+        payment.setNotes(resolvedReason);
+        payment = paymentRepository.save(payment);
+        transactionRepository.save(Transaction.builder()
+                .payment(payment)
+                .transactionType(Transaction.TransactionType.VOID)
+                .amount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                .status(Transaction.TransactionStatus.SUCCESS)
+                .processorName("Manual")
+                .notes(resolvedReason)
+                .build());
+
+        syncCustomer(affectedCustomer);
         return mapPaymentToResponse(payment);
     }
 
@@ -219,7 +295,7 @@ public class PaymentService {
     // Get customer payments
     public PaymentDtos.PaymentListResponse getCustomerPayments(Long customerId) {
         creditCollectionService.synchronizeCustomerState(customerId);
-        List<Payment> payments = paymentRepository.findByCustomerId(customerId).stream()
+        List<Payment> payments = paymentRepository.findByCustomerOrSaleCustomerId(customerId).stream()
                 .sorted((a, b) -> {
                     LocalDateTime aTime = a.getCreatedAt();
                     LocalDateTime bTime = b.getCreatedAt();
@@ -249,6 +325,19 @@ public class PaymentService {
     // Get payments by status
     public PaymentDtos.PaymentListResponse getPaymentsByStatus(Payment.PaymentStatus status) {
         List<Payment> payments = paymentRepository.findByStatus(status);
+
+        return PaymentDtos.PaymentListResponse.builder()
+                .payments(payments.stream().map(this::mapPaymentToResponse).collect(Collectors.toList()))
+                .totalCount(payments.size())
+                .pageNumber(1)
+                .pageSize(payments.size())
+                .build();
+    }
+
+    public PaymentDtos.PaymentListResponse getPayments(LocalDateTime from, LocalDateTime to) {
+        List<Payment> payments = (from != null && to != null)
+                ? paymentRepository.findByCreatedAtBetweenOrderByCreatedAtDescIdDesc(from, to)
+                : paymentRepository.findAllByOrderByCreatedAtDescIdDesc();
 
         return PaymentDtos.PaymentListResponse.builder()
                 .payments(payments.stream().map(this::mapPaymentToResponse).collect(Collectors.toList()))
@@ -291,6 +380,7 @@ public class PaymentService {
         collectRequest.setNotes(request.getNotes());
         collectRequest.setStrategy("FIFO");
         collectRequest.setIdempotencyKey(generateReferenceNumber());
+        collectRequest.setAllocations(request.getAllocations());
 
         CreditCollectionDtos.CollectResponse response = creditCollectionService.collect(customerId, collectRequest);
         Payment payment = paymentRepository.findById(response.getPaymentId())
@@ -300,11 +390,23 @@ public class PaymentService {
 
     private PaymentDtos.PaymentResponse mapPaymentToResponse(Payment payment) {
         Long cartId = payment.getCart() != null ? payment.getCart().getId() : null;
-        Long customerId = payment.getCustomer() != null ? payment.getCustomer().getId() : null;
+        Long saleId = payment.getSale() != null ? payment.getSale().getId() : null;
+        String saleDocumentNumber = payment.getSale() == null
+                ? null
+                : (isSaleReceiptPayment(payment)
+                        ? DocumentNumberUtil.saleReceiptNumber(payment.getSale())
+                        : DocumentNumberUtil.saleNumber(payment.getSale()));
+        Long customerId = payment.getCustomer() != null
+                ? payment.getCustomer().getId()
+                : (payment.getSale() != null && payment.getSale().getCustomer() != null
+                        ? payment.getSale().getCustomer().getId()
+                        : null);
         Long storeId = payment.getStore() != null ? payment.getStore().getId() : null;
         return PaymentDtos.PaymentResponse.builder()
                 .id(payment.getId())
                 .cartId(cartId)
+                .saleId(saleId)
+                .saleDocumentNumber(saleDocumentNumber)
                 .customerId(customerId)
                 .storeId(storeId)
                 .amount(payment.getAmount())
@@ -312,7 +414,7 @@ public class PaymentService {
                 .status(payment.getStatus().name())
                 .paymentMethod(payment.getPaymentMethod() != null ? payment.getPaymentMethod().getDisplayName() : null)
                 .transactionId(payment.getTransactionId())
-                .referenceNumber(payment.getReferenceNumber())
+                .referenceNumber(DocumentNumberUtil.paymentReference(payment))
                 .errorMessage(payment.getErrorMessage())
                 .failureReason(payment.getFailureReason())
                 .notes(payment.getNotes())
@@ -321,6 +423,17 @@ public class PaymentService {
                 .createdBy(payment.getCreatedBy())
                 .transactions(mapTransactionsToResponses(payment.getTransactions()))
                 .build();
+    }
+
+    private boolean isSaleReceiptPayment(Payment payment) {
+        if (payment == null || payment.getSale() == null) {
+            return false;
+        }
+        var sale = payment.getSale();
+        String terms = sale.getPaymentTerms() == null ? "" : sale.getPaymentTerms().trim().toUpperCase();
+        String status = sale.getStatus() == null ? "" : sale.getStatus().trim().toUpperCase();
+        boolean receiptSource = sale.getShift() != null || "CASH".equals(terms);
+        return receiptSource && !"CREDIT".equals(status) && !"DRAFT".equals(status) && !"HOLD".equals(status);
     }
 
     private List<PaymentDtos.TransactionResponse> mapTransactionsToResponses(List<Transaction> transactions) {
@@ -348,6 +461,140 @@ public class PaymentService {
                         .createdBy(t.getCreatedBy())
                         .build())
                 .collect(Collectors.toList());
+    }
+
+    private void reversePaymentEffects(Payment payment, List<CustomerCreditAllocation> allocations) {
+        BigDecimal paymentAmount = scale(payment.getAmount() == null ? BigDecimal.ZERO : payment.getAmount());
+        if (allocations != null && !allocations.isEmpty()) {
+            for (CustomerCreditAllocation allocation : allocations) {
+                BigDecimal amount = scale(allocation.getAmount());
+                if (allocation.getSale() != null) {
+                    Sale sale = allocation.getSale();
+                    sale.setPaidAmount(scale(safe(sale.getPaidAmount()).subtract(amount)));
+                    if (sale.getPaidAmount().compareTo(BigDecimal.ZERO) < 0) {
+                        sale.setPaidAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+                    }
+                    refreshSalePaymentStatus(sale);
+                    saleRepository.save(sale);
+                }
+                if (allocation.getOpeningBalance() != null) {
+                    CustomerCreditOpeningBalance opening = allocation.getOpeningBalance();
+                    opening.setRemainingAmount(scale(safe(opening.getRemainingAmount()).add(amount)));
+                    openingBalanceRepository.save(opening);
+                }
+            }
+            allocationRepository.deleteAll(allocations);
+            return;
+        }
+
+        if (payment.getSale() != null && paymentAmount.compareTo(BigDecimal.ZERO) > 0) {
+            Sale sale = payment.getSale();
+            sale.setPaidAmount(scale(safe(sale.getPaidAmount()).subtract(paymentAmount)));
+            if (sale.getPaidAmount().compareTo(BigDecimal.ZERO) < 0) {
+                sale.setPaidAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            }
+            refreshSalePaymentStatus(sale);
+            saleRepository.save(sale);
+        }
+    }
+
+    private void applyPaymentEffects(Payment payment, List<CustomerCreditAllocation> oldAllocations, BigDecimal amount) {
+        BigDecimal remaining = scale(amount);
+        if (oldAllocations != null && !oldAllocations.isEmpty()) {
+            for (CustomerCreditAllocation old : oldAllocations) {
+                if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                    break;
+                }
+                if (old.getSale() != null) {
+                    Sale sale = saleRepository.findById(old.getSale().getId())
+                            .orElseThrow(() -> new RuntimeException("Sale target not found"));
+                    BigDecimal outstanding = scale(safe(sale.getGrandTotal()).subtract(safe(sale.getPaidAmount())));
+                    BigDecimal applied = remaining.min(outstanding.max(BigDecimal.ZERO));
+                    if (applied.compareTo(BigDecimal.ZERO) > 0) {
+                        sale.setPaidAmount(scale(safe(sale.getPaidAmount()).add(applied)));
+                        refreshSalePaymentStatus(sale);
+                        saleRepository.save(sale);
+                        createAllocation(payment, resolvePaymentCustomer(payment), sale, null, applied, payment.getNotes());
+                        remaining = scale(remaining.subtract(applied));
+                    }
+                } else if (old.getOpeningBalance() != null) {
+                    CustomerCreditOpeningBalance opening = openingBalanceRepository.findById(old.getOpeningBalance().getId())
+                            .orElseThrow(() -> new RuntimeException("Opening balance target not found"));
+                    BigDecimal outstanding = scale(safe(opening.getRemainingAmount()));
+                    BigDecimal applied = remaining.min(outstanding.max(BigDecimal.ZERO));
+                    if (applied.compareTo(BigDecimal.ZERO) > 0) {
+                        opening.setRemainingAmount(scale(safe(opening.getRemainingAmount()).subtract(applied)));
+                        openingBalanceRepository.save(opening);
+                        createAllocation(payment, resolvePaymentCustomer(payment), null, opening, applied, payment.getNotes());
+                        remaining = scale(remaining.subtract(applied));
+                    }
+                }
+            }
+        }
+
+        if (remaining.compareTo(BigDecimal.ZERO) > 0 && payment.getSale() != null) {
+            Sale sale = payment.getSale();
+            sale.setPaidAmount(scale(safe(sale.getPaidAmount()).add(remaining)));
+            refreshSalePaymentStatus(sale);
+            saleRepository.save(sale);
+            if (sale.getCustomer() != null) {
+                createAllocation(payment, sale.getCustomer(), sale, null, remaining, payment.getNotes());
+            }
+        }
+    }
+
+    private void createAllocation(Payment payment, Customer customer, Sale sale,
+            CustomerCreditOpeningBalance opening, BigDecimal amount, String notes) {
+        if (customer == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        CustomerCreditAllocation allocation = new CustomerCreditAllocation();
+        allocation.setPayment(payment);
+        allocation.setCustomer(customer);
+        allocation.setAmount(scale(amount));
+        allocation.setNote(notes);
+        if (sale != null) {
+            allocation.setTargetType(CustomerCreditAllocation.TargetType.SALE);
+            allocation.setSale(sale);
+        } else {
+            allocation.setTargetType(CustomerCreditAllocation.TargetType.OPENING_BALANCE);
+            allocation.setOpeningBalance(opening);
+        }
+        allocationRepository.save(allocation);
+    }
+
+    private void refreshSalePaymentStatus(Sale sale) {
+        BigDecimal paid = safe(sale.getPaidAmount());
+        BigDecimal total = safe(sale.getGrandTotal());
+        if (paid.compareTo(total) >= 0 && total.compareTo(BigDecimal.ZERO) > 0) {
+            sale.setStatus("PAID");
+        } else if (sale.getCreditIssuedAt() != null || !"CASH".equalsIgnoreCase(String.valueOf(sale.getPaymentTerms()))) {
+            sale.setStatus("CREDIT");
+        }
+    }
+
+    private Customer resolvePaymentCustomer(Payment payment) {
+        if (payment.getCustomer() != null) {
+            return payment.getCustomer();
+        }
+        if (payment.getSale() != null) {
+            return payment.getSale().getCustomer();
+        }
+        return null;
+    }
+
+    private void syncCustomer(Customer customer) {
+        if (customer != null && customer.getId() != null) {
+            creditCollectionService.syncBalanceForCustomer(customer.getId());
+        }
+    }
+
+    private BigDecimal safe(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private BigDecimal scale(BigDecimal value) {
+        return safe(value).setScale(2, RoundingMode.HALF_UP);
     }
 
     private String generateReferenceNumber() {

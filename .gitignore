@@ -15,3 +15,9 @@ prompts/
 
 # macOS
 .DS_Store
+
+# Local secrets (contains production credentials)
+.env
+
+# Local database dumps (contain real customer data)
+backups/

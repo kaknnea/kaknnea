@@ -205,4 +205,24 @@ public class Sale extends BaseEntity {
     public void setCreditDueAt(Instant creditDueAt) {
         this.creditDueAt = creditDueAt;
     }
+
+    // ── Estimate/Quotation fields ────────────────────────────────────────────
+
+    @Column(name = "estimate_expiry_date")
+    private LocalDate estimateExpiryDate;
+
+    @Column(name = "estimate_sent_at")
+    private Instant estimateSentAt;
+
+    @Column(name = "estimate_accepted_at")
+    private Instant estimateAcceptedAt;
+
+    @Column(name = "estimate_declined_at")
+    private Instant estimateDeclinedAt;
+
+    @Column(name = "estimate_decline_reason", length = 500)
+    private String estimateDeclineReason;
+
+    @Column(name = "converted_from_estimate_id")
+    private Long convertedFromEstimateId;
 }

@@ -5,7 +5,7 @@ import { NgFor } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ShiftService } from '../services/shift.service';
 import { SaleService, Sale } from '../services/sale.service';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ApiService } from '../../core/services/api.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -28,7 +28,7 @@ interface RefundLineForm {
   imports: [CommonModule, NgIf, NgFor, FormsModule, RouterLink, IconComponent, ManagerApprovalModalComponent],
   styleUrls: ['./transactions-page.component.css'],
   template: `
-<div class="sh-page">
+<div class="sh-page" [class.sh-payments-page]="isReceivePaymentsView()">
 
   <!-- ── Hero ─────────────────────────────────────────────── -->
   <div class="sh-hero">
@@ -38,14 +38,35 @@ interface RefundLineForm {
         POS
       </a>
       <div class="sh-hero-title">
+        <div *ngIf="isReceivePaymentsView()" class="sh-hero-eyebrow">Sales Workspace</div>
         <app-icon name="receipt_long" size="1.35rem" ariaHidden="true"></app-icon>
-        <h1>{{ t('draftsale.sale_history') }}</h1>
+        <h1>{{ transactionPageTitle() }}</h1>
       </div>
+      <p class="sh-hero-subtitle">{{ transactionPageSubtitle() }}</p>
     </div>
     <div class="sh-hero-bottom">
+      <div *ngIf="isReceivePaymentsView(); else salesStats" class="sh-stats sh-payment-stats">
+        <div class="sh-stat">
+          <span class="sh-stat-val">{{ resultCount() }}</span>
+          <span class="sh-stat-lbl">repayments</span>
+        </div>
+        <div class="sh-stat">
+          <span class="sh-stat-val sh-col-total">{{ totalAmount() | number:'1.0-0' }}</span>
+          <span class="sh-stat-lbl">total received</span>
+        </div>
+        <div class="sh-stat">
+          <span class="sh-stat-val sh-col-paid">{{ invoicePaymentCount() }}</span>
+          <span class="sh-stat-lbl">invoice payments</span>
+        </div>
+        <div class="sh-stat">
+          <span class="sh-stat-val">{{ receiptPaymentCount() }}</span>
+          <span class="sh-stat-lbl">sale receipt payments</span>
+        </div>
+      </div>
+      <ng-template #salesStats>
       <div class="sh-stats">
         <div class="sh-stat">
-          <span class="sh-stat-val">{{ filteredSales().length }}</span>
+          <span class="sh-stat-val">{{ resultCount() }}</span>
           <span class="sh-stat-lbl">{{ t('transactions.filtered_transactions') }}</span>
         </div>
         <div class="sh-stat-sep"></div>
@@ -66,20 +87,49 @@ interface RefundLineForm {
           </div>
         </ng-container>
       </div>
+      </ng-template>
       <button class="sh-refresh" (click)="refresh()" [title]="t('common.refresh')">
         <app-icon name="refresh" size="1.05rem" ariaHidden="true"></app-icon>
       </button>
+      <button *ngIf="isReceivePaymentsView()" class="sh-primary-action" type="button" (click)="openCustomersForPayment()">
+        <app-icon name="add_card" size="1rem" ariaHidden="true"></app-icon>
+        Receive payment
+      </button>
+    </div>
+    <div *ngIf="isReceivePaymentsView()" class="sh-qb-bar" aria-hidden="true">
+      <span class="sh-qb-bar-blue"></span>
+      <span class="sh-qb-bar-green"></span>
+      <span class="sh-qb-bar-orange"></span>
+      <span class="sh-qb-bar-gray"></span>
+    </div>
+  </div>
+
+  <div *ngIf="isReceivePaymentsView()" class="sh-qbo-flow">
+    <div class="sh-qbo-flow-step">
+      <span class="sh-qbo-dot sh-qbo-dot-invoice"></span>
+      <strong>Open invoice</strong>
+      <small>Customer still owes money</small>
+    </div>
+    <div class="sh-qbo-flow-step">
+      <span class="sh-qbo-dot sh-qbo-dot-payment"></span>
+      <strong>Receive payment</strong>
+      <small>Apply cash, bank, card, or KHQR</small>
+    </div>
+    <div class="sh-qbo-flow-step">
+      <span class="sh-qbo-dot sh-qbo-dot-balance"></span>
+      <strong>Update balance</strong>
+      <small>Customer AR and receipt history stay linked</small>
     </div>
   </div>
 
   <!-- ── Filters ───────────────────────────────────────────── -->
-  <div class="sh-filters">
+  <div class="sh-filters" [class.sh-payment-filters]="isReceivePaymentsView()">
     <div class="sh-search-wrap">
       <app-icon name="search" size="1rem" ariaHidden="true" class="sh-search-ico"></app-icon>
       <input
         class="sh-search"
         type="text"
-        [placeholder]="t('transactions.search_placeholder')"
+        [placeholder]="isReceivePaymentsView() ? 'Search ref, invoice, receipt, method, or note' : t('transactions.search_placeholder')"
         [ngModel]="search()"
         (ngModelChange)="search.set($event)"
       />
@@ -88,25 +138,26 @@ interface RefundLineForm {
       <button class="sh-preset-chip" [class.sh-preset-on]="datePresetActive('today')" (click)="setDatePreset('today')">{{ t('transactions.today') }}</button>
       <button class="sh-preset-chip" [class.sh-preset-on]="datePresetActive('week')"  (click)="setDatePreset('week')">{{ t('transactions.this_week') }}</button>
       <button class="sh-preset-chip" [class.sh-preset-on]="datePresetActive('month')" (click)="setDatePreset('month')">{{ t('transactions.this_month') }}</button>
+      <button class="sh-preset-chip" [class.sh-preset-on]="datePresetActive('year')" (click)="setDatePreset('year')">{{ t('transactions.this_year') }}</button>
     </div>
     <div class="sh-dates">
       <input class="sh-date-in" type="date" [ngModel]="dateFrom()" (ngModelChange)="dateFrom.set($event || ''); currentPage.set(1); loadTransactions()" [title]="t('transactions.from')" />
       <span class="sh-date-arrow">→</span>
       <input class="sh-date-in" type="date" [ngModel]="dateTo()"   (ngModelChange)="dateTo.set($event || '');   currentPage.set(1); loadTransactions()" [title]="t('transactions.to')" />
     </div>
-    <div class="sh-status-chips">
+    <div *ngIf="!isReceivePaymentsView()" class="sh-status-chips">
       <button
-        *ngFor="let s of statusOptions"
+        *ngFor="let s of transactionTypeOptions"
         class="sh-chip"
         [class.sh-chip-on]="statusFilter() === s.value"
-        (click)="statusFilter.set(s.value)"
-      >{{ t(s.labelKey) }}</button>
+        (click)="setStatusFilter(s.value)"
+      >{{ s.label }}</button>
     </div>
     <div class="sh-view-row">
       <button class="sh-view-btn" [class.sh-view-on]="viewMode() === 'list'" (click)="viewMode.set('list')" [title]="t('transactions.list')">
         <app-icon name="format_list_bulleted" size="1rem" ariaHidden="true"></app-icon>
       </button>
-      <button class="sh-view-btn" [class.sh-view-on]="viewMode() === 'grid'" (click)="viewMode.set('grid')" [title]="t('transactions.grid')">
+      <button *ngIf="!isReceivePaymentsView()" class="sh-view-btn" [class.sh-view-on]="viewMode() === 'grid'" (click)="viewMode.set('grid')" [title]="t('transactions.grid')">
         <app-icon name="view_quilt" size="1rem" ariaHidden="true"></app-icon>
       </button>
       <button class="sh-clear" (click)="clearFilters()" [title]="t('transactions.clear_filters')">
@@ -131,28 +182,85 @@ interface RefundLineForm {
   </div>
 
   <!-- ── List View ─────────────────────────────────────────── -->
-  <div *ngIf="!transactionsLoading() && filteredSales().length > 0 && viewMode() === 'list'" class="sh-list">
+  <div *ngIf="!transactionsLoading() && isReceivePaymentsView() && pagedPayments().length > 0" class="sh-list sh-payment-list">
+    <div class="sh-list-head sh-payment-head">
+      <div class="shp-ref">REF</div>
+      <div class="shp-date">Date</div>
+      <div class="shp-type">Type</div>
+      <div class="shp-source">Source</div>
+      <div class="shp-method">Method</div>
+      <div class="shp-amount">Amount</div>
+      <div class="shp-status">Status</div>
+      <div class="shp-action">Action</div>
+    </div>
+    <div *ngFor="let payment of pagedPayments(); trackBy: trackByPaymentId" class="sh-row sh-payment-row">
+      <div class="shp-ref">
+        <button type="button" class="sh-link-btn sh-inv-num" (click)="openPaymentSource(payment)">
+          {{ payment.referenceNumber || ('PAY-' + payment.id) }}
+        </button>
+      </div>
+      <div class="shp-date sh-date-text">{{ payment.createdAt | date:'dd MMM yyyy' }}</div>
+      <div class="shp-type">
+        <span class="sh-type-pill" [ngClass]="paymentTypeClass(payment)">{{ paymentTypeLabel(payment) }}</span>
+      </div>
+      <div class="shp-source">
+        <button type="button" class="sh-link-btn sh-source-link" (click)="openPaymentSource(payment)">
+          {{ paymentSourceReference(payment) }}
+        </button>
+      </div>
+      <div class="shp-method">
+        <span class="sh-method-pill">{{ payment.paymentMethod || '—' }}</span>
+      </div>
+      <div class="shp-amount" [ngClass]="paymentAmount(payment) < 0 ? 'sh-col-refund' : 'sh-col-paid'">
+        {{ paymentAmount(payment) | number:'1.0-0' }} ៛
+      </div>
+      <div class="shp-status">
+        <span class="sh-badge" [ngClass]="payment.status === 'COMPLETED' ? 'sh-badge-paid' : payment.status === 'VOID' ? 'sh-badge-void' : 'sh-badge-draft'">
+          {{ payment.status }}
+        </span>
+      </div>
+      <div class="shp-action">
+        <button class="sh-action-menu-btn" type="button" (click)="openPaymentSource(payment)">View</button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="!transactionsLoading() && !isReceivePaymentsView() && filteredSales().length > 0 && viewMode() === 'list'" class="sh-list">
     <div class="sh-list-head">
-      <div class="shc-inv">{{ t('transactions.invoice') }}</div>
-      <div class="shc-cust">{{ t('customer') }}</div>
+      <div class="shc-inv">Ref #</div>
+      <div class="shc-type">Type</div>
       <div class="shc-date">{{ t('common.date') }}</div>
+      <div class="shc-cust">{{ t('common.customer') }}</div>
       <div class="shc-num">{{ t('transactions.total') }}</div>
       <div class="shc-num">{{ t('transactions.paid') }}</div>
       <div class="shc-num">{{ t('common.balance') }}</div>
       <div class="shc-status">{{ t('transactions.status') }}</div>
       <div class="shc-act"></div>
     </div>
-    <a
+    <div
       *ngFor="let sale of pagedSales(); trackBy: trackBySaleId"
       class="sh-row"
-      [routerLink]="['/invoice', sale.id]"
     >
-      <div class="shc-inv sh-inv-num">#{{ sale.invoiceNumber }}</div>
-      <div class="shc-cust">
-        <span class="sh-cust-name">{{ sale.customerName || t('transactions.walk_in') }}</span>
-        <span class="sh-cashier-name">{{ sale.cashierName || t('transactions.unknown_cashier') }}</span>
+      <div class="shc-inv">
+        <button type="button" class="sh-link-btn sh-inv-trigger sh-inv-num" (click)="openSaleActions(sale)">
+          #{{ sale.invoiceNumber }}
+        </button>
+      </div>
+      <div class="shc-type">
+        <span class="sh-type-pill" [ngClass]="transactionTypeClass(sale)">{{ transactionTypeLabel(sale) }}</span>
       </div>
       <div class="shc-date sh-date-text">{{ sale.createdAt | date:'dd MMM, HH:mm' }}</div>
+      <div class="shc-cust">
+        <a *ngIf="sale.customerId; else walkInCustomer"
+          class="sh-cust-name sh-cust-link"
+          [routerLink]="['/customers', sale.customerId]">
+          {{ sale.customerName || t('transactions.walk_in') }}
+        </a>
+        <ng-template #walkInCustomer>
+          <span class="sh-cust-name">{{ sale.customerName || t('transactions.walk_in') }}</span>
+        </ng-template>
+        <span class="sh-cashier-name">{{ sale.cashierName || t('transactions.unknown_cashier') }}</span>
+      </div>
       <div class="shc-num sh-col-total">{{ sale.grandTotal | number:'1.0-0' }}</div>
       <div class="shc-num sh-col-paid">{{ sale.paidAmount | number:'1.0-0' }}</div>
       <div class="shc-num">
@@ -162,46 +270,54 @@ interface RefundLineForm {
         <ng-template #noBal><span class="sh-zero">—</span></ng-template>
       </div>
       <div class="shc-status">
-        <span class="sh-badge" [ngClass]="badgeClass(sale.status)">{{ statusLabel(sale.status) }}</span>
+        <span class="sh-badge" [ngClass]="badgeClass(saleDisplayStatus(sale))">{{ statusLabel(saleDisplayStatus(sale)) }}</span>
       </div>
-      <div class="shc-act sh-row-acts" (click)="$event.preventDefault()">
+      <div class="shc-act sh-row-acts">
         <a
           class="sh-icon-btn sh-icon-view"
           [routerLink]="['/invoice', sale.id]"
-          (click)="$event.stopPropagation()"
-          [title]="t('transactions.view_receipt')"
+          [title]="primaryActionTitle(sale)"
         >
-          <app-icon name="visibility" size="0.95rem" ariaHidden="true"></app-icon>
+          <app-icon [name]="primaryActionIcon(sale)" size="0.95rem" ariaHidden="true"></app-icon>
         </a>
         <button
           *ngIf="canRefundSale(sale.status, sale.paidAmount)"
           class="sh-icon-btn sh-icon-refund"
-          (click)="openRefundModal(sale); $event.stopPropagation()"
+          (click)="openRefundModal(sale)"
           [title]="t('transactions.refund')"
         >
           <app-icon name="undo" size="0.95rem" ariaHidden="true"></app-icon>
         </button>
       </div>
-    </a>
+    </div>
   </div>
 
   <!-- ── Grid View ─────────────────────────────────────────── -->
-  <div *ngIf="!transactionsLoading() && filteredSales().length > 0 && viewMode() === 'grid'" class="sh-grid">
-    <a
+  <div *ngIf="!transactionsLoading() && !isReceivePaymentsView() && filteredSales().length > 0 && viewMode() === 'grid'" class="sh-grid">
+    <div
       *ngFor="let sale of pagedSales(); trackBy: trackBySaleId"
       class="sh-card"
-      [routerLink]="['/invoice', sale.id]"
     >
       <div class="sh-card-head">
         <div>
-          <div class="sh-inv-num">#{{ sale.invoiceNumber }}</div>
+          <button type="button" class="sh-link-btn sh-inv-trigger sh-inv-num" (click)="openSaleActions(sale)">#{{ sale.invoiceNumber }}</button>
           <div class="sh-date-text sh-card-date">{{ sale.createdAt | date:'dd MMM yyyy, HH:mm' }}</div>
         </div>
-        <span class="sh-badge" [ngClass]="badgeClass(sale.status)">{{ statusLabel(sale.status) }}</span>
+        <div class="sh-card-status-stack">
+          <span class="sh-type-pill" [ngClass]="transactionTypeClass(sale)">{{ transactionTypeLabel(sale) }}</span>
+          <span class="sh-badge" [ngClass]="badgeClass(saleDisplayStatus(sale))">{{ statusLabel(saleDisplayStatus(sale)) }}</span>
+        </div>
       </div>
       <div class="sh-card-cust">
         <app-icon name="person" size="0.85rem" ariaHidden="true"></app-icon>
-        <span>{{ sale.customerName || t('transactions.walk_in_customer') }}</span>
+        <a *ngIf="sale.customerId; else gridWalkInCustomer"
+          class="sh-cust-link"
+          [routerLink]="['/customers', sale.customerId]">
+          {{ sale.customerName || t('transactions.walk_in_customer') }}
+        </a>
+        <ng-template #gridWalkInCustomer>
+          <span>{{ sale.customerName || t('transactions.walk_in_customer') }}</span>
+        </ng-template>
       </div>
       <div class="sh-card-amounts">
         <div class="sh-ca-row">
@@ -217,23 +333,23 @@ interface RefundLineForm {
           <span class="sh-col-bal sh-ca-val">{{ (sale.grandTotal - sale.paidAmount) | number:'1.0-0' }} ៛</span>
         </div>
       </div>
-      <div class="sh-card-foot" (click)="$event.preventDefault()">
-        <a class="sh-card-act sh-ca-view" [routerLink]="['/invoice', sale.id]" (click)="$event.stopPropagation()">
-          <app-icon name="visibility" size="0.9rem" ariaHidden="true"></app-icon> {{ t('transactions.view') }}
-        </a>
+      <div class="sh-card-foot">
+        <button class="sh-card-act sh-ca-view" (click)="openSaleActions(sale)">
+          <app-icon [name]="primaryActionIcon(sale)" size="0.9rem" ariaHidden="true"></app-icon> {{ t('transactions.actions') }}
+        </button>
         <button
           *ngIf="canRefundSale(sale.status, sale.paidAmount)"
           class="sh-card-act sh-ca-refund"
-          (click)="openRefundModal(sale); $event.stopPropagation()"
+          (click)="openRefundModal(sale)"
         >
           <app-icon name="undo" size="0.9rem" ariaHidden="true"></app-icon> {{ t('transactions.refund') }}
         </button>
       </div>
-    </a>
+    </div>
   </div>
 
   <!-- ── Empty State ───────────────────────────────────────── -->
-  <div *ngIf="!transactionsLoading() && filteredSales().length === 0" class="sh-empty">
+  <div *ngIf="!transactionsLoading() && ((isReceivePaymentsView() && filteredPayments().length === 0) || (!isReceivePaymentsView() && filteredSales().length === 0))" class="sh-empty">
     <div class="sh-empty-ico">
       <app-icon name="receipt_long" size="2.25rem" ariaHidden="true"></app-icon>
     </div>
@@ -244,7 +360,7 @@ interface RefundLineForm {
 
   <!-- ── Pagination ────────────────────────────────────────── -->
   <div *ngIf="!transactionsLoading() && totalPages() > 1" class="sh-pager">
-    <span class="sh-pager-info">{{ pageStart() + 1 }}–{{ pageEnd() }} {{ t('transactions.of') }} {{ filteredSales().length }}</span>
+    <span class="sh-pager-info">{{ pageStart() + 1 }}–{{ pageEnd() }} {{ t('transactions.of') }} {{ resultCount() }}</span>
     <div class="sh-pager-btns">
       <button class="sh-pager-btn" [disabled]="currentPage() === 1" (click)="goToPreviousPage()">
         <app-icon name="keyboard_double_arrow_left" size="0.95rem" ariaHidden="true"></app-icon>
@@ -271,7 +387,7 @@ interface RefundLineForm {
         </button>
       </div>
       <div class="sh-modal-body">
-        <div *ngIf="!shiftService.currentShift()" class="sh-alert sh-alert-warn">
+        <div *ngIf="requiresShiftForTransactions() && !shiftService.currentShift()" class="sh-alert sh-alert-warn">
           <app-icon name="warning" size="1rem" ariaHidden="true"></app-icon>
           {{ t('transactions.open_shift_for_refund') }}
         </div>
@@ -349,10 +465,37 @@ interface RefundLineForm {
       <div class="sh-modal-body">
         <div class="sh-receipt-body">
           <div class="font-semibold">{{ receipt()?.businessName }}</div>
-          <div class="mt-2 text-sm">{{ t('transactions.sale_number') }} #{{ receipt()?.saleId }}</div>
-          <div class="mt-1 text-sm">{{ t('transactions.total') }}: {{ receipt()?.grandTotal }}</div>
+          <div class="mt-2 text-sm">{{ t('transactions.sale_number') }} {{ receipt()?.saleNumber || ('#' + receipt()?.saleId) }}</div>
+          <div class="mt-1 text-sm">{{ t('transactions.total') }}: {{ formatReceiptAmount(receipt()?.grandTotal ?? receipt()?.total) }}</div>
+          <div *ngIf="receipt()?.customerName && receipt()?.oldBalance !== undefined" class="mt-1 text-sm">Old Balance: {{ formatReceiptAmount(receipt()?.oldBalance) }}</div>
+          <div *ngIf="receipt()?.customerName && receipt()?.totalBalance !== undefined" class="mt-1 text-sm font-semibold">Total Balance: {{ formatReceiptAmount(receipt()?.totalBalance) }}</div>
           <div class="mt-2 text-xs text-slate-500">{{ receipt()?.footer }}</div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="actionSale()" class="sh-modal-overlay" (click)="closeSaleActions()">
+    <div class="sh-modal sh-modal-sm" (click)="$event.stopPropagation()">
+      <div class="sh-modal-head">
+        <div class="sh-modal-title">{{ saleActionTitle(actionSale()!) }}</div>
+        <button class="sh-modal-close" (click)="closeSaleActions()">
+          <app-icon name="close" size="1.1rem" ariaHidden="true"></app-icon>
+        </button>
+      </div>
+      <div class="sh-modal-body sh-action-list">
+        <button *ngIf="canCollectPayment(actionSale()!)" class="sh-action-item" (click)="runSaleAction('collect')">
+          {{ t('sales_orders.action.collect_payment') }}
+        </button>
+        <button class="sh-action-item" (click)="runSaleAction('invoice')">
+          {{ t('transactions.view_receipt') }}
+        </button>
+        <button class="sh-action-item" (click)="runSaleAction('edit')">
+          {{ t('transactions.open_sale_invoice') }}
+        </button>
+        <button class="sh-action-item" (click)="runSaleAction('pos')">
+          {{ t('sales_orders.open_in_pos') }}
+        </button>
       </div>
     </div>
   </div>
@@ -379,9 +522,12 @@ export class TransactionsPageComponent {
   private i18n = inject(I18nService);
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   apiBase = (window as any).__env?.apiUrl || 'http://localhost:8080';
 
   receipt = signal<any>(null);
+  actionSale = signal<Sale | null>(null);
+  payments = signal<any[]>([]);
   saleId = signal('');
   search = signal('');
   dateFrom = signal('');
@@ -401,23 +547,35 @@ export class TransactionsPageComponent {
   refundForm = signal({ saleId: 0, amount: 0, maxAmount: 0, method: 'CASH', reason: '' });
   refundLines = signal<RefundLineForm[]>([]);
   pendingRefundRequest = signal<any | null>(null);
+  businessSettings = signal<any>({ requireShiftForSales: true });
 
-  statusOptions = [
-    { value: 'ALL',                labelKey: 'common.all' },
-    { value: 'PAID',               labelKey: 'transactions.status_paid' },
-    { value: 'CREDIT',             labelKey: 'transactions.status_credit' },
-    { value: 'PARTIALLY_REFUNDED', labelKey: 'transactions.status_partially_refunded' },
-    { value: 'REFUNDED',           labelKey: 'transactions.status_refunded' },
-    { value: 'VOID',               labelKey: 'transactions.status_void' },
-    { value: 'DRAFT',              labelKey: 'transactions.status_draft' },
+  transactionTypeOptions = [
+    { value: 'BALANCE',      label: 'Open Balances' },
+    { value: 'ALL',          label: 'All Sales Activity' },
+    { value: 'SALE_RECEIPT', label: 'Sale Receipts' },
+    { value: 'SALE_INVOICE', label: 'Sale Invoices' },
+    { value: 'REPAYMENT',    label: 'Customer Repayments' },
+    { value: 'REFUNDED',     label: 'Refunds' },
+    { value: 'VOID',         label: 'Voids' },
+    { value: 'HOLD',         label: 'Held Sales' },
+    { value: 'DRAFT',        label: 'Drafts' },
   ];
 
   constructor() {
+    this.applyDefaultDateRange();
     this.route.queryParamMap.subscribe((params) => {
       this.search.set(params.get('q') || '');
-      this.dateFrom.set(params.get('from') || '');
-      this.dateTo.set(params.get('to') || '');
+      if (params.has('from')) this.dateFrom.set(params.get('from') || '');
+      if (params.has('to')) this.dateTo.set(params.get('to') || '');
       this.viewMode.set(params.get('view') === 'grid' ? 'grid' : 'list');
+      const routeType = String(this.route.snapshot.data?.['transactionType'] || '').toLowerCase();
+      const type = String(params.get('type') || routeType || '').toLowerCase();
+      this.statusFilter.set('ALL');
+      if (type === 'receipt') this.statusFilter.set('SALE_RECEIPT');
+      if (type === 'invoice') this.statusFilter.set('SALE_INVOICE');
+      if (type === 'refund') this.statusFilter.set('REFUNDED');
+      if (type === 'payment' || type === 'repayment') this.statusFilter.set('REPAYMENT');
+      if (type === 'balance' || type === 'open') this.statusFilter.set('BALANCE');
       const customerId = Number(params.get('customerId') || 0);
       this.customerFilterId.set(customerId > 0 ? customerId : null);
       this.customerFilterLabel.set(params.get('customer') || '');
@@ -425,6 +583,7 @@ export class TransactionsPageComponent {
 
     this.loadTransactions();
     this.shiftService.loadCurrent();
+    this.loadBusinessSettings();
 
     effect(() => {
       const totalPages = this.totalPages();
@@ -452,9 +611,27 @@ export class TransactionsPageComponent {
       sales = sales.filter((sale: any) => Number(sale.customerId || 0) === customerId);
     }
     if (status !== 'ALL') {
-      sales = sales.filter((sale: any) => sale.status === status);
+      sales = sales.filter((sale: any) => this.matchesStatusFilter(sale, status));
     }
     return sales;
+  });
+
+  filteredPayments = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const customerId = this.customerFilterId();
+    return this.payments()
+      .filter((payment: any) => Number(payment?.amount || 0) !== 0)
+      .filter((payment: any) => !customerId || Number(payment?.customerId || 0) === customerId)
+      .filter((payment: any) => {
+        if (!query) return true;
+        return [
+          payment?.referenceNumber,
+          payment?.saleDocumentNumber,
+          payment?.paymentMethod,
+          payment?.status,
+          payment?.notes
+        ].some(value => String(value || '').toLowerCase().includes(query));
+      });
   });
 
   pagedSales = computed(() => {
@@ -463,19 +640,34 @@ export class TransactionsPageComponent {
     return this.filteredSales().slice(start, start + this.pageSize);
   });
 
-  totalPages = computed(() => Math.max(1, Math.ceil(this.filteredSales().length / this.pageSize)));
-  pageStart = computed(() => this.filteredSales().length ? (this.currentPage() - 1) * this.pageSize : 0);
-  pageEnd   = computed(() => Math.min(this.pageStart() + this.pageSize, this.filteredSales().length));
+  pagedPayments = computed(() => {
+    const page = this.currentPage();
+    const start = (page - 1) * this.pageSize;
+    return this.filteredPayments().slice(start, start + this.pageSize);
+  });
 
-  totalAmount  = computed(() => this.filteredSales().reduce((s: number, x: any) => s + Number(x.grandTotal  || 0), 0));
-  totalPaid    = computed(() => this.filteredSales().reduce((s: number, x: any) => s + Number(x.paidAmount  || 0), 0));
+  totalPages = computed(() => Math.max(1, Math.ceil(this.resultCount() / this.pageSize)));
+  pageStart = computed(() => this.resultCount() ? (this.currentPage() - 1) * this.pageSize : 0);
+  pageEnd   = computed(() => Math.min(this.pageStart() + this.pageSize, this.resultCount()));
+  resultCount = computed(() => this.isReceivePaymentsView() ? this.filteredPayments().length : this.filteredSales().length);
+
+  totalAmount  = computed(() => this.isReceivePaymentsView()
+    ? this.filteredPayments().reduce((s: number, x: any) => s + Math.abs(Number(x.amount || 0)), 0)
+    : this.filteredSales().reduce((s: number, x: any) => s + Number(x.grandTotal  || 0), 0));
+  totalPaid    = computed(() => this.isReceivePaymentsView()
+    ? this.filteredPayments().reduce((s: number, x: any) => s + Math.max(0, Number(x.amount || 0)), 0)
+    : this.filteredSales().reduce((s: number, x: any) => s + Number(x.paidAmount  || 0), 0));
   totalBalance = computed(() => this.filteredSales().reduce((s: number, x: any) => s + Math.max(0, Number(x.grandTotal || 0) - Number(x.paidAmount || 0)), 0));
+  invoicePaymentCount = computed(() => this.filteredPayments().filter((payment: any) =>
+    String(payment?.saleDocumentNumber || '').toUpperCase().startsWith('INV-')).length);
+  receiptPaymentCount = computed(() => this.filteredPayments().filter((payment: any) =>
+    String(payment?.saleDocumentNumber || '').toUpperCase().startsWith('SR-')).length);
 
   refresh() {
     this.loadTransactions();
   }
 
-  setDatePreset(preset: 'today' | 'week' | 'month') {
+  setDatePreset(preset: 'today' | 'week' | 'month' | 'year') {
     const now = new Date();
     const toStr = (d: Date) => d.toISOString().slice(0, 10);
     const todayStr = toStr(now);
@@ -487,8 +679,12 @@ export class TransactionsPageComponent {
       start.setDate(now.getDate() - now.getDay());
       this.dateFrom.set(toStr(start));
       this.dateTo.set(todayStr);
-    } else {
+    } else if (preset === 'month') {
       const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      this.dateFrom.set(toStr(start));
+      this.dateTo.set(todayStr);
+    } else {
+      const start = new Date(now.getFullYear(), 0, 1);
       this.dateFrom.set(toStr(start));
       this.dateTo.set(todayStr);
     }
@@ -496,7 +692,7 @@ export class TransactionsPageComponent {
     this.loadTransactions();
   }
 
-  datePresetActive(preset: 'today' | 'week' | 'month'): boolean {
+  datePresetActive(preset: 'today' | 'week' | 'month' | 'year'): boolean {
     const from = this.dateFrom();
     const to   = this.dateTo();
     if (!from || !to) return false;
@@ -509,16 +705,37 @@ export class TransactionsPageComponent {
       start.setDate(now.getDate() - now.getDay());
       return from === toStr(start) && to === todayStr;
     }
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    if (preset === 'month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      return from === toStr(start) && to === todayStr;
+    }
+    // year
+    const start = new Date(now.getFullYear(), 0, 1);
     return from === toStr(start) && to === todayStr;
   }
 
+  private applyDefaultDateRange() {
+    const today = new Date();
+    const from = new Date(today);
+    from.setDate(today.getDate() - 30);
+    this.dateFrom.set(this.toDateInputValue(from));
+    this.dateTo.set(this.toDateInputValue(today));
+  }
+
+  private toDateInputValue(date: Date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   clearFilters() {
+    const keepPaymentList = this.isReceivePaymentsView();
     this.clearTransactionsSearchTimer();
     this.search.set('');
     this.dateFrom.set('');
     this.dateTo.set('');
-    this.statusFilter.set('ALL');
+    this.statusFilter.set(keepPaymentList ? 'REPAYMENT' : 'ALL');
     this.customerFilterId.set(null);
     this.customerFilterLabel.set('');
     this.viewMode.set('list');
@@ -529,15 +746,26 @@ export class TransactionsPageComponent {
   hasCustomerFilter() { return this.customerFilterId() !== null; }
   goToPreviousPage()  { this.currentPage.update(p => Math.max(1, p - 1)); }
   goToNextPage()      { this.currentPage.update(p => Math.min(this.totalPages(), p + 1)); }
+  isReceivePaymentsView() { return this.statusFilter() === 'REPAYMENT'; }
+  openCustomersForPayment() { this.router.navigate(['/sales-payments/new']); }
+
+  setStatusFilter(value: string) {
+    this.statusFilter.set(value);
+    this.currentPage.set(1);
+    this.loadTransactions();
+  }
 
   badgeClass(status: string): string {
     const map: Record<string, string> = {
       'PAID':               'sh-badge-paid',
       'CREDIT':             'sh-badge-credit',
+      'PARTIAL':            'sh-badge-partial',
       'VOID':               'sh-badge-void',
       'REFUNDED':           'sh-badge-refunded',
-      'PARTIALLY_REFUNDED': 'sh-badge-partial',
+      'PARTIALLY_REFUNDED': 'sh-badge-refunded',
+      'HOLD':               'sh-badge-hold',
       'DRAFT':              'sh-badge-draft',
+      'UNPAID':             'sh-badge-unpaid',
     };
     return map[status] || 'sh-badge-draft';
   }
@@ -546,12 +774,192 @@ export class TransactionsPageComponent {
     const keyMap: Record<string, string> = {
       PAID: 'transactions.status_paid',
       CREDIT: 'transactions.status_credit',
+      PARTIAL: 'transactions.status_partial',
+      HOLD: 'transactions.status_hold',
+      UNPAID: 'transactions.status_unpaid',
       VOID: 'transactions.status_void',
       REFUNDED: 'transactions.status_refunded',
       PARTIALLY_REFUNDED: 'transactions.status_partially_refunded',
       DRAFT: 'transactions.status_draft',
     };
     return this.t(keyMap[status] || 'transactions.status');
+  }
+
+  transactionPageTitle(): string {
+    const titles: Record<string, string> = {
+      BALANCE: 'Open Customer Balances',
+      ALL: 'All Sales Activity',
+      SALE_RECEIPT: 'Sale Receipts',
+      SALE_INVOICE: 'Sale Invoices',
+      REPAYMENT: 'Customer Repayments',
+      REFUNDED: 'Refunds',
+      VOID: 'Voids',
+      HOLD: 'Held Sales',
+      DRAFT: 'Draft Sales'
+    };
+    return titles[this.statusFilter()] || 'Sales Activity';
+  }
+
+  transactionPageSubtitle(): string {
+    const subtitles: Record<string, string> = {
+      BALANCE: 'Invoices and opening balances that still need collection.',
+      ALL: 'Receipts, invoices, payments, refunds, voids, and drafts in one audit list.',
+      SALE_RECEIPT: 'Paid-at-sale receipts. Customer paid immediately, so no balance remains.',
+      SALE_INVOICE: 'Credit or unpaid invoices that create customer balance until payment is collected.',
+      REPAYMENT: 'Customer repayments received against invoices, opening balances, and account balances.',
+      REFUNDED: 'Money returned to customers for returned or cancelled sales.',
+      VOID: 'Cancelled sale documents kept for audit.',
+      HOLD: 'Saved sales not completed yet.',
+      DRAFT: 'Draft sale documents before confirmation.'
+    };
+    return subtitles[this.statusFilter()] || 'Filtered sales documents and payments.';
+  }
+
+  saleDisplayStatus(sale: Sale): string {
+    const rawStatus = String(sale?.status || '').toUpperCase();
+    const grandTotal = Number(sale?.grandTotal || 0);
+    const paidAmount = Number(sale?.paidAmount || 0);
+    const balance = Math.max(0, grandTotal - paidAmount);
+
+    if (rawStatus === 'VOID') return 'VOID';
+    if (rawStatus === 'REFUNDED' || rawStatus === 'PARTIALLY_REFUNDED') return rawStatus;
+    if (rawStatus === 'HOLD') return 'HOLD';
+    if (rawStatus === 'DRAFT' || rawStatus === 'IN_PROGRESS') return 'DRAFT';
+    if (rawStatus === 'CREDIT') return 'CREDIT';
+    if (rawStatus === 'PAID' || (grandTotal > 0 && balance <= 0)) return 'PAID';
+    if (paidAmount > 0 && balance > 0) return 'PARTIAL';
+    if (grandTotal > 0) return 'UNPAID';
+    return rawStatus || 'DRAFT';
+  }
+
+  transactionType(sale: Sale): string {
+    const displayStatus = this.saleDisplayStatus(sale);
+    const grandTotal = Number(sale?.grandTotal || 0);
+    const paidAmount = Number(sale?.paidAmount || 0);
+    const balance = Math.max(0, grandTotal - paidAmount);
+
+    if (displayStatus === 'REFUNDED' || displayStatus === 'PARTIALLY_REFUNDED') return 'REFUND';
+    if (displayStatus === 'VOID') return 'VOID';
+    if (displayStatus === 'HOLD') return 'HELD_TICKET';
+    if (displayStatus === 'DRAFT') return 'DRAFT';
+    if (paidAmount > 0 && balance > 0) return 'REPAYMENT';
+    if (balance > 0 || displayStatus === 'CREDIT' || displayStatus === 'UNPAID') return 'SALE_INVOICE';
+    return 'SALE_RECEIPT';
+  }
+
+  transactionTypeLabel(sale: Sale): string {
+    const labels: Record<string, string> = {
+      SALE_RECEIPT: 'Sale Receipt',
+      SALE_INVOICE: 'Sale Invoice',
+      REPAYMENT: 'Receive Payment',
+      REFUND: 'Refund',
+      VOID: 'Void',
+      HELD_TICKET: 'Held Sale',
+      DRAFT: 'Draft Sale'
+    };
+    return labels[this.transactionType(sale)] || 'Sales Activity';
+  }
+
+  transactionTypeClass(sale: Sale): string {
+    const classes: Record<string, string> = {
+      SALE_RECEIPT: 'sh-type-receipt',
+      SALE_INVOICE: 'sh-type-invoice',
+      REPAYMENT: 'sh-type-payment',
+      REFUND: 'sh-type-refund',
+      VOID: 'sh-type-void',
+      HELD_TICKET: 'sh-type-hold',
+      DRAFT: 'sh-type-draft'
+    };
+    return classes[this.transactionType(sale)] || 'sh-type-draft';
+  }
+
+  canCollectPayment(sale: Sale): boolean {
+    const customerId = Number((sale as any)?.customerId || 0);
+    const balance = Math.max(0, Number(sale?.grandTotal || 0) - Number(sale?.paidAmount || 0));
+    const status = this.saleDisplayStatus(sale);
+    return customerId > 0 && balance > 0 && !['VOID', 'REFUNDED', 'PARTIALLY_REFUNDED', 'HOLD'].includes(status);
+  }
+
+  matchesStatusFilter(sale: Sale, status: string): boolean {
+    const displayStatus = this.saleDisplayStatus(sale);
+    const type = this.transactionType(sale);
+    if (status === 'BALANCE') {
+      const balance = Math.max(0, Number(sale?.grandTotal || 0) - Number(sale?.paidAmount || 0));
+      return balance > 0 && !['VOID', 'REFUNDED', 'PARTIALLY_REFUNDED', 'HOLD'].includes(displayStatus);
+    }
+    if (status === 'SALE_RECEIPT') return type === 'SALE_RECEIPT';
+    if (status === 'SALE_INVOICE') return type === 'SALE_INVOICE';
+    if (status === 'REPAYMENT') return type === 'REPAYMENT';
+    if (status === 'REFUNDED') {
+      return displayStatus === 'REFUNDED' || displayStatus === 'PARTIALLY_REFUNDED';
+    }
+    return displayStatus === status;
+  }
+
+  isHoldSale(sale: Sale): boolean {
+    return this.saleDisplayStatus(sale) === 'HOLD';
+  }
+
+  openSaleActions(sale: Sale) {
+    this.actionSale.set(sale);
+  }
+
+  closeSaleActions() {
+    this.actionSale.set(null);
+  }
+
+  saleActionTitle(sale: Sale): string {
+    return `#${sale.invoiceNumber}`;
+  }
+
+  runSaleAction(action: 'collect' | 'invoice' | 'edit' | 'pos') {
+    const sale = this.actionSale();
+    if (!sale) return;
+    this.closeSaleActions();
+    switch (action) {
+      case 'collect':
+        this.collectPayment(sale);
+        return;
+      case 'invoice':
+        this.router.navigate(['/invoice', sale.id]);
+        return;
+      case 'edit':
+        this.router.navigate(['/sales-orders', sale.id, 'edit']);
+        return;
+      case 'pos':
+        this.router.navigate(['/pos'], { queryParams: { saleId: sale.id } });
+        return;
+    }
+  }
+
+  collectPayment(sale: Sale) {
+    const customerId = Number((sale as any)?.customerId || 0);
+    if (!this.canCollectPayment(sale) || !customerId) return;
+    this.router.navigate(['/customers', customerId], {
+      queryParams: {
+        collect: 1,
+        saleId: sale.id
+      }
+    });
+  }
+
+  saleRowLink(sale: Sale): any[] {
+    return this.isHoldSale(sale) ? ['/pos'] : ['/invoice', sale.id];
+  }
+
+  saleRowQueryParams(sale: Sale): Record<string, any> | null {
+    return this.isHoldSale(sale) ? { holdId: sale.id } : null;
+  }
+
+  primaryActionTitle(sale: Sale): string {
+    if (this.isHoldSale(sale)) return this.t('transactions.resume_ticket');
+    return this.transactionType(sale) === 'SALE_INVOICE'
+      ? this.t('transactions.open_sale_invoice')
+      : this.t('transactions.view_receipt');
+  }
+
+  primaryActionIcon(sale: Sale): string {
+    return this.isHoldSale(sale) ? 'play_arrow' : 'visibility';
   }
 
   paymentMethodLabel(method: string): string {
@@ -570,13 +978,23 @@ export class TransactionsPageComponent {
     return ['PAID', 'PARTIALLY_REFUNDED'].includes(status) && Number(paidAmount || 0) > 0;
   }
 
+  requiresShiftForTransactions() {
+    return this.businessSettings()?.requireShiftForSales !== false;
+  }
+
+  private ensureShiftForTransaction(actionLabel: string) {
+    if (!this.requiresShiftForTransactions()) return true;
+    if (this.shiftService.currentShift()) return true;
+    this.toast.error(this.t('transactions.error_open_shift') || `Open a shift before ${actionLabel}`);
+    return false;
+  }
+
   openRefundModal(sale: Sale) {
     if (!this.canRefundSale(sale.status, sale.paidAmount)) {
       this.toast.error(this.t('transactions.error_cannot_refund'));
       return;
     }
-    if (!this.shiftService.currentShift()) {
-      this.toast.error(this.t('transactions.error_open_shift'));
+    if (!this.ensureShiftForTransaction('refund')) {
       return;
     }
     this.refundForm.set({ saleId: sale.id, amount: Number(sale.paidAmount || 0), maxAmount: Number(sale.paidAmount || 0), method: 'CASH', reason: '' });
@@ -653,7 +1071,7 @@ export class TransactionsPageComponent {
 
   submitRefund() {
     const payload = this.refundForm();
-    if (!this.shiftService.currentShift())          { this.toast.error(this.t('transactions.error_open_shift'));           return; }
+    if (!this.ensureShiftForTransaction('refund'))  { return; }
     if (!payload.saleId)                            { this.toast.error(this.t('transactions.error_invalid_sale'));         return; }
     if (!payload.amount || Number(payload.amount) <= 0) { this.toast.error(this.t('transactions.error_enter_refund_amount')); return; }
     if (!payload.reason?.trim())                    { this.toast.error(this.t('transactions.error_refund_reason_required')); return; }
@@ -668,6 +1086,14 @@ export class TransactionsPageComponent {
       return;
     }
     this.postRefund(requestBody);
+  }
+
+  loadBusinessSettings() {
+    this.api.get<any>('/api/settings/business').subscribe({
+      next: (res) => {
+        if (res) this.businessSettings.set(res);
+      }
+    });
   }
 
   submitApprovedRefund(approval: { email: string; password: string; note: string }) {
@@ -697,7 +1123,54 @@ export class TransactionsPageComponent {
     fetch(`/api/pos/sales/${id}/receipt`).then(r => r.json()).then(res => this.receipt.set(res));
   }
 
+  formatReceiptAmount(value: unknown): string {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) {
+      return '0';
+    }
+    return amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
   trackBySaleId(index: number, sale: Sale): any { return sale.id; }
+  trackByPaymentId(index: number, payment: any): any { return payment?.id || index; }
+
+  paymentAmount(payment: any): number {
+    const amount = Number(payment?.amount || 0);
+    return Number.isFinite(amount) ? amount : 0;
+  }
+
+  paymentTypeLabel(payment: any): string {
+    if (this.paymentAmount(payment) < 0) return 'Refund';
+    const source = String(payment?.saleDocumentNumber || '').toUpperCase();
+    if (source.startsWith('SR-')) return 'Sale receipt';
+    if (source.startsWith('INV-')) return 'Invoice payment';
+    return 'Balance payment';
+  }
+
+  paymentTypeClass(payment: any): string {
+    const type = this.paymentTypeLabel(payment);
+    if (type === 'Refund') return 'sh-type-refund';
+    if (type === 'Sale receipt') return 'sh-type-receipt';
+    if (type === 'Invoice payment') return 'sh-type-payment';
+    return 'sh-type-invoice';
+  }
+
+  paymentSourceReference(payment: any): string {
+    return payment?.saleDocumentNumber || payment?.referenceNumber || '—';
+  }
+
+  openPaymentSource(payment: any) {
+    const saleId = Number(payment?.saleId || 0);
+    if (saleId > 0) {
+      const source = String(payment?.saleDocumentNumber || '').toUpperCase();
+      this.router.navigate([source.startsWith('SR-') ? '/sales-receipts' : '/invoice', saleId]);
+      return;
+    }
+    const customerId = Number(payment?.customerId || 0);
+    if (customerId > 0) {
+      this.router.navigate(['/customers', customerId]);
+    }
+  }
 
   loadTransactions() {
     this.clearTransactionsSearchTimer();
@@ -709,9 +1182,24 @@ export class TransactionsPageComponent {
     if (from) { const s = new Date(from); s.setHours(0,0,0,0); filters.dateFrom = s.toISOString(); }
     const to = this.dateTo();
     if (to)   { const e = new Date(to);   e.setHours(23,59,59,999); filters.dateTo = e.toISOString(); }
+    if (this.isReceivePaymentsView()) {
+      this.loadPayments(filters);
+      return;
+    }
     this.saleService.searchSales(filters).subscribe({
       next:     (sales: any) => { const c = Array.isArray(sales) ? sales : sales?.content || []; this.saleService.sales.set(c); },
       error:    () => this.saleService.sales.set([]),
+      complete: () => this.transactionsLoading.set(false)
+    });
+  }
+
+  private loadPayments(filters: { query?: string; dateFrom?: string; dateTo?: string }) {
+    const params = new URLSearchParams();
+    if (filters.dateFrom) params.set('from', filters.dateFrom);
+    if (filters.dateTo) params.set('to', filters.dateTo);
+    this.api.get<any>(`/api/payments${params.toString() ? `?${params.toString()}` : ''}`).subscribe({
+      next: (res) => this.payments.set(res?.payments || []),
+      error: () => this.payments.set([]),
       complete: () => this.transactionsLoading.set(false)
     });
   }

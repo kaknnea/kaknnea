@@ -1,0 +1,68 @@
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    sub_filter '<head>' '<head><script>window.__env={"apiUrl":"${UAT_PUBLIC_URL}"};</script>';
+    sub_filter_once on;
+
+    location /api/ {
+        proxy_pass         http://kaknnea-backend-uat:8081/api/;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        client_max_body_size 50m;
+    }
+
+    location ^~ /media/ {
+        proxy_pass         http://kaknnea-backend-uat:8081/media/;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+
+    location /swagger {
+        proxy_pass       http://kaknnea-backend-uat:8081/swagger;
+        proxy_set_header Host $host;
+    }
+
+    location /api-docs {
+        proxy_pass       http://kaknnea-backend-uat:8081/api-docs;
+        proxy_set_header Host $host;
+    }
+
+    location /actuator/health {
+        proxy_pass       http://kaknnea-backend-uat:8081/actuator/health;
+        proxy_set_header Host $host;
+        access_log off;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
+
+    location ~* ^/(main|polyfills|runtime|styles)(\.[a-zA-Z0-9]+)?\.(js|css)$ {
+        expires -1;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        access_log off;
+    }
+
+    location ~* \.(png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
+    gzip_min_length 1024;
+}

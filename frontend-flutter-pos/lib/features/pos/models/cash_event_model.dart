@@ -50,9 +50,11 @@ class CashEvent {
   });
 
   factory CashEvent.fromJson(Map<String, dynamic> json) {
-    final typeString = json['type'] as String? ?? '';
+    final typeString = (json['type'] as String? ?? '')
+        .toLowerCase()
+        .replaceAll('_', '');
     CashEventType type = CashEventType.values.firstWhere(
-      (e) => e.toString().split('.').last == typeString,
+      (e) => e.toString().split('.').last.toLowerCase() == typeString,
       orElse: () => CashEventType.cashIn,
     );
     return CashEvent(

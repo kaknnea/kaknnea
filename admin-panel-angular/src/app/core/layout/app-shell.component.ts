@@ -1,12 +1,15 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   HostListener,
+  OnDestroy,
   computed,
   effect,
   inject,
   signal
 } from '@angular/core';
 import { NgClass, NgFor, NgIf } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
@@ -15,6 +18,7 @@ import { LayoutService } from './layout.service';
 import { SidebarStateService } from './sidebar-state.service';
 import { ApiService } from '../services/api.service';
 import { I18nService } from '../services/i18n.service';
+import { ToastService } from '../services/toast.service';
 import { ToastContainerComponent } from '../components/toast-container.component';
 import { LoadingOverlayComponent } from '../../shared/components/loading-overlay/loading-overlay.component';
 import { NotificationContainerComponent } from '../../shared/components/notification-container/notification-container.component';
@@ -42,18 +46,21 @@ type ShellRoleProfile = 'cashier' | 'manager' | 'admin';
     NgIf,
     NgClass,
     NgFor,
+    FormsModule,
     ToastContainerComponent,
     LoadingOverlayComponent,
     NotificationContainerComponent,
     IconComponent
   ],
   templateUrl: './app-shell.component.html',
-  styleUrls: ['./app-shell.component.css']
+  styleUrls: ['./app-shell.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AppShellComponent {
+export class AppShellComponent implements OnDestroy {
   private router = inject(Router);
   private api = inject(ApiService);
   private i18n = inject(I18nService);
+  private toast = inject(ToastService);
 
   authSignal = authSignal;
   layout = inject(LayoutService);
@@ -61,12 +68,24 @@ export class AppShellComponent {
   language = this.i18n.lang;
   businessSettings = signal<{ logoUrl?: string }>({ logoUrl: '' });
   businessLogoUrl = computed(() => this.businessSettings().logoUrl || '');
+  accountMenuOpen = signal(false);
+  profileModalOpen = signal(false);
+  passwordModalOpen = signal(false);
+  passwordSaving = signal(false);
+  passwordForm = {
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  };
 
   permissionSet = computed(() => new Set(this.authSignal().user?.permissions || []));
   roleSet = computed(() => new Set(this.authSignal().user?.roles || []));
   isElevatedAdmin = computed(() => {
     const roles = this.roleSet();
-    return roles.has('OWNER') || roles.has('ADMIN');
+    return roles.has('OWNER') || roles.has('ADMIN') || roles.has('SYSTEM_ADMIN');
+  });
+  isSystemAdmin = computed(() => {
+    return this.roleSet().has('SYSTEM_ADMIN');
   });
   roleProfile = computed<ShellRoleProfile>(() => {
     const roles = this.roleSet();
@@ -140,6 +159,9 @@ export class AppShellComponent {
     if (item.status === 'hidden') {
       return false;
     }
+    if (item.domain === 'tools') {
+      return this.isSystemAdmin();
+    }
     return this.can(item.permission);
   }
 
@@ -190,13 +212,124 @@ export class AppShellComponent {
   }
 
   private activeNavGroup = signal<string | null>(null);
+  private topNavNavigateTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly topNavNavigateDelayMs = 90;
 
   navDropdownOpen() { return this.activeNavGroup() !== null; }
   navGroupOpen(name: string) { return this.activeNavGroup() === name; }
-  toggleNavGroup(name: string) { this.activeNavGroup.set(this.activeNavGroup() === name ? null : name); }
+  toggleNavGroup(name: string) {
+    this.cancelPendingMenuNavigation();
+    this.accountMenuOpen.set(false);
+    this.activeNavGroup.set(this.activeNavGroup() === name ? null : name);
+  }
   closeNavDropdowns() { this.activeNavGroup.set(null); this.closeSidebarMobile(); }
+  closeFloatingMenus() {
+    this.activeNavGroup.set(null);
+    this.accountMenuOpen.set(false);
+  }
+
+  navigateFromMenu(event: MouseEvent, item: NavigationItem, mobile = false) {
+    if (!this.isItemNavigable(item) || !item.path) {
+      return;
+    }
+
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      this.closeFloatingMenus();
+      if (mobile) {
+        this.closeSidebarMobile();
+      }
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeFloatingMenus();
+    if (mobile) {
+      this.closeSidebarMobile();
+    }
+
+    this.cancelPendingMenuNavigation();
+
+    const path = item.path;
+    const queryParams = item.queryParams;
+    this.topNavNavigateTimer = setTimeout(() => {
+      this.topNavNavigateTimer = null;
+      void this.router.navigate([path], { queryParams });
+    }, this.topNavNavigateDelayMs);
+  }
+
+  private cancelPendingMenuNavigation() {
+    if (this.topNavNavigateTimer) {
+      clearTimeout(this.topNavNavigateTimer);
+      this.topNavNavigateTimer = null;
+    }
+  }
+
+  toggleAccountMenu() {
+    this.activeNavGroup.set(null);
+    this.accountMenuOpen.update((open) => !open);
+  }
+
+  openProfileModal() {
+    this.accountMenuOpen.set(false);
+    this.profileModalOpen.set(true);
+  }
+
+  closeProfileModal() {
+    this.profileModalOpen.set(false);
+  }
+
+  openPasswordModal() {
+    this.accountMenuOpen.set(false);
+    this.passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
+    this.passwordModalOpen.set(true);
+  }
+
+  closePasswordModal() {
+    if (this.passwordSaving()) {
+      return;
+    }
+    this.passwordModalOpen.set(false);
+    this.passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
+  }
+
+  submitPasswordChange() {
+    if (this.passwordSaving()) {
+      return;
+    }
+    if (!this.passwordForm.currentPassword || !this.passwordForm.newPassword || !this.passwordForm.confirmPassword) {
+      this.toast.error(this.t('shell.account.password_required', 'Fill in all password fields'));
+      return;
+    }
+    if (this.passwordForm.newPassword.length < 8) {
+      this.toast.error(this.t('shell.account.password_min_length', 'New password must be at least 8 characters'));
+      return;
+    }
+    if (this.passwordForm.newPassword !== this.passwordForm.confirmPassword) {
+      this.toast.error(this.t('shell.account.password_mismatch', 'New password and confirmation do not match'));
+      return;
+    }
+
+    this.passwordSaving.set(true);
+    this.api.post<{ message?: string }>('/api/auth/change-password', {
+      currentPassword: this.passwordForm.currentPassword,
+      newPassword: this.passwordForm.newPassword
+    }).subscribe({
+      next: () => {
+        this.passwordSaving.set(false);
+        this.passwordModalOpen.set(false);
+        this.passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
+        this.toast.success(this.t('shell.account.password_changed', 'Password changed'));
+      },
+      error: (err) => {
+        this.passwordSaving.set(false);
+        this.toast.error(err?.error?.message || this.t('shell.account.password_change_failed', 'Failed to change password'));
+      }
+    });
+  }
 
   logout() {
+    this.accountMenuOpen.set(false);
     clearAuth();
     this.router.navigate(['/login']);
   }
@@ -226,6 +359,26 @@ export class AppShellComponent {
     return this.t(`nav.item.${item.id}.description`, item.description);
   }
 
+  showSectionHeader(items: NavigationItem[], index: number) {
+    const section = items[index]?.section;
+    if (!section) return false;
+    return index === 0 || items[index - 1]?.section !== section;
+  }
+
+  trackDomain(index: number, group: SidebarGroup) {
+    return group.id || index;
+  }
+
+  trackItem(index: number, item: NavigationItem) {
+    return item.id || index;
+  }
+
+  itemSectionLabel(item: NavigationItem) {
+    const section = item.section || '';
+    const key = section.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    return this.t(`nav.section.${key}`, section);
+  }
+
   phaseLabel(phase: NavigationItem['phase']) {
     return this.t(`nav.phase.${phase.toLowerCase()}`, phase);
   }
@@ -242,14 +395,23 @@ export class AppShellComponent {
     return roles[0] || 'USER';
   }
 
+  userRolesLabel() {
+    const roles = this.authSignal().user?.roles || [];
+    return roles.length ? roles.join(', ') : 'USER';
+  }
+
+  userPermissionsCount() {
+    return this.authSignal().user?.permissions?.length || 0;
+  }
+
   private getDomainOrder(): NavigationDomain['id'][] {
     switch (this.roleProfile()) {
       case 'cashier':
         return ['sales', 'lists', 'reports', 'tools'];
       case 'manager':
-        return ['create', 'lists', 'sales', 'purchases', 'products', 'reports', 'accounting', 'tools'];
+        return ['create', 'lists', 'sales', 'purchases', 'products', 'staff', 'accounting', 'reports', 'tools'];
       default:
-        return ['create', 'lists', 'sales', 'purchases', 'products', 'reports', 'accounting', 'tools'];
+        return ['create', 'lists', 'sales', 'purchases', 'products', 'staff', 'accounting', 'reports', 'tools'];
     }
   }
 
@@ -270,6 +432,16 @@ export class AppShellComponent {
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      this.closeFloatingMenus();
+      this.closeProfileModal();
+      this.closePasswordModal();
+      return;
+    }
     this.layout.handleKeyboardEvent(event);
+  }
+
+  ngOnDestroy() {
+    this.cancelPendingMenuNavigation();
   }
 }

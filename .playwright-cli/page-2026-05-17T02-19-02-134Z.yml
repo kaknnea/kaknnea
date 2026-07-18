@@ -1,0 +1,129 @@
+- generic [ref=e137]:
+  - banner [ref=e138]:
+    - link "ទៅផ្ទាំងគ្រប់គ្រង" [ref=e139] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e140]: K
+      - generic [ref=e141]:
+        - generic [ref=e142]: KAKNNEA
+        - generic [ref=e143]: POS
+    - navigation "ម៉ឺនុយចម្បង" [ref=e144]:
+      - button "ការលក់" [ref=e146] [cursor=pointer]:
+        - img [ref=e148]
+        - generic [ref=e150]: ការលក់
+      - button "បញ្ជី" [ref=e152] [cursor=pointer]:
+        - img [ref=e154]
+        - generic [ref=e156]: បញ្ជី
+      - button "របាយការណ៍" [ref=e158] [cursor=pointer]:
+        - img [ref=e160]
+        - generic [ref=e162]: របាយការណ៍
+      - button "ការកំណត់" [ref=e164] [cursor=pointer]:
+        - img [ref=e166]
+        - generic [ref=e168]: ការកំណត់
+    - generic [ref=e169]:
+      - generic [ref=e170]:
+        - button "ប្ដូរទៅភាសាខ្មែរ" [ref=e171] [cursor=pointer]: KM
+        - button "ប្ដូរទៅភាសាអង់គ្លេស" [ref=e172] [cursor=pointer]: EN
+      - button "បើកម៉ឺនុយគណនី" [ref=e174] [cursor=pointer]:
+        - generic [ref=e175]: SA
+        - generic [ref=e176]:
+          - generic [ref=e177]: System Admin
+          - generic [ref=e178]: SYSTEM_ADMIN
+        - img [ref=e180]
+  - main [ref=e182]:
+    - generic [ref=e185]:
+      - generic [ref=e189]:
+        - generic [ref=e190]:
+          - img [ref=e192]
+          - text: ការកំណត់ហាង
+        - generic [ref=e194]: ការកំណត់ប្រព័ន្ធ
+      - generic [ref=e196]:
+        - complementary [ref=e197]:
+          - generic [ref=e198]:
+            - generic [ref=e199]: Business Core
+            - link "ការកំណត់ទូទៅ" [ref=e200] [cursor=pointer]:
+              - /url: /settings/general
+              - img [ref=e203]
+              - generic [ref=e206]: ការកំណត់ទូទៅ
+            - link "ព័ត៌មានក្រុមហ៊ុន" [ref=e207] [cursor=pointer]:
+              - /url: /settings/company-profile
+              - img [ref=e210]
+              - generic [ref=e213]: ព័ត៌មានក្រុមហ៊ុន
+            - link "ពន្ធ" [ref=e214] [cursor=pointer]:
+              - /url: /settings/tax
+              - img [ref=e217]
+              - generic [ref=e220]: ពន្ធ
+          - generic [ref=e221]:
+            - generic [ref=e222]: Cashier and Commerce
+            - link "វិធីសាស្ត្រទូទាត់" [ref=e223] [cursor=pointer]:
+              - /url: /settings/payment-methods
+              - img [ref=e226]
+              - generic [ref=e229]: វិធីសាស្ត្រទូទាត់
+            - link "រូបិយប័ណ្ណ" [ref=e230] [cursor=pointer]:
+              - /url: /settings/currencies
+              - img [ref=e233]
+              - generic [ref=e235]: រូបិយប័ណ្ណ
+            - link "ឯកតា និងរង្វាស់" [ref=e236] [cursor=pointer]:
+              - /url: /settings/units
+              - img [ref=e239]
+              - generic [ref=e242]: ឯកតា និងរង្វាស់
+            - link "ការរចនា POS" [ref=e243] [cursor=pointer]:
+              - /url: /settings/pos-layout
+              - img [ref=e246]
+              - generic [ref=e249]: ការរចនា POS
+          - generic [ref=e250]:
+            - generic [ref=e251]: Hardware
+            - link "ម៉ាស៊ីនបោះពុម្ព" [ref=e252] [cursor=pointer]:
+              - /url: /settings/printers
+              - img [ref=e255]
+              - generic [ref=e258]: ម៉ាស៊ីនបោះពុម្ព
+          - generic [ref=e259]:
+            - generic [ref=e260]: Sample and Data Setup
+            - link "នាំចូល/នាំចេញ" [ref=e261] [cursor=pointer]:
+              - /url: /settings/import-export
+              - img [ref=e264]
+              - generic [ref=e267]: នាំចូល/នាំចេញ
+        - generic [ref=e358]:
+          - generic [ref=e360]:
+            - generic [ref=e361]:
+              - img [ref=e363]
+              - text: អត្តសញ្ញាណម៉ាក
+            - generic [ref=e365]: ព័ត៌មានក្រុមហ៊ុន
+            - generic [ref=e366]: គ្រប់គ្រងឈ្មោះអាជីវកម្ម ឡូហ្គោ អាស័យដ្ឋាន លេខទូរស័ព្ទ និងអត្ថបទអត្តសញ្ញាណបង្កាន់ដៃ។
+          - generic [ref=e367]:
+            - generic [ref=e368]:
+              - generic [ref=e369]:
+                - generic [ref=e370]: ឈ្មោះអាជីវកម្ម
+                - textbox "ប្រព័ន្ធ POS KAKNNEA" [ref=e371]
+              - generic [ref=e372]:
+                - generic [ref=e373]: ទូរស័ព្ទ
+                - textbox "+855 XX XXX XXX" [ref=e374]
+              - generic [ref=e375]:
+                - generic [ref=e376]: ឡូហ្គោ
+                - generic "និមិត្តសញ្ញាអាជីវកម្ម" [ref=e377]:
+                  - generic [ref=e378]:
+                    - generic [ref=e380] [cursor=pointer]:
+                      - img [ref=e383]
+                      - generic [ref=e384]: និមិត្តសញ្ញាអាជីវកម្ម
+                      - generic [ref=e385]: អូស និងទម្លាក់ ឬចុចដើម្បីផ្ទុកឡើង
+                    - generic [ref=e387]: JPG, PNG, WEBP ឬ GIF រហូតដល់ 5MB
+              - generic [ref=e388]:
+                - generic [ref=e389]: អាសយដ្ឋាន
+                - textbox "ភ្នំពេញ ប្រទេសកម្ពុជា" [ref=e390]
+              - generic [ref=e391]:
+                - generic [ref=e392]: បាតកថាបង្កាន់ដៃម៉ាក
+                - textbox "Thank you for your business!" [ref=e393]
+              - generic [ref=e394]:
+                - generic [ref=e395]: រូបភាព KHQR
+                - generic [ref=e396]: បង្ហោះរូបភាពកូដ KHQR ដែលចេញដោយធនាគាររបស់អ្នក។ វានឹងបង្ហាញនៅលើបង្កាន់ដៃដែលបានបោះពុម្ពទាំងអស់ ដូច្នេះអតិថិជនអាចស្កេនដើម្បីបង់ប្រាក់។
+                - generic "រូបភាពកូដ KHQR" [ref=e397]:
+                  - generic [ref=e398]:
+                    - generic [ref=e400] [cursor=pointer]:
+                      - img [ref=e403]
+                      - generic [ref=e404]: រូបភាពកូដ KHQR
+                      - generic [ref=e405]: អូស និងទម្លាក់ ឬចុចដើម្បីផ្ទុកឡើង
+                    - generic [ref=e407]: JPG, PNG, WEBP ឬ GIF រហូតដល់ 5MB
+            - button "Save Company Profile" [ref=e409] [cursor=pointer]:
+              - img [ref=e411]
+              - text: Save Company Profile
+  - generic:
+    - alert

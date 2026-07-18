@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NgFor, NgIf } from '@angular/common';
+import { DatePipe, NgClass, NgFor, NgIf } from '@angular/common';
+import { Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { ShiftSummaryModalComponent } from '../../pos/components/shift-summary-modal.component';
@@ -12,7 +13,7 @@ import { I18nService } from '../../core/services/i18n.service';
 @Component({
   selector: 'app-shifts-page',
   standalone: true,
-  imports: [FormsModule, NgFor, NgIf, ShiftSummaryModalComponent, ManagerApprovalModalComponent, IconComponent],
+  imports: [FormsModule, DatePipe, NgClass, NgFor, NgIf, ShiftSummaryModalComponent, ManagerApprovalModalComponent, IconComponent],
   template: `
     <div class="pos-page animate-slideUp">
       <!-- Open Shift Section -->
@@ -39,6 +40,86 @@ import { I18nService } from '../../core/services/i18n.service';
             <app-icon name="play_circle" size="1.25rem" ariaHidden="true"></app-icon>
             {{ t('shifts.btn_open') }}
           </button>
+        </div>
+      </div>
+
+      <div *ngIf="closeBlockerPrecheck() as blocker" class="pos-section border-amber-200 bg-amber-50/70">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <div class="pos-label text-amber-700">
+              <app-icon name="warning" size="1.25rem" ariaHidden="true"></app-icon>
+              {{ t('shifts.close_blocked_label') }}
+            </div>
+            <div class="mt-1 text-2xl font-bold text-slate-950">
+              {{ t('shifts.close_blocked_title') }} {{ closeBlockerShift()?.id ? (t('shifts.shift_id') + closeBlockerShift()?.id) : t('shifts.close_blocked_this_shift') }}
+            </div>
+            <p class="mt-2 max-w-4xl text-sm font-medium leading-6 text-slate-700">
+              {{ t('shifts.close_blocked_help') }}
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="pos-secondary-button min-h-[42px]" (click)="openSalesActivity()">
+              <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('shifts.close_blocked_sales_activity') }}
+            </button>
+            <button class="pos-secondary-button min-h-[42px]" (click)="openPosLayoutSettings()">
+              <app-icon name="dashboard_customize" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('shifts.close_blocked_pos_layout') }}
+            </button>
+            <button class="pos-secondary-button min-h-[42px]" [disabled]="validatingClose()" (click)="refreshClosePrecheck()">
+              <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon>
+              {{ validatingClose() ? t('shifts.close_blocked_checking') : t('shifts.close_blocked_recheck') }}
+            </button>
+            <button class="pos-secondary-button min-h-[42px]" (click)="clearCloseBlocker()">
+              <app-icon name="close" size="1rem" ariaHidden="true"></app-icon>
+              {{ t('shifts.close_blocked_dismiss') }}
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-5 grid gap-3 md:grid-cols-3">
+          <div class="rounded-lg border border-amber-200 bg-white px-4 py-3">
+            <div class="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">{{ t('shifts.close_blocked_must_resolve') }}</div>
+            <div class="mt-1 text-2xl font-black text-slate-950">{{ blocker.inProgressCount || 0 }}</div>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-white px-4 py-3">
+            <div class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{{ t('shifts.close_blocked_held') }}</div>
+            <div class="mt-1 text-2xl font-black text-slate-950">{{ blocker.openHeldCount || 0 }}</div>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-white px-4 py-3">
+            <div class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{{ t('shifts.close_blocked_credit') }}</div>
+            <div class="mt-1 text-2xl font-black text-slate-950">{{ currencySymbol() }} {{ amount(blocker.outstandingCreditAmount) }}</div>
+          </div>
+        </div>
+
+        <div class="mt-5 overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
+          <div class="grid grid-cols-[1.2fr_1fr_0.8fr_0.8fr_1fr] items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-black uppercase tracking-[0.14em] text-slate-600">
+            <div>{{ t('shifts.close_blocked_ticket') }}</div>
+            <div>{{ t('shifts.close_blocked_customer') }}</div>
+            <div>{{ t('shifts.close_blocked_status') }}</div>
+            <div class="text-right">{{ t('shifts.close_blocked_balance') }}</div>
+            <div class="text-right">{{ t('shifts.close_blocked_action') }}</div>
+          </div>
+          <div *ngIf="blockedTickets(blocker).length === 0" class="px-4 py-5 text-sm font-semibold text-slate-500">
+            {{ t('shifts.close_blocked_empty_details') }}
+          </div>
+          <div *ngFor="let ticket of blockedTickets(blocker)" class="grid grid-cols-[1.2fr_1fr_0.8fr_0.8fr_1fr] items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0">
+            <div>
+              <div class="font-black text-slate-950">{{ ticket.saleNumber || ('Sale #' + ticket.saleId) }}</div>
+              <div class="text-xs font-semibold text-slate-500">{{ ticket.createdAt | date:'short' }}</div>
+            </div>
+            <div class="truncate text-sm font-semibold text-slate-700">{{ ticket.customerName || 'Walk-in' }}</div>
+            <div>
+              <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-black uppercase tracking-[0.08em] text-amber-700">{{ ticket.status || 'OPEN' }}</span>
+            </div>
+            <div class="text-right text-sm font-black text-slate-950">{{ currencySymbol() }} {{ amount(ticket.balanceDue ?? ticket.total) }}</div>
+            <div class="flex justify-end">
+              <button class="pos-secondary-button min-h-[36px] px-3" (click)="openTicket(ticket)">
+                <app-icon name="open_in_new" size="0.95rem" ariaHidden="true"></app-icon>
+                {{ t('shifts.close_blocked_open') }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -115,6 +196,7 @@ export class ShiftsPageComponent {
   private toast    = inject(ToastService);
   private currency = inject(CurrencyService);
   private i18n     = inject(I18nService);
+  private router   = inject(Router);
 
   t = (key: string) => this.i18n.t(key);
   readonly currencySymbol = this.currency.symbol;
@@ -131,6 +213,9 @@ export class ShiftsPageComponent {
   closingCash: number | null = null;
   variance = 0;
   closePrecheck: any = null;
+  closeBlockerShift = signal<any | null>(null);
+  closeBlockerPrecheck = signal<any | null>(null);
+  validatingClose = signal(false);
 
   constructor() {
     this.currency.load();
@@ -171,14 +256,20 @@ export class ShiftsPageComponent {
     this.expectedCash = this.computeExpectedCash(shift);
     this.closingCash = null;
     this.variance = 0;
+    this.validatingClose.set(true);
     this.api.get<any>(`/api/shifts/${shift.id}/close-precheck`).subscribe({
       next: (precheck) => {
+        this.validatingClose.set(false);
         this.closePrecheck = precheck;
         if (precheck?.inProgressCount > 0) {
-          this.toast.error('Resolve in-progress tickets before closing the shift');
-          this.resetModals();
+          this.closeBlockerShift.set(shift);
+          this.closeBlockerPrecheck.set(precheck);
+          this.toast.error(`${precheck.inProgressCount} in-progress ticket${precheck.inProgressCount === 1 ? '' : 's'} must be completed, held, or voided before closing.`);
+          this.showSummaryModal = false;
+          this.showApprovalModal = false;
           return;
         }
+        this.clearCloseBlocker();
         if (precheck?.openHeldCount > 0) {
           this.toast.warning(`${precheck.openHeldCount} held tickets remain open`);
         }
@@ -188,6 +279,7 @@ export class ShiftsPageComponent {
         this.showSummaryModal = true;
       },
       error: (err) => {
+        this.validatingClose.set(false);
         this.toast.error(err.error?.message || 'Failed to validate shift close');
         this.resetModals();
       }
@@ -237,6 +329,48 @@ export class ShiftsPageComponent {
     this.expectedCash = 0;
     this.closingCash = null;
     this.variance = 0;
+  }
+
+  clearCloseBlocker() {
+    this.closeBlockerShift.set(null);
+    this.closeBlockerPrecheck.set(null);
+  }
+
+  refreshClosePrecheck() {
+    const shift = this.closeBlockerShift();
+    if (!shift) return;
+    this.startCloseShift(shift);
+  }
+
+  blockedTickets(precheck: any) {
+    return precheck?.inProgressTickets || [];
+  }
+
+  openTicket(ticket: any) {
+    const saleId = Number(ticket?.saleId || 0);
+    if (!saleId) {
+      this.openSalesActivity();
+      return;
+    }
+    this.router.navigate(['/pos'], { queryParams: { saleId } });
+  }
+
+  openSalesActivity() {
+    this.router.navigate(['/sales-invoices']);
+  }
+
+  openPosLayoutSettings() {
+    const shiftId = this.closeBlockerShift()?.id || this.selectedShift?.id;
+    this.router.navigate(['/settings/pos-layout'], {
+      queryParams: shiftId ? { shiftId } : undefined
+    });
+  }
+
+  amount(value: any) {
+    return Number(value || 0).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
   }
 
   private computeExpectedCash(shift: any) {

@@ -30,6 +30,7 @@ public class SupplierCatalogService {
         this.unitRepository = unitRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<SupplierCatalogDtos.SupplierCatalogItemResponse> list(Long supplierId) {
         return supplierCatalogItemRepository.findAllBySupplierIdOrderByCreatedAtDesc(supplierId).stream().map(this::toResponse).toList();
     }

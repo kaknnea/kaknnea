@@ -12,6 +12,7 @@ describe('ProductsPageComponent', () => {
   let toast: jasmine.SpyObj<ToastService>;
 
   beforeEach(async () => {
+    localStorage.setItem('kaknnea_lang', 'en');
     api = jasmine.createSpyObj<ApiService>('ApiService', ['get', 'post', 'put', 'delete']);
     toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']);
 
@@ -84,8 +85,8 @@ describe('ProductsPageComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Products');
     expect(fixture.nativeElement.textContent).toContain('Total Products');
-    expect(fixture.nativeElement.textContent).toContain('1 on this page');
-    expect(fixture.nativeElement.textContent).toContain('Ready to sell or use');
+    expect(fixture.nativeElement.textContent).toContain('1 results');
+    expect(fixture.nativeElement.textContent).toContain('In stock');
   });
 
   it('can switch to price lists workspace mode', () => {

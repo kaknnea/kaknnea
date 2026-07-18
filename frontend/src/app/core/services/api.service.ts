@@ -5,25 +5,33 @@ import { Observable } from 'rxjs';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
-  private base = (window as any).__env?.apiUrl || 'http://localhost:8080';
+  private base = ((window as any).__env?.apiUrl || 'http://localhost:8080').replace(/\/+$/, '');
+
+  private buildUrl(url: string): string {
+    const normalizedUrl = url.startsWith('/') ? url : `/${url}`;
+    if (this.base.endsWith('/api') && normalizedUrl.startsWith('/api/')) {
+      return `${this.base}${normalizedUrl.substring(4)}`;
+    }
+    return `${this.base}${normalizedUrl}`;
+  }
 
   get<T>(url: string): Observable<T> {
-    return this.http.get<T>(`${this.base}${url}`);
+    return this.http.get<T>(this.buildUrl(url));
   }
 
   post<T>(url: string, body: any): Observable<T> {
-    return this.http.post<T>(`${this.base}${url}`, body);
+    return this.http.post<T>(this.buildUrl(url), body);
   }
 
   put<T>(url: string, body: any): Observable<T> {
-    return this.http.put<T>(`${this.base}${url}`, body);
+    return this.http.put<T>(this.buildUrl(url), body);
   }
 
   delete<T>(url: string): Observable<T> {
-    return this.http.delete<T>(`${this.base}${url}`);
+    return this.http.delete<T>(this.buildUrl(url));
   }
 
   getBlob(url: string): Observable<Blob> {
-    return this.http.get(`${this.base}${url}`, { responseType: 'blob' });
+    return this.http.get(this.buildUrl(url), { responseType: 'blob' });
   }
 }

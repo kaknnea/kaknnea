@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { DashboardPageComponent } from './dashboard-page.component';
 import { SaleService } from '../../pos/services/sale.service';
@@ -9,14 +10,7 @@ import { I18nService } from '../../core/services/i18n.service';
 import { setAuth, clearAuth } from '../../core/auth/auth.store';
 
 class MockSaleService {
-    searchSales() {
-      return of({ content: [] });
-    }
-  getTodaysSales() {
-    return of({ total: 4560, count: 12 });
-  }
-
-  getRecentSales() {
+  searchSales() {
     return of({
       content: [
         {
@@ -30,6 +24,9 @@ class MockSaleService {
         },
       ],
     });
+  }
+  getTodaysSales() {
+    return of({ total: 4560, count: 12 });
   }
 }
 
@@ -55,7 +52,52 @@ class MockProductService {
 }
 
 class MockApiService {
-  get() {
+  get(url: string) {
+    if (url === '/api/finance/ar-summary') {
+      return of({
+        invoices: [
+          {
+            saleId: 31,
+            invoiceNumber: 'INV-00031',
+            customerId: 9,
+            customerName: 'Beta Market',
+            status: 'CREDIT',
+            createdAt: '2026-04-01T08:00:00Z',
+            dueAt: '2026-04-03T08:00:00Z',
+            grandTotal: 900,
+            paidAmount: 300,
+            outstandingAmount: 600,
+            ageDays: 3,
+          },
+          {
+            saleId: 22,
+            invoiceNumber: 'INV-00022',
+            customerId: 5,
+            customerName: 'Alpha Store',
+            status: 'CREDIT',
+            createdAt: '2026-04-01T08:00:00Z',
+            dueAt: '2026-04-10T08:00:00Z',
+            grandTotal: 1000,
+            paidAmount: 200,
+            outstandingAmount: 800,
+            ageDays: -4,
+          },
+        ]
+      });
+    }
+
+    if (url === '/api/finance/ap-summary') {
+      return of({ invoices: [] });
+    }
+
+    if (url.startsWith('/api/expenses')) {
+      return of([]);
+    }
+
+    if (url === '/api/purchases') {
+      return of([]);
+    }
+
     return of({ totalElements: 42 });
   }
 }
@@ -70,12 +112,11 @@ class MockI18nService {
     'dashboard.greeting.morning': 'អរុណសួស្តី',
     'dashboard.greeting.afternoon': 'ទិវាសួស្តី',
     'dashboard.greeting.evening': 'សាយ័ណ្ហសួស្តី',
-    'dashboard.panels.sales_overview': 'ទិដ្ឋភាពការលក់',
-    'dashboard.panels.shift_summary': 'សង្ខេបវេន',
-    'dashboard.order_mode.takeaway': 'យកតាមខ្លួន',
-    'dashboard.recent_sales.empty_title': 'មិនទាន់មានការលក់',
-    'dashboard.recent_sales.walk_in_customer': 'អតិថិជនដើរចូល',
-    'dashboard.products.empty_title': 'មិនទាន់មានផលិតផលពេញនិយម',
+    'dashboard.summary.sale.title': 'ការលក់',
+    'dashboard.summary.collection.title': 'ត្រូវទទួល',
+    'dashboard.summary.view_all': 'មើលទាំងអស់',
+    'dashboard.summary.sale.empty': 'មិនមានការលក់',
+    'dashboard.summary.collection.col_invoice': 'វិក្កយបត្រ #',
     'dashboard.metrics.todays_orders.label': 'បញ្ជាទិញថ្ងៃនេះ',
     'dashboard.metrics.todays_orders.subtitle': 'ប្រតិបត្តិការបានបញ្ចប់ថ្ងៃនេះ',
     'dashboard.metrics.total_customers.label': 'អតិថិជនសរុប',
@@ -94,8 +135,14 @@ class MockI18nService {
     'dashboard.shift.closed': 'វេនបិទ',
     'dashboard.shift.awaiting_approval': 'កំពុងរង់ចាំអនុម័ត',
     'dashboard.shift.no_open_shift': 'មិនមានវេនបើក',
+    'dashboard.summary.collection.overdue': 'ហួសកំណត់',
+    'dashboard.summary.collection.due_today': 'ដល់ថ្ងៃនេះ',
     'dashboard.today': 'ថ្ងៃនេះ',
-    'dashboard.draft': 'ព្រាង'
+    'dashboard.draft': 'ព្រាង',
+    'transactions.status_credit': 'ជំពាក់',
+    'transactions.view_receipt': 'មើលបង្កាន់ដៃ',
+    'transactions.open_sale_invoice': 'បើកវិក្កយបត្រលក់',
+    'sales_orders.action.collect_payment': 'ប្រមូលការទូទាត់'
   };
 
   t(key: string) {
@@ -127,6 +174,7 @@ describe('DashboardPageComponent', () => {
         { provide: ProductService, useClass: MockProductService },
         { provide: ApiService, useClass: MockApiService },
         { provide: I18nService, useClass: MockI18nService },
+        provideRouter([]),
       ],
     }).compileComponents();
 
@@ -144,8 +192,8 @@ describe('DashboardPageComponent', () => {
 
     expect(root.querySelector('#dashboardTitle')?.textContent).toContain('សូមស្វាគមន៍ត្រឡប់មកវិញ');
     expect(root.querySelectorAll('app-metric-card').length).toBe(0);
-    expect(root.textContent).toContain('ទិដ្ឋភាពការលក់');
-    expect(root.textContent).toContain('សង្ខេបវេន');
+    expect(root.textContent).toContain('ការលក់');
+    expect(root.textContent).toContain('ត្រូវទទួល');
   });
 
   it('renders summary sales from the signal-backed response', () => {
@@ -159,5 +207,34 @@ describe('DashboardPageComponent', () => {
   it('formats dashboard helpers consistently', () => {
     expect(component.formatCurrency(4560)).toBe('$ 4,560.00');
     expect(component.getSaleStatusClass('COMPLETED')).toBe('completed');
+  });
+
+  it('prioritizes overdue collections and uses outstanding balance', () => {
+    const sorted = component.sortedCollections();
+
+    expect(sorted.length).toBe(2);
+    expect(sorted[0].invoiceNumber).toBe('INV-00031');
+    expect(component.collectionBalance(sorted[0])).toBe(600);
+    expect(component.collectionDueLabel(sorted[0])).toBe('ហួសកំណត់');
+  });
+
+  it('routes collection actions to the balance workflow', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = spyOn(router, 'navigate').and.resolveTo(true);
+    const target = component.sortedCollections()[0];
+
+    component.openCollectionList();
+    expect(navigateSpy).toHaveBeenCalledWith(['/sales-invoices'], { queryParams: { view: 'balance' } });
+
+    navigateSpy.calls.reset();
+    component.openCustomer(target.customerId);
+    expect(navigateSpy).toHaveBeenCalledWith(['/customers', target.customerId]);
+
+    navigateSpy.calls.reset();
+    component.openCollectionActions(target);
+    component.runCollectionAction('collect');
+    expect(navigateSpy).toHaveBeenCalledWith(['/customers', target.customerId], {
+      queryParams: { collect: 1, saleId: target.saleId }
+    });
   });
 });

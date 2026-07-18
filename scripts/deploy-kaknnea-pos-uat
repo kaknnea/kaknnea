@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DEPLOY_DIR="${DEPLOY_DIR:-/opt/kaknnea-pos-uat}"
+COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.uat.yml}"
+ENV_FILE="${ENV_FILE:-.env.uat}"
+
+cd "$DEPLOY_DIR"
+
+if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps | grep -q "Up"; then
+  echo "Stopping running UAT containers..."
+  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" down
+fi
+
+echo "Starting UAT containers..."
+docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --remove-orphans
+
+echo "UAT deployment complete."

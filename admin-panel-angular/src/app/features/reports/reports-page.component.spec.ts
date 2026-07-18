@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { ReportsPageComponent } from './reports-page.component';
 import { ApiService } from '../../core/services/api.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -49,10 +50,10 @@ class MockI18nService {
     'reports.sales_summary.subtitle': 'ពិនិត្យការលក់ប្រចាំថ្ងៃ បរិមាណ ការបញ្ចុះតម្លៃ ពន្ធ និងចំណូលសុទ្ធតាមចន្លោះកាលបរិច្ឆេទ។',
     'reports.sales_summary.orders': 'បញ្ជាទិញ',
     'reports.sales_summary.qty': 'បរិមាណ',
-    'reports.sales_summary.gross': 'ចំណូលដើម',
+    'reports.sales_summary.gross': 'ចំនួនទឹកប្រាក់',
     'reports.sales_summary.discount': 'បញ្ចុះតម្លៃ',
     'reports.sales_summary.tax': 'ពន្ធ',
-    'reports.sales_summary.net': 'ចំណូលសុទ្ធ',
+    'reports.sales_summary.net': 'សរុប',
     'reports.sales_summary.empty': 'មិនមានទិន្នន័យរបាយការណ៍សម្រាប់លក្ខខណ្ឌដែលបានជ្រើសរើសទេ។',
     'reports.sales_summary.total_sales': 'ការលក់សរុប',
     'reports.sales_summary.total_row': 'សរុប',
@@ -83,7 +84,8 @@ describe('ReportsPageComponent', () => {
       imports: [ReportsPageComponent],
       providers: [
         { provide: ApiService, useClass: MockApiService },
-        { provide: I18nService, useClass: MockI18nService }
+        { provide: I18nService, useClass: MockI18nService },
+        provideRouter([])
       ]
     }).compileComponents();
 
@@ -105,6 +107,32 @@ describe('ReportsPageComponent', () => {
     expect(text).toContain('45');
     expect(text).toContain('$ 1200.00');
     expect(text).toContain('$ 1266.00');
+  });
+
+  it('uses updated amount and total column labels', () => {
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('ចំនួនទឹកប្រាក់');
+    expect(text).toContain('សរុប');
+  });
+
+  it('opens sales detail report with matching from/to date for the clicked row', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = spyOn(router, 'navigate').and.resolveTo(true);
+    component.filters.storeId = '1';
+    component.filters.cashierId = '2';
+    component.filters.payment = 'CASH';
+
+    component.openSalesDetail(component.rows()[0]);
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/reports/sales-detail'], {
+      queryParams: {
+        from: '2026-03-01',
+        to: '2026-03-01',
+        storeId: '1',
+        cashierId: '2',
+        payment: 'CASH'
+      }
+    });
   });
 
   it('populates filter select options from the response', () => {

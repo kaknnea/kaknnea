@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf, NgClass } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { exportStyledExcel } from '../../shared/utils/excel-export';
 
 interface EodSummary {
   eodDate: string;
@@ -65,7 +66,7 @@ interface EodReportResponse {
   standalone: true,
   imports: [FormsModule, NgFor, NgIf, NgClass, IconComponent],
   template: `
-    <div class="pos-page animate-slideUp">
+    <div class="pos-page report-wide-page animate-slideUp">
       <!-- Header -->
       <div class="pos-section bg-gradient-to-br from-blue-50/50 to-white/50">
         <div>
@@ -308,8 +309,49 @@ export class OwnerEodPageComponent {
   }
 
   exportExcel() {
-    // TODO: Implement Excel export
-    alert('Excel export not yet implemented');
+    const report = this.report();
+    if (!report) return;
+    exportStyledExcel({
+      fileName: `owner-eod-${this.reportDate()}.xls`,
+      title: 'Daily Sales, Collection, and Credit Report',
+      subtitle: this.reportDate(),
+      sections: [
+        {
+          title: 'Daily Summary',
+          headers: ['Net Sales', 'Cash Collected', 'New Credit', 'AR Balance', 'Overdue >30 Days', 'Sales Count', 'Payments Count', 'Status'],
+          rows: [[
+            report.summary.netSalesToday,
+            report.summary.cashCollectedToday,
+            report.summary.newCreditToday,
+            report.summary.totalArBalance,
+            report.summary.overdueGt30Days,
+            report.summary.totalSalesCount,
+            report.summary.totalPaymentsCount,
+            report.summary.status
+          ]]
+        },
+        {
+          title: 'Invoices',
+          headers: ['Invoice No', 'Date', 'Customer', 'Total Sale', 'Paid', 'Balance', 'Days Outstanding', 'Aging', 'Status'],
+          rows: report.invoices.map((row) => [row.invoiceNo, row.invoiceDate, row.customerName, row.totalSale, row.paidAmount, row.balance, row.daysOutstanding, row.agingBucket, row.paymentStatus])
+        },
+        {
+          title: 'Collections',
+          headers: ['Payment Method', 'Amount', 'Transactions'],
+          rows: report.collectionSummary.map((row) => [row.paymentMethod, row.totalAmount, row.transactionCount])
+        },
+        {
+          title: 'Aging',
+          headers: ['Bucket', 'Balance', 'Invoices'],
+          rows: report.agingSummary.map((row) => [row.agingBucket, row.totalBalance, row.invoiceCount])
+        },
+        {
+          title: 'Customer Credit',
+          headers: ['Customer', 'Credit Limit', 'Current Balance', 'Status'],
+          rows: report.customerCredits.map((row) => [row.customerName, row.creditLimit, row.currentBalance, row.status])
+        }
+      ]
+    });
   }
 
   formatMoney(amount: number): string {

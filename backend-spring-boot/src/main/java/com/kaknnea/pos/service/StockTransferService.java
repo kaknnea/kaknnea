@@ -32,14 +32,21 @@ public class StockTransferService {
         this.stockMovementRepository = stockMovementRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<TransferDtos.TransferResponse> list() {
         return stockTransferRepository.findTop200ByOrderByIdDesc().stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional
     public TransferDtos.TransferResponse create(TransferDtos.TransferCreateRequest request) {
+        if (request.getFromStoreId() == null || request.getToStoreId() == null) {
+            throw new ApiException("Source and destination store are required");
+        }
         if (request.getFromStoreId().equals(request.getToStoreId())) {
             throw new ApiException("Source and destination store must be different");
+        }
+        if (request.getLines() == null || request.getLines().isEmpty()) {
+            throw new ApiException("Add at least one transfer line");
         }
         Store fromStore = storeRepository.findById(request.getFromStoreId())
                 .orElseThrow(() -> new ApiException("From store not found"));
@@ -51,6 +58,12 @@ public class StockTransferService {
         transfer.setStatus("DRAFT");
         transfer.setNotes(request.getNotes());
         transfer.setLines(request.getLines().stream().map(lineReq -> {
+            if (lineReq.getProductId() == null) {
+                throw new ApiException("Product is required for each transfer line");
+            }
+            if (lineReq.getQuantity() == null || lineReq.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Transfer quantity must be greater than zero");
+            }
             Product product = productRepository.findById(lineReq.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
             if (!product.isTrackInventory()) {
@@ -127,6 +140,17 @@ public class StockTransferService {
         return toResponse(stockTransferRepository.save(transfer));
     }
 
+    @Transactional
+    public TransferDtos.TransferResponse cancel(Long id) {
+        StockTransfer transfer = stockTransferRepository.findById(id)
+                .orElseThrow(() -> new ApiException("Transfer not found"));
+        if (!"DRAFT".equals(transfer.getStatus())) {
+            throw new ApiException("Only draft transfers can be cancelled");
+        }
+        transfer.setStatus("CANCELLED");
+        return toResponse(stockTransferRepository.save(transfer));
+    }
+
     private TransferDtos.TransferResponse toResponse(StockTransfer transfer) {
         TransferDtos.TransferResponse resp = new TransferDtos.TransferResponse();
         resp.setId(transfer.getId());
@@ -137,6 +161,7 @@ public class StockTransferService {
         resp.setToStoreName(transfer.getToStore().getName());
         resp.setStatus(transfer.getStatus());
         resp.setNotes(transfer.getNotes());
+        resp.setCreatedAt(transfer.getCreatedAt());
         resp.setCompletedAt(transfer.getCompletedAt());
         resp.setLines(transfer.getLines().stream().map(line -> {
             TransferDtos.TransferLineResponse lr = new TransferDtos.TransferLineResponse();

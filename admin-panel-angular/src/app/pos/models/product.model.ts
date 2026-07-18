@@ -93,11 +93,16 @@ export interface Product {
   categoryNameKm?: string;
   saleUnitId?: number | null;
   saleUnitCode?: string | null;
+  saleUnitBaseGroup?: string | null;
+  saleUnitConversionFactor?: number | null;
   purchaseUnitId?: number | null;
   purchaseUnitCode?: string | null;
   stockUnitId?: number | null;
   stockUnitCode?: string | null;
+  stockUnitBaseGroup?: string | null;
+  stockUnitConversionFactor?: number | null;
   bestseller?: boolean;
+  availableSaleQty?: number;
   outOfStock?: boolean;
   lowStock?: boolean;
 }

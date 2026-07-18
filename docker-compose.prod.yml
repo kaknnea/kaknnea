@@ -7,6 +7,7 @@ services:
     image: mysql:8.0
     container_name: kaknnea-mysql
     restart: unless-stopped
+    env_file: .env.prod
     environment:
       MYSQL_DATABASE: ${DB_NAME:-kaknnea_pos}
       MYSQL_USER: ${DB_USER}
@@ -26,11 +27,10 @@ services:
   # Spring Boot Backend — Java 21
   # ────────────────────────────────────────────────
   backend:
-    build:
-      context: ./backend-spring-boot
-      dockerfile: Dockerfile
+    image: kaknnea-pos-backend:latest
     container_name: kaknnea-backend
     restart: unless-stopped
+    env_file: .env.prod
     depends_on:
       mysql:
         condition: service_healthy
@@ -54,9 +54,7 @@ services:
   # nginx also reverse-proxies /api → backend
   # ────────────────────────────────────────────────
   admin:
-    build:
-      context: ./admin-panel-angular
-      dockerfile: Dockerfile.prod
+    image: kaknnea-pos-admin:latest
     container_name: kaknnea-admin
     restart: unless-stopped
     depends_on:
@@ -71,6 +69,10 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
     networks:
       - kaknnea
+      # ⚠️ WARNING: kaknnea_uat_proxy network ALSO has a service named "backend"
+      # (kaknnea-backend-uat). Docker DNS resolves "backend" to the UAT backend!
+      # Always use full container name "kaknnea-backend" in nginx proxy_pass.
+      - kaknnea_uat_proxy
 
   # ────────────────────────────────────────────────
   # Uptime Kuma — endpoint monitoring + status page
@@ -94,3 +96,6 @@ volumes:
 networks:
   kaknnea:
     driver: bridge
+  kaknnea_uat_proxy:
+    external: true
+    name: kaknnea-pos-uat_kaknnea_uat

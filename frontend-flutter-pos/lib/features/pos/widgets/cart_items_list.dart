@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/config/pos_theme.dart';
 import '../models/cart_models.dart';
 import 'qty_stepper.dart';
 import 'held_tickets_dialog.dart';
 
+/// Loyverse-inspired cart items list.
+///
+/// Compact ticket-style layout:
+/// - Each item is a clean horizontal row
+/// - Item name + note/modifier below
+/// - Price right-aligned
+/// - Quantity stepper at the bottom of each item
+/// - Swipe to delete with undo
 class CartItemsList extends StatelessWidget {
-  /// CartItemsList widget displays the list of cart items.
-  const CartItemsList(
-      {required this.items, required this.notifier, final Key? key})
-      : super(key: key);
+  const CartItemsList({
+    required this.items,
+    required this.notifier,
+    final Key? key,
+  }) : super(key: key);
 
   final List<CartItem> items;
   final dynamic notifier;
@@ -19,9 +30,28 @@ class CartItemsList extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('Cart is empty'),
-            const SizedBox(height: 8),
-            ElevatedButton(
+            Icon(Icons.add_shopping_cart_outlined,
+                size: 48, color: PosTheme.textHint),
+            const SizedBox(height: 12),
+            const Text(
+              'Cart is empty',
+              style: TextStyle(
+                color: PosTheme.textSecondary,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Tap a product to add it',
+              style: TextStyle(
+                color: PosTheme.textHint,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.history, size: 18),
+              label: const Text('Open Held Tickets'),
               onPressed: () {
                 showDialog<void>(
                   context: context,
@@ -29,208 +59,172 @@ class CartItemsList extends StatelessWidget {
                       const HeldTicketsDialog(),
                 );
               },
-              child: const Text('Open Held Tickets'),
             ),
           ],
         ),
       );
     }
 
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          for (final CartItem item in items)
-            Dismissible(
-              key: ValueKey(item.id),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                color: Colors.red.shade400,
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: const Icon(Icons.delete, color: Colors.white),
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      itemCount: items.length,
+      separatorBuilder: (_, __) =>
+          const Divider(height: 0, indent: 16, endIndent: 16, color: PosTheme.dividerColor),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final lineTotal = item.product.price * item.qty;
+        final hasNote = item.note != null && item.note!.isNotEmpty;
+
+        return Dismissible(
+          key: ValueKey(item.id),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            color: PosTheme.errorRed,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: const Icon(Icons.delete_outline, color: Colors.white),
+          ),
+          onDismissed: (_) {
+            final removed = item;
+            notifier.removeItem(item.id);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Removed ${removed.product.nameEn}'),
+                duration: const Duration(seconds: 3),
+                action: SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () => notifier.addItem(removed),
+                ),
               ),
-              onDismissed: (final DismissDirection _) {
-                final CartItem removedItem = item;
-                notifier.removeItem(item.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Removed ${removedItem.product.nameEn}'),
-                    action: SnackBarAction(
-                      label: 'Undo',
-                      onPressed: () {
-                        notifier.addItem(removedItem);
-                      },
-                    ),
-                  ),
-                );
-              },
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: item.product.imageUrl != null &&
-                            item.product.imageUrl!.isNotEmpty
-                        ? Image.network(item.product.imageUrl!,
-                            width: 40, height: 40, fit: BoxFit.cover)
-                        : Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade300,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.image_not_supported,
-                                color: Colors.grey),
-                          ),
-                    title: Row(
-                      children: [
-                        Text(item.product.nameEn),
-                        if (item.product.trackInventory &&
-                            item.product.stock <= 3)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6.0),
-                            child: Icon(
-                              item.product.stock == 0
-                                  ? Icons.error
-                                  : Icons.warning,
-                              color: item.product.stock == 0
-                                  ? Colors.red
-                                  : Colors.orange,
-                              size: 18,
-                              semanticLabel: item.product.stock == 0
-                                  ? 'Out of stock'
-                                  : 'Low stock',
-                            ),
-                          ),
-                        if (item.note != null && item.note!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6.0),
-                            child: Tooltip(
-                              message: 'View/Edit Note',
-                              child: InkWell(
-                                onTap: () async {
-                                  final String? result =
-                                      await showDialog<String>(
-                                    context: context,
-                                    builder: (final BuildContext ctx) {
-                                      final TextEditingController ctl =
-                                          TextEditingController(
-                                              text: item.note);
-                                      return AlertDialog(
-                                        title: const Text('Edit Note'),
-                                        content: TextField(
-                                          controller: ctl,
-                                          decoration: const InputDecoration(
-                                              hintText: 'Note'),
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(ctx).pop(),
-                                              child: const Text('Cancel')),
-                                          ElevatedButton(
-                                              onPressed: () {
-                                                Navigator.of(ctx).pop(ctl.text);
-                                              },
-                                              child: const Text('Save')),
-                                        ],
-                                      );
-                                    },
-                                  );
-                                  if (result != null) {
-                                    notifier.setItemNote(item.id, result);
-                                  }
-                                },
-                                child: const Icon(Icons.sticky_note_2,
-                                    color: Colors.amber, size: 18),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        QtyStepper(
-                          quantity: item.qty,
-                          onIncrement: () => notifier.incrementItem(item.id),
-                          onDecrement: () => notifier.decrementItem(item.id),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Main row: Qty badge | Name + modifiers | Price ──
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Quantity badge
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: PosTheme.backgroundPage,
+                        borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+                        border: Border.all(color: PosTheme.borderColor),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${item.qty}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: PosTheme.textPrimary,
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () {
-                            final CartItem removedItem = item;
-                            notifier.removeItem(item.id);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                    'Removed ${removedItem.product.nameEn}'),
-                                action: SnackBarAction(
-                                  label: 'Undo',
-                                  onPressed: () {
-                                    notifier.addItem(removedItem);
-                                  },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // Name + note + stock warning
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.product.nameEn,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                    color: PosTheme.textPrimary,
+                                  ),
                                 ),
                               ),
-                            );
-                          },
-                          tooltip: 'Remove',
+                              if (item.product.trackInventory &&
+                                  item.product.stock <= 3)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 4),
+                                  child: Icon(
+                                    item.product.stock == 0
+                                        ? Icons.error
+                                        : Icons.warning_amber_rounded,
+                                    color: item.product.stock == 0
+                                        ? PosTheme.errorRed
+                                        : PosTheme.warningAmber,
+                                    size: 14,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (hasNote)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                item.note!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: PosTheme.textSecondary,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Line total
+                    Flexible(
+                      child: Text(
+                        '\$${lineTotal.toStringAsFixed(2)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: PosTheme.textPrimary,
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                  // quick-preset buttons
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Wrap(
-                      spacing: 4,
-                      children: [1, 2, 5, 10].map((final int val) {
-                        return OutlinedButton(
-                          onPressed: () =>
-                              notifier.setItemQuantity(item.id, val),
-                          child: Text('$val'),
-                        );
-                      }).toList(),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // ── Actions row: Qty stepper + Note + Delete ──
+                Row(
+                  children: [
+                    QtyStepper(
+                      quantity: item.qty,
+                      onIncrement: () => notifier.incrementItem(item.id),
+                      onDecrement: () => notifier.decrementItem(item.id),
                     ),
-                  ),
-                  // existing note display
-                  if (item.note != null && item.note!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                      child: Text('Note: ${item.note!}',
-                          style: const TextStyle(fontStyle: FontStyle.italic)),
-                    ),
-                  // always show add/edit note button
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.sticky_note_2, size: 18),
-                      label: Text(item.note != null && item.note!.isNotEmpty
-                          ? 'Edit Note'
-                          : 'Add Note'),
-                      onPressed: () async {
-                        final String? result = await showDialog<String>(
+                    const Spacer(),
+                    // Note button
+                    InkWell(
+                      onTap: () async {
+                        final result = await showDialog<String>(
                           context: context,
-                          builder: (final BuildContext ctx) {
-                            final TextEditingController ctl =
-                                TextEditingController(text: item.note);
+                          builder: (ctx) {
+                            final ctl = TextEditingController(text: item.note);
                             return AlertDialog(
-                              title: Text(
-                                  item.note != null && item.note!.isNotEmpty
-                                      ? 'Edit Note'
-                                      : 'Add Note'),
+                              title: Text(hasNote ? 'Edit Note' : 'Add Note'),
                               content: TextField(
                                 controller: ctl,
-                                decoration:
-                                    const InputDecoration(hintText: 'Note'),
+                                decoration: const InputDecoration(hintText: 'Add a note...'),
+                                autofocus: true,
                               ),
                               actions: [
                                 TextButton(
                                     onPressed: () => Navigator.of(ctx).pop(),
                                     child: const Text('Cancel')),
                                 ElevatedButton(
-                                    onPressed: () {
-                                      Navigator.of(ctx).pop(ctl.text);
-                                    },
+                                    onPressed: () => Navigator.of(ctx).pop(ctl.text),
                                     child: const Text('Save')),
                               ],
                             );
@@ -240,15 +234,60 @@ class CartItemsList extends StatelessWidget {
                           notifier.setItemNote(item.id, result);
                         }
                       },
+                      borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: hasNote ? PosTheme.accentBlueLight : Colors.transparent,
+                          borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              hasNote ? Icons.sticky_note_2 : Icons.sticky_note_2_outlined,
+                              size: 16,
+                              color: hasNote ? PosTheme.accentBlue : PosTheme.textHint,
+                            ),
+                            Text(
+                              hasNote ? ' Edit' : ' Note',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: hasNote ? PosTheme.accentBlue : PosTheme.textHint,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 4),
+                    // Delete button
+                    InkWell(
+                      onTap: () {
+                        notifier.removeItem(item.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Removed ${item.product.nameEn}'),
+                            action: SnackBarAction(
+                              label: 'Undo',
+                              onPressed: () => notifier.addItem(item),
+                            ),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        child: const Icon(Icons.delete_outline, size: 18, color: PosTheme.textHint),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 }
-
-// You will need to import HeldTicketsDialog from its new file.

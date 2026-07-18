@@ -20,6 +20,12 @@ export interface GeneralSettings {
   defaultInvoiceFormat: string;
   defaultReceiptFormat: string;
   showKhqr: boolean;
+  requireShiftForSales: boolean;
+  showDemoAccount: boolean;
+}
+
+export interface PublicSettings {
+  showDemoAccount: boolean;
 }
 
 export interface CompanyProfileSettings {
@@ -112,6 +118,28 @@ export interface PosQuickAction {
   visibleInRetail: boolean;
 }
 
+export interface PosOrderMode {
+  id: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+  label: string;
+  icon: string;
+  enabled: boolean;
+  order: number;
+}
+
+export interface PosOtherChargePreset {
+  id: string;
+  label: string;
+  chargeLabel: string;
+  icon: string;
+  enabled: boolean;
+  order: number;
+  amountType: 'FIXED' | 'PERCENT';
+  amount: number;
+  percent: number;
+  visibleInRestaurant: boolean;
+  visibleInRetail: boolean;
+}
+
 export interface PosMenuSection {
   id: string;
   label: string;
@@ -155,6 +183,19 @@ export interface TerminalMenuProfile {
   showDeliveryOrders?: boolean;
   showReceivables?: boolean;
   showProductionInAdmin: boolean;
+  showMoreOptionsButton?: boolean;
+  moreOptionsLabel?: string;
+  moreOptionsIcon?: string;
+  showKeyboardShortcuts?: boolean;
+  showPayButton?: boolean;
+  payButtonLabel?: string;
+  payButtonIcon?: string;
+  orderModes?: PosOrderMode[];
+  showOtherCharges?: boolean;
+  otherChargesTitle?: string;
+  otherChargesIcon?: string;
+  allowCustomOtherCharges?: boolean;
+  otherChargePresets?: PosOtherChargePreset[];
   quickActions: PosQuickAction[];
   menuSections: PosMenuSection[];
   categoryPresentation: PosCategoryPresentation[];

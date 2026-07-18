@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/product_models.dart';
 import '../services/product_service.dart';
+import '../services/demo_product_service.dart';
 
 /// A notifier that holds an asynchronous list of available product
 /// categories.  Separating this from [productsProvider] keeps the code

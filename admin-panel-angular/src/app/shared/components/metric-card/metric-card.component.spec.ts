@@ -29,7 +29,7 @@ describe('MetricCardComponent', () => {
     fixture.detectChanges();
     const iconEl = fixture.nativeElement.querySelector('app-icon');
     expect(iconEl).toBeTruthy();
-    expect(iconEl.textContent).toContain('warning');
+    expect(iconEl.querySelector('use')?.getAttribute('href')).toContain('#warning');
     const emojiEl = fixture.nativeElement.querySelector('.icon-emoji');
     expect(emojiEl).toBeNull();
   });
@@ -42,7 +42,7 @@ describe('MetricCardComponent', () => {
 
     const trendIcon = fixture.nativeElement.querySelector('.metric-trend app-icon');
     expect(trendIcon).toBeTruthy();
-    expect(trendIcon.textContent).toContain('trending_up');
+    expect(trendIcon.querySelector('use')?.getAttribute('href')).toContain('#trending_up');
     const trendEmoji = fixture.nativeElement.querySelector('.trend-icon');
     expect(trendEmoji).toBeNull();
   });

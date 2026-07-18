@@ -49,6 +49,7 @@ public class InventoryService {
         this.inventorySnapshotRepository = inventorySnapshotRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<InventoryDtos.StockResponse> listStocks(Long storeId) {
         return resolveStockItems(storeId).stream().map(this::toStockResponse).collect(Collectors.toList());
     }
@@ -118,6 +119,7 @@ public class InventoryService {
         return toStockResponse(saved);
     }
 
+    @Transactional(readOnly = true)
     public InventoryDtos.StockValuationResponse valuation(Long storeId) {
         // Use StockItem entities directly to avoid an N+1 re-fetch of Product per item
         List<StockItem> stockItems = resolveStockItems(storeId);
@@ -137,6 +139,7 @@ public class InventoryService {
         return resp;
     }
 
+    @Transactional(readOnly = true)
     public List<InventoryDtos.StockMovementResponse> movements(Long storeId) {
         // Cap at 500 most-recent movements to prevent full-table load; callers should paginate
         List<StockMovement> source = storeId != null
@@ -167,6 +170,9 @@ public class InventoryService {
         resp.setProductCode(item.getProduct().getSku());
         resp.setQuantity(item.getQuantity());
         resp.setLowStockThreshold(item.getLowStockThreshold());
+        BigDecimal unitCost = item.getProduct().getCost() == null ? BigDecimal.ZERO : item.getProduct().getCost();
+        resp.setUnitCost(unitCost);
+        resp.setTotalValue(unitCost.multiply(item.getQuantity() == null ? BigDecimal.ZERO : item.getQuantity()));
         resp.setStoreId(item.getStore().getId());
         resp.setStoreName(item.getStore().getName());
         resp.setUpdatedAt(item.getUpdatedAt());
@@ -175,6 +181,7 @@ public class InventoryService {
         return resp;
     }
 
+    @Transactional(readOnly = true)
     public List<InventoryDtos.InventoryCountEntryResponse> listCountEntries(java.time.LocalDate snapshotDate,
             Long storeId) {
         return inventorySnapshotRepository
@@ -272,7 +279,9 @@ public class InventoryService {
 
     private Store resolveStore(Long storeId) {
         if (storeId == null) {
-            throw new ApiException("storeId is required");
+            return storeRepository.findAll().stream()
+                    .findFirst()
+                    .orElseThrow(() -> new ApiException("Store not found"));
         }
         return storeRepository.findById(storeId)
                 .orElseThrow(() -> new ApiException("Store not found"));

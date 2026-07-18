@@ -2,6 +2,7 @@ package com.kaknnea.pos.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -117,7 +118,7 @@ class CustomerCreditCollectionIntegrationTest {
         .content(requestBody))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.paymentId", notNullValue()))
-        .andExpect(jsonPath("$.referenceNumber", is("COLLECT-" + customer.getId() + "-K-100")))
+        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{5}")))
         .andExpect(jsonPath("$.amountCollected", is(20.00)))
         .andReturn();
 
@@ -128,7 +129,7 @@ class CustomerCreditCollectionIntegrationTest {
         .contentType(MediaType.APPLICATION_JSON)
         .content(requestBody))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.referenceNumber", is("COLLECT-" + customer.getId() + "-K-100")))
+        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{5}")))
         .andReturn();
 
     JsonNode secondJson = objectMapper.readTree(second.getResponse().getContentAsString());
@@ -189,7 +190,7 @@ class CustomerCreditCollectionIntegrationTest {
             }
             """.formatted(openingBalance.getId())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.referenceNumber", is("COLLECT-" + customer.getId() + "-MANUAL-001")))
+        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{5}")))
         .andExpect(jsonPath("$.amountCollected", is(30.00)))
         .andExpect(jsonPath("$.allocations", hasSize(org.hamcrest.Matchers.greaterThanOrEqualTo(1))));
 

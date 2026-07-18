@@ -45,6 +45,7 @@ public class SaleDtos {
         private String deliveryAddress;
         private String deliveryLandmark;
         private String deliveryNote;
+        private String estimateExpiryDate; // for estimate/quotation creation
         @Valid
         @NotNull
         private List<SaleLineRequest> lines;
@@ -69,6 +70,7 @@ public class SaleDtos {
         private String orderDate;
         private String deliveryDate;
         private String paymentTerms;
+        private String creditDueAt;
         private Long customerId;
         private String customerName;
         private Long tableId;
@@ -85,6 +87,14 @@ public class SaleDtos {
         private String deliveryNote;
         private List<SaleLineResponse> lines;
         private List<PaymentSummary> payments;
+        // ── Estimate/Quotation fields ──
+        private String estimateExpiryDate;
+        private String estimateSentAt;
+        private String estimateAcceptedAt;
+        private String estimateDeclinedAt;
+        private String estimateDeclineReason;
+        private Long convertedFromEstimateId;
+        private Boolean isEstimate;
     }
 
     @Data
@@ -154,5 +164,11 @@ public class SaleDtos {
         @NotNull
         private String method;
         private String notes;
+    }
+
+    @Data
+    public static class DeclineEstimateRequest {
+        @NotNull
+        private String reason;
     }
 }

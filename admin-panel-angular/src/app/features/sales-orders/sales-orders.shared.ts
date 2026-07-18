@@ -1,7 +1,9 @@
 export type SalesOrderListStatusFilter = 'ALL' | 'DRAFT' | 'HOLD' | 'VOID';
 
 export interface SalesOrderLineForm {
+  clientId?: string;
   productId: number | null;
+  note: string;
   quantity: number;
   unitId: number | null;
   unitPrice: number;
@@ -21,6 +23,7 @@ export interface SalesOrderForm {
   note: string;
   invoiceDiscount: number;
   taxRate: number;
+  estimateExpiryDate: string;
   // Delivery contact
   deliveryRecipientName: string;
   deliveryPhone: string;
@@ -33,6 +36,7 @@ export interface SalesOrderPayloadLine {
   quantity: number;
   unitPrice: number;
   lineDiscount: number;
+  note: string | null;
 }
 
 export interface SalesOrderPayload {
@@ -47,6 +51,7 @@ export interface SalesOrderPayload {
   note: string | null;
   invoiceDiscount: number;
   taxRate: number;
+  estimateExpiryDate?: string;
   clientRef?: string;
   deliveryRecipientName: string | null;
   deliveryPhone: string | null;
@@ -56,6 +61,7 @@ export interface SalesOrderPayload {
 
 export function emptySalesOrderForm(): SalesOrderForm {
   const today = new Date().toISOString().slice(0, 10);
+  const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   return {
     id: null,
     customerId: null,
@@ -70,10 +76,23 @@ export function emptySalesOrderForm(): SalesOrderForm {
     note: '',
     invoiceDiscount: 0,
     taxRate: 0,
+    estimateExpiryDate: future,
     deliveryRecipientName: '',
     deliveryPhone: '',
     deliveryAddress: '',
-    lines: [{ productId: null, quantity: 1, unitId: null, unitPrice: 0 }]
+    lines: [newSalesOrderLine()]
+  };
+}
+
+export function newSalesOrderLine(overrides: Partial<SalesOrderLineForm> = {}): SalesOrderLineForm {
+  return {
+    clientId: `line_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+    productId: null,
+    note: '',
+    quantity: 1,
+    unitId: null,
+    unitPrice: 0,
+    ...overrides
   };
 }
 
@@ -88,16 +107,18 @@ export function toSalesOrderForm(order: any): SalesOrderForm {
     paymentTerms: order.paymentTerms || 'CASH',
     deliveryCharge: Number(order.deliveryCharge || 0),
     otherCharge: Number(order.otherCharge || 0),
-    depositAmount: Number(order.depositAmount || order.paidAmount || 0),
-    depositMethod: 'CASH',
+    depositAmount: Number(order.depositAmount ?? order.paidAmount ?? 0),
+    depositMethod: order.depositMethod || 'CASH',
     note: order.note || '',
     invoiceDiscount: Number(order.discountAmount || 0),
     taxRate: Number(order.taxRate || 0),
+    estimateExpiryDate: order.estimateExpiryDate || fallback.estimateExpiryDate,
     deliveryRecipientName: order.deliveryRecipientName || '',
     deliveryPhone: order.deliveryPhone || '',
     deliveryAddress: order.deliveryAddress || '',
-    lines: (order.lines || []).map((line: any) => ({
+    lines: (order.lines || []).map((line: any) => newSalesOrderLine({
       productId: Number(line.productId),
+      note: line.note || '',
       quantity: Number(line.quantity || 1),
       unitId: Number(line.unitId || line.saleUnitId || 0) || null,
       unitPrice: Number(line.unitPrice || 0)
@@ -137,6 +158,7 @@ export function buildSalesOrderPayload(
     invoiceDiscount: Number(form.invoiceDiscount || 0),
     taxRate: Number(form.taxRate || 0),
     clientRef: form.id ? undefined : `sales_order_${Date.now()}`,
+    estimateExpiryDate: form.estimateExpiryDate || undefined,
     deliveryRecipientName: form.deliveryRecipientName || null,
     deliveryPhone: form.deliveryPhone || null,
     deliveryAddress: form.deliveryAddress || null,
@@ -144,7 +166,8 @@ export function buildSalesOrderPayload(
       productId: Number(line.productId),
       quantity: Number(line.quantity),
       unitPrice: Number(line.unitPrice),
-      lineDiscount: 0
+      lineDiscount: 0,
+      note: line.note || null
     }))
   };
 }

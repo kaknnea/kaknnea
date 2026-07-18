@@ -1,0 +1,114 @@
+- generic [ref=e124]:
+  - banner [ref=e125]:
+    - link "ទៅផ្ទាំងគ្រប់គ្រង" [ref=e126] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e127]: K
+      - generic [ref=e128]:
+        - generic [ref=e129]: KAKNNEA
+        - generic [ref=e130]: POS
+    - navigation "ម៉ឺនុយចម្បង" [ref=e131]:
+      - button "បង្កើត" [ref=e133] [cursor=pointer]:
+        - img [ref=e135]
+      - button "បញ្ជី" [ref=e138] [cursor=pointer]:
+        - img [ref=e140]
+        - generic [ref=e142]: បញ្ជី
+      - button "ការលក់" [ref=e144] [cursor=pointer]:
+        - img [ref=e146]
+        - generic [ref=e148]: ការលក់
+      - button "ការទិញ" [ref=e150] [cursor=pointer]:
+        - img [ref=e152]
+        - generic [ref=e154]: ការទិញ
+      - button "ស្តុក" [ref=e156] [cursor=pointer]:
+        - img [ref=e158]
+        - generic [ref=e160]: ស្តុក
+      - button "បុគ្គលិក" [ref=e162] [cursor=pointer]:
+        - img [ref=e164]
+        - generic [ref=e166]: បុគ្គលិក
+      - button "ផ្សេងៗ" [ref=e168] [cursor=pointer]:
+        - img [ref=e170]
+        - generic [ref=e172]: ផ្សេងៗ
+      - button "របាយការណ៍" [ref=e174] [cursor=pointer]:
+        - img [ref=e176]
+        - generic [ref=e178]: របាយការណ៍
+    - generic [ref=e179]:
+      - generic [ref=e180]:
+        - button "ប្ដូរទៅភាសាខ្មែរ" [ref=e181] [cursor=pointer]: KM
+        - button "ប្ដូរទៅភាសាអង់គ្លេស" [ref=e182] [cursor=pointer]: EN
+      - button "បើកម៉ឺនុយគណនី" [ref=e184] [cursor=pointer]:
+        - generic [ref=e185]: OU
+        - generic [ref=e186]:
+          - generic [ref=e187]: Owner User
+          - generic [ref=e188]: OWNER
+        - img [ref=e190]
+  - main [ref=e192]:
+    - generic [ref=e194]:
+      - generic [ref=e195]:
+        - generic [ref=e196]:
+          - generic [ref=e197]:
+            - generic [ref=e198]: PURCHASE WORKSPACE
+            - heading "វិក្កយបត្រអ្នកផ្គត់ផ្គង់" [level=1] [ref=e199]
+          - generic [ref=e200]:
+            - link "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ថ្មី" [ref=e201] [cursor=pointer]:
+              - /url: /purchases/bills/new
+              - img [ref=e203]
+              - text: វិក្កយបត្រអ្នកផ្គត់ផ្គង់ថ្មី
+            - button "ធ្វើឱ្យស្រស់" [disabled] [ref=e205]:
+              - img [ref=e207]
+        - generic "សង្ខេបវិក័យប័ត្រអ្នកផ្គត់ផ្គង់" [ref=e209]:
+          - generic [ref=e210]:
+            - strong [ref=e211]: ៛ 0
+            - generic [ref=e212]: 0 bills
+          - generic [ref=e213]:
+            - strong [ref=e214]: ៛ 0
+            - generic [ref=e215]: សរុបបានបង់
+          - generic [ref=e216]:
+            - strong [ref=e217]: ៛ 0
+            - generic [ref=e218]: នៅសល់
+          - generic [ref=e219]:
+            - strong [ref=e220]: "0"
+            - generic [ref=e221]: វិក័យប័ត្រហួសកាលកំណត់
+      - generic [ref=e227]:
+        - generic [ref=e228]:
+          - generic [ref=e229]:
+            - img [ref=e231]
+            - textbox "ស្វែងរកវិក័យប័ត្រ អ្នកលក់ កំណត់ចំណាំ" [ref=e233]
+          - generic [ref=e234]:
+            - button "បញ្ជី" [ref=e235] [cursor=pointer]
+            - button "វិក័យប័ត្រសមតុល្យ" [ref=e236] [cursor=pointer]
+          - combobox [ref=e238]:
+            - option "All Status" [selected]
+            - option "Open"
+            - option "Partially Paid"
+            - option "Paid"
+            - option "Overdue"
+            - option "Void"
+          - button "នាំចេញ" [ref=e239] [cursor=pointer]:
+            - img [ref=e241]
+        - generic [ref=e243]:
+          - generic [ref=e244]:
+            - img [ref=e246]
+            - textbox "ពីកាលបរិច្ឆេទ" [ref=e247]: 2026-04-16
+            - generic [ref=e248]: ទៅ
+            - textbox "មកដល់បច្ចុប្បន្ន" [ref=e249]: 2026-05-16
+            - button "ជម្រះកាលបរិច្ឆេទ" [ref=e250] [cursor=pointer]:
+              - img [ref=e252]
+          - generic [ref=e254]: 0 bills
+        - table [ref=e256]:
+          - rowgroup [ref=e257]:
+            - 'row "ជ្រើសរើសវិក្កយបត្រទាំងអស់។ អ្នកផ្គត់ផ្គង់ វិក័យប័ត្រ # កាលបរិច្ឆេទវិក្កយបត្រ កាលបរិច្ឆេទបង់ប្រាក់ អាយុ ស្ថានភាព នៅសល់ Amount Action" [ref=e258]':
+              - columnheader "ជ្រើសរើសវិក្កយបត្រទាំងអស់។" [ref=e259]:
+                - checkbox "ជ្រើសរើសវិក្កយបត្រទាំងអស់។" [ref=e260]
+              - columnheader "អ្នកផ្គត់ផ្គង់" [ref=e261]
+              - 'columnheader "វិក័យប័ត្រ #" [ref=e262]'
+              - columnheader "កាលបរិច្ឆេទវិក្កយបត្រ" [ref=e263]
+              - columnheader "កាលបរិច្ឆេទបង់ប្រាក់" [ref=e264]
+              - columnheader "អាយុ" [ref=e265]
+              - columnheader "ស្ថានភាព" [ref=e266]
+              - columnheader "នៅសល់" [ref=e267]
+              - columnheader "Amount" [ref=e268]
+              - columnheader "Action" [ref=e269]
+          - rowgroup [ref=e270]:
+            - row "Loading supplier bills..." [ref=e271]:
+              - cell "Loading supplier bills..." [ref=e272]: Loading supplier bills...
+  - generic:
+    - alert

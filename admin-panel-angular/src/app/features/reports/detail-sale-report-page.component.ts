@@ -1,10 +1,12 @@
 import { DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { exportStyledExcel } from '../../shared/utils/excel-export';
 
 type FilterOption = { value: string; label: string };
 
@@ -57,7 +59,7 @@ type PaymentBreakdown = { method: string; total: number; count: number };
   standalone: true,
   imports: [FormsModule, NgFor, NgIf, NgClass, DecimalPipe, IconComponent],
   template: `
-    <div class="pos-page animate-slideUp">
+    <div class="pos-page report-wide-page animate-slideUp">
 
       <!-- ── Header ──────────────────────────────────────────────────── -->
       <section class="pos-section">
@@ -105,6 +107,13 @@ type PaymentBreakdown = { method: string; total: number; count: number };
             </select>
           </div>
           <div>
+            <label class="pos-label">{{ t('common.store') }}</label>
+            <select class="pos-input" [(ngModel)]="filters.storeId" (change)="onFilterChange()">
+              <option value="">{{ t('common.all') }}</option>
+              <option *ngFor="let o of storeOptions()" [value]="o.value">{{ o.label }}</option>
+            </select>
+          </div>
+          <div>
             <label class="pos-label">{{ t('common.cashier') }}</label>
             <select class="pos-input" [(ngModel)]="filters.cashierId" (change)="onFilterChange()">
               <option value="">{{ t('common.all') }}</option>
@@ -126,52 +135,40 @@ type PaymentBreakdown = { method: string; total: number; count: number };
         </div>
       </section>
 
-      <!-- ── KPI Cards ────────────────────────────────────────────────── -->
-      <section class="pos-section" *ngIf="summary() as s">
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div class="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white px-5 py-4">
-            <div class="pos-label mb-1">{{ t('reports.sales_detail.kpi.net_sales') }}</div>
-            <div class="text-2xl font-bold text-emerald-700">{{ formatMoney(s.totalNetSales) }}</div>
-            <div class="mt-1 text-xs text-slate-500">{{ t('reports.sales_detail.table.gross') }} {{ formatMoney(s.totalGrossSales) }}</div>
-          </div>
-          <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
-            <div class="pos-label mb-1">{{ t('reports.sales_detail.table.orders') }}</div>
-            <div class="text-2xl font-bold text-slate-800">{{ s.totalSalesCount }}</div>
-            <div class="mt-1 text-xs text-slate-500">{{ t('reports.sales_detail.footer.avg') }} {{ formatMoney(s.averageSaleAmount) }}</div>
-          </div>
-          <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
-            <div class="pos-label mb-1">{{ t('reports.sales_detail.table.paid') }}</div>
-            <div class="text-2xl font-bold text-slate-800">{{ formatMoney(s.totalPaidAmount) }}</div>
-            <div class="mt-1 text-xs text-slate-500">{{ t('reports.sales_detail.table.balance') }} {{ formatMoney(s.totalBalance) }}</div>
-          </div>
-          <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
-            <div class="pos-label mb-1">{{ t('reports.sales_detail.kpi.tax_collected') }}</div>
-            <div class="text-2xl font-bold text-slate-800">{{ formatMoney(s.totalTax) }}</div>
-            <div class="mt-1 text-xs text-slate-500">{{ t('reports.sales_detail.table.items') }} {{ s.totalItemsSold }} · {{ t('reports.sales_detail.table.discount') }} {{ formatMoney(s.totalDiscount) }}</div>
-          </div>
+      <section *ngIf="summary() as s" class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div class="pos-section !p-4">
+          <div class="pos-label">{{ t('reports.sales_detail.table.orders') }}</div>
+          <div class="mt-2 text-3xl font-bold text-slate-900">{{ s.totalSalesCount | number:'1.0-0' }}</div>
+          <div class="mt-1 text-sm font-semibold text-slate-500">{{ t('common.invoice') }}</div>
         </div>
-      </section>
-
-      <!-- ── Payment Breakdown Pills ──────────────────────────────────── -->
-      <section class="pos-section" *ngIf="paymentBreakdown().length">
-        <div class="flex flex-wrap gap-2">
-          <div
-            *ngFor="let pb of paymentBreakdown()"
-            class="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm">
-            <span class="font-semibold text-slate-700">{{ paymentLabel(pb.method) }}</span>
-            <span class="text-slate-400">·</span>
-            <span class="font-mono text-slate-600">{{ formatMoney(pb.total) }}</span>
-            <span class="text-xs text-slate-400">({{ pb.count }})</span>
-          </div>
+        <div class="pos-section !p-4">
+          <div class="pos-label">{{ t('reports.sales_detail.table.items') }}</div>
+          <div class="mt-2 text-3xl font-bold text-slate-900">{{ s.totalItemsSold | number:'1.0-2' }}</div>
+          <div class="mt-1 text-sm font-semibold text-slate-500">{{ t('common.qty') }}</div>
+        </div>
+        <div class="pos-section !p-4">
+          <div class="pos-label">{{ t('reports.sales_detail.kpi.net_sales') }}</div>
+          <div class="mt-2 text-3xl font-bold text-emerald-700">{{ formatMoney(s.totalNetSales) }}</div>
+          <div class="mt-1 text-sm font-semibold text-slate-500">{{ t('reports.sales_detail.footer.avg') }} {{ formatMoney(s.averageSaleAmount) }}</div>
+        </div>
+        <div class="pos-section !p-4">
+          <div class="pos-label">{{ t('reports.sales_detail.footer.paid') }}</div>
+          <div class="mt-2 text-3xl font-bold text-slate-900">{{ formatMoney(s.totalPaidAmount) }}</div>
+          <div class="mt-1 text-sm font-semibold text-slate-500">{{ t('reports.sales_detail.footer.discount') }} {{ formatMoney(s.totalDiscount) }}</div>
+        </div>
+        <div class="pos-section !p-4">
+          <div class="pos-label">{{ t('reports.sales_detail.footer.balance') }}</div>
+          <div class="mt-2 text-3xl font-bold" [ngClass]="s.totalBalance > 0 ? 'text-amber-700' : 'text-emerald-700'">{{ formatMoney(s.totalBalance) }}</div>
+          <div class="mt-1 text-sm font-semibold text-slate-500">{{ t('reports.sales_detail.kpi.tax_collected') }} {{ formatMoney(s.totalTax) }}</div>
         </div>
       </section>
 
       <!-- ── Detail Table ─────────────────────────────────────────────── -->
       <section class="pos-section">
-        <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
 
           <!-- Table header -->
-          <div class="hidden grid-cols-[90px_90px_150px_120px_100px_48px_1fr_1fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500 lg:grid">
+          <div class="hidden grid-cols-[90px_100px_minmax(150px,1.4fr)_120px_100px_54px_repeat(6,minmax(92px,1fr))] gap-2 border-b border-slate-200 bg-white px-4 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 lg:grid">
             <div>{{ t('common.date') }}</div>
             <div>{{ t('common.invoice') }}</div>
             <div>{{ t('common.customer') }}</div>
@@ -200,15 +197,33 @@ type PaymentBreakdown = { method: string; total: number; count: number };
           <ng-container *ngFor="let row of rows()">
             <!-- Main row -->
             <div
-              class="grid cursor-pointer grid-cols-[1fr_auto] gap-2 border-b border-slate-100 px-4 py-3 transition-colors hover:bg-slate-50 last:border-b-0 lg:grid-cols-[90px_90px_150px_120px_100px_48px_1fr_1fr_1fr_1fr_1fr_1fr]"
+              class="grid cursor-pointer grid-cols-[1fr_auto] gap-2 border-b border-slate-100 px-4 py-3 transition-colors hover:bg-slate-50 last:border-b-0 lg:grid-cols-[90px_100px_minmax(150px,1.4fr)_120px_100px_54px_repeat(6,minmax(92px,1fr))]"
               [class.bg-blue-50]="isExpanded(row.saleId)"
               (click)="toggleRow(row.saleId)">
 
               <!-- Mobile: summary block -->
               <div class="lg:contents">
                 <div class="text-xs text-slate-500 lg:text-sm">{{ formatDate(row.saleDate) }}</div>
-                <div class="font-mono text-xs font-semibold text-slate-700 lg:text-sm">#{{ row.saleNumber }}</div>
-                <div class="text-sm font-semibold text-slate-800">{{ customerLabel(row.customerName) }}</div>
+                <div class="font-mono text-xs font-semibold lg:text-sm">
+                  <button
+                    type="button"
+                    class="transition-colors text-slate-700 hover:text-emerald-700 hover:underline"
+                    (click)="openInvoice($event, row.saleId)">
+                    #{{ row.saleNumber }}
+                  </button>
+                </div>
+                <div class="text-sm font-semibold">
+                  <button
+                    *ngIf="row.customerId; else customerText"
+                    type="button"
+                    class="text-left text-slate-800 transition-colors hover:text-emerald-700 hover:underline"
+                    (click)="openCustomer($event, row.customerId)">
+                    {{ customerLabel(row.customerName) }}
+                  </button>
+                  <ng-template #customerText>
+                    <span class="text-slate-800">{{ customerLabel(row.customerName) }}</span>
+                  </ng-template>
+                </div>
                 <div class="text-xs text-slate-500 lg:text-sm">{{ row.cashierName }}</div>
                 <div class="flex items-center">
                   <span class="rounded-full px-2 py-0.5 text-xs font-medium" [ngClass]="paymentClass(row.paymentMethod)">
@@ -273,34 +288,30 @@ type PaymentBreakdown = { method: string; total: number; count: number };
               </div>
             </div>
           </ng-container>
-        </div>
-      </section>
 
-      <!-- ── Summary Footer ───────────────────────────────────────────── -->
-      <section class="pos-section" *ngIf="summary() as s">
-        <div class="flex flex-col gap-4 rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white px-5 py-5 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div class="pos-label">{{ t('reports.sales_detail.footer.total_net_sales') }}</div>
-            <div class="text-3xl font-bold text-emerald-700">{{ formatMoney(s.totalNetSales) }}</div>
-          </div>
-          <div class="grid gap-3 text-sm text-slate-600 sm:grid-cols-3 xl:grid-cols-8">
-            <div><strong>{{ t('reports.sales_detail.footer.orders') }}:</strong> {{ s.totalSalesCount }}</div>
-            <div><strong>{{ t('reports.sales_detail.footer.items') }}:</strong> {{ s.totalItemsSold }}</div>
-            <div><strong>{{ t('reports.sales_detail.footer.gross') }}:</strong> {{ formatMoney(s.totalGrossSales) }}</div>
-            <div><strong>{{ t('reports.sales_detail.footer.discount') }}:</strong> {{ formatMoney(s.totalDiscount) }}</div>
-            <div><strong>{{ t('reports.sales_detail.footer.tax') }}:</strong> {{ formatMoney(s.totalTax) }}</div>
-            <div><strong>{{ t('reports.sales_detail.footer.paid') }}:</strong> {{ formatMoney(s.totalPaidAmount) }}</div>
-            <div><strong>{{ t('reports.sales_detail.footer.balance') }}:</strong> {{ formatMoney(s.totalBalance) }}</div>
-            <div><strong>{{ t('reports.sales_detail.footer.avg') }}:</strong> {{ formatMoney(s.averageSaleAmount) }}</div>
+          <div *ngIf="summary() as s" class="border-t border-slate-200 bg-slate-50 px-4 py-4">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">
+                {{ t('reports.sales_detail.footer.total_net_sales') }}
+              </div>
+              <div class="grid gap-2 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-5">
+                <div><strong>{{ t('reports.sales_detail.footer.gross') }}:</strong> {{ formatMoney(s.totalGrossSales) }}</div>
+                <div><strong>{{ t('reports.sales_detail.footer.discount') }}:</strong> {{ formatMoney(s.totalDiscount) }}</div>
+                <div><strong>{{ t('reports.sales_detail.footer.tax') }}:</strong> {{ formatMoney(s.totalTax) }}</div>
+                <div><strong>{{ t('reports.sales_detail.footer.paid') }}:</strong> {{ formatMoney(s.totalPaidAmount) }}</div>
+                <div><strong>{{ t('reports.sales_detail.footer.balance') }}:</strong> {{ formatMoney(s.totalBalance) }}</div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
-
     </div>
   `
 })
 export class DetailSaleReportPageComponent {
   private i18n = inject(I18nService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
     onFilterChange() {
       this.loadReport();
     }
@@ -310,6 +321,7 @@ export class DetailSaleReportPageComponent {
         from: this.today(-7),
         to: this.today(0),
         customerId: '',
+        storeId: '',
         cashierId: '',
         payment: ''
       };
@@ -327,6 +339,7 @@ export class DetailSaleReportPageComponent {
     from: this.today(-7),
     to: this.today(0),
     customerId: '',
+    storeId: '',
     cashierId: '',
     payment: ''
   };
@@ -337,12 +350,14 @@ export class DetailSaleReportPageComponent {
   summary = computed<ReportSummary | null>(() => this.report()?.summary ?? null);
   paymentBreakdown = computed<PaymentBreakdown[]>(() => this.report()?.paymentBreakdown || []);
   customerOptions = computed<FilterOption[]>(() => this.report()?.customers || []);
+  storeOptions = computed<FilterOption[]>(() => this.report()?.stores || []);
   cashierOptions = computed<FilterOption[]>(() => this.report()?.cashiers || []);
   paymentOptions = computed<FilterOption[]>(() => this.report()?.paymentOptions || []);
 
   constructor() {
     this.currency.load();
     this.loadBusinessSettings();
+    this.applyRouteFilters();
     this.loadReport();
   }
 
@@ -351,6 +366,7 @@ export class DetailSaleReportPageComponent {
     this.expandedRows.clear();
     const params = new URLSearchParams({ from: this.filters.from, to: this.filters.to });
     if (this.filters.customerId) params.set('customerId', this.filters.customerId);
+    if (this.filters.storeId) params.set('storeId', this.filters.storeId);
     if (this.filters.cashierId) params.set('cashierId', this.filters.cashierId);
     if (this.filters.payment) params.set('payment', this.filters.payment);
 
@@ -371,6 +387,19 @@ export class DetailSaleReportPageComponent {
 
   isExpanded(saleId: number): boolean {
     return this.expandedRows.has(saleId);
+  }
+
+  openInvoice(event: Event, saleId: number) {
+    event.stopPropagation();
+    void this.router.navigate(['/invoice', saleId]);
+  }
+
+  openCustomer(event: Event, customerId?: number) {
+    event.stopPropagation();
+    if (!customerId) {
+      return;
+    }
+    void this.router.navigate(['/customers', customerId]);
   }
 
   exportCsv() {
@@ -434,9 +463,18 @@ export class DetailSaleReportPageComponent {
         String(s.totalGrossSales), String(s.totalDiscount), String(s.totalTax), String(s.totalNetSales), String(s.totalPaidAmount), String(s.totalBalance)]);
     }
 
-    const csv = lines.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    this.downloadBlob(blob, `sales-detail-${this.filters.from}-to-${this.filters.to}.csv`);
+    const header = lines[0];
+    const totalStart = lines.findIndex((line) => line[0] === this.t('reports.sales_detail.csv.total'));
+    exportStyledExcel({
+      fileName: `sales-detail-${this.filters.from}-to-${this.filters.to}.xls`,
+      title: this.t('reports.sales_detail.title'),
+      subtitle: `${this.filters.from} - ${this.filters.to}`,
+      sections: [{
+        headers: header,
+        rows: totalStart > 0 ? lines.slice(1, totalStart - 1) : lines.slice(1),
+        footerRows: totalStart > 0 ? [lines[totalStart]] : []
+      }]
+    });
   }
 
   printReport() {
@@ -516,35 +554,57 @@ export class DetailSaleReportPageComponent {
     const normalizedSales = sales.map((row: any) => {
       const netAmount = this.toNumber(row?.netAmount);
       const paidAmount = this.toNumber(row?.paidAmount);
+      const taxAmount = this.toNumber(row?.taxAmount);
+      const discountAmount = this.toNumber(row?.discountAmount);
+      const calculatedGross = Math.max(0, Number((netAmount + discountAmount - taxAmount).toFixed(2)));
       const balance = Math.max(0, Number((netAmount - paidAmount).toFixed(2)));
+      const items = Array.isArray(row?.items) ? row.items.map((item: any) => ({
+        ...item,
+        quantity: this.toNumber(item?.quantity),
+        unitPrice: this.toNumber(item?.unitPrice),
+        totalPrice: this.toNumber(item?.totalPrice),
+        discount: this.toNumber(item?.discount)
+      })) : [];
+      const itemTotal = items.reduce((sum: number, item: SaleItem) => sum + this.toNumber(item.totalPrice), 0);
+      const invoiceAdjustment = Number((calculatedGross - itemTotal).toFixed(2));
+      if (Math.abs(invoiceAdjustment) >= 0.01) {
+        items.push({
+          productNameEn: this.t('reports.sales_detail.adjustment'),
+          productNameKm: this.t('reports.sales_detail.adjustment'),
+          sku: '',
+          quantity: 1,
+          unitPrice: invoiceAdjustment,
+          totalPrice: invoiceAdjustment,
+          discount: 0,
+          isAdjustment: true
+        });
+      }
       return {
         ...row,
-        grossAmount: this.toNumber(row?.grossAmount),
+        grossAmount: Math.max(this.toNumber(row?.grossAmount), calculatedGross),
         netAmount,
         paidAmount,
         balance,
-        taxAmount: this.toNumber(row?.taxAmount),
-        discountAmount: this.toNumber(row?.discountAmount),
-        items: Array.isArray(row?.items) ? row.items.map((item: any) => ({
-          ...item,
-          quantity: this.toNumber(item?.quantity),
-          unitPrice: this.toNumber(item?.unitPrice),
-          totalPrice: this.toNumber(item?.totalPrice),
-          discount: this.toNumber(item?.discount)
-        })) : []
+        taxAmount,
+        discountAmount,
+        items
       };
     });
 
     const summary = report?.summary
       ? {
           ...report.summary,
-          totalGrossSales: this.toNumber(report.summary.totalGrossSales),
-          totalNetSales: this.toNumber(report.summary.totalNetSales),
+          totalGrossSales: normalizedSales.reduce((sum: number, row: any) => sum + this.toNumber(row.grossAmount), 0),
+          totalNetSales: normalizedSales.reduce((sum: number, row: any) => sum + this.toNumber(row.netAmount), 0),
           totalPaidAmount: normalizedSales.reduce((sum: number, row: any) => sum + this.toNumber(row.paidAmount), 0),
           totalBalance: normalizedSales.reduce((sum: number, row: any) => sum + this.toNumber(row.balance), 0),
-          totalTax: this.toNumber(report.summary.totalTax),
-          totalDiscount: this.toNumber(report.summary.totalDiscount),
-          averageSaleAmount: this.toNumber(report.summary.averageSaleAmount)
+          totalTax: normalizedSales.reduce((sum: number, row: any) => sum + this.toNumber(row.taxAmount), 0),
+          totalDiscount: normalizedSales.reduce((sum: number, row: any) => sum + this.toNumber(row.discountAmount), 0),
+          totalSalesCount: normalizedSales.length,
+          totalItemsSold: normalizedSales.reduce((sum: number, row: any) => sum + row.items.reduce((itemSum: number, item: SaleItem) => itemSum + ((item as any).isAdjustment ? 0 : this.toNumber(item.quantity)), 0), 0),
+          averageSaleAmount: normalizedSales.length
+            ? normalizedSales.reduce((sum: number, row: any) => sum + this.toNumber(row.netAmount), 0) / normalizedSales.length
+            : 0
         }
       : null;
 
@@ -571,6 +631,41 @@ export class DetailSaleReportPageComponent {
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const dd = String(d.getDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
+  }
+
+  private applyRouteFilters() {
+    const params = this.route.snapshot.queryParamMap;
+    this.filters = {
+      from: params.get('from') || this.filters.from,
+      to: params.get('to') || this.filters.to,
+      customerId: params.get('customerId') || this.filters.customerId,
+      storeId: params.get('storeId') || this.filters.storeId,
+      cashierId: params.get('cashierId') || this.filters.cashierId,
+      payment: params.get('payment') || this.filters.payment,
+    };
+
+    this.route.queryParamMap.subscribe((queryParams) => {
+      const nextFilters = {
+        from: queryParams.get('from') || this.today(-7),
+        to: queryParams.get('to') || this.today(0),
+        customerId: queryParams.get('customerId') || '',
+        storeId: queryParams.get('storeId') || '',
+        cashierId: queryParams.get('cashierId') || '',
+        payment: queryParams.get('payment') || '',
+      };
+
+      const changed =
+        nextFilters.from !== this.filters.from ||
+        nextFilters.to !== this.filters.to ||
+        nextFilters.customerId !== this.filters.customerId ||
+        nextFilters.storeId !== this.filters.storeId ||
+        nextFilters.cashierId !== this.filters.cashierId ||
+        nextFilters.payment !== this.filters.payment;
+
+      if (!changed) return;
+      this.filters = nextFilters;
+      this.loadReport();
+    });
   }
 
   private downloadBlob(blob: Blob, filename: string) {

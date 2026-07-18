@@ -89,8 +89,21 @@ class DeliveryNoteControllerIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+    })
     void listCreateEditAndTransitionDeliveryNotes() throws Exception {
+        mockMvc.perform(post("/api/inventory/stock-in")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productId": %d,
+                                  "quantity": 10.00,
+                                  "reason": "Delivery note test stock"
+                                }
+                                """.formatted(product.getId())))
+                .andExpect(status().isOk());
+
         String saleJson = createSalePayload("dn-flow-1");
         MvcResult saleResult = mockMvc.perform(post("/api/pos/sales")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -140,8 +153,12 @@ class DeliveryNoteControllerIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+    })
     void rejectsIneligibleDuplicateAndInvalidTransitions() throws Exception {
+        stockIn("10.00", "Delivery note validation stock");
+
         MvcResult voidSaleResult = mockMvc.perform(post("/api/pos/sales")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createSalePayload("dn-void-1")))
@@ -219,8 +236,12 @@ class DeliveryNoteControllerIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+    })
     void rejectsMismatchedSaleAndInvalidQuantity() throws Exception {
+        stockIn("10.00", "Delivery note mismatch stock");
+
         MvcResult firstSaleResult = mockMvc.perform(post("/api/pos/sales")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createSalePayload("dn-mismatch-1")))
@@ -359,6 +380,19 @@ class DeliveryNoteControllerIntegrationTest {
                   ]
                 }
                 """.formatted(saleId, deliveryDate, saleLineId, quantity);
+    }
+
+    private void stockIn(String quantity, String reason) throws Exception {
+        mockMvc.perform(post("/api/inventory/stock-in")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productId": %d,
+                                  "quantity": %s,
+                                  "reason": "%s"
+                                }
+                                """.formatted(product.getId(), quantity, reason)))
+                .andExpect(status().isOk());
     }
 
     private long asLong(MvcResult result, String jsonPath) throws Exception {

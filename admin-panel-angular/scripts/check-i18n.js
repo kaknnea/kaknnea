@@ -20,7 +20,7 @@ function findKeys() {
   const files = walk(path.join(__dirname, '../src/app'));
   const keySet = new Set();
   const usage = {};
-  const regex = /t\(\s*['\"]([^'\"]+)['\"]\s*\)/g;
+  const regex = /(?:\bthis\.i18n\.t|(?<![\w$])t)\(\s*['"]([^'"]+)['"]\s*\)/g;
   for (const file of files) {
     const content = fs.readFileSync(file, 'utf8');
     let m;
@@ -56,6 +56,9 @@ const likelyUntranslated = keys.filter((k) => {
   const ignoredKeys = new Set([
     'anna',
     'customers.form.placeholder.phone',
+    'purchases.grn.table.num',
+    'purchases.po.table.num',
+    'purchases.rfq.table.num',
     'thermal',
     'truetype'
   ]);

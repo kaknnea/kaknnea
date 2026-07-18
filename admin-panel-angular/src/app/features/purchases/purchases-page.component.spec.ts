@@ -51,11 +51,11 @@ describe('PurchasesPageComponent', () => {
   });
 
   it('renders the requested procurement tab and loads only its required data', () => {
-    expect(fixture.nativeElement.textContent).toContain('Procurement Workspace');
-    expect(fixture.nativeElement.textContent).toContain('Purchase Orders');
-    expect(fixture.nativeElement.textContent).toContain('Goods Received Notes');
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain(component.t('purchases.po.label'));
+    expect(text).toContain('Goods Receipts');
     expect(component.tab()).toBe('GRN');
-    expect(api.get).toHaveBeenCalledWith('/api/purchase-orders');
+    expect(api.get).toHaveBeenCalledWith(jasmine.stringMatching(/\/api\/purchase-orders/));
     expect(api.get).toHaveBeenCalledWith('/api/goods-receipts');
     expect(api.get).not.toHaveBeenCalledWith('/api/supplier-payments');
   });

@@ -31,6 +31,7 @@ abstract class ProductService {
 }
 
 /// Concrete implementation of ProductService using API calls.
+/// Matches backend Kaknnea REST API.
 class ApiProductService extends ProductService {
   final ApiService _api;
 
@@ -43,12 +44,22 @@ class ApiProductService extends ProductService {
     int page = 0,
     int size = 100,
   }) async {
-    final params = <String, dynamic>{
-      'page': page,
-      'size': size,
-    };
+    // For POS, use the dedicated pos-catalog endpoint (returns flat list)
+    // which is optimized for the POS screen (no pagination wrapper).
+    if (query == null && categoryId == null) {
+      final resp = await _api.get<List<dynamic>>('/api/products/pos-catalog');
+      return resp
+          .cast<Map<String, dynamic>>()
+          .map((e) => Product.fromJson(e))
+          .toList();
+    }
+
+    // For filtered searches, use the paginated search endpoint.
+    final params = <String, dynamic>{};
     if (query != null && query.isNotEmpty) params['q'] = query;
     if (categoryId != null) params['categoryId'] = categoryId;
+    params['page'] = page;
+    params['size'] = size;
 
     final resp = await _api.get<Map<String, dynamic>>('/api/products',
         queryParameters: params);
@@ -69,20 +80,21 @@ class ApiProductService extends ProductService {
 
   @override
   Future<List<Product>> getPopularProducts({int limit = 10}) async {
-    final resp = await _api.get<List<dynamic>>('/api/products/popular',
-        queryParameters: {'limit': limit});
-    return resp
+    final resp = await _api.get<List<dynamic>>('/api/products/pos-catalog');
+    final all = resp
         .cast<Map<String, dynamic>>()
         .map((e) => Product.fromJson(e))
         .toList();
+    return all.take(limit).toList();
   }
 
   @override
   Future<List<Product>> getLowStockProducts() async {
-    final resp = await _api.get<List<dynamic>>('/api/products/low-stock');
+    final resp = await _api.get<List<dynamic>>('/api/products/pos-catalog');
     return resp
         .cast<Map<String, dynamic>>()
         .map((e) => Product.fromJson(e))
+        .where((p) => p.lowStock || (p.trackInventory && p.stock <= p.lowStockThreshold))
         .toList();
   }
 
@@ -110,9 +122,4 @@ class ApiProductService extends ProductService {
   }
 }
 
-/// Provider for ProductService that chooses API implementation.
-final Provider<ProductService> productServiceProvider =
-    Provider<ProductService>((ref) {
-  final api = ref.watch(apiServiceProvider);
-  return ApiProductService(api);
-});
+// Provider moved to demo_product_service.dart

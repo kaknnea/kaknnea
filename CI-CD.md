@@ -68,22 +68,33 @@ In addition to GitHub Actions, there is a local deploy helper:
 ### Key Features
 - Builds both frontend and backend Docker images locally.
 - Exports images to tar files and copies them to the VPS.
-- Syncs the full MySQL database from local → VPS (optional via `SYNC_DB=1`).
+- Does **not** sync the database by default (`SYNC_DB=0`).
+- Syncs the full MySQL database from local → VPS only when intentionally enabled with `SYNC_DB=1`.
 - Supports non-interactive SSH (via `SSH_PASS` / ssh keys).
 - Waits for backend health by checking `/actuator/health` inside the container.
 
 ### Usage Examples
 
-#### Deploy + DB sync (non-interactive)
+#### Production deploy without DB sync
 
 ```bash
-SKIP_BACKUP=1 SYNC_DB=1 SSH_PASS='YOUR_SSH_PASSWORD' ./deploy-from-local.sh
+DEPLOY_ENV=prod SYNC_DB=0 SKIP_BACKUP=0 SSH_PASS='YOUR_SSH_PASSWORD' ./deploy-from-local.sh
 ```
 
-#### Deploy without DB sync
+#### UAT deploy without DB sync
 
 ```bash
-SKIP_BACKUP=1 ./deploy-from-local.sh
+DEPLOY_ENV=uat SYNC_DB=0 SKIP_BACKUP=0 SSH_PASS='YOUR_SSH_PASSWORD' ./deploy-from-local.sh
+```
+
+#### DB sync caution
+
+```bash
+# UAT refresh only, if intentionally replacing UAT data:
+DEPLOY_ENV=uat SYNC_DB=1 SKIP_BACKUP=0 SSH_PASS='YOUR_SSH_PASSWORD' ./deploy-from-local.sh
+
+# Production DB sync is blocked unless ALLOW_PROD_DB_SYNC=1 is also set.
+# Do not use it unless the explicit goal is to replace production data.
 ```
 
 ---
@@ -94,6 +105,8 @@ SKIP_BACKUP=1 ./deploy-from-local.sh
 - **Enable environment protection** in GitHub (require approvals before deploying).
 - **Keep secrets secure**: `VPS_SSH_KEY`, `VPS_HOST`, `VPS_USER` in GitHub Secrets.
 - **Monitor health checks** and add alerting (e.g., uptime monitor).
+- **Keep production data isolated**: deploy code with `SYNC_DB=0`; take a backup before every production update.
+- **Verify frontend bundle shape** after Angular releases: the initial bundle should stay lazy-loaded, with `main` around `108 KB` raw rather than several MB.
 
 ---
 
@@ -109,4 +122,4 @@ SKIP_BACKUP=1 ./deploy-from-local.sh
 
 ---
 
-*Last updated: 2026-03-17*
+*Last updated: 2026-05-13*

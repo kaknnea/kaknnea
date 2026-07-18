@@ -33,7 +33,7 @@ Browser / Flutter App
 │   nginx  (kaknnea-admin)    │  ← Angular SPA + reverse proxy
 │   Port 80  → 301 to HTTPS  │
 │   Port 443 → serves app     │
-│   /api/*   → backend:8081   │
+│   /api/*   → kaknnea-backend:8081 │
 │   sub_filter injects        │
 │   window.__env.apiUrl       │
 └───────────┬─────────────────┘
@@ -60,7 +60,7 @@ Browser / Flutter App
 | MySQL | 8.0 |
 | nginx | alpine |
 | Docker Compose | v5.1.0 |
-| Flyway | 9.22.3 (migrations up to V66) |
+| Flyway | 9.22.3 (migrations up to V95) |
 
 ---
 
@@ -140,7 +140,89 @@ df -h /
 
 ## 5. Deployment Workflow
 
-### 5a. Quick update (code change only)
+### 5a. Production and UAT on one VPS
+
+The VPS can run both environments, but they must stay isolated:
+
+| Environment | Domain | Deploy dir | Compose file | Containers | Database |
+| ----------- | ------ | ---------- | ------------ | ---------- | -------- |
+| Production | `https://kpos001.kaknnea.com` | `/opt/kaknnea-pos` | `docker-compose.prod.yml` | `kaknnea-*` | `kaknnea_pos` |
+| UAT | `https://kposuat.kaknnea.com` | `/opt/kaknnea-pos-uat` | `docker-compose.uat.yml` | `kaknnea-*-uat` | `kaknnea_pos_uat` |
+
+Do not point UAT at the production MySQL volume or production schema. UAT has its own Docker volumes: `db_data_uat` and `uploads_uat`.
+
+Current topology:
+
+- Production admin container (`kaknnea-admin`) owns host ports `80` and `443`.
+- The same production nginx terminates SSL for both `kpos001.kaknnea.com` and `kposuat.kaknnea.com`.
+- `kposuat.kaknnea.com` is proxied from production nginx to `kaknnea-admin-uat` on the external Docker network `kaknnea-pos-uat_kaknnea_uat`.
+- UAT remains separately deployed with its own backend, MySQL schema, Docker volume, uploads volume, and backup script.
+
+Recommended UAT bootstrap:
+
+```bash
+# On VPS
+chmod +x /opt/kaknnea-pos/scripts/bootstrap-uat-vps.sh
+/opt/kaknnea-pos/scripts/bootstrap-uat-vps.sh
+
+nano /opt/kaknnea-pos-uat/.env.uat
+chmod 600 /opt/kaknnea-pos-uat/.env.uat
+```
+
+Recommended live UAT values:
+
+```bash
+UAT_PUBLIC_URL=https://kposuat.kaknnea.com
+QR_BASE_URL=https://kposuat.kaknnea.com
+CORS_ALLOWED_ORIGINS=https://kposuat.kaknnea.com,http://38.242.243.27:8088
+UAT_BIND_IP=0.0.0.0
+UAT_ADMIN_PORT=8088
+```
+
+The direct IP URL `http://38.242.243.27:8088` can remain available for emergency testing, but normal testing should use `https://kposuat.kaknnea.com`.
+
+UAT deploy from local:
+
+```bash
+DEPLOY_ENV=uat SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
+```
+
+Production deploy from local:
+
+```bash
+DEPLOY_ENV=prod SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
+```
+
+Do not set `SYNC_DB=1` for production unless the goal is explicitly to replace production data. The script also refuses production DB sync unless `ALLOW_PROD_DB_SYNC=1` is set.
+
+One-time UAT SSL/subdomain setup:
+
+```bash
+# 1. DNS: point kposuat.kaknnea.com to 38.242.243.27.
+
+# 2. Issue the certificate. Stop kaknnea-admin briefly to free port 80.
+docker stop kaknnea-admin
+certbot certonly --standalone --non-interactive --agree-tos \
+  --email admin@kaknnea.com \
+  -d kposuat.kaknnea.com
+docker start kaknnea-admin
+
+# 3. Ensure production compose attaches admin to the UAT network.
+# docker-compose.prod.yml should include:
+#   admin.networks: [kaknnea, kaknnea_uat_proxy]
+#   networks.kaknnea_uat_proxy.external: true
+#   networks.kaknnea_uat_proxy.name: kaknnea-pos-uat_kaknnea_uat
+#
+# ⚠️ WARNING: When admin is on both networks, "backend" DNS resolves to UAT!
+# The nginx proxy_pass MUST use full container name "kaknnea-backend" not "backend".
+
+# 4. Rebuild/redeploy production admin so nginx includes the UAT virtual host.
+DEPLOY_ENV=prod SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
+```
+
+If you need to refresh UAT data from production, restore a production backup into `kaknnea_pos_uat` only, then remove or change any real customer-sensitive data before testing.
+
+### 5b. Quick update (code change only)
 
 ```bash
 # 1. Make changes locally and commit
@@ -169,15 +251,15 @@ docker compose -f docker-compose.prod.yml build
 docker compose -f docker-compose.prod.yml up -d --force-recreate
 ```
 
-### 5b. Adding a new Flyway migration
+### 5c. Adding a new Flyway migration
 
-1. Create `backend-spring-boot/src/main/resources/db/migration/V67__your_description.sql`
+1. Create `backend-spring-boot/src/main/resources/db/migration/V96__your_description.sql`
 2. Follow naming: `V{next_number}__{snake_case_description}.sql`
-3. Current latest: **V66** — next should be **V67**
+3. Current latest: **V95** — next should be **V96**
 4. Flyway runs automatically on backend startup — no manual step needed
 5. Rebuild and restart only the backend
 
-### 5c. Full rebuild from scratch on VPS
+### 5d. Full rebuild from scratch on VPS
 
 ```bash
 cd /opt/kaknnea-pos
@@ -190,7 +272,15 @@ docker compose -f docker-compose.prod.yml up -d
 
 ## 6. SSL Certificate Management
 
-Certbot manages the certificate automatically.
+Certbot manages certificates automatically.
+
+Current certificates:
+
+| Host | Purpose |
+| ---- | ------- |
+| `kpos001.kaknnea.com` | Production app |
+| `kposuat.kaknnea.com` | UAT app, proxied through production nginx |
+| `kmonitor.kaknnea.com` | Uptime Kuma |
 
 ```bash
 # Check certificate expiry
@@ -221,6 +311,39 @@ automatically reloads nginx inside the container after each successful renewal.
 2. Get new cert: `certbot certonly --standalone -d newdomain.com`
 3. Rebuild admin: `docker compose -f docker-compose.prod.yml build admin && docker compose ... up -d --force-recreate admin`
 4. Update `CORS_ALLOWED_ORIGINS` in `docker-compose.prod.yml` and restart backend
+
+---
+
+## 6a. Frontend Performance Notes
+
+The Angular admin app uses route-level lazy loading through `loadComponent` in `admin-panel-angular/src/app/app.routes.ts`.
+
+Current production build characteristics:
+
+- Initial raw JS dropped from about `3.73 MB` to about `108 KB` for `main`.
+- Initial transfer estimate dropped from about `530 KB` to about `238 KB`.
+- Heavy pages such as POS, reports, purchases, employees, settings, and invoice forms are lazy chunks.
+- Production build uses `outputHashing: "all"` so deployed assets use hashed filenames.
+- nginx must not cache Angular entry bundles forever. `main-*`, `styles-*`, `runtime-*`, and `polyfills-*` are served with `Cache-Control: no-cache, no-store, must-revalidate`.
+
+Performance smoke test commands:
+
+```bash
+cd admin-panel-angular
+npm run build
+
+curl -sS https://kpos001.kaknnea.com/ | rg -o '(main|chunk|styles)-[A-Z0-9]+\\.(js|css)' | sort | head
+MAIN_JS=$(curl -sS https://kpos001.kaknnea.com/ | rg -o 'main-[A-Z0-9]+\\.js' | head -1)
+curl -I "https://kpos001.kaknnea.com/$MAIN_JS"
+curl -sS https://kpos001.kaknnea.com/actuator/health
+curl -sS https://kposuat.kaknnea.com/actuator/health
+```
+
+Expected:
+
+- Entry JS is around `108 KB` raw, not multi-megabyte.
+- Health endpoints return `{"status":"UP"}`.
+- `/sales-receipts` renders without browser "page not responding" warnings after a hard refresh.
 
 ---
 
@@ -294,7 +417,7 @@ Stored in `/opt/kaknnea-pos/.env.prod` on VPS (never committed to git).
 ### Backend: new API endpoint (standard pattern)
 
 1. **Domain entity** → `domain/YourEntity.java` (JPA `@Entity`)
-2. **Flyway migration** → `db/migration/V{N}__description.sql` (next = **V67**)
+2. **Flyway migration** → `db/migration/V{N}__description.sql` (next = **V96**)
 3. **Repository** → `repository/YourEntityRepository.java` (extends `JpaRepository`)
 4. **DTOs** → `dto/YourDtos.java` (record-based request/response)
 5. **Service** → `service/YourService.java`
@@ -358,7 +481,7 @@ kaknnea-pos/
 │   │   └── service/         # Business logic
 │   ├── src/main/resources/
 │   │   ├── application.yml  # All app config + env var bindings
-│   │   └── db/migration/    # Flyway SQL (V1–V66)
+│   │   └── db/migration/    # Flyway SQL (V1–V95)
 │   └── Dockerfile           # Multi-stage Maven → JRE build
 │
 ├── admin-panel-angular/
@@ -517,7 +640,7 @@ Before going fully public / onboarding real customers:
 
 ---
 
-_Last updated: 2026-03-09 — Stack deployed to kpos001.kaknnea.com_
+_Last updated: 2026-05-13 — Production `kpos001.kaknnea.com` and UAT `kposuat.kaknnea.com` live on one VPS._
 
 ---
 
@@ -602,4 +725,3 @@ chmod +x /opt/kaknnea-pos/scripts/system-health.sh
 - Any of `kaknnea-mysql`, `kaknnea-backend`, `kaknnea-admin`, `kaknnea-uptime-kuma` not running
 
 If `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` are not set in `.env.prod`, the script runs silently (no alerts sent, no errors).
-

@@ -41,7 +41,7 @@ describe('InventoryPageComponent', () => {
   });
 
   it('renders tracked stock rows', () => {
-    expect(fixture.nativeElement.textContent).toContain('Inventory Workspace');
+    expect(fixture.nativeElement.textContent).toContain('Inventory Count');
     expect(fixture.nativeElement.textContent).toContain('Coffee Bean');
     expect(fixture.nativeElement.textContent).toContain('Stock Levels');
     expect(fixture.nativeElement.textContent).toContain('Inventory History');

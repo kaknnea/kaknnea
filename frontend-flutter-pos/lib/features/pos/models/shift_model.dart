@@ -26,13 +26,16 @@ class Shift {
   factory Shift.fromJson(Map<String, dynamic> json) => Shift(
         id: json['id'] as int,
         status: json['status'] as String,
-        startTime: DateTime.parse(json['startTime'] as String),
-        openingFloat: (json['openingFloat'] as num).toDouble(),
+        startTime: DateTime.parse(
+          (json['startTime'] ?? json['openedAt']) as String,
+        ),
+        openingFloat: ((json['openingFloat'] ?? json['openingCash']) as num)
+            .toDouble(),
         closedAt: json['closedAt'] != null
             ? DateTime.parse(json['closedAt'] as String)
             : null,
-        endTime: json['endTime'] != null
-            ? DateTime.parse(json['endTime'] as String)
+        endTime: (json['endTime'] ?? json['closedAt']) != null
+            ? DateTime.parse((json['endTime'] ?? json['closedAt']) as String)
             : null,
         closingCash: json['closingCash'] != null
             ? (json['closingCash'] as num).toDouble()

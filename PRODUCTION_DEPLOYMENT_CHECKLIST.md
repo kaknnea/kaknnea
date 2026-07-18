@@ -1,5 +1,33 @@
 # KAKNNEA POS - Production Deployment Checklist
 
+## Current Live Deployment
+
+| Environment | URL | VPS path | Database | Notes |
+| ----------- | --- | -------- | -------- | ----- |
+| Production | `https://kpos001.kaknnea.com` | `/opt/kaknnea-pos` | `kaknnea_pos` | Real business data |
+| UAT | `https://kposuat.kaknnea.com` | `/opt/kaknnea-pos-uat` | `kaknnea_pos_uat` | Separate test environment |
+
+Production and UAT run on the same VPS but use separate containers, databases, uploads volumes, and backup scripts. Production nginx terminates SSL for both domains and proxies `kposuat.kaknnea.com` to the UAT admin container over the UAT Docker network.
+
+Safe code deploy commands:
+
+```bash
+# Production code update: keeps production data
+DEPLOY_ENV=prod SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
+
+# UAT code update: keeps UAT data
+DEPLOY_ENV=uat SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
+```
+
+Do not use `SYNC_DB=1` on production unless the explicit goal is to replace production data. Production DB sync is blocked unless `ALLOW_PROD_DB_SYNC=1` is also set.
+
+Current frontend release standard:
+
+- Angular production build uses route-level lazy loading in `admin-panel-angular/src/app/app.routes.ts`.
+- `outputHashing: "all"` is enabled.
+- nginx serves Angular entry bundles with `Cache-Control: no-cache, no-store, must-revalidate`.
+- Expected `main-*.js` raw size is about `108 KB`; a multi-megabyte `main` bundle means route lazy loading regressed.
+
 ## Pre-Deployment Preparation
 
 ### Environment Setup
@@ -105,6 +133,9 @@
 - [ ] Test database query performance
 - [ ] Check memory and CPU usage
 - [ ] Verify response times under load
+- [ ] Verify Angular initial bundle remains lazy-loaded (`main-*.js` around 108 KB raw)
+- [ ] Browser smoke test `/dashboard`, `/sales-receipts`, and one report route
+- [ ] Confirm no "page not responding" warning in browser after deploy
 
 ## Security Validation
 
@@ -160,6 +191,8 @@
 - [ ] Configure application data backups
 - [ ] Test backup integrity
 - [ ] Set up backup retention policies
+- [ ] Confirm production backup exists before every production deploy
+- [ ] Confirm UAT backup exists before every UAT deploy
 
 ### Recovery Testing
 

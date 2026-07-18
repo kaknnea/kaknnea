@@ -1,0 +1,63 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: kaknnea-mysql-uat
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-kaknnea_pos_uat}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db_data_uat:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - kaknnea_uat
+
+  backend:
+    image: ${BACKEND_IMAGE:-kaknnea-pos-backend-uat:latest}
+    container_name: kaknnea-backend-uat
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-kaknnea_pos_uat}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      QR_BASE_URL: ${QR_BASE_URL:-https://kposuat.kaknnea.com}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://kposuat.kaknnea.com,http://38.242.243.27:8088}
+    volumes:
+      - uploads_uat:/app/uploads
+    networks:
+      - kaknnea_uat
+
+  admin:
+    image: ${ADMIN_IMAGE:-kaknnea-pos-admin-uat:latest}
+    container_name: kaknnea-admin-uat
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      UAT_PUBLIC_URL: ${UAT_PUBLIC_URL:-https://kposuat.kaknnea.com}
+    ports:
+      # Bind to localhost for a host-level HTTPS proxy. For temporary direct
+      # testing, set UAT_BIND_IP=0.0.0.0 and UAT_PUBLIC_URL=http://38.242.243.27:8088.
+      - "${UAT_BIND_IP:-127.0.0.1}:${UAT_ADMIN_PORT:-8088}:80"
+    networks:
+      - kaknnea_uat
+
+volumes:
+  db_data_uat:
+  uploads_uat:
+
+networks:
+  kaknnea_uat:
+    driver: bridge

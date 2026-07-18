@@ -5,29 +5,43 @@ import '../services/shift_service.dart';
 
 class ShiftNotifier extends StateNotifier<ShiftState> {
   final ShiftService service;
-  ShiftNotifier(this.service) : super(ShiftState(isShiftOpen: false));
+  ShiftNotifier(this.service) : super(ShiftState(isShiftOpen: false)) {
+    loadCurrentShift();
+  }
+
+  Future<void> loadCurrentShift() async {
+    try {
+      final current = await service.getCurrentShift();
+      state = ShiftState(
+        isShiftOpen: current != null && current.status.toUpperCase() == 'OPEN',
+        currentShift: current,
+      );
+    } catch (_) {
+      state = ShiftState(isShiftOpen: false, currentShift: null);
+    }
+  }
 
   /// Open a new shift with optional opening float.
   Future<void> openShift({double openingFloat = 0.0}) async {
-    // in real app call service to create shift
-    final newShift = Shift.sample().copyWith(
-      id: DateTime.now().millisecondsSinceEpoch,
-      openingFloat: openingFloat,
-      status: 'open',
-    );
+    final newShift = await service.openShift(openingFloat);
     state = ShiftState(isShiftOpen: true, currentShift: newShift);
   }
 
   /// Close the current shift.
-  Future<void> closeShift() async {
+  Future<void> closeShift({double? closingCash}) async {
     if (state.currentShift != null) {
-      final closed = state.currentShift!.copyWith(
-        status: 'closed',
-        closedAt: DateTime.now(),
-        endTime: DateTime.now(),
+      final closed = await service.closeShift(
+        state.currentShift!.id,
+        closingCash ?? state.currentShift!.openingFloat,
       );
       state = ShiftState(isShiftOpen: false, currentShift: closed);
     }
+  }
+
+  Future<Map<String, dynamic>> getClosePrecheck() async {
+    final current = state.currentShift;
+    if (current == null) return const {};
+    return service.getClosePrecheck(current.id);
   }
 }
 

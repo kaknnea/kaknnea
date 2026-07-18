@@ -31,6 +31,7 @@ class MockProductService {
     { id: 1, nameEn: 'Test Category', nameKm: 'Test Category KM' }
   ]);
   loading = signal(false);
+  catalogRevision = signal(0);
 
   loadCategories() {}
   loadProducts() {}
@@ -38,7 +39,23 @@ class MockProductService {
 
 class MockOrderService {
   cartItems = signal([
-    { id: 1, product: { id: 1, nameEn: 'Test Product', nameKm: 'Test Product KM', price: 10.00, imageUrl: 'test.jpg' }, qty: 1, unitPrice: 10.00, discount: 0 }
+    {
+      id: '1',
+      product: {
+        id: 1,
+        nameEn: 'Test Product',
+        nameKm: 'Test Product KM',
+        price: 10.00,
+        imageUrl: 'test.jpg',
+        trackInventory: true,
+        saleUnitCode: 'EACH',
+        saleUnitBaseGroup: 'COUNT',
+        availableSaleQty: 2
+      },
+      qty: 1,
+      unitPrice: 10.00,
+      discount: 0
+    }
   ]);
   subtotal = computed(() => this.cartItems().reduce((sum, item) => {
     const unitPrice = item.unitPrice ?? item.product.price;
@@ -52,7 +69,46 @@ class MockOrderService {
   lastAddedId = signal<string | null>(null);
   offlineQueue = signal([]);
   lastSyncSuccessCount = signal(0);
-  otherCharges = signal([]);
+  otherCharges = signal<any[]>([]);
+  createSaleDraft = jasmine.createSpy('createSaleDraft').and.returnValue(of({ id: 99 }));
+  updateSaleDraft = jasmine.createSpy('updateSaleDraft').and.returnValue(of({ id: 99 }));
+  paySale = jasmine.createSpy('paySale').and.returnValue(of({ status: 'PAID' }));
+  creditSale = jasmine.createSpy('creditSale').and.returnValue(of({ status: 'CREDIT' }));
+  deleteOpenTicket = jasmine.createSpy('deleteOpenTicket').and.returnValue(of({}));
+  loadHeldOrders = jasmine.createSpy('loadHeldOrders');
+  setCartFromSale = jasmine.createSpy('setCartFromSale');
+  setCartFromHeldOrder = jasmine.createSpy('setCartFromHeldOrder');
+  getOpenTicket = jasmine.createSpy('getOpenTicket').and.returnValue(of(null));
+  getSaleById = jasmine.createSpy('getSaleById').and.returnValue(of(null));
+  resumeSale = jasmine.createSpy('resumeSale').and.returnValue(of({}));
+  createOrUpdateOpenTicket = jasmine.createSpy('createOrUpdateOpenTicket').and.returnValue(of({}));
+  enqueueOffline = jasmine.createSpy('enqueueOffline');
+  clearCart = jasmine.createSpy('clearCart');
+  addItem = jasmine.createSpy('addItem').and.callFake((product: any, modifiers?: any, qty = 1) => {
+    const current = this.cartItems();
+    const existing = current.find(item => item.product.id === product.id);
+    if (existing) {
+      existing.qty += qty;
+      this.cartItems.set([...current]);
+      return;
+    }
+    this.cartItems.set([
+      ...current,
+      {
+        id: `${Date.now()}`,
+        product,
+        qty,
+        unitPrice: product.price,
+        discount: 0
+      }
+    ]);
+  });
+  updateQty = jasmine.createSpy('updateQty').and.callFake((id: string, qty: number) => {
+    this.cartItems.set(this.cartItems().map(item => item.id === id ? { ...item, qty } : item));
+  });
+  removeItem = jasmine.createSpy('removeItem').and.callFake((id: string) => {
+    this.cartItems.set(this.cartItems().filter(item => item.id !== id));
+  });
   resetSyncSuccess() {}
 }
 
@@ -77,6 +133,7 @@ class MockToastService {
   error() {}
   info() {}
   success() {}
+  warning() {}
 }
 
 class MockSearchService {
@@ -122,6 +179,7 @@ class MockTableService {
 describe('PosPageComponent UI/UX', () => {
   let fixture: ComponentFixture<PosPageComponent>;
   let component: PosPageComponent;
+  let orderService: MockOrderService;
   let saleService: MockSaleService;
   let api: MockApiService;
   let layout: MockLayoutService;
@@ -155,6 +213,7 @@ describe('PosPageComponent UI/UX', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(PosPageComponent);
     component = fixture.componentInstance;
+    orderService = TestBed.inject(OrderService) as unknown as MockOrderService;
     saleService = TestBed.inject(SaleService) as unknown as MockSaleService;
     api = TestBed.inject(ApiService) as unknown as MockApiService;
     layout = TestBed.inject(LayoutService) as unknown as MockLayoutService;
@@ -202,8 +261,8 @@ describe('PosPageComponent UI/UX', () => {
   it('should render header with logo and date/time', () => {
     const header = fixture.nativeElement.querySelector('header.pos-toolbar');
     expect(header).toBeTruthy();
-    expect(header.querySelector('.ptb-datetime')).toBeTruthy();
-    expect(header.querySelector('.ptb-clock-icon')).toBeTruthy();
+    expect(header.querySelector('.ptb-sections')).toBeTruthy();
+    expect(header.querySelector('.ptb-mode-pills')).toBeTruthy();
   });
 
   it('keyboard shortcuts should change modes and focus search', () => {
@@ -247,6 +306,15 @@ describe('PosPageComponent UI/UX', () => {
     document.body.dispatchEvent(clickEvent);
     fixture.detectChanges();
     expect(component.moreActionsOpen()).toBeFalse();
+  });
+
+  it('should clamp cart quantity to available stock for tracked products', () => {
+    component.incrementItem('1');
+    expect(orderService.updateQty).toHaveBeenCalledWith('1', 2);
+
+    orderService.updateQty.calls.reset();
+    component.incrementItem('1');
+    expect(orderService.updateQty).toHaveBeenCalledWith('1', 2);
   });
 
   it('should display prominent search/barcode input with icons', () => {
@@ -409,6 +477,71 @@ describe('PosPageComponent UI/UX', () => {
     expect(component.refundLines().length).toBe(1);
     expect(component.refundLines()[0].refundableQty).toBe(1);
     expect(component.refundForm().maxAmount).toBe(20);
+  });
+
+  it('builds draft payloads with normalized delivery and other charges', () => {
+    component.customers.set([
+      { id: 11, nameEn: 'Alice Sok', paymentTerms: 'Net 15' }
+    ]);
+    component.selectedCustomerId = 11;
+    component.mode.set('DELIVERY');
+    component.deliveryInfo.set({
+      recipientName: 'Alice',
+      phone: '012345678',
+      address: 'Street 1',
+      landmark: 'Near market',
+      note: 'Call first',
+      fee: 2.5
+    });
+    (component as any).deliveryFeeChargeId = 'delivery_fee';
+    orderService.otherCharges.set([
+      { id: 'delivery_fee', label: 'Delivery Fee', amount: 2.5 },
+      { id: 'packaging', label: 'Packaging', amount: 1.25 }
+    ]);
+
+    const payload = component.buildSalePayload();
+
+    expect(payload.paymentTerms).toBe('Net 15');
+    expect(payload.deliveryCharge).toBe(2.5);
+    expect(payload.otherCharge).toBe(1.25);
+    expect('otherCharges' in payload).toBeFalse();
+    expect(payload.deliveryRecipientName).toBe('Alice');
+    expect(payload.deliveryAddress).toBe('Street 1');
+  });
+
+  it('updates an existing draft before payment when the cart has changed', () => {
+    const firstPayload = component.buildSalePayload();
+    (component as any).rememberDraft({ id: 88 }, firstPayload);
+    orderService.cartItems.set([
+      ...orderService.cartItems(),
+      {
+        id: '2',
+        product: {
+          id: 2,
+          nameEn: 'Second Product',
+          nameKm: 'Second Product KM',
+          price: 5,
+          imageUrl: 'two.jpg',
+          trackInventory: false,
+          saleUnitCode: 'EACH',
+          saleUnitBaseGroup: 'COUNT',
+          availableSaleQty: 0
+        },
+        qty: 1,
+        unitPrice: 5,
+        discount: 0
+      }
+    ]);
+
+    component.confirmPayment([{ method: 'CASH', amount: 15 }]);
+
+    expect(orderService.updateSaleDraft).toHaveBeenCalledWith(88, jasmine.objectContaining({
+      lines: jasmine.arrayContaining([
+        jasmine.objectContaining({ productId: 1 }),
+        jasmine.objectContaining({ productId: 2 })
+      ])
+    }));
+    expect(orderService.paySale).toHaveBeenCalledWith(99, [{ method: 'CASH', amount: 15 }]);
   });
 
   it('posts a direct line-based cash refund when approval is not required', () => {

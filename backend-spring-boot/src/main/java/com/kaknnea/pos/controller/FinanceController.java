@@ -5,6 +5,7 @@ import com.kaknnea.pos.service.FinanceService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -32,7 +33,7 @@ public class FinanceController {
 
     @GetMapping("/ap-ledger")
     @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
-    public List<FinanceDtos.ApLedgerEntry> apLedger() {
-        return financeService.apLedger();
+    public List<FinanceDtos.ApLedgerEntry> apLedger(@RequestParam(defaultValue = "500") int limit) {
+        return financeService.apLedger(limit);
     }
 }

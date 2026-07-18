@@ -1,0 +1,4 @@
+[     213ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[   16029ms] [ERROR] Failed to load resource: the server responded with a status of 500 () @ http://localhost:8081/api/modifiers/products/2:0
+[  243449ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  303381ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181

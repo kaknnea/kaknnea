@@ -17,6 +17,10 @@ abstract class ShiftService {
 
   /// Opens a new shift with the provided opening cash.
   Future<Shift> openShift(double openingCash);
+
+  Future<Shift> closeShift(int shiftId, double closingCash);
+
+  Future<Map<String, dynamic>> getClosePrecheck(int shiftId);
 }
 
 /// Concrete implementation of ShiftService using ApiService.
@@ -25,7 +29,7 @@ class ApiShiftService extends ShiftService {
 
   @override
   Future<Shift?> getCurrentShift() async {
-    final response = await api.get('/shift/current');
+    final response = await api.get('/api/shifts/current');
     if (response == null) return null;
     return Shift.fromJson(response);
   }
@@ -33,10 +37,30 @@ class ApiShiftService extends ShiftService {
   @override
   Future<Shift> openShift(double openingCash) async {
     final response = await api.post(
-      '/shift/open',
+      '/api/shifts/open',
       data: {'openingCash': openingCash},
     );
     return Shift.fromJson(response);
+  }
+
+  @override
+  Future<Shift> closeShift(int shiftId, double closingCash) async {
+    final response = await api.post(
+      '/api/shifts/$shiftId/close',
+      data: {
+        'closingCash': closingCash,
+        'forceClose': false,
+      },
+    );
+    return Shift.fromJson(response);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getClosePrecheck(int shiftId) async {
+    final response = await api.get<Map<String, dynamic>>(
+      '/api/shifts/$shiftId/close-precheck',
+    );
+    return response;
   }
 }
 

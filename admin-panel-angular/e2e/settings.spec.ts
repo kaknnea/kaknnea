@@ -15,7 +15,7 @@ test.describe('Settings & Configuration', () => {
   test('general settings has a save button', async ({ page }) => {
     await page.goto('/settings');
     await expect(
-      page.getByRole('button', { name: /save|update|apply/i })
+      page.getByRole('button', { name: /save|update|apply/i }).first()
     ).toBeVisible({ timeout: 10_000 });
   });
 
@@ -27,8 +27,7 @@ test.describe('Settings & Configuration', () => {
   test('add payment method button is present', async ({ page }) => {
     await page.goto('/settings/payment-methods');
     await expect(
-      page.getByRole('button', { name: /add|new|create/i })
-        .or(page.locator('button.pos-button, a.pos-button').first())
+      page.getByRole('button', { name: /new payment method|add|new|create/i }).first()
     ).toBeVisible({ timeout: 10_000 });
   });
 

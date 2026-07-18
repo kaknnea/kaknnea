@@ -90,76 +90,77 @@ interface ProductPageResponse {
   imports: [CommonModule, FormsModule, IconComponent, MoreMenuComponent, RouterLink],
   template: `
     <div class="pos-page animate-slideUp product-workspace">
-      <div class="pos-section qb-products-hero">
+      <section class="qb-products-hero">
         <div class="qb-products-hero-top">
           <div>
-            <div class="pos-label"><app-icon name="inventory_2" size="1.25rem" ariaHidden="true"></app-icon> {{ t('products.catalog.label') }}</div>
-            <div class="pos-heading">{{ t('products.heading') }}</div>
-            <div class="pos-subtitle">{{ t('products.subtitle') }}</div>
+            <div class="qb-products-eyebrow">{{ t('products.catalog.label') }}</div>
+            <h1>{{ t('products.heading') }}</h1>
           </div>
           <div class="qb-products-hero-actions">
-            <button class="pos-secondary-button" (click)="exportProducts()"><app-icon name="download" size="1rem" ariaHidden="true"></app-icon> {{ t('products.btn.export') }}</button>
-            <button class="pos-secondary-button" (click)="loadProducts()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> {{ t('products.btn.refresh') }}</button>
-            <a class="pos-button" routerLink="/products/new"><app-icon name="add" size="1.1rem" ariaHidden="true"></app-icon> {{ t('products.btn.new_product') }}</a>
+            <a class="qb-products-primary" routerLink="/products/new"><app-icon name="add" size="1rem" ariaHidden="true"></app-icon> {{ t('products.btn.new_product') }}</a>
+            <button class="qb-products-icon-btn" (click)="loadProducts()" [disabled]="loading()" title="Refresh"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon></button>
           </div>
         </div>
 
-        <div class="qb-stats-grid">
-          <div class="qb-stat-card qb-stat-blue">
-            <div class="qb-stat-label"><app-icon name="inventory" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.total') }}</div>
-            <div class="qb-stat-value">{{ totalElements() }}</div>
-            <div class="qb-stat-copy">{{ products().length }} {{ t('products.stat.total_sub') }}</div>
+        <div class="qb-products-summary">
+          <div class="qb-products-metric">
+            <strong>{{ totalElements() }}</strong>
+            <span>{{ t('products.stat.total') }}</span>
           </div>
-          <div class="qb-stat-card qb-stat-green">
-            <div class="qb-stat-label"><app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.active') }}</div>
-            <div class="qb-stat-value">{{ activeCount() }}</div>
-            <div class="qb-stat-copy">{{ t('products.stat.active_sub') }}</div>
+          <div class="qb-products-metric">
+            <strong>{{ activeCount() }}</strong>
+            <span>{{ t('products.stat.active') }}</span>
           </div>
-          <div class="qb-stat-card qb-stat-amber">
-            <div class="qb-stat-label"><app-icon name="warning" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.low_stock') }}</div>
-            <div class="qb-stat-value">{{ lowStockCount() }}</div>
-            <div class="qb-stat-copy">{{ t('products.stat.low_stock_sub') }}</div>
+          <div class="qb-products-metric">
+            <strong>{{ lowStockCount() }}</strong>
+            <span>{{ t('products.stat.low_stock') }}</span>
           </div>
-          <div class="qb-stat-card qb-stat-emerald">
-            <div class="qb-stat-label"><app-icon name="payments" size="1rem" ariaHidden="true"></app-icon> {{ t('products.stat.stock_value') }}</div>
-            <div class="qb-stat-value">{{ currencySymbol() }} {{ estimatedInventoryValue() | number:'1.0-0' }}</div>
-            <div class="qb-stat-copy">{{ t('products.stat.stock_value_sub') }}</div>
+          <div class="qb-products-metric">
+            <strong>{{ currencySymbol() }} {{ estimatedInventoryValue() | number:'1.0-0' }}</strong>
+            <span>{{ t('products.stat.stock_value') }}</span>
           </div>
         </div>
-      </div>
+        <div class="qb-products-bar">
+          <span class="qb-products-bar-blue"></span>
+          <span class="qb-products-bar-green"></span>
+          <span class="qb-products-bar-orange"></span>
+          <span class="qb-products-bar-gray"></span>
+        </div>
+      </section>
 
-      <div class="pos-section">
+      <section class="qb-products-table-section">
         <div class="qb-toolbar">
           <div class="qb-toolbar-search">
-            <label class="pos-label">{{ t('products.filter.search') }}</label>
-            <input class="pos-input" [placeholder]="t('products.filter.search_placeholder')" [(ngModel)]="query" (keyup.enter)="applyFilters()" />
+            <app-icon name="search" size="1rem" ariaHidden="true"></app-icon>
+            <input class="qb-products-search-input" [placeholder]="t('products.filter.search_placeholder')" [ngModel]="query" (ngModelChange)="onQueryChange($event)" (keyup.enter)="applyFilters()" />
           </div>
-          <div>
-            <label class="pos-label">{{ t('products.filter.category') }}</label>
-            <select class="pos-input" [(ngModel)]="categoryFilter" (change)="applyFilters()">
+          <div class="qb-filter-shell">
+            <select class="qb-filter" [(ngModel)]="categoryFilter" (change)="applyFilters()">
               <option [ngValue]="null">{{ t('products.filter.all_categories') }}</option>
               <option *ngFor="let c of categories()" [ngValue]="c.id">{{ c.nameKm }} • {{ c.nameEn }}</option>
             </select>
           </div>
-          <div>
-            <label class="pos-label">{{ t('products.filter.status') }}</label>
-            <select class="pos-input" [(ngModel)]="statusFilter" (change)="applyFilters()">
+          <div class="qb-filter-shell">
+            <select class="qb-filter" [(ngModel)]="statusFilter" (change)="applyFilters()">
               <option value="ALL">{{ t('products.filter.all_statuses') }}</option>
               <option value="ACTIVE">{{ t('products.filter.status_active') }}</option>
               <option value="INACTIVE">{{ t('products.filter.status_inactive') }}</option>
             </select>
           </div>
-          <div>
-            <label class="pos-label">{{ t('products.filter.type') }}</label>
-            <select class="pos-input" [(ngModel)]="productTypeFilter" (change)="applyFilters()">
+          <div class="qb-filter-shell">
+            <select class="qb-filter" [(ngModel)]="productTypeFilter" (change)="applyFilters()">
               <option [ngValue]="null">{{ t('products.filter.all_types') }}</option>
               <option *ngFor="let type of productTypes" [ngValue]="type">{{ typeLabel(type) }}</option>
             </select>
           </div>
           <div class="qb-toolbar-buttons">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ products().length }} {{ t('products.filter.results') }}</div>
-            <button class="pos-secondary-button" (click)="clearFilters()">{{ t('products.btn.clear') }}</button>
+            <button class="qb-products-icon-btn" (click)="exportProducts()" title="Export"><app-icon name="download" size="1rem" ariaHidden="true"></app-icon></button>
+            <button class="qb-products-clear-btn" (click)="clearFilters()" title="Clear filters"><app-icon name="close" size="0.9rem" ariaHidden="true"></app-icon></button>
           </div>
+        </div>
+        <div class="qb-products-subtoolbar">
+          <span class="qb-products-count">{{ products().length }} {{ t('products.filter.results') }}</span>
+          <span>{{ t('products.pagination.page') }} {{ page() + 1 }} {{ t('products.pagination.of') }} {{ totalPages() || 1 }}</span>
         </div>
 
         <div *ngIf="products().length === 0" class="empty-state">
@@ -168,9 +169,9 @@ interface ProductPageResponse {
           <span>{{ t('products.empty.subtitle') }}</span>
         </div>
 
-        <div class="products-table-shell overflow-visible">
+        <div class="products-table-shell">
           <div class="products-table-header">
-            <div>{{ t('products.table.code') }}</div>
+            <div class="products-check-col"><input type="checkbox" aria-label="Select all products" /></div>
             <div>{{ t('products.table.name') }}</div>
             <div>{{ t('products.table.category') }}</div>
             <div>{{ t('products.table.quantity') }}</div>
@@ -181,24 +182,21 @@ interface ProductPageResponse {
 
           <div *ngIf="products().length > 0" class="products-table-body">
             <div *ngFor="let product of products()" class="products-row">
-              <div class="qb-code-cell">
-                <div class="qb-product-code">{{ product.sku }}</div>
-                <div class="qb-product-barcode">{{ product.barcode }}</div>
-              </div>
-
-              <div class="products-main">
+              <div class="products-check-col"><input type="checkbox" [attr.aria-label]="'Select ' + product.sku" /></div>
+              <a class="products-main product-content-link" [routerLink]="['/products', product.id]">
                 <div class="product-thumb">
-                  <img *ngIf="product.imageUrl; else thumbFallback" [src]="product.imageUrl" [alt]="product.nameEn" />
+                  <img *ngIf="product.imageUrl; else thumbFallback" [src]="secureImageUrl(product.imageUrl)" [alt]="product.nameEn" />
                   <ng-template #thumbFallback>
                     <app-icon name="inventory_2" size="1.5rem" ariaHidden="true"></app-icon>
                   </ng-template>
                 </div>
                 <div class="min-w-0">
                   <div class="font-semibold text-slate-900 line-clamp-1">{{ product.nameEn }}</div>
-                  <div class="text-sm text-slate-500 line-clamp-1">{{ product.nameKm || t('products.field.no_khmer_name') }}</div>
-                  <div class="text-xs text-slate-400 line-clamp-1">{{ typeLabel(product.productType || 'SALE_ITEM') }}</div>
+                  <div class="qb-product-code-line line-clamp-1">
+                    {{ product.sku }}<span *ngIf="product.barcode"> · {{ product.barcode }}</span>
+                  </div>
                 </div>
-              </div>
+              </a>
 
               <div class="text-sm text-slate-600">
                 <span class="qb-category-pill" [ngClass]="categoryPillClass(product.categoryNameEn || product.categoryNameKm || '')">
@@ -241,15 +239,16 @@ interface ProductPageResponse {
             </div>
           </div>
 
-          <div class="qb-table-footer mt-4">
-            <div class="text-xs text-slate-400">{{ t('products.pagination.page') }} {{ page() + 1 }} {{ t('products.pagination.of') }} {{ totalPages() || 1 }}</div>
-            <div class="flex gap-2">
-              <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">{{ t('products.btn.prev') }}</button>
-              <button class="pos-secondary-button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">{{ t('products.btn.next') }}</button>
+          <div class="qb-table-footer">
+            <div class="text-xs text-slate-500">{{ products().length }} {{ t('products.filter.results') }}</div>
+            <div class="qb-products-page-controls">
+              <button class="qb-page-btn" (click)="previousPage()" [disabled]="page() === 0" title="Previous page">&lsaquo;</button>
+              <span>{{ t('products.pagination.page') }} {{ page() + 1 }} {{ t('products.pagination.of') }} {{ totalPages() || 1 }}</span>
+              <button class="qb-page-btn" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()" title="Next page">&rsaquo;</button>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       <div *ngIf="drawerOpen()" class="drawer-overlay" (click)="closeDrawer()"></div>
       <aside *ngIf="drawerOpen()" class="product-drawer" (click)="$event.stopPropagation()">
@@ -603,144 +602,299 @@ interface ProductPageResponse {
     </div>
   `,
   styles: [`
-    .product-workspace { gap: 1.25rem; }
+    :host ::ng-deep .pos-page.product-workspace {
+      max-width: none;
+    }
+    .product-workspace {
+      gap: 0;
+      color: #111827;
+    }
     .qb-products-hero {
       display: grid;
-      gap: 1.25rem;
-      border: 1px solid #dbe4e1;
-      background: linear-gradient(180deg, #ffffff 0%, #f7faf9 100%);
+      gap: 1rem;
+      margin: -0.75rem -1rem 0;
+      padding: 1.35rem 1.5rem 1.25rem;
+      border-bottom: 1px solid #d9e2ea;
+      background: #eef3f4;
     }
     .qb-products-hero-top {
       display: flex;
-      align-items: flex-start;
+      align-items: start;
       justify-content: space-between;
       gap: 1rem;
-      flex-wrap: wrap;
     }
-    .qb-products-hero-actions {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-    .qb-stats-grid {
-      display: grid;
-      gap: 1rem;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-    .qb-stat-card {
-      display: grid;
-      gap: 0.35rem;
-      padding: 1rem;
-      border-radius: 1rem;
-      border: 1px solid transparent;
-    }
-    .qb-stat-blue {
-      background: linear-gradient(180deg, #eef5ff, #dbeafe);
-      border-color: #bfd6ff;
-    }
-    .qb-stat-green {
-      background: linear-gradient(180deg, #ecfdf5, #d1fae5);
-      border-color: #a7f3d0;
-    }
-    .qb-stat-amber {
-      background: linear-gradient(180deg, #fff7ed, #ffedd5);
-      border-color: #fed7aa;
-    }
-    .qb-stat-emerald {
-      background: linear-gradient(180deg, #ecfdf5, #dcfce7);
-      border-color: #bbf7d0;
-    }
-    .qb-stat-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      color: #35574d;
-      font-size: 0.78rem;
+    .qb-products-eyebrow {
+      color: #4b5563;
+      font-size: 0.75rem;
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
-    .qb-stat-value {
-      color: #102f28;
-      font-size: 1.8rem;
-      font-weight: 900;
-      line-height: 1.1;
+    .qb-products-hero h1 {
+      margin: 0.25rem 0 0;
+      color: #111827;
+      font-size: clamp(1.45rem, 2vw, 1.9rem);
+      line-height: 1.15;
+      font-weight: 800;
     }
-    .qb-stat-copy {
-      color: #60756d;
-      font-size: 0.82rem;
+    .qb-products-hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .qb-products-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-height: 2.35rem;
+      padding: 0 1rem;
+      border: 1px solid #108000;
+      border-radius: 0.25rem;
+      background: #2ca01c;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .qb-products-primary:hover { background: #23830f; }
+    .qb-products-icon-btn,
+    .qb-page-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.35rem;
+      height: 2.35rem;
+      border: 1px solid #b9c4cc;
+      border-radius: 0.25rem;
+      background: #fff;
+      color: #374151;
+      cursor: pointer;
+    }
+    .qb-products-icon-btn:hover:not(:disabled),
+    .qb-page-btn:hover:not(:disabled) {
+      border-color: #6b7280;
+      background: #f4f6f8;
+    }
+    .qb-products-icon-btn:disabled,
+    .qb-page-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .qb-products-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0;
+    }
+    .qb-products-metric {
+      min-width: 0;
+      padding: 0.45rem 1.25rem 0.35rem 0;
+    }
+    .qb-products-metric strong {
+      display: block;
+      color: #1f2937;
+      font-size: clamp(1.1rem, 1.45vw, 1.45rem);
+      line-height: 1.15;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+    .qb-products-metric span {
+      display: block;
+      margin-top: 0.25rem;
+      color: #4b5563;
+      font-size: 0.86rem;
+      font-weight: 650;
+    }
+    .qb-products-bar {
+      display: grid;
+      grid-template-columns: 2.3fr 1.3fr 0.7fr 1fr;
+      gap: 2px;
+      height: 1.15rem;
+      overflow: hidden;
+      border-radius: 0.2rem;
+      background: #cfd8dc;
+    }
+    .qb-products-bar span { min-width: 0; }
+    .qb-products-bar-blue { background: #61a8e8; }
+    .qb-products-bar-green { background: #2ca01c; }
+    .qb-products-bar-orange { background: #ff7a00; }
+    .qb-products-bar-gray { background: #b9c0c4; }
+    .qb-products-table-section {
+      margin: 0 -1rem;
+      padding: 1rem 1.5rem 1.5rem;
+      background: #fff;
     }
     .qb-toolbar {
       display: grid;
-      gap: 0.75rem;
-      align-items: end;
-      grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(11rem, 0.75fr)) auto;
+      grid-template-columns: minmax(18rem, 28rem) repeat(3, minmax(9rem, 13rem)) auto;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.65rem;
     }
     .qb-toolbar-search {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
       min-width: 0;
+      min-height: 2.5rem;
+      border: 1px solid #b8c4ce;
+      border-radius: 0.25rem;
+      padding: 0 0.65rem;
+      background: #fff;
+      color: #64748b;
+    }
+    .qb-toolbar-search:focus-within,
+    .qb-filter-shell:focus-within {
+      border-color: #2ca01c;
+      box-shadow: 0 0 0 1px #2ca01c inset;
+    }
+    .qb-products-search-input {
+      border: 0;
+      outline: 0;
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      color: #111827;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .qb-filter-shell {
+      min-height: 2.5rem;
+      border: 1px solid #b8c4ce;
+      border-radius: 0.25rem;
+      background: #fff;
+      padding: 0 0.55rem;
+      display: flex;
+      align-items: center;
+    }
+    .qb-filter {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: #111827;
+      font-size: 0.88rem;
+      font-weight: 650;
     }
     .qb-toolbar-buttons {
       display: flex;
-      align-items: end;
+      align-items: center;
       gap: 0.5rem;
       flex-wrap: wrap;
       justify-content: flex-end;
     }
+    .qb-products-clear-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.35rem;
+      height: 2.35rem;
+      border-radius: 0.25rem;
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      color: #dc2626;
+      cursor: pointer;
+    }
+    .qb-products-clear-btn:hover {
+      background: #fef2f2;
+      border-color: #f87171;
+    }
+    .qb-products-subtoolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      color: #64748b;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 0.7rem;
+      flex-wrap: wrap;
+    }
+    .qb-products-count {
+      color: #64748b;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 0.25rem 0.7rem;
+      white-space: nowrap;
+    }
     .products-table-shell {
       border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      background: linear-gradient(180deg, #ffffff, #f8fafc);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+      border-radius: 1.5rem;
+      background: #fff;
+      overflow-x: auto;
     }
     .products-table-header,
     .products-row {
       display: grid;
-      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 0.85fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) auto;
-      gap: 1rem;
+      grid-template-columns: 2.5rem minmax(18rem, 1.7fr) minmax(10rem, 0.9fr) minmax(8rem, 0.75fr) minmax(8rem, 0.8fr) minmax(8rem, 0.8fr) 7rem;
+      gap: 0;
       align-items: center;
+      min-width: 1100px;
     }
     .products-table-header {
-      padding: 0.7rem 1rem;
-      color: #64748b;
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.18em;
+      color: #0f172a;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
-      background: rgba(248, 250, 252, 0.8);
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .products-table-header > div,
+    .products-row > div {
+      padding: 1rem 1.1rem;
+    }
+    .products-check-col {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .products-check-col input {
+      width: 1rem;
+      height: 1rem;
+      accent-color: #2ca01c;
     }
     .products-table-body {
       overflow: visible;
-      background: rgba(255,255,255,0.92);
+      background: #fff;
     }
     .products-row {
-      padding: 1rem;
-      border-top: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      transition: background 0.12s ease;
     }
-    .products-row:first-child { border-top: 0; }
-    .qb-code-cell {
-      min-width: 0;
-    }
-    .qb-product-code {
+    .products-row:hover { background: #f8fafc; }
+    .qb-product-code-line {
+      margin-top: 0.25rem;
       color: #0f172a;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-      font-size: 0.86rem;
-      font-weight: 800;
-    }
-    .qb-product-barcode {
-      color: #94a3b8;
-      font-size: 0.74rem;
-      margin-top: 0.2rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      opacity: 0.72;
     }
     .products-main {
       display: flex;
       align-items: center;
-      gap: 0.85rem;
+      gap: 0.75rem;
       min-width: 0;
     }
+    .product-content-link {
+      color: inherit;
+      text-decoration: none;
+      border-radius: 0.35rem;
+      transition: color 0.12s ease, background 0.12s ease;
+    }
+    .product-content-link:hover .font-semibold {
+      color: #1d4ed8;
+      text-decoration: underline;
+    }
     .product-thumb {
-      width: 3.25rem;
-      height: 3.25rem;
-      border-radius: 1rem;
+      width: 2.6rem;
+      height: 2.6rem;
+      border-radius: 0.35rem;
       background: linear-gradient(145deg, #edf6f1, #d8ebe2);
       display: inline-flex;
       align-items: center;
@@ -852,6 +1006,17 @@ interface ProductPageResponse {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      min-width: 1100px;
+      padding: 0.9rem 1rem;
+      border-top: 1px solid #e2e8f0;
+    }
+    .qb-products-page-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      color: #334155;
+      font-size: 0.86rem;
+      font-weight: 800;
     }
     .drawer-overlay {
       position: fixed;
@@ -944,15 +1109,11 @@ interface ProductPageResponse {
       background: #f8fbf9;
     }
     @media (max-width: 1200px) {
-      .qb-stats-grid {
+      .qb-products-summary {
         grid-template-columns: 1fr 1fr;
       }
       .qb-toolbar {
         grid-template-columns: 1fr 1fr;
-      }
-      .products-table-header,
-      .products-row {
-        grid-template-columns: 1fr;
       }
       .products-actions {
         justify-content: flex-start;
@@ -960,7 +1121,7 @@ interface ProductPageResponse {
     }
     @media (max-width: 900px) {
       .qb-toolbar,
-      .qb-stats-grid {
+      .qb-products-summary {
         grid-template-columns: 1fr;
       }
       .qb-toolbar-buttons,
@@ -1017,6 +1178,8 @@ export class ProductsPageComponent {
   stockTrackedFilter: ProductFilterOption = 'ALL';
   purchasableFilter: ProductFilterOption = 'ALL';
   productTypeFilter: string | null = null;
+  private filterApplyTimer: ReturnType<typeof setTimeout> | null = null;
+  private productLoadSeq = 0;
   productTypes = ['SALE_ITEM', 'STOCK_ITEM', 'SERVICE', 'INGREDIENT', 'CONVERSION_ONLY', 'VARIANT_PARENT', 'VARIANT', 'BUNDLE'];
   bundleModes = ['ASSEMBLED_ON_SALE', 'PREBUILT_STOCK'];
   priceListForm: PriceListFormModel = this.emptyPriceListForm();
@@ -1167,6 +1330,7 @@ export class ProductsPageComponent {
   }
 
   loadProducts() {
+    const loadSeq = ++this.productLoadSeq;
     this.loading.set(true);
     const params: string[] = [`page=${this.page()}`, `size=${this.size}`];
     if (this.query.trim()) params.push(`q=${encodeURIComponent(this.query.trim())}`);
@@ -1182,13 +1346,16 @@ export class ProductsPageComponent {
 
     this.api.get<ProductPageResponse>(`/api/products?${params.join('&')}`).subscribe({
       next: (res) => {
+        if (loadSeq !== this.productLoadSeq) return;
         const content = res?.content || [];
         this.products.set(content);
         this.totalPages.set(res?.totalPages ?? 0);
         this.totalElements.set(res?.totalElements ?? content.length);
       },
       error: (err) => this.toast.error(err.error?.message || this.t('products.toast.error_load')),
-      complete: () => this.loading.set(false)
+      complete: () => {
+        if (loadSeq === this.productLoadSeq) this.loading.set(false);
+      }
     });
   }
 
@@ -1200,8 +1367,22 @@ export class ProductsPageComponent {
   }
 
   applyFilters() {
+    if (this.filterApplyTimer) {
+      clearTimeout(this.filterApplyTimer);
+      this.filterApplyTimer = null;
+    }
     this.page.set(0);
     this.loadProducts();
+  }
+
+  scheduleFilterApply() {
+    if (this.filterApplyTimer) clearTimeout(this.filterApplyTimer);
+    this.filterApplyTimer = setTimeout(() => this.applyFilters(), 250);
+  }
+
+  onQueryChange(value: string) {
+    this.query = value;
+    this.scheduleFilterApply();
   }
 
   clearFilters() {
@@ -1445,6 +1626,24 @@ export class ProductsPageComponent {
     this.history.set([]);
     this.loadHistory(product.id);
     this.drawerOpen.set(true);
+  }
+
+  secureImageUrl(url: string | null | undefined) {
+    const value = url?.trim();
+    if (!value) return '';
+    if (typeof window === 'undefined' || window.location.protocol !== 'https:' || !value.startsWith('http://')) {
+      return value;
+    }
+    try {
+      const parsed = new URL(value);
+      if (parsed.hostname === window.location.hostname) {
+        parsed.protocol = 'https:';
+        return parsed.toString();
+      }
+    } catch {
+      return value;
+    }
+    return value;
   }
 
   closeDrawer() {

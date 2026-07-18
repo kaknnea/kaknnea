@@ -89,6 +89,10 @@ import { CurrencyService } from '../../core/services/currency.service';
 
             <!-- Totals breakdown -->
             <div class="border-t border-dashed border-gray-300 pt-3 space-y-1">
+              <div *ngIf="customerName" class="flex justify-between text-gray-600">
+                <span>Customer</span>
+                <span class="font-semibold text-right">{{ customerName }}</span>
+              </div>
               <div class="flex justify-between text-gray-600">
                 <span>Subtotal</span>
                 <span>{{ fmt(calcSubtotal()) }}</span>
@@ -113,6 +117,14 @@ import { CurrencyService } from '../../core/services/currency.service';
               <div *ngIf="currency === 'KHR'" class="flex justify-between" style="margin-top:-2px; margin-bottom:4px;">
                 <span style="font-size:10px; font-style:italic; color:#6b7280;">≈ USD</span>
                 <span style="font-size:11px; font-weight:600; color:#374151;">{{ currencySymbol() }} {{ (total / usdToKhr).toFixed(2) }}</span>
+              </div>
+              <div *ngIf="customerName" class="flex justify-between text-gray-600">
+                <span>Old Balance</span>
+                <span>{{ fmt(oldBalance) }}</span>
+              </div>
+              <div *ngIf="customerName" class="flex justify-between font-semibold text-amber-700">
+                <span>Total Balance</span>
+                <span>{{ fmt(totalBalance) }}</span>
               </div>
             </div>
 
@@ -162,6 +174,9 @@ export class ReceiptPreviewModalComponent {
   @Input() currency = 'USD';
   @Input() usdToKhr = 4100;
   @Input() deliveryInfo: { recipientName: string; phone: string; address: string; landmark: string; note: string; fee: number } | null = null;
+  @Input() customerName = '';
+  @Input() oldBalance = 0;
+  @Input() totalBalance = 0;
   @Output() proceed = new EventEmitter<void>();
   @Output() close = new EventEmitter<void>();
 

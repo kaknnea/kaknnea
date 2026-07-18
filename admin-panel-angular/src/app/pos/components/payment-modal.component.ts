@@ -497,6 +497,9 @@ import { CurrencyService } from '../../core/services/currency.service';
       [receiptFormat]="receiptFormatLabel"
       [currency]="currency"
       [usdToKhr]="usdToKhr"
+      [customerName]="selectedCustomerName"
+      [oldBalance]="selectedCustomerBalance"
+      [totalBalance]="projectedCustomerBalance"
       (proceed)="submitPayment()"
       (close)="showReceiptPreview.set(false)">
     </app-receipt-preview-modal>
@@ -522,6 +525,7 @@ export class PaymentModalComponent implements OnChanges {
   @Input() canCreditSale = false;
   @Input() creditSaleReason = '';
   @Input() selectedCustomerName = '';
+  @Input() selectedCustomerBalance = 0;
 
   @Output() close = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<any>();
@@ -578,6 +582,19 @@ export class PaymentModalComponent implements OnChanges {
 
   get remaining(): number { return Math.max(0, this.total - this.paidTotal); }
   get changeDue(): number { return Math.max(0, this.paidTotal - this.total); }
+  get projectedCustomerBalance(): number {
+    const current = this.toNum(this.selectedCustomerBalance);
+    if (!this.selectedCustomerName) {
+      return current;
+    }
+    if (this.workflow === 'CREDIT') {
+      return current + this.total;
+    }
+    if (this.workflow === 'PARTIAL_CREDIT') {
+      return current + this.remaining;
+    }
+    return current;
+  }
 
   get paymentError(): string | null {
     if (this.workflow === 'CREDIT') {

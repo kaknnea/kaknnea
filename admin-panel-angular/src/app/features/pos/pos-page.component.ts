@@ -29,10 +29,11 @@ import { KeyboardShortcutService } from '../../core/services/keyboard-shortcut.s
 import { CustomerDisplayService } from '../../pos/services/customer-display.service';
 import { SidebarStateService } from '../../core/layout/sidebar-state.service';
 import { SettingsDataService } from '../settings/settings-data.service';
-import { PosMenuSection, PosQuickAction, TerminalMenuProfile } from '../settings/settings.models';
+import { OpenTicketSettings, PosMenuSection, PosOtherChargePreset, PosQuickAction, TerminalMenuProfile } from '../settings/settings.models';
 import { I18nService } from '../../core/services/i18n.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { formatCurrency } from '../../core/utils/currency.util';
+import { Observable, of, tap } from 'rxjs';
 
 interface RefundLineForm {
   saleLineId: number;
@@ -85,10 +86,10 @@ interface RefundLineForm {
 
           <!-- Header actions -->
           <div class="ptb-top-actions">
-            <div class="relative">
+            <div class="relative" *ngIf="posLayout().showMoreOptionsButton !== false">
               <button class="ptb-more-btn ptb-more-btn-prominent" (click)="toggleMoreActionsMenu()">
-                <app-icon name="more_vert" size="1.1rem" ariaHidden="true"></app-icon>
-                <span>{{ t('common.more_options') }}</span>
+                <app-icon [name]="posLayout().moreOptionsIcon || 'more_vert'" size="1.1rem" ariaHidden="true"></app-icon>
+                <span>{{ posLayout().moreOptionsLabel || t('common.more_options') }}</span>
               </button>
 
               <div *ngIf="moreActionsOpen()" class="ptb-more-menu">
@@ -97,6 +98,7 @@ interface RefundLineForm {
                   <button
                     *ngFor="let action of cashierQuickActions()"
                     class="ptb-more-item"
+                    [disabled]="quickActionDisabled(action.id)"
                     (click)="triggerQuickAction(action.id)"
                   >
                     <app-icon [name]="action.icon" size="1rem" ariaHidden="true"></app-icon>
@@ -104,24 +106,6 @@ interface RefundLineForm {
                   </button>
                   <div class="ptb-more-divider"></div>
                 </ng-container>
-                <!-- Fixed system actions -->
-                <button class="ptb-more-item" (click)="openMoreAction('bill')">
-                  <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
-                  <span>{{ t('pos.cashier.print_bill') }}</span>
-                </button>
-                <button class="ptb-more-item" (click)="openMoreAction('refund')">
-                  <app-icon name="undo" size="1rem" ariaHidden="true"></app-icon>
-                  <span>{{ t('pos.cashier.refund_sale') }}</span>
-                </button>
-                <button class="ptb-more-item" [disabled]="!canCreditSale()" (click)="openMoreAction('credit')">
-                  <app-icon name="credit_card" size="1rem" ariaHidden="true"></app-icon>
-                  <span>{{ t('pos.cashier.credit_sale') }}</span>
-                </button>
-                <div class="ptb-more-divider"></div>
-                <button class="ptb-more-item ptb-more-item-muted" (click)="toggleShortcuts()">
-                  <app-icon name="keyboard" size="1rem" ariaHidden="true"></app-icon>
-                  <span>Keyboard shortcuts</span>
-                </button>
               </div>
             </div>
           </div>
@@ -133,17 +117,16 @@ interface RefundLineForm {
           <!-- Mode pills -->
           <div class="ptb-mode-group">
             <div class="ptb-mode-pills">
-              <button class="ptb-mode-pill" [class.ptb-mode-active]="mode() === 'DINE_IN'" (click)="setMode('DINE_IN')">
-                <app-icon name="restaurant" size="0.95rem" ariaHidden="true"></app-icon>
-                <span>{{ t('pos.cashier.mode_dine_in') }}</span>
-              </button>
-              <button class="ptb-mode-pill" [class.ptb-mode-active]="mode() === 'TAKEAWAY'" (click)="setMode('TAKEAWAY')">
-                <app-icon name="shopping_bag" size="0.95rem" ariaHidden="true"></app-icon>
-                <span>{{ t('pos.cashier.mode_takeaway') }}</span>
-              </button>
-              <button class="ptb-mode-pill" [class.ptb-mode-active]="mode() === 'DELIVERY'" (click)="setMode('DELIVERY')">
-                <app-icon name="local_shipping" size="0.95rem" ariaHidden="true"></app-icon>
-                <span>{{ t('pos.cashier.mode_delivery') }}</span>
+              <button
+                *ngFor="let orderMode of enabledOrderModes()"
+                class="ptb-mode-pill"
+                [class.ptb-mode-active]="mode() === orderMode.id"
+                [disabled]="orderMode.id === 'DINE_IN' && !canUseTables()"
+                (click)="setMode(orderMode.id)"
+                [title]="orderMode.id === 'DINE_IN' && !canUseTables() ? 'Dine-in requires tables enabled in POS layout settings' : orderMode.label"
+              >
+                <app-icon [name]="orderMode.icon" size="0.95rem" ariaHidden="true"></app-icon>
+                <span>{{ orderModeLabel(orderMode) }}</span>
               </button>
             </div>
           </div>
@@ -164,7 +147,7 @@ interface RefundLineForm {
           <div class="ptb-spacer"></div>
 
           <!-- Shortcuts (keyboard icon, compact) -->
-          <button class="ptb-shortcut-btn" (click)="toggleShortcuts()" type="button" title="Keyboard shortcuts">
+          <button *ngIf="posLayout().showKeyboardShortcuts !== false" class="ptb-shortcut-btn" (click)="toggleShortcuts()" type="button" title="Keyboard shortcuts">
             <app-icon name="keyboard" size="1.1rem" ariaHidden="true"></app-icon>
           </button>
 
@@ -310,6 +293,7 @@ interface RefundLineForm {
                   [product]="p"
                   [currency]="getCurrency()"
                   [cartQty]="cartQtyMap().get(p.id) ?? 0"
+                  [subtractCartQty]="!(lastDraftSaleId || activeOpenTicketId)"
                   (add)="openModifiers($event)"
                 ></pos-product-card>
               </div>
@@ -451,13 +435,14 @@ interface RefundLineForm {
 
 
           <!-- ── Other Charges Panel ── -->
-          <div class="pos-side-surface charges-panel">
+          <div *ngIf="posLayout().showOtherCharges !== false" class="pos-side-surface charges-panel">
             <div class="charges-header">
               <div class="flex items-center gap-2">
-                <app-icon name="add_circle" size="1rem" ariaHidden="true" class="text-slate-500"></app-icon>
-                <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">Other Charges</span>
+                <app-icon [name]="posLayout().otherChargesIcon || 'add_circle'" size="1rem" ariaHidden="true" class="text-slate-500"></app-icon>
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">{{ posLayout().otherChargesTitle || 'Other Charges' }}</span>
               </div>
-              <button class="charges-add-btn"
+              <button *ngIf="posLayout().allowCustomOtherCharges !== false"
+                      class="charges-add-btn"
                       [attr.aria-label]="showOtherChargeForm() ? 'Collapse other charges' : 'Add other charge'"
                       (click)="showOtherChargeForm.set(!showOtherChargeForm())">
                 <app-icon [name]="showOtherChargeForm() ? 'remove' : 'add'" size="0.9rem" ariaHidden="true"></app-icon>
@@ -465,23 +450,15 @@ interface RefundLineForm {
             </div>
 
             <!-- Quick presets -->
-            <div class="charges-presets">
-              <button class="charge-preset-btn" (click)="addQuickCharge('Packaging', getCurrency() === 'KHR' ? 1000 : 0.25)">
-                <app-icon name="inventory_2" size="0.8rem" ariaHidden="true"></app-icon>
-                Pack
-              </button>
-              <button class="charge-preset-btn" (click)="addQuickCharge('Service Charge', serviceCharge10())">
-                <app-icon name="room_service" size="0.8rem" ariaHidden="true"></app-icon>
-                Service 10%
-              </button>
-              <button class="charge-preset-btn" (click)="addQuickCharge('Rush Fee', getCurrency() === 'KHR' ? 2000 : 0.50)">
-                <app-icon name="bolt" size="0.8rem" ariaHidden="true"></app-icon>
-                Rush
+            <div *ngIf="enabledOtherChargePresets().length" class="charges-presets">
+              <button *ngFor="let preset of enabledOtherChargePresets()" class="charge-preset-btn" (click)="addPresetCharge(preset)">
+                <app-icon [name]="preset.icon || 'add_circle'" size="0.8rem" ariaHidden="true"></app-icon>
+                {{ preset.label }}
               </button>
             </div>
 
             <!-- Custom charge form -->
-            <div *ngIf="showOtherChargeForm()" class="charges-form">
+            <div *ngIf="showOtherChargeForm() && posLayout().allowCustomOtherCharges !== false" class="charges-form">
               <input class="delivery-input"
                      type="text"
                      placeholder="Charge label…"
@@ -529,6 +506,10 @@ interface RefundLineForm {
             [payDisabledReason]="creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''"
             [creditDisabled]="!canCreditSale()"
             [creditDisabledReason]="creditSaleTooltip()"
+            [showPayButton]="posLayout().showPayButton !== false"
+            [payButtonLabel]="posLayout().payButtonLabel || ''"
+            [payButtonIcon]="posLayout().payButtonIcon || 'credit_card'"
+            [cartActions]="cartQuickActions()"
             [otherCharges]="orderService.otherCharges()"
             [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
             (increment)="incrementItem($event)"
@@ -542,7 +523,7 @@ interface RefundLineForm {
             (hold)="holdOrder()"
             (noteItem)="openItemNote($event)"
             (priceChange)="updateItemPrice($event)"
-            (qtyChange)="orderService.updateQty($event.id, $event.qty)"
+            (qtyChange)="updateItemQty($event.id, $event.qty)"
             (editDelivery)="openDeliveryModal()"
           ></pos-cart-panel>
         </div>
@@ -592,6 +573,10 @@ interface RefundLineForm {
             [payDisabledReason]="creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''"
             [creditDisabled]="!canCreditSale()"
             [creditDisabledReason]="creditSaleTooltip()"
+            [showPayButton]="posLayout().showPayButton !== false"
+            [payButtonLabel]="posLayout().payButtonLabel || ''"
+            [payButtonIcon]="posLayout().payButtonIcon || 'credit_card'"
+            [cartActions]="cartQuickActions()"
             [otherCharges]="orderService.otherCharges()"
             [deliveryInfo]="mode() === 'DELIVERY' ? deliveryInfo() : null"
             [showCustomerSummary]="layout.isMobile()"
@@ -608,7 +593,7 @@ interface RefundLineForm {
             (hold)="holdOrder()"
             (noteItem)="openItemNote($event)"
             (priceChange)="updateItemPrice($event)"
-            (qtyChange)="orderService.updateQty($event.id, $event.qty)"
+            (qtyChange)="updateItemQty($event.id, $event.qty)"
             (editDelivery)="openDeliveryModal()"
             (customerClick)="openCustomerPicker()"
           ></pos-cart-panel>
@@ -695,6 +680,7 @@ interface RefundLineForm {
         [canCreditSale]="canCreditSale()"
         [creditSaleReason]="creditSaleTooltip()"
         [selectedCustomerName]="getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || ''"
+        [selectedCustomerBalance]="getCustomerCreditBalance()"
         (close)="showPayment.set(false)"
         (confirm)="confirmPayment($event)"
         (confirmPrint)="confirmPayment($event, true)"
@@ -1196,6 +1182,7 @@ export class PosPageComponent {
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
   apiBase = (window as any).__env?.apiUrl || 'http://localhost:8080';
   lastDraftSaleId: number | null = null;
+  lastDraftSignature: string | null = null;
   activeOpenTicketId: number | null = null;
   productService = inject(ProductService);
   orderService = inject(OrderService);
@@ -1309,9 +1296,37 @@ export class PosPageComponent {
     showDeliveryOrders: true,
     showReceivables: true,
     showProductionInAdmin: true,
+    showMoreOptionsButton: true,
+    moreOptionsLabel: 'More Options',
+    moreOptionsIcon: 'more_vert',
+    showKeyboardShortcuts: true,
+    showPayButton: true,
+    payButtonLabel: 'Pay Now',
+    payButtonIcon: 'credit_card',
+    orderModes: [
+      { id: 'DINE_IN', label: 'Dining In', icon: 'restaurant', enabled: true, order: 10 },
+      { id: 'TAKEAWAY', label: 'Takeaway', icon: 'shopping_bag', enabled: true, order: 20 },
+      { id: 'DELIVERY', label: 'Delivery', icon: 'local_shipping', enabled: true, order: 30 }
+    ],
+    showOtherCharges: true,
+    otherChargesTitle: 'Other Charges',
+    otherChargesIcon: 'add_circle',
+    allowCustomOtherCharges: true,
+    otherChargePresets: [
+      { id: 'packaging', label: 'Pack', chargeLabel: 'Packaging', icon: 'inventory_2', enabled: true, order: 10, amountType: 'FIXED', amount: 1000, percent: 0, visibleInRestaurant: true, visibleInRetail: true },
+      { id: 'service_10', label: 'Service 10%', chargeLabel: 'Service Charge', icon: 'room_service', enabled: true, order: 20, amountType: 'PERCENT', amount: 0, percent: 10, visibleInRestaurant: true, visibleInRetail: true },
+      { id: 'rush', label: 'Rush', chargeLabel: 'Rush Fee', icon: 'bolt', enabled: true, order: 30, amountType: 'FIXED', amount: 2000, percent: 0, visibleInRestaurant: true, visibleInRetail: true }
+    ],
     menuSections: [],
     quickActions: [],
     categoryPresentation: []
+  });
+  openTicketSettings = signal<OpenTicketSettings>({
+    enableOpenTickets: true,
+    enableTables: true,
+    enableSplitMerge: true,
+    enableTransfer: true,
+    predefinedTicketPrefix: 'T'
   });
   businessSettings = signal<any>({ currency: 'KHR' });
   stores = signal<any[]>([]);
@@ -1348,6 +1363,27 @@ export class PosPageComponent {
       .filter(action => action.enabled && this.quickActionVisible(action))
       .sort((a, b) => a.order - b.order)
   );
+
+  enabledOrderModes = computed(() =>
+    (this.posLayout().orderModes || [])
+      .filter(orderMode => orderMode.enabled)
+      .sort((a, b) => a.order - b.order)
+  );
+
+  enabledOtherChargePresets = computed(() =>
+    (this.posLayout().otherChargePresets || [])
+      .filter(preset => preset.enabled)
+      .filter(preset => this.isRestaurantMode() ? preset.visibleInRestaurant : preset.visibleInRetail)
+      .sort((a, b) => a.order - b.order)
+  );
+
+  cartQuickActions = computed(() => {
+    const cartActionIds = new Set(['hold', 'credit', 'clear', 'discount', 'note']);
+    return this.posLayout().quickActions
+      .filter(action => cartActionIds.has(action.id))
+      .filter(action => action.enabled && this.quickActionVisible(action))
+      .sort((a, b) => a.order - b.order);
+  });
 
   orderedCategories = computed(() => {
     const categories = this.productService.categories();
@@ -1399,6 +1435,7 @@ export class PosPageComponent {
     this.loadInvoiceSettings();
     this.loadBusinessSettings();
     this.loadPosLayout();
+    this.loadOpenTicketSettings();
     this.loadExchangeRate();
     this.loadStores();
     this.tableService.loadActiveTables();
@@ -1466,6 +1503,14 @@ export class PosPageComponent {
         this.selectedShiftStoreId.set(currentShift.storeId);
       }
     }, { allowSignalWrites: true });
+
+    effect(() => {
+      const revision = this.productService.catalogRevision();
+      if (revision <= 0 || !this.network.online()) {
+        return;
+      }
+      this.refreshProductCatalog();
+    }, { allowSignalWrites: true });
   }
 
   loadProducts() {
@@ -1480,6 +1525,14 @@ export class PosPageComponent {
   }
 
   setMode(mode: OrderMode) {
+    if (!this.enabledOrderModes().some((orderMode) => orderMode.id === mode)) {
+      this.toast.warning('This order mode is disabled in POS layout settings.');
+      return;
+    }
+    if (mode === 'DINE_IN' && !this.canUseTables()) {
+      this.toast.warning('Dine-in tables are disabled in POS layout settings.');
+      return;
+    }
     this.onModeChange(mode);
     this.mode.set(mode);
   }
@@ -1505,8 +1558,7 @@ export class PosPageComponent {
     this.api.get<ProductModifierGroup[]>(`/api/modifiers/products/${product.id}`).subscribe({
       next: (groups) => {
         if (!groups || groups.length === 0) {
-          this.orderService.addItem(product);
-          this.toast.success(`Added ${product.nameEn} to cart`);
+          this.addProductToCart(product);
           return;
         }
         const selection: Record<number, number[]> = {};
@@ -1522,8 +1574,7 @@ export class PosPageComponent {
         this.showModifiers.set(true);
       },
       error: () => {
-        this.orderService.addItem(product);
-        this.toast.success(`Added ${product.nameEn} to cart`);
+        this.addProductToCart(product);
       }
     });
   }
@@ -1583,15 +1634,83 @@ export class PosPageComponent {
       totalDelta,
       summary
     };
-    this.orderService.addItem(product, modifiers);
+    this.addProductToCart(product, modifiers);
     this.showModifiers.set(false);
+  }
+
+  private addProductToCart(product: any, modifiers?: ModifierSelection) {
+    const stepQty = this.getQuantityStep(product);
+    const existingQty = this.getExistingCartQty(product.id, modifiers);
+    const nextQty = this.normalizeQtyForProduct(product, existingQty + stepQty);
+    const maxQty = this.getMaxSaleQty(product);
+    if (maxQty !== null && nextQty > maxQty) {
+      this.toast.warning(this.stockLimitMessage(product, maxQty));
+      return;
+    }
+    this.orderService.addItem(product, modifiers, stepQty);
     this.toast.success(`Added ${product.nameEn} to cart`);
+  }
+
+  private getExistingCartQty(productId: number, modifiers?: ModifierSelection): number {
+    return this.orderService.cartItems()
+      .filter(item => item.product.id === productId && JSON.stringify(item.modifiers) === JSON.stringify(modifiers))
+      .reduce((sum, item) => sum + item.qty, 0);
+  }
+
+  private getQuantityStep(product: any): number {
+    const baseGroup = String(product?.saleUnitBaseGroup || '').toUpperCase();
+    const code = String(product?.saleUnitCode || '').toUpperCase();
+    if (baseGroup === 'COUNT' || code === 'EACH') {
+      return 1;
+    }
+    if (code === 'KG' || code === 'L') {
+      return 0.1;
+    }
+    if (code === 'G' || code === 'ML') {
+      return 1;
+    }
+    if (baseGroup === 'WEIGHT' || baseGroup === 'VOLUME') {
+      return 0.1;
+    }
+    return 1;
+  }
+
+  private normalizeQtyForProduct(product: any, qty: number): number {
+    const step = this.getQuantityStep(product);
+    const safeQty = Math.max(step, Number(qty) || step);
+    const rounded = step >= 1
+      ? Math.round(safeQty)
+      : Math.round(safeQty * 1000) / 1000;
+    return Number(rounded.toFixed(3));
+  }
+
+  private getMaxSaleQty(product: any): number | null {
+    if (!product?.trackInventory || product?.outOfStock) {
+      return product?.outOfStock ? 0 : null;
+    }
+    const raw = Number(product.availableSaleQty ?? product.stock);
+    if (!Number.isFinite(raw)) {
+      return null;
+    }
+    const reservedInCurrentDraft = (this.lastDraftSaleId || this.activeOpenTicketId) ? this.getCartQty(product.id) : 0;
+    return Math.max(0, Math.round((raw + reservedInCurrentDraft) * 1000) / 1000);
+  }
+
+  private stockLimitMessage(product: any, maxQty: number): string {
+    const unit = product?.saleUnitCode || product?.stockUnitCode || '';
+    const formattedQty = maxQty % 1 === 0
+      ? String(maxQty)
+      : maxQty.toFixed(maxQty < 10 ? 2 : 1).replace(/\.?0+$/, '');
+    return maxQty > 0
+      ? `Only ${formattedQty}${unit ? ` ${unit}` : ''} available in stock`
+      : `${product?.nameEn || 'Item'} is out of stock`;
   }
 
   incrementItem(id: string) {
     const item = this.orderService.cartItems().find(i => i.id === id);
     if (!item) return;
-    this.orderService.updateQty(id, item.qty + 1);
+    const nextQty = item.qty + this.getQuantityStep(item.product);
+    this.updateItemQty(id, nextQty);
   }
 
   updateItemPrice(event: { id: string; price: number }) {
@@ -1601,12 +1720,26 @@ export class PosPageComponent {
   decrementItem(id: string) {
     const item = this.orderService.cartItems().find(i => i.id === id);
     if (!item) return;
-    if (item.qty <= 1) {
+    const step = this.getQuantityStep(item.product);
+    if (item.qty <= step) {
       this.orderService.removeItem(id);
       this.toast.info('Item removed from cart');
       return;
     }
-    this.orderService.updateQty(id, item.qty - 1);
+    this.orderService.updateQty(id, item.qty - step);
+  }
+
+  updateItemQty(id: string, qty: number) {
+    const item = this.orderService.cartItems().find(i => i.id === id);
+    if (!item) return;
+    const safeQty = this.normalizeQtyForProduct(item.product, qty);
+    const maxQty = this.getMaxSaleQty(item.product);
+    if (maxQty !== null && safeQty > maxQty) {
+      this.orderService.updateQty(id, maxQty);
+      this.toast.warning(this.stockLimitMessage(item.product, maxQty));
+      return;
+    }
+    this.orderService.updateQty(id, safeQty);
   }
 
   openPayment() {
@@ -1631,7 +1764,7 @@ export class PosPageComponent {
       this.showPayment.set(false);
       if (!this.activeOpenTicketId) {
         this.orderService.clearCart();
-        this.lastDraftSaleId = null;
+        this.clearDraftReference();
       }
       this.toast.warning(this.activeOpenTicketId
         ? 'Sale queued for sync when online. Open ticket preserved for retry.'
@@ -1649,7 +1782,7 @@ export class PosPageComponent {
                 const finishCredit = () => {
                   this.orderService.clearCart();
                   this.showPayment.set(false);
-                  this.lastDraftSaleId = null;
+                  this.clearDraftReference();
                   this.activeOpenTicketId = null;
                   this.orderService.loadHeldOrders();
                   this.loadCustomers();
@@ -1678,7 +1811,7 @@ export class PosPageComponent {
           const finishSuccess = () => {
             this.orderService.clearCart();
             this.showPayment.set(false);
-            this.lastDraftSaleId = null;
+            this.clearDraftReference();
             this.activeOpenTicketId = null;
             this.orderService.loadHeldOrders();
             this.toast.success(print ? 'Payment completed. Opening print preview...' : 'Payment completed successfully!');
@@ -1702,7 +1835,13 @@ export class PosPageComponent {
           }
           finishSuccess();
         },
-        error: () => {
+        error: (err) => {
+          if (this.isStockValidationError(err)) {
+            this.showPayment.set(false);
+            this.toast.error(this.apiErrorMessage(err));
+            this.refreshProductCatalog();
+            return;
+          }
           this.orderService.enqueueOffline({ saleId, payments }, 'pay');
           this.showPayment.set(false);
           this.toast.warning(this.activeOpenTicketId
@@ -1712,20 +1851,21 @@ export class PosPageComponent {
       });
     };
 
-    if (this.lastDraftSaleId) {
-      pay(this.lastDraftSaleId);
-      return;
-    }
-
-    this.orderService.createSaleDraft(this.selectedCustomerId, this.getCombinedNote()).subscribe({
+    const salePayload = this.buildSalePayload();
+    this.saveDraft(salePayload).subscribe({
       next: sale => pay(sale.id),
-      error: () => {
-        const salePayload = this.buildSalePayload();
+      error: (err) => {
+        if (this.isStockValidationError(err)) {
+          this.showPayment.set(false);
+          this.toast.error(this.apiErrorMessage(err));
+          this.refreshProductCatalog();
+          return;
+        }
         this.orderService.enqueueOffline({ salePayload, payments }, 'create+pay');
         this.showPayment.set(false);
         if (!this.activeOpenTicketId) {
           this.orderService.clearCart();
-          this.lastDraftSaleId = null;
+          this.clearDraftReference();
         }
         this.toast.error(this.activeOpenTicketId
           ? 'Failed to create sale immediately. Payment was queued and the open ticket was preserved.'
@@ -1830,13 +1970,13 @@ export class PosPageComponent {
       return;
     }
     const thermal = this.getReceiptFormat() === 'THERMAL';
-    this.orderService.createSaleDraft(this.selectedCustomerId, this.getCombinedNote()).subscribe({
+    const salePayload = this.buildSalePayload();
+    this.saveDraft(salePayload).subscribe({
       next: sale => {
-        this.lastDraftSaleId = sale.id;
         this.openBrowserInvoice(sale.id, thermal, false);
         this.toast.success('Bill generated. You can collect payment now.');
       },
-      error: () => this.toast.error('Failed to generate bill')
+      error: (err) => this.toast.error(this.apiErrorMessage(err) || 'Failed to generate bill')
     });
   }
 
@@ -1866,21 +2006,67 @@ export class PosPageComponent {
     return table ? table.id : null;
   }
 
+  private draftSignature(payload: any): string {
+    return JSON.stringify(payload);
+  }
+
+  private rememberDraft(sale: any, payload: any) {
+    this.lastDraftSaleId = Number(sale?.id ?? 0) || null;
+    this.lastDraftSignature = this.lastDraftSaleId ? this.draftSignature(payload) : null;
+  }
+
+  private clearDraftReference() {
+    this.lastDraftSaleId = null;
+    this.lastDraftSignature = null;
+  }
+
+  private saveDraft(payload: any): Observable<any> {
+    const signature = this.draftSignature(payload);
+    if (this.lastDraftSaleId && this.lastDraftSignature === signature) {
+      return of({ id: this.lastDraftSaleId });
+    }
+    const request = this.lastDraftSaleId
+      ? this.orderService.updateSaleDraft(this.lastDraftSaleId, payload)
+      : this.orderService.createSaleDraft(payload);
+    return request.pipe(tap((sale) => {
+      this.rememberDraft(sale, payload);
+      this.refreshProductCatalog();
+    }));
+  }
+
+  private apiErrorMessage(err: any): string {
+    return err?.error?.message || err?.message || '';
+  }
+
+  private isStockValidationError(err: any): boolean {
+    return /insufficient stock|out of stock/i.test(this.apiErrorMessage(err));
+  }
+
+  private nonDeliveryChargesTotal(): number {
+    return this.orderService.otherCharges()
+      .filter(charge => charge.id !== this.deliveryFeeChargeId)
+      .reduce((sum, charge) => sum + Number(charge.amount || 0), 0);
+  }
+
   buildSalePayload() {
     const combinedNote = this.getCombinedNote();
     const tableId = this.mode() === 'DINE_IN' && this.selectedTable()
       ? this.getTableIdFromNumber(this.selectedTable()!)
       : null;
     const delivery = this.mode() === 'DELIVERY' ? this.deliveryInfo() : null;
+    const customer = this.getSelectedCustomer();
+    const deliveryCharge = delivery ? Math.max(0, Number(delivery.fee) || 0) : 0;
 
     return {
       clientRef: `pos_${Date.now()}`,
       customerId: this.selectedCustomerId,
       tableId,
       orderMode: this.mode(),
+      paymentTerms: customer?.paymentTerms || 'CASH',
       invoiceDiscount: this.orderService.invoiceDiscount(),
       taxRate: this.orderService.taxRate(),
-      otherCharges: this.orderService.otherCharges().map(c => ({ label: c.label, amount: c.amount })),
+      deliveryCharge,
+      otherCharge: this.nonDeliveryChargesTotal(),
       deliveryAddress: delivery ? delivery.address : null,
       deliveryLandmark: delivery ? delivery.landmark : null,
       deliveryRecipientName: delivery ? delivery.recipientName : null,
@@ -1904,6 +2090,13 @@ export class PosPageComponent {
     return Math.round(this.orderService.subtotal() * 0.1);
   }
 
+  addPresetCharge(preset: PosOtherChargePreset) {
+    const amount = preset.amountType === 'PERCENT'
+      ? this.percentChargeAmount(preset.percent)
+      : this.fixedChargeAmount(preset.amount);
+    this.addQuickCharge(preset.chargeLabel || preset.label, amount);
+  }
+
   addQuickCharge(label: string, amount: number) {
     this.orderService.addOtherCharge(label, amount);
   }
@@ -1916,6 +2109,17 @@ export class PosPageComponent {
     this.newChargeLabelValue = '';
     this.newChargeAmountValue = 0;
     this.showOtherChargeForm.set(false);
+  }
+
+  private percentChargeAmount(percent: number): number {
+    const raw = this.orderService.subtotal() * (Math.max(0, Number(percent || 0)) / 100);
+    return this.getCurrency() === 'KHR' ? Math.round(raw) : Number(raw.toFixed(2));
+  }
+
+  private fixedChargeAmount(amount: number): number {
+    const raw = Math.max(0, Number(amount || 0));
+    if (this.getCurrency() === 'KHR') return Math.round(raw);
+    return Number(raw.toFixed(2));
   }
 
   // ── Delivery fee: synced as an OtherCharge ──
@@ -1962,6 +2166,10 @@ export class PosPageComponent {
   }
 
   holdOrder() {
+    if (!this.canUseOpenTickets()) {
+      this.toast.warning('Draft sales are disabled in POS layout settings.');
+      return;
+    }
     if (!this.ensureShiftOpen('hold order')) {
       return;
     }
@@ -1972,7 +2180,7 @@ export class PosPageComponent {
     if (!this.network.online()) {
       this.orderService.enqueueOffline(this.buildSalePayload(), 'create');
       this.orderService.clearCart();
-      this.lastDraftSaleId = null;
+      this.clearDraftReference();
       this.activeOpenTicketId = null;
       this.toast.warning('Order queued for sync');
       return;
@@ -1985,8 +2193,9 @@ export class PosPageComponent {
     ).subscribe({
       next: () => {
         this.orderService.clearCart();
-        this.lastDraftSaleId = null;
+        this.clearDraftReference();
         this.activeOpenTicketId = null;
+        this.refreshProductCatalog();
         this.orderService.loadHeldOrders();
         this.toast.success('Order saved as open ticket');
       },
@@ -2021,7 +2230,7 @@ export class PosPageComponent {
     if (cached) {
       this.orderService.setCartFromHeldOrder(cached);
       this.activeOpenTicketId = id;
-      this.lastDraftSaleId = null;
+      this.clearDraftReference();
       this.selectedCustomerId = cached.customerId ?? null;
       this.orderNote = cached.comment || '';
       if (cached.tableName) {
@@ -2072,7 +2281,7 @@ export class PosPageComponent {
         };
         this.orderService.setCartFromHeldOrder(normalized as any);
         this.activeOpenTicketId = id;
-        this.lastDraftSaleId = null;
+        this.clearDraftReference();
         this.selectedCustomerId = normalized.customerId ?? null;
         this.orderNote = normalized.comment || '';
         if (normalized.tableName) {
@@ -2099,13 +2308,30 @@ export class PosPageComponent {
         const applySale = (resolvedSale: any, resumedFromHold: boolean) => {
           this.orderService.setCartFromSale(resolvedSale);
           this.activeOpenTicketId = null;
-          this.lastDraftSaleId = resolvedSale?.id ?? id;
           this.selectedCustomerId = resolvedSale?.customerId ?? null;
           this.orderNote = resolvedSale?.note || '';
-          if (resolvedSale?.tableNumber) {
-            this.mode.set('DINE_IN');
-            this.selectedTable.set(resolvedSale.tableNumber);
+          this.mode.set((resolvedSale?.orderMode as OrderMode) || 'DINE_IN');
+          this.selectedTable.set(resolvedSale?.tableNumber || null);
+          const deliveryCharge = Math.max(0, Number(resolvedSale?.deliveryCharge || 0));
+          const otherCharge = Math.max(0, Number(resolvedSale?.otherCharge || 0));
+          this.deliveryInfo.set({
+            recipientName: resolvedSale?.deliveryRecipientName || '',
+            phone: resolvedSale?.deliveryPhone || '',
+            address: resolvedSale?.deliveryAddress || '',
+            landmark: resolvedSale?.deliveryLandmark || '',
+            note: resolvedSale?.deliveryNote || '',
+            fee: deliveryCharge
+          });
+          const restoredCharges = [];
+          if (deliveryCharge > 0) {
+            restoredCharges.push({ id: 'delivery_fee', label: 'Delivery Fee', amount: deliveryCharge });
           }
+          if (otherCharge > 0) {
+            restoredCharges.push({ id: 'other_charge', label: 'Other Charge', amount: otherCharge });
+          }
+          this.orderService.otherCharges.set(restoredCharges);
+          this.deliveryFeeChargeId = deliveryCharge > 0 ? 'delivery_fee' : null;
+          this.rememberDraft(resolvedSale, this.buildSalePayload());
           this.creditMode.set(false);
           this.showHold.set(false);
           if (showToast) {
@@ -2144,7 +2370,7 @@ export class PosPageComponent {
   confirmDiscard() {
     this.showDiscardConfirm.set(false);
     this.orderService.clearCart();
-    this.lastDraftSaleId = null;
+    this.clearDraftReference();
     const preservedOpenTicket = this.activeOpenTicketId;
     this.activeOpenTicketId = null;
     this.toast.info(preservedOpenTicket ? 'Working copy discarded. Open ticket preserved.' : 'Order discarded');
@@ -2244,7 +2470,7 @@ export class PosPageComponent {
           this.refreshProductCatalog();
           const finishSuccess = () => {
             this.orderService.clearCart();
-            this.lastDraftSaleId = null;
+            this.clearDraftReference();
             this.activeOpenTicketId = null;
             this.orderService.loadHeldOrders();
             this.loadCustomers();
@@ -2263,20 +2489,23 @@ export class PosPageComponent {
           finishSuccess();
         },
       error: (err) => {
-        const message = err?.error?.message || 'Failed to save credit sale';
-        this.toast.error(message);
+        this.toast.error(this.apiErrorMessage(err) || 'Failed to save credit sale');
+        if (this.isStockValidationError(err)) {
+          this.refreshProductCatalog();
+        }
       }
     });
   };
 
-    if (this.lastDraftSaleId) {
-      finalizeCredit(this.lastDraftSaleId);
-      return;
-    }
-
-    this.orderService.createSaleDraft(this.selectedCustomerId, this.getCombinedNote()).subscribe({
+    const salePayload = this.buildSalePayload();
+    this.saveDraft(salePayload).subscribe({
       next: sale => finalizeCredit(sale.id),
-      error: () => this.toast.error('Failed to create sale draft for credit')
+      error: (err) => {
+        this.toast.error(this.apiErrorMessage(err) || 'Failed to create sale draft for credit');
+        if (this.isStockValidationError(err)) {
+          this.refreshProductCatalog();
+        }
+      }
     });
   }
 
@@ -2671,11 +2900,50 @@ export class PosPageComponent {
   loadPosLayout() {
     this.settingsData.getPosLayout().subscribe({
       next: (layout) => {
-        this.posLayout.set(layout);
-        this.mode.set(layout.defaultMode || 'DINE_IN');
-        this.activeTopSection.set(layout.defaultCashierSection || 'sale');
+        this.applyPosLayout(layout);
       }
     });
+  }
+
+  loadOpenTicketSettings() {
+    this.settingsData.getOpenTicketSettings().subscribe({
+      next: (settings) => {
+        this.openTicketSettings.set(settings);
+        this.applyOpenTicketRules(settings);
+      }
+    });
+  }
+
+  private applyPosLayout(layout: TerminalMenuProfile) {
+    this.posLayout.set(layout);
+    const enabledMode = (layout.orderModes || []).some((orderMode) => orderMode.enabled && orderMode.id === layout.defaultMode)
+      ? layout.defaultMode
+      : (layout.orderModes || []).find((orderMode) => orderMode.enabled)?.id || 'TAKEAWAY';
+    this.mode.set(enabledMode || 'TAKEAWAY');
+    this.activeTopSection.set(layout.defaultCashierSection || 'sale');
+    this.applyOpenTicketRules(this.openTicketSettings());
+  }
+
+  private applyOpenTicketRules(settings: OpenTicketSettings) {
+    const currentLayout = this.posLayout();
+    const nextLayout: TerminalMenuProfile = {
+      ...currentLayout,
+      showHeldSales: settings.enableOpenTickets !== false && currentLayout.showHeldSales !== false,
+      showTables: settings.enableTables !== false && currentLayout.showTables !== false,
+      quickActions: currentLayout.quickActions.map((action) => action.id === 'hold'
+        ? { ...action, enabled: action.enabled && settings.enableOpenTickets !== false }
+        : action),
+      menuSections: currentLayout.menuSections.map((section) => section.id === 'tables'
+        ? { ...section, enabled: section.enabled && settings.enableTables !== false }
+        : section)
+    };
+    if (!nextLayout.showTables && this.mode() === 'DINE_IN') {
+      this.mode.set(this.enabledOrderModes().find((orderMode) => orderMode.id !== 'DINE_IN')?.id || 'TAKEAWAY');
+    }
+    if (!nextLayout.menuSections.some((section) => section.enabled && section.id === this.activeTopSection())) {
+      this.activeTopSection.set(nextLayout.menuSections.find((section) => section.enabled)?.id || 'sale');
+    }
+    this.posLayout.set(nextLayout);
   }
 
   loadStores() {
@@ -2696,6 +2964,9 @@ export class PosPageComponent {
   }
 
   private ensureShiftOpen(actionLabel: string) {
+    if (this.businessSettings()?.requireShiftForSales === false) {
+      return true;
+    }
     if (this.shiftService.currentShift()) {
       return true;
     }
@@ -2783,7 +3054,12 @@ export class PosPageComponent {
   }
 
   quickActionVisible(action: PosQuickAction) {
+    if (action.id === 'shortcuts' && this.posLayout().showKeyboardShortcuts === false) return false;
     return this.isRestaurantMode() ? action.visibleInRestaurant : action.visibleInRetail;
+  }
+
+  quickActionDisabled(actionId: string) {
+    return actionId === 'credit' && !this.canCreditSale();
   }
 
   sectionActive(sectionId: string) {
@@ -2825,8 +3101,13 @@ export class PosPageComponent {
 
   triggerQuickAction(actionId: string) {
     this.moreActionsOpen.set(false);
+    if (this.quickActionDisabled(actionId)) return;
     switch (actionId) {
       case 'hold':
+        if (!this.canUseOpenTickets()) {
+          this.toast.warning('Draft sales are disabled in POS layout settings.');
+          return;
+        }
         this.holdOrder();
         break;
       case 'orders':
@@ -2847,9 +3128,29 @@ export class PosPageComponent {
       case 'charge':
         this.openPayment();
         break;
+      case 'bill':
+        this.printBillBeforePay();
+        break;
+      case 'refund':
+        this.openRefundEntryModal();
+        break;
+      case 'credit':
+        this.creditSale();
+        break;
+      case 'shortcuts':
+        this.toggleShortcuts();
+        break;
       default:
         break;
     }
+  }
+
+  canUseOpenTickets(): boolean {
+    return this.openTicketSettings().enableOpenTickets !== false && this.posLayout().showHeldSales !== false;
+  }
+
+  canUseTables(): boolean {
+    return this.openTicketSettings().enableTables !== false && this.posLayout().showTables !== false;
   }
 
   openMoreAction(action: 'refund' | 'bill' | 'credit') {
@@ -3077,6 +3378,7 @@ export class PosPageComponent {
   }
 
   sectionLabel(section: PosMenuSection): string {
+    if (section.label?.trim()) return section.label;
     const keyMap: Record<string, string> = {
       sale: 'pos.cashier.sale',
       orders: 'pos.cashier.sale_history',
@@ -3088,6 +3390,7 @@ export class PosPageComponent {
   }
 
   quickActionLabel(action: PosQuickAction): string {
+    if (action.label?.trim()) return action.label;
     const keyMap: Record<string, string> = {
       hold: 'pos.cashier.save_draft',
       tickets: 'pos.cashier.open_draft',
@@ -3096,8 +3399,21 @@ export class PosPageComponent {
       customer: 'pos.cashier.customer',
       note: 'pos.cashier.note',
       clear: 'common.clear',
-      charge: 'pos.cashier.charge'
+      charge: 'pos.cashier.charge',
+      bill: 'pos.cashier.print_bill',
+      refund: 'pos.cashier.refund_sale',
+      credit: 'pos.cashier.credit_sale'
     };
+    if (action.id === 'shortcuts') return action.label || 'Keyboard shortcuts';
     return keyMap[action.id] ? this.t(keyMap[action.id]) : action.label;
+  }
+
+  orderModeLabel(orderMode: { id: OrderMode; label: string }): string {
+    const keyMap: Record<OrderMode, string> = {
+      DINE_IN: 'pos.cashier.mode_dine_in',
+      TAKEAWAY: 'pos.cashier.mode_takeaway',
+      DELIVERY: 'pos.cashier.mode_delivery'
+    };
+    return orderMode.label || this.t(keyMap[orderMode.id]);
   }
 }

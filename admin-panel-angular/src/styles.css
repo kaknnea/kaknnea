@@ -221,6 +221,12 @@ select {
   @apply space-y-6;
 }
 
+.report-wide-page {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
 .pos-panel {
   @apply pos-card p-5;
 }

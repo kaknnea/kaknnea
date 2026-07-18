@@ -1,0 +1,93 @@
+- generic [ref=e6]:
+  - generic [ref=e7]:
+    - generic [ref=e8]:
+      - generic [ref=e9]: K
+      - generic [ref=e10]:
+        - generic [ref=e11]: KAKNNEA
+        - generic [ref=e12]: SYSTEM
+    - generic [ref=e13]:
+      - heading "សូមស្វាគមន៍ការត្រឡប់មកវិញ!" [level=1] [ref=e14]
+      - heading "ធ្វើឱ្យប្រតិបត្តិការអាជីវកម្មរបស់អ្នកកាន់តែងាយស្រួល។" [level=2] [ref=e15]
+      - paragraph [ref=e16]: KAKNNEA SYSTEM គឺជាដំណោះស្រាយ POS ពេញលេញសម្រាប់ការលក់ ការគ្រប់គ្រងស្តុក របាយការណ៍ និងការងារផ្សេងទៀត។
+    - generic "មុខងារប្រព័ន្ធ" [ref=e17]:
+      - generic [ref=e18]:
+        - img [ref=e21]
+        - strong [ref=e23]:
+          - text: គិតលុយ
+          - text: រហ័ស
+      - generic [ref=e25]:
+        - img [ref=e28]
+        - strong [ref=e30]:
+          - text: ស្តុក
+          - text: ឆ្លាតវៃ
+      - generic [ref=e32]:
+        - img [ref=e35]
+        - strong [ref=e37]:
+          - text: របាយការណ៍
+          - text: ផ្ទាល់
+      - generic [ref=e39]:
+        - img [ref=e42]
+        - strong [ref=e44]:
+          - text: សុវត្ថិភាព &
+          - text: ទុកចិត្តបាន
+    - generic [ref=e46]:
+      - generic [ref=e47]:
+        - img [ref=e49]
+        - strong [ref=e51]: ទុកចិត្តដោយអាជីវកម្មនៅកម្ពុជា
+      - generic [ref=e52]:
+        - generic [ref=e53]:
+          - strong [ref=e54]: 1,200+
+          - generic [ref=e55]: ហាង
+        - generic [ref=e56]:
+          - strong [ref=e57]: 50K+
+          - generic [ref=e58]: ប្រតិបត្តិការប្រចាំថ្ងៃ
+        - generic [ref=e59]:
+          - strong [ref=e60]: 99.9%
+          - generic [ref=e61]: ពេលដំណើរការប្រព័ន្ធ
+  - generic [ref=e62]:
+    - button "ប្តូរភាសា" [ref=e63] [cursor=pointer]:
+      - img [ref=e65]
+      - generic [ref=e67]: KM
+      - img [ref=e69]
+    - generic [ref=e71]:
+      - img [ref=e74]
+      - generic [ref=e76]:
+        - heading "ចូលគណនីរបស់អ្នក" [level=2] [ref=e77]
+        - paragraph [ref=e78]: ប្រើគណនីដែលបានផ្តល់ឱ្យអ្នក ដើម្បីចូលប្រើ KAKNNEA SYSTEM។
+      - generic [ref=e79]:
+        - generic [ref=e80]:
+          - generic [ref=e81]: អាសយដ្ឋានអ៊ីមែល
+          - generic [ref=e82]:
+            - img [ref=e84]
+            - textbox "អាសយដ្ឋានអ៊ីមែល" [ref=e86]:
+              - /placeholder: បញ្ចូលអ៊ីមែលរបស់អ្នក
+              - text: owner@kaknnea.local
+        - generic [ref=e87]:
+          - generic [ref=e88]: ពាក្យសម្ងាត់
+          - generic [ref=e89]:
+            - img [ref=e91]
+            - textbox "ពាក្យសម្ងាត់" [ref=e93]:
+              - /placeholder: បញ្ចូលពាក្យសម្ងាត់របស់អ្នក
+              - text: Password123!
+            - button "បិទ/បើកការមើលពាក្យសម្ងាត់" [ref=e94] [cursor=pointer]:
+              - img [ref=e96]
+        - generic [ref=e98]:
+          - generic [ref=e99] [cursor=pointer]:
+            - checkbox "ចងចាំខ្ញុំ" [checked] [ref=e100]
+            - generic [ref=e101]: ចងចាំខ្ញុំ
+          - button "ភ្លេចពាក្យសម្ងាត់?" [ref=e102] [cursor=pointer]
+        - generic [ref=e103]:
+          - generic [ref=e104]: លេខសម្គាល់ Terminal (ជាជម្រើស)
+          - generic [ref=e105]:
+            - img [ref=e107]
+            - textbox "លេខសម្គាល់ Terminal (ជាជម្រើស)" [ref=e109]:
+              - /placeholder: បញ្ចូលលេខសម្គាល់ Terminal
+              - text: POS-1
+        - button "ចូលប្រព័ន្ធ" [ref=e110] [cursor=pointer]:
+          - generic [ref=e111]: ចូលប្រព័ន្ធ
+          - img [ref=e113]
+        - generic [ref=e116]: ឬ
+        - button "គណនីសាកល្បង" [ref=e117] [cursor=pointer]:
+          - img [ref=e119]
+          - generic [ref=e121]: គណនីសាកល្បង
+        - paragraph [ref=e122]: មិនទាន់មានគណនី? ទាក់ទងអ្នកគ្រប់គ្រង

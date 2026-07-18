@@ -21,6 +21,14 @@ public class SecurityDtos {
     }
 
     @Data
+    public static class PasswordChangeRequest {
+        @NotBlank
+        private String currentPassword;
+        @NotBlank
+        private String newPassword;
+    }
+
+    @Data
     public static class PasswordResetResponse {
         private String token;
         private String message;

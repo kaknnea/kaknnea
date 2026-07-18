@@ -16,47 +16,74 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
   imports: [FormsModule, NgFor, NgIf, NgClass, DecimalPipe, DatePipe, RouterLink, IconComponent],
   template: `
     <div class="pos-page animate-slideUp">
-      <div class="pos-section">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="pos-label"><app-icon name="storefront" size="1.25rem" ariaHidden="true"></app-icon> {{ t('suppliers.label') }}</div>
-            <div class="pos-heading">{{ t('suppliers.heading') }}</div>
-            <div class="pos-subtitle">{{ t('suppliers.subtitle') }}</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200"><app-icon name="storefront" size="1rem" ariaHidden="true"></app-icon> {{ suppliers().length }} {{ t('suppliers.vendors_count') }}</div>
-            <button class="pos-secondary-button" (click)="loadSuppliers()"><app-icon name="refresh" size="1.1rem" ariaHidden="true"></app-icon> {{ t('suppliers.toolbar.refresh') }}</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="pos-section">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="pos-label"><app-icon name="list" size="1.25rem" ariaHidden="true"></app-icon> {{ t('suppliers.toolbar.vendor_list') }}</div>
-            <div class="text-lg font-semibold text-slate-900">{{ t('suppliers.toolbar.current_suppliers') }}</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button *ngIf="canManageSuppliers()" class="pos-button" (click)="openSupplierDrawer()"><app-icon name="add_business" size="1.1rem" ariaHidden="true"></app-icon> {{ t('suppliers.toolbar.add') }}</button>
+      <section class="vendor-hero">
+        <div class="vendor-hero-top">
+          <h1>{{ t('suppliers.heading') }}</h1>
+          <div class="vendor-hero-actions">
+            <button class="qb-outline-button" type="button">
+              {{ t('suppliers.toolbar.prepare_1099') }}
+              <app-icon name="expand_more" size="1.1rem" ariaHidden="true"></app-icon>
+            </button>
+            <button *ngIf="canManageSuppliers()" class="qb-green-split-button" type="button" (click)="openSupplierDrawer()">
+              <span>{{ t('suppliers.toolbar.new_vendor') }}</span>
+              <app-icon name="expand_more" size="1.1rem" ariaHidden="true"></app-icon>
+            </button>
           </div>
         </div>
 
-        <div class="mt-4 supplier-toolbar">
-          <div>
-            <label class="pos-label">{{ t('suppliers.toolbar.search') }}</label>
-            <input class="pos-input" [placeholder]="t('suppliers.toolbar.search_placeholder')" [(ngModel)]="query" />
+        <div class="vendor-kpi-bar" aria-label="Vendor summary">
+          <div class="vendor-kpi-segment vendor-kpi-blue">
+            <div class="vendor-kpi-caption">{{ t('suppliers.kpi.unbilled') }}</div>
+            <div class="vendor-kpi-value">{{ money(0) }}</div>
+            <div class="vendor-kpi-sub">0 {{ t('suppliers.kpi.purchase_orders') }}</div>
           </div>
-          <div>
-            <label class="pos-label">{{ t('suppliers.toolbar.status') }}</label>
-            <select class="pos-input" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
-              <option [ngValue]="'all'">{{ t('suppliers.toolbar.status_all') }}</option>
-              <option [ngValue]="'active'">{{ t('suppliers.toolbar.status_active') }}</option>
-              <option [ngValue]="'inactive'">{{ t('suppliers.toolbar.status_inactive') }}</option>
-            </select>
+          <div class="vendor-kpi-segment vendor-kpi-orange">
+            <div class="vendor-kpi-caption">{{ t('suppliers.kpi.unpaid') }}</div>
+            <div class="vendor-kpi-value">{{ money(totalOpenPayable()) }}</div>
+            <div class="vendor-kpi-sub">{{ vendorsWithOpenBalance() }} {{ t('suppliers.kpi.open_bills') }}</div>
           </div>
-          <div class="supplier-toolbar-actions">
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ filteredSuppliers().length }} {{ t('suppliers.toolbar.results') }}</div>
-            <button class="pos-secondary-button" (click)="clearFilters()">{{ t('suppliers.toolbar.clear') }}</button>
+          <div class="vendor-kpi-segment vendor-kpi-gray">
+            <div class="vendor-kpi-caption">{{ t('suppliers.kpi.vendor_count') }}</div>
+            <div class="vendor-kpi-value">{{ activeVendorCount() }}</div>
+            <div class="vendor-kpi-sub">{{ t('suppliers.kpi.active_vendors') }}</div>
+          </div>
+          <div class="vendor-kpi-segment vendor-kpi-green">
+            <div class="vendor-kpi-caption">{{ t('suppliers.kpi.paid') }}</div>
+            <div class="vendor-kpi-value">{{ money(0) }}</div>
+            <div class="vendor-kpi-sub">0 {{ t('suppliers.kpi.paid_last_30') }}</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="vendor-list-card">
+        <div class="vendor-toolbar">
+          <button class="qb-batch-button" type="button">
+            {{ t('suppliers.toolbar.batch_actions') }}
+            <app-icon name="expand_more" size="1.1rem" ariaHidden="true"></app-icon>
+          </button>
+
+          <div class="vendor-search">
+            <app-icon name="search" size="1.2rem" ariaHidden="true"></app-icon>
+            <input
+              [placeholder]="t('suppliers.toolbar.find_vendor')"
+              [ngModel]="query()"
+              (ngModelChange)="query.set($event)"
+            />
+          </div>
+
+          <select class="vendor-status-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+            <option [ngValue]="'all'">{{ t('suppliers.toolbar.status_all') }}</option>
+            <option [ngValue]="'active'">{{ t('suppliers.toolbar.status_active') }}</option>
+            <option [ngValue]="'inactive'">{{ t('suppliers.toolbar.status_inactive') }}</option>
+          </select>
+
+          <div class="vendor-toolbar-spacer"></div>
+
+          <div class="vendor-icon-actions">
+            <button type="button" class="qb-icon-button" (click)="loadSuppliers()" [attr.aria-label]="t('suppliers.toolbar.refresh')"><app-icon name="refresh" size="1.1rem" ariaHidden="true"></app-icon></button>
+            <button type="button" class="qb-icon-button" [attr.aria-label]="t('suppliers.toolbar.print')"><app-icon name="print" size="1.1rem" ariaHidden="true"></app-icon></button>
+            <button type="button" class="qb-icon-button" [attr.aria-label]="t('suppliers.toolbar.export')"><app-icon name="upload" size="1.1rem" ariaHidden="true"></app-icon></button>
+            <button type="button" class="qb-icon-button" [attr.aria-label]="t('suppliers.toolbar.settings')"><app-icon name="settings" size="1.1rem" ariaHidden="true"></app-icon></button>
           </div>
         </div>
 
@@ -66,59 +93,55 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           <div class="text-xs text-slate-400">{{ t('suppliers.empty.adjust_filters') }}</div>
         </div>
 
-        <div class="mt-4 supplier-table-shell overflow-hidden">
-          <div class="grid grid-cols-[1.45fr_1fr_0.9fr_0.7fr_0.8fr_0.9fr_0.7fr_0.7fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-            <div>{{ t('suppliers.table.supplier') }}</div>
-            <div>{{ t('suppliers.table.contact') }}</div>
-            <div>{{ t('suppliers.table.terms') }}</div>
-            <div>{{ t('suppliers.table.catalog') }}</div>
-            <div>{{ t('suppliers.table.ap') }}</div>
-            <div>{{ t('suppliers.table.last_purchase') }}</div>
-            <div>{{ t('suppliers.table.status') }}</div>
+        <div class="supplier-table-shell" *ngIf="filteredSuppliers().length > 0">
+          <div class="vendor-table-header">
+            <div class="vendor-checkbox-cell"><input type="checkbox" /></div>
+            <div>{{ t('suppliers.table.vendor_company') }}</div>
+            <div>{{ t('suppliers.table.phone') }}</div>
+            <div>{{ t('suppliers.table.email') }}</div>
+            <div class="text-right">{{ t('suppliers.table.open_balance') }}</div>
             <div class="text-right">{{ t('suppliers.table.actions') }}</div>
           </div>
 
-          <div class="max-h-[32rem] divide-y divide-slate-200/70 overflow-y-auto bg-white/70">
-            <div *ngFor="let supplier of filteredSuppliers()" class="group grid grid-cols-[1.45fr_1fr_0.9fr_0.7fr_0.8fr_0.9fr_0.7fr_0.7fr] items-center gap-3 px-4 py-3 transition hover:bg-blue-50/40">
+          <div class="vendor-table-body">
+            <div *ngFor="let supplier of filteredSuppliers()" class="vendor-table-row">
+              <div class="vendor-checkbox-cell"><input type="checkbox" /></div>
               <div class="min-w-0">
                 <a class="supplier-row-link line-clamp-1" [routerLink]="['/suppliers', supplier.id]">{{ supplier.name }}</a>
-                <div class="text-xs text-slate-500 line-clamp-1">{{ supplier.defaultCurrency || t('suppliers.row.khr') }}<span *ngIf="supplier.taxId"> • {{ t('suppliers.row.tax') }} {{ supplier.taxId }}</span></div>
-                <div class="text-xs text-slate-400 line-clamp-1">{{ supplier.address || t('suppliers.row.no_address') }}</div>
+                <div class="vendor-company-sub line-clamp-1">{{ supplier.contactPerson || supplier.address || t('suppliers.row.no_contact') }}</div>
+                <div class="vendor-company-meta line-clamp-1">
+                  <span>{{ supplier.defaultCurrency || t('suppliers.row.khr') }}</span>
+                  <span *ngIf="supplier.paymentTerms"> • {{ supplier.paymentTerms }}</span>
+                  <span *ngIf="supplier.taxId"> • {{ t('suppliers.row.tax') }} {{ supplier.taxId }}</span>
+                </div>
               </div>
-              <div class="min-w-0 text-xs text-slate-500">
-                <div class="line-clamp-1">{{ supplier.contactPerson || t('suppliers.row.no_contact') }}</div>
-                <div class="line-clamp-1">{{ supplier.phone || t('suppliers.row.no_phone') }}</div>
-                <div class="line-clamp-1">{{ supplier.email || t('suppliers.row.no_email') }}</div>
-              </div>
-              <div class="text-xs text-slate-500">
-                <div class="line-clamp-1">{{ supplier.paymentTerms || t('suppliers.row.no_terms') }}</div>
-                <div class="line-clamp-1">{{ t('suppliers.row.lead') }} {{ supplier.leadTimeDays || 0 }} {{ t('suppliers.row.day') }}</div>
-              </div>
+              <div class="vendor-muted">{{ supplier.phone || '—' }}</div>
+              <div class="vendor-muted">{{ supplier.email || '—' }}</div>
+              <div class="vendor-open-balance">{{ money(supplier.openPayable || 0) }}</div>
               <div>
-                <div class="text-sm font-semibold text-slate-700">{{ supplier.catalogItemCount || 0 }}</div>
-                <div class="text-xs text-slate-500">{{ t('suppliers.row.linked_items') }}</div>
-              </div>
-              <div>
-                <div class="text-sm font-semibold text-slate-700">{{ supplier.openPayable | number:'1.2-2' }}</div>
-                <div class="text-xs text-slate-500">{{ t('suppliers.row.open_payable') }}</div>
-              </div>
-              <div class="text-xs text-slate-500">{{ supplier.lastPurchaseDate ? (supplier.lastPurchaseDate | date:'mediumDate') : '—' }}</div>
-              <div class="flex flex-wrap items-center gap-1">
-                <span class="pos-pill" [ngClass]="supplier.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300'">
-                  {{ supplier.active ? t('suppliers.row.active') : t('suppliers.row.inactive') }}
-                </span>
-              </div>
-              <div class="relative flex justify-end">
                 <div class="supplier-action-anchor">
-                  <button
-                    class="pos-secondary-button min-h-0 px-3 py-2 text-xs supplier-more-trigger"
-                    [attr.data-supplier-id]="supplier.id"
-                    (click)="toggleActionMenu(supplier.id)"
-                  >
-                    {{ t('suppliers.table.more') }}
-                  </button>
+                  <div class="vendor-row-action">
+                    <a
+                      class="vendor-primary-action"
+                      [routerLink]="supplier.openPayable > 0 ? ['/purchases/payments'] : ['/purchases/bills/new']"
+                      [queryParams]="supplier.openPayable > 0 ? { supplierId: supplier.id, create: '1' } : { supplierId: supplier.id }"
+                    >
+                      {{ supplier.openPayable > 0 ? t('suppliers.table.make_payment') : t('suppliers.table.create_bill') }}
+                    </a>
+                    <button
+                      type="button"
+                      class="vendor-action-caret supplier-more-trigger"
+                      [attr.data-supplier-id]="supplier.id"
+                      (click)="toggleActionMenu(supplier.id)"
+                      aria-label="More vendor actions"
+                    >
+                      <app-icon name="expand_more" size="1.1rem" ariaHidden="true"></app-icon>
+                    </button>
+                  </div>
                   <div *ngIf="actionMenuSupplierId() === supplier.id" class="supplier-action-menu">
                     <a class="supplier-action-menu-item" [routerLink]="['/suppliers', supplier.id]" (click)="actionMenuSupplierId.set(null)">{{ t('common.view') }}</a>
+                    <a class="supplier-action-menu-item" [routerLink]="['/purchases/bills/new']" [queryParams]="{ supplierId: supplier.id }" (click)="actionMenuSupplierId.set(null)">{{ t('suppliers.table.create_bill') }}</a>
+                    <a class="supplier-action-menu-item" [routerLink]="['/purchases/payments']" [queryParams]="{ supplierId: supplier.id, create: '1' }" (click)="actionMenuSupplierId.set(null)">{{ t('suppliers.table.make_payment') }}</a>
                     <button class="supplier-action-menu-item" (click)="openCatalogDrawer(supplier)">{{ t('suppliers.table.catalog') }}</button>
                     <button *ngIf="canManageSuppliers()" class="supplier-action-menu-item" (click)="openSupplierDrawer(supplier)">{{ t('common.edit') }}</button>
                     <button *ngIf="canManageSuppliers()" class="supplier-action-menu-item supplier-action-menu-item-danger" (click)="deleteSupplier(supplier)">{{ t('common.delete') }}</button>
@@ -126,15 +149,13 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
                 </div>
               </div>
             </div>
-          <div>
-            <div *ngIf="filteredSuppliers().length === 0" class="px-4 py-8 text-center text-sm text-slate-400">{{ t('suppliers.row.no_match') }}</div>
           </div>
         </div>
 
-        <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          {{ t('suppliers.tip') }}
+        <div class="vendor-list-footer">
+          {{ filteredSuppliers().length }} {{ t('suppliers.toolbar.results') }}
         </div>
-      </div>
+      </section>
 
       <!-- Delete confirmation strip -->
       <div *ngIf="deleteConfirmSupplier()" class="pos-section" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:0.875rem;padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
@@ -275,6 +296,193 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     </div>
   `,
   styles: [`
+    .vendor-hero {
+      margin: -0.75rem -0.75rem 0;
+      padding: 1.5rem 1.5rem 2rem;
+      background: #eef3f5;
+      border-bottom: 1px solid #dbe4ea;
+    }
+
+    .vendor-hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 2.25rem;
+    }
+
+    .vendor-hero h1 {
+      margin: 0;
+      color: #1f2933;
+      font-size: clamp(2rem, 3vw, 3.1rem);
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    .vendor-hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .qb-outline-button,
+    .qb-green-split-button,
+    .qb-batch-button,
+    .qb-icon-button {
+      border: 1px solid #a9b5bd;
+      background: #fff;
+      color: #1f2933;
+      min-height: 2.75rem;
+      padding: 0 1.1rem;
+      border-radius: 999px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .qb-outline-button:hover,
+    .qb-batch-button:hover,
+    .qb-icon-button:hover {
+      border-color: #6b7280;
+      background: #f8fafc;
+    }
+
+    .qb-green-split-button {
+      border-color: #2ca01c;
+      background: #2ca01c;
+      color: #fff;
+      padding-right: 0.85rem;
+    }
+
+    .qb-green-split-button:hover {
+      background: #238b18;
+      border-color: #238b18;
+    }
+
+    .vendor-kpi-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 0.45rem;
+      align-items: stretch;
+    }
+
+    .vendor-kpi-segment {
+      min-height: 6rem;
+      padding: 1rem 1.2rem;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .vendor-kpi-caption {
+      margin-bottom: 0.55rem;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .vendor-kpi-value {
+      font-size: clamp(1.6rem, 2.4vw, 2.25rem);
+      line-height: 1;
+      font-weight: 500;
+    }
+
+    .vendor-kpi-sub {
+      margin-top: 0.45rem;
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .vendor-kpi-blue { background: #0d7fc8; }
+    .vendor-kpi-orange { background: #ff8000; }
+    .vendor-kpi-gray { background: #b7bbc1; }
+    .vendor-kpi-green { background: #63b800; }
+
+    .vendor-list-card {
+      margin-top: 1.5rem;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #dde5ea;
+      border-radius: 0.25rem;
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.06);
+    }
+
+    .vendor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .qb-batch-button {
+      min-width: 12rem;
+      border-color: #1f2933;
+      color: #1f2933;
+      font-size: 1rem;
+    }
+
+    .vendor-search {
+      width: min(28rem, 100%);
+      height: 2.85rem;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0 0.9rem;
+    }
+
+    .vendor-search input {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      color: #111827;
+      font-size: 1rem;
+      background: transparent;
+    }
+
+    .vendor-search input::placeholder {
+      color: #9aa4b2;
+      font-style: italic;
+    }
+
+    .vendor-status-select {
+      min-height: 2.85rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.25rem;
+      background: #fff;
+      padding: 0 0.8rem;
+      color: #334155;
+      font-weight: 700;
+    }
+
+    .vendor-toolbar-spacer {
+      flex: 1;
+    }
+
+    .vendor-icon-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .qb-icon-button {
+      width: 2.55rem;
+      min-height: 2.55rem;
+      padding: 0;
+      border-radius: 0.25rem;
+      color: #60717b;
+    }
+
     .supplier-toolbar {
       display: grid;
       gap: 0.75rem;
@@ -292,9 +500,132 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 
     .supplier-table-shell {
       border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      background: linear-gradient(180deg, #ffffff, #f8fafc);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+      border-radius: 0;
+      background: #fff;
+      box-shadow: none;
+      overflow: visible;
+    }
+
+    .vendor-table-header,
+    .vendor-table-row {
+      display: grid;
+      grid-template-columns: 3rem minmax(18rem, 1.6fr) minmax(9rem, 0.9fr) minmax(14rem, 1.2fr) minmax(9rem, 0.8fr) minmax(12rem, 0.85fr);
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .vendor-table-header {
+      min-width: 66rem;
+      background: #f0f2f5;
+      border-bottom: 1px solid #cfd8df;
+      color: #334155;
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .vendor-table-header > div {
+      min-height: 3.3rem;
+      display: flex;
+      align-items: center;
+      padding: 0 0.75rem;
+      border-right: 1px solid #d7dde3;
+    }
+
+    .vendor-table-header > div:last-child {
+      justify-content: flex-end;
+      border-right: 0;
+    }
+
+    .vendor-table-body {
+      min-width: 66rem;
+      background: #fff;
+    }
+
+    .vendor-table-row {
+      min-height: 5.2rem;
+      border-bottom: 1px solid #dce2e7;
+      color: #374151;
+    }
+
+    .vendor-table-row:hover {
+      background: #f8fbfa;
+    }
+
+    .vendor-table-row > div {
+      padding: 0 0.75rem;
+    }
+
+    .vendor-checkbox-cell {
+      justify-content: center !important;
+      display: flex;
+      align-items: center;
+    }
+
+    .vendor-checkbox-cell input {
+      width: 1.45rem;
+      height: 1.45rem;
+      border: 1px solid #b6c0c8;
+    }
+
+    .vendor-company-sub {
+      margin-top: 0.25rem;
+      color: #6b7280;
+      font-size: 0.92rem;
+    }
+
+    .vendor-company-meta {
+      margin-top: 0.15rem;
+      color: #9ca3af;
+      font-size: 0.82rem;
+    }
+
+    .vendor-muted {
+      color: #6b7280;
+      font-size: 0.98rem;
+    }
+
+    .vendor-open-balance {
+      color: #4b5563;
+      text-align: right;
+      font-weight: 700;
+    }
+
+    .vendor-row-action {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.4rem;
+    }
+
+    .vendor-primary-action {
+      color: #0b6f8f;
+      text-decoration: none;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .vendor-primary-action:hover {
+      color: #084f64;
+      text-decoration: underline;
+    }
+
+    .vendor-action-caret {
+      width: 2rem;
+      height: 2rem;
+      border: 0;
+      background: transparent;
+      color: #4b5563;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vendor-list-footer {
+      padding-top: 0.8rem;
+      color: #64748b;
+      font-size: 0.85rem;
+      font-weight: 700;
     }
 
     .supplier-row-link {
@@ -425,6 +756,31 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       .supplier-toolbar-actions {
         justify-content: flex-start;
       }
+
+      .vendor-hero-top,
+      .vendor-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .vendor-kpi-bar {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .vendor-list-card {
+        overflow-x: auto;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .vendor-kpi-bar {
+        grid-template-columns: 1fr;
+      }
+
+      .vendor-hero {
+        margin-inline: -0.5rem;
+        padding: 1rem;
+      }
     }
   `]
 })
@@ -448,11 +804,11 @@ export class SuppliersPageComponent {
   catalogDrawerOpen = signal(false);
   catalogDependenciesLoaded = signal(false);
   statusFilter = signal<'all' | 'active' | 'inactive'>('all');
-  query = '';
+  query = signal('');
   supplierForm: any = this.emptySupplierForm();
 
   filteredSuppliers = computed(() => {
-    const q = this.query.trim().toLowerCase();
+    const q = this.query().trim().toLowerCase();
     return this.suppliers().filter((supplier) => {
       if (this.statusFilter() === 'active' && !supplier.active) return false;
       if (this.statusFilter() === 'inactive' && supplier.active) return false;
@@ -461,6 +817,10 @@ export class SuppliersPageComponent {
         .some((value: string) => (value || '').toLowerCase().includes(q));
     });
   });
+
+  totalOpenPayable = computed(() => this.suppliers().reduce((sum, supplier) => sum + Number(supplier.openPayable || 0), 0));
+  vendorsWithOpenBalance = computed(() => this.suppliers().filter((supplier) => Number(supplier.openPayable || 0) > 0).length);
+  activeVendorCount = computed(() => this.suppliers().filter((supplier) => supplier.active).length);
 
   canManageSuppliers = computed(() => this.hasPermission('SUPPLIER_MANAGE') || this.hasPermission('PURCHASE_MANAGE') || this.hasRole('OWNER') || this.hasRole('MANAGER') || this.hasRole('ADMIN'));
   canManageCatalog = computed(() => this.hasPermission('SUPPLIER_MANAGE') || this.hasPermission('PURCHASE_MANAGE') || this.hasRole('OWNER') || this.hasRole('MANAGER') || this.hasRole('ADMIN'));
@@ -487,6 +847,8 @@ export class SuppliersPageComponent {
   @HostListener('document:keydown.escape')
   handleEscape() {
     this.actionMenuSupplierId.set(null);
+    if (this.supplierDrawerOpen()) this.closeSupplierDrawer();
+    if (this.catalogDrawerOpen()) this.closeCatalogDrawer();
   }
 
   private emptySupplierForm() {
@@ -523,8 +885,16 @@ export class SuppliersPageComponent {
   }
 
   clearFilters() {
-    this.query = '';
+    this.query.set('');
     this.statusFilter.set('all');
+  }
+
+  money(value: number | string | null | undefined) {
+    const amount = Number(value || 0);
+    return `${this.currency.symbol()} ${amount.toLocaleString(undefined, {
+      minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+      maximumFractionDigits: 2
+    })}`;
   }
 
   ensureCatalogDependencies() {

@@ -1,0 +1,25 @@
+[     358ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  192983ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  193846ms] [WARNING] Missing translation key: employees.master.position_placeholder @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  193848ms] [WARNING] Missing translation key: employees.master.position_search @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  193848ms] [WARNING] Missing translation key: employees.master.position_empty @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  193849ms] [WARNING] Missing translation key: employees.master.add_position @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  193850ms] [WARNING] Missing translation key: employees.master.department_placeholder @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  193850ms] [WARNING] Missing translation key: employees.master.department_search @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  193851ms] [WARNING] Missing translation key: employees.master.department_empty @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  193851ms] [WARNING] Missing translation key: employees.master.add_department @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  195873ms] [WARNING] Missing translation key: employees.master.source_master @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210210ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  210495ms] [WARNING] Missing translation key: employees.master.position_placeholder @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210497ms] [WARNING] Missing translation key: employees.master.position_search @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210497ms] [WARNING] Missing translation key: employees.master.position_empty @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210498ms] [WARNING] Missing translation key: employees.master.add_position @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210498ms] [WARNING] Missing translation key: employees.master.department_placeholder @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210499ms] [WARNING] Missing translation key: employees.master.department_search @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210499ms] [WARNING] Missing translation key: employees.master.department_empty @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  210500ms] [WARNING] Missing translation key: employees.master.add_department @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  212165ms] [WARNING] Missing translation key: employees.master.source_master @ http://localhost:4300/chunk-JVBG7B4Z.js:0
+[  232541ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  251149ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  302470ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:4300/@vite/client:553
+[  312373ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181

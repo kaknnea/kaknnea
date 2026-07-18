@@ -16,14 +16,14 @@
             "name": "HashGenerator",
             "request": "launch",
             "mainClass": "com.kaknnea.pos.HashGenerator",
-            "projectName": "backend (2)"
+            "projectName": "backend-spring-boot"
         },
         {
             "type": "java",
             "name": "KaknneaPosApplication",
             "request": "launch",
             "mainClass": "com.kaknnea.pos.KaknneaPosApplication",
-            "projectName": "backend (2)"
+            "projectName": "backend-spring-boot"
         }
     ]
 }

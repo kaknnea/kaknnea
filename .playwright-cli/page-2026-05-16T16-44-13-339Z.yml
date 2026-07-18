@@ -1,0 +1,151 @@
+- generic [ref=e137]:
+  - generic [ref=e138]:
+    - generic [ref=e139]: កែវិក្កយបត្រឱ្យមើលទៅវិជ្ជាជីវៈ
+    - button "ផ្ញើមតិយោបល់" [ref=e140] [cursor=pointer]
+    - button "បិទ" [ref=e141] [cursor=pointer]: ×
+  - generic [ref=e142]:
+    - complementary [ref=e143]:
+      - tablist "Invoice editor sections" [ref=e144]:
+        - button "រចនា" [ref=e145] [cursor=pointer]
+        - button "មាតិកា" [ref=e146] [cursor=pointer]
+        - button "អ៊ីមែល" [ref=e147] [cursor=pointer]
+      - generic [ref=e260]:
+        - generic [ref=e261]:
+          - generic [ref=e262]:
+            - strong [ref=e263]: មាតិកា
+            - generic [ref=e264]: Choose which saved sale fields appear on the invoice.
+          - generic [ref=e265]:
+            - button "Show all" [active] [ref=e266] [cursor=pointer]
+            - button "Hide optional" [ref=e267] [cursor=pointer]
+        - generic [ref=e268]:
+          - generic [ref=e269] [cursor=pointer]:
+            - checkbox "Company details Logo, business name, address, and phone." [checked] [ref=e270]
+            - generic [ref=e271]:
+              - strong [ref=e272]: Company details
+              - emphasis [ref=e273]: Logo, business name, address, and phone.
+          - generic [ref=e274] [cursor=pointer]:
+            - checkbox "Customer details Bill to, phone, delivery, and customer information." [checked] [ref=e275]
+            - generic [ref=e276]:
+              - strong [ref=e277]: Customer details
+              - emphasis [ref=e278]: Bill to, phone, delivery, and customer information.
+          - generic [ref=e279] [cursor=pointer]:
+            - checkbox "Document details Invoice number, date, due date, cashier, and store." [checked] [ref=e280]
+            - generic [ref=e281]:
+              - strong [ref=e282]: Document details
+              - emphasis [ref=e283]: Invoice number, date, due date, cashier, and store.
+          - generic [ref=e284] [cursor=pointer]:
+            - checkbox "Unit column Show item unit beside quantities." [checked] [ref=e285]
+            - generic [ref=e286]:
+              - strong [ref=e287]: Unit column
+              - emphasis [ref=e288]: Show item unit beside quantities.
+          - generic [ref=e289] [cursor=pointer]:
+            - checkbox "Rate column Show item unit prices." [checked] [ref=e290]
+            - generic [ref=e291]:
+              - strong [ref=e292]: Rate column
+              - emphasis [ref=e293]: Show item unit prices.
+          - generic [ref=e294] [cursor=pointer]:
+            - checkbox "Tax details Tax totals and tax summary." [checked] [ref=e295]
+            - generic [ref=e296]:
+              - strong [ref=e297]: Tax details
+              - emphasis [ref=e298]: Tax totals and tax summary.
+          - generic [ref=e299] [cursor=pointer]:
+            - checkbox "Payments applied Paid amount, payment status, and methods." [checked] [ref=e300]
+            - generic [ref=e301]:
+              - strong [ref=e302]: Payments applied
+              - emphasis [ref=e303]: Paid amount, payment status, and methods.
+          - generic [ref=e304] [cursor=pointer]:
+            - checkbox "សមតុល្យដល់កំណត់ Remaining balance and customer balance fields." [checked] [ref=e305]
+            - generic [ref=e306]:
+              - strong [ref=e307]: សមតុល្យដល់កំណត់
+              - emphasis [ref=e308]: Remaining balance and customer balance fields.
+          - generic [ref=e309] [cursor=pointer]:
+            - checkbox "QR payment block KHQR or digital receipt QR when available." [checked] [ref=e310]
+            - generic [ref=e311]:
+              - strong [ref=e312]: QR payment block
+              - emphasis [ref=e313]: KHQR or digital receipt QR when available.
+          - generic [ref=e314] [cursor=pointer]:
+            - checkbox "Footer message Thank-you and receipt footer text." [checked] [ref=e315]
+            - generic [ref=e316]:
+              - strong [ref=e317]: Footer message
+              - emphasis [ref=e318]: Thank-you and receipt footer text.
+    - main [ref=e179]:
+      - generic [ref=e180]:
+        - generic [ref=e181]:
+          - generic [ref=e182]: BD
+          - generic [ref=e183]:
+            - generic [ref=e184]: Bong Dalin 123
+            - generic [ref=e185]:
+              - generic [ref=e186]: ភ្នំពេញ ប្រទេសកម្ពុជា
+              - generic [ref=e187]: "32421312312"
+        - generic [ref=e188]:
+          - generic [ref=e189]:
+            - heading "INVOICE" [level=1] [ref=e190]
+            - generic [ref=e319]: BILL TO
+            - generic [ref=e320]: E2E Transaction Customer 1778398441612
+            - generic [ref=e321]: "099612370"
+          - generic [ref=e194]:
+            - generic [ref=e195]:
+              - term [ref=e196]: INVOICE#
+              - definition [ref=e197]: INV-00208
+            - generic [ref=e198]:
+              - term [ref=e199]: DATE
+              - definition [ref=e200]: 10-05-2026
+            - generic [ref=e201]:
+              - term [ref=e202]: DUE DATE
+              - definition [ref=e203]: 10-05-2026
+        - table [ref=e204]:
+          - rowgroup [ref=e205]:
+            - row "ITEM QTY UNIT RATE AMOUNT" [ref=e324]:
+              - columnheader "ITEM" [ref=e207]
+              - columnheader "QTY" [ref=e208]
+              - columnheader "UNIT" [ref=e209]
+              - columnheader "RATE" [ref=e325]
+              - columnheader "AMOUNT" [ref=e211]
+          - rowgroup [ref=e212]:
+            - row "345678 1 kg ៛ 80,000.00 ៛ 80,000.00" [ref=e326]:
+              - cell "345678" [ref=e214]:
+                - strong [ref=e215]: "345678"
+              - cell "1" [ref=e216]
+              - cell "kg" [ref=e217]
+              - cell "៛ 80,000.00" [ref=e327]
+              - cell "៛ 80,000.00" [ref=e219]
+        - generic [ref=e220]: សូមអរគុណសម្រាប់ការគាំទ្រ!
+        - generic [ref=e221]:
+          - generic [ref=e222]:
+            - generic [ref=e223]: SUBTOTAL
+            - strong [ref=e224]: ៛ 80,000.00
+          - generic [ref=e225]:
+            - generic [ref=e226]: សរុប
+            - strong [ref=e227]: ៛ 80,000.00
+          - generic [ref=e228]:
+            - generic [ref=e229]: PAYMENT RECEIVED
+            - strong [ref=e230]: ៛ 70,000.00
+          - generic [ref=e231]:
+            - generic [ref=e232]: BALANCE DUE
+            - strong [ref=e233]: ៛ 10,000.00
+        - generic [ref=e234]:
+          - generic [ref=e235]: Payments applied
+          - generic [ref=e236]:
+            - generic [ref=e237]:
+              - generic [ref=e238]: ស្ថានភាពការទូទាត់
+              - strong [ref=e239]: ជំពាក់
+            - generic [ref=e240]:
+              - generic [ref=e241]: កាលបរិច្ឆេទទូទាត់
+              - strong [ref=e242]: 10-05-2026
+            - generic [ref=e243]:
+              - generic [ref=e244]: សរុបបានបង់
+              - strong [ref=e245]: ៛ 70,000.00
+          - table [ref=e246]:
+            - rowgroup [ref=e247]:
+              - row "METHOD AMOUNT" [ref=e248]:
+                - columnheader "METHOD" [ref=e249]
+                - columnheader "AMOUNT" [ref=e250]
+            - rowgroup [ref=e251]:
+              - row "ទទួលសាច់ប្រាក់ ៛ 40,000.00" [ref=e252]:
+                - cell "ទទួលសាច់ប្រាក់" [ref=e253]
+                - cell "៛ 40,000.00" [ref=e254]
+        - generic [ref=e255]: ទំព័រ 1 នៃ 1
+  - generic [ref=e256]:
+    - button "មើល PDF ជាមុន" [ref=e257] [cursor=pointer]
+    - button "បោះពុម្ព" [ref=e258] [cursor=pointer]
+    - button "រួចរាល់" [ref=e259] [cursor=pointer]

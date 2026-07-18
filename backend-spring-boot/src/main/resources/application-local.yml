@@ -4,4 +4,4 @@ app:
   security:
     permit-all: true
   dev:
-    disable-auth: false
+    disable-auth: true

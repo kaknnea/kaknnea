@@ -7,6 +7,7 @@ import com.kaknnea.pos.repository.InventorySnapshotRepository;
 import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.StockItemRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 
@@ -26,6 +27,7 @@ public class InventorySnapshotService {
         this.storeRepository = storeRepository;
     }
 
+    @Transactional
     public void snapshot(LocalDate date, Long storeId) {
         Store store = storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
         if (inventorySnapshotRepository.existsBySnapshotDateAndStoreId(date, storeId)) {

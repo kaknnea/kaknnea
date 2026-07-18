@@ -1,0 +1,30 @@
+[     216ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[   33720ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[   56840ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[   97251ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  113507ms] [ERROR] ERROR RuntimeError: NG0600: Writing to signals is not allowed in a `computed` or an `effect` by default. Use `allowSignalWrites` in the `CreateEffectOptions` to enable this inside effects.
+    at http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17957:11
+    at throwInvalidWriteToSignalError (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:267:3)
+    at signalSetFn (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:285:5)
+    at signalFn.set (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:10459:32)
+    at EffectHandle.effectFn (http://localhost:4300/chunk-244QTNAA.js:1:31699)
+    at EffectHandle.runEffect (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21108:12)
+    at Object.fn (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21103:52)
+    at Object.run (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:348:12)
+    at EffectHandle.run (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21115:18)
+    at ZoneAwareEffectScheduler.flushQueue (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21093:14) @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:4135
+[  113538ms] [ERROR] ERROR RuntimeError: NG0600: Writing to signals is not allowed in a `computed` or an `effect` by default. Use `allowSignalWrites` in the `CreateEffectOptions` to enable this inside effects.
+    at http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17957:11
+    at throwInvalidWriteToSignalError (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:267:3)
+    at signalSetFn (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:285:5)
+    at signalFn.set (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:10459:32)
+    at EffectHandle.effectFn (http://localhost:4300/chunk-244QTNAA.js:1:31699)
+    at EffectHandle.runEffect (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21108:12)
+    at Object.fn (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21103:52)
+    at Object.run (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:348:12)
+    at EffectHandle.run (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21115:18)
+    at ZoneAwareEffectScheduler.flushQueue (http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:21093:14) @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:4135
+[  140779ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  169266ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[ 1284534ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[ 1290957ms] [LOG] Angular is running in development mode. @ http://localhost:4300/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181

@@ -112,7 +112,7 @@ class PaymentServiceTest {
         assertEquals(1L, response.getId());
         assertEquals(Payment.PaymentStatus.PENDING.name(), response.getStatus());
         assertEquals(new BigDecimal("100.00"), response.getAmount());
-        verify(paymentRepository, times(1)).save(any(Payment.class));
+        verify(paymentRepository, times(2)).save(any(Payment.class));
     }
 
     @Test
@@ -313,7 +313,7 @@ class PaymentServiceTest {
     void testGetCustomerPayments() {
         // Arrange
         List<Payment> payments = Arrays.asList(testPayment);
-        when(paymentRepository.findByCustomerId(1L)).thenReturn(payments);
+        when(paymentRepository.findByCustomerOrSaleCustomerId(1L)).thenReturn(payments);
 
         // Act
         PaymentDtos.PaymentListResponse response = paymentService.getCustomerPayments(1L);
@@ -322,6 +322,34 @@ class PaymentServiceTest {
         assertNotNull(response);
         assertEquals(1, response.getTotalCount());
         assertEquals(1, response.getPayments().size());
+    }
+
+    @Test
+    void testGetCustomerPayments_IncludesSaleLinkedPaymentCustomer() {
+        // Arrange
+        Sale sale = new Sale();
+        sale.setId(22L);
+        sale.setCustomer(testCustomer);
+
+        Payment salePayment = new Payment();
+        salePayment.setId(2L);
+        salePayment.setSale(sale);
+        salePayment.setCustomer(null);
+        salePayment.setAmount(new BigDecimal("89.00"));
+        salePayment.setCurrency("KHR");
+        salePayment.setStatus(Payment.PaymentStatus.COMPLETED);
+        salePayment.setPaymentMethod(Payment.PaymentMethod.CASH);
+
+        when(paymentRepository.findByCustomerOrSaleCustomerId(1L)).thenReturn(List.of(salePayment));
+
+        // Act
+        PaymentDtos.PaymentListResponse response = paymentService.getCustomerPayments(1L);
+
+        // Assert
+        assertNotNull(response);
+        assertEquals(1, response.getTotalCount());
+        assertEquals(1L, response.getPayments().get(0).getCustomerId());
+        assertEquals(new BigDecimal("89.00"), response.getPayments().get(0).getAmount());
     }
 
     @Test

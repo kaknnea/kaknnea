@@ -1,0 +1,36 @@
+
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+      <head>
+        <meta charset="UTF-8" />
+        <!--[if gte mso 9]>
+        <xml>
+          <x:ExcelWorkbook>
+            <x:ExcelWorksheets>
+              <x:ExcelWorksheet>
+                <x:Name>Report</x:Name>
+                <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+              </x:ExcelWorksheet>
+            </x:ExcelWorksheets>
+          </x:ExcelWorkbook>
+        </xml>
+        <![endif]-->
+        <style>
+          body, table { font-family: 'Khmer OS Battambang', 'Khmer OS', Battambang, Arial, sans-serif; color: #172033; }
+          .report-title { font-size: 18pt; font-weight: 700; color: #123c35; }
+          .report-subtitle { font-size: 10pt; color: #5b6b7d; }
+          .section-title { font-size: 12pt; font-weight: 700; color: #0f766e; padding-top: 16px; }
+          table { border-collapse: collapse; width: 100%; }
+          th { background: #e8f3ef; color: #123c35; font-weight: 700; border: 1px solid #b8c9c3; padding: 8px; }
+          td { border: 1px solid #d8e1ea; padding: 7px; mso-number-format: "\@"; }
+          .footer td { background: #f4f7f9; font-weight: 700; }
+        </style>
+      </head>
+      <body>
+        <div class="report-title">Sales Summary Report</div>
+        <div class="report-subtitle">Period: 2026-04-13 to 2026-05-12</div>
+        
+    <div class="section-title">Sales by Date</div>
+    <table><tr><th>Date</th><th>Invoices</th><th>Quantity</th><th>Gross</th><th>Discount</th><th>Tax</th><th>Net</th></tr><tr class=""><td>13 Apr 2026</td><td>4</td><td>51</td><td>៛ 1,215,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 1,255,000</td></tr><tr class=""><td>17 Apr 2026</td><td>1</td><td>20</td><td>៛ 360,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 360,000</td></tr><tr class=""><td>18 Apr 2026</td><td>1</td><td>15</td><td>៛ 270,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 270,000</td></tr><tr class=""><td>19 Apr 2026</td><td>5</td><td>265</td><td>៛ 20,300,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 20,310,500</td></tr><tr class=""><td>20 Apr 2026</td><td>16</td><td>557</td><td>៛ 16,417,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 16,430,500</td></tr><tr class=""><td>21 Apr 2026</td><td>6</td><td>121</td><td>៛ 7,080,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 7,090,000</td></tr><tr class=""><td>22 Apr 2026</td><td>9</td><td>485</td><td>៛ 16,850,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 16,887,000</td></tr><tr class=""><td>23 Apr 2026</td><td>11</td><td>390</td><td>៛ 11,953,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 11,965,000</td></tr><tr class=""><td>24 Apr 2026</td><td>14</td><td>553</td><td>៛ 20,130,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 20,178,500</td></tr><tr class=""><td>26 Apr 2026</td><td>13</td><td>332</td><td>៛ 11,240,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 11,260,000</td></tr><tr class=""><td>27 Apr 2026</td><td>8</td><td>158</td><td>៛ 7,481,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 7,506,200</td></tr><tr class=""><td>28 Apr 2026</td><td>5</td><td>235.8</td><td>៛ 7,002,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 7,002,000</td></tr><tr class=""><td>05 May 2026</td><td>3</td><td>425</td><td>៛ 7,000,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 7,010,000</td></tr><tr class=""><td>08 May 2026</td><td>1</td><td>20</td><td>៛ 400,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 400,000</td></tr><tr class=""><td>09 May 2026</td><td>2</td><td>2</td><td>៛ 40,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 40,000</td></tr><tr class=""><td>10 May 2026</td><td>47</td><td>47</td><td>៛ 3,290,000</td><td>៛ 900</td><td>៛ 0</td><td>៛ 3,289,100</td></tr><tr class=""><td>11 May 2026</td><td>12</td><td>12</td><td>៛ 600,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 600,000</td></tr><tr class=""><td>12 May 2026</td><td>17</td><td>17</td><td>៛ 1,300,000</td><td>៛ 0</td><td>៛ 0</td><td>៛ 1,300,000</td></tr><tr class="footer"><td>Total</td><td>175</td><td>3,705.8</td><td>៛ 132,928,000</td><td>៛ 900</td><td>៛ 0</td><td>៛ 133,153,800</td></tr></table>
+  
+      </body>
+    </html>

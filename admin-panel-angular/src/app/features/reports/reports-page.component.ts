@@ -1,10 +1,12 @@
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { exportStyledExcel } from '../../shared/utils/excel-export';
 
 type FilterOption = { value: string; label: string };
 type SalesSummaryRow = {
@@ -22,7 +24,7 @@ type SalesSummaryRow = {
   standalone: true,
   imports: [FormsModule, NgFor, NgIf, IconComponent, DatePipe],
   template: `
-    <div class="pos-page animate-slideUp">
+    <div class="pos-page report-wide-page animate-slideUp">
       <section class="pos-section">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -95,7 +97,11 @@ type SalesSummaryRow = {
             <div class="text-right">{{ t('reports.sales_summary.net') }}</div>
           </div>
 
-          <div *ngFor="let row of rows()" class="grid grid-cols-[1fr_0.8fr_0.8fr_1fr_1fr_1fr_1fr] gap-3 border-b border-slate-100 px-4 py-3 text-sm text-slate-700 last:border-b-0">
+          <button
+            *ngFor="let row of rows()"
+            type="button"
+            class="grid w-full grid-cols-[1fr_0.8fr_0.8fr_1fr_1fr_1fr_1fr] gap-3 border-b border-slate-100 px-4 py-3 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50 last:border-b-0"
+            (click)="openSalesDetail(row)">
             <div class="font-semibold text-slate-900">{{ row.date | date:'dd MMM yyyy' }}</div>
             <div class="text-right">{{ row.orders }}</div>
             <div class="text-right">{{ formatQty(row.quantity) }}</div>
@@ -103,7 +109,7 @@ type SalesSummaryRow = {
             <div class="text-right">{{ formatMoney(row.discount) }}</div>
             <div class="text-right">{{ formatMoney(row.tax) }}</div>
             <div class="text-right font-semibold text-emerald-700">{{ formatMoney(row.net) }}</div>
-          </div>
+          </button>
 
           <div *ngIf="!rows().length && !loading()" class="px-6 py-12 text-center text-sm text-slate-500">
             {{ t('reports.sales_summary.empty') }}
@@ -138,6 +144,7 @@ export class ReportsPageComponent {
   private api = inject(ApiService);
   private i18n = inject(I18nService);
   private currency = inject(CurrencyService);
+  private router = inject(Router);
   readonly currencySymbol = this.currency.symbol;
 
   loading = signal(false);
@@ -222,13 +229,31 @@ export class ReportsPageComponent {
       String(this.totals().tax ?? 0),
       String(this.totals().net ?? 0)
     ]);
-    const csv = [header, ...lines].map((line) => line.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    this.downloadBlob(blob, `sales-summary-${this.filters.from}-to-${this.filters.to}.csv`);
+    exportStyledExcel({
+      fileName: `sales-summary-${this.filters.from}-to-${this.filters.to}.xls`,
+      title: this.t('reports.sales_summary.title'),
+      subtitle: `${this.filters.from} - ${this.filters.to}`,
+      sections: [{ headers: header, rows: lines.slice(0, -1), footerRows: [lines[lines.length - 1]] }]
+    });
   }
 
   printReport() {
     window.print();
+  }
+
+  openSalesDetail(row: SalesSummaryRow) {
+    const date = this.formatRouteDate(row.date);
+    const queryParams: Record<string, string> = {
+      from: date,
+      to: date
+    };
+    if (this.filters.storeId) queryParams['storeId'] = this.filters.storeId;
+    if (this.filters.cashierId) queryParams['cashierId'] = this.filters.cashierId;
+    if (this.filters.payment) queryParams['payment'] = this.filters.payment;
+
+    this.router.navigate(['/reports/sales-detail'], {
+      queryParams
+    });
   }
 
   t(key: string) {
@@ -269,5 +294,13 @@ export class ReportsPageComponent {
 
   private formatDateInput(date: Date) {
     return date.toISOString().slice(0, 10);
+  }
+
+  private formatRouteDate(value: string) {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+      return value;
+    }
+    return parsed.toISOString().slice(0, 10);
   }
 }

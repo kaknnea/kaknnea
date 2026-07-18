@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PaymentResponse, PaymentConfirmation } from '../../models/payment.model';
-import { IconComponent as IconComponent } from "src/app/shared/components/icon/icon.component";
+import { IconComponent as IconComponent } from "../../../shared/components/icon/icon.component";
 
 @Component({
   selector: 'app-payment-confirmation',

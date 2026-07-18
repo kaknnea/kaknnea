@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Shift;
+import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.ShiftDtos;
@@ -49,10 +50,12 @@ public class ShiftService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    @Transactional(readOnly = true)
     public List<ShiftDtos.ShiftResponse> list() {
         return shiftRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public ShiftDtos.ShiftResponse getCurrentShift() {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         return shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN")
@@ -181,14 +184,16 @@ public class ShiftService {
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
         ShiftDtos.ShiftClosePrecheckResponse response = new ShiftDtos.ShiftClosePrecheckResponse();
         response.setShiftId(shift.getId());
-        long heldCount = saleRepository.countHeldTicketsByShift(shiftId);
-        long inProgressCount = saleRepository.countInProgressTicketsByShift(shiftId);
+        List<Sale> heldTickets = saleRepository.findHeldTicketsByShift(shiftId);
+        List<Sale> inProgressTickets = saleRepository.findInProgressTicketsByShift(shiftId);
         BigDecimal outstandingCredit = saleRepository.outstandingCreditByShift(shiftId);
-        response.setOpenHeldCount(heldCount);
-        response.setInProgressCount(inProgressCount);
+        response.setOpenHeldCount(heldTickets.size());
+        response.setInProgressCount(inProgressTickets.size());
         response.setOutstandingCreditAmount(outstandingCredit == null ? BigDecimal.ZERO : outstandingCredit);
+        response.setHeldTickets(heldTickets.stream().limit(10).map(this::toTicketBlocker).toList());
+        response.setInProgressTickets(inProgressTickets.stream().limit(10).map(this::toTicketBlocker).toList());
         List<String> blockers = new ArrayList<>();
-        if (inProgressCount > 0) {
+        if (!inProgressTickets.isEmpty()) {
             blockers.add("IN_PROGRESS_TICKETS");
         }
         if (response.getOutstandingCreditAmount().compareTo(BigDecimal.ZERO) > 0) {
@@ -196,6 +201,35 @@ public class ShiftService {
         }
         response.setBlockers(blockers);
         return response;
+    }
+
+    private ShiftDtos.TicketBlocker toTicketBlocker(Sale sale) {
+        ShiftDtos.TicketBlocker blocker = new ShiftDtos.TicketBlocker();
+        blocker.setSaleId(sale.getId());
+        blocker.setSaleNumber(sale.getSaleNumber());
+        blocker.setStatus(sale.getStatus());
+        blocker.setCustomerName(resolveCustomerName(sale));
+        blocker.setTotal(zeroIfNull(sale.getGrandTotal()));
+        blocker.setPaidAmount(zeroIfNull(sale.getPaidAmount()));
+        blocker.setBalanceDue(zeroIfNull(sale.getGrandTotal()).subtract(zeroIfNull(sale.getPaidAmount())));
+        blocker.setCreatedAt(sale.getCreatedAt());
+        return blocker;
+    }
+
+    private String resolveCustomerName(Sale sale) {
+        if (sale.getCustomer() == null) {
+            return "Walk-in";
+        }
+        if (sale.getCustomer().getDisplayName() != null && !sale.getCustomer().getDisplayName().isBlank()) {
+            return sale.getCustomer().getDisplayName();
+        }
+        if (sale.getCustomer().getNameEn() != null && !sale.getCustomer().getNameEn().isBlank()) {
+            return sale.getCustomer().getNameEn();
+        }
+        if (sale.getCustomer().getNameKm() != null && !sale.getCustomer().getNameKm().isBlank()) {
+            return sale.getCustomer().getNameKm();
+        }
+        return "Customer #" + sale.getCustomer().getId();
     }
 
     @Transactional

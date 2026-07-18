@@ -29,16 +29,48 @@ test.describe('Shift Management', () => {
     ).toBeVisible({ timeout: 10_000 });
   });
 
-  test('shift detail page or modal opens when row clicked', async ({ page }) => {
+  test('shift history row shows status and available actions', async ({ page }) => {
     await page.goto('/shifts');
     const firstRow = page.locator('tbody tr, [class*="shift-row"], [class*="shift-card"]').first();
     if (!await firstRow.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      test.skip(true, 'No existing shifts to inspect');
+      const emptyState = page.getByText(/no shifts|empty|មិនទាន់មាន/i).first();
+      if (await emptyState.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await expect(emptyState).toBeVisible();
+      } else {
+        await expect(page.locator('.pos-heading').first()).toBeVisible({ timeout: 8_000 });
+      }
       return;
     }
-    await firstRow.click();
+
     await expect(
-      page.locator('.pos-heading, [class*="modal"], [class*="drawer"]').first()
+      firstRow.getByText(/open|closed/i).first()
+        .or(firstRow.locator('button').filter({ hasText: /close|បិទ/i }).first())
     ).toBeVisible({ timeout: 8_000 });
+  });
+
+  test('close shift runs precheck before allowing close', async ({ page }) => {
+    await page.goto('/shifts');
+
+    const closeButton = page.getByRole('button', { name: /^Close$/ }).first();
+    if (!await closeButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
+      await expect(page.locator('.pos-heading').first()).toBeVisible({ timeout: 8_000 });
+      return;
+    }
+
+    await closeButton.click();
+
+    const blocker = page.getByText(/Resolve in-progress tickets before closing/i).first();
+    const summary = page.getByText(/Shift Summary/i).first();
+    await expect(blocker.or(summary)).toBeVisible({ timeout: 12_000 });
+
+    if (await blocker.isVisible().catch(() => false)) {
+      await expect(page.getByText(/must be completed, held, or voided before closing/i).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /POS Layout/i })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Recheck/i })).toBeVisible();
+      return;
+    }
+
+    await page.getByRole('button', { name: /^Cancel$/ }).click();
+    await expect(summary).toBeHidden({ timeout: 5_000 });
   });
 });

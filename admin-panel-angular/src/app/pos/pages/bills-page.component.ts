@@ -9,6 +9,7 @@ import { authSignal } from '../../core/auth/auth.store';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { CurrencyService } from '../../core/services/currency.service';
 import { I18nService } from '../../core/services/i18n.service';
+import { ProductService } from '../services/product.service';
 
 type TicketFilter = 'ALL' | 'DRAFT' | 'HOLD' | 'RESTAURANT' | 'RETAIL' | 'MINE' | 'UNASSIGNED';
 type TicketActionType = 'rename' | 'move' | 'merge' | 'split' | 'transfer' | 'delete';
@@ -647,6 +648,7 @@ export class BillsPageComponent implements OnDestroy {
   private toast = inject(ToastService);
   private currency_svc: CurrencyService = inject(CurrencyService);
   private i18n = inject(I18nService);
+  private productService = inject(ProductService);
   readonly currencySymbol = this.currency_svc.symbol;
 
   authSignal = authSignal;
@@ -1169,7 +1171,10 @@ export class BillsPageComponent implements OnDestroy {
       ? this.api.delete(`${this.openTicketsApi}/${hold.id}`)
       : this.api.put(`/api/pos/sales/${hold.id}/void`, { reason: this.t('draftsale.toast.deleted_reason') });
     request$.subscribe({
-      next: () => this.finishAction(this.t('draftsale.toast.ticket_deleted')),
+      next: () => {
+        this.productService.notifyCatalogChanged();
+        this.finishAction(this.t('draftsale.toast.ticket_deleted'));
+      },
       error: (err) => this.handleActionError(err, this.t('draftsale.toast.delete_failed'))
     });
   }

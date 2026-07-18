@@ -26,6 +26,7 @@ import com.kaknnea.pos.repository.PriceListRepository;
 import com.kaknnea.pos.repository.ProductRepository;
 import com.kaknnea.pos.repository.ProductionRecipeRepository;
 import com.kaknnea.pos.repository.PurchaseRepository;
+import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.StockItemRepository;
 import com.kaknnea.pos.repository.StockMovementRepository;
 import com.kaknnea.pos.repository.StockTransferRepository;
@@ -65,6 +66,7 @@ public class ProductService {
         private final ProductionRecipeRepository productionRecipeRepository;
         private final StockMovementRepository stockMovementRepository;
         private final PurchaseRepository purchaseRepository;
+        private final SaleRepository saleRepository;
         private final GoodsReceiptRepository goodsReceiptRepository;
         private final SupplierInvoiceRepository supplierInvoiceRepository;
         private final StockTransferRepository stockTransferRepository;
@@ -85,6 +87,7 @@ public class ProductService {
                         ProductionRecipeRepository productionRecipeRepository,
                         StockMovementRepository stockMovementRepository,
                         PurchaseRepository purchaseRepository,
+                        SaleRepository saleRepository,
                         GoodsReceiptRepository goodsReceiptRepository,
                         SupplierInvoiceRepository supplierInvoiceRepository,
                         StockTransferRepository stockTransferRepository,
@@ -103,6 +106,7 @@ public class ProductService {
                 this.productionRecipeRepository = productionRecipeRepository;
                 this.stockMovementRepository = stockMovementRepository;
                 this.purchaseRepository = purchaseRepository;
+                this.saleRepository = saleRepository;
                 this.goodsReceiptRepository = goodsReceiptRepository;
                 this.supplierInvoiceRepository = supplierInvoiceRepository;
                 this.stockTransferRepository = stockTransferRepository;
@@ -110,10 +114,11 @@ public class ProductService {
                 this.storeRepository = storeRepository;
         }
 
+        @Transactional(readOnly = true)
         public Page<ProductDtos.ProductResponse> search(String q, Long categoryId, Boolean active, Boolean sellable,
                         Boolean stockTracked, Boolean purchasable, Long storeId, String productType, Pageable pageable) {
                 String normalizedType = productType == null || productType.isBlank() ? null : productType.trim().toUpperCase(Locale.ROOT);
-                return productRepository.search(
+                Page<Product> page = productRepository.search(
                                 q == null ? "" : q.trim(),
                                 categoryId,
                                 active,
@@ -121,8 +126,12 @@ public class ProductService {
                                 stockTracked,
                                 purchasable,
                                 normalizedType,
-                                pageable)
-                                .map(product -> toProductResponse(product, storeId));
+                                pageable);
+                Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, page.getContent());
+                return page.map(product -> toProductResponse(
+                                product,
+                                storeId,
+                                reservedQtyByProductId.getOrDefault(product.getId(), BigDecimal.ZERO)));
         }
 
         @Transactional
@@ -130,6 +139,11 @@ public class ProductService {
                 Product product = new Product();
                 apply(product, request);
                 Product saved = productRepository.save(product);
+                if (saved.isTrackInventory()
+                                && request.getInitialStock() != null
+                                && request.getInitialStock().compareTo(BigDecimal.ZERO) > 0) {
+                        ensureStockItem(saved, request.getInitialStock());
+                }
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_CREATE", "Product", String.valueOf(saved.getId()), null, saved);
                 return toProductResponse(saved);
@@ -192,24 +206,43 @@ public class ProductService {
                 return toProductResponse(saved);
         }
 
+        @Transactional(readOnly = true)
         public List<ProductDtos.ProductResponse> posCatalog(Long storeId) {
-                return productRepository.findAllByActiveTrueAndSellableTrueOrderByNameEnAsc().stream()
-                                .map(product -> toProductResponse(product, storeId))
+                List<Product> products = productRepository.findAllByActiveTrueAndSellableTrueOrderByNameEnAsc();
+                Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
+                return products.stream()
+                                .map(product -> toProductResponse(
+                                                product,
+                                                storeId,
+                                                reservedQtyByProductId.getOrDefault(product.getId(), BigDecimal.ZERO)))
                                 .toList();
         }
 
+        @Transactional(readOnly = true)
         public List<ProductDtos.ProductResponse> inventoryCatalog(Long storeId) {
-                return productRepository.findAllByActiveTrueAndTrackInventoryTrueOrderByNameEnAsc().stream()
-                                .map(product -> toProductResponse(product, storeId))
+                List<Product> products = productRepository.findAllByActiveTrueAndTrackInventoryTrueOrderByNameEnAsc();
+                Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
+                return products.stream()
+                                .map(product -> toProductResponse(
+                                                product,
+                                                storeId,
+                                                reservedQtyByProductId.getOrDefault(product.getId(), BigDecimal.ZERO)))
                                 .toList();
         }
 
+        @Transactional(readOnly = true)
         public List<ProductDtos.ProductResponse> purchasableCatalog(Long storeId) {
-                return productRepository.findAllByActiveTrueAndPurchasableTrueOrderByNameEnAsc().stream()
-                                .map(product -> toProductResponse(product, storeId))
+                List<Product> products = productRepository.findAllByActiveTrueAndPurchasableTrueOrderByNameEnAsc();
+                Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
+                return products.stream()
+                                .map(product -> toProductResponse(
+                                                product,
+                                                storeId,
+                                                reservedQtyByProductId.getOrDefault(product.getId(), BigDecimal.ZERO)))
                                 .toList();
         }
 
+        @Transactional(readOnly = true)
         public ProductConversionDtos.ProductHistoryResponse history(Long productId) {
                 productRepository.findById(productId).orElseThrow(() -> new ApiException("Product not found"));
                 List<ProductConversionDtos.HistoryEntry> entries = new ArrayList<>();
@@ -224,78 +257,31 @@ public class ProductService {
                         entries.add(entry);
                 });
 
-                purchaseRepository.findAll().stream()
-                                .flatMap(purchase -> purchase.getLines().stream()
-                                                .filter(line -> Objects.equals(line.getProduct().getId(), productId))
-                                                .map(line -> {
-                                                        ProductConversionDtos.HistoryEntry entry = new ProductConversionDtos.HistoryEntry();
-                                                        entry.setSource("PURCHASE");
-                                                        entry.setEventType(purchase.getStatus());
-                                                        entry.setQuantity(line.getQuantity());
-                                                        entry.setNotes("Purchase #" + purchase.getId());
-                                                        entry.setCreatedAt(purchase.getCreatedAt().toString());
-                                                        return entry;
-                                }))
-                                .forEach(entries::add);
-
-                goodsReceiptRepository.findAll().stream()
-                                .flatMap(receipt -> receipt.getLines().stream()
-                                                .filter(line -> Objects.equals(line.getProduct().getId(), productId))
-                                                .map(line -> {
-                                                        ProductConversionDtos.HistoryEntry entry = new ProductConversionDtos.HistoryEntry();
-                                                        entry.setSource("GRN");
-                                                        entry.setEventType(receipt.getStatus());
-                                                        entry.setQuantity(line.getReceivedQuantity());
-                                                        entry.setNotes("Goods receipt #" + receipt.getId());
-                                                        entry.setCreatedAt(receipt.getCreatedAt().toString());
-                                                        return entry;
-                                                }))
-                                .forEach(entries::add);
-
-                supplierInvoiceRepository.findAll().stream()
-                                .flatMap(invoice -> invoice.getLines().stream()
-                                                .filter(line -> Objects.equals(line.getProduct().getId(), productId))
-                                                .map(line -> {
-                                                        ProductConversionDtos.HistoryEntry entry = new ProductConversionDtos.HistoryEntry();
-                                                        entry.setSource("SUPPLIER_INVOICE");
-                                                        entry.setEventType(invoice.getStatus());
-                                                        entry.setQuantity(line.getQuantity());
-                                                        entry.setNotes(invoice.getInvoiceNumber());
-                                                        entry.setCreatedAt(invoice.getCreatedAt().toString());
-                                                        return entry;
-                                                }))
-                                .forEach(entries::add);
-
-                stockTransferRepository.findAll().stream()
-                                .flatMap(transfer -> transfer.getLines().stream()
-                                                .filter(line -> Objects.equals(line.getProduct().getId(), productId))
-                                                .map(line -> {
-                                                        ProductConversionDtos.HistoryEntry entry = new ProductConversionDtos.HistoryEntry();
-                                                        entry.setSource("TRANSFER");
-                                                        entry.setEventType(transfer.getStatus());
-                                                        entry.setQuantity(line.getQuantity());
-                                                        entry.setNotes("Transfer #" + transfer.getId());
-                                                        entry.setCreatedAt(transfer.getCreatedAt().toString());
-                                                        return entry;
-                                                }))
-                                .forEach(entries::add);
-
-                inventorySnapshotRepository.findAll().stream()
-                                .filter(snapshot -> Objects.equals(snapshot.getProduct().getId(), productId) && snapshot.getPostedAt() != null)
-                                .forEach(snapshot -> {
-                                        ProductConversionDtos.HistoryEntry entry = new ProductConversionDtos.HistoryEntry();
-                                        entry.setSource("COUNT");
-                                        entry.setEventType(snapshot.getCountStatus());
-                                        entry.setQuantity(snapshot.getVarianceQuantity());
-                                        entry.setNotes(snapshot.getNotes());
-                                        entry.setCreatedAt(snapshot.getPostedAt().toString());
-                                        entries.add(entry);
-                                });
+                addHistoryRows(entries, "PURCHASE", purchaseRepository.findProductHistoryRows(productId));
+                addHistoryRows(entries, "GRN", goodsReceiptRepository.findProductHistoryRows(productId));
+                addHistoryRows(entries, "SUPPLIER_INVOICE", supplierInvoiceRepository.findProductHistoryRows(productId));
+                addHistoryRows(entries, "TRANSFER", stockTransferRepository.findProductHistoryRows(productId));
+                addHistoryRows(entries, "COUNT", inventorySnapshotRepository.findProductHistoryRows(productId));
 
                 entries.sort((left, right) -> right.getCreatedAt().compareTo(left.getCreatedAt()));
                 ProductConversionDtos.ProductHistoryResponse response = new ProductConversionDtos.ProductHistoryResponse();
                 response.setEntries(entries);
                 return response;
+        }
+
+        private void addHistoryRows(
+                        List<ProductConversionDtos.HistoryEntry> entries,
+                        String source,
+                        List<Object[]> rows) {
+                rows.forEach(row -> {
+                        ProductConversionDtos.HistoryEntry entry = new ProductConversionDtos.HistoryEntry();
+                        entry.setSource(source);
+                        entry.setEventType((String) row[0]);
+                        entry.setQuantity((BigDecimal) row[1]);
+                        entry.setNotes(row[2] == null ? null : row[2].toString());
+                        entry.setCreatedAt(row[3] == null ? null : row[3].toString());
+                        entries.add(entry);
+                });
         }
 
         @Transactional
@@ -520,10 +506,9 @@ public class ProductService {
                 if (outputProduct == null) {
                         return;
                 }
-                boolean exists = productionRecipeRepository.findAll().stream()
-                                .anyMatch(recipe -> recipe.getOutputProduct() != null
-                                                && outputProduct.getId().equals(recipe.getOutputProduct().getId())
-                                                && "Beef Meatball Base Batch".equalsIgnoreCase(recipe.getName()));
+                boolean exists = productionRecipeRepository.existsByOutputProductIdAndNameIgnoreCase(
+                                outputProduct.getId(),
+                                "Beef Meatball Base Batch");
                 if (exists) {
                         return;
                 }
@@ -606,16 +591,22 @@ public class ProductService {
         }
 
         private ProductDtos.ProductResponse toProductResponse(Product product) {
-                return toProductResponse(product, null);
+                return toProductResponse(product, null, BigDecimal.ZERO);
         }
 
         private ProductDtos.ProductResponse toProductResponse(Product product, Long storeId) {
+                return toProductResponse(product, storeId, BigDecimal.ZERO);
+        }
+
+        private ProductDtos.ProductResponse toProductResponse(Product product, Long storeId, BigDecimal reservedSaleQty) {
                 ProductDtos.ProductResponse response = productMapper.toResponse(product);
                 Unit defaultUnit = defaultUnit();
                 if (response.getSaleUnitId() == null) {
                         response.setSaleUnitId(defaultUnit.getId());
                         response.setSaleUnitCode(defaultUnit.getCode());
                 }
+                response.setSaleUnitBaseGroup(unitBaseGroup(product.getSaleUnit(), defaultUnit));
+                response.setSaleUnitConversionFactor(unitConversionFactor(product.getSaleUnit(), defaultUnit));
                 if (response.getPurchaseUnitId() == null) {
                         response.setPurchaseUnitId(defaultUnit.getId());
                         response.setPurchaseUnitCode(defaultUnit.getCode());
@@ -624,6 +615,8 @@ public class ProductService {
                         response.setStockUnitId(defaultUnit.getId());
                         response.setStockUnitCode(defaultUnit.getCode());
                 }
+                response.setStockUnitBaseGroup(unitBaseGroup(product.getStockUnit(), defaultUnit));
+                response.setStockUnitConversionFactor(unitConversionFactor(product.getStockUnit(), defaultUnit));
                 BigDecimal quantity = BigDecimal.ZERO;
                 BigDecimal threshold = product.getLowStockThreshold();
                 if (storeId != null) {
@@ -639,10 +632,15 @@ public class ProductService {
                         }
                 }
                 response.setStock(quantity);
+                BigDecimal availableSaleQty = convertStockToSaleQuantity(product, quantity)
+                                .subtract(reservedSaleQty == null ? BigDecimal.ZERO : reservedSaleQty)
+                                .max(BigDecimal.ZERO);
+                response.setAvailableSaleQty(availableSaleQty);
                 response.setLowStockThreshold(threshold);
-                response.setOutOfStock(product.isTrackInventory() && quantity.compareTo(BigDecimal.ZERO) <= 0);
-                response.setLowStock(product.isTrackInventory() && quantity.compareTo(BigDecimal.ZERO) > 0
-                                && quantity.compareTo(threshold) <= 0);
+                BigDecimal saleThreshold = convertStockToSaleQuantity(product, threshold == null ? BigDecimal.ZERO : threshold);
+                response.setOutOfStock(product.isTrackInventory() && availableSaleQty.compareTo(BigDecimal.ZERO) <= 0);
+                response.setLowStock(product.isTrackInventory() && availableSaleQty.compareTo(BigDecimal.ZERO) > 0
+                                && availableSaleQty.compareTo(saleThreshold) <= 0);
                 response.setParentProductId(product.getParentProduct() != null ? product.getParentProduct().getId() : null);
                 response.setParentProductNameEn(product.getParentProduct() != null ? product.getParentProduct().getNameEn() : null);
                 response.setVariantLabel(product.getVariantLabel());
@@ -660,6 +658,63 @@ public class ProductService {
                 return response;
         }
 
+        private String unitBaseGroup(Unit configuredUnit, Unit fallbackUnit) {
+                Unit unit = configuredUnit != null ? configuredUnit : fallbackUnit;
+                return unit != null ? unit.getBaseUnitGroup() : null;
+        }
+
+        private BigDecimal unitConversionFactor(Unit configuredUnit, Unit fallbackUnit) {
+                Unit unit = configuredUnit != null ? configuredUnit : fallbackUnit;
+                if (unit == null || unit.getConversionFactor() == null || unit.getConversionFactor().compareTo(BigDecimal.ZERO) <= 0) {
+                        return BigDecimal.ONE;
+                }
+                return unit.getConversionFactor();
+        }
+
+        private BigDecimal convertStockToSaleQuantity(Product product, BigDecimal stockQuantity) {
+                BigDecimal safeStockQuantity = stockQuantity == null ? BigDecimal.ZERO : stockQuantity;
+                Unit saleUnit = product.getSaleUnit();
+                Unit stockUnit = product.getStockUnit();
+                if (saleUnit == null || stockUnit == null) {
+                        return safeStockQuantity;
+                }
+                if (saleUnit.getId() != null && saleUnit.getId().equals(stockUnit.getId())) {
+                        return safeStockQuantity;
+                }
+                if (saleUnit.getBaseUnitGroup() == null || stockUnit.getBaseUnitGroup() == null
+                                || !saleUnit.getBaseUnitGroup().equalsIgnoreCase(stockUnit.getBaseUnitGroup())) {
+                        return safeStockQuantity;
+                }
+                BigDecimal saleFactor = unitConversionFactor(saleUnit, saleUnit);
+                BigDecimal stockFactor = unitConversionFactor(stockUnit, stockUnit);
+                if (saleFactor.compareTo(BigDecimal.ZERO) <= 0 || stockFactor.compareTo(BigDecimal.ZERO) <= 0) {
+                        return safeStockQuantity;
+                }
+                return safeStockQuantity.multiply(stockFactor)
+                                .divide(saleFactor, 3, java.math.RoundingMode.HALF_UP)
+                                .stripTrailingZeros();
+        }
+
+        private Map<Long, BigDecimal> reservedSaleQtyMap(Long storeId, List<Product> products) {
+                if (products == null || products.isEmpty()) {
+                        return Map.of();
+                }
+                List<Long> productIds = products.stream()
+                                .map(Product::getId)
+                                .filter(Objects::nonNull)
+                                .toList();
+                if (productIds.isEmpty()) {
+                        return Map.of();
+                }
+                Map<Long, BigDecimal> reservedQtyByProductId = new HashMap<>();
+                saleRepository.findReservedQuantitiesByProductIds(productIds, storeId).forEach(view ->
+                                reservedQtyByProductId.put(
+                                                view.getProductId(),
+                                                view.getReservedQty() == null ? BigDecimal.ZERO : view.getReservedQty()));
+                return reservedQtyByProductId;
+        }
+
+        @Transactional(readOnly = true)
         public ProductDtos.ProductResponse getById(Long id) {
                 Product product = productRepository.findById(id)
                                 .orElseThrow(() -> new ApiException("Product not found"));

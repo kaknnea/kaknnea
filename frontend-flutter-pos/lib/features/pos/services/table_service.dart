@@ -67,7 +67,7 @@ class ApiTableService extends TableService {
       if (sortBy != null) 'sortBy': sortBy,
     };
     final dynamic response = await api.get(
-      '/tables',
+      '/api/tables',
       queryParameters: queryParameters,
     );
     return TablePage.fromJson(response as Map<String, dynamic>);
@@ -75,7 +75,7 @@ class ApiTableService extends TableService {
 
   @override
   Future<TableStats> getStats() async {
-    final dynamic response = await api.get('/tables/stats');
+    final dynamic response = await api.get('/api/tables/stats');
     return TableStats.fromJson(response as Map<String, dynamic>);
   }
 }

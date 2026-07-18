@@ -264,6 +264,8 @@ class ProductCatalogIntegrationTest {
         Unit box = new Unit();
         box.setCode("BOX-" + System.nanoTime());
         box.setName("Box");
+        box.setNameEn("Box");
+        box.setNameKm("ប្រអប់");
         box.setSymbol("box");
         box.setBaseUnitGroup("COUNT");
         box.setActive(true);
@@ -272,6 +274,8 @@ class ProductCatalogIntegrationTest {
         Unit bag = new Unit();
         bag.setCode("BAG-" + System.nanoTime());
         bag.setName("Bag");
+        bag.setNameEn("Bag");
+        bag.setNameKm("ថង់");
         bag.setSymbol("bag");
         bag.setBaseUnitGroup("COUNT");
         bag.setActive(true);

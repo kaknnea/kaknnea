@@ -35,21 +35,7 @@ interface SettingsNavGroup {
               Store settings
             </div>
             <div class="pos-heading">Store Settings</div>
-                <div class="pos-subtitle settings-hero-subtitle">
-              Manage business identity, cashier menu layout, payment configuration, receipt design, hardware, and sample-data setup through focused modules.
-            </div>
               </div>
-              <div class="settings-overview-grid">
-                <div class="settings-overview-card" *ngFor="let item of overviewCards">
-                  <div class="settings-overview-label">{{ item.label }}</div>
-                  <div class="settings-overview-value">{{ item.value }}</div>
-                  <div class="settings-overview-description">{{ item.description }}</div>
-                </div>
-              </div>
-            </div>
-            <div class="settings-badge">
-              <div class="settings-badge-value">9</div>
-              <div class="settings-badge-label">Store modules</div>
             </div>
           </div>
         </div>
@@ -69,7 +55,6 @@ interface SettingsNavGroup {
                   </div>
                   <div>
                     <div class="settings-nav-item-label">{{ item.label }}</div>
-                    <div class="settings-nav-item-description">{{ item.description }}</div>
                   </div>
                 </a>
               </div>
@@ -96,24 +81,6 @@ export class SettingsPageComponent {
       this.currentUrl = this.router.url;
     });
   }
-
-  overviewCards = [
-    {
-      label: 'Cashier Menu',
-      value: 'Sales-first',
-      description: 'Cashier sale, held orders, payment flow, and menu layout stay controlled from one admin area.'
-    },
-    {
-      label: 'Operations Setup',
-      value: 'Inventory + purchase',
-      description: 'Inventory, production, purchase, and receiving setup now connect cleanly to sample-data onboarding.'
-    },
-    {
-      label: 'Business Control',
-      value: 'Identity + print',
-      description: 'Receipt, company identity, tax, printers, and admin defaults are controlled here.'
-    }
-  ];
 
   navGroups: SettingsNavGroup[] = [
     {

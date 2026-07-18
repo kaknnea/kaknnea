@@ -9,6 +9,18 @@ async function expectToast(page: Page, type: 'success' | 'error' = 'success') {
   await expect(page.locator(sel).first()).toBeVisible({ timeout: 10_000 });
 }
 
+function newVendorButton(page: Page) {
+  return page.getByRole('button', { name: /new vendor|add supplier|new supplier/i }).first();
+}
+
+function vendorDrawer(page: Page) {
+  return page.locator('aside.side-drawer').first();
+}
+
+function vendorSearch(page: Page) {
+  return page.getByPlaceholder(/find a vendor|vendor or company|search/i).first();
+}
+
 // ─── Supplier Workflows ─────────────────────────────────────────────────────
 
 test.describe('Supplier Interactions', () => {
@@ -20,32 +32,32 @@ test.describe('Supplier Interactions', () => {
     await page.goto('/suppliers');
 
     // Click "Add Supplier"
-    const addBtn = page.locator('button.pos-button').filter({ hasText: /add supplier/i });
+    const addBtn = newVendorButton(page);
     await expect(addBtn).toBeVisible({ timeout: 10_000 });
     await addBtn.click();
 
     // Drawer opens
-    await expect(page.locator('aside.side-drawer')).toBeVisible({ timeout: 6_000 });
+    await expect(vendorDrawer(page)).toBeVisible({ timeout: 6_000 });
 
     // Fill required name field (first input in the drawer)
     const name = `E2E Supplier ${Date.now()}`;
-    const nameInput = page.locator('aside.side-drawer input.pos-input').first();
+    const nameInput = vendorDrawer(page).locator('input.pos-input').first();
     await expect(nameInput).toBeVisible({ timeout: 5_000 });
     await nameInput.fill(name);
 
     // Fill phone (optional)
-    const inputs = page.locator('aside.side-drawer input.pos-input');
+    const inputs = vendorDrawer(page).locator('input.pos-input');
     if (await inputs.nth(2).isVisible({ timeout: 2_000 }).catch(() => false)) {
       await inputs.nth(2).fill('+855 12 111 222');
     }
 
     // Save
-    await page.locator('aside.side-drawer button.pos-button')
-      .filter({ hasText: /save supplier/i })
+    await vendorDrawer(page).locator('button.pos-button')
+      .filter({ hasText: /save/i })
       .click();
 
     // Drawer closes and success toast appears
-    await expect(page.locator('aside.side-drawer')).toBeHidden({ timeout: 8_000 });
+    await expect(vendorDrawer(page)).toBeHidden({ timeout: 8_000 });
     await expectToast(page, 'success');
 
     // Supplier name should appear in the table
@@ -55,45 +67,45 @@ test.describe('Supplier Interactions', () => {
   test('supplier name is required — shows error when empty', async ({ page }) => {
     await page.goto('/suppliers');
 
-    const addBtn = page.locator('button.pos-button').filter({ hasText: /add supplier/i });
+    const addBtn = newVendorButton(page);
     await expect(addBtn).toBeVisible({ timeout: 10_000 });
     await addBtn.click();
-    await expect(page.locator('aside.side-drawer')).toBeVisible({ timeout: 6_000 });
+    await expect(vendorDrawer(page)).toBeVisible({ timeout: 6_000 });
 
     // Submit without filling name
-    await page.locator('aside.side-drawer button.pos-button')
-      .filter({ hasText: /save supplier/i })
+    await vendorDrawer(page).locator('button.pos-button')
+      .filter({ hasText: /save/i })
       .click();
 
     // Should show error toast (name required)
     await expectToast(page, 'error');
 
     // Drawer should stay open
-    await expect(page.locator('aside.side-drawer')).toBeVisible({ timeout: 3_000 });
+    await expect(vendorDrawer(page)).toBeVisible({ timeout: 3_000 });
   });
 
   test('supplier drawer closes on backdrop click', async ({ page }) => {
     await page.goto('/suppliers');
-    await page.locator('button.pos-button').filter({ hasText: /add supplier/i }).click();
-    await expect(page.locator('aside.side-drawer')).toBeVisible({ timeout: 6_000 });
+    await newVendorButton(page).click();
+    await expect(vendorDrawer(page)).toBeVisible({ timeout: 6_000 });
 
-    // Click overlay
-    await page.locator('.drawer-overlay').click();
-    await expect(page.locator('aside.side-drawer')).toBeHidden({ timeout: 5_000 });
+    // Esc closes the right-side drawer, matching the app-wide drawer behavior.
+    await page.keyboard.press('Escape');
+    await expect(vendorDrawer(page)).toBeHidden({ timeout: 5_000 });
   });
 
   test('supplier search filters the table', async ({ page }) => {
     await page.goto('/suppliers');
 
-    const search = page.locator('input.pos-input').filter({ hasAttribute: 'placeholder' }).first();
+    const search = vendorSearch(page);
     await expect(search).toBeVisible({ timeout: 8_000 });
 
     await search.fill('ZZZNOEXIST999');
     await page.waitForTimeout(500);
 
-    const rows = await page.locator('tbody tr, [class*="supplier-row"]').count();
-    const hasEmpty = await page.locator('[class*="empty"]').isVisible({ timeout: 3_000 }).catch(() => false);
-    expect(rows === 0 || hasEmpty).toBe(true);
+    await expect(page.getByText(/0 vendors|0 results|no vendors|no suppliers/i).first()
+      .or(page.locator('[class*="empty"]').first()))
+      .toBeVisible({ timeout: 5_000 });
 
     await search.fill('');
   });
@@ -147,8 +159,8 @@ test.describe('Product Interactions', () => {
     const name   = `E2E Product ${suffix}`;
 
     await page.goto('/products/new');
-    await page.fill('input[placeholder="Enter English name"]', name);
-    await page.fill('input[placeholder="ឈ្មោះខ្មែរ"]', `ផលិតផល ${suffix}`);
+    await page.locator('[data-testid="product-name-en"]').fill(name);
+    await page.locator('[data-testid="product-name-km"]').fill(`ផលិតផល ${suffix}`);
 
     // Category select must be enabled
     const catSel = page.locator('[data-testid="category-select"]').or(page.locator('select.pos-input').first());
@@ -161,6 +173,8 @@ test.describe('Product Interactions', () => {
     await page.locator('button.pos-button').filter({ hasText: /add product/i }).click();
 
     await expect(page).toHaveURL(/\/products$/, { timeout: 12_000 });
+    await page.getByPlaceholder(/search/i).first().fill(name);
+    await page.getByPlaceholder(/search/i).first().press('Enter');
     await expect(page.getByText(name)).toBeVisible({ timeout: 12_000 });
   });
 
@@ -172,20 +186,18 @@ test.describe('Product Interactions', () => {
       test.skip(true, 'No products in the list'); return;
     }
 
-    // Open the more-menu and click edit
-    await firstCard.locator('app-more-menu button').click();
-    const editItem = page.locator('button').filter({ hasText: /^edit$/i }).first();
-    await expect(editItem).toBeVisible({ timeout: 5_000 });
-    await editItem.click();
+    const productHref = await firstCard.locator('a.product-content-link').first().getAttribute('href');
+    expect(productHref).toMatch(/\/products\/\d+$/);
+    await page.goto(`${productHref}/edit`);
 
     await expect(page).toHaveURL(/\/products\/\d+\/edit/);
 
-    const nameInput = page.locator('input[placeholder="Enter English name"]');
+    const nameInput = page.locator('[data-testid="product-name-en"]');
     const currentName = await nameInput.inputValue();
     const newName = `${currentName} (E2E Edited)`;
     await nameInput.fill(newName);
 
-    await page.locator('button.pos-button').filter({ hasText: /save/i }).click();
+    await page.locator('[data-testid="product-save"]:visible').first().click();
 
     await expect(page).toHaveURL(/\/products$/, { timeout: 12_000 });
     await expect(page.getByText(newName)).toBeVisible({ timeout: 12_000 });
@@ -200,9 +212,8 @@ test.describe('Product Interactions', () => {
     await search.fill('ZZZNOEXIST999');
     await page.waitForTimeout(600);
 
-    const cardCount = await page.locator('.products-row').count();
-    const hasEmpty  = await page.locator('[class*="empty"]').isVisible({ timeout: 3_000 }).catch(() => false);
-    expect(cardCount === 0 || hasEmpty).toBe(true);
+    await expect(page.locator('.qb-products-count').filter({ hasText: /0 results/i }))
+      .toBeVisible({ timeout: 5_000 });
 
     await search.fill('');
   });

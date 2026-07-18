@@ -37,7 +37,24 @@ class SettingsControllerIntegrationTest {
         mockMvc.perform(get("/api/settings/general"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultLanguage").exists())
-                .andExpect(jsonPath("$.currency").exists());
+                .andExpect(jsonPath("$.currency").exists())
+                .andExpect(jsonPath("$.requireShiftForSales", is(true)));
+
+        mockMvc.perform(put("/api/settings/general")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "defaultLanguage": "km",
+                                  "currency": "KHR",
+                                  "receiptFooter": "Thank you",
+                                  "defaultInvoiceFormat": "STANDARD",
+                                  "defaultReceiptFormat": "THERMAL",
+                                  "showKhqr": true,
+                                  "requireShiftForSales": false
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.requireShiftForSales", is(false)));
 
         mockMvc.perform(put("/api/settings/company-profile")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -69,7 +86,8 @@ class SettingsControllerIntegrationTest {
         mockMvc.perform(get("/api/settings/business"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.businessName", is("KAKNNEA Test HQ")))
-                .andExpect(jsonPath("$.taxRate", is(10.5)));
+                .andExpect(jsonPath("$.taxRate", is(10.5)))
+                .andExpect(jsonPath("$.requireShiftForSales", is(false)));
     }
 
     @Test

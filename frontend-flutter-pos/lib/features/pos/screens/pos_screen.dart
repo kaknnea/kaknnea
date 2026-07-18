@@ -1,23 +1,23 @@
-// POS screen imports: Flutter, Riverpod, and local models/providers/widgets
+// POS screen — Loyverse-inspired clean layout
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../providers/cart_provider.dart'; // Cart state management
-import '../providers/product_provider.dart'; // Product state management
-import '../models/product_models.dart'; // Product and Category models
-import '../widgets/product_grid.dart'; // Product grid widget
-import '../widgets/cart_panel.dart'; // Cart sidebar widget
-import '../providers/category_provider.dart'; // Category state management
-import './_pos_drawer.dart'; // Drawer widget
+import '../../../core/config/pos_theme.dart';
+import '../providers/cart_provider.dart';
+import '../providers/product_provider.dart';
+import '../providers/category_provider.dart';
+import '../models/product_models.dart';
+import '../widgets/product_grid.dart';
+import '../widgets/cart_panel.dart';
+import './_pos_drawer.dart';
 
-// productsProvider is defined in providers/product_provider.dart and
-// exposes AsyncValue<List<Product>>. Import it instead of redefining here.
-
-/// POS screen widget; updated to match ProPOS tablet design while still
-/// leveraging existing providers for product/cart state.
+/// Main POS screen with Loyverse-inspired design:
+/// - Clean white header with store branding, search, notifications
+/// - Horizontal category pills below header
+/// - Product grid (main area, scrollable)
+/// - Fixed cart sidebar (380px) on the left with totals and Charge button
 class PosScreen extends ConsumerStatefulWidget {
-  /// Main POS screen widget for tablet layout
   const PosScreen({super.key});
 
   @override
@@ -28,81 +28,156 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   @override
   void initState() {
     super.initState();
-    // Fetch products from API on screen load
     Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
   }
 
   @override
   Widget build(BuildContext context) {
-    // Watch product provider for loading/data/error state
-    final productsState = ref.watch(productsProvider);
+    final prodState = ref.watch(productsProvider);
+    final notifier = ref.read(productsProvider.notifier);
 
-    // Build product area based on provider state
-    Widget productArea = const Center(child: CircularProgressIndicator());
-    productsState.when(
-      data: (products) {
-        if (products.isEmpty) {
-          productArea = const Center(child: Text('No products found.'));
-        } else {
-          // ProductGrid displays products and handles tap to add to cart
-          productArea = ProductGrid(
-            products: products,
-            onProductTap: (prod) {
-              ref.read(cartProvider.notifier).addItemFromProduct(prod);
-            },
-          );
-        }
-      },
-      loading: () {
-        productArea = const Center(child: CircularProgressIndicator());
-      },
-      error: (err, stack) {
-        productArea = Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, color: Colors.red, size: 40),
-              const SizedBox(height: 12),
-              Text('Failed to load products',
-                  style: TextStyle(color: Colors.red)),
-              const SizedBox(height: 8),
-              Text(err.toString(), style: const TextStyle(fontSize: 12)),
-            ],
-          ),
-        );
-      },
-    );
+    Widget productArea;
 
-    // Main layout: cart sidebar + product area
-    return Scaffold(
-      appBar: _PosAppBar(), // Custom app bar
-      drawer: PosDrawer(), // Drawer navigation
-      body: Row(
-        children: [
-          // Cart sidebar
-          Container(
-            width: 380,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(right: BorderSide(color: Color(0xFFe2e8f0))),
+    if (prodState.isLoading) {
+      productArea = Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircularProgressIndicator(color: PosTheme.primaryGreen),
+            const SizedBox(height: 16),
+            Text(
+              'Loading products...',
+              style: TextStyle(
+                color: PosTheme.textSecondary,
+                fontSize: 14,
+              ),
             ),
-            child: const CartPanel(),
-          ),
-          // Main product area
-          Expanded(
-            child: Column(
+          ],
+        ),
+      );
+    } else if (prodState.error != null) {
+      productArea = Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: PosTheme.errorRed.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.cloud_off_rounded,
+                  color: PosTheme.errorRed, size: 40),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Cannot connect to server',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: PosTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Using demo data instead',
+              style: TextStyle(fontSize: 13, color: PosTheme.textSecondary),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Category filter bar
-                const SizedBox(
-                  height: 60,
-                  child: _CategoryFilterBar(),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Retry'),
+                  onPressed: () => notifier.loadProducts(),
                 ),
-                // Product grid or loading/error
-                Expanded(
-                  child: productArea,
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.settings, size: 18),
+                  label: const Text('Settings'),
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed('/settings'),
                 ),
               ],
             ),
+          ],
+        ),
+      );
+    } else if (prodState.products.isEmpty) {
+      productArea = Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.inventory_2_outlined,
+                size: 56, color: PosTheme.textHint),
+            const SizedBox(height: 16),
+            const Text(
+              'No products available',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w500,
+                color: PosTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Add products in Settings or connect the backend',
+              style: TextStyle(fontSize: 13, color: PosTheme.textHint),
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Reload Products'),
+              onPressed: () => notifier.loadProducts(),
+            ),
+          ],
+        ),
+      );
+    } else {
+      productArea = ProductGrid(
+        products: prodState.products,
+        hasMore: prodState.hasMore,
+        isLoadingMore: prodState.isLoadingMore,
+        onLoadMore: () => notifier.loadMore(),
+        onProductTap: (prod) {
+          ref.read(cartProvider.notifier).addItemFromProduct(prod);
+        },
+        onProductLongPress: (prod) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${prod.nameEn} — Stock: ${prod.stock}'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        },
+      );
+    }
+
+    return Scaffold(
+      appBar: _PosAppBar(),
+      drawer: PosDrawer(),
+      body: Row(
+        children: [
+          // ── Product area (left / main) ──
+          Expanded(
+            child: Column(
+              children: [
+                const _CategoryFilterBar(),
+                Expanded(child: productArea),
+              ],
+            ),
+          ),
+          // ── Cart sidebar (fixed 380px, right side — Loyverse standard) ──
+          Container(
+            width: 380,
+            decoration: const BoxDecoration(
+              color: PosTheme.backgroundCard,
+              border: Border(
+                left: BorderSide(color: PosTheme.dividerColor),
+              ),
+            ),
+            child: const CartPanel(),
           ),
         ],
       ),
@@ -110,17 +185,19 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// App Bar — Loyverse-inspired clean top bar
+// ═══════════════════════════════════════════════════════════════════
 class _PosAppBar extends ConsumerStatefulWidget implements PreferredSizeWidget {
   @override
   ConsumerState<_PosAppBar> createState() => _PosAppBarState();
 
   @override
-  Size get preferredSize => const Size.fromHeight(70);
+  Size get preferredSize => const Size.fromHeight(64);
 }
 
 class _PosAppBarState extends ConsumerState<_PosAppBar> {
   final TextEditingController _searchCtl = TextEditingController();
-  int _activeNavIndex = 0;
 
   @override
   void initState() {
@@ -135,7 +212,6 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
     super.dispose();
   }
 
-  /// Applies search filter to products
   void _applySearch() {
     final query = _searchCtl.text.trim();
     ref.read(productsProvider.notifier).searchProducts(query);
@@ -145,100 +221,95 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
   Widget build(BuildContext context) {
     return AppBar(
       elevation: 0,
-      backgroundColor: Colors.white,
-      toolbarHeight: 70,
-      title: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      backgroundColor: PosTheme.backgroundCard,
+      toolbarHeight: 64,
+      title: SizedBox(
+        height: 64,
         child: Row(
           children: [
+            // Store badge
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2b6cee),
-                borderRadius: BorderRadius.circular(8),
+                color: PosTheme.primaryGreen,
+                borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
               ),
-              child: const Icon(Icons.point_of_sale, color: Colors.white),
+              child: const Icon(Icons.point_of_sale, color: Colors.white, size: 22),
             ),
             const SizedBox(width: 12),
-            const Text('ProPOS',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold, color: Colors.black)),
-            const SizedBox(width: 24),
-            const VerticalDivider(width: 1, indent: 15, endIndent: 15),
-            const SizedBox(width: 24),
-            _navButton("Register", Icons.dashboard, 0),
-            _navButton("Orders", Icons.history, 1),
-            _navButton("Stock", Icons.inventory_2, 2),
+            const Text(
+              'Kaknnea POS',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: PosTheme.textPrimary,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(width: 20),
+            // Search box (moved to left side)
+            SizedBox(
+              width: 280,
+              child: TextField(
+                controller: _searchCtl,
+                decoration: InputDecoration(
+                  hintText: 'Search products...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  filled: true,
+                  fillColor: PosTheme.backgroundPage,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                  isDense: true,
+                ),
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
           ],
         ),
       ),
       actions: [
-        SizedBox(
-          width: 300,
-          child: TextField(
-            controller: _searchCtl,
-            decoration: InputDecoration(
-              hintText: "Search products...",
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: const Color(0xFFf1f5f9),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 0),
-            ),
-          ),
+        IconButton(
+          icon: const Icon(Icons.notifications_none, color: PosTheme.textSecondary),
+          onPressed: () {},
         ),
         IconButton(
-            onPressed: () {}, icon: const Icon(Icons.notifications_none)),
-        IconButton(onPressed: () {}, icon: const Icon(Icons.settings_outlined)),
+          icon: const Icon(Icons.settings_outlined, color: PosTheme.textSecondary),
+          onPressed: () {},
+        ),
         if (kDebugMode)
           IconButton(
             key: const Key('simulate_scan'),
-            icon: const Icon(Icons.bug_report),
+            icon: const Icon(Icons.bug_report, color: PosTheme.textSecondary),
             onPressed: () {
-              final prods = ref.read(productsProvider).asData?.value ?? [];
+              final prods = ref.read(productsProvider).products;
               if (prods.isNotEmpty) {
                 ref
                     .read(cartProvider.notifier)
                     .addProductByBarcode(prods.first.barcode);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                      content: Text('Simulated scan ${prods.first.barcode}')),
+                  SnackBar(content: Text('Simulated scan ${prods.first.barcode}')),
                 );
               }
             },
           ),
         const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: CircleAvatar(backgroundColor: Colors.grey, radius: 18),
+          padding: EdgeInsets.only(right: 12, left: 4),
+          child: CircleAvatar(
+            backgroundColor: PosTheme.primaryGreen,
+            radius: 16,
+            child: Text('K', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          ),
         ),
       ],
     );
   }
-
-  Widget _navButton(String label, IconData icon, int idx) {
-    final active = idx == _activeNavIndex;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8.0),
-      child: TextButton.icon(
-        onPressed: () => setState(() => _activeNavIndex = idx),
-        icon: Icon(icon,
-            size: 20, color: active ? const Color(0xFF2b6cee) : Colors.grey),
-        label: Text(label,
-            style: TextStyle(
-                color: active ? const Color(0xFF2b6cee) : Colors.grey)),
-        style: TextButton.styleFrom(
-          backgroundColor: active
-              ? const Color(0xFF2b6cee).withOpacity(0.1)
-              : Colors.transparent,
-        ),
-      ),
-    );
-  }
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// Category Filter Bar — Horizontal scrollable pills (Loyverse style)
+// ═══════════════════════════════════════════════════════════════════
 class _CategoryFilterBar extends ConsumerStatefulWidget {
   const _CategoryFilterBar({super.key});
 
@@ -249,27 +320,19 @@ class _CategoryFilterBar extends ConsumerStatefulWidget {
 class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
   int? _selectedCategory;
 
-  /// Applies category filter to products
   void _applyCategory(int? id) {
-    // id <= 0 means reset filter
     final categoryId = (id == null || id <= 0) ? null : id;
-
     ref.read(productsProvider.notifier).filterByCategory(categoryId);
-
-    setState(() {
-      _selectedCategory = categoryId;
-    });
+    setState(() => _selectedCategory = categoryId);
   }
 
   @override
   Widget build(BuildContext context) {
     final catState = ref.watch(categoriesProvider);
     final productsState = ref.watch(productsProvider);
-    final products = productsState.asData?.value ?? [];
-
+    final products = productsState.products;
     final apiCats = catState.asData?.value ?? [];
 
-    // Normalize API categories or fall back to product-based categories.
     final List<Category> baseCats;
     if (apiCats.isNotEmpty) {
       baseCats = [];
@@ -280,8 +343,7 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
               : Category(
                   id: (c as dynamic).id as int,
                   nameEn: (c as dynamic).nameEn ?? 'Cat ${(c as dynamic).id}',
-                  nameKm:
-                      (c as dynamic).nameKm ?? 'កាតេកូរី ${(c as dynamic).id}',
+                  nameKm: (c as dynamic).nameKm ?? 'កាតេកូរី ${(c as dynamic).id}',
                   active: true,
                 ),
         );
@@ -299,38 +361,56 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
     }
 
     final usedCats = [
-      Category(
-        id: -1,
-        nameEn: 'All Items',
-        nameKm: 'ទាំងអស់',
-        active: true,
-      ),
-      ...baseCats
+      Category(id: -1, nameEn: 'All Items', nameKm: 'ទាំងអស់', active: true),
+      ...baseCats,
     ];
 
-    return ListView.builder(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      itemCount: usedCats.length,
-      itemBuilder: (context, index) {
-        final cat = usedCats[index];
-        final selected = (cat.id <= 0 && _selectedCategory == null) ||
-            cat.id == _selectedCategory;
-        return Padding(
-          padding: const EdgeInsets.only(right: 10),
-          child: GestureDetector(
-            onTap: () => _applyCategory(cat.id <= 0 ? null : cat.id),
-            child: Chip(
-              label: Text(cat.nameEn),
-              backgroundColor:
-                  selected ? const Color(0xFF2b6cee) : Colors.white,
-              labelStyle:
-                  TextStyle(color: selected ? Colors.white : Colors.black),
-              side: BorderSide(color: Colors.grey[200]!),
+    final selectedId = _selectedCategory;
+
+    return Container(
+      height: 56,
+      decoration: const BoxDecoration(
+        color: PosTheme.backgroundCard,
+        border: Border(bottom: BorderSide(color: PosTheme.dividerColor)),
+      ),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        itemCount: usedCats.length,
+        itemBuilder: (context, index) {
+          final cat = usedCats[index];
+          final isSelected = (cat.id <= 0 && selectedId == null) ||
+              cat.id == selectedId;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: () => _applyCategory(cat.id <= 0 ? null : cat.id),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected ? PosTheme.primaryGreen : PosTheme.backgroundPage,
+                  borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+                  border: Border.all(
+                    color: isSelected ? PosTheme.primaryGreen : PosTheme.borderColor,
+                    width: 1,
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    cat.nameEn,
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : PosTheme.textSecondary,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

@@ -13,8 +13,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     <div
       class="product-card"
       [ngClass]="{
-        'out-of-stock': product.outOfStock,
-        'in-stock': !product.outOfStock
+        'out-of-stock': effectiveOutOfStock(),
+        'in-stock': !effectiveOutOfStock()
       }"
       tabindex="0"
       role="button"
@@ -37,9 +37,9 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         </div>
 
         <!-- Stock qty chip -->
-        <div *ngIf="product.trackInventory && !product.outOfStock" class="stock-qty-chip"
+        <div *ngIf="product.trackInventory && !effectiveOutOfStock()" class="stock-qty-chip"
              [ngClass]="lowStock() ? 'stock-qty-low' : 'stock-qty-ok'">
-          {{ lowStock() ? '⚠ ' : '' }}{{ product.stock ?? 0 }}<span *ngIf="product.saleUnitCode"> {{ product.saleUnitCode }}</span>
+          {{ lowStock() ? '⚠ ' : '' }}{{ formatQuantity(displayStockQty()) }}<span *ngIf="displayStockUnitCode()"> {{ displayStockUnitCode() }}</span>
         </div>
 
         <!-- Bestseller badge -->
@@ -47,13 +47,13 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 
         <!-- Cart qty badge (shown when item is in cart) -->
         <div *ngIf="cartQty > 0" class="cart-qty-overlay">
-          <span class="cart-qty-count">{{ cartQty }}</span>
+          <span class="cart-qty-count">{{ formatQuantity(cartQty) }}</span>
         </div>
 
         <!-- Quick Add Button -->
         <button
           class="quick-add-btn"
-          *ngIf="!product.outOfStock"
+          *ngIf="!effectiveOutOfStock()"
           (click)="select(); $event.stopPropagation()"
           aria-label="Add to cart"
         >
@@ -102,7 +102,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       </div>
 
       <!-- Out of Stock Overlay -->
-      <div class="out-of-stock-overlay" *ngIf="product.outOfStock">
+      <div class="out-of-stock-overlay" *ngIf="effectiveOutOfStock()">
         <div class="overlay-content">
           <app-icon name="block" size="2rem" ariaHidden="true"></app-icon>
           <div class="warning-text">Out of Stock</div>
@@ -115,6 +115,7 @@ export class ProductCardComponent implements OnChanges {
   @Input() product!: Product;
   @Input() currency = 'KHR';
   @Input() cartQty = 0;
+  @Input() subtractCartQty = true;
   @Output() add = new EventEmitter<Product>();
   @ViewChild('priceInput') priceInputRef?: ElementRef<HTMLInputElement>;
 
@@ -128,13 +129,13 @@ export class ProductCardComponent implements OnChanges {
   }
 
   select() {
-    if (this.product.outOfStock) return;
+    if (this.effectiveOutOfStock()) return;
     if (this.editing) return; // don't add while editing price
     this.add.emit({ ...this.product, price: this.localPrice });
   }
 
   startEdit(event: MouseEvent) {
-    if (this.product.outOfStock) return;
+    if (this.effectiveOutOfStock()) return;
     event.stopPropagation();
     this.editing = true;
     setTimeout(() => this.priceInputRef?.nativeElement?.select(), 10);
@@ -158,10 +159,38 @@ export class ProductCardComponent implements OnChanges {
     return Math.round(value).toLocaleString('en-US');
   }
 
+  formatQuantity(value: number): string {
+    if (!Number.isFinite(value)) return '0';
+    return value % 1 === 0 ? String(value) : value.toFixed(value < 10 ? 2 : 1).replace(/\.?0+$/, '');
+  }
+
+  displayStockQty(): number {
+    if (!this.product?.trackInventory) {
+      return Number(this.product?.stock ?? 0);
+    }
+    const raw = Number(this.product?.availableSaleQty ?? this.product?.stock);
+    if (!Number.isFinite(raw)) {
+      return 0;
+    }
+    const reservedInCart = this.subtractCartQty ? Number(this.cartQty || 0) : 0;
+    return Math.max(0, Math.round((raw - reservedInCart) * 1000) / 1000);
+  }
+
+  displayStockUnitCode(): string {
+    return this.product?.saleUnitCode || this.product?.stockUnitCode || '';
+  }
+
+  effectiveOutOfStock(): boolean {
+    if (!this.product?.trackInventory) {
+      return !!this.product?.outOfStock;
+    }
+    return this.displayStockQty() <= 0;
+  }
+
   lowStock(): boolean {
     return !!this.product.trackInventory
-      && (this.product.stock ?? 0) > 0
-      && (this.product.stock ?? 0) <= 5;
+      && this.displayStockQty() > 0
+      && this.displayStockQty() <= 5;
   }
 
   getPlaceholderIcon(): string {

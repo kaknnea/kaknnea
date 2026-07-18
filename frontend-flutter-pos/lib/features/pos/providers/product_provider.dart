@@ -2,78 +2,166 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/product_models.dart';
 import '../services/product_service.dart';
+import '../services/demo_product_service.dart';
 
-/// Holds an asynchronous list of products.
-/// Using [AsyncValue] makes it easy for UI to react to loading/error states.
+/// Paginated product state with loading flags.
+class ProductState {
+  final List<Product> products;
+  final bool isLoading;
+  final bool isLoadingMore;
+  final bool hasMore;
+  final int currentPage;
+  final int totalCount;
+  final String? error;
+
+  const ProductState({
+    this.products = const [],
+    this.isLoading = false,
+    this.isLoadingMore = false,
+    this.hasMore = true,
+    this.currentPage = 0,
+    this.totalCount = 0,
+    this.error,
+  });
+
+  ProductState copyWith({
+    List<Product>? products,
+    bool? isLoading,
+    bool? isLoadingMore,
+    bool? hasMore,
+    int? currentPage,
+    int? totalCount,
+    String? error,
+  }) {
+    return ProductState(
+      products: products ?? this.products,
+      isLoading: isLoading ?? this.isLoading,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      hasMore: hasMore ?? this.hasMore,
+      currentPage: currentPage ?? this.currentPage,
+      totalCount: totalCount ?? this.totalCount,
+      error: error ?? this.error,
+    );
+  }
+}
+
+/// Provider exposing the product notifier.
 final productsProvider =
-    StateNotifierProvider<ProductNotifier, AsyncValue<List<Product>>>((ref) {
+    StateNotifierProvider<ProductNotifier, ProductState>((ref) {
   final service = ref.watch(productServiceProvider);
   return ProductNotifier(service);
 });
 
-class ProductNotifier extends StateNotifier<AsyncValue<List<Product>>> {
+/// Typed alias for the provider (sugar).
+class ProductNotifier extends StateNotifier<ProductState> {
   final ProductService _service;
+  static const int _pageSize = 48; // 4 cols × 12 rows per load
 
-  ProductNotifier(this._service) : super(const AsyncValue.loading());
+  String? _currentQuery;
+  int? _currentCategoryId;
 
-  /// Loads products from service; optional filters are passed through.
+  ProductNotifier(this._service) : super(const ProductState(isLoading: true));
+
+  List<Product> get currentProducts => state.products;
+
+  /// Initial full load (page 0). Resets pagination.
   Future<void> loadProducts({String? query, int? categoryId}) async {
+    _currentQuery = query;
+    _currentCategoryId = categoryId;
+
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      currentPage: 0,
+      hasMore: true,
+    );
+
     try {
-      state = const AsyncValue.loading();
       final list = await _service.getProducts(
         query: query,
         categoryId: categoryId,
         page: 0,
-        size: 100,
+        size: _pageSize,
       );
-      // always emit a fresh list instance so listeners rebuild even if
-      // the underlying service returned the same object.
-      state = AsyncValue.data(List.of(list));
+      state = state.copyWith(
+        products: List.of(list),
+        isLoading: false,
+        hasMore: list.length >= _pageSize,
+        currentPage: 0,
+        totalCount: list.length,
+      );
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+      );
     }
   }
 
-  /// Helper used by tests/UX to perform search.
+  /// Loads the next page and appends products. Called on scroll-to-bottom.
+  Future<void> loadMore() async {
+    if (state.isLoadingMore || !state.hasMore) return;
+
+    state = state.copyWith(isLoadingMore: true);
+    final nextPage = state.currentPage + 1;
+
+    try {
+      final list = await _service.getProducts(
+        query: _currentQuery,
+        categoryId: _currentCategoryId,
+        page: nextPage,
+        size: _pageSize,
+      );
+      final updatedProducts = [...state.products, ...list];
+      state = state.copyWith(
+        products: updatedProducts,
+        isLoadingMore: false,
+        hasMore: list.length >= _pageSize,
+        currentPage: nextPage,
+        totalCount: updatedProducts.length,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoadingMore: false);
+    }
+  }
+
+  /// Search helper.
   Future<void> searchProducts(String query) async {
     await loadProducts(query: query.isEmpty ? null : query);
   }
 
-  /// Filters products by category ID.
+  /// Category filter helper.
   Future<void> filterByCategory(int? categoryId) async {
     await loadProducts(categoryId: categoryId);
   }
 
-  /// Creates a new product via service and refreshes list when complete.
+  /// Creates product and refreshes.
   Future<void> addProduct(Product product) async {
     try {
-      state = const AsyncValue.loading();
       await _service.createProduct(product);
-      await loadProducts();
+      await loadProducts(query: _currentQuery, categoryId: _currentCategoryId);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = state.copyWith(error: e.toString());
     }
   }
 
-  /// Updates an existing product and reloads list.
+  /// Updates product and refreshes.
   Future<void> updateProduct(Product product) async {
     try {
-      state = const AsyncValue.loading();
       await _service.updateProduct(product);
-      await loadProducts();
+      await loadProducts(query: _currentQuery, categoryId: _currentCategoryId);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = state.copyWith(error: e.toString());
     }
   }
 
-  /// Deletes a product and refreshes the list.
+  /// Deletes product and refreshes.
   Future<void> deleteProduct(int id) async {
     try {
-      state = const AsyncValue.loading();
       await _service.deleteProduct(id);
-      await loadProducts();
+      await loadProducts(query: _currentQuery, categoryId: _currentCategoryId);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = state.copyWith(error: e.toString());
     }
   }
 }

@@ -22,10 +22,11 @@ class CashEventState {
     bool? loading,
     String? error,
     List<CashEvent>? events,
+    bool clearError = false,
   }) {
     return CashEventState(
       loading: loading ?? this.loading,
-      error: error ?? this.error,
+      error: clearError ? null : error ?? this.error,
       events: events ?? this.events,
     );
   }
@@ -38,13 +39,32 @@ class CashEventNotifier extends StateNotifier<CashEventState> {
   CashEventNotifier(this.service) : super(CashEventState.initial());
 
   Future<void> loadByShift(int shiftId) async {
-    state = state.copyWith(loading: true, error: null);
+    state = state.copyWith(loading: true, clearError: true);
     try {
       final events = await service.fetchByShift(shiftId);
-      state = state.copyWith(loading: false, events: events);
+      state = state.copyWith(
+        loading: false,
+        events: events,
+        clearError: true,
+      );
     } catch (e) {
       state = state.copyWith(loading: false, error: e.toString());
     }
+  }
+
+  Future<void> createForShift({
+    required int shiftId,
+    required CashEventType type,
+    required double amount,
+    String? reason,
+  }) async {
+    await service.createForShift(
+      shiftId: shiftId,
+      type: type,
+      amount: amount,
+      reason: reason,
+    );
+    await loadByShift(shiftId);
   }
 }
 

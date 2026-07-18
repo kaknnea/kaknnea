@@ -1,0 +1,104 @@
+- generic [ref=e124]:
+  - banner [ref=e125]:
+    - link "Go to dashboard" [ref=e272] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e127]: K
+      - generic [ref=e128]:
+        - generic [ref=e129]: Kaknnea
+        - generic [ref=e130]: POS
+    - navigation "Main navigation" [ref=e273]:
+      - button "Create" [ref=e275] [cursor=pointer]:
+        - img [ref=e277]
+      - button "Lists" [ref=e280] [cursor=pointer]:
+        - img [ref=e282]
+        - generic [ref=e284]: Lists
+      - button "Sales" [ref=e286] [cursor=pointer]:
+        - img [ref=e288]
+        - generic [ref=e290]: Sales
+      - button "Purchases" [ref=e292] [cursor=pointer]:
+        - img [ref=e294]
+        - generic [ref=e296]: Purchases
+      - button "Inventory" [ref=e298] [cursor=pointer]:
+        - img [ref=e300]
+        - generic [ref=e302]: Inventory
+      - button "Staff" [ref=e304] [cursor=pointer]:
+        - img [ref=e306]
+        - generic [ref=e307]: Staff
+      - button "Other" [ref=e309] [cursor=pointer]:
+        - img [ref=e311]
+        - generic [ref=e313]: Other
+      - button "Reports" [ref=e315] [cursor=pointer]:
+        - img [ref=e317]
+        - generic [ref=e319]: Reports
+      - button "Setting" [ref=e321] [cursor=pointer]:
+        - img [ref=e323]
+        - generic [ref=e325]: Setting
+    - generic [ref=e184]:
+      - generic [ref=e185]:
+        - button "Switch to Khmer" [ref=e326] [cursor=pointer]: KM
+        - button "Switch to English" [active] [ref=e327] [cursor=pointer]: EN
+      - button "Open account menu" [ref=e328] [cursor=pointer]:
+        - generic [ref=e190]: OU
+        - generic [ref=e191]:
+          - generic [ref=e192]: Owner User
+          - generic [ref=e193]: OWNER
+        - img [ref=e195]
+  - main [ref=e197]:
+    - generic [ref=e200]:
+      - generic [ref=e201]:
+        - generic [ref=e202]:
+          - link "Back to reports" [ref=e329] [cursor=pointer]:
+            - /url: /reports
+          - heading "dalin shop" [level=1] [ref=e255]
+          - paragraph [ref=e205]: Customer Return Report
+        - generic [ref=e206]:
+          - textbox [ref=e207]: 2026-04-13
+          - generic [ref=e208]: to
+          - textbox [ref=e209]: 2026-05-12
+          - button "Search" [ref=e330] [cursor=pointer]:
+            - img [ref=e212]
+            - text: Search
+          - button "Export" [ref=e331] [cursor=pointer]:
+            - img [ref=e216]
+            - text: Export
+          - button "Print" [ref=e332] [cursor=pointer]:
+            - img [ref=e220]
+            - text: Print
+      - generic [ref=e222]:
+        - generic [ref=e223]:
+          - heading "dalin shop" [level=2] [ref=e256]
+          - generic [ref=e225]: Customer Return Report
+          - generic [ref=e226]: "Period: 13-Apr-2026 to 12-May-2026"
+        - generic [ref=e227]: Returns
+      - generic [ref=e228]:
+        - generic [ref=e333]:
+          - generic [ref=e334]: Total Returns
+          - strong [ref=e335]: "0"
+        - generic [ref=e336]:
+          - generic [ref=e337]: Return Amount
+          - strong [ref=e338]: ៛ 0
+        - generic [ref=e339]:
+          - generic [ref=e340]: Total Quantity
+          - strong [ref=e341]: "0"
+        - generic [ref=e342]:
+          - generic [ref=e343]: Total Customers
+          - strong [ref=e344]: "0"
+      - generic [ref=e241]:
+        - generic [ref=e242]: Returned Sales
+        - table [ref=e244]:
+          - rowgroup [ref=e245]:
+            - row "Return No Customer Product Quantity Amount Status" [ref=e345]:
+              - columnheader "Return No" [ref=e346]
+              - columnheader "Customer" [ref=e347]
+              - columnheader "Product" [ref=e348]
+              - columnheader "Quantity" [ref=e349]
+              - columnheader "Amount" [ref=e350]
+              - columnheader "Status" [ref=e351]
+          - rowgroup [ref=e269]:
+            - row "No report data for this period." [ref=e352]:
+              - cell "No report data for this period." [ref=e353]
+      - generic [ref=e253]:
+        - strong [ref=e254]: "Business meaning:"
+        - text: Tracks returned customer sales so managers can monitor product or service issues.
+  - generic:
+    - alert

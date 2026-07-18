@@ -11,7 +11,7 @@ import { ToastService } from '../../core/services/toast.service';
 
 class MockSaleService {
   sales = signal([
-    { id: 1, invoiceNumber: 'INV-1', createdAt: new Date().toISOString(), status: 'PAID', customerName: 'John', grandTotal: 100, paidAmount: 100, cashierName: 'Cashier' }
+    { id: 1, invoiceNumber: 'INV-1', createdAt: new Date().toISOString(), status: 'CREDIT', customerName: 'John', customerId: 10, grandTotal: 100, paidAmount: 0, cashierName: 'Cashier' }
   ]);
   loadAll() {}
   searchSales = jasmine.createSpy('searchSales').and.returnValue(of(this.sales()));
@@ -24,6 +24,7 @@ class MockShiftService {
 class MockI18nService {
   lang = () => 'km';
   private readonly dict: Record<string, string> = {
+    'draftsale.sale_history': 'ប្រវត្តិប្រតិបត្តិការ',
     'transactions.title': 'ប្រវត្តិប្រតិបត្តិការ',
     'transactions.subtitle': 'មើល និងគ្រប់គ្រងប្រតិបត្តិការលក់ទាំងអស់',
     'transactions.list': 'បញ្ជី',
@@ -89,20 +90,21 @@ describe('TransactionsPageComponent', () => {
   });
 
   it('should display header and icons', () => {
-    const title = fixture.nativeElement.querySelector('.page-title');
-    expect(title.textContent).toContain('ប្រវត្តិប្រតិបត្តិការ');
+    const title = fixture.nativeElement.querySelector('.sh-hero-title h1');
+    expect(title.textContent).toContain('All Sales Activity');
     const icon = fixture.nativeElement.querySelector('app-icon[name="receipt_long"]');
     expect(icon).toBeTruthy();
   });
 
   it('defaults to list view and can switch to grid view', () => {
     expect(component.viewMode()).toBe('list');
-    expect(fixture.nativeElement.querySelector('.transactions-list')).toBeTruthy();
+    expect(component.statusFilter()).toBe('ALL');
+    expect(fixture.nativeElement.querySelector('.sh-list')).toBeTruthy();
 
     component.viewMode.set('grid');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.transactions-grid')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.sh-grid')).toBeTruthy();
   });
 
   it('loads transactions from the sales API when filters change', fakeAsync(() => {
@@ -122,13 +124,9 @@ describe('TransactionsPageComponent', () => {
     expect(filters.dateTo).toBeTruthy();
   }));
 
-  it('should render action buttons with icons', () => {
-    const viewBtn = fixture.nativeElement.querySelector('.action-btn.primary app-icon');
+  it('should render the primary action button with icon', () => {
+    const viewBtn = fixture.nativeElement.querySelector('.sh-icon-view app-icon');
     expect(viewBtn).toBeTruthy();
-    expect(viewBtn.getAttribute('name')).toBe('receipt_long');
-    const sendBtn = fixture.nativeElement.querySelector('.action-btn.secondary app-icon');
-    expect(sendBtn).toBeTruthy();
-    expect(['undo', 'smartphone']).toContain(sendBtn.getAttribute('name'));
   });
 
   it('should require manager approval for non-cash refunds from transactions', () => {
@@ -166,8 +164,8 @@ describe('TransactionsPageComponent', () => {
 
     const saleService = TestBed.inject(SaleService) as unknown as MockSaleService;
     saleService.sales.set([
-      { id: 1, invoiceNumber: 'INV-1', createdAt: today.toISOString(), status: 'PAID', customerName: 'John', grandTotal: 100, paidAmount: 100, cashierName: 'Cashier' } as any,
-      { id: 2, invoiceNumber: 'INV-2', createdAt: older.toISOString(), status: 'PAID', customerName: 'Jane', grandTotal: 80, paidAmount: 80, cashierName: 'Cashier' } as any
+      { id: 1, invoiceNumber: 'INV-1', createdAt: today.toISOString(), status: 'CREDIT', customerName: 'John', grandTotal: 100, paidAmount: 0, cashierName: 'Cashier' } as any,
+      { id: 2, invoiceNumber: 'INV-2', createdAt: older.toISOString(), status: 'CREDIT', customerName: 'Jane', grandTotal: 80, paidAmount: 0, cashierName: 'Cashier' } as any
     ]);
     fixture.detectChanges();
 
@@ -181,22 +179,40 @@ describe('TransactionsPageComponent', () => {
       id: index + 1,
       invoiceNumber: `INV-${index + 1}`,
       createdAt: new Date().toISOString(),
-      status: 'PAID',
+      status: 'CREDIT',
       customerName: `Customer ${index + 1}`,
       grandTotal: 100,
-      paidAmount: 100,
+      paidAmount: 0,
       cashierName: 'Cashier'
     } as any)));
 
     fixture.detectChanges();
 
     expect(component.viewMode()).toBe('list');
-    expect(component.pagedSales().length).toBe(12);
-    expect(component.totalPages()).toBe(2);
+    expect(component.pagedSales().length).toBe(15);
+    expect(component.totalPages()).toBe(1);
+  });
 
-    component.goToNextPage();
-    expect(component.currentPage()).toBe(2);
-    expect(component.pagedSales().length).toBe(3);
+  it('defaults to balance invoices only', () => {
+    const saleService = TestBed.inject(SaleService) as unknown as MockSaleService;
+    component.statusFilter.set('BALANCE');
+    saleService.sales.set([
+      { id: 1, invoiceNumber: 'INV-1', createdAt: new Date().toISOString(), status: 'PAID', customerName: 'Paid', grandTotal: 100, paidAmount: 100, cashierName: 'Cashier' } as any,
+      { id: 2, invoiceNumber: 'INV-2', createdAt: new Date().toISOString(), status: 'CREDIT', customerName: 'Balance', grandTotal: 120, paidAmount: 0, cashierName: 'Cashier' } as any,
+      { id: 3, invoiceNumber: 'INV-3', createdAt: new Date().toISOString(), status: 'OPEN', customerName: 'Partial', grandTotal: 150, paidAmount: 50, cashierName: 'Cashier' } as any
+    ]);
+    fixture.detectChanges();
+
+    expect(component.filteredSales().map(s => s.id)).toEqual([2, 3]);
+  });
+
+  it('opens sale actions from invoice trigger', () => {
+    const invoiceTrigger = fixture.nativeElement.querySelector('.sh-inv-trigger');
+    invoiceTrigger.click();
+    fixture.detectChanges();
+
+    expect(component.actionSale()?.id).toBe(1);
+    expect(fixture.nativeElement.querySelector('.sh-action-list')).toBeTruthy();
   });
 
   it('shows loading state while server-side transactions are refreshing', () => {

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ErrorHandlerService, ErrorMessage } from '../../core/services/error-handler.service';
 import { IconComponent } from './icon/icon.component';
@@ -56,6 +56,7 @@ import { IconComponent } from './icon/icon.component';
       animation: slideInFromTop 0.3s ease-out;
     }
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationToastsComponent implements OnInit {
   constructor(public errorHandler: ErrorHandlerService) {}

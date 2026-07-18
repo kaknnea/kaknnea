@@ -153,6 +153,7 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
                 <th class="px-4 py-3 text-left font-semibold text-slate-600">Lines</th>
                 <th class="px-4 py-3 text-left font-semibold text-slate-600">Notes</th>
                 <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">Created</th>
                 <th class="px-4 py-3 text-left font-semibold text-slate-600">Completed</th>
                 <th class="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
               </tr>
@@ -182,6 +183,9 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
                   <span class="pos-pill" [ngClass]="transferStatusClass(transfer.status)">{{ transfer.status }}</span>
                 </td>
                 <td class="px-4 py-3 text-xs text-slate-500">
+                  {{ transfer.createdAt ? (transfer.createdAt | date:'d MMM y, HH:mm') : '—' }}
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-500">
                   {{ transfer.completedAt ? (transfer.completedAt | date:'d MMM y, HH:mm') : '—' }}
                 </td>
                 <td class="px-4 py-3">
@@ -189,15 +193,22 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
                     <button
                       class="pos-button min-h-0 px-3 py-1.5 text-xs"
                       (click)="complete(transfer.id)"
-                      *ngIf="transfer.status !== 'COMPLETED' && transfer.status !== 'CANCELLED'">
+                      *ngIf="transfer.status === 'DRAFT'">
                       Complete
                     </button>
+                    <button
+                      class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                      (click)="cancel(transfer.id)"
+                      *ngIf="transfer.status === 'DRAFT'">
+                      Cancel
+                    </button>
                     <span *ngIf="transfer.status === 'COMPLETED'" class="text-xs text-slate-400">Done</span>
+                    <span *ngIf="transfer.status === 'CANCELLED'" class="text-xs text-slate-400">Cancelled</span>
                   </div>
                 </td>
               </tr>
               <tr *ngIf="!transfers().length">
-                <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">No stock transfers found.</td>
+                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-400">No stock transfers found.</td>
               </tr>
             </tbody>
           </table>
@@ -317,12 +328,24 @@ export class TransfersPageComponent {
   }
 
   complete(id: number): void {
+    if (!window.confirm('Complete this transfer and move stock between stores?')) return;
     this.api.post(`/api/inventory/transfers/${id}/complete`, {}).subscribe({
       next: () => {
         this.toast.success('Transfer completed');
         this.load();
       },
       error: (err) => this.toast.error(err.error?.message || 'Failed to complete transfer')
+    });
+  }
+
+  cancel(id: number): void {
+    if (!window.confirm('Cancel this draft transfer? No stock will be moved.')) return;
+    this.api.post(`/api/inventory/transfers/${id}/cancel`, {}).subscribe({
+      next: () => {
+        this.toast.success('Transfer cancelled');
+        this.load();
+      },
+      error: (err) => this.toast.error(err.error?.message || 'Failed to cancel transfer')
     });
   }
 
@@ -336,7 +359,7 @@ export class TransfersPageComponent {
 
   transferStatusClass(status?: string): string {
     switch ((status || '').toUpperCase()) {
-      case 'PENDING': return 'pos-pill-warning';
+      case 'DRAFT': return 'pos-pill-warning';
       case 'COMPLETED': return 'pos-pill-success';
       case 'CANCELLED': return 'pos-pill-danger';
       default: return 'pos-pill-muted';

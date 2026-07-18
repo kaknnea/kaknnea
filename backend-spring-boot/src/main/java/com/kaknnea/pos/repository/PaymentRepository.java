@@ -30,15 +30,58 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByReferenceNumber(String referenceNumber);
 
-    List<Payment> findByCustomerId(Long customerId);
+    @Query("""
+            SELECT p
+            FROM Payment p
+            LEFT JOIN p.sale s
+            WHERE p.customer.id = :customerId OR s.customer.id = :customerId
+            """)
+    List<Payment> findByCustomerOrSaleCustomerId(@Param("customerId") Long customerId);
+
+    @Query("""
+            SELECT p
+            FROM Payment p
+            LEFT JOIN p.sale s
+            WHERE (p.customer.id = :customerId OR s.customer.id = :customerId)
+              AND p.status = :status
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    List<Payment> findCustomerOrSaleCustomerPaymentsByStatus(
+            @Param("customerId") Long customerId,
+            @Param("status") Payment.PaymentStatus status);
 
     List<Payment> findByStoreId(Long storeId);
 
     List<Payment> findByStatus(Payment.PaymentStatus status);
 
+    List<Payment> findAllByOrderByCreatedAtDescIdDesc();
+
+    List<Payment> findByCreatedAtBetweenOrderByCreatedAtDescIdDesc(LocalDateTime startDate, LocalDateTime endDate);
+
     @Query("SELECT p FROM Payment p WHERE p.status = :status AND p.createdAt >= :startDate AND p.createdAt <= :endDate")
     List<Payment> findByStatusAndDateRange(Payment.PaymentStatus status, LocalDateTime startDate,
             LocalDateTime endDate);
+
+    @Query("""
+            SELECT p
+            FROM Payment p
+            LEFT JOIN FETCH p.sale s
+            LEFT JOIN FETCH s.customer
+            LEFT JOIN FETCH s.shift ss
+            LEFT JOIN FETCH ss.store
+            LEFT JOIN FETCH p.customer
+            LEFT JOIN FETCH p.store
+            LEFT JOIN FETCH p.shift sh
+            LEFT JOIN FETCH sh.store
+            WHERE p.status = :status
+              AND p.createdAt >= :startDate
+              AND p.createdAt < :endDate
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    List<Payment> findReportPayments(
+            @Param("status") Payment.PaymentStatus status,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate);
 
     @Query("SELECT p FROM Payment p WHERE p.customer.id = :customerId AND p.createdAt >= :startDate ORDER BY p.createdAt DESC")
     List<Payment> findCustomerPaymentsAfterDate(Long customerId, LocalDateTime startDate);

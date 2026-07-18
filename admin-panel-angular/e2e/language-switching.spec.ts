@@ -21,12 +21,12 @@ test.describe('Language switching', () => {
     }
 
     await enBtn.click();
-    // Some key sidebar labels must appear in English
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: /home/i }).first())
+    // Some key navigation labels must appear in English
+    await expect(page.getByRole('button', { name: /^sales$/i }))
       .toBeVisible({ timeout: 8_000 });
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: /sales/i }).first())
+    await expect(page.getByRole('button', { name: /^reports$/i }))
       .toBeVisible({ timeout: 5_000 });
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: /reports/i }).first())
+    await expect(page.getByRole('button', { name: /^setting$/i }))
       .toBeVisible({ timeout: 5_000 });
 
     // Switch to Khmer
@@ -37,11 +37,11 @@ test.describe('Language switching', () => {
       .first();
     await kmBtn.click();
 
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: 'ផ្ទះ' }).first())
+    await expect(page.getByRole('button', { name: 'ការលក់', exact: true }))
       .toBeVisible({ timeout: 8_000 });
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: 'ការលក់' }).first())
+    await expect(page.getByRole('button', { name: 'របាយការណ៍', exact: true }))
       .toBeVisible({ timeout: 5_000 });
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: 'របាយការណ៍' }).first())
+    await expect(page.getByRole('button', { name: 'ការកំណត់', exact: true }))
       .toBeVisible({ timeout: 5_000 });
   });
 
@@ -58,7 +58,7 @@ test.describe('Language switching', () => {
     }
 
     await kmBtn.click();
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: 'ផ្ទះ' }).first())
+    await expect(page.getByRole('button', { name: 'ការលក់', exact: true }))
       .toBeVisible({ timeout: 8_000 });
 
     const enBtn = page
@@ -68,7 +68,7 @@ test.describe('Language switching', () => {
       .first();
     await enBtn.click();
 
-    await expect(page.locator('.sidebar-section-label').filter({ hasText: /home/i }).first())
+    await expect(page.getByRole('button', { name: /^sales$/i }))
       .toBeVisible({ timeout: 8_000 });
   });
 });

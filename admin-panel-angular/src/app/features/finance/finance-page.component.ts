@@ -178,10 +178,10 @@ type FinanceTab = 'AP' | 'AR';
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Date</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">Document</th>
                 <th class="px-4 py-3 text-left font-semibold text-slate-600">Type</th>
                 <th class="px-4 py-3 text-left font-semibold text-slate-600">Supplier</th>
-                <th class="px-4 py-3 text-left font-semibold text-slate-600">Document</th>
+                <th class="px-4 py-3 text-left font-semibold text-slate-600">Date</th>
                 <th class="px-4 py-3 text-right font-semibold text-slate-600">Debit</th>
                 <th class="px-4 py-3 text-right font-semibold text-slate-600">Credit</th>
                 <th class="px-4 py-3 text-right font-semibold text-slate-600">Impact</th>
@@ -189,10 +189,10 @@ type FinanceTab = 'AP' | 'AR';
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr *ngFor="let entry of apLedger()">
-                <td class="px-4 py-3 text-slate-500">{{ entry.occurredAt | date:'mediumDate' }}</td>
+                <td class="px-4 py-3 font-medium text-slate-900">{{ entry.documentNumber }}</td>
                 <td class="px-4 py-3"><span class="pos-pill pos-pill-muted">{{ entry.entryType }}</span></td>
                 <td class="px-4 py-3 text-slate-700">{{ entry.supplierName }}</td>
-                <td class="px-4 py-3 font-medium text-slate-900">{{ entry.documentNumber }}</td>
+                <td class="px-4 py-3 text-slate-500">{{ entry.occurredAt | date:'mediumDate' }}</td>
                 <td class="px-4 py-3 text-right">{{ entry.debit | number:'1.2-2' }}</td>
                 <td class="px-4 py-3 text-right">{{ entry.credit | number:'1.2-2' }}</td>
                 <td class="px-4 py-3 text-right font-semibold" [ngClass]="entry.balanceImpact > 0 ? 'text-amber-700' : 'text-emerald-700'">{{ entry.balanceImpact | number:'1.2-2' }}</td>

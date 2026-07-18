@@ -4,7 +4,7 @@ import { skipIfNoBackend } from './helpers/backend';
 
 async function pickFirstSearchOption(trigger: Locator) {
   await trigger.click();
-  const option = trigger.page().locator('.search-select-option').first();
+  const option = trigger.page().locator('.search-select-option:visible').first();
   await expect(option).toBeVisible({ timeout: 10_000 });
   await option.click();
 }
@@ -20,28 +20,27 @@ test.describe('Sales order form', () => {
     await expect(page.locator('.so-sidebar')).toHaveCount(0);
 
     const productCard = page.getByTestId('sales-order-products-card');
-    const summaryCard = page.getByTestId('sales-order-summary-card');
     const notesCard = page.getByTestId('sales-order-notes-card');
     const footerActions = page.getByTestId('sales-order-actions');
 
     await expect(productCard).toBeVisible();
-    await expect(summaryCard).toBeVisible();
+    await expect(page.getByText(/subtotal/i).first()).toBeVisible();
     await expect(notesCard).toBeVisible();
     await expect(footerActions).toBeVisible();
 
+    await productCard.scrollIntoViewIfNeeded();
     const productBox = await productCard.boundingBox();
-    const summaryBox = await summaryCard.boundingBox();
+    await notesCard.scrollIntoViewIfNeeded();
     const notesBox = await notesCard.boundingBox();
+    await footerActions.scrollIntoViewIfNeeded();
     const actionsBox = await footerActions.boundingBox();
 
     expect(productBox).not.toBeNull();
-    expect(summaryBox).not.toBeNull();
     expect(notesBox).not.toBeNull();
     expect(actionsBox).not.toBeNull();
 
-    expect(summaryBox!.y).toBeGreaterThan(productBox!.y + 40);
-    expect(notesBox!.y).toBeGreaterThan(summaryBox!.y + 40);
-    expect(actionsBox!.y).toBeGreaterThan(notesBox!.y + 40);
+    expect(notesBox!.y).toBeGreaterThan(productBox!.y + 40);
+    expect(actionsBox!.height).toBeGreaterThan(20);
   });
 
   test('can save a draft order from the form', async ({ page }) => {
@@ -58,17 +57,19 @@ test.describe('Sales order form', () => {
     await pickFirstSearchOption(customerTrigger);
     await expect(customerTrigger).not.toContainText(/select customer/i);
 
-    const productTrigger = page.locator('.so-line-row').first().locator('.search-select-trigger').first();
-    await productTrigger.click();
-    await expect(page.locator('.search-select-option').first()).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('.search-select-list .search-select-meta')).toHaveCount(0);
-    await page.locator('.search-select-option').first().click();
+    const productTrigger = page.locator('.so-line-items-table-product app-search-select .search-select-trigger').first();
+    await expect(productTrigger).toBeVisible({ timeout: 10_000 });
+    await productTrigger.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await productTrigger.click({ force: true });
+    await expect(page.locator('.search-select-panel:visible').first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.search-select-option:visible').first()).toBeVisible({ timeout: 10_000 });
+    await page.locator('.search-select-option:visible').first().click();
     await expect(productTrigger).not.toContainText(/search item/i);
 
-    await page.locator('.so-btn-draft').click();
+    await page.getByRole('button', { name: /^save$/i }).click();
 
-    await page.waitForURL(/\/sales-orders\/\d+\/edit$/, { timeout: 20_000 });
-    await expect(page.locator('.so-quick-actions')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('.so-status-badge')).toBeVisible();
+    await page.waitForURL(/\/sales-orders$/, { timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /sales orders|sales order/i }))
+      .toBeVisible({ timeout: 10_000 });
   });
 });

@@ -1,0 +1,36 @@
+
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+      <head>
+        <meta charset="UTF-8" />
+        <!--[if gte mso 9]>
+        <xml>
+          <x:ExcelWorkbook>
+            <x:ExcelWorksheets>
+              <x:ExcelWorksheet>
+                <x:Name>Report</x:Name>
+                <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+              </x:ExcelWorksheet>
+            </x:ExcelWorksheets>
+          </x:ExcelWorkbook>
+        </xml>
+        <![endif]-->
+        <style>
+          body, table { font-family: 'Khmer OS Battambang', 'Khmer OS', Battambang, Arial, sans-serif; color: #172033; }
+          .report-title { font-size: 18pt; font-weight: 700; color: #123c35; }
+          .report-subtitle { font-size: 10pt; color: #5b6b7d; }
+          .section-title { font-size: 12pt; font-weight: 700; color: #0f766e; padding-top: 16px; }
+          table { border-collapse: collapse; width: 100%; }
+          th { background: #e8f3ef; color: #123c35; font-weight: 700; border: 1px solid #b8c9c3; padding: 8px; }
+          td { border: 1px solid #d8e1ea; padding: 7px; mso-number-format: "\@"; }
+          .footer td { background: #f4f7f9; font-weight: 700; }
+        </style>
+      </head>
+      <body>
+        <div class="report-title">Stock Summary Report</div>
+        <div class="report-subtitle">2026-04-12 - 2026-05-12</div>
+        
+    
+    <table><tr><th>Product</th><th>Warehouse</th><th>Qty On Hand</th><th>Cost</th><th>Total Value</th><th>Status</th></tr><tr class=""><td>ក្របីបន្ទះ (ITEM-97187211)</td><td>Main Store</td><td>1,000.3 KG</td><td>៛ 0</td><td>៛ 0</td><td>In Stock</td></tr><tr class=""><td>គោបន្ទះសេីម (ITEM-33434471)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>ក្របីបន្ទះសើម (ITEM-06916354)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>គោមូលសេីម (ITEM-36300683)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>សាច់ក្រកគោ (ITEM-91006496)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>ក្របីមូលសេីម (ITEM-29609782)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>គោមូល (ITEM-03825451)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>គោបន្ទះ (ITEM-93949455)</td><td>Main Store</td><td>0.3 KG</td><td>៛ 0</td><td>៛ 0</td><td>Low Stock</td></tr><tr class=""><td>ក្របីមូល (ITEM-01347483)</td><td>Main Store</td><td>1,026 KG</td><td>៛ 975</td><td>៛ 1,000,001</td><td>In Stock</td></tr><tr class=""><td>ប្រហិត​​ 170 លេខ​ (1) (170-1-63436859)</td><td>Main Store</td><td>37 KG</td><td>៛ 0</td><td>៛ 0</td><td>In Stock</td></tr><tr class=""><td>ប្រហិត​​ 170 លេខ​ (2) (170-2-88156662)</td><td>Main Store</td><td>18 EACH</td><td>៛ 0</td><td>៛ 0</td><td>In Stock</td></tr><tr class=""><td>ប្រហិត​​ 50 លេខ​ (1) (50-1-76825763)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>ប្រហិត​​ 60 លេខ​ (1) (60-1-69042396)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>ប្រហិត​​ 90 លេខ​ (2) (90-2-79991478)</td><td>Main Store</td><td>13 KG</td><td>៛ 0</td><td>៛ 0</td><td>In Stock</td></tr><tr class=""><td>ប្រហិត​​ 90​ លេខ1 (E2E Edited) (E2E Edited) (E2E Edited) (90-1-37678835)</td><td>Main Store</td><td>4,839 KG</td><td>៛ 0</td><td>៛ 0</td><td>In Stock</td></tr><tr class=""><td>ប្រហិតថង់កន្លះគីឡូ (ITEM-58759444)</td><td>Main Store</td><td>0 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class=""><td>&#39;គោមូល (ITEM-84158329)</td><td>Main Store</td><td>30 EACH</td><td>៛ 0</td><td>៛ 0</td><td>In Stock</td></tr><tr class=""><td>345678 (345678-582227)</td><td>Main Store</td><td>840 KG</td><td>៛ 0</td><td>៛ 0</td><td>In Stock</td></tr><tr class=""><td>QA Stock 1778354994634 (QA-STOCK-17783-994951)</td><td>Main Store</td><td>7 EACH</td><td>៛ 700</td><td>៛ 4,900</td><td>In Stock</td></tr><tr class=""><td>345678 (345678-230667)</td><td>Main Store</td><td>-1 KG</td><td>៛ 0</td><td>៛ 0</td><td>Out of Stock</td></tr><tr class="footer"><td>Totals</td><td></td><td>7,809.6</td><td></td><td>៛ 1,004,901</td><td></td></tr></table>
+  
+      </body>
+    </html>

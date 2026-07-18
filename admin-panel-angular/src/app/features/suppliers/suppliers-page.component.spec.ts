@@ -57,7 +57,6 @@ describe('SuppliersPageComponent', () => {
   });
 
   it('renders supplier directory entries', () => {
-    expect(fixture.nativeElement.textContent).toContain('Suppliers');
     expect(fixture.nativeElement.textContent).toContain('Bean Supply');
     expect(fixture.nativeElement.textContent).toContain('Net 15');
   });
@@ -89,9 +88,10 @@ describe('SuppliersPageComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('More Options');
-    expect(text).toContain('Catalog');
-    expect(text).toContain('Edit');
-    expect(text).toContain('Delete');
+    expect(text).toContain(component.t('suppliers.table.create_bill'));
+    expect(text).toContain(component.t('suppliers.table.make_payment'));
+    expect(text).toContain(component.t('suppliers.table.catalog'));
+    expect(text).toContain(component.t('common.edit'));
+    expect(text).toContain(component.t('common.delete'));
   });
 });

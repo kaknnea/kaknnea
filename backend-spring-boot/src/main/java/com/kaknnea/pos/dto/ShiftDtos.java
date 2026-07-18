@@ -64,5 +64,19 @@ public class ShiftDtos {
         private long inProgressCount;
         private BigDecimal outstandingCreditAmount = BigDecimal.ZERO;
         private List<String> blockers;
+        private List<TicketBlocker> inProgressTickets = List.of();
+        private List<TicketBlocker> heldTickets = List.of();
+    }
+
+    @Data
+    public static class TicketBlocker {
+        private Long saleId;
+        private String saleNumber;
+        private String status;
+        private String customerName;
+        private BigDecimal total;
+        private BigDecimal paidAmount;
+        private BigDecimal balanceDue;
+        private Instant createdAt;
     }
 }

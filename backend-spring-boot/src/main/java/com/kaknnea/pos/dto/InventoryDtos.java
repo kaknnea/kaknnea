@@ -18,6 +18,8 @@ public class InventoryDtos {
         private String productCode;
         private BigDecimal quantity;
         private BigDecimal lowStockThreshold;
+        private BigDecimal unitCost;
+        private BigDecimal totalValue;
         private Long storeId;
         private String storeName;
         private String stockUnitCode;

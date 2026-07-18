@@ -106,8 +106,10 @@ public class ExpenseService {
         expense.setPaymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : "CASH");
         expense.setReference(request.getReference());
         expense.setNote(request.getNote());
-        expense.setStatus("DRAFT");
+        expense.setStatus("APPROVED");
         expense.setCreatedBy(actor);
+        expense.setApprovedBy(actor);
+        expense.setApprovedAt(Instant.now());
         expense.setActive(true);
 
         Expense saved = expenseRepository.save(expense);
@@ -120,10 +122,6 @@ public class ExpenseService {
     public ExpenseDtos.ExpenseResponse update(Long id, ExpenseDtos.ExpenseRequest request) {
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Expense not found"));
-        if ("APPROVED".equals(expense.getStatus())) {
-            throw new ApiException("Cannot edit an approved expense");
-        }
-
         ExpenseCategory category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new ApiException("Expense category not found"));
 
@@ -142,8 +140,8 @@ public class ExpenseService {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Expense not found"));
-        if (!"DRAFT".equals(expense.getStatus())) {
-            throw new ApiException("Only DRAFT expenses can be approved");
+        if ("APPROVED".equals(expense.getStatus())) {
+            return toResponse(expense);
         }
         expense.setStatus("APPROVED");
         expense.setApprovedBy(actor);
@@ -155,22 +153,13 @@ public class ExpenseService {
     public ExpenseDtos.ExpenseResponse revertToDraft(Long id) {
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Expense not found"));
-        if (!"APPROVED".equals(expense.getStatus())) {
-            throw new ApiException("Only APPROVED expenses can be reverted");
-        }
-        expense.setStatus("DRAFT");
-        expense.setApprovedBy(null);
-        expense.setApprovedAt(null);
-        return toResponse(expenseRepository.save(expense));
+        throw new ApiException("Draft expenses are disabled. Use edit or delete instead.");
     }
 
     @Transactional
     public void delete(Long id) {
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Expense not found"));
-        if ("APPROVED".equals(expense.getStatus())) {
-            throw new ApiException("Cannot delete an approved expense");
-        }
         expense.setActive(false);
         expenseRepository.save(expense);
     }
@@ -185,7 +174,7 @@ public class ExpenseService {
         BigDecimal totalLastMonth = expenseRepository.sumAmountByDateRange(
                 lastMonth.atDay(1), lastMonth.atEndOfMonth());
 
-        long countDraft = expenseRepository.countByStatus("DRAFT");
+        long countDraft = 0;
         long countApproved = expenseRepository.countByStatus("APPROVED");
 
         List<ExpenseDtos.CategoryBreakdown> byCategory = categoryRepository.findAllByActiveOrderByNameEnAsc(true)

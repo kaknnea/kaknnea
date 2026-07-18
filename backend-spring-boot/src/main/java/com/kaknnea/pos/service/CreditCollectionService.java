@@ -5,10 +5,13 @@ import com.kaknnea.pos.domain.CustomerCreditAllocation;
 import com.kaknnea.pos.domain.CustomerCreditOpeningBalance;
 import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.Sale;
+import com.kaknnea.pos.domain.Shift;
 import com.kaknnea.pos.domain.Transaction;
+import com.kaknnea.pos.domain.BusinessSettings;
 import com.kaknnea.pos.dto.CreditCollectionDtos;
 import com.kaknnea.pos.dto.CustomerDtos;
 import com.kaknnea.pos.domain.CustomerAdjustment;
+import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import com.kaknnea.pos.repository.CustomerAdjustmentRepository;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.CustomerCreditAccountRepository;
@@ -17,8 +20,11 @@ import com.kaknnea.pos.repository.CustomerCreditOpeningBalanceRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.PaymentRepository;
 import com.kaknnea.pos.repository.SaleRepository;
+import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.TransactionRepository;
+import com.kaknnea.pos.repository.UserRepository;
+import com.kaknnea.pos.util.DocumentNumberUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -58,6 +64,12 @@ public class CreditCollectionService {
     private CustomerCreditAccountRepository creditAccountRepository;
     @Autowired
     private CustomerAdjustmentRepository adjustmentRepository;
+    @Autowired
+    private BusinessSettingsRepository businessSettingsRepository;
+    @Autowired
+    private ShiftRepository shiftRepository;
+    @Autowired
+    private UserRepository userRepository;
 
     public CreditCollectionService() {
         // Default constructor for Spring
@@ -100,7 +112,7 @@ public class CreditCollectionService {
     public CreditCollectionDtos.CollectResponse collect(
             Long customerId,
             CreditCollectionDtos.CollectRequest request) {
-        Customer customer = requireCustomer(customerId);
+        Customer customer = requireCustomerForUpdate(customerId);
         BigDecimal amount = normalizeAmount(request.getAmount());
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Collection amount must be greater than zero");
@@ -111,6 +123,7 @@ public class CreditCollectionService {
         if (existing != null) {
             return buildCollectResponse(customer, existing);
         }
+        Shift collectionShift = resolveShiftForCollection();
 
         List<CreditCollectionDtos.AllocationRow> rows;
         if (request.getAllocations() != null && !request.getAllocations().isEmpty()) {
@@ -126,7 +139,10 @@ public class CreditCollectionService {
 
         Payment payment = Payment.builder()
                 .customer(customer)
-                .store(storeRepository.findAll().stream().findFirst().orElse(null))
+                .shift(collectionShift)
+                .store(collectionShift != null && collectionShift.getStore() != null
+                        ? collectionShift.getStore()
+                        : storeRepository.findAll().stream().findFirst().orElse(null))
                 .amount(amount)
                 .currency("USD")
                 .status(Payment.PaymentStatus.COMPLETED)
@@ -152,6 +168,23 @@ public class CreditCollectionService {
         applyAllocations(customer, payment, rows, request.getNotes());
         recalculateCustomerCreditBalance(customer);
         return buildCollectResponse(customer, payment);
+    }
+
+    private Shift resolveShiftForCollection() {
+        var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        Shift currentShift = actor == null
+                ? null
+                : shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN").orElse(null);
+        if (currentShift != null) {
+            return currentShift;
+        }
+        boolean shiftRequired = businessSettingsRepository.findFirstByOrderByIdAsc()
+                .map(BusinessSettings::isRequireShiftForSales)
+                .orElse(true);
+        if (shiftRequired) {
+            throw new ApiException("Open a shift before collecting customer payments");
+        }
+        return null;
     }
 
     @Transactional
@@ -182,65 +215,87 @@ public class CreditCollectionService {
         synchronizeCustomerState(customerId);
         Customer customer = requireCustomer(customerId);
         List<CreditCollectionDtos.LedgerEntry> entries = new ArrayList<>();
+        List<CustomerCreditAllocation> allocations = allocationRepository
+                .findByCustomerIdOrderByCreatedAtDesc(customerId);
+
+        Map<Long, BigDecimal> saleAllocatedTotals = new HashMap<>();
+        Map<Long, BigDecimal> openingAllocatedTotals = new HashMap<>();
+        for (CustomerCreditAllocation allocation : allocations) {
+            BigDecimal allocatedAmount = scale(allocation.getAmount());
+            if (allocation.getSale() != null && allocation.getSale().getId() != null) {
+                saleAllocatedTotals.merge(allocation.getSale().getId(), allocatedAmount, BigDecimal::add);
+            }
+            if (allocation.getOpeningBalance() != null && allocation.getOpeningBalance().getId() != null) {
+                openingAllocatedTotals.merge(allocation.getOpeningBalance().getId(), allocatedAmount, BigDecimal::add);
+            }
+        }
 
         List<CustomerCreditOpeningBalance> openings = openingBalanceRepository
-                .findByCustomerIdAndRemainingAmountGreaterThanOrderByCreatedAtAsc(
-                        customerId,
-                        BigDecimal.ZERO);
+                .findByCustomerIdOrderByCreatedAtAsc(customerId);
         for (CustomerCreditOpeningBalance opening : openings) {
+            BigDecimal originalAmount = scale(opening.getOriginalAmount());
+            BigDecimal remainingAmount = scale(opening.getRemainingAmount());
+            if (originalAmount.compareTo(BigDecimal.ZERO) <= 0
+                    && remainingAmount.compareTo(BigDecimal.ZERO) <= 0
+                    && openingAllocatedTotals.getOrDefault(opening.getId(), BigDecimal.ZERO).compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
             CreditCollectionDtos.LedgerEntry entry = new CreditCollectionDtos.LedgerEntry();
             entry.setEntryType("OPENING_BALANCE");
             entry.setTargetType("OPENING_BALANCE");
             entry.setOpeningBalanceId(opening.getId());
-            entry.setAmount(scale(opening.getRemainingAmount()));
+            entry.setAmount(originalAmount);
+            entry.setRemainingAmount(remainingAmount);
             entry.setNote(opening.getNote());
             entry.setCreatedAt(opening.getCreatedAt() == null ? null : opening.getCreatedAt().toString());
             entries.add(entry);
         }
 
-        List<Sale> creditSales = saleRepository.findByCustomerIdAndStatusOrderByCreditDueAtAscCreatedAtAsc(
-                customerId,
-                "CREDIT");
-        for (Sale sale : creditSales) {
+        List<Sale> customerSales = saleRepository.findByCustomerId(customerId);
+        for (Sale sale : customerSales) {
             BigDecimal remaining = scale(sale.getGrandTotal().subtract(sale.getPaidAmount()));
-            if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+            BigDecimal allocated = scale(saleAllocatedTotals.getOrDefault(sale.getId(), BigDecimal.ZERO));
+            BigDecimal receivableIssued = scale(remaining.add(allocated));
+            boolean receivableHistoryExists = sale.getCreditIssuedAt() != null
+                    || "CREDIT".equalsIgnoreCase(sale.getStatus())
+                    || allocated.compareTo(BigDecimal.ZERO) > 0;
+            if (!receivableHistoryExists || receivableIssued.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
             CreditCollectionDtos.LedgerEntry entry = new CreditCollectionDtos.LedgerEntry();
             entry.setEntryType("CREDIT_SALE");
             entry.setTargetType("SALE");
             entry.setSaleId(sale.getId());
-            entry.setInvoiceNumber(sale.getSaleNumber() != null ? sale.getSaleNumber() : "SALE-" + sale.getId());
-            entry.setAmount(remaining);
-            entry.setCreatedAt(sale.getCreatedAt() == null ? null : sale.getCreatedAt().toString());
+            entry.setInvoiceNumber(DocumentNumberUtil.saleNumber(sale));
+            entry.setAmount(receivableIssued);
+            entry.setRemainingAmount(remaining.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : remaining);
+            entry.setCreatedAt((sale.getCreditIssuedAt() != null ? sale.getCreditIssuedAt() : sale.getCreatedAt()) == null
+                    ? null
+                    : (sale.getCreditIssuedAt() != null ? sale.getCreditIssuedAt() : sale.getCreatedAt()).toString());
             entry.setNote(sale.getNote());
             entry.setAgingDays(ageDays(sale.getCreditDueAt() != null ? sale.getCreditDueAt() : sale.getCreatedAt()));
             entries.add(entry);
         }
 
-        List<CustomerCreditAllocation> allocations = allocationRepository
-                .findByCustomerIdOrderByCreatedAtDesc(customerId);
         for (CustomerCreditAllocation allocation : allocations) {
             CreditCollectionDtos.LedgerEntry entry = new CreditCollectionDtos.LedgerEntry();
             entry.setEntryType("COLLECTION");
             entry.setTargetType(allocation.getTargetType().name());
             entry.setSaleId(allocation.getSale() == null ? null : allocation.getSale().getId());
-            entry.setInvoiceNumber(
-                    allocation.getSale() == null
-                            ? null
-                            : (allocation.getSale().getSaleNumber() != null
-                                    ? allocation.getSale().getSaleNumber()
-                                    : "SALE-" + allocation.getSale().getId()));
+            entry.setInvoiceNumber(allocation.getSale() == null ? null : DocumentNumberUtil.saleNumber(allocation.getSale()));
             entry.setOpeningBalanceId(
                     allocation.getOpeningBalance() == null ? null : allocation.getOpeningBalance().getId());
             entry.setPaymentId(allocation.getPayment() == null ? null : allocation.getPayment().getId());
             entry.setAmount(scale(allocation.getAmount().negate()));
-            entry.setNote(allocation.getNote());
+            entry.setRemainingAmount(BigDecimal.ZERO);
+            entry.setNote(allocation.getNote() != null && !allocation.getNote().isBlank()
+                    ? allocation.getNote()
+                    : defaultAllocationNote(allocation));
             entry.setCreatedAt(allocation.getCreatedAt() == null ? null : allocation.getCreatedAt().toString());
             entries.add(entry);
         }
 
-        List<Payment> refundPayments = paymentRepository.findByCustomerId(customerId).stream()
+        List<Payment> refundPayments = paymentRepository.findByCustomerOrSaleCustomerId(customerId).stream()
                 .filter(payment -> payment.getAmount() != null && payment.getAmount().compareTo(BigDecimal.ZERO) < 0)
                 .filter(payment -> payment.getSale() != null)
                 .toList();
@@ -249,12 +304,10 @@ public class CreditCollectionService {
             entry.setEntryType("SALE_RETURN");
             entry.setTargetType("SALE");
             entry.setSaleId(payment.getSale().getId());
-            entry.setInvoiceNumber(
-                    payment.getSale().getSaleNumber() != null
-                            ? payment.getSale().getSaleNumber()
-                            : "SALE-" + payment.getSale().getId());
+            entry.setInvoiceNumber(DocumentNumberUtil.saleNumber(payment.getSale()));
             entry.setPaymentId(payment.getId());
             entry.setAmount(scale(payment.getAmount()));
+            entry.setRemainingAmount(BigDecimal.ZERO);
             entry.setNote(payment.getNotes());
             entry.setCreatedAt(payment.getCreatedAt() == null ? null : payment.getCreatedAt().toString());
             entries.add(entry);
@@ -265,8 +318,10 @@ public class CreditCollectionService {
             CreditCollectionDtos.LedgerEntry entry = new CreditCollectionDtos.LedgerEntry();
             entry.setEntryType(adj.getType().name()); // CREDIT_NOTE or DEBIT_NOTE
             entry.setTargetType("CUSTOMER");
+            entry.setInvoiceNumber(DocumentNumberUtil.adjustmentNumber(adj));
             entry.setAmount(adj.getType() == CustomerAdjustment.AdjustmentType.CREDIT_NOTE
                     ? scale(adj.getAmount().negate()) : scale(adj.getAmount()));
+            entry.setRemainingAmount(BigDecimal.ZERO);
             entry.setNote((adj.getReason() != null ? adj.getReason() + " | " : "") + (adj.getNote() != null ? adj.getNote() : ""));
             entry.setCreatedAt(adj.getCreatedAt() == null ? null : adj.getCreatedAt().toString());
             entries.add(entry);
@@ -285,6 +340,16 @@ public class CreditCollectionService {
         response.setCreditHold(customer.isCreditHold());
         response.setEntries(entries);
         return response;
+    }
+
+    private String defaultAllocationNote(CustomerCreditAllocation allocation) {
+        if (allocation.getTargetType() == CustomerCreditAllocation.TargetType.OPENING_BALANCE) {
+            return "Applied to opening balance";
+        }
+        if (allocation.getSale() != null && allocation.getSale().getId() != null) {
+            return "Applied to sale " + allocation.getSale().getId();
+        }
+        return "";
     }
 
     @Transactional
@@ -378,7 +443,13 @@ public class CreditCollectionService {
             Payment payment,
             List<CreditCollectionDtos.AllocationRow> rows,
             String notes) {
-        for (CreditCollectionDtos.AllocationRow row : rows) {
+        List<CreditCollectionDtos.AllocationRow> orderedRows = rows.stream()
+                .sorted(Comparator
+                        .comparing((CreditCollectionDtos.AllocationRow row) -> row.getTargetType() == null ? "" : row.getTargetType())
+                        .thenComparing(row -> row.getSaleId() == null ? Long.MAX_VALUE : row.getSaleId())
+                        .thenComparing(row -> row.getOpeningBalanceId() == null ? Long.MAX_VALUE : row.getOpeningBalanceId()))
+                .toList();
+        for (CreditCollectionDtos.AllocationRow row : orderedRows) {
             if (row.getAllocatedAmount() == null || row.getAllocatedAmount().compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
@@ -390,7 +461,7 @@ public class CreditCollectionService {
             allocation.setNote(notes);
 
             if ("OPENING_BALANCE".equalsIgnoreCase(row.getTargetType())) {
-                CustomerCreditOpeningBalance opening = openingBalanceRepository.findById(row.getOpeningBalanceId())
+                CustomerCreditOpeningBalance opening = openingBalanceRepository.findByIdForUpdate(row.getOpeningBalanceId())
                         .orElseThrow(() -> new ApiException("Opening balance target not found"));
                 BigDecimal next = scale(opening.getRemainingAmount().subtract(row.getAllocatedAmount()));
                 opening.setRemainingAmount(next.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : next);
@@ -398,7 +469,7 @@ public class CreditCollectionService {
                 allocation.setTargetType(CustomerCreditAllocation.TargetType.OPENING_BALANCE);
                 allocation.setOpeningBalance(opening);
             } else {
-                Sale sale = saleRepository.findById(row.getSaleId())
+                Sale sale = saleRepository.findByIdForUpdate(row.getSaleId())
                         .orElseThrow(() -> new ApiException("Sale target not found"));
                 sale.setPaidAmount(scale(sale.getPaidAmount().add(row.getAllocatedAmount())));
                 if (sale.getPaidAmount().compareTo(sale.getGrandTotal()) >= 0) {
@@ -437,7 +508,7 @@ public class CreditCollectionService {
         CreditCollectionDtos.AllocationRow row = new CreditCollectionDtos.AllocationRow();
         row.setTargetType("SALE");
         row.setSaleId(sale.getId());
-        row.setInvoiceNumber(sale.getSaleNumber() != null ? sale.getSaleNumber() : "SALE-" + sale.getId());
+        row.setInvoiceNumber(DocumentNumberUtil.saleNumber(sale));
         row.setDueAt(sale.getCreditDueAt() == null ? null : sale.getCreditDueAt().toString());
         row.setAgeDays(ageDays(sale.getCreditDueAt() != null ? sale.getCreditDueAt() : sale.getCreatedAt()));
         row.setOutstandingBefore(scale(outstanding));
@@ -460,8 +531,7 @@ public class CreditCollectionService {
                         Sale sale = allocation.getSale();
                         BigDecimal outstandingAfter = scale(sale.getGrandTotal().subtract(sale.getPaidAmount()));
                         row.setSaleId(sale.getId());
-                        row.setInvoiceNumber(
-                                sale.getSaleNumber() != null ? sale.getSaleNumber() : "SALE-" + sale.getId());
+                        row.setInvoiceNumber(DocumentNumberUtil.saleNumber(sale));
                         row.setDueAt(sale.getCreditDueAt() == null ? null : sale.getCreditDueAt().toString());
                         row.setOutstandingAfter(
                                 outstandingAfter.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : outstandingAfter);
@@ -478,7 +548,7 @@ public class CreditCollectionService {
         CreditCollectionDtos.CollectResponse response = new CreditCollectionDtos.CollectResponse();
         response.setCustomerId(customer.getId());
         response.setPaymentId(payment.getId());
-        response.setReferenceNumber(payment.getReferenceNumber());
+        response.setReferenceNumber(DocumentNumberUtil.paymentReference(payment));
         response.setAmountCollected(scale(payment.getAmount()));
         response.setOutstandingAfter(
                 scale(customer.getCreditBalance() == null ? BigDecimal.ZERO : customer.getCreditBalance()));
@@ -537,11 +607,13 @@ public class CreditCollectionService {
         CustomerAdjustment adj = new CustomerAdjustment();
         adj.setCustomer(customer);
         adj.setType(type);
-        adj.setReferenceNumber("ADJ-" + customerId + "-" + UUID.randomUUID().toString().substring(0,8).toUpperCase(java.util.Locale.ROOT));
         adj.setAmount(amount);
         adj.setReason(request.getReason().trim());
         adj.setNote(request.getNote());
         adj.setCreatedBy(SecurityUtil.currentUsername());
+        adj.setReferenceNumber("ADJ-PENDING-" + java.util.UUID.randomUUID());
+        adj = adjustmentRepository.save(adj);
+        adj.setReferenceNumber(DocumentNumberUtil.format("ADJ", adj.getId()));
         adjustmentRepository.save(adj);
         recalculateCustomerCreditBalance(customer);
         return toAdjustmentResponse(adj);
@@ -558,7 +630,7 @@ public class CreditCollectionService {
         CreditCollectionDtos.AdjustmentResponse r = new CreditCollectionDtos.AdjustmentResponse();
         r.setId(adj.getId());
         r.setType(adj.getType().name());
-        r.setReferenceNumber(adj.getReferenceNumber());
+        r.setReferenceNumber(DocumentNumberUtil.adjustmentNumber(adj));
         r.setAmount(adj.getAmount());
         r.setReason(adj.getReason());
         r.setNote(adj.getNote());
@@ -745,7 +817,7 @@ public class CreditCollectionService {
                     throw new ApiException("Sale target does not belong to customer");
                 }
                 row.setSaleId(sale.getId());
-                row.setInvoiceNumber(sale.getSaleNumber() != null ? sale.getSaleNumber() : "SALE-" + sale.getId());
+                row.setInvoiceNumber(DocumentNumberUtil.saleNumber(sale));
                 row.setDueAt(sale.getCreditDueAt() == null ? null : sale.getCreditDueAt().toString());
                 row.setAgeDays(ageDays(sale.getCreditDueAt() != null ? sale.getCreditDueAt() : sale.getCreatedAt()));
             } else {
@@ -784,6 +856,10 @@ public class CreditCollectionService {
 
     private Customer requireCustomer(Long customerId) {
         return customerRepository.findById(customerId).orElseThrow(() -> new ApiException("Customer not found"));
+    }
+
+    private Customer requireCustomerForUpdate(Long customerId) {
+        return customerRepository.findByIdForUpdate(customerId).orElseThrow(() -> new ApiException("Customer not found"));
     }
 
     private BigDecimal normalizeAmount(BigDecimal amount) {

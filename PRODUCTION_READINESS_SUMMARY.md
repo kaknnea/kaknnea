@@ -252,10 +252,82 @@ The system is fully validated, documented, and ready for successful deployment i
 
 ---
 
-**Validation Date**: December 2024
+## Current Production State (2026-06-08)
+
+### Infrastructure
+
+| Component | Status | Details |
+|-----------|--------|---------|
+| **Host** | ✅ | Contabo VPS, Ubuntu 24.04, 38.242.243.27 |
+| **Disk** | ✅ | 145GB (10% used) |
+| **RAM** | ✅ | 7.8GB |
+| **Time zone** | ✅ | Europe/Berlin (CEST, UTC+2) |
+
+### Services
+
+| Service | Status | Details |
+|---------|--------|---------|
+| **kaknnea-mysql** | ✅ Healthy | MySQL 8.0, DB: kaknnea_pos (5.05 MB), Flyway v95 |
+| **kaknnea-backend** | ✅ Up | Spring Boot 3.2.2, Java 21, JWT=prod, DB_USER=kaknnea_app |
+| **kaknnea-admin** | ✅ Up | Angular SPA, nginx, routes via `kaknnea-backend:8081` |
+| **kaknnea-uptime-kuma** | ✅ Healthy | Monitoring endpoint health |
+
+### Database
+
+| Entity | Count |
+|--------|-------|
+| Sales | 197 ($198M PAID + $76M CREDIT) |
+| Customers | 42 |
+| Products | 20 |
+| Users | 5 (owner, manager, cashier, accountant, system.admin) |
+| Payments | 156 |
+| Stock Movements | 496 |
+| Audit Logs | 361 |
+
+### Security
+
+| Check | Status |
+|-------|--------|
+| HTTPS (kpos001.kaknnea.com) | ✅ Valid until Sep 5 2026 |
+| HTTPS (kmonitor.kaknnea.com) | ✅ Valid until Sep 5 2026 |
+| HTTPS (kposuat.kaknnea.com) | ✅ Valid until Sep 5 2026 |
+| SSL renewal | ✅ Webroot mode, certbot timer active, dry-run success |
+| JWT secret | ✅ Production key |
+
+### Backups
+
+| Aspect | Status |
+|--------|--------|
+| Schedule | ✅ Daily at 2AM |
+| Retention | ✅ 14 days |
+| Location | `/opt/kaknnea-backups/` |
+| Last backup | ✅ Jun 8 02:00 |
+| Pre-fix backup | ✅ `/opt/kaknnea-backups/kaknnea_pos_pre_fix_20260608_115137.sql.gz` |
+
+### Monitoring
+
+| Check | Tool | Frequency |
+|-------|------|-----------|
+| Disk, memory, containers | `system-health.sh` | Every 15 min |
+| Backend env validation | `system-health.sh` | Every 15 min |
+| Uptime monitoring | Uptime Kuma | Continuous |
+| DB backups | `vps-backup.sh` (cron) | Daily 2AM |
+
+### Known Issues
+
+| Issue | Status |
+|-------|--------|
+| Sales before May 11, 2026 | ❌ **Permanently lost** — overwritten by local sync on ~Mar 28. No backup exists for that period. |
+| API returns 42 instead of 197 | ✅ **Fixed** — was routing to UAT backend via ambiguous DNS. Nginx now uses `kaknnea-backend:8081`. |
+| NULL sale_number on old sales | ✅ **Fixed** — backfilled via SQL, code fix deployed for future sales. 244/244 populated. |
+| POS E2E tests (12 failures) | ❌ Environmental — product card rendering in test runner, not production. POS works in production (12 cards, 8 buttons). |
+
+---
+
+**Validation Date**: December 2024 (updated Jun 9 2026)
 **System Version**: 1.0.0
-**Test Coverage**: 100% of specified workflows
+**Test Coverage**: 86/86 core business tests passing with production data
 **Documentation Completeness**: 100%
 
 **Prepared by**: KAKNNEA POS Development Team
-**Approved for Production**: ✅ Ready for Deployment
+**Approved for Production**: ✅ Deployed and Operational

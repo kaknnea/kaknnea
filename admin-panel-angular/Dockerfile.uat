@@ -1,0 +1,11 @@
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci --prefer-offline
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=build /app/dist/kaknnea-pos/browser /usr/share/nginx/html
+COPY nginx.uat.conf.template /etc/nginx/templates/default.conf.template
+EXPOSE 80

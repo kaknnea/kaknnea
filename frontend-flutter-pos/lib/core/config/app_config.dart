@@ -12,7 +12,8 @@ class AppConfig {
 
   /// When true the cart is persisted on the backend instead of locally.
   /// Useful for end‑to‑end testing and multi‑device workflows.
-  static bool useApiCartService = kDebugMode;
+  /// NOTE: Disabled by default — cart syncs to backend at sale-finalization time.
+  static bool useApiCartService = false;
 
   /// When true table operations go to the backend instead of using local
   /// sample data.
@@ -47,14 +48,14 @@ class AppConfig {
 
   // UI Constants
   static const double defaultPadding = 16;
-  static const double defaultBorderRadius = 12;
+  static const double defaultBorderRadius = 8;
 
-  // Branding Colors
-  static const Color primaryColor = Color(0xFF0F766E); // Teal-700
-  static const Color secondaryColor = Color(0xFF14B8A6); // Teal-500
-  static const Color errorColor = Color(0xFFEF4444); // Red-500
-  static const Color successColor = Color(0xFF10B981); // Emerald-500
-  static const Color warningColor = Color(0xFFF59E0B); // Amber-500
+  // Branding Colors (Loyverse-inspired)
+  static const Color primaryColor = Color(0xFF4CAF50); // Loyverse Green
+  static const Color secondaryColor = Color(0xFF2196F3); // Blue accent
+  static const Color errorColor = Color(0xFFE53935); // Red-600
+  static const Color successColor = Color(0xFF43A047); // Green-600
+  static const Color warningColor = Color(0xFFFFA000); // Amber
 
   // Default IDs
   static const int defaultStoreId = 1;

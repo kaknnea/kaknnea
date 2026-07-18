@@ -68,6 +68,26 @@ public class PaymentDtos {
         }
     }
 
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class UpdatePaymentRequest {
+        private BigDecimal amount;
+        private String paymentMethod;
+        private String notes;
+        private String reason;
+
+        public void validate() {
+            if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Payment amount must be zero or greater");
+            }
+            if (paymentMethod == null || paymentMethod.trim().isEmpty()) {
+                throw new IllegalArgumentException("Payment method is required");
+            }
+        }
+    }
+
     // Response DTOs
     @Data
     @NoArgsConstructor
@@ -76,6 +96,8 @@ public class PaymentDtos {
     public static class PaymentResponse {
         private Long id;
         private Long cartId;
+        private Long saleId;
+        private String saleDocumentNumber;
         private Long customerId;
         private Long storeId;
         private BigDecimal amount;

@@ -1,3 +1,4 @@
+/// Matches backend CategoryResponse DTO.
 class Category {
   final int id;
   final String nameEn;
@@ -14,10 +15,10 @@ class Category {
   });
 
   factory Category.fromJson(Map<String, dynamic> json) => Category(
-        id: json['id'] as int,
+        id: (json['id'] as num).toInt(),
         nameEn: json['nameEn'] as String,
         nameKm: json['nameKm'] as String,
-        parentId: json['parentId'] == null ? null : json['parentId'] as int,
+        parentId: json['parentId'] == null ? null : (json['parentId'] as num).toInt(),
         active: json['active'] as bool,
       );
 
@@ -30,19 +31,39 @@ class Category {
       };
 }
 
+/// Matches backend ProductResponse DTO.
 class Product {
   final int id;
   final String sku;
   final String barcode;
   final String nameEn;
   final String nameKm;
-  final double price;
-  final double cost;
-  final int stock;
-  final bool active;
-  final bool trackInventory;
   final String? imageUrl;
+  final double cost;
+  final double price;
+  final double? resolvedPrice;
+  final bool active;
+  final bool sellable;
+  final bool purchasable;
+  final bool trackInventory;
+  final String productType;
+  final double lowStockThreshold;
   final int categoryId;
+  final String? categoryNameEn;
+  final String? categoryNameKm;
+  final int? parentProductId;
+  final String? parentProductNameEn;
+  final String? variantLabel;
+  final double stock;
+  final double? availableSaleQty;
+  final bool outOfStock;
+  final bool lowStock;
+  final int? saleUnitId;
+  final String? saleUnitCode;
+  final int? purchaseUnitId;
+  final String? purchaseUnitCode;
+  final int? stockUnitId;
+  final String? stockUnitCode;
 
   Product({
     required this.id,
@@ -50,30 +71,68 @@ class Product {
     required this.barcode,
     required this.nameEn,
     required this.nameKm,
-    required this.price,
+    this.imageUrl,
     required this.cost,
-    required this.stock,
+    required this.price,
+    this.resolvedPrice,
     required this.active,
-    required this.trackInventory,
-    required this.imageUrl,
+    this.sellable = true,
+    this.purchasable = false,
+    this.trackInventory = false,
+    this.productType = 'SALE_ITEM',
+    this.lowStockThreshold = 5,
     required this.categoryId,
+    this.categoryNameEn,
+    this.categoryNameKm,
+    this.parentProductId,
+    this.parentProductNameEn,
+    this.variantLabel,
+    this.stock = 0,
+    this.availableSaleQty,
+    this.outOfStock = false,
+    this.lowStock = false,
+    this.saleUnitId,
+    this.saleUnitCode,
+    this.purchaseUnitId,
+    this.purchaseUnitCode,
+    this.stockUnitId,
+    this.stockUnitCode,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
-        id: json['id'] as int,
-        sku: json['sku'] as String,
-        barcode: json['barcode'] as String,
-        nameEn: json['nameEn'] as String,
-        nameKm: json['nameKm'] as String,
-        price: (json['price'] as num).toDouble(),
-        cost: (json['cost'] as num).toDouble(),
-        stock: json.containsKey('stock') && json['stock'] != null
-            ? json['stock'] as int
-            : 99,
-        active: json['active'] as bool,
-        trackInventory: json['trackInventory'] as bool,
+        id: (json['id'] as num).toInt(),
+        sku: json['sku'] as String? ?? '',
+        barcode: json['barcode'] as String? ?? '',
+        nameEn: json['nameEn'] as String? ?? '',
+        nameKm: json['nameKm'] as String? ?? '',
         imageUrl: json['imageUrl'] as String?,
-        categoryId: json['categoryId'] as int,
+        cost: (json['cost'] as num?)?.toDouble() ?? 0,
+        price: (json['price'] as num?)?.toDouble() ?? 0,
+        resolvedPrice: (json['resolvedPrice'] as num?)?.toDouble(),
+        active: json['active'] as bool? ?? true,
+        sellable: json['sellable'] as bool? ?? true,
+        purchasable: json['purchasable'] as bool? ?? false,
+        trackInventory: json['trackInventory'] as bool? ?? false,
+        productType: json['productType'] as String? ?? 'SALE_ITEM',
+        lowStockThreshold:
+            (json['lowStockThreshold'] as num?)?.toDouble() ?? 5,
+        categoryId: (json['categoryId'] as num?)?.toInt() ?? 0,
+        categoryNameEn: json['categoryNameEn'] as String?,
+        categoryNameKm: json['categoryNameKm'] as String?,
+        parentProductId:
+            (json['parentProductId'] as num?)?.toInt(),
+        parentProductNameEn: json['parentProductNameEn'] as String?,
+        variantLabel: json['variantLabel'] as String?,
+        stock: (json['stock'] as num?)?.toDouble() ?? 0,
+        availableSaleQty: (json['availableSaleQty'] as num?)?.toDouble(),
+        outOfStock: json['outOfStock'] as bool? ?? false,
+        lowStock: json['lowStock'] as bool? ?? false,
+        saleUnitId: (json['saleUnitId'] as num?)?.toInt(),
+        saleUnitCode: json['saleUnitCode'] as String?,
+        purchaseUnitId: (json['purchaseUnitId'] as num?)?.toInt(),
+        purchaseUnitCode: json['purchaseUnitCode'] as String?,
+        stockUnitId: (json['stockUnitId'] as num?)?.toInt(),
+        stockUnitCode: json['stockUnitCode'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -82,45 +141,65 @@ class Product {
         'barcode': barcode,
         'nameEn': nameEn,
         'nameKm': nameKm,
-        'price': price,
+        if (imageUrl != null) 'imageUrl': imageUrl,
         'cost': cost,
-        'stock': stock,
+        'price': price,
         'active': active,
+        'sellable': sellable,
+        'purchasable': purchasable,
         'trackInventory': trackInventory,
-        'imageUrl': imageUrl,
+        'productType': productType,
+        'lowStockThreshold': lowStockThreshold,
         'categoryId': categoryId,
+        if (variantLabel != null) 'variantLabel': variantLabel,
       };
 
-  /// Sample product for testing/development.
   static Product sample() => Product(
         id: 1,
-        sku: 'SKU1',
-        barcode: 'BARCODE1',
+        sku: 'SKU001',
+        barcode: 'BARCODE001',
         nameEn: 'Sample Product',
         nameKm: 'ទំនិញប្រើប្រាស់',
         price: 10.0,
         cost: 5.0,
-        stock: 100,
         active: true,
         trackInventory: true,
-        imageUrl: null,
         categoryId: 1,
+        stock: 100,
       );
 
-  /// Returns a copy of this product with any provided fields replaced.
   Product copyWith({
     int? id,
     String? sku,
     String? barcode,
     String? nameEn,
     String? nameKm,
-    double? price,
-    double? cost,
-    int? stock,
-    bool? active,
-    bool? trackInventory,
     String? imageUrl,
+    double? cost,
+    double? price,
+    double? resolvedPrice,
+    bool? active,
+    bool? sellable,
+    bool? purchasable,
+    bool? trackInventory,
+    String? productType,
+    double? lowStockThreshold,
     int? categoryId,
+    String? categoryNameEn,
+    String? categoryNameKm,
+    int? parentProductId,
+    String? parentProductNameEn,
+    String? variantLabel,
+    double? stock,
+    double? availableSaleQty,
+    bool? outOfStock,
+    bool? lowStock,
+    int? saleUnitId,
+    String? saleUnitCode,
+    int? purchaseUnitId,
+    String? purchaseUnitCode,
+    int? stockUnitId,
+    String? stockUnitCode,
   }) {
     return Product(
       id: id ?? this.id,
@@ -128,13 +207,32 @@ class Product {
       barcode: barcode ?? this.barcode,
       nameEn: nameEn ?? this.nameEn,
       nameKm: nameKm ?? this.nameKm,
-      price: price ?? this.price,
-      cost: cost ?? this.cost,
-      stock: stock ?? this.stock,
-      active: active ?? this.active,
-      trackInventory: trackInventory ?? this.trackInventory,
       imageUrl: imageUrl ?? this.imageUrl,
+      cost: cost ?? this.cost,
+      price: price ?? this.price,
+      resolvedPrice: resolvedPrice ?? this.resolvedPrice,
+      active: active ?? this.active,
+      sellable: sellable ?? this.sellable,
+      purchasable: purchasable ?? this.purchasable,
+      trackInventory: trackInventory ?? this.trackInventory,
+      productType: productType ?? this.productType,
+      lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       categoryId: categoryId ?? this.categoryId,
+      categoryNameEn: categoryNameEn ?? this.categoryNameEn,
+      categoryNameKm: categoryNameKm ?? this.categoryNameKm,
+      parentProductId: parentProductId ?? this.parentProductId,
+      parentProductNameEn: parentProductNameEn ?? this.parentProductNameEn,
+      variantLabel: variantLabel ?? this.variantLabel,
+      stock: stock ?? this.stock,
+      availableSaleQty: availableSaleQty ?? this.availableSaleQty,
+      outOfStock: outOfStock ?? this.outOfStock,
+      lowStock: lowStock ?? this.lowStock,
+      saleUnitId: saleUnitId ?? this.saleUnitId,
+      saleUnitCode: saleUnitCode ?? this.saleUnitCode,
+      purchaseUnitId: purchaseUnitId ?? this.purchaseUnitId,
+      purchaseUnitCode: purchaseUnitCode ?? this.purchaseUnitCode,
+      stockUnitId: stockUnitId ?? this.stockUnitId,
+      stockUnitCode: stockUnitCode ?? this.stockUnitCode,
     );
   }
 }

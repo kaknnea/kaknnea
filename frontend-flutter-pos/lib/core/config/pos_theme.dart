@@ -1,0 +1,199 @@
+import 'package:flutter/material.dart';
+
+/// Loyverse-inspired design tokens for the POS system.
+///
+/// Based on the clean, minimalist aesthetic of [loyverse.com]:
+/// - Primary green (#4CAF50) as the brand color
+/// - Clean white backgrounds with subtle grey dividers
+/// - Card-based UI with soft shadows
+/// - Clean sans-serif typography
+class PosTheme {
+  PosTheme._();
+
+  // ── Brand Colors (Loyverse-inspired) ────────────────────────────
+  static const Color primaryGreen = Color(0xFF4CAF50);
+  static const Color primaryGreenDark = Color(0xFF388E3C);
+  static const Color primaryGreenLight = Color(0xFFC8E6C9);
+
+  static const Color accentBlue = Color(0xFF2196F3);
+  static const Color accentBlueLight = Color(0xFFE3F2FD);
+
+  static const Color textPrimary = Color(0xFF212121);
+  static const Color textSecondary = Color(0xFF757575);
+  static const Color textHint = Color(0xFFBDBDBD);
+
+  static const Color backgroundPage = Color(0xFFF5F5F5);
+  static const Color backgroundCard = Color(0xFFFFFFFF);
+  static const Color dividerColor = Color(0xFFE0E0E0);
+  static const Color borderColor = Color(0xFFEEEEEE);
+
+  static const Color errorRed = Color(0xFFE53935);
+  static const Color warningAmber = Color(0xFFFFA000);
+  static const Color successGreen = Color(0xFF43A047);
+
+  // ── Shadows ──────────────────────────────────────────────────────
+  static List<BoxShadow> get cardShadow => [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.08),
+          blurRadius: 4,
+          offset: const Offset(0, 1),
+        ),
+      ];
+
+  static List<BoxShadow> get elevatedShadow => [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.12),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
+        ),
+      ];
+
+  // ── Border Radius ────────────────────────────────────────────────
+  static const double radiusSmall = 6.0;
+  static const double radiusMedium = 8.0;
+  static const double radiusLarge = 12.0;
+  static const double radiusPill = 24.0;
+
+  // ── Spacing ──────────────────────────────────────────────────────
+  static const double spacingXs = 4.0;
+  static const double spacingSm = 8.0;
+  static const double spacingMd = 12.0;
+  static const double spacingLg = 16.0;
+  static const double spacingXl = 24.0;
+  static const double spacingXxl = 32.0;
+
+  // ── Font Sizes ───────────────────────────────────────────────────
+  static const double fontSizeXs = 11.0;
+  static const double fontSizeSm = 13.0;
+  static const double fontSizeMd = 15.0;
+  static const double fontSizeLg = 18.0;
+  static const double fontSizeXl = 22.0;
+  static const double fontSizeXxl = 28.0;
+
+  // ── Theme Data ───────────────────────────────────────────────────
+  static ThemeData get lightTheme {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: primaryGreen,
+      primary: primaryGreen,
+      secondary: accentBlue,
+      surface: backgroundCard,
+      error: errorRed,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: backgroundPage,
+
+      // AppBar
+      appBarTheme: const AppBarTheme(
+        backgroundColor: backgroundCard,
+        foregroundColor: textPrimary,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+
+      // Cards
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: backgroundCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMedium),
+          side: const BorderSide(color: borderColor, width: 0.5),
+        ),
+        margin: EdgeInsets.zero,
+      ),
+
+      // Elevated Button
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primaryGreen,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(
+            horizontal: spacingLg,
+            vertical: spacingMd,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMedium),
+          ),
+          textStyle: const TextStyle(
+            fontSize: fontSizeMd,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+
+      // Outlined Button
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textSecondary,
+          side: const BorderSide(color: borderColor),
+          padding: const EdgeInsets.symmetric(
+            horizontal: spacingLg,
+            vertical: spacingMd,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMedium),
+          ),
+        ),
+      ),
+
+      // Text Button
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: accentBlue,
+        ),
+      ),
+
+      // Input Decoration
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: backgroundPage,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMedium),
+          borderSide: const BorderSide(color: borderColor),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMedium),
+          borderSide: const BorderSide(color: borderColor),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMedium),
+          borderSide: const BorderSide(color: primaryGreen, width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: spacingLg,
+          vertical: spacingMd,
+        ),
+        hintStyle: const TextStyle(color: textHint, fontSize: fontSizeSm),
+      ),
+
+      // Divider
+      dividerTheme: const DividerThemeData(
+        color: dividerColor,
+        thickness: 0.5,
+        space: 0,
+      ),
+
+      // Chip
+      chipTheme: ChipThemeData(
+        backgroundColor: backgroundPage,
+        selectedColor: primaryGreenLight,
+        labelStyle: const TextStyle(fontSize: fontSizeSm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: spacingSm,
+          vertical: spacingXs,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusPill),
+        ),
+      ),
+    );
+  }
+}

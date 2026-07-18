@@ -1,0 +1,121 @@
+- generic [ref=e137]:
+  - generic [ref=e138]:
+    - generic [ref=e139]: កែវិក្កយបត្រឱ្យមើលទៅវិជ្ជាជីវៈ
+    - button "ផ្ញើមតិយោបល់" [ref=e140] [cursor=pointer]
+    - button "បិទ" [ref=e141] [cursor=pointer]: ×
+  - generic [ref=e142]:
+    - complementary [ref=e143]:
+      - tablist "Invoice editor sections" [ref=e144]:
+        - button "រចនា" [ref=e145] [cursor=pointer]
+        - button "មាតិកា" [ref=e146] [cursor=pointer]
+        - button "អ៊ីមែល" [ref=e147] [cursor=pointer]
+      - generic [ref=e148]:
+        - generic [ref=e149]:
+          - button "ផ្លាស់ប្ដូរគំរូ" [ref=e150] [cursor=pointer]:
+            - generic [ref=e152]: ផ្លាស់ប្ដូរគំរូ
+          - generic [ref=e153]:
+            - button "Modern" [ref=e154] [cursor=pointer]:
+              - strong [ref=e156]: Modern
+            - button "Airy" [ref=e157] [cursor=pointer]:
+              - strong [ref=e159]: Airy
+            - button "Classic" [ref=e160] [cursor=pointer]:
+              - strong [ref=e162]: Classic
+            - button "Clean" [ref=e163] [cursor=pointer]:
+              - strong [ref=e165]: Clean
+            - button "Formal" [ref=e166] [cursor=pointer]:
+              - strong [ref=e168]: Formal
+            - button "Bold" [ref=e169] [cursor=pointer]:
+              - strong [ref=e171]: Bold
+            - button "Fresh" [ref=e172] [cursor=pointer]:
+              - strong [ref=e174]: Fresh
+        - button "កែប្រែឡូហ្គោ" [ref=e176] [cursor=pointer]:
+          - generic [ref=e177]: BD
+          - generic [ref=e178]: កែប្រែឡូហ្គោ
+        - button "សាកល្បងពណ៌ផ្សេង" [ref=e180] [cursor=pointer]:
+          - generic [ref=e182]: សាកល្បងពណ៌ផ្សេង
+        - button "ជ្រើសរើសពុម្ពអក្សរផ្សេង" [ref=e184] [cursor=pointer]:
+          - generic [ref=e185]: អេហ្វ
+          - generic [ref=e186]: ជ្រើសរើសពុម្ពអក្សរផ្សេង
+        - button "កែការកំណត់បោះពុម្ព" [ref=e188] [cursor=pointer]:
+          - generic [ref=e190]: កែការកំណត់បោះពុម្ព
+    - main [ref=e191]:
+      - generic [ref=e192]:
+        - generic [ref=e193]:
+          - generic [ref=e194]: BD
+          - generic [ref=e195]:
+            - generic [ref=e196]: Bong Dalin 123
+            - generic [ref=e197]:
+              - generic [ref=e198]: ភ្នំពេញ ប្រទេសកម្ពុជា
+              - generic [ref=e199]: "32421312312"
+        - generic [ref=e200]:
+          - generic [ref=e201]:
+            - heading "INVOICE" [level=1] [ref=e202]
+            - generic [ref=e203]: BILL TO
+            - generic [ref=e204]: E2E Transaction Customer 1778398441612
+            - generic [ref=e205]: "099612370"
+          - generic [ref=e206]:
+            - generic [ref=e207]:
+              - term [ref=e208]: INVOICE#
+              - definition [ref=e209]: INV-00208
+            - generic [ref=e210]:
+              - term [ref=e211]: DATE
+              - definition [ref=e212]: 10-05-2026
+            - generic [ref=e213]:
+              - term [ref=e214]: DUE DATE
+              - definition [ref=e215]: 10-05-2026
+        - table [ref=e216]:
+          - rowgroup [ref=e217]:
+            - row "ITEM QTY UNIT RATE AMOUNT" [ref=e218]:
+              - columnheader "ITEM" [ref=e219]
+              - columnheader "QTY" [ref=e220]
+              - columnheader "UNIT" [ref=e221]
+              - columnheader "RATE" [ref=e222]
+              - columnheader "AMOUNT" [ref=e223]
+          - rowgroup [ref=e224]:
+            - row "345678 1 kg ៛ 80,000.00 ៛ 80,000.00" [ref=e225]:
+              - cell "345678" [ref=e226]:
+                - strong [ref=e227]: "345678"
+              - cell "1" [ref=e228]
+              - cell "kg" [ref=e229]
+              - cell "៛ 80,000.00" [ref=e230]
+              - cell "៛ 80,000.00" [ref=e231]
+        - generic [ref=e232]: សូមអរគុណសម្រាប់ការគាំទ្រ!
+        - generic [ref=e233]:
+          - generic [ref=e234]:
+            - generic [ref=e235]: SUBTOTAL
+            - strong [ref=e236]: ៛ 80,000.00
+          - generic [ref=e237]:
+            - generic [ref=e238]: សរុប
+            - strong [ref=e239]: ៛ 80,000.00
+          - generic [ref=e240]:
+            - generic [ref=e241]: PAYMENT RECEIVED
+            - strong [ref=e242]: ៛ 70,000.00
+          - generic [ref=e243]:
+            - generic [ref=e244]: BALANCE DUE
+            - strong [ref=e245]: ៛ 10,000.00
+        - generic [ref=e246]:
+          - generic [ref=e247]: Payments applied
+          - generic [ref=e248]:
+            - generic [ref=e249]:
+              - generic [ref=e250]: ស្ថានភាពការទូទាត់
+              - strong [ref=e251]: ជំពាក់
+            - generic [ref=e252]:
+              - generic [ref=e253]: កាលបរិច្ឆេទទូទាត់
+              - strong [ref=e254]: 10-05-2026
+            - generic [ref=e255]:
+              - generic [ref=e256]: សរុបបានបង់
+              - strong [ref=e257]: ៛ 70,000.00
+          - table [ref=e258]:
+            - rowgroup [ref=e259]:
+              - row "METHOD AMOUNT" [ref=e260]:
+                - columnheader "METHOD" [ref=e261]
+                - columnheader "AMOUNT" [ref=e262]
+            - rowgroup [ref=e263]:
+              - row "ទទួលសាច់ប្រាក់ ៛ 40,000.00" [ref=e264]:
+                - cell "ទទួលសាច់ប្រាក់" [ref=e265]
+                - cell "៛ 40,000.00" [ref=e266]
+        - generic [ref=e267]: ទំព័រ 1 នៃ 1
+  - generic [ref=e268]:
+    - button "មើល PDF ជាមុន" [ref=e269] [cursor=pointer]
+    - button "បោះពុម្ព" [ref=e270] [cursor=pointer]
+    - button "រួចរាល់" [ref=e271] [cursor=pointer]

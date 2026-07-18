@@ -3,10 +3,14 @@ package com.kaknnea.pos.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kaknnea.pos.domain.Category;
+import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.Product;
+import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.repository.CategoryRepository;
+import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.ProductRepository;
+import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.StockItemRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +57,12 @@ class ShiftCashEventIntegrationTest {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private CustomerRepository customerRepository;
+
+    @Autowired
+    private SaleRepository saleRepository;
 
     @Autowired
     private StockItemRepository stockItemRepository;
@@ -416,6 +426,95 @@ class ShiftCashEventIntegrationTest {
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
     })
+    void draftAndPartialPayment_doNotDeductStock_untilSaleIsFinalized() throws Exception {
+        mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":100.00}"))
+                .andExpect(status().isOk());
+
+        String stockSku = "INV-DRAFT-" + UUID.randomUUID().toString().substring(0, 8);
+        Product inventoryProduct = new Product();
+        inventoryProduct.setSku(stockSku);
+        inventoryProduct.setBarcode("BAR-" + stockSku);
+        inventoryProduct.setNameEn("Draft Guard Product");
+        inventoryProduct.setNameKm("Draft Guard Product");
+        inventoryProduct.setPrice(new BigDecimal("10.00"));
+        inventoryProduct.setCost(new BigDecimal("4.00"));
+        inventoryProduct.setActive(true);
+        inventoryProduct.setTrackInventory(true);
+        inventoryProduct.setCategory(product.getCategory());
+        inventoryProduct = productRepository.save(inventoryProduct);
+
+        mockMvc.perform(post("/api/inventory/stock-in")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productId": %d,
+                                  "quantity": 10.00,
+                                  "reason": "Initial stock"
+                                }
+                                """.formatted(inventoryProduct.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantity").value(10.0));
+
+        MvcResult createSaleResult = mockMvc.perform(post("/api/pos/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "taxRate": 0.00,
+                                  "invoiceDiscount": 0.00,
+                                  "clientRef": "draft-stock-guard",
+                                  "lines": [
+                                    {
+                                      "productId": %d,
+                                      "quantity": 4.00,
+                                      "unitPrice": 10.00,
+                                      "lineDiscount": 0.00
+                                    }
+                                  ]
+                                }
+                                """.formatted(inventoryProduct.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andReturn();
+
+        Long saleId = asLong(createSaleResult.getResponse().getContentAsString(), "id");
+
+        assertQuantity(inventoryProduct.getId(), "10.00");
+
+        mockMvc.perform(put("/api/pos/sales/" + saleId + "/hold"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("HOLD"));
+
+        assertQuantity(inventoryProduct.getId(), "10.00");
+
+        mockMvc.perform(put("/api/pos/sales/" + saleId + "/resume"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+
+        assertQuantity(inventoryProduct.getId(), "10.00");
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payments\":[{\"method\":\"CASH\",\"amount\":20.00}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+
+        assertQuantity(inventoryProduct.getId(), "10.00");
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payments\":[{\"method\":\"CASH\",\"amount\":20.00}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID"));
+
+        assertQuantity(inventoryProduct.getId(), "6.00");
+    }
+
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
+    })
     void stock_isDeductedOnPayment_andReturnedOnlyForExplicitRefundLines() throws Exception {
         mockMvc.perform(post("/api/shifts/open")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -532,6 +631,97 @@ class ShiftCashEventIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Refund quantity exceeds remaining sold quantity"));
 
         assertQuantity(inventoryProduct.getId(), "7.00");
+    }
+
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+    })
+    void confirmedInvoice_becomesCollectableCredit_andDeductsStockWithoutUsingHold() throws Exception {
+        mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":100.00}"))
+                .andExpect(status().isOk());
+
+        String stockSku = "INV-" + UUID.randomUUID().toString().substring(0, 8);
+        Product inventoryProduct = new Product();
+        inventoryProduct.setSku(stockSku);
+        inventoryProduct.setBarcode("BAR-" + stockSku);
+        inventoryProduct.setNameEn("Invoice Confirm Product");
+        inventoryProduct.setNameKm("Invoice Confirm Product");
+        inventoryProduct.setPrice(new BigDecimal("10.00"));
+        inventoryProduct.setCost(new BigDecimal("4.00"));
+        inventoryProduct.setActive(true);
+        inventoryProduct.setTrackInventory(true);
+        inventoryProduct.setCategory(product.getCategory());
+        inventoryProduct = productRepository.save(inventoryProduct);
+
+        Customer customer = new Customer();
+        customer.setCustomerCode("SO-CUST-" + UUID.randomUUID().toString().substring(0, 8));
+        customer.setNameEn("Sales Order Customer");
+        customer.setNameKm("Sales Order Customer");
+        customer.setStatus("ACTIVE");
+        customer.setType("RETAIL");
+        customer.setCreditLimit(new BigDecimal("1000.00"));
+        customer = customerRepository.save(customer);
+
+        mockMvc.perform(post("/api/inventory/stock-in")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productId": %d,
+                                  "quantity": 10.00,
+                                  "reason": "Initial stock"
+                                }
+                                """.formatted(inventoryProduct.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantity").value(10.0));
+
+        MvcResult createSaleResult = mockMvc.perform(post("/api/pos/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "customerId": %d,
+                                  "orderDate": "2026-04-08",
+                                  "deliveryDate": "2026-04-09",
+                                  "paymentTerms": "CASH",
+                                  "taxRate": 0.00,
+                                  "invoiceDiscount": 0.00,
+                                  "deliveryCharge": 0.00,
+                                  "otherCharge": 0.00,
+                                  "depositAmount": 0.00,
+                                  "clientRef": "invoice-confirm-test",
+                                  "lines": [
+                                    {
+                                      "productId": %d,
+                                      "quantity": 4.00,
+                                      "unitPrice": 10.00,
+                                      "lineDiscount": 0.00
+                                    }
+                                  ]
+                                }
+                                """.formatted(customer.getId(), inventoryProduct.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andReturn();
+
+        Long saleId = asLong(createSaleResult.getResponse().getContentAsString(), "id");
+
+        assertQuantity(inventoryProduct.getId(), "10.00");
+
+        mockMvc.perform(post("/api/pos/sales/" + saleId + "/confirm"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CREDIT"))
+                .andExpect(jsonPath("$.creditDueAt").exists());
+
+        assertQuantity(inventoryProduct.getId(), "6.00");
+
+        Sale confirmedSale = saleRepository.findById(saleId).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals("CREDIT", confirmedSale.getStatus());
+        org.junit.jupiter.api.Assertions.assertTrue(confirmedSale.isStockApplied());
+
+        Customer refreshedCustomer = customerRepository.findById(customer.getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(new BigDecimal("40.00"), refreshedCustomer.getCreditBalance());
     }
 
     private Long asLong(String json, String key) throws Exception {

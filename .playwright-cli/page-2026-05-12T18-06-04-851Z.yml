@@ -1,0 +1,199 @@
+- generic [ref=e124]:
+  - banner [ref=e125]:
+    - link "ទៅផ្ទាំងគ្រប់គ្រង" [ref=e126] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e127]: K
+      - generic [ref=e128]:
+        - generic [ref=e129]: Kaknnea
+        - generic [ref=e130]: POS
+    - navigation "ម៉ឺនុយចម្បង" [ref=e131]:
+      - button "បង្កើត" [ref=e133] [cursor=pointer]:
+        - img [ref=e135]
+      - button "បញ្ជី" [ref=e138] [cursor=pointer]:
+        - img [ref=e140]
+        - generic [ref=e142]: បញ្ជី
+      - button "ការលក់" [ref=e144] [cursor=pointer]:
+        - img [ref=e146]
+        - generic [ref=e148]: ការលក់
+      - button "ការទិញ" [ref=e150] [cursor=pointer]:
+        - img [ref=e152]
+        - generic [ref=e154]: ការទិញ
+      - button "ស្តុក" [ref=e156] [cursor=pointer]:
+        - img [ref=e158]
+        - generic [ref=e160]: ស្តុក
+      - button "បុគ្គលិក" [ref=e162] [cursor=pointer]:
+        - img [ref=e164]
+        - generic [ref=e166]: បុគ្គលិក
+      - button "ផ្សេងៗ" [ref=e168] [cursor=pointer]:
+        - img [ref=e170]
+        - generic [ref=e172]: ផ្សេងៗ
+      - button "របាយការណ៍" [ref=e174] [cursor=pointer]:
+        - img [ref=e176]
+        - generic [ref=e178]: របាយការណ៍
+      - button "ការកំណត់" [ref=e180] [cursor=pointer]:
+        - img [ref=e182]
+        - generic [ref=e184]: ការកំណត់
+    - generic [ref=e185]:
+      - generic [ref=e186]:
+        - button "ប្ដូរទៅភាសាខ្មែរ" [ref=e187] [cursor=pointer]: KM
+        - button "ប្ដូរទៅភាសាអង់គ្លេស" [ref=e188] [cursor=pointer]: EN
+      - button "បើកម៉ឺនុយគណនី" [ref=e190] [cursor=pointer]:
+        - generic [ref=e191]: OU
+        - generic [ref=e192]:
+          - generic [ref=e193]: Owner User
+          - generic [ref=e194]: OWNER
+        - img [ref=e196]
+  - main [ref=e198]:
+    - generic [ref=e201]:
+      - generic [ref=e203]:
+        - generic [ref=e204]:
+          - generic [ref=e205]:
+            - generic [ref=e206]:
+              - img [ref=e208]
+              - text: ការកំណត់ហាង
+            - generic [ref=e210]: ការកំណត់ប្រព័ន្ធ
+            - generic [ref=e211]: Manage business identity, cashier menu layout, payment configuration, receipt design, hardware, and sample-data setup through focused modules.
+          - generic [ref=e212]:
+            - generic [ref=e213]:
+              - generic [ref=e214]: Cashier Menu
+              - generic [ref=e215]: Sales-first
+              - generic [ref=e216]: Cashier sale, held orders, payment flow, and menu layout stay controlled from one admin area.
+            - generic [ref=e217]:
+              - generic [ref=e218]: Operations Setup
+              - generic [ref=e219]: Inventory + purchase
+              - generic [ref=e220]: Inventory, production, purchase, and receiving setup now connect cleanly to sample-data onboarding.
+            - generic [ref=e221]:
+              - generic [ref=e222]: Business Control
+              - generic [ref=e223]: Identity + print
+              - generic [ref=e224]: Receipt, company identity, tax, printers, and admin defaults are controlled here.
+        - generic [ref=e225]:
+          - generic [ref=e226]: "9"
+          - generic [ref=e227]: ផ្ទុកម៉ូឌុល
+      - generic [ref=e229]:
+        - complementary [ref=e230]:
+          - generic [ref=e231]:
+            - generic [ref=e232]: Business Core
+            - link "ការកំណត់ទូទៅ Language, currency, and global receipt defaults." [ref=e233] [cursor=pointer]:
+              - /url: /settings/general
+              - img [ref=e236]
+              - generic [ref=e238]:
+                - generic [ref=e239]: ការកំណត់ទូទៅ
+                - generic [ref=e240]: Language, currency, and global receipt defaults.
+            - link "ព័ត៌មានក្រុមហ៊ុន Business identity, logo, and contact details." [ref=e241] [cursor=pointer]:
+              - /url: /settings/company-profile
+              - img [ref=e244]
+              - generic [ref=e246]:
+                - generic [ref=e247]: ព័ត៌មានក្រុមហ៊ុន
+                - generic [ref=e248]: Business identity, logo, and contact details.
+            - link "ពន្ធ Default tax rate and invoice tax visibility." [ref=e249] [cursor=pointer]:
+              - /url: /settings/tax
+              - img [ref=e252]
+              - generic [ref=e254]:
+                - generic [ref=e255]: ពន្ធ
+                - generic [ref=e256]: Default tax rate and invoice tax visibility.
+          - generic [ref=e257]:
+            - generic [ref=e258]: Cashier and Commerce
+            - link "វិធីសាស្ត្រទូទាត់ Configure accepted payment methods and order." [ref=e259] [cursor=pointer]:
+              - /url: /settings/payment-methods
+              - img [ref=e262]
+              - generic [ref=e264]:
+                - generic [ref=e265]: វិធីសាស្ត្រទូទាត់
+                - generic [ref=e266]: Configure accepted payment methods and order.
+            - link "រូបិយប័ណ្ណ Manage active currencies and default tender." [ref=e267] [cursor=pointer]:
+              - /url: /settings/currencies
+              - img [ref=e270]
+              - generic [ref=e271]:
+                - generic [ref=e272]: រូបិយប័ណ្ណ
+                - generic [ref=e273]: Manage active currencies and default tender.
+            - link "ឯកតា និងរង្វាស់ Review the unit master used by catalog and inventory." [ref=e274] [cursor=pointer]:
+              - /url: /settings/units
+              - img [ref=e277]
+              - generic [ref=e279]:
+                - generic [ref=e280]: ឯកតា និងរង្វាស់
+                - generic [ref=e281]: Review the unit master used by catalog and inventory.
+            - link "ការរចនា POS Arrange cashier sections, quick actions, categories, and open ticket behavior." [ref=e282] [cursor=pointer]:
+              - /url: /settings/pos-layout
+              - img [ref=e285]
+              - generic [ref=e287]:
+                - generic [ref=e288]: ការរចនា POS
+                - generic [ref=e289]: Arrange cashier sections, quick actions, categories, and open ticket behavior.
+          - generic [ref=e290]:
+            - generic [ref=e291]: Hardware
+            - link "ម៉ាស៊ីនបោះពុម្ព Printer connection and print format defaults." [ref=e292] [cursor=pointer]:
+              - /url: /settings/printers
+              - img [ref=e295]
+              - generic [ref=e297]:
+                - generic [ref=e298]: ម៉ាស៊ីនបោះពុម្ព
+                - generic [ref=e299]: Printer connection and print format defaults.
+          - generic [ref=e300]:
+            - generic [ref=e301]: Sample and Data Setup
+            - link "នាំចូល/នាំចេញ Sample data, inventory setup paths, CSV templates, and client onboarding tools." [ref=e302] [cursor=pointer]:
+              - /url: /settings/import-export
+              - img [ref=e305]
+              - generic [ref=e307]:
+                - generic [ref=e308]: នាំចូល/នាំចេញ
+                - generic [ref=e309]: Sample data, inventory setup paths, CSV templates, and client onboarding tools.
+        - generic [ref=e312]:
+          - generic [ref=e313]:
+            - generic [ref=e314]:
+              - generic [ref=e315]:
+                - img [ref=e317]
+                - text: Core
+              - generic [ref=e319]: ការកំណត់ទូទៅ
+            - button "បន្ថែមសមតុល្យ" [ref=e320] [cursor=pointer]:
+              - img [ref=e322]
+              - text: បន្ថែមសមតុល្យ
+          - generic [ref=e325]:
+            - generic [ref=e326]:
+              - generic [ref=e327]:
+                - generic [ref=e329]: Defaults
+                - generic [ref=e331]:
+                  - generic [ref=e332]:
+                    - generic [ref=e333]: ភាសាលំនាំដើម
+                    - combobox [ref=e334]:
+                      - option "ខ្មែរ" [selected]
+                      - option "ភាសាអង់គ្លេស"
+                  - generic [ref=e335]:
+                    - generic [ref=e336]: រូបិយប័ណ្ណប្រតិបត្តិការ
+                    - textbox "KHR" [ref=e337]
+                  - generic [ref=e338]:
+                    - generic [ref=e339]: ទម្រង់វិក្កយបត្រលំនាំដើម
+                    - combobox [ref=e340]:
+                      - option "ស្តង់ដារ (A4)"
+                      - option "កំដៅ (80mm)" [selected]
+                  - generic [ref=e341]:
+                    - generic [ref=e342]: ទម្រង់បង្កាន់ដៃលំនាំដើម
+                    - combobox [ref=e343]:
+                      - option "កំដៅ (80mm)" [selected]
+                      - option "ស្តង់ដារ (A4)"
+                  - generic [ref=e345]:
+                    - generic [ref=e346]: បង្ហាញ KHQR នៅលើបង្កាន់ដៃ
+                    - generic [ref=e347]:
+                      - checkbox
+              - generic [ref=e349]:
+                - generic [ref=e351]: បាតកថាបង្កាន់ដៃ
+                - generic [ref=e352]:
+                  - generic [ref=e354]:
+                    - generic [ref=e355]: បាតកថាបង្កាន់ដៃលំនាំដើម
+                    - textbox [ref=e356]
+                  - button "បន្ថែមសមតុល្យ" [ref=e358] [cursor=pointer]:
+                    - img [ref=e360]
+                    - text: បន្ថែមសមតុល្យ
+            - complementary [ref=e362]:
+              - generic [ref=e363]:
+                - generic [ref=e364]: ទិដ្ឋភាពបច្ចុប្បន្ន
+                - generic [ref=e365]:
+                  - generic [ref=e366]:
+                    - generic [ref=e367]: ភាសា
+                    - generic [ref=e368]: ខ្មែរ
+                  - generic [ref=e369]:
+                    - generic [ref=e370]: រូបិយប័ណ្ណ
+                    - generic [ref=e371]: KHR
+                  - generic [ref=e372]:
+                    - generic [ref=e373]: វិក្កយបត្រ
+                    - generic [ref=e374]: THERMAL
+                  - generic [ref=e375]:
+                    - generic [ref=e376]: បង្កាន់ដៃ
+                    - generic [ref=e377]: THERMAL
+  - generic:
+    - alert

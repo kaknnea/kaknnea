@@ -54,6 +54,7 @@ public class ProductionService {
     // Recipes
     // -------------------------------------------------------------------------
 
+    @Transactional(readOnly = true)
     public List<ProductionDtos.RecipeResponse> listRecipes() {
         return recipeRepository.findAll().stream().map(this::toRecipeResponse).toList();
     }
@@ -102,6 +103,7 @@ public class ProductionService {
     // Availability check
     // -------------------------------------------------------------------------
 
+    @Transactional(readOnly = true)
     public ProductionDtos.AvailabilityCheckResponse checkAvailability(
             ProductionDtos.AvailabilityCheckRequest request) {
         ProductionRecipe recipe = recipeRepository.findById(request.getRecipeId())
@@ -149,6 +151,7 @@ public class ProductionService {
     // Production orders — 4-stage workflow
     // -------------------------------------------------------------------------
 
+    @Transactional(readOnly = true)
     public List<ProductionDtos.ProductionOrderResponse> listOrders() {
         return orderRepository.findAll().stream().map(this::toOrderResponse).toList();
     }

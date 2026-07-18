@@ -43,7 +43,7 @@ public class Expense extends BaseEntity {
     private String note;
 
     @Column(name = "status", length = 20)
-    private String status = "DRAFT";
+    private String status = "APPROVED";
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id")

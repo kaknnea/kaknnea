@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { CacheService, CacheEntry } from './cache.service';
 import { ApiService } from './api.service';
 import { ProductService } from '../../pos/services/product.service';
-import { CustomerService } from 'src/app/pos/services/customer.service';
+import { CustomerService } from '../../pos/services/customer.service';
 // import { CustomerService } from '../../pos/services/customer.service'; // Removed: Module not found
 
 export interface SyncStatus {

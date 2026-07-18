@@ -69,6 +69,7 @@ public class ProductDtos {
         private Long saleUnitId;
         private Long purchaseUnitId;
         private Long stockUnitId;
+        private BigDecimal initialStock = BigDecimal.ZERO;
         private List<ProductImageRequest> images;
         private List<ProductBundleComponentRequest> bundleComponents;
     }
@@ -112,11 +113,16 @@ public class ProductDtos {
         private String bundleMode;
         private Long saleUnitId;
         private String saleUnitCode;
+        private String saleUnitBaseGroup;
+        private BigDecimal saleUnitConversionFactor;
         private Long purchaseUnitId;
         private String purchaseUnitCode;
         private Long stockUnitId;
         private String stockUnitCode;
+        private String stockUnitBaseGroup;
+        private BigDecimal stockUnitConversionFactor;
         private BigDecimal stock;
+        private BigDecimal availableSaleQty;
         private boolean outOfStock;
         private boolean lowStock;
         private List<ProductImageResponse> images;

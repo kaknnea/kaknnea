@@ -32,6 +32,7 @@ public class ReceiptDtos {
         private String currency;
         private String footer;
         private Long saleId;
+        private String saleNumber;
         private Long shiftId;
         private Long storeId;
         private String createdAt;
@@ -50,11 +51,16 @@ public class ReceiptDtos {
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
         private BigDecimal discountAmount;
+        private BigDecimal deliveryCharge;
+        private BigDecimal otherCharge;
         private BigDecimal total;
         private BigDecimal paidAmount;
         private BigDecimal changeAmount;
         private BigDecimal refundedAmount;
+        private BigDecimal oldBalance;
+        private BigDecimal totalBalance;
         private String status;
         private String qrImageData;
+        private String logoUrl;
     }
 }

@@ -1,0 +1,182 @@
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - link "Go to dashboard" [ref=e6] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e7]: K
+      - generic [ref=e8]:
+        - generic [ref=e9]: KAKNNEA
+        - generic [ref=e10]: POS
+    - navigation "Main navigation" [ref=e11]:
+      - button "Sales" [ref=e13] [cursor=pointer]:
+        - img [ref=e15]
+        - generic [ref=e17]: Sales
+        - img [ref=e19]
+      - button "Lists" [ref=e22] [cursor=pointer]:
+        - img [ref=e24]
+        - generic [ref=e26]: Lists
+        - img [ref=e28]
+      - button "Reports" [ref=e31] [cursor=pointer]:
+        - img [ref=e33]
+        - generic [ref=e35]: Reports
+        - img [ref=e37]
+      - button "Setting" [ref=e40] [cursor=pointer]:
+        - img [ref=e42]
+        - generic [ref=e44]: Setting
+        - img [ref=e46]
+    - generic [ref=e48]:
+      - generic [ref=e49]:
+        - button "Switch to Khmer" [ref=e50] [cursor=pointer]: KM
+        - button "Switch to English" [ref=e51] [cursor=pointer]: EN
+      - button "Open account menu" [ref=e53] [cursor=pointer]:
+        - generic [ref=e54]: SA
+        - generic [ref=e55]:
+          - generic [ref=e56]: System Admin
+          - generic [ref=e57]: SYSTEM_ADMIN
+        - img [ref=e59]
+  - main [ref=e61]:
+    - generic [ref=e63]:
+      - generic [ref=e64]:
+        - generic [ref=e65]:
+          - generic [ref=e66]:
+            - img [ref=e68]
+            - text: Employees
+          - generic [ref=e70]: Shifts
+          - generic [ref=e71]: Open and close shifts with cash tracking.
+        - generic [ref=e72]:
+          - generic [ref=e73]:
+            - generic [ref=e74]: Store
+            - combobox [ref=e75]:
+              - option "Select store"
+              - option "Main Store" [selected]
+          - generic [ref=e76]:
+            - generic [ref=e77]: Opening Cash (៛)
+            - spinbutton [ref=e78]: "50"
+          - button "Open Shift" [ref=e79] [cursor=pointer]:
+            - img [ref=e81]
+            - text: Open Shift
+      - generic [ref=e112]:
+        - generic [ref=e113]:
+          - generic [ref=e114]:
+            - generic [ref=e115]:
+              - img [ref=e117]
+              - text: Close shift blocked
+            - generic [ref=e119]: "Resolve in-progress tickets before closing Shift #1"
+            - paragraph [ref=e120]: Complete payment, save as held, or void every draft and in-progress ticket. POS Layout can stop new drafts, but existing active tickets must still be resolved before closing.
+          - generic [ref=e121]:
+            - button "Sales activity" [ref=e122] [cursor=pointer]:
+              - img [ref=e124]
+              - text: Sales activity
+            - button "POS Layout" [ref=e126] [cursor=pointer]:
+              - img [ref=e128]
+              - text: POS Layout
+            - button "Recheck" [ref=e130] [cursor=pointer]:
+              - img [ref=e132]
+              - text: Recheck
+            - button "Dismiss" [ref=e134] [cursor=pointer]:
+              - img [ref=e136]
+              - text: Dismiss
+        - generic [ref=e138]:
+          - generic [ref=e139]:
+            - generic [ref=e140]: Must resolve
+            - generic [ref=e141]: "6"
+          - generic [ref=e142]:
+            - generic [ref=e143]: Held tickets
+            - generic [ref=e144]: "39"
+          - generic [ref=e145]:
+            - generic [ref=e146]: Outstanding credit
+            - generic [ref=e147]: ៛ 30,905,000.00
+        - generic [ref=e148]:
+          - generic [ref=e149]:
+            - generic [ref=e150]: Ticket
+            - generic [ref=e151]: Customer
+            - generic [ref=e152]: Status
+            - generic [ref=e153]: Balance
+            - generic [ref=e154]: Action
+          - generic [ref=e155]:
+            - generic [ref=e156]:
+              - generic [ref=e157]: "Sale #196"
+              - generic [ref=e158]: 5/10/26, 2:17 AM
+            - generic [ref=e159]: sss
+            - generic [ref=e160]: DRAFT
+            - generic [ref=e161]: ៛ 20,000.00
+            - button "Open" [ref=e163] [cursor=pointer]:
+              - img [ref=e165]
+              - text: Open
+          - generic [ref=e167]:
+            - generic [ref=e168]:
+              - generic [ref=e169]: "Sale #195"
+              - generic [ref=e170]: 5/9/26, 11:35 PM
+            - generic [ref=e171]: ភីណា
+            - generic [ref=e172]: DRAFT
+            - generic [ref=e173]: ៛ 110,000.00
+            - button "Open" [ref=e175] [cursor=pointer]:
+              - img [ref=e177]
+              - text: Open
+          - generic [ref=e179]:
+            - generic [ref=e180]:
+              - generic [ref=e181]: "Sale #192"
+              - generic [ref=e182]: 5/9/26, 9:30 PM
+            - generic [ref=e183]: Walk-in
+            - generic [ref=e184]: DRAFT
+            - generic [ref=e185]: ៛ 20,000.00
+            - button "Open" [ref=e187] [cursor=pointer]:
+              - img [ref=e189]
+              - text: Open
+          - generic [ref=e191]:
+            - generic [ref=e192]:
+              - generic [ref=e193]: INV-00180
+              - generic [ref=e194]: 5/5/26, 10:21 PM
+            - generic [ref=e195]: Walk-in
+            - generic [ref=e196]: DRAFT
+            - generic [ref=e197]: ៛ 6,000,000.00
+            - button "Open" [ref=e199] [cursor=pointer]:
+              - img [ref=e201]
+              - text: Open
+          - generic [ref=e203]:
+            - generic [ref=e204]:
+              - generic [ref=e205]: INV-00178
+              - generic [ref=e206]: 5/5/26, 10:05 PM
+            - generic [ref=e207]: Walk-in
+            - generic [ref=e208]: DRAFT
+            - generic [ref=e209]: ៛ 80,000.00
+            - button "Open" [ref=e211] [cursor=pointer]:
+              - img [ref=e213]
+              - text: Open
+          - generic [ref=e215]:
+            - generic [ref=e216]:
+              - generic [ref=e217]: INV-00020
+              - generic [ref=e218]: 4/9/26, 11:04 AM
+            - generic [ref=e219]: Walk-in
+            - generic [ref=e220]: DRAFT
+            - generic [ref=e221]: ៛ 180,000.00
+            - button "Open" [ref=e223] [cursor=pointer]:
+              - img [ref=e225]
+              - text: Open
+      - generic [ref=e82]:
+        - generic [ref=e83]:
+          - generic [ref=e84]:
+            - generic [ref=e85]:
+              - img [ref=e87]
+              - text: Shift History
+            - generic [ref=e88]: Recent shifts
+          - generic [ref=e89]: 1 records
+        - generic [ref=e98]:
+          - generic [ref=e99]:
+            - generic [ref=e100]: "Shift #1"
+            - generic [ref=e101]: "Opened: 3/26/26, 5:57 PM"
+          - generic [ref=e102]:
+            - generic [ref=e103]:
+              - generic [ref=e104]: Status
+              - generic [ref=e105]:
+                - img [ref=e107]
+                - text: OPEN
+            - button "Close" [active] [ref=e109] [cursor=pointer]:
+              - img [ref=e111]
+              - text: Close
+  - generic:
+    - alert:
+      - generic [ref=e228]:
+        - generic [ref=e229]:
+          - generic [ref=e230]: ✕
+          - generic [ref=e231]: 6 in-progress tickets must be completed, held, or voided before closing.
+        - button "Dismiss" [ref=e232] [cursor=pointer]: ✕

@@ -47,6 +47,7 @@ public class DeliveryNoteService {
         this.storeRepository = storeRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<DeliveryNoteDtos.DeliveryNoteResponse> list() {
         return deliveryNoteRepository.findAll().stream().map(this::toResponse).toList();
     }

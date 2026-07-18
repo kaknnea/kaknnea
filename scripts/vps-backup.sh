@@ -7,15 +7,17 @@
 # ============================================================
 set -euo pipefail
 
-DEPLOY_DIR="/opt/kaknnea-pos"
-BACKUP_DIR="/opt/kaknnea-backups"
-KEEP_DAYS=14
+DEPLOY_DIR="${DEPLOY_DIR:-/opt/kaknnea-pos}"
+COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+ENV_FILE="${ENV_FILE:-.env.prod}"
+BACKUP_DIR="${BACKUP_DIR:-/opt/kaknnea-backups}"
+KEEP_DAYS="${KEEP_DAYS:-14}"
 
 cd "$DEPLOY_DIR"
 
 # Load env vars
-if [ -f .env.prod ]; then
-  set -a; source .env.prod; set +a
+if [ -f "$ENV_FILE" ]; then
+  set -a; source "$ENV_FILE"; set +a
 fi
 
 mkdir -p "$BACKUP_DIR"
@@ -24,7 +26,7 @@ BACKUP_FILE="$BACKUP_DIR/kaknnea_pos_${TS}.sql.gz"
 
 echo "[$(date)] Starting backup → $BACKUP_FILE"
 
-docker compose -f docker-compose.prod.yml --env-file .env.prod \
+docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" \
   exec -T mysql \
   mysqldump --no-tablespaces -u"${DB_USER}" -p"${DB_PASSWORD}" "${DB_NAME:-kaknnea_pos}" \
   | gzip > "$BACKUP_FILE"

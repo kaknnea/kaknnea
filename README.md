@@ -8,8 +8,30 @@ A production-ready **tablet-first Point-of-Sale (POS) and Enterprise Resource Pl
 - **Frontend:** Angular 17 (standalone components), Tailwind CSS, Angular Signals, offline-tolerant localStorage queue
 - **Infrastructure:** Docker Compose, MySQL 8, Nginx (optional), Bash scripts
 - **Deployment:** Production-ready Docker images, .env configuration
+- **Performance:** Angular route-level lazy loading with hashed production bundles
 
 ---
+
+## Live Environments
+
+| Environment | URL | Notes |
+| ----------- | --- | ----- |
+| Production | https://kpos001.kaknnea.com | Real business data |
+| UAT | https://kposuat.kaknnea.com | Separate UAT database and Docker volumes |
+
+Production and UAT run on the same VPS but stay isolated. UAT uses its own MySQL schema (`kaknnea_pos_uat`), containers (`kaknnea-*-uat`), and volumes. Production deploys must use `SYNC_DB=0` unless the explicit goal is to replace production data.
+
+Safe deploy examples:
+
+```bash
+# Production code update, keep production data
+DEPLOY_ENV=prod SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
+
+# UAT code update, keep UAT data
+DEPLOY_ENV=uat SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
+```
+
+Frontend performance note: Angular routes are lazy-loaded in `admin-panel-angular/src/app/app.routes.ts`. A production build should keep the initial `main-*.js` small and move feature pages into lazy chunks.
 
 ## Quick Start (3 Steps)
 

@@ -1,0 +1,626 @@
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - link "Go to dashboard" [ref=e6] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e7]: K
+      - generic [ref=e8]:
+        - generic [ref=e9]: KAKNNEA
+        - generic [ref=e10]: POS
+    - navigation "Main navigation" [ref=e11]:
+      - button "Sales" [ref=e13] [cursor=pointer]:
+        - img [ref=e15]
+        - generic [ref=e17]: Sales
+        - img [ref=e19]
+      - button "Lists" [ref=e22] [cursor=pointer]:
+        - img [ref=e24]
+        - generic [ref=e26]: Lists
+        - img [ref=e28]
+      - button "Reports" [ref=e31] [cursor=pointer]:
+        - img [ref=e33]
+        - generic [ref=e35]: Reports
+        - img [ref=e37]
+      - button "Setting" [ref=e40] [cursor=pointer]:
+        - img [ref=e42]
+        - generic [ref=e44]: Setting
+        - img [ref=e46]
+    - generic [ref=e48]:
+      - generic [ref=e49]:
+        - button "Switch to Khmer" [ref=e50] [cursor=pointer]: KM
+        - button "Switch to English" [ref=e51] [cursor=pointer]: EN
+      - button "Open account menu" [ref=e53] [cursor=pointer]:
+        - generic [ref=e54]: SA
+        - generic [ref=e55]:
+          - generic [ref=e56]: System Admin
+          - generic [ref=e57]: SYSTEM_ADMIN
+        - img [ref=e59]
+  - main [ref=e61]:
+    - generic [ref=e235]:
+      - generic [ref=e239]:
+        - generic [ref=e240]:
+          - img [ref=e242]
+          - text: Store settings
+        - generic [ref=e244]: Store Settings
+      - generic [ref=e246]:
+        - complementary [ref=e247]:
+          - generic [ref=e248]:
+            - generic [ref=e249]: Business Core
+            - link "General Settings" [ref=e250] [cursor=pointer]:
+              - /url: /settings/general
+              - img [ref=e253]
+              - generic [ref=e256]: General Settings
+            - link "Company Profile" [ref=e257] [cursor=pointer]:
+              - /url: /settings/company-profile
+              - img [ref=e260]
+              - generic [ref=e263]: Company Profile
+            - link "Tax Configuration" [ref=e264] [cursor=pointer]:
+              - /url: /settings/tax
+              - img [ref=e267]
+              - generic [ref=e270]: Tax Configuration
+          - generic [ref=e271]:
+            - generic [ref=e272]: Cashier and Commerce
+            - link "Payment Methods" [ref=e273] [cursor=pointer]:
+              - /url: /settings/payment-methods
+              - img [ref=e276]
+              - generic [ref=e279]: Payment Methods
+            - link "Currencies" [ref=e280] [cursor=pointer]:
+              - /url: /settings/currencies
+              - img [ref=e283]
+              - generic [ref=e285]: Currencies
+            - link "Units & Measurements" [ref=e286] [cursor=pointer]:
+              - /url: /settings/units
+              - img [ref=e289]
+              - generic [ref=e292]: Units & Measurements
+            - link "POS Experience & Menu Layout" [ref=e293] [cursor=pointer]:
+              - /url: /settings/pos-layout
+              - img [ref=e296]
+              - generic [ref=e299]: POS Experience & Menu Layout
+          - generic [ref=e300]:
+            - generic [ref=e301]: Hardware
+            - link "Printers & Hardware" [ref=e302] [cursor=pointer]:
+              - /url: /settings/printers
+              - img [ref=e305]
+              - generic [ref=e308]: Printers & Hardware
+          - generic [ref=e309]:
+            - generic [ref=e310]: Sample and Data Setup
+            - link "Import / Export" [ref=e311] [cursor=pointer]:
+              - /url: /settings/import-export
+              - img [ref=e314]
+              - generic [ref=e317]: Import / Export
+        - generic [ref=e320]:
+          - generic [ref=e321]:
+            - generic [ref=e322]:
+              - generic [ref=e323]:
+                - img [ref=e325]
+                - text: Cashier workspace
+              - generic [ref=e327]: POS Layout
+              - generic [ref=e328]: Set the default selling flow, cashier buttons, category quick bar, and draft ticket behavior used on every terminal.
+            - generic [ref=e329]:
+              - button "Reload" [ref=e330] [cursor=pointer]:
+                - img [ref=e332]
+                - text: Reload
+              - button "Save layout" [ref=e334] [cursor=pointer]:
+                - img [ref=e336]
+                - text: Save layout
+          - generic [ref=e339]:
+            - generic [ref=e340]:
+              - generic [ref=e341]:
+                - generic [ref=e342]:
+                  - generic [ref=e343]:
+                    - generic [ref=e344]: Business flow
+                    - generic [ref=e345]: Choose the closest store type, then adjust only what your cashier needs.
+                  - button "Apply preset" [ref=e346] [cursor=pointer]:
+                    - img [ref=e348]
+                    - text: Apply preset
+                - generic [ref=e349]:
+                  - button "Retail Fast sale, barcode, take-away by default." [ref=e350] [cursor=pointer]:
+                    - strong [ref=e351]: Retail
+                    - generic [ref=e352]: Fast sale, barcode, take-away by default.
+                  - button "Cafe Dine-in and takeaway with held tickets." [ref=e353] [cursor=pointer]:
+                    - strong [ref=e354]: Cafe
+                    - generic [ref=e355]: Dine-in and takeaway with held tickets.
+                  - button "Restaurant Tables, drafts, and service workflow." [ref=e356] [cursor=pointer]:
+                    - strong [ref=e357]: Restaurant
+                    - generic [ref=e358]: Tables, drafts, and service workflow.
+                  - button "Hybrid Retail counter plus food service options." [ref=e359] [cursor=pointer]:
+                    - strong [ref=e360]: Hybrid
+                    - generic [ref=e361]: Retail counter plus food service options.
+                - generic [ref=e362]:
+                  - generic [ref=e363]:
+                    - generic [ref=e364]: Default sale mode
+                    - combobox [ref=e365]:
+                      - option "Dine in" [selected]
+                      - option "Takeaway"
+                      - option "Delivery"
+                  - generic [ref=e366]:
+                    - generic [ref=e367]: Opening section
+                    - combobox [ref=e368]:
+                      - option "Sale" [selected]
+                      - option "Sales Activity"
+              - generic [ref=e369]:
+                - generic [ref=e371]:
+                  - generic [ref=e372]: Cashier features
+                  - generic [ref=e373]: Keep the sale screen focused. Enable only controls cashiers use daily.
+                - generic [ref=e374]:
+                  - generic [ref=e375] [cursor=pointer]:
+                    - checkbox "Barcode scan Show scan shortcut in sale screen." [checked] [ref=e376]
+                    - generic [ref=e377]:
+                      - strong [ref=e378]: Barcode scan
+                      - emphasis [ref=e379]: Show scan shortcut in sale screen.
+                  - generic [ref=e380] [cursor=pointer]:
+                    - checkbox "Customer controls Attach customer and view balance." [checked] [ref=e381]
+                    - generic [ref=e382]:
+                      - strong [ref=e383]: Customer controls
+                      - emphasis [ref=e384]: Attach customer and view balance.
+                  - generic [ref=e385] [cursor=pointer]:
+                    - checkbox "Draft sales Hold orders before payment." [checked] [ref=e386]
+                    - generic [ref=e387]:
+                      - strong [ref=e388]: Draft sales
+                      - emphasis [ref=e389]: Hold orders before payment.
+                  - generic [ref=e390] [cursor=pointer]:
+                    - checkbox "Tables Use dine-in table workflow." [checked] [ref=e391]
+                    - generic [ref=e392]:
+                      - strong [ref=e393]: Tables
+                      - emphasis [ref=e394]: Use dine-in table workflow.
+                  - generic [ref=e395] [cursor=pointer]:
+                    - checkbox "Delivery shortcuts Quick access to delivery orders." [checked] [ref=e396]
+                    - generic [ref=e397]:
+                      - strong [ref=e398]: Delivery shortcuts
+                      - emphasis [ref=e399]: Quick access to delivery orders.
+                  - generic [ref=e400] [cursor=pointer]:
+                    - checkbox "Receivables Show customer credit actions." [checked] [ref=e401]
+                    - generic [ref=e402]:
+                      - strong [ref=e403]: Receivables
+                      - emphasis [ref=e404]: Show customer credit actions.
+              - generic [ref=e405]:
+                - generic [ref=e407]:
+                  - generic [ref=e408]: Cashier navigation
+                  - generic [ref=e409]: These are the top sections available in the POS workspace.
+                - generic [ref=e410]:
+                  - generic [ref=e411]:
+                    - generic [ref=e412]: "1"
+                    - img [ref=e414]
+                    - textbox [ref=e416]: Sale
+                    - combobox [ref=e417]:
+                      - option "point_of_sale" [selected]
+                      - option "receipt_long"
+                      - option "people"
+                      - option "event_seat"
+                      - option "payments"
+                      - option "more_horiz"
+                    - generic [ref=e418]:
+                      - checkbox "Enabled" [checked] [ref=e419]
+                      - generic [ref=e420]: Enabled
+                    - generic [ref=e421]:
+                      - button "Move section up" [disabled] [ref=e422]:
+                        - img [ref=e424]
+                      - button "Move section down" [ref=e425] [cursor=pointer]:
+                        - img [ref=e427]
+                  - generic [ref=e428]:
+                    - generic [ref=e429]: "2"
+                    - img [ref=e431]
+                    - textbox [ref=e433]: Sales Activity
+                    - combobox [ref=e434]:
+                      - option "point_of_sale"
+                      - option "receipt_long" [selected]
+                      - option "people"
+                      - option "event_seat"
+                      - option "payments"
+                      - option "more_horiz"
+                    - generic [ref=e435]:
+                      - checkbox "Enabled" [checked] [ref=e436]
+                      - generic [ref=e437]: Enabled
+                    - generic [ref=e438]:
+                      - button "Move section up" [ref=e439] [cursor=pointer]:
+                        - img [ref=e441]
+                      - button "Move section down" [ref=e442] [cursor=pointer]:
+                        - img [ref=e444]
+                  - generic [ref=e445]:
+                    - generic [ref=e446]: "3"
+                    - img [ref=e448]
+                    - textbox [ref=e450]: Customers
+                    - combobox [ref=e451]:
+                      - option "point_of_sale"
+                      - option "receipt_long"
+                      - option "people" [selected]
+                      - option "event_seat"
+                      - option "payments"
+                      - option "more_horiz"
+                    - generic [ref=e452]:
+                      - checkbox "Enabled" [ref=e453]
+                      - generic [ref=e454]: Enabled
+                    - generic [ref=e455]:
+                      - button "Move section up" [ref=e456] [cursor=pointer]:
+                        - img [ref=e458]
+                      - button "Move section down" [ref=e459] [cursor=pointer]:
+                        - img [ref=e461]
+                  - generic [ref=e462]:
+                    - generic [ref=e463]: "4"
+                    - img [ref=e465]
+                    - textbox [ref=e467]: Tables
+                    - combobox [ref=e468]:
+                      - option "point_of_sale"
+                      - option "receipt_long"
+                      - option "people"
+                      - option "event_seat" [selected]
+                      - option "payments"
+                      - option "more_horiz"
+                    - generic [ref=e469]:
+                      - checkbox "Enabled" [ref=e470]
+                      - generic [ref=e471]: Enabled
+                    - generic [ref=e472]:
+                      - button "Move section up" [ref=e473] [cursor=pointer]:
+                        - img [ref=e475]
+                      - button "Move section down" [disabled] [ref=e476]:
+                        - img [ref=e478]
+              - generic [ref=e479]:
+                - generic [ref=e481]:
+                  - generic [ref=e482]: Quick actions
+                  - generic [ref=e483]: Buttons shown above search. Put high-frequency actions first.
+                - generic [ref=e484]:
+                  - generic [ref=e485]:
+                    - generic [ref=e486]: "1"
+                    - img [ref=e488]
+                    - textbox [ref=e490]: Save Draft
+                    - combobox [ref=e491]:
+                      - option "schedule" [selected]
+                      - option "receipt_long"
+                      - option "sell"
+                      - option "person"
+                      - option "sticky_note_2"
+                      - option "delete_sweep"
+                      - option "payments"
+                      - option "qr_code_scanner"
+                      - option "local_shipping"
+                    - generic [ref=e492]:
+                      - checkbox "Enabled" [checked] [ref=e493]
+                      - generic [ref=e494]: Enabled
+                    - generic [ref=e495]:
+                      - checkbox "Restaurant" [checked] [ref=e496]
+                      - generic [ref=e497]: Restaurant
+                    - generic [ref=e498]:
+                      - checkbox "Retail" [checked] [ref=e499]
+                      - generic [ref=e500]: Retail
+                    - generic [ref=e501]:
+                      - button "Move action up" [disabled] [ref=e502]:
+                        - img [ref=e504]
+                      - button "Move action down" [ref=e505] [cursor=pointer]:
+                        - img [ref=e507]
+                  - generic [ref=e508]:
+                    - generic [ref=e509]: "2"
+                    - img [ref=e511]
+                    - textbox [ref=e513]: Sales Activity
+                    - combobox [ref=e514]:
+                      - option "schedule"
+                      - option "receipt_long" [selected]
+                      - option "sell"
+                      - option "person"
+                      - option "sticky_note_2"
+                      - option "delete_sweep"
+                      - option "payments"
+                      - option "qr_code_scanner"
+                      - option "local_shipping"
+                    - generic [ref=e515]:
+                      - checkbox "Enabled" [checked] [ref=e516]
+                      - generic [ref=e517]: Enabled
+                    - generic [ref=e518]:
+                      - checkbox "Restaurant" [checked] [ref=e519]
+                      - generic [ref=e520]: Restaurant
+                    - generic [ref=e521]:
+                      - checkbox "Retail" [checked] [ref=e522]
+                      - generic [ref=e523]: Retail
+                    - generic [ref=e524]:
+                      - button "Move action up" [ref=e525] [cursor=pointer]:
+                        - img [ref=e527]
+                      - button "Move action down" [ref=e528] [cursor=pointer]:
+                        - img [ref=e530]
+                  - generic [ref=e531]:
+                    - generic [ref=e532]: "3"
+                    - img [ref=e534]
+                    - textbox [ref=e536]: Discount
+                    - combobox [ref=e537]:
+                      - option "schedule"
+                      - option "receipt_long"
+                      - option "sell" [selected]
+                      - option "person"
+                      - option "sticky_note_2"
+                      - option "delete_sweep"
+                      - option "payments"
+                      - option "qr_code_scanner"
+                      - option "local_shipping"
+                    - generic [ref=e538]:
+                      - checkbox "Enabled" [checked] [ref=e539]
+                      - generic [ref=e540]: Enabled
+                    - generic [ref=e541]:
+                      - checkbox "Restaurant" [checked] [ref=e542]
+                      - generic [ref=e543]: Restaurant
+                    - generic [ref=e544]:
+                      - checkbox "Retail" [checked] [ref=e545]
+                      - generic [ref=e546]: Retail
+                    - generic [ref=e547]:
+                      - button "Move action up" [ref=e548] [cursor=pointer]:
+                        - img [ref=e550]
+                      - button "Move action down" [ref=e551] [cursor=pointer]:
+                        - img [ref=e553]
+                  - generic [ref=e554]:
+                    - generic [ref=e555]: "4"
+                    - img [ref=e557]
+                    - textbox [ref=e559]: Customer
+                    - combobox [ref=e560]:
+                      - option "schedule"
+                      - option "receipt_long"
+                      - option "sell"
+                      - option "person" [selected]
+                      - option "sticky_note_2"
+                      - option "delete_sweep"
+                      - option "payments"
+                      - option "qr_code_scanner"
+                      - option "local_shipping"
+                    - generic [ref=e561]:
+                      - checkbox "Enabled" [checked] [ref=e562]
+                      - generic [ref=e563]: Enabled
+                    - generic [ref=e564]:
+                      - checkbox "Restaurant" [checked] [ref=e565]
+                      - generic [ref=e566]: Restaurant
+                    - generic [ref=e567]:
+                      - checkbox "Retail" [checked] [ref=e568]
+                      - generic [ref=e569]: Retail
+                    - generic [ref=e570]:
+                      - button "Move action up" [ref=e571] [cursor=pointer]:
+                        - img [ref=e573]
+                      - button "Move action down" [ref=e574] [cursor=pointer]:
+                        - img [ref=e576]
+                  - generic [ref=e577]:
+                    - generic [ref=e578]: "5"
+                    - img [ref=e580]
+                    - textbox [ref=e582]: Note
+                    - combobox [ref=e583]:
+                      - option "schedule"
+                      - option "receipt_long"
+                      - option "sell"
+                      - option "person"
+                      - option "sticky_note_2" [selected]
+                      - option "delete_sweep"
+                      - option "payments"
+                      - option "qr_code_scanner"
+                      - option "local_shipping"
+                    - generic [ref=e584]:
+                      - checkbox "Enabled" [checked] [ref=e585]
+                      - generic [ref=e586]: Enabled
+                    - generic [ref=e587]:
+                      - checkbox "Restaurant" [checked] [ref=e588]
+                      - generic [ref=e589]: Restaurant
+                    - generic [ref=e590]:
+                      - checkbox "Retail" [checked] [ref=e591]
+                      - generic [ref=e592]: Retail
+                    - generic [ref=e593]:
+                      - button "Move action up" [ref=e594] [cursor=pointer]:
+                        - img [ref=e596]
+                      - button "Move action down" [ref=e597] [cursor=pointer]:
+                        - img [ref=e599]
+                  - generic [ref=e600]:
+                    - generic [ref=e601]: "6"
+                    - img [ref=e603]
+                    - textbox [ref=e605]: Clear
+                    - combobox [ref=e606]:
+                      - option "schedule"
+                      - option "receipt_long"
+                      - option "sell"
+                      - option "person"
+                      - option "sticky_note_2"
+                      - option "delete_sweep" [selected]
+                      - option "payments"
+                      - option "qr_code_scanner"
+                      - option "local_shipping"
+                    - generic [ref=e607]:
+                      - checkbox "Enabled" [checked] [ref=e608]
+                      - generic [ref=e609]: Enabled
+                    - generic [ref=e610]:
+                      - checkbox "Restaurant" [checked] [ref=e611]
+                      - generic [ref=e612]: Restaurant
+                    - generic [ref=e613]:
+                      - checkbox "Retail" [checked] [ref=e614]
+                      - generic [ref=e615]: Retail
+                    - generic [ref=e616]:
+                      - button "Move action up" [ref=e617] [cursor=pointer]:
+                        - img [ref=e619]
+                      - button "Move action down" [ref=e620] [cursor=pointer]:
+                        - img [ref=e622]
+                  - generic [ref=e623]:
+                    - generic [ref=e624]: "7"
+                    - img [ref=e626]
+                    - textbox [ref=e628]: Charge
+                    - combobox [ref=e629]:
+                      - option "schedule"
+                      - option "receipt_long"
+                      - option "sell"
+                      - option "person"
+                      - option "sticky_note_2"
+                      - option "delete_sweep"
+                      - option "payments" [selected]
+                      - option "qr_code_scanner"
+                      - option "local_shipping"
+                    - generic [ref=e630]:
+                      - checkbox "Enabled" [checked] [ref=e631]
+                      - generic [ref=e632]: Enabled
+                    - generic [ref=e633]:
+                      - checkbox "Restaurant" [checked] [ref=e634]
+                      - generic [ref=e635]: Restaurant
+                    - generic [ref=e636]:
+                      - checkbox "Retail" [checked] [ref=e637]
+                      - generic [ref=e638]: Retail
+                    - generic [ref=e639]:
+                      - button "Move action up" [ref=e640] [cursor=pointer]:
+                        - img [ref=e642]
+                      - button "Move action down" [disabled] [ref=e643]:
+                        - img [ref=e645]
+              - generic [ref=e646]:
+                - generic [ref=e648]:
+                  - generic [ref=e649]: Category quick bar
+                  - generic [ref=e650]: Use favorites for the first categories a cashier should see.
+                - generic [ref=e651]:
+                  - generic [ref=e652]:
+                    - generic [ref=e654]: សាច់គោ
+                    - textbox "#27695c" [ref=e655]
+                    - generic [ref=e656]:
+                      - checkbox "Favorite" [ref=e657]
+                      - generic [ref=e658]: Favorite
+                    - generic [ref=e659]:
+                      - checkbox "Quick bar" [ref=e660]
+                      - generic [ref=e661]: Quick bar
+                    - generic [ref=e662]:
+                      - checkbox "Restaurant" [checked] [ref=e663]
+                      - generic [ref=e664]: Restaurant
+                    - generic [ref=e665]:
+                      - checkbox "Retail" [checked] [ref=e666]
+                      - generic [ref=e667]: Retail
+                    - generic [ref=e668]:
+                      - button "Move category up" [disabled] [ref=e669]:
+                        - img [ref=e671]
+                      - button "Move category down" [ref=e672] [cursor=pointer]:
+                        - img [ref=e674]
+                  - generic [ref=e675]:
+                    - generic [ref=e677]: សាច់ក្របី
+                    - textbox "#27695c" [ref=e678]
+                    - generic [ref=e679]:
+                      - checkbox "Favorite" [ref=e680]
+                      - generic [ref=e681]: Favorite
+                    - generic [ref=e682]:
+                      - checkbox "Quick bar" [ref=e683]
+                      - generic [ref=e684]: Quick bar
+                    - generic [ref=e685]:
+                      - checkbox "Restaurant" [checked] [ref=e686]
+                      - generic [ref=e687]: Restaurant
+                    - generic [ref=e688]:
+                      - checkbox "Retail" [checked] [ref=e689]
+                      - generic [ref=e690]: Retail
+                    - generic [ref=e691]:
+                      - button "Move category up" [ref=e692] [cursor=pointer]:
+                        - img [ref=e694]
+                      - button "Move category down" [ref=e695] [cursor=pointer]:
+                        - img [ref=e697]
+                  - generic [ref=e698]:
+                    - generic [ref=e700]: សាច់ជ្រូក
+                    - textbox "#27695c" [ref=e701]
+                    - generic [ref=e702]:
+                      - checkbox "Favorite" [ref=e703]
+                      - generic [ref=e704]: Favorite
+                    - generic [ref=e705]:
+                      - checkbox "Quick bar" [ref=e706]
+                      - generic [ref=e707]: Quick bar
+                    - generic [ref=e708]:
+                      - checkbox "Restaurant" [checked] [ref=e709]
+                      - generic [ref=e710]: Restaurant
+                    - generic [ref=e711]:
+                      - checkbox "Retail" [checked] [ref=e712]
+                      - generic [ref=e713]: Retail
+                    - generic [ref=e714]:
+                      - button "Move category up" [ref=e715] [cursor=pointer]:
+                        - img [ref=e717]
+                      - button "Move category down" [ref=e718] [cursor=pointer]:
+                        - img [ref=e720]
+                  - generic [ref=e721]:
+                    - generic [ref=e723]: ប្រហិត
+                    - textbox "#27695c" [ref=e724]
+                    - generic [ref=e725]:
+                      - checkbox "Favorite" [ref=e726]
+                      - generic [ref=e727]: Favorite
+                    - generic [ref=e728]:
+                      - checkbox "Quick bar" [ref=e729]
+                      - generic [ref=e730]: Quick bar
+                    - generic [ref=e731]:
+                      - checkbox "Restaurant" [checked] [ref=e732]
+                      - generic [ref=e733]: Restaurant
+                    - generic [ref=e734]:
+                      - checkbox "Retail" [checked] [ref=e735]
+                      - generic [ref=e736]: Retail
+                    - generic [ref=e737]:
+                      - button "Move category up" [ref=e738] [cursor=pointer]:
+                        - img [ref=e740]
+                      - button "Move category down" [disabled] [ref=e741]:
+                        - img [ref=e743]
+              - generic [ref=e744]:
+                - generic [ref=e746]:
+                  - generic [ref=e747]: Draft ticket rules
+                  - generic [ref=e748]: Controls table orders, saved carts, and handoff between staff.
+                - generic [ref=e749]:
+                  - generic [ref=e750]:
+                    - strong [ref=e751]: 6 active tickets must be resolved before closing the shift.
+                    - generic [ref=e752]: Complete payment, save as held, or void them in POS. Turning off draft tickets only stops new active tickets.
+                  - generic [ref=e753]:
+                    - button "Open POS" [ref=e754] [cursor=pointer]:
+                      - img [ref=e756]
+                      - text: Open POS
+                    - button "Recheck" [ref=e758] [cursor=pointer]:
+                      - img [ref=e760]
+                      - text: Recheck
+                - generic [ref=e762]:
+                  - generic [ref=e763] [cursor=pointer]:
+                    - checkbox "Enable draft sales Save a cart before payment." [checked] [ref=e764]
+                    - generic [ref=e765]:
+                      - strong [ref=e766]: Enable draft sales
+                      - emphasis [ref=e767]: Save a cart before payment.
+                  - generic [ref=e768] [cursor=pointer]:
+                    - checkbox "Predefined tables Use table numbers for dine-in." [checked] [ref=e769]
+                    - generic [ref=e770]:
+                      - strong [ref=e771]: Predefined tables
+                      - emphasis [ref=e772]: Use table numbers for dine-in.
+                  - generic [ref=e773] [cursor=pointer]:
+                    - checkbox "Split / merge Move items between tickets." [checked] [ref=e774]
+                    - generic [ref=e775]:
+                      - strong [ref=e776]: Split / merge
+                      - emphasis [ref=e777]: Move items between tickets.
+                  - generic [ref=e778] [cursor=pointer]:
+                    - checkbox "Transfer tickets Move service between staff or tables." [checked] [ref=e779]
+                    - generic [ref=e780]:
+                      - strong [ref=e781]: Transfer tickets
+                      - emphasis [ref=e782]: Move service between staff or tables.
+                  - generic [ref=e783]:
+                    - generic [ref=e784]: Ticket prefix
+                    - textbox "T" [ref=e785]
+            - complementary [ref=e786]:
+              - generic [ref=e787]:
+                - generic [ref=e788]: Cashier preview
+                - generic [ref=e789]: Restaurant · Dine in
+                - generic [ref=e790]:
+                  - button "Sale" [ref=e791] [cursor=pointer]:
+                    - img [ref=e793]
+                    - text: Sale
+                  - button "Sales Activity" [ref=e795] [cursor=pointer]:
+                    - img [ref=e797]
+                    - text: Sales Activity
+                - generic [ref=e799]:
+                  - generic [ref=e800]:
+                    - img [ref=e802]
+                    - text: Save Draft
+                  - generic [ref=e804]:
+                    - img [ref=e806]
+                    - text: Sales Activity
+                  - generic [ref=e808]:
+                    - img [ref=e810]
+                    - text: Discount
+                  - generic [ref=e812]:
+                    - img [ref=e814]
+                    - text: Customer
+                  - generic [ref=e816]:
+                    - img [ref=e818]
+                    - text: Note
+                  - generic [ref=e820]:
+                    - img [ref=e822]
+                    - text: Clear
+              - generic [ref=e824]:
+                - generic [ref=e825]:
+                  - strong [ref=e826]: "2"
+                  - text: Sections
+                - generic [ref=e827]:
+                  - strong [ref=e828]: "7"
+                  - text: Actions
+                - generic [ref=e829]:
+                  - strong [ref=e830]: "0"
+                  - text: Quick categories
+  - generic:
+    - alert:
+      - generic [ref=e228]:
+        - generic [ref=e229]:
+          - generic [ref=e230]: ✕
+          - generic [ref=e231]: 6 in-progress tickets must be completed, held, or voided before closing.
+        - button "Dismiss" [ref=e232] [cursor=pointer]: ✕

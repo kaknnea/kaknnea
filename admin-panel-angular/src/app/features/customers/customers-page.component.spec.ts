@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CustomersPageComponent } from './customers-page.component';
 import en from '../../../assets/i18n/en.json';
@@ -13,6 +14,7 @@ describe('CustomersPageComponent', () => {
   let toast: jasmine.SpyObj<ToastService>;
 
   beforeEach(async () => {
+    localStorage.setItem('kaknnea_lang', 'en');
     api = jasmine.createSpyObj<ApiService>('ApiService', ['get', 'post', 'put', 'delete']);
     toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'warning']);
 
@@ -59,10 +61,9 @@ describe('CustomersPageComponent', () => {
         { provide: ApiService, useValue: api },
         { provide: ToastService, useValue: toast },
         {
-          provide: 'I18nService',
+          provide: I18nService,
           useValue: {
-            lang: 'en',
-            setLang: function(l: string) { this.lang = l; },
+            lang: () => 'en',
             t: (key: string) => (en as any)[key] || key
           }
         }
@@ -71,9 +72,6 @@ describe('CustomersPageComponent', () => {
 
     fixture = TestBed.createComponent(CustomersPageComponent);
     component = fixture.componentInstance;
-    // Set language to English for test consistency
-    const i18n = (component as any).i18n || (component as any).i18nService;
-    if (i18n && typeof i18n.setLang === 'function') { i18n.setLang('en'); }
     fixture.detectChanges();
   });
 
@@ -81,11 +79,11 @@ describe('CustomersPageComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Code');
     expect(text).toContain('Customer Name');
-    expect(text).toContain('Total Sales');
-    expect(text).toContain('Balance');
+    expect(text).toContain('Credit Limit');
+    expect(text).toContain('Current Balance');
     expect(text).toContain('Status');
     expect(text).toContain('Dara Coffee Shop');
-    expect(text).toContain('dara@coffee.com');
+    expect(text).toContain('+85512345678');
   });
 
   it('filters by status locally', () => {

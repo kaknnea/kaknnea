@@ -1,0 +1,20 @@
+[    2708ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  347459ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  357676ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[  641437ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[ 8122144ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[15426791ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:4200/@vite/client:553
+[15428200ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[21691533ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:4200/@vite/client:553
+[21692501ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[22480039ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:4200/@vite/client:553
+[22481478ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[22483562ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8081/api/customers:0
+[22483566ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8081/api/finance/ar-summary:0
+[22483567ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:4200/@vite/client:553
+[22484039ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[26007482ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:4200/@vite/client:553
+[26009795ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[26811820ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[26911082ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181
+[27016291ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/sotheakh/Documents/develop/kaknnea-pos/admin-panel-angular/.angular/cache/17.3.17/vite/deps/chunk-2DXLVW4Q.js?v=587d3519:17181

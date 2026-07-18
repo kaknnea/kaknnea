@@ -28,6 +28,7 @@ public class CategoryService {
         this.userRepository = userRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<CategoryDtos.CategoryResponse> list() {
         return categoryRepository.findAll().stream().map(categoryMapper::toResponse).collect(Collectors.toList());
     }

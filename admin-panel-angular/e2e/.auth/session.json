@@ -1,0 +1,22 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://127.0.0.1:4300",
+      "localStorage": [
+        {
+          "name": "kaknnea_sidebar_groups",
+          "value": "{\"Sales\":true,\"Lists\":true,\"Reports\":false,\"Setting\":false}"
+        },
+        {
+          "name": "kaknnea_lang",
+          "value": "en"
+        },
+        {
+          "name": "kaknnea_auth",
+          "value": "{\"token\":\"eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJrYWtubmVhLXBvcyIsInN1YiI6InN5c3RlbS5hZG1pbkBrYWtubmVhLmxvY2FsIiwiaWF0IjoxNzgxMDA4Njk5LCJleHAiOjE3ODEwNTE4OTksInBlcm1pc3Npb25zIjpbIlBST0RVQ1RfTUFOQUdFIiwiRU1QTE9ZRUVfTUFOQUdFIiwiRVhQRU5TRV9NQU5BR0UiLCJDVVNUT01FUl9NQU5BR0UiLCJQQVlNRU5UX1BST0NFU1MiLCJSRVBPUlRTX1ZJRVciLCJTVVBQTElFUl9NQU5BR0UiLCJFTVBMT1lFRV9WSUVXIiwiTU9ESUZJRVJfTUFOQUdFIiwiT1dORVIiLCJJTlZFTlRPUllfTUFOQUdFIiwiU0VUVElOR1NfTUFOQUdFIiwiQ1VTVE9NRVJfVklFVyIsIkFETUlOIiwiVk9JRF9TQUxFIiwiUEVSTV9DQVRFR09SWV9NQU5BR0UiLCJQT1NfU0FMRSIsIlNISUZUX01BTkFHRSIsIlBBWVJPTExfTUFOQUdFIiwiUEFZUk9MTF9WSUVXIiwiVFJBTlNGRVJfTUFOQUdFIiwiUFVSQ0hBU0VfTUFOQUdFIiwiVVNFUlNfTUFOQUdFIiwiUkVQT1JUX1ZJRVciLCJJTlZFTlRPUllfQURKVVNUIl0sInJvbGVzIjpbIlNZU1RFTV9BRE1JTiJdfQ.QNRNYUuQKZsEpS8tMa8mhyMM1YtTQB6AtvrqUahx1fE\",\"user\":{\"id\":5,\"email\":\"system.admin@kaknnea.local\",\"fullName\":\"System Admin\",\"roles\":[\"SYSTEM_ADMIN\"],\"permissions\":[\"PRODUCT_MANAGE\",\"EMPLOYEE_MANAGE\",\"EXPENSE_MANAGE\",\"CUSTOMER_MANAGE\",\"PAYMENT_PROCESS\",\"REPORTS_VIEW\",\"SUPPLIER_MANAGE\",\"EMPLOYEE_VIEW\",\"MODIFIER_MANAGE\",\"OWNER\",\"INVENTORY_MANAGE\",\"SETTINGS_MANAGE\",\"CUSTOMER_VIEW\",\"ADMIN\",\"VOID_SALE\",\"PERM_CATEGORY_MANAGE\",\"POS_SALE\",\"SHIFT_MANAGE\",\"PAYROLL_MANAGE\",\"PAYROLL_VIEW\",\"TRANSFER_MANAGE\",\"PURCHASE_MANAGE\",\"USERS_MANAGE\",\"REPORT_VIEW\",\"INVENTORY_ADJUST\"]}}"
+        }
+      ]
+    }
+  ]
+}

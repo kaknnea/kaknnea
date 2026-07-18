@@ -85,6 +85,7 @@ class CreditCollectionServiceTest {
         customer.setCreditLimit(new BigDecimal("500.00"));
         customer.setCreditBalance(new BigDecimal("60.00"));
         lenient().when(customerRepository.findById(1L)).thenReturn(Optional.of(customer));
+        lenient().when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(customer));
         lenient().when(adjustmentRepository.findByCustomerIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
     }
 
@@ -163,7 +164,7 @@ class CreditCollectionServiceTest {
 
         assertNotNull(response);
         assertEquals(99L, response.getPaymentId());
-        assertEquals("COLLECT-1-KEY-001", response.getReferenceNumber());
+        assertEquals("PAY-00099", response.getReferenceNumber());
         verify(paymentRepository, never()).save(any(Payment.class));
     }
 
@@ -201,8 +202,8 @@ class CreditCollectionServiceTest {
         when(saleRepository.findByCustomerIdAndStatusOrderByCreditDueAtAscCreatedAtAsc(1L, "CREDIT"))
                 .thenReturn(List.of(creditSale));
         when(paymentRepository.save(any(Payment.class))).thenReturn(savedPayment);
-        when(saleRepository.findById(21L)).thenReturn(Optional.of(creditSale));
-        when(openingBalanceRepository.findById(11L)).thenReturn(Optional.of(opening));
+        when(saleRepository.findByIdForUpdate(21L)).thenReturn(Optional.of(creditSale));
+        when(openingBalanceRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(opening));
         when(allocationRepository.findByCustomerIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
 
         CreditCollectionDtos.AllocationInput saleInput = new CreditCollectionDtos.AllocationInput();

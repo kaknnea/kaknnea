@@ -11,107 +11,96 @@ class ItemManagementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final productsState = ref.watch(productsProvider);
+    final state = ref.watch(productsProvider);
+    final notifier = ref.read(productsProvider.notifier);
     // load once when entering screen
-    if (productsState is AsyncLoading) {
-      ref.read(productsProvider.notifier).loadProducts();
+    if (state.isLoading && state.products.isEmpty) {
+      Future.microtask(() => notifier.loadProducts());
+    }
+
+    Widget body;
+    if (state.isLoading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (state.products.isEmpty) {
+      body = const Center(child: Text('No products available'));
+    } else {
+      body = ProductGrid(
+        products: state.products,
+        hasMore: state.hasMore,
+        isLoadingMore: state.isLoadingMore,
+        onLoadMore: () => notifier.loadMore(),
+        onProductTap: (prod) async {
+          if (ModalRoute.of(context)?.isCurrent != true) return;
+          final nameCtl = TextEditingController(text: prod.nameEn);
+          final priceCtl =
+              TextEditingController(text: prod.price.toString());
+          final updated = await showDialog<Product?>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Edit Product'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: nameCtl,
+                      decoration: const InputDecoration(labelText: 'Name')),
+                  TextField(
+                    controller: priceCtl,
+                    decoration: const InputDecoration(labelText: 'Price'),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Cancel')),
+                ElevatedButton(
+                  onPressed: () {
+                    final name = nameCtl.text.trim();
+                    final price = double.tryParse(priceCtl.text) ?? 0;
+                    if (name.isNotEmpty) {
+                      Navigator.of(ctx).pop(
+                          prod.copyWith(nameEn: name, price: price));
+                    }
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          );
+          if (updated != null) {
+            await notifier.updateProduct(updated);
+          }
+        },
+        onDelete: (prod) async {
+          final confirm = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Delete Product'),
+              content:
+                  Text('Are you sure you want to delete "${prod.nameEn}"?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(ctx).pop(false),
+                    child: const Text('Cancel')),
+                ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true),
+                    child: const Text('Delete')),
+              ],
+            ),
+          );
+          if (confirm == true) {
+            await notifier.deleteProduct(prod.id);
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Deleted ${prod.nameEn}')));
+            }
+          }
+        },
+      );
     }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Item Management')),
-      body: productsState.when(
-        data: (list) {
-          if (list.isEmpty) {
-            return const Center(child: Text('No products available'));
-          }
-          return ProductGrid(
-            products: list,
-            onProductTap: (prod) async {
-              // if another route (e.g. delete dialog) is visible, do nothing
-              if (ModalRoute.of(context)?.isCurrent != true) return;
-              // show edit dialog with fields prefilled
-              final nameCtl = TextEditingController(text: prod.nameEn);
-              final priceCtl =
-                  TextEditingController(text: prod.price.toString());
-              final updated = await showDialog<Product?>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Edit Product'),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: nameCtl,
-                        decoration: const InputDecoration(labelText: 'Name'),
-                      ),
-                      TextField(
-                        controller: priceCtl,
-                        decoration: const InputDecoration(labelText: 'Price'),
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('Cancel'),
-                    ),
-                    ElevatedButton(
-                      onPressed: () {
-                        final name = nameCtl.text.trim();
-                        final price = double.tryParse(priceCtl.text) ?? 0;
-                        if (name.isNotEmpty) {
-                          Navigator.of(ctx).pop(
-                            prod.copyWith(nameEn: name, price: price),
-                          );
-                        }
-                      },
-                      child: const Text('Save'),
-                    ),
-                  ],
-                ),
-              );
-              if (updated != null) {
-                await ref
-                    .read(productsProvider.notifier)
-                    .updateProduct(updated);
-              }
-            },
-            onDelete: (prod) async {
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Delete Product'),
-                  content:
-                      Text('Are you sure you want to delete "${prod.nameEn}"?'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                      child: const Text('Cancel'),
-                    ),
-                    ElevatedButton(
-                      onPressed: () => Navigator.of(ctx).pop(true),
-                      child: const Text('Delete'),
-                    ),
-                  ],
-                ),
-              );
-              if (confirm == true) {
-                await ref
-                    .read(productsProvider.notifier)
-                    .deleteProduct(prod.id);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Deleted ${prod.nameEn}')));
-                }
-              }
-            },
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-      ),
+      body: body,
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add product',
         child: const Icon(Icons.add),
@@ -125,10 +114,8 @@ class ItemManagementScreen extends ConsumerWidget {
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextField(
-                    controller: nameCtl,
-                    decoration: const InputDecoration(labelText: 'Name'),
-                  ),
+                  TextField(controller: nameCtl,
+                      decoration: const InputDecoration(labelText: 'Name')),
                   TextField(
                     controller: priceCtl,
                     decoration: const InputDecoration(labelText: 'Price'),
@@ -138,22 +125,15 @@ class ItemManagementScreen extends ConsumerWidget {
                 ],
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Cancel'),
-                ),
+                TextButton(onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () {
                     final name = nameCtl.text.trim();
                     final price = double.tryParse(priceCtl.text) ?? 0;
                     if (name.isNotEmpty) {
-                      Navigator.of(ctx).pop(
-                        Product.sample().copyWith(
-                          id: 0,
-                          nameEn: name,
-                          price: price,
-                        ),
-                      );
+                      Navigator.of(ctx).pop(Product.sample().copyWith(
+                          id: 0, nameEn: name, price: price));
                     }
                   },
                   child: const Text('Create'),
@@ -162,7 +142,7 @@ class ItemManagementScreen extends ConsumerWidget {
             ),
           );
           if (result != null) {
-            await ref.read(productsProvider.notifier).addProduct(result);
+            await notifier.addProduct(result);
           }
         },
       ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/pos_theme.dart';
 import '../providers/cart_provider.dart';
 import '../providers/held_ticket_provider.dart';
 import 'cart_items_list.dart';
@@ -20,44 +22,48 @@ class CartPanel extends ConsumerWidget {
     return Stack(
       children: [
         ColoredBox(
-          color: Colors.grey.shade200,
+          color: PosTheme.backgroundPage,
           child: Column(
             mainAxisSize: MainAxisSize.max,
             children: [
-              // Cart header
+              // Cart header — Loyverse style
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(bottom: BorderSide(color: Color(0xFFe2e8f0))),
+                  color: PosTheme.backgroundCard,
+                  border: Border(bottom: BorderSide(color: PosTheme.dividerColor)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.shopping_cart,
-                            color: Color(0xFF2b6cee)),
+                        const Icon(Icons.receipt_long,
+                            color: PosTheme.primaryGreen),
                         const SizedBox(width: 8),
-                        Text('Cart',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 18)),
+                        const Text('Ticket',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 18,
+                                color: PosTheme.textPrimary)),
                         const SizedBox(width: 12),
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
+                            color: PosTheme.primaryGreenLight,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text('${cart.items.length} items',
-                              style: const TextStyle(color: Color(0xFF2b6cee))),
+                              style: const TextStyle(
+                                  color: PosTheme.primaryGreen,
+                                  fontWeight: FontWeight.w600)),
                         ),
                       ],
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_sweep, color: Colors.red),
+                      icon: const Icon(Icons.delete_sweep,
+                          color: PosTheme.textHint),
                       tooltip: 'Clear Cart',
                       onPressed: cart.items.isNotEmpty && !cart.loading
                           ? () => notifier.clear()
@@ -121,47 +127,148 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
     }).toList();
 
     return AlertDialog(
-      title: const Text('Held Tickets'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PosTheme.radiusLarge),
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      title: Row(
         children: [
-          TextField(
-            controller: _searchCtl,
-            decoration: const InputDecoration(hintText: 'Search'),
-            onChanged: (v) => setState(() {
-              _search = v;
-            }),
-          ),
-          if (state.loading)
-            const Center(child: CircularProgressIndicator())
-          else if (tickets.isEmpty)
-            const Text('No tickets')
-          else
-            SizedBox(
-              width: double.maxFinite,
-              height: 200,
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: tickets.length,
-                itemBuilder: (ctx, i) {
-                  final ticket = tickets[i];
-                  return ListTile(
-                    title: Text('Ticket #${ticket.id}'),
-                    onTap: () {
-                      ref
-                          .read(heldTicketProvider.notifier)
-                          .restoreTicket(ticket);
-                      Navigator.of(context).pop();
-                    },
-                  );
-                },
-              ),
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: PosTheme.primaryGreenLight,
+              borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
             ),
+            child: const Icon(Icons.history,
+                color: PosTheme.primaryGreen, size: 20),
+          ),
+          const SizedBox(width: 12),
+          const Text(
+            'Held Tickets',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              color: PosTheme.textPrimary,
+            ),
+          ),
         ],
+      ),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            TextField(
+              controller: _searchCtl,
+              decoration: InputDecoration(
+                hintText: 'Search tickets...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                filled: true,
+                fillColor: PosTheme.backgroundPage,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _search = v),
+            ),
+            const SizedBox(height: 16),
+            if (state.loading)
+              const Center(child: CircularProgressIndicator())
+            else if (tickets.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: PosTheme.backgroundPage,
+                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.inbox_rounded,
+                        size: 48, color: PosTheme.textHint),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No held tickets',
+                      style: TextStyle(
+                        color: PosTheme.textSecondary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              SizedBox(
+                width: double.maxFinite,
+                height: 300,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: tickets.length,
+                  itemBuilder: (ctx, i) {
+                    final ticket = tickets[i];
+                    return Card(
+                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(PosTheme.radiusMedium),
+                        side: const BorderSide(color: PosTheme.borderColor),
+                      ),
+                      child: ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: PosTheme.backgroundPage,
+                            borderRadius:
+                                BorderRadius.circular(PosTheme.radiusSmall),
+                          ),
+                          child: const Icon(Icons.receipt_long,
+                              color: PosTheme.primaryGreen, size: 20),
+                        ),
+                        title: Text('Ticket #${ticket.id}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14)),
+                        subtitle: Text('Tap to restore',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: PosTheme.textSecondary)),
+                        trailing: const Icon(Icons.restore,
+                            size: 20, color: PosTheme.accentBlue),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                        onTap: () {
+                          ref
+                              .read(heldTicketProvider.notifier)
+                              .restoreTicket(ticket);
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(
+            foregroundColor: PosTheme.textSecondary,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+            ),
+          ),
           child: const Text('Close'),
         ),
       ],

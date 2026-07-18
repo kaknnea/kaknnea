@@ -1,7 +1,7 @@
 // @ts-check
 import { defineConfig, devices } from '@playwright/test';
 
-const BASE_URL = 'http://localhost:4200';
+const BASE_URL = process.env['PLAYWRIGHT_BASE_URL'] || 'http://127.0.0.1:4300';
 const AUTH_STATE = 'e2e/.auth/session.json';
 
 export default defineConfig({
@@ -46,7 +46,7 @@ export default defineConfig({
   // Starts Angular dev server (with proxy to Spring Boot) before tests.
   // Spring Boot must already be running on port 8081.
   webServer: {
-    command: 'npx ng serve --port 4200',
+    command: 'npx ng serve --host 127.0.0.1 --port 4300',
     url: BASE_URL,
     reuseExistingServer: !process.env['CI'],
     timeout: 120_000,

@@ -77,6 +77,9 @@ public class SettingsService {
         settings.setCurrency(request.getCurrency());
         settings.setReceiptFooter(request.getReceiptFooter());
         settings.setDefaultLanguage(normalizeLanguage(request.getDefaultLanguage()));
+        if (request.getRequireShiftForSales() != null) {
+            settings.setRequireShiftForSales(request.getRequireShiftForSales());
+        }
         BusinessSettings saved = repository.save(settings);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SETTINGS_UPDATE", "BusinessSettings", String.valueOf(saved.getId()), before, saved);
@@ -99,6 +102,9 @@ public class SettingsService {
         settings.setCurrency(request.getCurrency());
         settings.setReceiptFooter(request.getReceiptFooter());
         settings.setDefaultLanguage(normalizeLanguage(request.getDefaultLanguage()));
+        if (request.getRequireShiftForSales() != null) {
+            settings.setRequireShiftForSales(request.getRequireShiftForSales());
+        }
         BusinessSettings saved = repository.save(settings);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SETTINGS_BUSINESS_UPDATE", "BusinessSettings", String.valueOf(saved.getId()), before,
@@ -154,6 +160,7 @@ public class SettingsService {
         resp.setCurrency(settings.getCurrency());
         resp.setReceiptFooter(settings.getReceiptFooter());
         resp.setDefaultLanguage(normalizeLanguage(settings.getDefaultLanguage()));
+        resp.setRequireShiftForSales(settings.isRequireShiftForSales());
         return resp;
     }
 
@@ -168,6 +175,7 @@ public class SettingsService {
         resp.setCurrency(settings.getCurrency());
         resp.setReceiptFooter(settings.getReceiptFooter());
         resp.setDefaultLanguage(normalizeLanguage(settings.getDefaultLanguage()));
+        resp.setRequireShiftForSales(settings.isRequireShiftForSales());
         return resp;
     }
 
@@ -187,6 +195,13 @@ public class SettingsService {
         return resp;
     }
 
+    public SettingsDtos.PublicSettingsResponse getPublic() {
+        BusinessSettings businessSettings = getOrCreateBusinessSettings();
+        SettingsDtos.PublicSettingsResponse response = new SettingsDtos.PublicSettingsResponse();
+        response.setShowDemoAccount(businessSettings.isShowDemoAccount());
+        return response;
+    }
+
     public SettingsDtos.GeneralSettingsResponse getGeneral() {
         BusinessSettings businessSettings = getOrCreateBusinessSettings();
         InvoiceSettings invoiceSettings = getOrCreateInvoiceSettings();
@@ -197,6 +212,8 @@ public class SettingsService {
         response.setDefaultInvoiceFormat(invoiceSettings.getDefaultInvoiceFormat());
         response.setDefaultReceiptFormat(invoiceSettings.getDefaultReceiptFormat());
         response.setShowKhqr(invoiceSettings.isShowKhqr());
+        response.setRequireShiftForSales(businessSettings.isRequireShiftForSales());
+        response.setShowDemoAccount(businessSettings.isShowDemoAccount());
         return response;
     }
 
@@ -221,6 +238,12 @@ public class SettingsService {
         }
         if (request.getShowKhqr() != null) {
             invoiceSettings.setShowKhqr(request.getShowKhqr());
+        }
+        if (request.getRequireShiftForSales() != null) {
+            businessSettings.setRequireShiftForSales(request.getRequireShiftForSales());
+        }
+        if (request.getShowDemoAccount() != null) {
+            businessSettings.setShowDemoAccount(request.getShowDemoAccount());
         }
         repository.save(businessSettings);
         invoiceSettingsRepository.save(invoiceSettings);
@@ -504,6 +527,25 @@ public class SettingsService {
         response.setShowHeldSales(true);
         response.setShowTables(true);
         response.setShowProductionInAdmin(true);
+        response.setShowMoreOptionsButton(true);
+        response.setMoreOptionsLabel("More Options");
+        response.setMoreOptionsIcon("more_vert");
+        response.setShowKeyboardShortcuts(true);
+        response.setShowPayButton(true);
+        response.setPayButtonLabel("Pay Now");
+        response.setPayButtonIcon("credit_card");
+        response.setOrderModes(List.of(
+                orderMode("DINE_IN", "Dining In", "restaurant", true, 10),
+                orderMode("TAKEAWAY", "Takeaway", "shopping_bag", true, 20),
+                orderMode("DELIVERY", "Delivery", "local_shipping", true, 30)));
+        response.setShowOtherCharges(true);
+        response.setOtherChargesTitle("Other Charges");
+        response.setOtherChargesIcon("add_circle");
+        response.setAllowCustomOtherCharges(true);
+        response.setOtherChargePresets(List.of(
+                otherChargePreset("packaging", "Pack", "Packaging", "inventory_2", true, 10, "FIXED", "1000", "0", true, true),
+                otherChargePreset("service_10", "Service 10%", "Service Charge", "room_service", true, 20, "PERCENT", "0", "10", true, true),
+                otherChargePreset("rush", "Rush", "Rush Fee", "bolt", true, 30, "FIXED", "2000", "0", true, true)));
         response.setMenuSections(List.of(
                 section("sale", "Sale", "point_of_sale", true, 10),
                 section("tickets", "Open Tickets", "receipt_long", true, 20),
@@ -518,7 +560,11 @@ public class SettingsService {
                 quickAction("customer", "Customer", "person", true, 40, true, true),
                 quickAction("note", "Note", "sticky_note_2", true, 50, true, true),
                 quickAction("clear", "Clear", "delete_sweep", true, 60, true, true),
-                quickAction("charge", "Charge", "payments", true, 70, true, true)));
+                quickAction("charge", "Charge", "payments", true, 70, true, true),
+                quickAction("bill", "Print Bill", "receipt_long", true, 80, true, true),
+                quickAction("refund", "Refund Sale", "undo", true, 90, true, true),
+                quickAction("credit", "Credit Sale", "credit_card", true, 100, true, true),
+                quickAction("shortcuts", "Keyboard Shortcuts", "keyboard", true, 110, true, true)));
         response.setCategoryPresentation(List.of());
         return response;
     }
@@ -542,6 +588,19 @@ public class SettingsService {
         if (response.getShowHeldSales() == null) response.setShowHeldSales(defaults.getShowHeldSales());
         if (response.getShowTables() == null) response.setShowTables(defaults.getShowTables());
         if (response.getShowProductionInAdmin() == null) response.setShowProductionInAdmin(defaults.getShowProductionInAdmin());
+        if (response.getShowMoreOptionsButton() == null) response.setShowMoreOptionsButton(defaults.getShowMoreOptionsButton());
+        if (response.getMoreOptionsLabel() == null || response.getMoreOptionsLabel().isBlank()) response.setMoreOptionsLabel(defaults.getMoreOptionsLabel());
+        if (response.getMoreOptionsIcon() == null || response.getMoreOptionsIcon().isBlank()) response.setMoreOptionsIcon(defaults.getMoreOptionsIcon());
+        if (response.getShowKeyboardShortcuts() == null) response.setShowKeyboardShortcuts(defaults.getShowKeyboardShortcuts());
+        if (response.getShowPayButton() == null) response.setShowPayButton(defaults.getShowPayButton());
+        if (response.getPayButtonLabel() == null || response.getPayButtonLabel().isBlank()) response.setPayButtonLabel(defaults.getPayButtonLabel());
+        if (response.getPayButtonIcon() == null || response.getPayButtonIcon().isBlank()) response.setPayButtonIcon(defaults.getPayButtonIcon());
+        if (response.getOrderModes() == null || response.getOrderModes().isEmpty()) response.setOrderModes(defaults.getOrderModes());
+        if (response.getShowOtherCharges() == null) response.setShowOtherCharges(defaults.getShowOtherCharges());
+        if (response.getOtherChargesTitle() == null || response.getOtherChargesTitle().isBlank()) response.setOtherChargesTitle(defaults.getOtherChargesTitle());
+        if (response.getOtherChargesIcon() == null || response.getOtherChargesIcon().isBlank()) response.setOtherChargesIcon(defaults.getOtherChargesIcon());
+        if (response.getAllowCustomOtherCharges() == null) response.setAllowCustomOtherCharges(defaults.getAllowCustomOtherCharges());
+        if (response.getOtherChargePresets() == null || response.getOtherChargePresets().isEmpty()) response.setOtherChargePresets(defaults.getOtherChargePresets());
         if (response.getQuickActions() == null || response.getQuickActions().isEmpty()) response.setQuickActions(defaults.getQuickActions());
         if (response.getMenuSections() == null || response.getMenuSections().isEmpty()) response.setMenuSections(defaults.getMenuSections());
         if (response.getCategoryPresentation() == null) response.setCategoryPresentation(List.of());
@@ -569,6 +628,19 @@ public class SettingsService {
         response.setShowHeldSales(request.getShowHeldSales());
         response.setShowTables(request.getShowTables());
         response.setShowProductionInAdmin(request.getShowProductionInAdmin());
+        response.setShowMoreOptionsButton(request.getShowMoreOptionsButton());
+        response.setMoreOptionsLabel(request.getMoreOptionsLabel());
+        response.setMoreOptionsIcon(request.getMoreOptionsIcon());
+        response.setShowKeyboardShortcuts(request.getShowKeyboardShortcuts());
+        response.setShowPayButton(request.getShowPayButton());
+        response.setPayButtonLabel(request.getPayButtonLabel());
+        response.setPayButtonIcon(request.getPayButtonIcon());
+        response.setOrderModes(request.getOrderModes());
+        response.setShowOtherCharges(request.getShowOtherCharges());
+        response.setOtherChargesTitle(request.getOtherChargesTitle());
+        response.setOtherChargesIcon(request.getOtherChargesIcon());
+        response.setAllowCustomOtherCharges(request.getAllowCustomOtherCharges());
+        response.setOtherChargePresets(request.getOtherChargePresets());
         response.setQuickActions(request.getQuickActions());
         response.setMenuSections(request.getMenuSections());
         response.setCategoryPresentation(request.getCategoryPresentation());
@@ -592,6 +664,34 @@ public class SettingsService {
         config.setIcon(icon);
         config.setEnabled(enabled);
         config.setOrder(order);
+        return config;
+    }
+
+    private SettingsDtos.PosOrderModeConfig orderMode(String id, String label, String icon, boolean enabled, int order) {
+        SettingsDtos.PosOrderModeConfig config = new SettingsDtos.PosOrderModeConfig();
+        config.setId(id);
+        config.setLabel(label);
+        config.setIcon(icon);
+        config.setEnabled(enabled);
+        config.setOrder(order);
+        return config;
+    }
+
+    private SettingsDtos.PosOtherChargePresetConfig otherChargePreset(String id, String label, String chargeLabel,
+            String icon, boolean enabled, int order, String amountType, String amount, String percent,
+            boolean visibleInRestaurant, boolean visibleInRetail) {
+        SettingsDtos.PosOtherChargePresetConfig config = new SettingsDtos.PosOtherChargePresetConfig();
+        config.setId(id);
+        config.setLabel(label);
+        config.setChargeLabel(chargeLabel);
+        config.setIcon(icon);
+        config.setEnabled(enabled);
+        config.setOrder(order);
+        config.setAmountType(amountType);
+        config.setAmount(new java.math.BigDecimal(amount));
+        config.setPercent(new java.math.BigDecimal(percent));
+        config.setVisibleInRestaurant(visibleInRestaurant);
+        config.setVisibleInRetail(visibleInRetail);
         return config;
     }
 
@@ -668,6 +768,7 @@ public class SettingsService {
             settings.setDefaultLanguage("km");
             settings.setTaxRate(0.0);
             settings.setReceiptFooter("Thank you for your purchase!");
+            settings.setRequireShiftForSales(true);
             settings = repository.save(settings);
         }
         return settings;

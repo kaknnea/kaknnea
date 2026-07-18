@@ -106,7 +106,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           <button class="pos-secondary-button" (click)="resetForm()" [disabled]="loading()">{{ t('common.reset') }}</button>
           <button class="pos-button" (click)="save()" [disabled]="loading()">
             <app-icon name="person_add" size="1rem" ariaHidden="true"></app-icon>
-            {{ t('customers.new_title') }}
+            {{ isEditing() ? t('common.save') : t('customers.new_title') }}
           </button>
         </div>
       </div>

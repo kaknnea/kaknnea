@@ -1,0 +1,102 @@
+- generic [ref=e124]:
+  - banner [ref=e125]:
+    - link "ទៅផ្ទាំងគ្រប់គ្រង" [ref=e126] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=e127]: K
+      - generic [ref=e128]:
+        - generic [ref=e129]: Kaknnea
+        - generic [ref=e130]: POS
+    - navigation "ម៉ឺនុយចម្បង" [ref=e131]:
+      - button "បង្កើត" [ref=e133] [cursor=pointer]:
+        - img [ref=e135]
+      - button "បញ្ជី" [ref=e138] [cursor=pointer]:
+        - img [ref=e140]
+        - generic [ref=e142]: បញ្ជី
+      - button "ការលក់" [ref=e144] [cursor=pointer]:
+        - img [ref=e146]
+        - generic [ref=e148]: ការលក់
+      - button "ការទិញ" [ref=e150] [cursor=pointer]:
+        - img [ref=e152]
+        - generic [ref=e154]: ការទិញ
+      - button "ស្តុក" [ref=e156] [cursor=pointer]:
+        - img [ref=e158]
+        - generic [ref=e160]: ស្តុក
+      - button "បុគ្គលិក" [ref=e162] [cursor=pointer]:
+        - img [ref=e164]
+        - generic [ref=e165]: បុគ្គលិក
+      - button "ផ្សេងៗ" [ref=e167] [cursor=pointer]:
+        - img [ref=e169]
+        - generic [ref=e171]: ផ្សេងៗ
+      - button "របាយការណ៍" [ref=e173] [cursor=pointer]:
+        - img [ref=e175]
+        - generic [ref=e177]: របាយការណ៍
+      - button "ការកំណត់" [ref=e179] [cursor=pointer]:
+        - img [ref=e181]
+        - generic [ref=e183]: ការកំណត់
+    - generic [ref=e184]:
+      - generic [ref=e185]:
+        - button "ប្ដូរទៅភាសាខ្មែរ" [ref=e186] [cursor=pointer]: KM
+        - button "ប្ដូរទៅភាសាអង់គ្លេស" [ref=e187] [cursor=pointer]: EN
+      - button "បើកម៉ឺនុយគណនី" [ref=e189] [cursor=pointer]:
+        - generic [ref=e190]: OU
+        - generic [ref=e191]:
+          - generic [ref=e192]: Owner User
+          - generic [ref=e193]: OWNER
+        - img [ref=e195]
+  - main [ref=e197]:
+    - generic [ref=e200]:
+      - generic [ref=e201]:
+        - generic [ref=e202]:
+          - link "ត្រឡប់ទៅរបាយការណ៍" [ref=e203] [cursor=pointer]:
+            - /url: /reports
+          - heading "Kaknnea POS" [level=1] [ref=e204]
+          - paragraph [ref=e205]: របាយការណ៍ការត្រឡប់ពីអតិថិជន
+        - generic [ref=e206]:
+          - textbox [ref=e207]: 2026-04-13
+          - generic [ref=e208]: ដល់
+          - textbox [ref=e209]: 2026-05-12
+          - button "ស្វែងរក" [ref=e210] [cursor=pointer]:
+            - img [ref=e212]
+            - text: ស្វែងរក
+          - button "នាំចេញ" [ref=e214] [cursor=pointer]:
+            - img [ref=e216]
+            - text: នាំចេញ
+          - button "បោះពុម្ព" [ref=e218] [cursor=pointer]:
+            - img [ref=e220]
+            - text: បោះពុម្ព
+      - generic [ref=e222]:
+        - generic [ref=e223]:
+          - heading "Kaknnea POS" [level=2] [ref=e224]
+          - generic [ref=e225]: របាយការណ៍ការត្រឡប់ពីអតិថិជន
+          - generic [ref=e226]: "រយៈពេល: 13-Apr-2026 ដល់ 12-May-2026"
+        - generic [ref=e227]: ការត្រឡប់
+      - generic [ref=e228]:
+        - generic [ref=e229]:
+          - generic [ref=e230]: ការត្រឡប់សរុប
+          - strong [ref=e231]: "0"
+        - generic [ref=e232]:
+          - generic [ref=e233]: ចំនួនត្រឡប់
+          - strong [ref=e234]: $ 0
+        - generic [ref=e235]:
+          - generic [ref=e236]: បរិមាណសរុប
+          - strong [ref=e237]: "0"
+        - generic [ref=e238]:
+          - generic [ref=e239]: អតិថិជនសរុប
+          - strong [ref=e240]: "0"
+      - generic [ref=e241]:
+        - generic [ref=e242]: ការលក់ដែលបានត្រឡប់
+        - table [ref=e244]:
+          - rowgroup [ref=e245]:
+            - row "លេខត្រឡប់ អតិថិជន ទំនិញ បរិមាណ ចំនួនទឹកប្រាក់ ស្ថានភាព" [ref=e246]:
+              - columnheader "លេខត្រឡប់" [ref=e247]
+              - columnheader "អតិថិជន" [ref=e248]
+              - columnheader "ទំនិញ" [ref=e249]
+              - columnheader "បរិមាណ" [ref=e250]
+              - columnheader "ចំនួនទឹកប្រាក់" [ref=e251]
+              - columnheader "ស្ថានភាព" [ref=e252]
+          - rowgroup
+      - generic [ref=e253]:
+        - strong [ref=e254]: "អត្ថន័យអាជីវកម្ម:"
+        - text: តាមដានការលក់ដែលអតិថិជនបានត្រឡប់ ដើម្បីឱ្យអ្នកគ្រប់គ្រងពិនិត្យបញ្ហាទំនិញ ឬសេវាកម្ម។
+  - generic:
+    - alert

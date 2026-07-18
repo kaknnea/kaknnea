@@ -1,0 +1,117 @@
+- generic [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]: កែវិក្កយបត្រឱ្យមើលទៅវិជ្ជាជីវៈ
+    - button "ផ្ញើមតិយោបល់" [ref=e7] [cursor=pointer]
+    - button "Close" [ref=e8] [cursor=pointer]: ×
+  - generic [ref=e9]:
+    - complementary [ref=e10]:
+      - tablist "Invoice editor sections" [ref=e11]:
+        - button "រចនា" [ref=e12] [cursor=pointer]
+        - button "មាតិកា" [ref=e13] [cursor=pointer]
+        - button "អ៊ីមែល" [ref=e14] [cursor=pointer]
+      - generic [ref=e15]:
+        - button "ផ្លាស់ប្ដូរគំរូ" [ref=e17] [cursor=pointer]:
+          - generic [ref=e19]: ផ្លាស់ប្ដូរគំរូ
+        - button "កែប្រែឡូហ្គោ" [ref=e31] [cursor=pointer]:
+          - generic [ref=e32]: BD
+          - generic [ref=e33]: កែប្រែឡូហ្គោ
+        - generic [ref=e34]:
+          - button "សាកល្បងពណ៌ផ្សេង" [ref=e35] [cursor=pointer]:
+            - generic [ref=e37]: សាកល្បងពណ៌ផ្សេង
+          - generic "Invoice colour theme" [ref=e127]:
+            - button "Green" [ref=e128] [cursor=pointer]
+            - button "Teal" [ref=e129] [cursor=pointer]
+            - button "Blue" [ref=e130] [cursor=pointer]
+            - button "Navy" [active] [ref=e131] [cursor=pointer]
+            - button "Slate" [ref=e132] [cursor=pointer]
+            - button "Burgundy" [ref=e133] [cursor=pointer]
+            - button "Gold" [ref=e134] [cursor=pointer]
+            - button "Indigo" [ref=e135] [cursor=pointer]
+            - button "Orange" [ref=e136] [cursor=pointer]
+            - button "Purple" [ref=e137] [cursor=pointer]
+        - button "ជ្រើសរើសពុម្ពអក្សរផ្សេង" [ref=e39] [cursor=pointer]:
+          - generic [ref=e40]: Ff
+          - generic [ref=e41]: ជ្រើសរើសពុម្ពអក្សរផ្សេង
+        - button "កែការកំណត់បោះពុម្ព" [ref=e43] [cursor=pointer]:
+          - generic [ref=e45]: កែការកំណត់បោះពុម្ព
+    - main [ref=e46]:
+      - generic [ref=e47]:
+        - generic [ref=e48]:
+          - generic [ref=e49]: BD
+          - generic [ref=e50]:
+            - generic [ref=e51]: Bong Dalin 123
+            - generic [ref=e52]:
+              - generic [ref=e53]: Phnom Penh, Cambodia
+              - generic [ref=e54]: "32421312312"
+        - generic [ref=e55]:
+          - generic [ref=e56]:
+            - heading "INVOICE" [level=1] [ref=e57]
+            - generic [ref=e58]: BILL TO
+            - generic [ref=e59]: E2E Transaction Customer 1778398441612
+            - generic [ref=e60]: "099612370"
+          - generic [ref=e61]:
+            - generic [ref=e62]:
+              - term [ref=e63]: INVOICE#
+              - definition [ref=e64]: INV-00208
+            - generic [ref=e65]:
+              - term [ref=e66]: DATE
+              - definition [ref=e67]: 10-05-2026
+            - generic [ref=e68]:
+              - term [ref=e69]: DUE DATE
+              - definition [ref=e70]: 10-05-2026
+        - table [ref=e71]:
+          - rowgroup [ref=e72]:
+            - row "ITEM QTY UNIT RATE AMOUNT" [ref=e73]:
+              - columnheader "ITEM" [ref=e74]
+              - columnheader "QTY" [ref=e75]
+              - columnheader "UNIT" [ref=e76]
+              - columnheader "RATE" [ref=e77]
+              - columnheader "AMOUNT" [ref=e78]
+          - rowgroup [ref=e79]:
+            - row "345678 1 kg ៛ 80,000.00 ៛ 80,000.00" [ref=e80]:
+              - cell "345678" [ref=e81]:
+                - strong [ref=e82]: "345678"
+              - cell "1" [ref=e83]
+              - cell "kg" [ref=e84]
+              - cell "៛ 80,000.00" [ref=e85]
+              - cell "៛ 80,000.00" [ref=e86]
+        - generic [ref=e87]: សូមអរគុណសម្រាប់ការគាំទ្រ!
+        - generic [ref=e88]:
+          - generic [ref=e89]:
+            - generic [ref=e90]: SUBTOTAL
+            - strong [ref=e91]: ៛ 80,000.00
+          - generic [ref=e92]:
+            - generic [ref=e93]: TOTAL
+            - strong [ref=e94]: ៛ 80,000.00
+          - generic [ref=e95]:
+            - generic [ref=e96]: PAYMENT RECEIVED
+            - strong [ref=e97]: ៛ 70,000.00
+          - generic [ref=e98]:
+            - generic [ref=e99]: BALANCE DUE
+            - strong [ref=e100]: ៛ 10,000.00
+        - generic [ref=e101]:
+          - generic [ref=e102]: Payments applied
+          - generic [ref=e103]:
+            - generic [ref=e104]:
+              - generic [ref=e105]: Payment status
+              - strong [ref=e106]: ជំពាក់
+            - generic [ref=e107]:
+              - generic [ref=e108]: Payment date
+              - strong [ref=e109]: 10-05-2026
+            - generic [ref=e110]:
+              - generic [ref=e111]: Total paid
+              - strong [ref=e112]: ៛ 70,000.00
+          - table [ref=e113]:
+            - rowgroup [ref=e114]:
+              - row "METHOD AMOUNT" [ref=e115]:
+                - columnheader "METHOD" [ref=e116]
+                - columnheader "AMOUNT" [ref=e117]
+            - rowgroup [ref=e118]:
+              - row "ទទួលសាច់ប្រាក់ ៛ 40,000.00" [ref=e119]:
+                - cell "ទទួលសាច់ប្រាក់" [ref=e120]
+                - cell "៛ 40,000.00" [ref=e121]
+        - generic [ref=e122]: Page 1 of 1
+  - generic [ref=e123]:
+    - button "មើល PDF ជាមុន" [ref=e124] [cursor=pointer]
+    - button "Print" [ref=e125] [cursor=pointer]
+    - button "Done" [ref=e126] [cursor=pointer]

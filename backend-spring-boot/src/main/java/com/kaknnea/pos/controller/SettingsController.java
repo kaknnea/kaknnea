@@ -34,7 +34,7 @@ public class SettingsController {
     }
 
     @GetMapping("/business")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("isAuthenticated()")
     public SettingsDtos.BusinessSettingsResponse getBusiness() {
         return settingsService.getBusiness();
     }
@@ -46,7 +46,7 @@ public class SettingsController {
     }
 
     @GetMapping("/invoice")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("isAuthenticated()")
     public SettingsDtos.InvoiceSettingsResponse getInvoice() {
         return settingsService.getInvoice();
     }
@@ -57,8 +57,13 @@ public class SettingsController {
         return settingsService.updateInvoice(request);
     }
 
+    @GetMapping("/public")
+    public SettingsDtos.PublicSettingsResponse getPublic() {
+        return settingsService.getPublic();
+    }
+
     @GetMapping("/general")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("isAuthenticated()")
     public SettingsDtos.GeneralSettingsResponse getGeneral() {
         return settingsService.getGeneral();
     }
@@ -144,7 +149,7 @@ public class SettingsController {
     }
 
     @GetMapping("/currencies")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("isAuthenticated()")
     public Page<SettingsDtos.CurrencyResponse> listCurrencies(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) Boolean active,

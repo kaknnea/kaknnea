@@ -1,0 +1,428 @@
+- generic [ref=e2]:
+  - generic [ref=e4]:
+    - banner [ref=e5]:
+      - link "ទៅផ្ទាំងគ្រប់គ្រង" [ref=e235] [cursor=pointer]:
+        - /url: /dashboard
+        - img "ឡូហ្គោ" [ref=e236]
+        - generic [ref=e8]:
+          - generic [ref=e9]: KAKNNEA
+          - generic [ref=e10]: POS
+      - navigation "ម៉ឺនុយចម្បង" [ref=e237]:
+        - button "បង្កើត" [ref=e238] [cursor=pointer]:
+          - img [ref=e15]
+        - button "បញ្ជី" [ref=e239] [cursor=pointer]:
+          - img [ref=e20]
+          - generic [ref=e22]: បញ្ជី
+        - button "ការលក់" [ref=e240] [cursor=pointer]:
+          - img [ref=e26]
+          - generic [ref=e28]: ការលក់
+        - button "ការទិញ" [ref=e241] [cursor=pointer]:
+          - img [ref=e32]
+          - generic [ref=e34]: ការទិញ
+        - button "ស្តុក" [ref=e242] [cursor=pointer]:
+          - img [ref=e38]
+          - generic [ref=e40]: ស្តុក
+        - button "បុគ្គលិក" [ref=e243] [cursor=pointer]:
+          - img [ref=e44]
+          - generic [ref=e46]: បុគ្គលិក
+        - button "ផ្សេងៗ" [ref=e244] [cursor=pointer]:
+          - img [ref=e50]
+          - generic [ref=e52]: ផ្សេងៗ
+        - button "របាយការណ៍" [ref=e245] [cursor=pointer]:
+          - img [ref=e56]
+          - generic [ref=e58]: របាយការណ៍
+      - generic [ref=e59]:
+        - generic [ref=e60]:
+          - button "ប្ដូរទៅភាសាខ្មែរ" [ref=e246] [cursor=pointer]: KM
+          - button "ប្ដូរទៅភាសាអង់គ្លេស" [ref=e247] [cursor=pointer]: EN
+        - button "បើកម៉ឺនុយគណនី" [ref=e248] [cursor=pointer]:
+          - generic [ref=e65]: OU
+          - generic [ref=e66]:
+            - generic [ref=e67]: Owner User
+            - generic [ref=e68]: OWNER
+          - img [ref=e70]
+    - main [ref=e72]:
+      - generic [ref=e74]:
+        - generic [ref=e75]:
+          - generic [ref=e76]:
+            - generic [ref=e249]:
+              - button "Sale" [ref=e250] [cursor=pointer]:
+                - img [ref=e252]
+                - generic [ref=e254]: Sale
+              - button "Sales Activity" [ref=e255] [cursor=pointer]:
+                - img [ref=e257]
+                - generic [ref=e259]: Sales Activity
+            - button "More Options" [ref=e79] [cursor=pointer]:
+              - img [ref=e81]
+              - generic [ref=e83]: More Options
+          - generic [ref=e84]:
+            - generic [ref=e86]:
+              - button "Takeaway" [ref=e260] [cursor=pointer]:
+                - img [ref=e262]
+                - generic [ref=e264]: Takeaway
+              - button "Delivery" [ref=e265] [cursor=pointer]:
+                - img [ref=e267]
+                - generic [ref=e269]: Delivery
+            - button "Keyboard shortcuts" [ref=e111] [cursor=pointer]:
+              - img [ref=e113]
+        - generic [ref=e115]:
+          - generic [ref=e116]:
+            - generic [ref=e119]:
+              - button "All Items" [ref=e120] [cursor=pointer]:
+                - img [ref=e122]
+                - text: ទាំងអស់
+              - button "Beverages" [ref=e270] [cursor=pointer]:
+                - img [ref=e272]
+                - text: Beverages
+              - button "Grocery Staples" [ref=e273] [cursor=pointer]:
+                - img [ref=e275]
+                - text: Grocery Staples
+              - button "Frozen Food" [ref=e277] [cursor=pointer]:
+                - img [ref=e279]
+                - text: Frozen Food
+              - button "Household" [ref=e281] [cursor=pointer]:
+                - img [ref=e283]
+                - text: Household
+              - button "Snacks" [ref=e285] [cursor=pointer]:
+                - img [ref=e287]
+                - text: Snacks
+              - button "Wholesale Packs" [ref=e288] [cursor=pointer]:
+                - img [ref=e290]
+                - text: Wholesale Packs
+            - generic [ref=e124]:
+              - generic [ref=e125]:
+                - generic [ref=e126]:
+                  - img [ref=e129]
+                  - generic [ref=e131]:
+                    - generic [ref=e132]: ស្វែងរកផលិតផល
+                    - generic [ref=e133]: ស្វែងរកទំនិញ
+                - generic [ref=e292]:
+                  - generic [ref=e293]: "12"
+                  - generic [ref=e294]: ផលិតផល
+              - generic [ref=e134]:
+                - img [ref=e137]
+                - textbox "ស្វែងរកផលិតផលតាមឈ្មោះ ឬស្កេនបារកូដ..." [ref=e295]
+                - button "Scan barcode" [ref=e141] [cursor=pointer]:
+                  - img [ref=e143]
+              - generic [ref=e297]:
+                - button "348 EACH Add to cart Pure Water 500ml Beverages ៛ 2,000 / EACH" [ref=e299] [cursor=pointer]:
+                  - generic [ref=e300]:
+                    - img [ref=e304]
+                    - generic [ref=e305]:
+                      - text: "348"
+                      - generic [ref=e306]: EACH
+                    - button "Add to cart" [ref=e307]:
+                      - img [ref=e309]
+                  - generic [ref=e311]:
+                    - generic "Pure Water 500ml" [ref=e313]
+                    - generic [ref=e315]:
+                      - img [ref=e317]
+                      - generic [ref=e318]: Beverages
+                    - generic [ref=e319]:
+                      - generic [ref=e320]:
+                        - generic [ref=e321]: ៛
+                        - generic [ref=e322]: 2,000
+                      - generic [ref=e323]: / EACH
+                - button "171 EACH 1 Add to cart Cola Can 330ml Beverages ៛ 3,500 / EACH" [active] [ref=e621] [cursor=pointer]:
+                  - generic [ref=e326]:
+                    - img [ref=e330]
+                    - generic [ref=e331]:
+                      - text: "171"
+                      - generic [ref=e332]: EACH
+                    - generic [ref=e623]: "1"
+                    - button "Add to cart" [ref=e333]:
+                      - img [ref=e335]
+                  - generic [ref=e337]:
+                    - generic "Cola Can 330ml" [ref=e339]
+                    - generic [ref=e341]:
+                      - img [ref=e343]
+                      - generic [ref=e344]: Beverages
+                    - generic [ref=e345]:
+                      - generic [ref=e346]:
+                        - generic [ref=e347]: ៛
+                        - generic [ref=e348]: 3,500
+                      - generic [ref=e349]: / EACH
+                - button "116 EACH Add to cart Energy Drink 250ml Beverages ៛ 4,500 / EACH" [ref=e351] [cursor=pointer]:
+                  - generic [ref=e352]:
+                    - img [ref=e356]
+                    - generic [ref=e357]:
+                      - text: "116"
+                      - generic [ref=e358]: EACH
+                    - button "Add to cart" [ref=e359]:
+                      - img [ref=e361]
+                  - generic [ref=e363]:
+                    - generic "Energy Drink 250ml" [ref=e365]
+                    - generic [ref=e367]:
+                      - img [ref=e369]
+                      - generic [ref=e370]: Beverages
+                    - generic [ref=e371]:
+                      - generic [ref=e372]:
+                        - generic [ref=e373]: ៛
+                        - generic [ref=e374]: 4,500
+                      - generic [ref=e375]: / EACH
+                - button "36 PACK Add to cart Jasmine Rice 5kg Grocery Staples ៛ 39,000 / PACK" [ref=e377] [cursor=pointer]:
+                  - generic [ref=e378]:
+                    - img [ref=e382]
+                    - generic [ref=e383]:
+                      - text: "36"
+                      - generic [ref=e384]: PACK
+                    - button "Add to cart" [ref=e385]:
+                      - img [ref=e387]
+                  - generic [ref=e389]:
+                    - generic "Jasmine Rice 5kg" [ref=e391]
+                    - generic [ref=e393]:
+                      - img [ref=e395]
+                      - generic [ref=e397]: Grocery Staples
+                    - generic [ref=e398]:
+                      - generic [ref=e399]:
+                        - generic [ref=e400]: ៛
+                        - generic [ref=e401]: 39,000
+                      - generic [ref=e402]: / PACK
+                - button "63 EACH Add to cart Cooking Oil 1L Grocery Staples ៛ 12,000 / EACH" [ref=e404] [cursor=pointer]:
+                  - generic [ref=e405]:
+                    - img [ref=e409]
+                    - generic [ref=e411]:
+                      - text: "63"
+                      - generic [ref=e412]: EACH
+                    - button "Add to cart" [ref=e413]:
+                      - img [ref=e415]
+                  - generic [ref=e417]:
+                    - generic "Cooking Oil 1L" [ref=e419]
+                    - generic [ref=e421]:
+                      - img [ref=e423]
+                      - generic [ref=e425]: Grocery Staples
+                    - generic [ref=e426]:
+                      - generic [ref=e427]:
+                        - generic [ref=e428]: ៛
+                        - generic [ref=e429]: 12,000
+                      - generic [ref=e430]: / EACH
+                - button "78 EACH Add to cart Fish Sauce 700ml Grocery Staples ៛ 6,500 / EACH" [ref=e432] [cursor=pointer]:
+                  - generic [ref=e433]:
+                    - img [ref=e437]
+                    - generic [ref=e438]:
+                      - text: "78"
+                      - generic [ref=e439]: EACH
+                    - button "Add to cart" [ref=e440]:
+                      - img [ref=e442]
+                  - generic [ref=e444]:
+                    - generic "Fish Sauce 700ml" [ref=e446]
+                    - generic [ref=e448]:
+                      - img [ref=e450]
+                      - generic [ref=e452]: Grocery Staples
+                    - generic [ref=e453]:
+                      - generic [ref=e454]:
+                        - generic [ref=e455]: ៛
+                        - generic [ref=e456]: 6,500
+                      - generic [ref=e457]: / EACH
+                - button "7 BOX Add to cart Instant Noodle Box 30pcs Wholesale Packs ៛ 48,000 / BOX" [ref=e459] [cursor=pointer]:
+                  - generic [ref=e460]:
+                    - img [ref=e464]
+                    - generic [ref=e465]:
+                      - text: "7"
+                      - generic [ref=e466]: BOX
+                    - button "Add to cart" [ref=e467]:
+                      - img [ref=e469]
+                  - generic [ref=e471]:
+                    - generic "Instant Noodle Box 30pcs" [ref=e473]
+                    - generic [ref=e475]:
+                      - img [ref=e477]
+                      - generic [ref=e479]: Wholesale Packs
+                    - generic [ref=e480]:
+                      - generic [ref=e481]:
+                        - generic [ref=e482]: ៛
+                        - generic [ref=e483]: 48,000
+                      - generic [ref=e484]: / BOX
+                - button "25 PACK Add to cart Frozen Meatball 1kg Frozen Food ៛ 18,000 / PACK" [ref=e486] [cursor=pointer]:
+                  - generic [ref=e487]:
+                    - img [ref=e491]
+                    - generic [ref=e492]:
+                      - text: "25"
+                      - generic [ref=e493]: PACK
+                    - button "Add to cart" [ref=e494]:
+                      - img [ref=e496]
+                  - generic [ref=e498]:
+                    - generic "Frozen Meatball 1kg" [ref=e500]
+                    - generic [ref=e502]:
+                      - img [ref=e504]
+                      - generic [ref=e506]: Frozen Food
+                    - generic [ref=e507]:
+                      - generic [ref=e508]:
+                        - generic [ref=e509]: ៛
+                        - generic [ref=e510]: 18,000
+                      - generic [ref=e511]: / PACK
+                - button "28 PACK Add to cart Pork Sausage 1kg Frozen Food ៛ 22,000 / PACK" [ref=e513] [cursor=pointer]:
+                  - generic [ref=e514]:
+                    - img [ref=e518]
+                    - generic [ref=e519]:
+                      - text: "28"
+                      - generic [ref=e520]: PACK
+                    - button "Add to cart" [ref=e521]:
+                      - img [ref=e523]
+                  - generic [ref=e525]:
+                    - generic "Pork Sausage 1kg" [ref=e527]
+                    - generic [ref=e529]:
+                      - img [ref=e531]
+                      - generic [ref=e533]: Frozen Food
+                    - generic [ref=e534]:
+                      - generic [ref=e535]:
+                        - generic [ref=e536]: ៛
+                        - generic [ref=e537]: 22,000
+                      - generic [ref=e538]: / PACK
+                - button "27 PACK Add to cart Laundry Detergent 3kg Household ៛ 28,000 / PACK" [ref=e540] [cursor=pointer]:
+                  - generic [ref=e541]:
+                    - img [ref=e545]
+                    - generic [ref=e547]:
+                      - text: "27"
+                      - generic [ref=e548]: PACK
+                    - button "Add to cart" [ref=e549]:
+                      - img [ref=e551]
+                  - generic [ref=e553]:
+                    - generic "Laundry Detergent 3kg" [ref=e555]
+                    - generic [ref=e557]:
+                      - img [ref=e559]
+                      - generic [ref=e561]: Household
+                    - generic [ref=e562]:
+                      - generic [ref=e563]:
+                        - generic [ref=e564]: ៛
+                        - generic [ref=e565]: 28,000
+                      - generic [ref=e566]: / PACK
+                - button "230 EACH Add to cart Potato Chips 80g Snacks ៛ 4,500 / EACH" [ref=e568] [cursor=pointer]:
+                  - generic [ref=e569]:
+                    - img [ref=e573]
+                    - generic [ref=e574]:
+                      - text: "230"
+                      - generic [ref=e575]: EACH
+                    - button "Add to cart" [ref=e576]:
+                      - img [ref=e578]
+                  - generic [ref=e580]:
+                    - generic "Potato Chips 80g" [ref=e582]
+                    - generic [ref=e584]:
+                      - img [ref=e586]
+                      - generic [ref=e587]: Snacks
+                    - generic [ref=e588]:
+                      - generic [ref=e589]:
+                        - generic [ref=e590]: ៛
+                        - generic [ref=e591]: 4,500
+                      - generic [ref=e592]: / EACH
+                - button "53 PACK Add to cart Shopping Bag Pack 50pcs Household ៛ 12,000 / PACK" [ref=e594] [cursor=pointer]:
+                  - generic [ref=e595]:
+                    - img [ref=e599]
+                    - generic [ref=e601]:
+                      - text: "53"
+                      - generic [ref=e602]: PACK
+                    - button "Add to cart" [ref=e603]:
+                      - img [ref=e605]
+                  - generic [ref=e607]:
+                    - generic "Shopping Bag Pack 50pcs" [ref=e609]
+                    - generic [ref=e611]:
+                      - img [ref=e613]
+                      - generic [ref=e615]: Household
+                    - generic [ref=e616]:
+                      - generic [ref=e617]:
+                        - generic [ref=e618]: ៛
+                        - generic [ref=e619]: 12,000
+                      - generic [ref=e620]: / PACK
+          - generic [ref=e156]:
+            - generic [ref=e157]:
+              - generic [ref=e158]:
+                - generic [ref=e159]:
+                  - img [ref=e162]
+                  - generic [ref=e164]:
+                    - generic [ref=e165]: អតិថិជន
+                    - generic [ref=e166]: 5 បានចុះឈ្មោះ
+                - button "New" [ref=e167] [cursor=pointer]:
+                  - img [ref=e169]
+                  - generic [ref=e171]: New
+              - generic [ref=e172] [cursor=pointer]:
+                - img [ref=e175]
+                - generic [ref=e177]:
+                  - generic [ref=e178]: អតិថិជនដើរចូល
+                  - generic [ref=e179]: Tap to assign customer
+                - img [ref=e182]
+            - generic [ref=e207]:
+              - generic [ref=e208]:
+                - generic [ref=e209]: CART
+                - generic [ref=e210]:
+                  - generic [ref=e624]: 1 unit
+                  - generic [ref=e211]: 1 item
+              - generic [ref=e625]:
+                - generic [ref=e627]: យកចេញ
+                - generic [ref=e628]:
+                  - generic [ref=e629]:
+                    - img [ref=e633]
+                    - generic [ref=e635]:
+                      - generic [ref=e636]:
+                        - generic [ref=e637]: "#1"
+                        - generic [ref=e638]:
+                          - generic [ref=e639]: Cola Can 330ml
+                          - generic [ref=e640]:
+                            - generic [ref=e641]: Cola Can 330ml
+                            - generic [ref=e642]: ឯកតា
+                      - generic [ref=e643]:
+                        - generic "ចុចដើម្បីកែសម្រួលតម្លៃឯកតា" [ref=e644] [cursor=pointer]: ៛ 3,500
+                        - generic [ref=e645]: ×
+                        - generic [ref=e646]: "1"
+                        - generic [ref=e647]: =
+                        - generic [ref=e648]: ៛ 3,500
+                    - button "យកចេញ" [ref=e649] [cursor=pointer]:
+                      - img [ref=e651]
+                  - generic [ref=e653]:
+                    - generic [ref=e654]:
+                      - button "Remove item" [ref=e655] [cursor=pointer]:
+                        - img [ref=e657]
+                      - generic "ប៉ះដើម្បីកែសម្រួលបរិមាណ" [ref=e659] [cursor=pointer]: "1"
+                      - button "បង្កើនបរិមាណ" [ref=e660] [cursor=pointer]:
+                        - img [ref=e662]
+                    - button "កំណត់សម្គាល់" [ref=e664] [cursor=pointer]:
+                      - img [ref=e666]
+                      - generic [ref=e668]: កំណត់សម្គាល់
+              - generic [ref=e221]:
+                - generic [ref=e222]:
+                  - generic [ref=e224]: 1 product, 1 unit
+                  - generic [ref=e225]:
+                    - generic [ref=e226]: សរុបរង
+                    - generic [ref=e227]: ៛ 3,500
+                - generic [ref=e229]:
+                  - generic [ref=e231]: ត្រូវបង់
+                  - generic [ref=e232]:
+                    - generic [ref=e233]: ៛ 3,500
+                    - generic [ref=e234]: ≈ ៛ 0.85
+              - generic [ref=e670]:
+                - button "បង់ឥឡូវ (Enter)" [ref=e672] [cursor=pointer]:
+                  - generic [ref=e673]:
+                    - img [ref=e675]
+                    - generic [ref=e677]: បង់ឥឡូវ
+                  - generic [ref=e678]: ៛ 3,500
+                - generic [ref=e679]:
+                  - generic [ref=e680]: សកម្មភាពរហ័ស
+                  - generic [ref=e681]: បង់ បង្កើតព្រាង ឬជំពាក់
+                - generic [ref=e682]:
+                  - generic [ref=e683]:
+                    - button "រក្សាទុកជាព្រាង" [ref=e685] [cursor=pointer]:
+                      - img [ref=e687]
+                      - text: រក្សាទុកជាព្រាង
+                    - button "បន្ថែមការបញ្ចុះតម្លៃ" [ref=e690] [cursor=pointer]:
+                      - img [ref=e692]
+                      - text: បញ្ចុះតម្លៃ
+                    - button "បន្ថែមចំណាំការបញ្ជាទិញ" [ref=e695] [cursor=pointer]:
+                      - img [ref=e697]
+                      - text: កំណត់សម្គាល់
+                    - button "ជ្រើសរើសអតិថិជនដើម្បីបើកលក់ជំពាក់" [disabled] [ref=e700]:
+                      - img [ref=e702]
+                      - text: លក់ជំពាក់
+                  - button "លុបបញ្ជីទិញ" [ref=e705] [cursor=pointer]:
+                    - img [ref=e707]
+                    - text: សម្អាត
+    - generic:
+      - alert:
+        - generic [ref=e710]:
+          - generic [ref=e711]:
+            - generic [ref=e712]: ✓
+            - generic [ref=e713]: Added Cola Can 330ml to cart
+          - button "បិទ" [ref=e714] [cursor=pointer]: ✕
+  - generic [ref=e716]:
+    - img [ref=e719]
+    - generic [ref=e721]:
+      - heading "Server error. Our team has been notified." [level=3] [ref=e722]
+      - paragraph [ref=e723]: "failed to lazily initialize a collection of role: com.kaknnea.pos.domain.Product.modifierGroups: could not initialize proxy - no Session"
+    - button "✕" [ref=e724] [cursor=pointer]

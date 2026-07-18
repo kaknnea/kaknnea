@@ -8,9 +8,13 @@ import com.kaknnea.pos.repository.SupplierCatalogItemRepository;
 import com.kaknnea.pos.repository.SupplierInvoiceRepository;
 import com.kaknnea.pos.repository.SupplierRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -31,14 +35,31 @@ public class SupplierService {
         this.purchaseOrderRepository = purchaseOrderRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<SupplierDtos.SupplierResponse> list() {
-        return supplierRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
+        Map<Long, Long> catalogCounts = catalogCountsBySupplier();
+        Map<Long, BigDecimal> openPayables = openPayablesBySupplier();
+        Map<Long, Instant> lastPurchaseDates = lastPurchaseDatesBySupplier();
+        return supplierRepository.findAll().stream()
+                .map(supplier -> toResponse(
+                        supplier,
+                        catalogCounts.getOrDefault(supplier.getId(), 0L),
+                        openPayables.getOrDefault(supplier.getId(), BigDecimal.ZERO),
+                        lastPurchaseDates.get(supplier.getId())))
+                .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public SupplierDtos.SupplierResponse get(Long id) {
-        return toResponse(supplierRepository.findById(id).orElseThrow(() -> new ApiException("Supplier not found")));
+        Supplier supplier = supplierRepository.findById(id).orElseThrow(() -> new ApiException("Supplier not found"));
+        return toResponse(
+                supplier,
+                supplierCatalogItemRepository.countBySupplierId(id),
+                supplierInvoiceRepository.sumOpenPayablesBySupplierId(id),
+                purchaseOrderRepository.findLatestOrderedAtBySupplierId(id));
     }
 
+    @Transactional
     public SupplierDtos.SupplierResponse create(SupplierDtos.SupplierRequest request) {
         Supplier supplier = new Supplier();
         supplier.setName(request.getName());
@@ -55,6 +76,7 @@ public class SupplierService {
         return toResponse(supplierRepository.save(supplier));
     }
 
+    @Transactional
     public SupplierDtos.SupplierResponse update(Long id, SupplierDtos.SupplierRequest request) {
         Supplier supplier = supplierRepository.findById(id).orElseThrow(() -> new ApiException("Supplier not found"));
         supplier.setName(request.getName());
@@ -71,6 +93,7 @@ public class SupplierService {
         return toResponse(supplierRepository.save(supplier));
     }
 
+    @Transactional
     public void delete(Long id) {
         Supplier supplier = supplierRepository.findById(id).orElseThrow(() -> new ApiException("Supplier not found"));
         supplierCatalogItemRepository.deleteAllBySupplierId(id);
@@ -78,6 +101,19 @@ public class SupplierService {
     }
 
     private SupplierDtos.SupplierResponse toResponse(Supplier supplier) {
+        Long supplierId = supplier.getId();
+        return toResponse(
+                supplier,
+                supplierId == null ? 0L : supplierCatalogItemRepository.countBySupplierId(supplierId),
+                supplierId == null ? BigDecimal.ZERO : supplierInvoiceRepository.sumOpenPayablesBySupplierId(supplierId),
+                supplierId == null ? null : purchaseOrderRepository.findLatestOrderedAtBySupplierId(supplierId));
+    }
+
+    private SupplierDtos.SupplierResponse toResponse(
+            Supplier supplier,
+            Long catalogItemCount,
+            BigDecimal openPayable,
+            Instant lastPurchaseDate) {
         SupplierDtos.SupplierResponse resp = new SupplierDtos.SupplierResponse();
         resp.setId(supplier.getId());
         resp.setName(supplier.getName());
@@ -91,17 +127,30 @@ public class SupplierService {
         resp.setDefaultCurrency(supplier.getDefaultCurrency());
         resp.setActive(supplier.isActive());
         resp.setNotes(supplier.getNotes());
-        resp.setCatalogItemCount(supplierCatalogItemRepository.countBySupplierId(supplier.getId()));
-        resp.setOpenPayable(supplierInvoiceRepository.findAll().stream()
-                .filter(invoice -> invoice.getSupplier().getId().equals(supplier.getId()))
-                .map(invoice -> invoice.getOutstandingAmount() == null ? BigDecimal.ZERO : invoice.getOutstandingAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
-        resp.setLastPurchaseDate(purchaseOrderRepository.findAll().stream()
-                .filter(order -> order.getSupplier().getId().equals(supplier.getId()))
-                .map(order -> order.getOrderedAt() == null ? null : order.getOrderedAt().toString())
-                .filter(value -> value != null)
-                .max(String::compareTo)
-                .orElse(null));
+        resp.setCatalogItemCount(catalogItemCount == null ? 0L : catalogItemCount);
+        resp.setOpenPayable(openPayable == null ? BigDecimal.ZERO : openPayable);
+        resp.setLastPurchaseDate(lastPurchaseDate == null ? null : lastPurchaseDate.toString());
         return resp;
+    }
+
+    private Map<Long, Long> catalogCountsBySupplier() {
+        Map<Long, Long> counts = new HashMap<>();
+        supplierCatalogItemRepository.summarizeCountsBySupplier()
+                .forEach(row -> counts.put((Long) row[0], ((Number) row[1]).longValue()));
+        return counts;
+    }
+
+    private Map<Long, BigDecimal> openPayablesBySupplier() {
+        Map<Long, BigDecimal> payables = new HashMap<>();
+        supplierInvoiceRepository.summarizeOpenPayablesBySupplier()
+                .forEach(row -> payables.put((Long) row[0], (BigDecimal) row[1]));
+        return payables;
+    }
+
+    private Map<Long, Instant> lastPurchaseDatesBySupplier() {
+        Map<Long, Instant> dates = new HashMap<>();
+        purchaseOrderRepository.summarizeLatestOrderedAtBySupplier()
+                .forEach(row -> dates.put((Long) row[0], (Instant) row[1]));
+        return dates;
     }
 }

@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KAKNNEA POS — UI/UX Mockup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f1f5f9; color: #1e293b; }
+
+  /* ── NAV ── */
+  .nav { background: #1e40af; color: white; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  .nav h1 { font-size: 18px; font-weight: 700; }
+  .nav-tabs { display: flex; gap: 8px; margin-left: auto; }
+  .nav-tab { padding: 6px 16px; border-radius: 20px; cursor: pointer; font-size: 13px; border: 1.5px solid rgba(255,255,255,0.4); color: white; background: transparent; transition: all .2s; }
+  .nav-tab.active, .nav-tab:hover { background: white; color: #1e40af; }
+
+  /* ── SCREENS ── */
+  .screen { display: none; padding: 20px; min-height: calc(100vh - 52px); }
+  .screen.active { display: flex; flex-direction: column; gap: 16px; }
+
+  /* ── LABELS ── */
+  .screen-label { font-size: 13px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+
+  /* ── CARDS ── */
+  .card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card-header { padding: 14px 16px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+  .card-body { padding: 16px; }
+
+  /* ── POS LAYOUT ── */
+  .pos-layout { display: grid; grid-template-columns: 1fr 360px; gap: 16px; flex: 1; }
+  .pos-left { display: flex; flex-direction: column; gap: 12px; }
+  .pos-right { display: flex; flex-direction: column; gap: 0; }
+
+  /* ── CUSTOMER BANNER ── */
+  .customer-banner { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .customer-banner.no-customer { background: #f8fafc; border: 1.5px dashed #cbd5e1; cursor: pointer; justify-content: center; color: #94a3b8; gap: 8px; }
+  .customer-banner.no-customer:hover { border-color: #2b6cee; color: #2b6cee; background: #eff6ff; }
+  .cust-name { font-weight: 700; font-size: 15px; }
+  .cust-meta { font-size: 12px; color: #64748b; margin-top: 2px; }
+  .cust-balance { text-align: right; }
+  .balance-row { font-size: 12px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .balance-row .label { color: #64748b; }
+  .balance-row .owes { color: #ef4444; font-weight: 700; }
+  .balance-row .avail { color: #16a34a; font-weight: 700; }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge-red { background: #fee2e2; color: #ef4444; }
+  .badge-green { background: #dcfce7; color: #16a34a; }
+  .badge-blue { background: #dbeafe; color: #2563eb; }
+  .badge-orange { background: #ffedd5; color: #ea580c; }
+  .badge-gray { background: #f1f5f9; color: #64748b; }
+
+  /* ── CART ── */
+  .cart-panel { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); display: flex; flex-direction: column; height: 100%; }
+  .cart-header { padding: 14px 16px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+  .cart-items { flex: 1; overflow-y: auto; padding: 8px; }
+  .cart-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; margin-bottom: 4px; background: #f8fafc; }
+  .cart-item-name { flex: 1; font-size: 14px; font-weight: 500; }
+  .cart-item-qty { display: flex; align-items: center; gap: 6px; }
+  .qty-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #cbd5e1; background: white; cursor: pointer; font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center; color: #475569; }
+  .qty-btn:hover { border-color: #2b6cee; color: #2b6cee; }
+  .cart-item-price { font-size: 14px; font-weight: 600; color: #1e40af; min-width: 64px; text-align: right; }
+  .cart-totals { border-top: 1px solid #e2e8f0; padding: 14px 16px; }
+  .totals-row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; color: #64748b; }
+  .totals-row.grand { font-size: 17px; font-weight: 700; color: #1e293b; margin-top: 8px; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+  .totals-row.deposit { color: #ea580c; }
+  .totals-row.due { font-size: 16px; font-weight: 700; color: #1e40af; }
+  .totals-row.paid-so-far { color: #16a34a; }
+
+  /* DEPOSIT INPUT */
+  .deposit-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .deposit-input { flex: 1; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; font-size: 14px; outline: none; }
+  .deposit-input:focus { border-color: #2b6cee; }
+  .deposit-label { font-size: 13px; color: #64748b; white-space: nowrap; }
+
+  /* BUTTONS */
+  .btn { padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; font-size: 14px; font-weight: 600; transition: all .15s; }
+  .btn-primary { background: #2b6cee; color: white; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-secondary { background: #f1f5f9; color: #475569; }
+  .btn-secondary:hover { background: #e2e8f0; }
+  .btn-danger { background: #fee2e2; color: #ef4444; }
+  .btn-green { background: #dcfce7; color: #16a34a; }
+  .btn-orange { background: #ffedd5; color: #ea580c; }
+  .btn-full { width: 100%; }
+  .btn-checkout { background: linear-gradient(135deg, #2b6cee, #1d4ed8); color: white; padding: 16px; font-size: 16px; border-radius: 12px; width: 100%; margin-top: 10px; }
+  .btn-checkout:hover { opacity: .9; }
+  .cart-actions { display: flex; gap: 8px; margin-bottom: 10px; }
+  .cart-actions .btn { flex: 1; font-size: 13px; padding: 8px; }
+
+  /* ── PAYMENT MODAL ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 16px; width: 560px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+  .modal-header h2 { font-size: 18px; font-weight: 700; }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #94a3b8; line-height: 1; }
+  .modal-close:hover { color: #475569; }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid #e2e8f0; display: flex; gap: 10px; }
+  .modal-footer .btn { flex: 1; padding: 14px; font-size: 15px; }
+
+  /* SUMMARY STRIP */
+  .summary-strip { background: #f8fafc; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
+  .summary-strip-row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; color: #64748b; }
+  .summary-strip-row.main { font-size: 17px; font-weight: 700; color: #1e293b; }
+  .summary-strip-row.due { font-size: 20px; font-weight: 800; color: #1e40af; }
+
+  /* PAYMENT METHODS */
+  .method-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .method-tab { padding: 8px 16px; border-radius: 8px; border: 2px solid #e2e8f0; cursor: pointer; font-size: 14px; font-weight: 500; transition: all .15s; display: flex; align-items: center; gap: 6px; }
+  .method-tab:hover, .method-tab.active { border-color: #2b6cee; background: #eff6ff; color: #1e40af; }
+  .method-tab .method-icon { font-size: 18px; }
+
+  /* PAYMENT ENTRIES */
+  .payment-entry { display: flex; align-items: center; gap: 10px; padding: 10px; background: #f8fafc; border-radius: 8px; margin-bottom: 8px; }
+  .payment-entry .method-pill { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .payment-entry .amount-input { flex: 1; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; font-size: 15px; font-weight: 600; text-align: right; outline: none; }
+  .payment-entry .amount-input:focus { border-color: #2b6cee; }
+  .payment-entry .remove-btn { color: #ef4444; cursor: pointer; font-size: 18px; background: none; border: none; }
+
+  /* REMAINING BAR */
+  .remaining-bar { background: #f8fafc; border-radius: 10px; padding: 12px 16px; margin-top: 16px; }
+  .remaining-bar .r-row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .remaining-bar .r-remaining { font-size: 18px; font-weight: 700; }
+  .remaining-bar .r-remaining.zero { color: #16a34a; }
+  .remaining-bar .r-remaining.positive { color: #ef4444; }
+  .remaining-bar .r-change { color: #16a34a; font-weight: 600; }
+
+  /* PARTIAL PAY OPTIONS */
+  .partial-options { margin-top: 14px; padding: 14px; background: #fffbeb; border-radius: 10px; border: 1px solid #fde68a; }
+  .partial-options h4 { font-size: 13px; color: #92400e; margin-bottom: 10px; font-weight: 600; }
+  .partial-options-row { display: flex; gap: 8px; }
+
+  /* ── REPAY SCREEN ── */
+  .credit-list { display: flex; flex-direction: column; gap: 10px; }
+  .credit-card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); display: flex; justify-content: space-between; align-items: center; }
+  .credit-card-left { }
+  .credit-card-title { font-weight: 600; font-size: 15px; }
+  .credit-card-meta { font-size: 12px; color: #64748b; margin-top: 3px; }
+  .credit-card-amounts { text-align: right; }
+  .credit-card-total { font-size: 13px; color: #64748b; }
+  .credit-card-owed { font-size: 18px; font-weight: 700; color: #ef4444; }
+  .credit-card-due { font-size: 12px; color: #ea580c; }
+  .collect-btn { margin-top: 8px; }
+
+  /* ── REPAY MODAL ── */
+  .repay-summary { background: #fef2f2; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .repay-summary-row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .repay-summary-row.outstanding { font-size: 18px; font-weight: 700; color: #ef4444; }
+  .quick-amounts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .quick-btn { padding: 8px 14px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: white; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .quick-btn:hover, .quick-btn.active { border-color: #2b6cee; background: #eff6ff; color: #1e40af; }
+
+  /* ── INFO BOXES ── */
+  .info-box { border-radius: 10px; padding: 12px 16px; font-size: 13px; display: flex; gap: 10px; align-items: flex-start; }
+  .info-box.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+  .info-box.warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+  .info-box.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+  .info-icon { font-size: 16px; flex-shrink: 0; }
+
+  /* ── MISC ── */
+  .divider { height: 1px; background: #e2e8f0; margin: 12px 0; }
+  .section-title { font-size: 13px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px; }
+  input[type=text], input[type=number] { font-family: inherit; }
+  .row { display: flex; gap: 10px; }
+  .col { flex: 1; }
+  label { display: block; font-size: 13px; color: #64748b; margin-bottom: 4px; font-weight: 500; }
+  .field-input { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 9px 12px; font-size: 14px; outline: none; }
+  .field-input:focus { border-color: #2b6cee; }
+  select.field-input { cursor: pointer; }
+  .progress-bar { height: 6px; border-radius: 3px; background: #e2e8f0; overflow: hidden; margin-top: 6px; }
+  .progress-fill { height: 100%; border-radius: 3px; background: #2b6cee; transition: width .3s; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<div class="nav">
+  <h1>KAKNNEA POS</h1>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showScreen('pos')">POS Screen</button>
+    <button class="nav-tab" onclick="showScreen('payment')">Payment Modal</button>
+    <button class="nav-tab" onclick="showScreen('partial')">Partial Pay</button>
+    <button class="nav-tab" onclick="showScreen('repay')">Repay Credit</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 1: POS MAIN                   -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen active" id="screen-pos">
+  <div class="screen-label">Screen 1 — POS Main · Customer Banner + Deposit</div>
+  <div class="pos-layout">
+
+    <!-- LEFT: Products (simplified) -->
+    <div class="pos-left">
+      <div class="card">
+        <div class="card-header">🛍 Products</div>
+        <div class="card-body" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+          <div style="background:#f0f9ff;border-radius:10px;padding:14px;text-align:center;cursor:pointer;border:1.5px solid #bae6fd;">
+            <div style="font-size:26px">🥤</div>
+            <div style="font-size:13px;font-weight:600;margin-top:6px">Iced Coffee</div>
+            <div style="font-size:12px;color:#2b6cee;margin-top:2px">4,500 ៛</div>
+          </div>
+          <div style="background:#f0fdf4;border-radius:10px;padding:14px;text-align:center;cursor:pointer;border:1.5px solid #bbf7d0;">
+            <div style="font-size:26px">🍜</div>
+            <div style="font-size:13px;font-weight:600;margin-top:6px">Noodle Soup</div>
+            <div style="font-size:12px;color:#16a34a;margin-top:2px">8,000 ៛</div>
+          </div>
+          <div style="background:#fefce8;border-radius:10px;padding:14px;text-align:center;cursor:pointer;border:1.5px solid #fde68a;">
+            <div style="font-size:26px">🍞</div>
+            <div style="font-size:13px;font-weight:600;margin-top:6px">Baguette</div>
+            <div style="font-size:12px;color:#ca8a04;margin-top:2px">3,000 ៛</div>
+          </div>
+          <div style="background:#fdf2f8;border-radius:10px;padding:14px;text-align:center;cursor:pointer;border:1.5px solid #f5d0fe;">
+            <div style="font-size:26px">🧃</div>
+            <div style="font-size:13px;font-weight:600;margin-top:6px">Fruit Juice</div>
+            <div style="font-size:12px;color:#a21caf;margin-top:2px">5,000 ៛</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOMER BANNER — WITH CUSTOMER -->
+      <div>
+        <div class="screen-label">✅ With Customer Selected — shows old balance</div>
+        <div class="customer-banner">
+          <div>
+            <div class="cust-name">Sok Dara</div>
+            <div class="cust-meta">📱 012 345 678 · VIP Customer</div>
+          </div>
+          <div class="cust-balance">
+            <div class="balance-row">
+              <span class="label">Owes:</span>
+              <span class="owes">45,000 ៛</span>
+              <span class="badge badge-red">Unpaid</span>
+            </div>
+            <div class="balance-row" style="margin-top:4px">
+              <span class="label">Credit Left:</span>
+              <span class="avail">5,000 ៛</span>
+              <span class="badge badge-green">of 50,000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOMER BANNER — NO CUSTOMER -->
+      <div>
+        <div class="screen-label">⬜ No Customer — tap to assign</div>
+        <div class="customer-banner no-customer">
+          <span style="font-size:18px">👤</span>
+          <span style="font-weight:500">Tap to assign customer</span>
+        </div>
+      </div>
+
+      <div class="info-box info">
+        <span class="info-icon">💡</span>
+        <div>Balance is shown the <strong>moment</strong> the cashier selects a customer — before even opening the payment screen. Cashier sees immediately if the customer has unpaid debt.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CART -->
+    <div class="cart-panel">
+      <div class="cart-header">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="color:#2b6cee;font-size:20px">🛒</span>
+          <span style="font-weight:700;font-size:16px">Cart</span>
+          <span class="badge badge-blue">3 items</span>
+        </div>
+        <button class="btn btn-danger" style="padding:6px 10px;font-size:12px">🗑 Clear</button>
+      </div>
+
+      <div class="cart-items">
+        <div class="cart-item">
+          <div class="cart-item-name">Iced Coffee</div>
+          <div class="cart-item-qty">
+            <button class="qty-btn">−</button>
+            <span style="min-width:24px;text-align:center;font-weight:600">2</span>
+            <button class="qty-btn">+</button>
+          </div>
+          <div class="cart-item-price">9,000 ៛</div>
+        </div>
+        <div class="cart-item">
+          <div class="cart-item-name">Noodle Soup</div>
+          <div class="cart-item-qty">
+            <button class="qty-btn">−</button>
+            <span style="min-width:24px;text-align:center;font-weight:600">1</span>
+            <button class="qty-btn">+</button>
+          </div>
+          <div class="cart-item-price">8,000 ៛</div>
+        </div>
+        <div class="cart-item">
+          <div class="cart-item-name">Baguette</div>
+          <div class="cart-item-qty">
+            <button class="qty-btn">−</button>
+            <span style="min-width:24px;text-align:center;font-weight:600">1</span>
+            <button class="qty-btn">+</button>
+          </div>
+          <div class="cart-item-price">3,000 ៛</div>
+        </div>
+      </div>
+
+      <div class="cart-totals">
+        <div class="totals-row"><span>Subtotal</span><span>20,000 ៛</span></div>
+        <div class="totals-row"><span>Discount (10%)</span><span style="color:#ea580c">−2,000 ៛</span></div>
+        <div class="totals-row"><span>Tax (10%)</span><span>1,800 ៛</span></div>
+        <div class="totals-row grand"><span>Grand Total</span><span>19,800 ៛</span></div>
+
+        <!-- DEPOSIT FIELD -->
+        <div class="divider"></div>
+        <div class="section-title">Deposit</div>
+        <div class="deposit-row">
+          <span class="deposit-label">Deposit paid:</span>
+          <input class="deposit-input" type="number" placeholder="0" value="5000" oninput="updateDeposit(this.value)">
+          <span style="font-size:13px;color:#64748b">៛</span>
+        </div>
+        <div class="totals-row deposit" id="deposit-row"><span>− Deposit</span><span>−5,000 ៛</span></div>
+        <div class="totals-row due" id="due-row"><span>Amount Due</span><span>14,800 ៛</span></div>
+
+        <div class="divider"></div>
+        <div class="cart-actions">
+          <button class="btn btn-secondary">⏸ Hold</button>
+          <button class="btn btn-secondary">✕ Void</button>
+        </div>
+        <button class="btn-checkout btn" onclick="showScreen('payment')">
+          💳 Checkout — 14,800 ៛
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 2: PAYMENT MODAL (FULL PAY)   -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-payment">
+  <div class="screen-label">Screen 2 — Payment Modal · Full Payment with Multiple Methods</div>
+  <div style="max-width:580px;margin:0 auto">
+
+    <div class="modal" style="position:relative;display:block;box-shadow:none;">
+      <div class="modal-header">
+        <h2>💳 Payment</h2>
+        <button class="modal-close" onclick="showScreen('pos')">✕</button>
+      </div>
+      <div class="modal-body">
+
+        <!-- SUMMARY -->
+        <div class="summary-strip">
+          <div class="summary-strip-row"><span>Grand Total</span><span style="font-weight:600">19,800 ៛</span></div>
+          <div class="summary-strip-row"><span>Deposit Paid</span><span style="color:#ea580c">−5,000 ៛</span></div>
+          <div class="divider" style="margin:8px 0"></div>
+          <div class="summary-strip-row due"><span>Amount Due</span><span>14,800 ៛</span></div>
+        </div>
+
+        <!-- CUSTOMER BALANCE REMINDER -->
+        <div class="info-box warn" style="margin-bottom:16px">
+          <span class="info-icon">⚠️</span>
+          <div><strong>Sok Dara</strong> has an existing balance of <strong style="color:#ef4444">45,000 ៛</strong> outstanding. Collect this sale's payment fully or set as credit.</div>
+        </div>
+
+        <!-- METHOD SELECTION -->
+        <div class="section-title">Add Payment Method</div>
+        <div class="method-tabs">
+          <div class="method-tab active" onclick="selectMethod(this,'CASH')"><span class="method-icon">💵</span> Cash</div>
+          <div class="method-tab" onclick="selectMethod(this,'CARD')"><span class="method-icon">💳</span> Card</div>
+          <div class="method-tab" onclick="selectMethod(this,'KHQR')"><span class="method-icon">📱</span> KHQR</div>
+          <div class="method-tab" onclick="selectMethod(this,'CHECK')"><span class="method-icon">📄</span> Check</div>
+        </div>
+
+        <!-- PAYMENT ENTRIES -->
+        <div class="section-title">Payments Entered</div>
+        <div id="payment-entries">
+          <div class="payment-entry">
+            <span class="method-pill badge badge-green">💵 Cash</span>
+            <input class="amount-input" type="number" value="14800" oninput="recalculate()">
+            <button class="remove-btn">✕</button>
+          </div>
+        </div>
+
+        <!-- REMAINING BAR -->
+        <div class="remaining-bar">
+          <div class="r-row"><span style="color:#64748b">Total Entered</span><span style="font-weight:600">14,800 ៛</span></div>
+          <div class="r-row"><span style="color:#64748b">Remaining</span><span class="r-remaining zero">0 ៛ ✓</span></div>
+          <div class="r-row"><span style="color:#64748b">Change to return</span><span class="r-change">0 ៛</span></div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="showScreen('pos')">Cancel</button>
+        <button class="btn btn-primary" onclick="showScreen('pos')">✓ Confirm Payment</button>
+      </div>
+    </div>
+
+    <div class="info-box info" style="margin-top:16px">
+      <span class="info-icon">💡</span>
+      <div>Change amount only shows when <strong>Cash</strong> exceeds Amount Due. Non-cash methods cannot exceed Amount Due.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 3: PARTIAL PAY OPTIONS        -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-partial">
+  <div class="screen-label">Screen 3 — Partial Pay · When customer pays less than total</div>
+  <div style="max-width:580px;margin:0 auto">
+
+    <div class="modal" style="position:relative;display:block;box-shadow:none;">
+      <div class="modal-header">
+        <h2>💳 Payment</h2>
+        <button class="modal-close" onclick="showScreen('pos')">✕</button>
+      </div>
+      <div class="modal-body">
+
+        <div class="summary-strip">
+          <div class="summary-strip-row"><span>Grand Total</span><span style="font-weight:600">19,800 ៛</span></div>
+          <div class="summary-strip-row"><span>Deposit Paid</span><span style="color:#ea580c">−5,000 ៛</span></div>
+          <div class="divider" style="margin:8px 0"></div>
+          <div class="summary-strip-row due"><span>Amount Due</span><span>14,800 ៛</span></div>
+        </div>
+
+        <div class="method-tabs">
+          <div class="method-tab active"><span class="method-icon">💵</span> Cash</div>
+          <div class="method-tab"><span class="method-icon">💳</span> Card</div>
+          <div class="method-tab"><span class="method-icon">📱</span> KHQR</div>
+          <div class="method-tab"><span class="method-icon">📄</span> Check</div>
+        </div>
+
+        <div id="partial-entries">
+          <div class="payment-entry">
+            <span class="method-pill badge badge-green">💵 Cash</span>
+            <input class="amount-input" type="number" value="10000" oninput="recalcPartial(this.value)">
+            <button class="remove-btn">✕</button>
+          </div>
+        </div>
+
+        <!-- REMAINING — STILL POSITIVE -->
+        <div class="remaining-bar">
+          <div class="r-row"><span style="color:#64748b">Total Entered</span><span style="font-weight:600">10,000 ៛</span></div>
+          <div class="r-row"><span style="color:#64748b">Remaining</span>
+            <span class="r-remaining positive" id="partial-remaining">4,800 ៛ still needed</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="partial-bar" style="width:68%;background:#f59e0b"></div></div>
+        </div>
+
+        <!-- PARTIAL OPTIONS — shown when remaining > 0 -->
+        <div class="partial-options">
+          <h4>⚠️ 4,800 ៛ still unpaid — choose how to handle:</h4>
+          <div class="partial-options-row">
+            <button class="btn btn-orange" style="flex:1;font-size:13px" onclick="showScreen('pos')">
+              ⏸ Pay 10,000 Now<br><small style="font-weight:400;opacity:.8">Mark PARTIALLY_PAID</small>
+            </button>
+            <button class="btn btn-green" style="flex:1;font-size:13px" onclick="showScreen('pos')">
+              📋 Set as Credit<br><small style="font-weight:400;opacity:.8">Customer pays later</small>
+            </button>
+          </div>
+          <div style="margin-top:8px">
+            <button class="btn btn-secondary btn-full" style="font-size:13px" onclick="">
+              ➕ Add another payment method
+            </button>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer" style="flex-direction:column;gap:8px">
+        <div class="info-box warn" style="font-size:12px">
+          <span>⚠️</span>
+          <span><strong>Credit option</strong> requires a customer to be assigned and will add 4,800 ៛ to their credit balance.</span>
+        </div>
+        <div style="display:flex;gap:10px;width:100%">
+          <button class="btn btn-secondary" style="flex:1" onclick="showScreen('pos')">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 4: REPAY CREDIT SALES         -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-repay">
+  <div class="screen-label">Screen 4 — Repay · Collect payment on existing credit sales</div>
+  <div style="max-width:700px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
+
+    <div class="info-box info">
+      <span class="info-icon">💡</span>
+      <div>Accessed via <strong>Sales History → filter by CREDIT</strong>, or directly from the <strong>Customer Profile</strong>. Cashier taps "Collect Payment" on any credit sale.</div>
+    </div>
+
+    <!-- CREDIT SALES LIST -->
+    <div>
+      <div class="screen-label" style="margin-bottom:8px">Customer: Sok Dara · Total Owed: 45,000 ៛</div>
+      <div class="credit-list">
+
+        <div class="credit-card">
+          <div class="credit-card-left">
+            <div class="credit-card-title">#INV-2026-0042 <span class="badge badge-orange">CREDIT</span></div>
+            <div class="credit-card-meta">📅 Mar 20, 2026 · Due: Apr 19, 2026 · Cashier: Dara</div>
+            <div class="credit-card-meta">🛍 Noodle Soup × 2, Iced Coffee × 1</div>
+          </div>
+          <div style="text-align:right">
+            <div class="credit-card-total">Total: 20,000 ៛</div>
+            <div class="credit-card-total">Paid: 0 ៛</div>
+            <div class="credit-card-owed">Owed: 20,000 ៛</div>
+            <div class="credit-card-due">⏰ Due in 22 days</div>
+            <button class="btn btn-green collect-btn" onclick="openRepayModal(20000, 'INV-2026-0042')">Collect Payment</button>
+          </div>
+        </div>
+
+        <div class="credit-card">
+          <div class="credit-card-left">
+            <div class="credit-card-title">#INV-2026-0039 <span class="badge badge-orange">CREDIT</span></div>
+            <div class="credit-card-meta">📅 Mar 10, 2026 · Due: Apr 9, 2026 · Cashier: Mony</div>
+            <div class="credit-card-meta">🛍 Baguette × 5, Fruit Juice × 3</div>
+          </div>
+          <div style="text-align:right">
+            <div class="credit-card-total">Total: 30,000 ៛</div>
+            <div class="credit-card-total">Paid: 5,000 ៛</div>
+            <div class="credit-card-owed">Owed: 25,000 ៛</div>
+            <div class="credit-card-due" style="color:#ef4444">🔴 Due in 12 days</div>
+            <button class="btn btn-green collect-btn" onclick="openRepayModal(25000, 'INV-2026-0039')">Collect Payment</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- REPAY MODAL                          -->
+<!-- ══════════════════════════════════════ -->
+<div class="modal-overlay" id="repay-modal">
+  <div class="modal" style="width:480px">
+    <div class="modal-header">
+      <div>
+        <h2>Collect Payment</h2>
+        <div style="font-size:13px;color:#64748b;margin-top:2px" id="repay-invoice-label">#INV-2026-0042</div>
+      </div>
+      <button class="modal-close" onclick="closeRepayModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- OUTSTANDING SUMMARY -->
+      <div class="repay-summary">
+        <div class="repay-summary-row"><span style="color:#64748b">Sale Total</span><span id="repay-total">20,000 ៛</span></div>
+        <div class="repay-summary-row"><span style="color:#64748b">Already Paid</span><span style="color:#16a34a">0 ៛</span></div>
+        <div class="divider" style="margin:8px 0"></div>
+        <div class="repay-summary-row outstanding"><span>Outstanding</span><span id="repay-outstanding">20,000 ៛</span></div>
+      </div>
+
+      <!-- QUICK AMOUNTS -->
+      <div class="section-title">Quick Amount</div>
+      <div class="quick-amounts" id="quick-amounts">
+        <button class="quick-btn" onclick="setRepayAmount(5000)">5,000</button>
+        <button class="quick-btn" onclick="setRepayAmount(10000)">10,000</button>
+        <button class="quick-btn active" onclick="setRepayAmount(20000)">Full (20,000)</button>
+      </div>
+
+      <!-- AMOUNT INPUT -->
+      <div class="row" style="margin-bottom:14px">
+        <div class="col">
+          <label>Amount to Collect (៛)</label>
+          <input class="field-input" type="number" id="repay-amount" value="20000" oninput="updateRepayCalc()">
+        </div>
+        <div class="col">
+          <label>Payment Method</label>
+          <select class="field-input">
+            <option>💵 Cash</option>
+            <option>💳 Card</option>
+            <option>📱 KHQR</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- RESULT PREVIEW -->
+      <div class="remaining-bar" id="repay-result">
+        <div class="r-row"><span style="color:#64748b">Collecting</span><span style="font-weight:600" id="repay-collecting">20,000 ៛</span></div>
+        <div class="r-row"><span style="color:#64748b">Remaining after</span><span class="r-remaining zero" id="repay-after">0 ៛ → PAID ✓</span></div>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeRepayModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="closeRepayModal()">✓ Collect Payment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  const tabs = document.querySelectorAll('.nav-tab');
+  const map = { pos:0, payment:1, partial:2, repay:3 };
+  tabs[map[id]].classList.add('active');
+}
+
+function updateDeposit(val) {
+  const d = parseFloat(val) || 0;
+  const grand = 19800;
+  const due = Math.max(grand - d, 0);
+  document.getElementById('deposit-row').querySelector('span:last-child').textContent = `−${d.toLocaleString()} ៛`;
+  document.getElementById('due-row').querySelector('span:last-child').textContent = `${due.toLocaleString()} ៛`;
+  document.querySelector('.btn-checkout').textContent = `💳 Checkout — ${due.toLocaleString()} ៛`;
+}
+
+function selectMethod(el, method) {
+  document.querySelectorAll('#screen-payment .method-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function recalculate() {}
+function recalcPartial(val) {}
+
+function openRepayModal(owed, invoice) {
+  document.getElementById('repay-modal').classList.add('open');
+  document.getElementById('repay-invoice-label').textContent = '#' + invoice;
+  document.getElementById('repay-outstanding').textContent = owed.toLocaleString() + ' ៛';
+  document.getElementById('repay-total').textContent = owed.toLocaleString() + ' ៛';
+  document.getElementById('repay-amount').value = owed;
+
+  // quick buttons
+  const q = document.getElementById('quick-amounts');
+  const half = Math.round(owed/2);
+  q.innerHTML = `
+    <button class="quick-btn" onclick="setRepayAmount(${Math.round(owed*0.25)})">${Math.round(owed*0.25).toLocaleString()}</button>
+    <button class="quick-btn" onclick="setRepayAmount(${half})">${half.toLocaleString()}</button>
+    <button class="quick-btn active" onclick="setRepayAmount(${owed})">Full (${owed.toLocaleString()})</button>
+  `;
+  updateRepayCalc();
+}
+
+function closeRepayModal() {
+  document.getElementById('repay-modal').classList.remove('open');
+}
+
+function setRepayAmount(val) {
+  document.getElementById('repay-amount').value = val;
+  document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  updateRepayCalc();
+}
+
+function updateRepayCalc() {
+  const owed = parseFloat(document.getElementById('repay-outstanding').textContent) || 0;
+  const amount = parseFloat(document.getElementById('repay-amount').value) || 0;
+  const after = Math.max(owed - amount, 0);
+  document.getElementById('repay-collecting').textContent = amount.toLocaleString() + ' ៛';
+  const afterEl = document.getElementById('repay-after');
+  if (after === 0) {
+    afterEl.textContent = '0 ៛ → PAID ✓';
+    afterEl.className = 'r-remaining zero';
+  } else {
+    afterEl.textContent = after.toLocaleString() + ' ៛ still owed';
+    afterEl.className = 'r-remaining positive';
+  }
+}
+</script>
+</body>
+</html>

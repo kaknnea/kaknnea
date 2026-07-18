@@ -8,6 +8,7 @@ export class ProductService {
   categories = signal<Category[]>([]);
   products = signal<Product[]>([]);
   loading = signal<boolean>(false);
+  catalogRevision = signal(0);
 
   constructor(private api: ApiService) {}
 
@@ -44,4 +45,9 @@ export class ProductService {
         return products.filter((product: any) => !!product.lowStock || !!product.outOfStock);
       })
     );
-  }}
+  }
+
+  notifyCatalogChanged() {
+    this.catalogRevision.update(value => value + 1);
+  }
+}

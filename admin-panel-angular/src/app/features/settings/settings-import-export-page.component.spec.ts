@@ -45,7 +45,7 @@ describe('SettingsImportExportPageComponent', () => {
       'Salon',
       'Meatball Retail',
       'Wholesale',
-      'Production'
+      'Meatball Production'
     ]);
   });
 
@@ -66,7 +66,7 @@ describe('SettingsImportExportPageComponent', () => {
     expect(groups[1].options.map((option) => option.label)).toEqual([
       'Meatball Retail',
       'Wholesale',
-      'Production'
+      'Meatball Production'
     ]);
   });
 
@@ -125,9 +125,9 @@ describe('SettingsImportExportPageComponent', () => {
   });
 
   it('posts sample generation when confirmed', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-
     component.seedSamples();
+    expect(component.showSeedConfirm()).toBeTrue();
+    component.confirmSeedSamples();
 
     expect(apiService.post).toHaveBeenCalledWith('/api/products/seed-samples', component.sampleSeed);
     expect(toastService.success).toHaveBeenCalledWith('Generated 12 products and 4 categories');
@@ -135,9 +135,8 @@ describe('SettingsImportExportPageComponent', () => {
   });
 
   it('does not post sample generation when confirmation is rejected', () => {
-    spyOn(window, 'confirm').and.returnValue(false);
-
     component.seedSamples();
+    component.showSeedConfirm.set(false);
 
     expect(apiService.post).not.toHaveBeenCalled();
     expect(component.seeding()).toBeFalse();
@@ -154,12 +153,12 @@ describe('SettingsImportExportPageComponent', () => {
   });
 
   it('shows error feedback when seeding fails', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
     apiService.post.and.returnValue(
       throwError(() => ({ error: { message: 'Seed failed' } }))
     );
 
     component.seedSamples();
+    component.confirmSeedSamples();
 
     expect(toastService.error).toHaveBeenCalledWith('Seed failed');
     expect(component.seeding()).toBeFalse();

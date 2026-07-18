@@ -11,9 +11,9 @@
 # ============================================================
 set -euo pipefail
 
-DEPLOY_DIR="/opt/kaknnea-pos"
-COMPOSE_FILE="docker-compose.prod.yml"
-ENV_FILE=".env.prod"
+DEPLOY_DIR="${DEPLOY_DIR:-/opt/kaknnea-pos}"
+COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+ENV_FILE="${ENV_FILE:-.env.prod}"
 
 cd "$DEPLOY_DIR"
 

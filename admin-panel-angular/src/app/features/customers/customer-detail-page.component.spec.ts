@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { CustomerDetailPageComponent } from './customer-detail-page.component';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -12,6 +12,8 @@ describe('CustomerDetailPageComponent', () => {
   let component: CustomerDetailPageComponent;
   let api: jasmine.SpyObj<ApiService>;
   let toast: jasmine.SpyObj<ToastService>;
+  let queryParamMap$: BehaviorSubject<any>;
+  let router: Router;
 
   beforeEach(async () => {
     api = jasmine.createSpyObj<ApiService>('ApiService', ['get', 'post', 'put', 'delete']);
@@ -37,7 +39,7 @@ describe('CustomerDetailPageComponent', () => {
       if (url === '/api/customers/1/credit-ledger') {
         return of({
           entries: [
-            { entryType: 'CREDIT_SALE', saleId: 11, invoiceNumber: 'SALE-11', amount: 40, createdAt: '2026-03-08T08:00:00.000Z', note: 'Credit sale' },
+            { entryType: 'CREDIT_SALE', saleId: 11, invoiceNumber: 'SALE-11', amount: 40, remainingAmount: 30, createdAt: '2026-03-08T08:00:00.000Z', note: 'Credit sale' },
             { entryType: 'COLLECTION', paymentId: 3, amount: -10, createdAt: '2026-03-09T08:00:00.000Z', note: 'Repayment' }
           ]
         });
@@ -66,6 +68,8 @@ describe('CustomerDetailPageComponent', () => {
     api.put.and.returnValue(of({}));
     api.delete.and.returnValue(of({}));
 
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
+
     await TestBed.configureTestingModule({
       imports: [CustomerDetailPageComponent, RouterTestingModule],
       providers: [
@@ -75,7 +79,7 @@ describe('CustomerDetailPageComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: { paramMap: convertToParamMap({ id: '1' }) },
-            queryParamMap: of(convertToParamMap({}))
+            queryParamMap: queryParamMap$.asObservable()
           }
         },
         {
@@ -91,6 +95,8 @@ describe('CustomerDetailPageComponent', () => {
 
     fixture = TestBed.createComponent(CustomerDetailPageComponent);
     component = fixture.componentInstance;
+    router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.resolveTo(true);
     // Set language to English for test consistency
     const i18n = (component as any).i18n || (component as any).i18nService;
     if (i18n && typeof i18n.setLang === 'function') { i18n.setLang('en'); }
@@ -159,6 +165,18 @@ describe('CustomerDetailPageComponent', () => {
     expect(rows[1].runningBalance).toBe(30);
   });
 
+  it('uses remaining amount for open balance documents', () => {
+    const docs = component.balanceDocuments();
+    expect(docs.length).toBe(1);
+    expect(component.balanceDocumentAmount(docs[0])).toBe(30);
+  });
+
+  it('labels opening-balance collections clearly in account history', () => {
+    const openingLabel = component.ledgerTypeLabel({ entryType: 'COLLECTION', targetType: 'OPENING_BALANCE' });
+    const normalLabel = component.ledgerTypeLabel({ entryType: 'COLLECTION', targetType: 'SALE' });
+    expect(openingLabel).not.toBe(normalLabel);
+  });
+
   it('posts opening balance to the customer opening balance endpoint', () => {
     component.openOpeningBalanceModal();
     component.openingBalanceForm.amount = 2000;
@@ -222,5 +240,119 @@ describe('CustomerDetailPageComponent', () => {
 
     expect(api.post).not.toHaveBeenCalledWith('/api/customers/1/adjustments', jasmine.anything());
     expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('deep-links collect payment to a non-credit sale with remaining balance', () => {
+    component.customer.set({
+      id: 1,
+      displayName: 'Test Customer',
+      creditBalance: 30,
+      creditLimit: 100,
+      totalSales: 100
+    });
+    component.invoices.set([
+      { saleId: 14, status: 'PARTIAL', grandTotal: 100, paidAmount: 70, createdAt: new Date().toISOString() }
+    ]);
+    component.invoicesLoaded.set(true);
+    component.pendingCollectRepayment.set(true);
+    component.pendingCollectSaleId.set(14);
+
+    component.maybeOpenRepaymentFromQuery();
+
+    expect(component.showRepaymentModal()).toBeTrue();
+    expect(component.repaymentForm().saleId).toBe(14);
+    expect(component.repaymentForm().amount).toBe(30);
+  });
+
+  it('does not treat held sales as collectable from a deep link', () => {
+    component.customer.set({
+      id: 1,
+      displayName: 'Test Customer',
+      creditBalance: 0,
+      creditLimit: 100,
+      totalSales: 100
+    });
+    component.invoices.set([
+      { saleId: 14, status: 'HOLD', grandTotal: 100, paidAmount: 0, createdAt: new Date().toISOString() }
+    ]);
+    component.invoicesLoaded.set(true);
+    component.pendingCollectRepayment.set(true);
+    component.pendingCollectSaleId.set(14);
+
+    component.maybeOpenRepaymentFromQuery();
+
+    expect(component.showRepaymentModal()).toBeFalse();
+    expect(toast.warning).toHaveBeenCalledWith('This sale does not have a collectable balance.');
+  });
+
+  it('posts non-credit sale collections to the pay endpoint', () => {
+    component.invoices.set([
+      { saleId: 14, status: 'PARTIAL', grandTotal: 100, paidAmount: 70, createdAt: new Date().toISOString() }
+    ]);
+    component.repaymentForm.set({
+      amount: 30,
+      paymentMethod: 'ABA',
+      notes: 'Collect remaining balance',
+      saleId: 14,
+      maxAmount: 30
+    });
+
+    component.submitRepayment();
+
+    expect(api.post).toHaveBeenCalledWith('/api/pos/sales/14/pay', {
+      payments: [{ method: 'ABA', amount: 30 }]
+    });
+  });
+
+  it('posts credit-sale collections to the repayments endpoint', () => {
+    component.invoices.set([
+      { saleId: 10, status: 'CREDIT', grandTotal: 40, paidAmount: 0, createdAt: new Date().toISOString() }
+    ]);
+    component.repaymentForm.set({
+      amount: 25,
+      paymentMethod: 'CASH',
+      notes: 'Repayment for Sale #10',
+      saleId: 10,
+      maxAmount: 40
+    });
+
+    component.submitRepayment();
+
+    expect(api.post).toHaveBeenCalledWith('/api/pos/sales/10/repayments', {
+      amount: 25,
+      method: 'CASH',
+      notes: 'Repayment for Sale #10'
+    });
+  });
+
+  it('opens repayment modal from collect query params after data is loaded', () => {
+    queryParamMap$.next(convertToParamMap({ collect: '1', saleId: '10' }));
+
+    expect(component.showRepaymentModal()).toBeTrue();
+    expect(component.repaymentForm().saleId).toBe(10);
+    expect(component.repaymentForm().amount).toBe(40);
+    expect(router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: { collect: null, saleId: null }
+    }));
+  });
+
+  it('routes credit mode repayment to POS credit handoff', () => {
+    component.showRepaymentModal.set(true);
+    component.setRepaymentMode('CREDIT');
+    component.submitRepayment();
+
+    expect(component.showRepaymentModal()).toBeFalse();
+    expect(router.navigate).toHaveBeenCalledWith(['/pos'], {
+      queryParams: { customerId: 1, mode: 'credit' }
+    });
+  });
+
+  it('opens receipt data modal when default format is embedded receipt', () => {
+    component.invoiceSettings.set({ defaultInvoiceFormat: 'RECEIPT' });
+
+    component.openReceiptModal(10);
+
+    expect(api.get).toHaveBeenCalledWith('/api/pos/sales/10/receipt');
+    expect(component.showReceiptModal()).toBeTrue();
   });
 });

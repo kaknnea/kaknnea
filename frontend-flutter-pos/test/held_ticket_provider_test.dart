@@ -68,7 +68,9 @@ void main() {
 
     // restore the ticket
     final ticket = tickets.first;
-    anotherContainer.read(heldTicketProvider.notifier).restoreTicket(ticket);
+    await anotherContainer
+        .read(heldTicketProvider.notifier)
+        .restoreTicket(ticket);
 
     // cart should now have the item again
     expect(anotherContainer.read(cartProvider).items, hasLength(1));

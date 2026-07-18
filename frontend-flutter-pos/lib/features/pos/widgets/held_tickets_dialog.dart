@@ -1,13 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../providers/held_ticket_provider.dart';
 
-/// Loyverse-inspired dialog for viewing held/saved tickets.
-class HeldTicketsDialog extends StatelessWidget {
-  const HeldTicketsDialog({Key? key}) : super(key: key);
+/// Loyverse-inspired dialog for viewing and restoring held/saved tickets.
+class HeldTicketsDialog extends ConsumerStatefulWidget {
+  const HeldTicketsDialog({super.key});
+
+  @override
+  ConsumerState<HeldTicketsDialog> createState() => _HeldTicketsDialogState();
+}
+
+class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
+  String _search = '';
+  final TextEditingController _searchCtl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(
+        () => ref.read(heldTicketProvider.notifier).loadHeldTickets());
+  }
+
+  @override
+  void dispose() {
+    _searchCtl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final state = ref.watch(heldTicketProvider);
+    final tickets = state.tickets.where((t) {
+      if (_search.isEmpty) return true;
+      final lower = _search.toLowerCase();
+      if (t.id.toString().contains(_search)) return true;
+      if (t.status.toLowerCase().contains(lower)) return true;
+      return false;
+    }).toList();
+
     return AlertDialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PosTheme.radiusLarge),
@@ -38,12 +70,13 @@ class HeldTicketsDialog extends StatelessWidget {
         ],
       ),
       content: SizedBox(
-        width: 360,
+        width: 400,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
             TextField(
+              controller: _searchCtl,
               decoration: InputDecoration(
                 hintText: 'Search tickets...',
                 prefixIcon: const Icon(Icons.search, size: 20),
@@ -56,38 +89,95 @@ class HeldTicketsDialog extends StatelessWidget {
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 isDense: true,
               ),
+              onChanged: (v) => setState(() => _search = v),
             ),
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: PosTheme.backgroundPage,
-                borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-              ),
-              child: Column(
-                children: [
-                  Icon(Icons.inbox_rounded,
-                      size: 48, color: PosTheme.textHint),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'No held tickets',
-                    style: TextStyle(
-                      color: PosTheme.textSecondary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
+            if (state.loading)
+              const Center(child: CircularProgressIndicator())
+            else if (tickets.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: PosTheme.backgroundPage,
+                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.inbox_rounded,
+                        size: 48, color: PosTheme.textHint),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No held tickets',
+                      style: TextStyle(
+                        color: PosTheme.textSecondary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Tap "Hold" on a sale to save it here',
-                    style: TextStyle(
-                      color: PosTheme.textHint,
-                      fontSize: 13,
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Tap "Hold" on a sale to save it here',
+                      style: TextStyle(
+                        color: PosTheme.textHint,
+                        fontSize: 13,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+              )
+            else
+              SizedBox(
+                width: double.maxFinite,
+                height: 300,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: tickets.length,
+                  itemBuilder: (ctx, i) {
+                    final ticket = tickets[i];
+                    return Card(
+                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(PosTheme.radiusMedium),
+                        side: const BorderSide(color: PosTheme.borderColor),
+                      ),
+                      child: ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: PosTheme.backgroundPage,
+                            borderRadius:
+                                BorderRadius.circular(PosTheme.radiusSmall),
+                          ),
+                          child: const Icon(Icons.receipt_long,
+                              color: PosTheme.primaryGreen, size: 20),
+                        ),
+                        title: Text('Ticket #${ticket.id}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14)),
+                        subtitle: Text('Tap to restore',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: PosTheme.textSecondary)),
+                        trailing: const Icon(Icons.restore,
+                            size: 20, color: PosTheme.accentBlue),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                        onTap: () {
+                          ref
+                              .read(heldTicketProvider.notifier)
+                              .restoreTicket(ticket);
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
           ],
         ),
       ),

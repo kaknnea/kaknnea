@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../providers/held_ticket_provider.dart';
 import '../screens/payment_screen.dart';
 
 /// Loyverse-inspired cart totals panel.
@@ -11,7 +13,7 @@ import '../screens/payment_screen.dart';
 /// - Total with large prominent amount
 /// - Hold / Clear action buttons
 /// - Prominent green "Charge $X.XX" button (always visible)
-class CartTotals extends StatelessWidget {
+class CartTotals extends ConsumerWidget {
   const CartTotals({
     required this.cart,
     required this.notifier,
@@ -22,7 +24,7 @@ class CartTotals extends StatelessWidget {
   final dynamic notifier;
 
   @override
-  Widget build(final BuildContext context) {
+  Widget build(final BuildContext context, final WidgetRef ref) {
     final subtotal = cart.total;
     final tax = cart.total * 0.08;
     final discount = cart.discount;
@@ -115,7 +117,11 @@ class CartTotals extends StatelessWidget {
                 child: SizedBox(
                   height: 40,
                   child: OutlinedButton(
-                    onPressed: cart.items.isNotEmpty ? () {} : null,
+                    onPressed: cart.items.isNotEmpty
+                        ? () => ref
+                            .read(heldTicketProvider.notifier)
+                            .holdCurrentCart(cart.items)
+                        : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: PosTheme.textSecondary,
                       side: const BorderSide(color: PosTheme.borderColor),

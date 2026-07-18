@@ -77,6 +77,8 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       }
       await service.holdTicket(ticketData: data);
       await loadHeldTickets();
+      // the sale is now held, not active — clear the working cart
+      await ref.read(cartProvider.notifier).clear();
       // once a ticket is held, clear the current table selection so the table
       // appears free for new orders
       ref.read(tableSelectionProvider.notifier).select(null);

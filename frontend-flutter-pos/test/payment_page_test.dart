@@ -34,6 +34,8 @@ void main() {
       overrides: [makeCartOverride((n) => notifier = n)],
       child: const MaterialApp(home: PaymentPage()),
     ));
+    await notifier.loadCart();
+    await tester.pumpAndSettle();
 
     // apply a couple of discounts to exercise final total logic
     notifier.applyDiscount(5.0);
@@ -73,6 +75,8 @@ void main() {
       overrides: [makeCartOverride((n) => notifier = n)],
       child: const MaterialApp(home: PaymentPage()),
     ));
+    await notifier.loadCart();
+    await tester.pumpAndSettle();
 
     // apply discounts for completeness
     notifier.applyDiscount(5.0);

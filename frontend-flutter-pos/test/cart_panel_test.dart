@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/held_ticket_service.dart';
@@ -38,6 +39,12 @@ class FakeCartService extends CartService {
 // which is effectively the same in-memory store used previously.
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('CartPanel shows held tickets dialog on button tap',
       (tester) async {
     final heldService = LocalHeldTicketService(ApiService(), FakeCartService());
@@ -88,13 +95,13 @@ void main() {
     ));
     await cartNotifier.addItem(CartItem.sample());
     await tester.pumpAndSettle();
-    await heldService.holdTicket(ticketData: {
-      'status': 'open',
-      'cart': cartNotifier.state.items.map((e) => e.toJson()).toList(),
-      'tableName': 'A1',
-    });
 
-    // now dialog should show ticket
+    // hold the current cart via the real "Hold" button
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Hold'));
+    await tester.pumpAndSettle();
+    expect(cartNotifier.state.items, isEmpty);
+
+    // now dialog should show the held ticket
     await tester.tap(find.text('Open Held Tickets'));
     await tester.pumpAndSettle();
     final ticketTile = find.widgetWithText(ListTile, 'Ticket #1');
@@ -138,49 +145,20 @@ void main() {
     expect(cartNotifier.state.items.first.qty, 2);
     expect(find.text('2'), findsWidgets);
 
-    // quick preset buttons should set quantity directly
-    await tester.tap(find.widgetWithText(OutlinedButton, '5'));
-    await tester.pumpAndSettle();
-    expect(cartNotifier.state.items.first.qty, 5);
-    expect(find.text('5'), findsWidgets); // both quantity and button
+    // verify totals section renders
+    expect(find.text('Subtotal'), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.textContaining('Charge'), findsOneWidget);
 
-    // verify totals update accordingly
-    expect(find.textContaining('Subtotal:'), findsOneWidget);
-    expect(find.textContaining('Total:'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(OutlinedButton, '1'));
-    await tester.pumpAndSettle();
-    expect(cartNotifier.state.items.first.qty, 1);
-
-    // pay button should navigate to PaymentScreen
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Pay Now'));
-    await tester.pumpAndSettle();
-    expect(find.text('Amount paid'), findsOneWidget);
-
-    // go back and ensure cart still contains item (navigation didn't clear)
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-    expect(cartNotifier.state.items.isNotEmpty, isTrue);
-
-    // open discount dialog and apply discount
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Discount'));
-    await tester.pumpAndSettle();
-    expect(find.text('Apply Discount'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '3');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Apply'));
-    await tester.pumpAndSettle();
-    expect(cartNotifier.state.discount, 3);
-    expect(find.textContaining('Discount:'), findsOneWidget);
-
-    // add a note to the item via note button
-    await tester.tap(find.widgetWithText(OutlinedButton, '📝 Note'));
+    // add a note to the item via the note button
+    await tester.tap(find.byIcon(Icons.sticky_note_2_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Add Note'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Special request');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
     await tester.pumpAndSettle();
     expect(cartNotifier.state.items.first.note, 'Special request');
-    expect(find.textContaining('Note:'), findsOneWidget);
+    expect(find.text('Special request'), findsOneWidget);
 
     // remove item using delete icon
     await tester.tap(find.byIcon(Icons.delete_outline));

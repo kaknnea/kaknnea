@@ -8,8 +8,9 @@ import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/payment_page.dart';
 
 void main() {
-  // helper to create a notifier with a couple of sample items
-  CartNotifier makeNotifier(WidgetRef ref) {
+  // helper to build the cart override, capturing the created notifier so
+  // tests can drive it directly (applyDiscount/applyLoyalty/state).
+  Override makeCartOverride(void Function(CartNotifier) capture) {
     final initialItems = [
       CartItem.sample(),
       CartItem(
@@ -19,15 +20,18 @@ void main() {
         addedAt: 0,
       ),
     ];
-    return CartNotifier(FakeCartService(initialItems), ref as Ref<Object?>);
+    return cartProvider.overrideWith((ref) {
+      final notifier = CartNotifier(FakeCartService(initialItems), ref);
+      capture(notifier);
+      return notifier;
+    });
   }
 
   testWidgets('PaymentPage split bill clears cart when used', (tester) async {
-    final container = ProviderContainer();
-    final notifier = makeNotifier(container as WidgetRef);
+    late CartNotifier notifier;
 
     await tester.pumpWidget(ProviderScope(
-      overrides: [cartProvider.overrideWith((ref) => notifier)],
+      overrides: [makeCartOverride((n) => notifier = n)],
       child: const MaterialApp(home: PaymentPage()),
     ));
 
@@ -63,11 +67,10 @@ void main() {
 
   testWidgets('PaymentPage Pay Full clears cart and shows snackbar',
       (tester) async {
-    final container = ProviderContainer();
-    final notifier = makeNotifier(container as WidgetRef);
+    late CartNotifier notifier;
 
     await tester.pumpWidget(ProviderScope(
-      overrides: [cartProvider.overrideWith((ref) => notifier)],
+      overrides: [makeCartOverride((n) => notifier = n)],
       child: const MaterialApp(home: PaymentPage()),
     ));
 

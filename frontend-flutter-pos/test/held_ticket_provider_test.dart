@@ -34,11 +34,8 @@ void main() {
   SharedPreferences.setMockInitialValues({});
 
   test('held ticket notifier can hold and restore', () async {
-    final container = ProviderContainer();
-    final cartNotifier =
-        CartNotifier(FakeCartService(), container as Ref<Object?>);
     final overrides = [
-      cartProvider.overrideWith((ref) => cartNotifier),
+      cartProvider.overrideWith((ref) => CartNotifier(FakeCartService(), ref)),
       heldTicketServiceProvider.overrideWith(
           (ref) => LocalHeldTicketService(ApiService(), FakeCartService())),
       tableSelectionProvider
@@ -85,11 +82,8 @@ void main() {
   });
 
   test('deleteTicket removes entry from list', () async {
-    final container = ProviderContainer();
-    final cartNotifier =
-        CartNotifier(FakeCartService(), container as Ref<Object?>);
     final overrides = [
-      cartProvider.overrideWith((ref) => cartNotifier),
+      cartProvider.overrideWith((ref) => CartNotifier(FakeCartService(), ref)),
       heldTicketServiceProvider.overrideWith(
           (ref) => LocalHeldTicketService(ApiService(), FakeCartService())),
       tableSelectionProvider

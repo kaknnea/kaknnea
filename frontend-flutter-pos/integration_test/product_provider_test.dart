@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/category_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
+import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 // import 'package:frontend_flutter_pos/core/services/api_service.dart';
 // import 'package:frontend_flutter_pos/pos/repositories/product_repository.dart';
@@ -156,9 +157,8 @@ void main() {
       // 3. Verify State
       final state = container.read(productsProvider);
 
-      expect(state.hasValue, true);
-      expect(state.value!.length, 1);
-      expect(state.value!.first.nameEn, 'Coca Cola');
+      expect(state.products.length, 1);
+      expect(state.products.first.nameEn, 'Coca Cola');
     });
 
     test('searchProducts should return all products when query is empty',
@@ -170,7 +170,7 @@ void main() {
       await notifier.searchProducts('cola');
       await notifier.searchProducts('');
 
-      expect(container.read(productsProvider).value!.length, 4);
+      expect(container.read(productsProvider).products.length, 4);
     });
 
     test('categoriesProvider yields data from service', () async {

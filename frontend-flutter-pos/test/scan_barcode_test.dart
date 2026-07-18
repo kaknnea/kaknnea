@@ -5,6 +5,7 @@ import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 
 // fake cart service used by tests
@@ -55,7 +56,7 @@ void addProductToCartByBarcode(
   final String barcode,
 ) {
   final CartNotifier notifier = read(cartProvider.notifier);
-  final List<Product> products = read(productsProvider).asData?.value ?? [];
+  final List<Product> products = read(productsProvider).products;
   final Product product = products.firstWhere(
     (final Product p) => p.barcode == barcode,
     orElse: () => throw StateError('Product not found'),

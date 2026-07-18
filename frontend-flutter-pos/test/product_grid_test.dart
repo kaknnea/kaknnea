@@ -57,6 +57,7 @@ void main() {
             width: 300,
             child: ProductGrid(
               products: products,
+              onLoadMore: () {},
               onProductTap: (p) {
                 cartNotifier.addItem(CartItem(
                   id: 'test',

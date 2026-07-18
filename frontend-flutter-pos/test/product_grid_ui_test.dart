@@ -19,6 +19,7 @@ void main() {
       home: Scaffold(
         body: ProductGrid(
           products: [product],
+          onLoadMore: () {},
           onProductTap: (_) {
             tapped = true;
           },
@@ -27,10 +28,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // placeholder icon (coffee) should render as Text
-    expect(find.text('☕'), findsOneWidget);
+    // placeholder icon for category 1 (coffee) is a Material icon, not text
+    expect(find.byIcon(Icons.local_cafe), findsOneWidget);
     expect(find.text('coffee bean'), findsOneWidget);
-    expect(find.text('3 left'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
 
     // quick-add button exists and tapping it invokes callback
     final addButton = find.byIcon(Icons.add);
@@ -52,6 +53,7 @@ void main() {
       home: Scaffold(
         body: ProductGrid(
           products: [product],
+          onLoadMore: () {},
           onProductTap: (_) {
             tapped = true;
           },

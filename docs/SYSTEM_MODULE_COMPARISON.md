@@ -5,6 +5,24 @@
 
 ---
 
+## 0. Verification Update — 2026-07-18
+
+Re-verified this document's claims directly against the current backend/frontend code (not just re-reading the doc). Findings:
+
+**Confirmed complete since the original review** (all have full Controller → Service → Repository → Domain stacks and applied Flyway migrations):
+- **Employee module & full payroll** — `EmployeeController`/`EmployeeService`, `PayrollRun`/`PayrollLine` domain + repos, advances and expenses. Migrations V92–V95.
+- **Estimates/Quotes** — full lifecycle (`createEstimate` → `sendEstimate` → `accept/declineEstimate` → `convertEstimateToSale`) live in `SaleController`/`SaleService`, wired to the Angular `estimates` feature. Migration V105.
+- **Recurring Invoices** — dedicated `RecurringInvoiceController`/`Service`/`Repository`/`Domain`/DTOs. Migration V104.
+- **Other Income** — dedicated `OtherIncomeController` + `OtherIncomeCategoryController`, full service/repo/domain stack. Migration V88.
+
+**Cleanup note:** `backend-spring-boot/.../controller/EstimateController.java.bak` is dead, non-compiling duplicate code left over from an earlier attempt to split estimates into their own controller — the estimate endpoints that actually run live in `SaleController`. Safe to delete.
+
+**Confirmed still NOT implemented** (no matching code found anywhere in `backend-spring-boot` or `admin-panel-angular`): payment gateway integration (Stripe/ACLEDA/Wing/Bakong), customer loyalty/points, gift cards, multiple tax rates, tax-exempt customer flag, dashboard charts, dark mode, autosave. Sections 3, 4, 6, and 8 below are unchanged and still accurate.
+
+**In progress:** the Flutter mobile POS (`frontend-flutter-pos/`) is actively being consolidated — a fresh internal code review dated 2026-07-16 found ~37% of its files were dead migration stubs and two parallel module trees (`lib/pos/` vs `lib/features/pos/`) still coexisted; cleanup of that is underway now.
+
+---
+
 ## 1. KAKNNEA POS Module Inventory
 
 | Domain | Modules | Status |
@@ -120,35 +138,36 @@
 
 ### Tier 1 — Production Impact (Do First)
 
-1. **Payment Gateway Integration**
+1. **Payment Gateway Integration** — `Status: ❌ Not started (verified 2026-07-18)`
    - Integrate with Cambodian payment gateways: ACLEDA, Wing, Bakong
    - Or integrate Stripe for international card payments
    - This is the single biggest missing piece for a production POS
 
-2. **Customer Loyalty Program**
+2. **Customer Loyalty Program** — `Status: ❌ Not started (verified 2026-07-18)`
    - Points-based loyalty is standard in every modern POS
    - Relatively easy to add given existing customer data model
    - Drives repeat business and customer retention
 
-3. **Gift Cards**
+3. **Gift Cards** — `Status: ❌ Not started (verified 2026-07-18)`
    - Prepaid gift cards unlock prepaid revenue
    - Customer acquisition tool
 
 ### Tier 2 — Strengthen Existing Advantages
 
-4. **Complete Mobile POS (Flutter)**
+4. **Complete Mobile POS (Flutter)** — `Status: 🔄 In progress (as of 2026-07-18)`
    - `frontend-flutter-pos/` directory exists — completing this would surpass most competitors
    - Mobile POS with offline sync would be a standout feature
+   - Active cleanup underway: removing ~37% dead stub files and merging the two parallel `lib/pos/` / `lib/features/pos/` trees
 
-5. **E-commerce Sync**
+5. **E-commerce Sync** — `Status: ❌ Not started (verified 2026-07-18)`
    - Real-time inventory sync with online store
    - Sell online, fulfill from POS inventory
 
 ### Tier 3 — Nice-to-Have
 
-6. **Kitchen Display System (KDS)** — Needed for restaurant vertical
-7. **Table reservations** — For restaurant mode
-8. **QuickBooks/Xero export** — CSV export for accounting integration
+6. **Kitchen Display System (KDS)** — Needed for restaurant vertical — `Status: ❌ Not started`
+7. **Table reservations** — For restaurant mode — `Status: ❌ Not started`
+8. **QuickBooks/Xero export** — CSV export for accounting integration — `Status: ❌ Not started`
 
 ---
 

@@ -40,7 +40,6 @@ class FakeCartService extends CartService {
 void main() {
   testWidgets('CartPanel shows held tickets dialog on button tap',
       (tester) async {
-    final container = ProviderContainer();
     final heldService = LocalHeldTicketService(ApiService(), FakeCartService());
     final sampleItem = CartItem.sample();
     await heldService.holdTicket(ticketData: {
@@ -49,15 +48,17 @@ void main() {
       'tableName': 'A1',
     });
 
+    late CartNotifier cartNotifier;
     await tester.pumpWidget(ProviderScope(
       overrides: [
         heldTicketServiceProvider.overrideWith((ref) => heldService),
-        cartProvider
-            .overrideWith((ref) => CartNotifier(FakeCartService(), ref)),
+        cartProvider.overrideWith((ref) {
+          cartNotifier = CartNotifier(FakeCartService(), ref);
+          return cartNotifier;
+        }),
       ],
       child: const MaterialApp(home: Scaffold(body: CartPanel())),
     ));
-    final CartNotifier cartNotifier = container.read(cartProvider.notifier);
 
     expect(find.text('Open Held Tickets'), findsOneWidget);
     await tester.tap(find.text('Open Held Tickets'));
@@ -72,19 +73,21 @@ void main() {
   });
 
   testWidgets('holdCurrentCart and restore via dialog work', (tester) async {
-    final container = ProviderContainer();
     final heldService = LocalHeldTicketService(ApiService(), FakeCartService());
 
+    late CartNotifier cartNotifier;
     await tester.pumpWidget(ProviderScope(
       overrides: [
         heldTicketServiceProvider.overrideWith((ref) => heldService),
-        cartProvider
-            .overrideWith((ref) => CartNotifier(FakeCartService(), ref)),
+        cartProvider.overrideWith((ref) {
+          cartNotifier = CartNotifier(FakeCartService(), ref);
+          return cartNotifier;
+        }),
       ],
       child: const MaterialApp(home: Scaffold(body: CartPanel())),
     ));
-    final cartNotifier = container.read(cartProvider.notifier);
     await cartNotifier.addItem(CartItem.sample());
+    await tester.pumpAndSettle();
     await heldService.holdTicket(ticketData: {
       'status': 'open',
       'cart': cartNotifier.state.items.map((e) => e.toJson()).toList(),
@@ -104,16 +107,18 @@ void main() {
 
   testWidgets('stepper buttons increment and decrement quantity',
       (tester) async {
-    final container = ProviderContainer();
     final product = CartItem.sample().product;
     final item = CartItem.sample();
+    late CartNotifier cartNotifier;
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        cartProvider.overrideWith((ref) => CartNotifier(FakeCartService(), ref))
+        cartProvider.overrideWith((ref) {
+          cartNotifier = CartNotifier(FakeCartService(), ref);
+          return cartNotifier;
+        }),
       ],
       child: const MaterialApp(home: Scaffold(body: CartPanel())),
     ));
-    final cartNotifier = container.read(cartProvider.notifier);
     await cartNotifier.loadCart();
     await cartNotifier.addItem(item);
     await tester.pumpAndSettle();

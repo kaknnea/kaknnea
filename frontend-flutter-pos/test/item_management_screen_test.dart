@@ -5,6 +5,7 @@ import 'package:frontend_flutter_pos/features/pos/screens/item_management_screen
 import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/product_grid.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
+import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 
 /// A fake product service that returns a fixed list of products or throws.

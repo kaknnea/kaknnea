@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
+import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 
 /// Simple in-memory implementation for provider unit tests.
@@ -61,23 +62,23 @@ void main() {
 
     // start empty
     await notifier.loadProducts();
-    expect(container.read(productsProvider).value, isEmpty);
+    expect(container.read(productsProvider).products, isEmpty);
 
     // add new product
     final prod = Product.sample().copyWith(nameEn: 'Foo');
     await notifier.addProduct(prod);
-    expect(container.read(productsProvider).value?.length, 1);
-    var fetched = container.read(productsProvider).value!.first;
+    expect(container.read(productsProvider).products.length, 1);
+    var fetched = container.read(productsProvider).products.first;
     expect(fetched.nameEn, 'Foo');
 
     // update
     final updated = fetched.copyWith(nameEn: 'Bar');
     await notifier.updateProduct(updated);
-    fetched = container.read(productsProvider).value!.first;
+    fetched = container.read(productsProvider).products.first;
     expect(fetched.nameEn, 'Bar');
 
     // delete
     await notifier.deleteProduct(fetched.id);
-    expect(container.read(productsProvider).value, isEmpty);
+    expect(container.read(productsProvider).products, isEmpty);
   });
 }

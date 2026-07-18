@@ -56,6 +56,13 @@ class FakeShiftService implements ShiftService {
 
   @override
   Future<Shift> openShift(double openingCash) async => Shift.sample();
+
+  @override
+  Future<Shift> closeShift(int shiftId, double closingCash) async =>
+      Shift.sample();
+
+  @override
+  Future<Map<String, dynamic>> getClosePrecheck(int shiftId) async => {};
 }
 
 class FakeCashEventService implements CashEventService {
@@ -68,4 +75,13 @@ class FakeCashEventService implements CashEventService {
   Future<List<CashEvent>> fetchByShift(int shiftId) async {
     return [CashEvent.sample()];
   }
+
+  @override
+  Future<CashEvent> createForShift({
+    required int shiftId,
+    required CashEventType type,
+    required double amount,
+    String? reason,
+  }) async =>
+      CashEvent.sample();
 }

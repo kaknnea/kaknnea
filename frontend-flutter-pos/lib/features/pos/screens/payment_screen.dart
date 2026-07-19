@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/config/currency_utils.dart';
 import '../services/sale_service.dart';
 import '../services/print_service.dart';
 import '../providers/cart_provider.dart';
@@ -198,6 +199,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   ReceiptResponse? _completedReceipt;
   List<CartItem> _savedSaleItems = [];
   bool _isSubmitting = false;
+  String _currency = 'USD';
 
   // Stable idempotency key for this checkout. Generated once so that a retry
   // after a timeout/network error reuses the same key; the backend dedupes on
@@ -239,6 +241,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   void initState() {
     super.initState();
     _resetSplits();
+    // Read currency from settings
+    try {
+      final cur = readCurrency(ref);
+      if (cur.isNotEmpty) _currency = cur;
+    } catch (_) {}
   }
 
   @override
@@ -592,13 +599,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       border: Border(
                           top: BorderSide(color: PosTheme.dividerColor))),
                   child: Column(children: [
-                    _calcRow('Subtotal', '\$${cart.total.toStringAsFixed(2)}'),
+                    _calcRow('Subtotal', formatAmount(cart.total, _currency)),
                     if (cart.discountAmount > 0)
                       _calcRow('Discount',
-                          '-\$${cart.discountAmount.toStringAsFixed(2)}',
+                          '-${formatAmount(cart.discountAmount, _currency)}',
                           valueColor: PosTheme.errorRed),
                     const Divider(height: 16),
-                    _calcRow('Total', '\$${widget.total.toStringAsFixed(2)}',
+                    _calcRow('Total', formatAmount(widget.total, _currency),
                         bold: true, large: true),
                   ]),
                 ),
@@ -644,7 +651,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text('\$${(item.product.price * item.qty).toStringAsFixed(2)}',
+          Text(formatAmount(item.product.price * item.qty, _currency),
               style:
                   const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         ]),
@@ -680,7 +687,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Column(children: [
-              Text('\$${widget.total.toStringAsFixed(2)}',
+              Text(formatAmount(widget.total, _currency),
                   style: const TextStyle(
                       fontSize: 48,
                       fontWeight: FontWeight.w800,
@@ -806,12 +813,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Text('Total: \$${widget.total.toStringAsFixed(2)}',
+                  Text('Total: ${formatAmount(widget.total, _currency)}',
                       style: const TextStyle(
                           fontWeight: FontWeight.w700, fontSize: 18)),
                   Text(
                       remaining > 0
-                          ? 'Remaining: \$${remaining.toStringAsFixed(2)}'
+                          ? 'Remaining: ${formatAmount(remaining, _currency)}'
                           : 'All paid',
                       style: TextStyle(
                           fontSize: 13,
@@ -882,11 +889,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           const Text('Remaining',
                               style: TextStyle(
                                   fontSize: 11, color: PosTheme.textSecondary)),
-                          Text('\$${remaining.toStringAsFixed(2)}',
+                          Text(formatAmount(remaining, _currency),
                               style: const TextStyle(
                                   fontSize: 18, fontWeight: FontWeight.w800)),
                         ])),
-                    Text('of \$${widget.total.toStringAsFixed(2)}',
+                    Text('of ${formatAmount(widget.total, _currency)}',
                         style: const TextStyle(
                             fontSize: 13, color: PosTheme.textSecondary)),
                   ]),
@@ -984,7 +991,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 const SizedBox(height: 3),
                 GestureDetector(
                   onTap: paid ? null : () => _showAmountEditor(index),
-                  child: Text('\$${sp.amount.toStringAsFixed(2)}',
+                  child: Text(formatAmount(sp.amount, _currency),
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -1090,7 +1097,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   const SizedBox(height: 8),
 
                   // Total
-                  _receiptRow('Total', '\$${widget.total.toStringAsFixed(2)}',
+                  _receiptRow('Total', formatAmount(widget.total, _currency),
                       bold: true, large: true),
                   const SizedBox(height: 12),
                   const Divider(color: PosTheme.dividerColor),
@@ -1108,16 +1115,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       .map((s) => Padding(
                             padding: const EdgeInsets.only(bottom: 6),
                             child: _receiptRow(s.method.label,
-                                '\$${s.amount.toStringAsFixed(2)}',
+                                formatAmount(s.amount, _currency),
                                 valueColor: s.method.color),
                           )),
                   const SizedBox(height: 8),
                   const Divider(color: PosTheme.dividerColor),
                   const SizedBox(height: 8),
-                  _receiptRow('Paid', '\$${_totalPaid.toStringAsFixed(2)}',
+                  _receiptRow('Paid', formatAmount(_totalPaid, _currency),
                       bold: true),
                   _receiptRow('Change',
-                      '\$${(widget.total - _totalPaid < 0 ? (_totalPaid - widget.total) : 0).toStringAsFixed(2)}',
+                      formatAmount(widget.total - _totalPaid < 0 ? (_totalPaid - widget.total) : 0, _currency),
                       valueColor: PosTheme.primaryGreen),
                 ],
               ),

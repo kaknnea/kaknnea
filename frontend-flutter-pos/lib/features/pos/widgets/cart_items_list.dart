@@ -46,11 +46,67 @@ class CartItemsList extends ConsumerWidget {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      itemCount: items.length,
-      itemBuilder: (_, index) =>
-          _CartItemCard(item: items[index], notifier: notifier, currency: cur),
+    return Column(
+      children: [
+        // ── Column header row (Loyverse-style) ──
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          decoration: BoxDecoration(
+            color: PosTheme.backgroundPage,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 32),
+              Expanded(
+                flex: 3,
+                child: Text('Description',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: PosTheme.textHint)),
+              ),
+              const SizedBox(
+                width: 50,
+                child: Text('QTY',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: PosTheme.textHint)),
+              ),
+              const SizedBox(
+                width: 60,
+                child: Text('Price',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: PosTheme.textHint)),
+              ),
+              SizedBox(width: 12),
+              const SizedBox(
+                width: 70,
+                child: Text('Amount',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: PosTheme.textHint)),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            itemCount: items.length,
+            itemBuilder: (_, index) => _CartItemCard(
+                item: items[index], notifier: notifier, currency: cur),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -98,8 +154,8 @@ class _CartItemCard extends StatelessWidget {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: 'Discount per unit (\$)',
-                hintText: 'Max \$${item.product.price.toStringAsFixed(2)}',
+                labelText: 'Discount per unit',
+                hintText: 'Max ${formatAmount(item.product.price, currency)}',
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -181,9 +237,11 @@ class _CartItemCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Row: QTY badge | Description (flex 3) | QTY | Price | Amount
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // QTY badge
                     Container(
                       width: 28,
                       height: 28,
@@ -201,7 +259,9 @@ class _CartItemCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(width: 10),
+                    // Description
                     Expanded(
+                      flex: 3,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -248,31 +308,51 @@ class _CartItemCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    if ((item.discountAmount ?? 0) > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: PosTheme.warningAmber.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '-${formatAmount(item.discountAmount! * item.qty, currency)}',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: PosTheme.warningAmber,
-                          ),
-                        ),
+                    SizedBox(width: 4),
+                    // QTY (numeric)
+                    SizedBox(
+                      width: 50,
+                      child: Text(
+                        '${item.qty}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 14),
                       ),
-                    const SizedBox(width: 8),
-                    Text(
-                      formatAmount(lineTotal, currency),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    // Price (unit price)
+                    SizedBox(
+                      width: 60,
+                      child: Text(
+                        formatAmount(item.product.price, currency),
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                            fontSize: 13, color: PosTheme.textSecondary),
+                      ),
+                    ),
+                    SizedBox(width: 12),
+                    // Amount (line total) + optional discount
+                    SizedBox(
+                      width: 70,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatAmount(lineTotal, currency),
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 14),
+                          ),
+                          if ((item.discountAmount ?? 0) > 0)
+                            Text(
+                              '-${formatAmount(item.discountAmount! * item.qty, currency)}',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: PosTheme.warningAmber,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

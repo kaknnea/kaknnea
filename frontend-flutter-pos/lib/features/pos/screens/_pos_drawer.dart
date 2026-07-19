@@ -81,6 +81,8 @@ class PosDrawer extends ConsumerWidget {
                     context),
                 _navTile(Icons.receipt_long_rounded, 'Receipts', 'receipts',
                     context),
+                _navTile(
+                    Icons.trending_up_rounded, 'Reports', 'reports', context),
                 const SizedBox(height: 4),
                 _navTile(Icons.sell_rounded, 'Items', 'items', context),
                 _navTile(Icons.category_rounded, 'Categories', 'categories',

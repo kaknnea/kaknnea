@@ -19,6 +19,7 @@ import 'features/pos/screens/table_management_screen.dart';
 import 'features/pos/screens/item_management_screen.dart';
 import 'features/pos/screens/category_management_screen.dart';
 import 'features/inventory/screens/inventory_hub_screen.dart';
+import 'features/reports/screens/reports_hub_screen.dart';
 
 void main() async {
   await AppConfig.initialize();
@@ -64,6 +65,8 @@ class PosApp extends ConsumerWidget {
         // ── Inventory (read-only stock lookup) ──
         '/inventory': (final BuildContext context) =>
             const InventoryHubScreen(),
+        // ── Reports ──
+        '/reports': (final BuildContext context) => const ReportsHubScreen(),
       },
       home: authState.maybeWhen(
         data: (final User? user) =>

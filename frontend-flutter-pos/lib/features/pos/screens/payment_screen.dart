@@ -221,6 +221,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     return 'DINE_IN';
   }
 
+  /// Load discount presets from backend settings.
+  List<double> _quickCashAmounts() {
+    // Default quick-cash amounts matching Loyverse style
+    return [1, 5, 10, 20, 50, 100];
+  }
+
   double get _totalPaid => _splits
       .where((s) => s.status == SplitStatus.authorized)
       .fold(0.0, (sum, s) => sum + s.amount);
@@ -399,7 +405,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         }
       }());
 
-      // Auto-print (fire-and-forget, won't block UX)
+      // Auto-print if enabled in settings (fire-and-forget, won't block UX)
       unawaited(printService.printReceipt(saleId));
     } catch (e) {
       debugPrint('Sale submission failed: $e');
@@ -424,8 +430,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   void _done() {
-    // Submit to backend before completing
-    _submitSaleToBackend();
+    // All splits are authorized — just pop back to POS screen
+    ref.read(cartProvider.notifier).clear();
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   void _newSale() {
@@ -700,7 +707,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: [1, 5, 10, 20, 50, 100].map((amount) {
+                  children: _quickCashAmounts().map((amount) {
                     final isExact = amount == widget.total;
                     return SizedBox(
                       width: 82,

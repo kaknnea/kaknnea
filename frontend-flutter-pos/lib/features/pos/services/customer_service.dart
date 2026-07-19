@@ -10,6 +10,7 @@ abstract class CustomerService {
   Future<List<Customer>> listCustomers({String query = ''});
   Future<Customer> createCustomer(CreateCustomerRequest request);
   Future<Customer> updateCustomer(int id, CreateCustomerRequest request);
+  Future<void> deleteCustomer(int id);
 }
 
 /// Concrete implementation of CustomerService using API calls.
@@ -46,6 +47,11 @@ class ApiCustomerService extends CustomerService {
       data: request.toJson(),
     );
     return Customer.fromJson(response);
+  }
+
+  @override
+  Future<void> deleteCustomer(int id) async {
+    await _api.delete<void>('/api/customers/$id');
   }
 }
 

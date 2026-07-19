@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../providers/product_provider.dart';
 import '../models/product_models.dart';
+import '../services/category_service.dart';
 import '../services/demo_product_service.dart';
 
 /// Full end-to-end Item management screen.
@@ -357,9 +358,10 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
   late final TextEditingController _barcodeCtl;
   late final TextEditingController _priceCtl;
   late final TextEditingController _costCtl;
-  late final TextEditingController _stockCtl;
+  late final TextEditingController _initialStockCtl;
   late final TextEditingController _lowStockCtl;
   late final TextEditingController _imageUrlCtl;
+  late final TextEditingController _descriptionCtl;
 
   bool _active = true;
   bool _sellable = true;
@@ -368,7 +370,7 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
   int _categoryId = 0;
   String _productType = 'SALE_ITEM';
   bool _saving = false;
-
+  List<Category> _categories = [];
   @override
   void initState() {
     super.initState();
@@ -381,11 +383,12 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
         text: p != null ? p.price.toStringAsFixed(2) : '');
     _costCtl =
         TextEditingController(text: p != null ? p.cost.toStringAsFixed(2) : '');
-    _stockCtl = TextEditingController(
+    _initialStockCtl = TextEditingController(
         text: p != null ? p.stock.toInt().toString() : '0');
     _lowStockCtl = TextEditingController(
         text: p != null ? p.lowStockThreshold.toInt().toString() : '5');
     _imageUrlCtl = TextEditingController(text: p?.imageUrl ?? '');
+    _descriptionCtl = TextEditingController(text: p?.nameKm ?? '');
     if (p != null) {
       _active = p.active;
       _sellable = p.sellable;
@@ -394,6 +397,18 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
       _categoryId = p.categoryId;
       _productType = p.productType;
     }
+    // Load categories
+    Future.microtask(() async {
+      try {
+        final service = ref.read(categoryServiceProvider);
+        final cats = await service.list();
+        if (mounted) {
+          setState(() {
+            _categories = cats.where((c) => c.active).toList();
+          });
+        }
+      } catch (_) {}
+    });
   }
 
   @override
@@ -404,9 +419,10 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
     _barcodeCtl.dispose();
     _priceCtl.dispose();
     _costCtl.dispose();
-    _stockCtl.dispose();
+    _initialStockCtl.dispose();
     _lowStockCtl.dispose();
     _imageUrlCtl.dispose();
+    _descriptionCtl.dispose();
     super.dispose();
   }
 
@@ -482,13 +498,52 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+
+    // Validate required fields (backend @NotBlank / @NotNull)
+    if (_skuCtl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('SKU is required'),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+    if (_barcodeCtl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Barcode is required'),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+    if (_nameKmCtl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Khmer name is required'),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+    if (_categoryId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a category'),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
 
     try {
       final service = ref.read(productServiceProvider);
       final price = double.tryParse(_priceCtl.text) ?? 0;
       final cost = double.tryParse(_costCtl.text) ?? 0;
-      final stock = int.tryParse(_stockCtl.text) ?? 0;
+      final stock = int.tryParse(_initialStockCtl.text) ?? 0;
 
       final product = Product(
         id: widget.product?.id ?? 0,
@@ -582,9 +637,11 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
             TextFormField(
               controller: _nameKmCtl,
               decoration: const InputDecoration(
-                labelText: 'Name (Khmer)',
+                labelText: 'Name (Khmer) *',
                 border: OutlineInputBorder(),
               ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
             ),
             const SizedBox(height: 12),
             Row(
@@ -593,9 +650,11 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
                   child: TextFormField(
                     controller: _skuCtl,
                     decoration: const InputDecoration(
-                      labelText: 'SKU',
+                      labelText: 'SKU *',
                       border: OutlineInputBorder(),
                     ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -603,12 +662,49 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
                   child: TextFormField(
                     controller: _barcodeCtl,
                     decoration: const InputDecoration(
-                      labelText: 'Barcode',
+                      labelText: 'Barcode *',
                       border: OutlineInputBorder(),
                     ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+
+            // ── Category (Loyverse-style dropdown) ──
+            _sectionHeader('Category'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              value: _categoryId > 0 ? _categoryId : null,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: 'Select a category',
+              ),
+              items: _categories
+                  .map((cat) => DropdownMenuItem(
+                        value: cat.id,
+                        child: Text(cat.nameEn),
+                      ))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _categoryId = v);
+              },
+              validator: (v) => (v == null || v <= 0) ? 'Required' : null,
+            ),
+            const SizedBox(height: 16),
+
+            // ── Description (Loyverse-style) ──
+            _sectionHeader('Description (optional)'),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _descriptionCtl,
+              decoration: const InputDecoration(
+                hintText: 'Additional details visible in POS ticket',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
             ),
             const SizedBox(height: 16),
 
@@ -669,7 +765,7 @@ class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
                 children: [
                   Expanded(
                     child: TextFormField(
-                      controller: _stockCtl,
+                      controller: _initialStockCtl,
                       decoration: const InputDecoration(
                         labelText: 'Initial Stock',
                         border: OutlineInputBorder(),

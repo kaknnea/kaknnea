@@ -1123,8 +1123,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   const SizedBox(height: 8),
                   _receiptRow('Paid', formatAmount(_totalPaid, _currency),
                       bold: true),
-                  _receiptRow('Change',
-                      formatAmount(widget.total - _totalPaid < 0 ? (_totalPaid - widget.total) : 0, _currency),
+                  _receiptRow(
+                      'Change',
+                      formatAmount(
+                          widget.total - _totalPaid < 0
+                              ? (_totalPaid - widget.total)
+                              : 0,
+                          _currency),
                       valueColor: PosTheme.primaryGreen),
                 ],
               ),

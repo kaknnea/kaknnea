@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.*;
+import com.kaknnea.pos.dto.CartDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.CartItemRepository;
 import com.kaknnea.pos.repository.CartRepository;
@@ -96,18 +97,24 @@ public class CartService {
         }
 
         // Create new cart item
+        BigDecimal unitPrice = product.getPrice();
+        if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+            unitPrice = BigDecimal.ZERO;
+        }
         CartItem newItem = new CartItem();
         newItem.setCart(cart);
         newItem.setProduct(product);
         newItem.setQuantity(quantity);
-        newItem.setUnitPrice(product.getPrice());
+        newItem.setUnitPrice(unitPrice);
         newItem.setDiscountAmount(BigDecimal.ZERO);
         newItem.calculateTotal();
 
+        // Ensure item is linked to cart before saving
+        newItem.setCart(cart);
         CartItem saved = cartItemRepository.save(newItem);
 
-        // Add to cart and recalculate
-        cart.addItem(saved);
+        // Refresh the cart's item collection from DB to keep in sync
+        cart.getItems().add(saved);
         cart.calculateTotal();
         cartRepository.save(cart);
 
@@ -269,5 +276,55 @@ public class CartService {
         if (quantity > 10000) {
             throw new IllegalArgumentException("Quantity cannot exceed 10000");
         }
+    }
+
+    /**
+     * Partial update of a cart item — only the fields present in the request are changed.
+     * Supports: unitPrice override, discountAmount, and note.
+     */
+    public CartItem patchCartItem(Long cartId, Long cartItemId, CartDtos.PatchItemRequest request) {
+        log.info("Patching cart item. CartId: {}, ItemId: {}", cartId, cartItemId);
+
+        CartItem item = cartItemRepository.findById(cartItemId)
+                .orElseThrow(() -> new ApiException("Cart item not found: " + cartItemId));
+
+        if (!item.getCart().getId().equals(cartId)) {
+            throw new ApiException("Cart item does not belong to this cart");
+        }
+
+        boolean recalculate = false;
+
+        if (request.getUnitPrice() != null) {
+            BigDecimal newPrice = request.getUnitPrice();
+            if (newPrice.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException("Unit price cannot be negative");
+            }
+            item.setUnitPrice(newPrice);
+            recalculate = true;
+        }
+
+        if (request.getDiscountAmount() != null) {
+            item.applyDiscount(request.getDiscountAmount());
+            recalculate = false; // applyDiscount already recalculates
+        }
+
+        if (request.getNote() != null) {
+            String trimmed = request.getNote().trim();
+            item.setNote(trimmed.isEmpty() ? null : trimmed);
+        }
+
+        if (recalculate) {
+            item.calculateTotal();
+        }
+
+        CartItem saved = cartItemRepository.save(item);
+
+        // Recalculate cart total
+        Cart cart = getCart(cartId);
+        cart.calculateTotal();
+        cartRepository.save(cart);
+
+        log.info("Successfully patched cart item");
+        return saved;
     }
 }

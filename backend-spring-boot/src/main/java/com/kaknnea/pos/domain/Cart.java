@@ -92,11 +92,15 @@ public class Cart extends BaseEntity {
     }
 
     /**
-     * Calculate and update cart total
+     * Calculate and update cart total (item count + sum of total prices).
+     * Null-safe: treats null totalPrice as zero.
      */
     public void calculateTotal() {
         this.totalAmount = items.stream()
-                .map(CartItem::getTotalPrice)
+                .map(item -> {
+                    BigDecimal tp = item.getTotalPrice();
+                    return tp == null ? BigDecimal.ZERO : tp;
+                })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         this.itemCount = items.stream()

@@ -101,8 +101,7 @@ class ApiService {
         InterceptorsWrapper(
           onRequest: (final RequestOptions options,
               final RequestInterceptorHandler handler) {
-            options.extra['startTime'] =
-                DateTime.now().millisecondsSinceEpoch;
+            options.extra['startTime'] = DateTime.now().millisecondsSinceEpoch;
             handler.next(options);
           },
           onResponse: (final Response<dynamic> response,
@@ -211,6 +210,24 @@ class ApiService {
   Future<Response> download(final String url, final String savePath) async {
     try {
       return await _dio.download(url, savePath);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  /// Upload a file via multipart/form-data.
+  /// Returns the response body as a Map (expected: {url, path}).
+  Future<Map<String, dynamic>> uploadFile(
+    final String path, {
+    required final String filePath,
+    final String fieldName = 'file',
+  }) async {
+    try {
+      final formData = FormData.fromMap(<String, dynamic>{
+        fieldName: await MultipartFile.fromFile(filePath),
+      });
+      final response = await _dio.post(path, data: formData);
+      return response.data as Map<String, dynamic>;
     } on DioException catch (e) {
       throw _handleError(e);
     }

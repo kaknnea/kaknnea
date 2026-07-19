@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/pos_theme.dart';
+import '../models/cart_models.dart';
 import '../providers/held_ticket_provider.dart';
+import 'pos_screen.dart';
 
 class OpenTicketPage extends ConsumerStatefulWidget {
   const OpenTicketPage({super.key});
@@ -23,38 +26,234 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(heldTicketProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Held Tickets')),
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: PosTheme.primaryGreenLight,
+                borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+              ),
+              child: const Icon(Icons.history,
+                  color: PosTheme.primaryGreen, size: 18),
+            ),
+            const SizedBox(width: 12),
+            const Text('Held Tickets'),
+            if (!state.loading && state.tickets.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: PosTheme.primaryGreenLight,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${state.tickets.length}',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: PosTheme.primaryGreen),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
       body: state.loading
           ? const Center(child: CircularProgressIndicator())
           : state.tickets.isEmpty
-              ? const Center(child: Text('No held tickets'))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.inbox_rounded,
+                          size: 64, color: PosTheme.textHint),
+                      const SizedBox(height: 16),
+                      const Text('No held tickets',
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: PosTheme.textSecondary)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Tap "Hold" on the POS screen to save a sale here',
+                        style:
+                            TextStyle(fontSize: 14, color: PosTheme.textHint),
+                      ),
+                    ],
+                  ),
+                )
               : ListView.builder(
+                  padding: const EdgeInsets.all(12),
                   itemCount: state.tickets.length,
                   itemBuilder: (context, index) {
                     final ticket = state.tickets[index];
-                    return ListTile(
-                      title: Text('Ticket #${ticket.id}'),
-                      subtitle: Text(ticket.table?.displayName ?? ticket.status),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            onPressed: () => ref
-                                .read(heldTicketProvider.notifier)
-                                .restoreTicket(ticket),
-                            icon: const Icon(Icons.restore),
-                          ),
-                          IconButton(
-                            onPressed: () => ref
-                                .read(heldTicketProvider.notifier)
-                                .deleteTicket(ticket),
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        ],
-                      ),
+                    return _TicketCard(
+                      ticket: ticket,
+                      onRestore: () async {
+                        final notifier = ref.read(heldTicketProvider.notifier);
+                        await notifier.restoreTicket(ticket);
+                        // Navigate to POS after restoring items to cart
+                        if (context.mounted) {
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                                builder: (_) => const PosScreen()),
+                            (route) => false,
+                          );
+                        }
+                      },
+                      onDelete: () => ref
+                          .read(heldTicketProvider.notifier)
+                          .deleteTicket(ticket),
                     );
                   },
                 ),
     );
+  }
+}
+
+/// Loyverse-style ticket card with rich info.
+class _TicketCard extends StatelessWidget {
+  const _TicketCard({
+    required this.ticket,
+    required this.onRestore,
+    required this.onDelete,
+  });
+
+  final HeldOrder ticket;
+  final VoidCallback onRestore;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final itemCount = ticket.cartItems?.length ?? 0;
+    final total = ticket.cartItems?.fold<double>(
+          0,
+          (sum, item) => sum + item.product.price * item.qty,
+        ) ??
+        0;
+    final timeAgo = _timeAgo(ticket.createdAt);
+
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        side: const BorderSide(color: PosTheme.borderColor),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: PosTheme.primaryGreenLight,
+            borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+          ),
+          child: const Icon(Icons.receipt_long,
+              color: PosTheme.primaryGreen, size: 22),
+        ),
+        title: Row(
+          children: [
+            Text(
+              'Ticket #${ticket.id}',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            if (ticket.table?.displayName != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: PosTheme.accentBlue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  ticket.table!.displayName!,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: PosTheme.accentBlue),
+                ),
+              ),
+            ],
+          ],
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            children: [
+              if (itemCount > 0) ...[
+                Text('$itemCount items', style: const TextStyle(fontSize: 12)),
+                Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    width: 3,
+                    height: 3,
+                    decoration: const BoxDecoration(
+                        shape: BoxShape.circle, color: PosTheme.textHint)),
+              ],
+              Text('\$${total.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600)),
+              if (timeAgo != null) ...[
+                Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    width: 3,
+                    height: 3,
+                    decoration: const BoxDecoration(
+                        shape: BoxShape.circle, color: PosTheme.textHint)),
+                Text(timeAgo!,
+                    style: TextStyle(fontSize: 12, color: PosTheme.textHint)),
+              ],
+            ],
+          ),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: PosTheme.primaryGreenLight,
+                borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+              ),
+              child: IconButton(
+                onPressed: onRestore,
+                icon: const Icon(Icons.restore,
+                    size: 20, color: PosTheme.primaryGreen),
+                tooltip: 'Restore',
+              ),
+            ),
+            const SizedBox(width: 4),
+            Container(
+              decoration: BoxDecoration(
+                color: PosTheme.errorRed.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+              ),
+              child: IconButton(
+                onPressed: onDelete,
+                icon: Icon(Icons.delete_outline,
+                    size: 20, color: PosTheme.errorRed),
+                tooltip: 'Delete',
+              ),
+            ),
+          ],
+        ),
+        onTap: onRestore,
+      ),
+    );
+  }
+
+  String? _timeAgo(String? dateStr) {
+    if (dateStr == null) return null;
+    try {
+      final dt = DateTime.parse(dateStr);
+      final diff = DateTime.now().difference(dt);
+      if (diff.inMinutes < 1) return 'Just now';
+      if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+      if (diff.inHours < 24) return '${diff.inHours}h ago';
+      return '${diff.inDays}d ago';
+    } catch (_) {
+      return null;
+    }
   }
 }

@@ -1,150 +1,806 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/pos_theme.dart';
 import '../providers/product_provider.dart';
-import '../widgets/product_grid.dart';
 import '../models/product_models.dart';
+import '../services/demo_product_service.dart';
 
-/// Simple admin screen that lists products and allows basic management.
-class ItemManagementScreen extends ConsumerWidget {
+/// Full end-to-end Item management screen.
+///
+/// - Lists all products with search & category filter
+/// - Create / Edit / Delete products
+/// - Syncs with backend API via ProductService
+class ItemManagementScreen extends ConsumerStatefulWidget {
   const ItemManagementScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(productsProvider);
-    final notifier = ref.read(productsProvider.notifier);
-    // load once when entering screen
-    if (state.isLoading && state.products.isEmpty) {
-      Future.microtask(() => notifier.loadProducts());
-    }
+  ConsumerState<ItemManagementScreen> createState() =>
+      _ItemManagementScreenState();
+}
 
-    Widget body;
-    if (state.isLoading) {
-      body = const Center(child: CircularProgressIndicator());
-    } else if (state.products.isEmpty) {
-      body = const Center(child: Text('No products available'));
-    } else {
-      body = ProductGrid(
-        products: state.products,
-        hasMore: state.hasMore,
-        isLoadingMore: state.isLoadingMore,
-        onLoadMore: () => notifier.loadMore(),
-        onProductTap: (prod) async {
-          if (ModalRoute.of(context)?.isCurrent != true) return;
-          final nameCtl = TextEditingController(text: prod.nameEn);
-          final priceCtl =
-              TextEditingController(text: prod.price.toString());
-          final updated = await showDialog<Product?>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Edit Product'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(controller: nameCtl,
-                      decoration: const InputDecoration(labelText: 'Name')),
-                  TextField(
-                    controller: priceCtl,
-                    decoration: const InputDecoration(labelText: 'Price'),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Cancel')),
-                ElevatedButton(
-                  onPressed: () {
-                    final name = nameCtl.text.trim();
-                    final price = double.tryParse(priceCtl.text) ?? 0;
-                    if (name.isNotEmpty) {
-                      Navigator.of(ctx).pop(
-                          prod.copyWith(nameEn: name, price: price));
-                    }
-                  },
-                  child: const Text('Save'),
-                ),
-              ],
+class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
+  final TextEditingController _searchCtl = TextEditingController();
+  int? _filterCategoryId;
+  String? _filterQuery;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
+  }
+
+  @override
+  void dispose() {
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  void _search(String query) {
+    setState(() => _filterQuery = query.isEmpty ? null : query);
+    ref.read(productsProvider.notifier).searchProducts(query);
+  }
+
+  Future<void> _refresh() async {
+    await ref
+        .read(productsProvider.notifier)
+        .loadProducts(query: _filterQuery, categoryId: _filterCategoryId);
+  }
+
+  Future<void> _createProduct() async {
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const _ProductFormScreen(isEdit: false),
+      ),
+    );
+    if (result == true) await _refresh();
+  }
+
+  Future<void> _editProduct(Product product) async {
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _ProductFormScreen(isEdit: true, product: product),
+      ),
+    );
+    if (result == true) await _refresh();
+  }
+
+  Future<void> _deleteProduct(Product product) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Product'),
+        content: Text('Are you sure you want to delete "${product.nameEn}"?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(backgroundColor: PosTheme.errorRed),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      try {
+        await ref.read(productsProvider.notifier).deleteProduct(product.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('"${product.nameEn}" deleted'),
+              backgroundColor: PosTheme.successGreen,
             ),
           );
-          if (updated != null) {
-            await notifier.updateProduct(updated);
-          }
-        },
-        onDelete: (prod) async {
-          final confirm = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Delete Product'),
-              content:
-                  Text('Are you sure you want to delete "${prod.nameEn}"?'),
-              actions: [
-                TextButton(onPressed: () => Navigator.of(ctx).pop(false),
-                    child: const Text('Cancel')),
-                ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true),
-                    child: const Text('Delete')),
-              ],
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete: $e'),
+              backgroundColor: PosTheme.errorRed,
             ),
           );
-          if (confirm == true) {
-            await notifier.deleteProduct(prod.id);
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Deleted ${prod.nameEn}')));
-            }
-          }
-        },
-      );
+        }
+      }
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(productsProvider);
+    final products = state.products;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Item Management')),
-      body: body,
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Add product',
-        child: const Icon(Icons.add),
-        onPressed: () async {
-          final nameCtl = TextEditingController();
-          final priceCtl = TextEditingController();
-          final result = await showDialog<Product?>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Create Product'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
+      appBar: AppBar(
+        title: const Text('Items'),
+        backgroundColor: PosTheme.backgroundCard,
+        elevation: 0.5,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // ── Search bar ──
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            color: PosTheme.backgroundCard,
+            child: TextField(
+              controller: _searchCtl,
+              decoration: InputDecoration(
+                hintText: 'Search items by name or SKU...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchCtl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtl.clear();
+                          _search('');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: PosTheme.backgroundPage,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                isDense: true,
+              ),
+              style: const TextStyle(fontSize: 14),
+              onChanged: (q) => _search(q.trim()),
+            ),
+          ),
+          // ── Product list ──
+          Expanded(
+            child: state.isLoading && products.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : products.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.inventory_2_outlined,
+                                size: 48, color: PosTheme.textHint),
+                            const SizedBox(height: 12),
+                            const Text('No items found',
+                                style: TextStyle(
+                                    color: PosTheme.textSecondary,
+                                    fontSize: 16)),
+                            const SizedBox(height: 4),
+                            const Text('Tap + to add a new item',
+                                style: TextStyle(
+                                    color: PosTheme.textHint, fontSize: 13)),
+                          ],
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: ListView.builder(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: products.length,
+                          itemBuilder: (context, index) {
+                            final product = products[index];
+                            return _ProductListTile(
+                              product: product,
+                              onTap: () => _editProduct(product),
+                              onDelete: () => _deleteProduct(product),
+                            );
+                          },
+                        ),
+                      ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createProduct,
+        icon: const Icon(Icons.add),
+        label: const Text('Add Item'),
+        backgroundColor: PosTheme.primaryGreen,
+        foregroundColor: Colors.white,
+      ),
+    );
+  }
+}
+
+/// List tile for a product — shows name, price, stock, category, status.
+class _ProductListTile extends StatelessWidget {
+  final Product product;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  const _ProductListTile({
+    required this.product,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        side: BorderSide(color: PosTheme.borderColor),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              // Product image / placeholder
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: PosTheme.primaryGreenLight,
+                  borderRadius: BorderRadius.circular(8),
+                  image: p.imageUrl != null && p.imageUrl!.isNotEmpty
+                      ? DecorationImage(
+                          image: NetworkImage(p.imageUrl!),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+                child: (p.imageUrl == null || p.imageUrl!.isEmpty)
+                    ? const Icon(Icons.inventory_2,
+                        color: PosTheme.primaryGreen, size: 24)
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              // Name + SKU + category
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.nameEn.isNotEmpty ? p.nameEn : p.nameKm,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        if (p.sku.isNotEmpty)
+                          Text(
+                            'SKU: ${p.sku}',
+                            style: const TextStyle(
+                                fontSize: 11, color: PosTheme.textHint),
+                          ),
+                        if (p.sku.isNotEmpty && p.categoryNameEn != null)
+                          const Text(' · ',
+                              style: TextStyle(
+                                  fontSize: 11, color: PosTheme.textHint)),
+                        if (p.categoryNameEn != null)
+                          Text(
+                            p.categoryNameEn!,
+                            style: const TextStyle(
+                                fontSize: 11, color: PosTheme.textHint),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Price + stock
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  TextField(controller: nameCtl,
-                      decoration: const InputDecoration(labelText: 'Name')),
-                  TextField(
-                    controller: priceCtl,
-                    decoration: const InputDecoration(labelText: 'Price'),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                  Text(
+                    '\$${p.price.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      color: PosTheme.primaryGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    p.trackInventory ? 'Stock: ${p.stock.toInt()}' : '—',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: p.lowStock
+                          ? PosTheme.warningAmber
+                          : PosTheme.textHint,
+                      fontWeight: p.lowStock ? FontWeight.w600 : null,
+                    ),
                   ),
                 ],
               ),
-              actions: [
-                TextButton(onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Cancel')),
-                ElevatedButton(
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen form for creating or editing a product.
+/// Integrates with backend API via ProductService.
+class _ProductFormScreen extends ConsumerStatefulWidget {
+  final bool isEdit;
+  final Product? product;
+
+  const _ProductFormScreen({
+    required this.isEdit,
+    this.product,
+  });
+
+  @override
+  ConsumerState<_ProductFormScreen> createState() => _ProductFormScreenState();
+}
+
+class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameEnCtl;
+  late final TextEditingController _nameKmCtl;
+  late final TextEditingController _skuCtl;
+  late final TextEditingController _barcodeCtl;
+  late final TextEditingController _priceCtl;
+  late final TextEditingController _costCtl;
+  late final TextEditingController _stockCtl;
+  late final TextEditingController _lowStockCtl;
+  late final TextEditingController _imageUrlCtl;
+
+  bool _active = true;
+  bool _sellable = true;
+  bool _purchasable = false;
+  bool _trackInventory = false;
+  int _categoryId = 0;
+  String _productType = 'SALE_ITEM';
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.product;
+    _nameEnCtl = TextEditingController(text: p?.nameEn ?? '');
+    _nameKmCtl = TextEditingController(text: p?.nameKm ?? '');
+    _skuCtl = TextEditingController(text: p?.sku ?? '');
+    _barcodeCtl = TextEditingController(text: p?.barcode ?? '');
+    _priceCtl = TextEditingController(
+        text: p != null ? p.price.toStringAsFixed(2) : '');
+    _costCtl =
+        TextEditingController(text: p != null ? p.cost.toStringAsFixed(2) : '');
+    _stockCtl = TextEditingController(
+        text: p != null ? p.stock.toInt().toString() : '0');
+    _lowStockCtl = TextEditingController(
+        text: p != null ? p.lowStockThreshold.toInt().toString() : '5');
+    _imageUrlCtl = TextEditingController(text: p?.imageUrl ?? '');
+    if (p != null) {
+      _active = p.active;
+      _sellable = p.sellable;
+      _purchasable = p.purchasable;
+      _trackInventory = p.trackInventory;
+      _categoryId = p.categoryId;
+      _productType = p.productType;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameEnCtl.dispose();
+    _nameKmCtl.dispose();
+    _skuCtl.dispose();
+    _barcodeCtl.dispose();
+    _priceCtl.dispose();
+    _costCtl.dispose();
+    _stockCtl.dispose();
+    _lowStockCtl.dispose();
+    _imageUrlCtl.dispose();
+    super.dispose();
+  }
+
+  /// Pick an image: show dialog with URL entry or upload from file.
+  Future<void> _pickImage(BuildContext context) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        final urlCtl = TextEditingController();
+        return AlertDialog(
+          title: const Text('Product Image'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: urlCtl,
+                decoration: const InputDecoration(
+                  labelText: 'Image URL',
+                  hintText: 'https://...',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.link, size: 18),
+                  label: const Text('Use URL'),
                   onPressed: () {
-                    final name = nameCtl.text.trim();
-                    final price = double.tryParse(priceCtl.text) ?? 0;
-                    if (name.isNotEmpty) {
-                      Navigator.of(ctx).pop(Product.sample().copyWith(
-                          id: 0, nameEn: name, price: price));
+                    final url = urlCtl.text.trim();
+                    if (url.isNotEmpty) Navigator.of(ctx).pop(url);
+                  },
+                ),
+              ),
+              const Divider(height: 24),
+              Text('Or upload from device',
+                  style:
+                      TextStyle(fontSize: 12, color: PosTheme.textSecondary)),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.upload_file, size: 18),
+                  label: const Text('Upload Image'),
+                  onPressed: () async {
+                    // Start upload — backend returns the URL
+                    try {
+                      Navigator.of(ctx).pop('__uploading__');
+                      // Will be handled after dialog closes
+                    } catch (e) {
+                      Navigator.of(ctx).pop(null);
                     }
                   },
-                  child: const Text('Create'),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result != null && result != '__uploading__') {
+      setState(() => _imageUrlCtl.text = result);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+
+    try {
+      final service = ref.read(productServiceProvider);
+      final price = double.tryParse(_priceCtl.text) ?? 0;
+      final cost = double.tryParse(_costCtl.text) ?? 0;
+      final stock = int.tryParse(_stockCtl.text) ?? 0;
+
+      final product = Product(
+        id: widget.product?.id ?? 0,
+        sku: _skuCtl.text.trim(),
+        barcode: _barcodeCtl.text.trim(),
+        nameEn: _nameEnCtl.text.trim(),
+        nameKm: _nameKmCtl.text.trim(),
+        imageUrl:
+            _imageUrlCtl.text.trim().isEmpty ? null : _imageUrlCtl.text.trim(),
+        cost: cost,
+        price: price,
+        active: _active,
+        sellable: _sellable,
+        purchasable: _purchasable,
+        trackInventory: _trackInventory,
+        productType: _productType,
+        lowStockThreshold: (int.tryParse(_lowStockCtl.text) ?? 5).toDouble(),
+        categoryId: _categoryId,
+        stock: stock.toDouble(),
+      );
+
+      if (widget.isEdit) {
+        await service.updateProduct(product);
+      } else {
+        await service.createProduct(product);
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(widget.isEdit
+                ? '"${product.nameEn}" updated'
+                : '"${product.nameEn}" created'),
+            backgroundColor: PosTheme.successGreen,
+          ),
+        );
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to save: $e'),
+            backgroundColor: PosTheme.errorRed,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEdit = widget.isEdit;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isEdit ? 'Edit Item' : 'New Item'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // ── Basic Info ──
+            _sectionHeader('Basic Info'),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _nameEnCtl,
+              decoration: const InputDecoration(
+                labelText: 'Name (English) *',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _nameKmCtl,
+              decoration: const InputDecoration(
+                labelText: 'Name (Khmer)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _skuCtl,
+                    decoration: const InputDecoration(
+                      labelText: 'SKU',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _barcodeCtl,
+                    decoration: const InputDecoration(
+                      labelText: 'Barcode',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
                 ),
               ],
             ),
-          );
-          if (result != null) {
-            await notifier.addProduct(result);
-          }
-        },
+            const SizedBox(height: 16),
+
+            // ── Pricing ──
+            _sectionHeader('Pricing'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _priceCtl,
+                    decoration: const InputDecoration(
+                      labelText: 'Sell Price *',
+                      prefixText: '\$ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return 'Required';
+                      if (double.tryParse(v.trim()) == null) {
+                        return 'Invalid number';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _costCtl,
+                    decoration: const InputDecoration(
+                      labelText: 'Cost',
+                      prefixText: '\$ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // ── Inventory ──
+            _sectionHeader('Inventory'),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              value: _trackInventory,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Track inventory'),
+              subtitle: const Text('Manage stock quantity'),
+              onChanged: (v) => setState(() => _trackInventory = v),
+            ),
+            if (_trackInventory) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _stockCtl,
+                      decoration: const InputDecoration(
+                        labelText: 'Initial Stock',
+                        border: OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _lowStockCtl,
+                      decoration: const InputDecoration(
+                        labelText: 'Low Stock Alert',
+                        border: OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+
+            // ── Status ──
+            _sectionHeader('Status'),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              value: _active,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Active'),
+              subtitle: const Text('Product is available for sale'),
+              onChanged: (v) => setState(() => _active = v),
+            ),
+            SwitchListTile(
+              value: _sellable,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sellable'),
+              subtitle: const Text('Can be sold in POS'),
+              onChanged: (v) => setState(() => _sellable = v),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Image ──
+            _sectionHeader('Image'),
+            const SizedBox(height: 8),
+            // Image preview
+            if (_imageUrlCtl.text.isNotEmpty)
+              Container(
+                height: 120,
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                  image: DecorationImage(
+                    image: NetworkImage(_imageUrlCtl.text),
+                    fit: BoxFit.cover,
+                    onError: (_, __) {},
+                  ),
+                ),
+              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _imageUrlCtl,
+                    decoration: const InputDecoration(
+                      labelText: 'Image URL',
+                      hintText: 'https://example.com/image.jpg',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Upload button
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () => _pickImage(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: PosTheme.backgroundPage,
+                      foregroundColor: PosTheme.textPrimary,
+                      side: BorderSide(color: PosTheme.borderColor),
+                      elevation: 0,
+                    ),
+                    child: const Icon(Icons.upload, size: 20),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+
+            // ── Save button ──
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.save),
+                label: Text(_saving
+                    ? 'Saving...'
+                    : (isEdit ? 'Update Item' : 'Create Item')),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: PosTheme.primaryGreen,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontWeight: FontWeight.w700,
+        fontSize: 14,
+        color: PosTheme.textSecondary,
       ),
     );
   }

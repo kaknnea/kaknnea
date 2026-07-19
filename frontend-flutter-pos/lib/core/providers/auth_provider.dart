@@ -11,7 +11,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
 
   Future<void> _initializeAuth() async {
     try {
-      final user = await _authService.getCurrentUser();
+      // Only navigate to POS if BOTH token and user exist
+      final token = await _authService.getToken();
+      final user = token != null ? await _authService.getCurrentUser() : null;
       state = AsyncValue.data(user);
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);

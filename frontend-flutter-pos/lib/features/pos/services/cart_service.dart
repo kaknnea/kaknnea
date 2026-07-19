@@ -68,12 +68,19 @@ class ApiCartService extends CartService {
 
   @override
   Future<void> saveCartItems(List<CartItem> items) async {
-    final id = await _getOrCreateCart();
-    // delete existing cart (server side) then re-add items one by one
-    await clearCart();
+    // First delete the existing cart so we start fresh
+    // (capture the id before clearCart resets it)
+    final existingId = await _getOrCreateCart();
+    await _api.delete<void>('/api/carts/$existingId');
+    // Remove cached id so _getOrCreateCart will create a new cart
+    final prefs = await _getPrefs();
+    await prefs.remove(_prefsCartIdKey);
+    _cartId = null;
+    // Create a new cart and add items
+    final newId = await _getOrCreateCart();
     for (final item in items) {
       await _api.post<void>(
-        '/api/carts/$id/items',
+        '/api/carts/$newId/items',
         data: item.toApiJson(),
       );
     }

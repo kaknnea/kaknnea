@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/services/api_service.dart';
@@ -31,12 +34,47 @@ abstract class HeldTicketService {
   Future<bool> releaseTicket({required final String ticketId});
 }
 
-/// Simple in-memory implementation used when sync is disabled or in tests.
+/// In-memory implementation with SharedPreferences persistence.
+/// Used when sync is disabled or in tests.
 class LocalHeldTicketService extends HeldTicketService {
+  static const String _prefsKey = 'held_tickets_local';
+
   final Map<String, Map<String, dynamic>> _store = {};
   int _nextId = 1;
 
-  LocalHeldTicketService(super.api, super.cartService);
+  LocalHeldTicketService(super.api, super.cartService) {
+    _loadFromPrefs();
+  }
+
+  Future<void> _loadFromPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = prefs.getString(_prefsKey);
+      if (jsonStr != null) {
+        final List<dynamic> list = json.decode(jsonStr) as List<dynamic>;
+        for (final item in list) {
+          final map = item as Map<String, dynamic>;
+          final id = map['id']?.toString() ?? '${_nextId++}';
+          _store[id] = map;
+        }
+        // update _nextId to be higher than any stored id
+        for (final key in _store.keys) {
+          final parsed = int.tryParse(key);
+          if (parsed != null && parsed >= _nextId) {
+            _nextId = parsed + 1;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveToPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = _store.values.toList();
+      await prefs.setString(_prefsKey, json.encode(list));
+    } catch (_) {}
+  }
 
   @override
   Future<List<Map<String, dynamic>>> fetchHeldTickets() async {
@@ -45,13 +83,12 @@ class LocalHeldTicketService extends HeldTicketService {
 
   @override
   Future<bool> holdTicket({required Map<String, dynamic> ticketData}) async {
-    // if ticketData contains an id and the store already has an entry,
-    // treat this as an update rather than create a new ticket.
     final providedId = ticketData['id']?.toString();
     if (providedId != null && _store.containsKey(providedId)) {
       final copy = Map<String, dynamic>.from(ticketData);
       copy['id'] = providedId;
       _store[providedId] = copy;
+      await _saveToPrefs();
       return true;
     }
 
@@ -59,12 +96,14 @@ class LocalHeldTicketService extends HeldTicketService {
     final copy = Map<String, dynamic>.from(ticketData);
     copy['id'] = id;
     _store[id] = copy;
+    await _saveToPrefs();
     return true;
   }
 
   @override
   Future<bool> releaseTicket({required String ticketId}) async {
     _store.remove(ticketId);
+    await _saveToPrefs();
     return true;
   }
 }

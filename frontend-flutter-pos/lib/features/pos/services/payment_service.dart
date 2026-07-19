@@ -24,12 +24,16 @@ class ApiPaymentService extends PaymentService {
   @override
   Future<PaymentProcessResponse> processPayment(
       PaymentProcessRequest request) async {
-    // Example API call, adjust endpoint and parameters as needed
-    final response = await api.post(
-      '/payments/process',
+    // Create a payment first, then process it
+    final created = await api.post<Map<String, dynamic>>(
+      '/api/payments',
       data: request.toJson(),
     );
-    return PaymentProcessResponse.fromJson(response);
+    final paymentId = created['id'] as int;
+    final processed = await api.post<Map<String, dynamic>>(
+      '/api/payments/$paymentId/process',
+    );
+    return PaymentProcessResponse.fromJson(processed);
   }
 }
 

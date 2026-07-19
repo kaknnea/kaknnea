@@ -40,6 +40,7 @@ class HeldOrder {
     required this.status,
     this.cartItems,
     this.table,
+    this.createdAt,
   });
 
   /// The unique identifier of the held order.
@@ -52,19 +53,19 @@ class HeldOrder {
   final List<CartItem>? cartItems;
 
   /// The table associated with the order.
-  final RestaurantTable? table; // optional table associated with order
+  final RestaurantTable? table;
+
+  /// ISO-8601 timestamp when the ticket was created/held.
+  final String? createdAt;
 
   /// Creates HeldOrder from JSON.
   factory HeldOrder.fromJson(Map<String, dynamic> json) {
-    // id might come as an int or a string depending on source
     final dynamic rawId = json['id'];
-    final int id = rawId is int
-        ? rawId
-        : int.tryParse(rawId.toString()) ?? 0; // fallback to 0 if parsing fails
+    final int id = rawId is int ? rawId : int.tryParse(rawId.toString()) ?? 0;
 
     return HeldOrder(
       id: id,
-      status: json['status'] as String,
+      status: json['status'] as String? ?? 'open',
       cartItems: json['cart'] != null
           ? (json['cart'] as List<dynamic>)
               .map((dynamic e) => CartItem.fromJson(e as Map<String, dynamic>))
@@ -78,6 +79,7 @@ class HeldOrder {
                   displayName: 'Table ${json['tableName'] as String}',
                 )
               : null),
+      createdAt: json['createdAt'] as String?,
     );
   }
 
@@ -88,6 +90,7 @@ class HeldOrder {
         if (cartItems != null)
           'cart': cartItems!.map((CartItem e) => e.toJson()).toList(),
         if (table != null) 'table': table!.toJson(),
+        if (createdAt != null) 'createdAt': createdAt,
       };
 
   /// Sample data for testing.
@@ -104,6 +107,7 @@ class CartItem {
     required this.qty,
     required this.addedAt,
     this.note,
+    this.discountAmount,
   });
 
   /// The unique identifier of the cart item.
@@ -121,6 +125,9 @@ class CartItem {
   /// The note for the cart item.
   final String? note;
 
+  /// Per-unit discount amount for this item.
+  final double? discountAmount;
+
   /// Creates a copy of the cart item with the given fields updated.
   CartItem copyWith({
     String? id,
@@ -128,6 +135,7 @@ class CartItem {
     int? qty,
     int? addedAt,
     String? note,
+    double? discountAmount,
   }) {
     return CartItem(
       id: id ?? this.id,
@@ -135,6 +143,7 @@ class CartItem {
       qty: qty ?? this.qty,
       addedAt: addedAt ?? this.addedAt,
       note: note ?? this.note,
+      discountAmount: discountAmount ?? this.discountAmount,
     );
   }
 
@@ -153,6 +162,7 @@ class CartItem {
         qty: json['qty'] as int,
         addedAt: json['addedAt'] as int,
         note: json['note'] as String?,
+        discountAmount: (json['discountAmount'] as num?)?.toDouble(),
       );
     }
 
@@ -178,6 +188,7 @@ class CartItem {
       qty: json['quantity'] as int,
       addedAt: DateTime.now().millisecondsSinceEpoch,
       note: json['note'] as String?,
+      discountAmount: (json['discountAmount'] as num?)?.toDouble(),
     );
   }
 
@@ -191,6 +202,7 @@ class CartItem {
         'qty': qty,
         'addedAt': addedAt,
         if (note != null) 'note': note,
+        if (discountAmount != null) 'discountAmount': discountAmount,
       };
 
   /// Minimal representation suitable for API requests.
@@ -198,6 +210,8 @@ class CartItem {
         'productId': product.id,
         'quantity': qty,
         if (note != null) 'note': note,
+        if (discountAmount != null && discountAmount! > 0)
+          'lineDiscount': discountAmount,
       };
 
   /// Sample data for testing.

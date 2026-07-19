@@ -53,6 +53,19 @@ public class CartDtos {
     }
 
     /**
+     * Request DTO for partial update of a cart item (price override, discount, note).
+     * All fields are optional — only provided fields will be updated.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PatchItemRequest {
+        private BigDecimal unitPrice;     // null = no change
+        private BigDecimal discountAmount; // null = no change
+        private String note;              // null = no change
+    }
+
+    /**
      * Response DTO for cart item
      */
     @Data
@@ -69,6 +82,7 @@ public class CartDtos {
         private BigDecimal discountAmount;
         private BigDecimal totalPrice;
         private BigDecimal subtotal;
+        private String note;
         private Instant createdAt;
         private Instant updatedAt;
     }

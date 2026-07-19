@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../models/product_models.dart';
+import '../providers/cart_provider.dart';
 import 'product_card.dart';
 
-/// High-performance product grid with:
-/// - Fixed 4 columns (Loyverse-style)
-/// - Infinite scroll pagination (load-more)
-/// - Automatic keep-alive for smooth scrolling
-/// - Scroll controller for load-more detection
-class ProductGrid extends StatefulWidget {
+/// High-performance product grid with item count badges.
+class ProductGrid extends ConsumerStatefulWidget {
   final List<Product> products;
   final bool hasMore;
   final bool isLoadingMore;
@@ -30,10 +28,10 @@ class ProductGrid extends StatefulWidget {
   });
 
   @override
-  State<ProductGrid> createState() => _ProductGridState();
+  ConsumerState<ProductGrid> createState() => _ProductGridState();
 }
 
-class _ProductGridState extends State<ProductGrid> {
+class _ProductGridState extends ConsumerState<ProductGrid> {
   final ScrollController _scrollController = ScrollController();
 
   static const int _fixedColumns = 4;
@@ -92,13 +90,22 @@ class _ProductGridState extends State<ProductGrid> {
           }
 
           final product = widget.products[index];
-          // Use ValueKey for stable widget identity during rebuilds
+          // Look up how many of this product are in the cart
+          final cart = ref.watch(cartProvider);
+          final cartQty = cart.items
+              .where((i) => i.product.id == product.id)
+              .fold(0, (int sum, i) => sum + i.qty);
           return ProductCard(
             key: ValueKey('product_${product.id}_${product.stock}'),
             product: product,
-            onTap: widget.onProductTap,
-            onLongPress: widget.onProductLongPress,
-            onQuickAdd: widget.onProductTap,
+            cartQty: cartQty,
+            // Tap → quick-add directly to cart (Loyverse behaviour)
+            onTap: (p) => ref.read(cartProvider.notifier).addItemFromProduct(p),
+            // + icon → also quick-add (same as tap)
+            onQuickAdd: (p) =>
+                ref.read(cartProvider.notifier).addItemFromProduct(p),
+            // Long-press → open modifier sheet for customization
+            onLongPress: widget.onProductLongPress ?? widget.onProductTap,
             onDelete: widget.onDelete,
           );
         },

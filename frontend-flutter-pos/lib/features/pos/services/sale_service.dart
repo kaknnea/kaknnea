@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -42,6 +41,7 @@ class SaleResponse {
   final String? customerName;
   final String? cashierName;
   final String? createdAt;
+  final String? currency;
   final List<PaymentSummary> payments;
 
   SaleResponse({
@@ -53,6 +53,7 @@ class SaleResponse {
     this.customerName,
     this.cashierName,
     this.createdAt,
+    this.currency,
     this.payments = const [],
   });
 
@@ -66,6 +67,7 @@ class SaleResponse {
       customerName: json['customerName'] as String?,
       cashierName: json['cashierName'] as String?,
       createdAt: json['createdAt'] as String?,
+      currency: json['currency'] as String?,
       payments: (json['payments'] as List<dynamic>?)
               ?.map((e) => PaymentSummary.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -80,7 +82,11 @@ class PaymentSummary {
   final double amount;
   final String status;
 
-  PaymentSummary({this.id, required this.method, required this.amount, required this.status});
+  PaymentSummary(
+      {this.id,
+      required this.method,
+      required this.amount,
+      required this.status});
 
   factory PaymentSummary.fromJson(Map<String, dynamic> json) {
     return PaymentSummary(
@@ -102,8 +108,11 @@ class SaleService {
 
   Future<List<PaymentMethodDto>> getPaymentMethods() async {
     try {
-      final data = await _api.get('/api/payment-methods/active') as List<dynamic>;
-      return data.map((e) => PaymentMethodDto.fromJson(e as Map<String, dynamic>)).toList();
+      final data =
+          await _api.get<List<dynamic>>('/api/settings/payment-methods');
+      return data
+          .map((e) => PaymentMethodDto.fromJson(e as Map<String, dynamic>))
+          .toList();
     } catch (e) {
       debugPrint('Failed to fetch payment methods: $e');
       return _fallbackMethods();
@@ -111,23 +120,27 @@ class SaleService {
   }
 
   Future<SaleResponse> createSale(Map<String, dynamic> request) async {
-    final data = await _api.post('/api/pos/sales', data: request) as Map<String, dynamic>;
+    final data = await _api.post('/api/pos/sales', data: request)
+        as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
   }
 
-  Future<SaleResponse> paySale(int saleId, List<Map<String, dynamic>> payments) async {
+  Future<SaleResponse> paySale(
+      int saleId, List<Map<String, dynamic>> payments) async {
     final data = await _api.post('/api/pos/sales/$saleId/pay',
         data: {'payments': payments}) as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
   }
 
   Future<SaleResponse> getSale(int saleId) async {
-    final data = await _api.get('/api/pos/sales/$saleId') as Map<String, dynamic>;
+    final data =
+        await _api.get('/api/pos/sales/$saleId') as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
   }
 
   Future<Map<String, dynamic>> getReceipt(int saleId) async {
-    return await _api.get('/api/pos/sales/$saleId/receipt') as Map<String, dynamic>;
+    return await _api.get('/api/pos/sales/$saleId/receipt')
+        as Map<String, dynamic>;
   }
 
   Future<List<SaleResponse>> getActiveShiftSales({
@@ -159,14 +172,30 @@ class SaleService {
 
   List<PaymentMethodDto> _fallbackMethods() {
     return [
-      PaymentMethodDto(id: 1, code: 'CASH', name: 'Cash', isCash: true, active: true),
-      PaymentMethodDto(id: 2, code: 'CARD', name: 'Card', isCash: false, active: true),
-      PaymentMethodDto(id: 3, code: 'ABA', name: 'ABA Pay', isCash: false, active: true),
-      PaymentMethodDto(id: 4, code: 'KHQR', name: 'KHQR', isCash: false, active: true),
-      PaymentMethodDto(id: 5, code: 'BANK_TRANSFER', name: 'Bank Transfer', isCash: false, active: true),
-      PaymentMethodDto(id: 6, code: 'WING', name: 'Wing', isCash: false, active: true),
-      PaymentMethodDto(id: 7, code: 'ACLEDA', name: 'ACLEDA Bank', isCash: false, active: true),
-      PaymentMethodDto(id: 8, code: 'CHECK', name: 'Check', isCash: false, active: true),
+      PaymentMethodDto(
+          id: 1, code: 'CASH', name: 'Cash', isCash: true, active: true),
+      PaymentMethodDto(
+          id: 2, code: 'CARD', name: 'Card', isCash: false, active: true),
+      PaymentMethodDto(
+          id: 3, code: 'ABA', name: 'ABA Pay', isCash: false, active: true),
+      PaymentMethodDto(
+          id: 4, code: 'KHQR', name: 'KHQR', isCash: false, active: true),
+      PaymentMethodDto(
+          id: 5,
+          code: 'BANK_TRANSFER',
+          name: 'Bank Transfer',
+          isCash: false,
+          active: true),
+      PaymentMethodDto(
+          id: 6, code: 'WING', name: 'Wing', isCash: false, active: true),
+      PaymentMethodDto(
+          id: 7,
+          code: 'ACLEDA',
+          name: 'ACLEDA Bank',
+          isCash: false,
+          active: true),
+      PaymentMethodDto(
+          id: 8, code: 'CHECK', name: 'Check', isCash: false, active: true),
     ];
   }
 }

@@ -769,9 +769,119 @@ public class SettingsService {
             settings.setTaxRate(0.0);
             settings.setReceiptFooter("Thank you for your purchase!");
             settings.setRequireShiftForSales(true);
+            settings.setSaleScreenLayout("GRID");
+            settings.setProductGridColumns(4);
+            settings.setCashRoundingMode("NONE");
+            settings.setEnableFavorites(false);
+            settings.setAutoPrintReceipt(false);
+            settings.setReceiptShowCustomer(true);
+            settings.setReceiptPaperWidth(58);
+            settings.setRequireDiscountReason(false);
+            settings.setRequirePinForPos(false);
+            settings.setEnableKitchenDisplay(false);
+            settings.setLowStockAlert(true);
             settings = repository.save(settings);
         }
         return settings;
+    }
+
+    // ── Loyverse-inspired POS settings endpoints ─────────────────────────────
+
+    public SettingsDtos.PosSettingsResponse getPosSettings() {
+        BusinessSettings s = getOrCreateBusinessSettings();
+        SettingsDtos.PosSettingsResponse r = new SettingsDtos.PosSettingsResponse();
+        r.setSaleScreenLayout(s.getSaleScreenLayout());
+        r.setProductGridColumns(s.getProductGridColumns());
+        r.setCashRoundingMode(s.getCashRoundingMode());
+        r.setCashRoundingInterval(s.getCashRoundingInterval());
+        r.setEnableFavorites(s.isEnableFavorites());
+        r.setAutoPrintReceipt(s.isAutoPrintReceipt());
+        r.setReceiptShowCustomer(s.isReceiptShowCustomer());
+        r.setReceiptShowBarcode(s.isReceiptShowBarcode());
+        r.setReceiptPaperWidth(s.getReceiptPaperWidth());
+        r.setRequireDiscountReason(s.isRequireDiscountReason());
+        r.setRequirePinForPos(s.isRequirePinForPos());
+        r.setEnableKitchenDisplay(s.isEnableKitchenDisplay());
+        r.setKitchenPrinterName(s.getKitchenPrinterName());
+        r.setLowStockAlert(s.isLowStockAlert());
+        r.setLowStockAlertEmail(s.getLowStockAlertEmail());
+        return r;
+    }
+
+    @Transactional
+    public SettingsDtos.PosSettingsResponse updatePosSettings(SettingsDtos.PosSettingsRequest request) {
+        BusinessSettings s = getOrCreateBusinessSettings();
+        if (request.getSaleScreenLayout() != null) s.setSaleScreenLayout(request.getSaleScreenLayout());
+        if (request.getProductGridColumns() != null) s.setProductGridColumns(request.getProductGridColumns());
+        if (request.getCashRoundingMode() != null) s.setCashRoundingMode(request.getCashRoundingMode());
+        if (request.getCashRoundingInterval() != null) s.setCashRoundingInterval(request.getCashRoundingInterval());
+        if (request.getEnableFavorites() != null) s.setEnableFavorites(request.getEnableFavorites());
+        if (request.getAutoPrintReceipt() != null) s.setAutoPrintReceipt(request.getAutoPrintReceipt());
+        if (request.getReceiptShowCustomer() != null) s.setReceiptShowCustomer(request.getReceiptShowCustomer());
+        if (request.getReceiptShowBarcode() != null) s.setReceiptShowBarcode(request.getReceiptShowBarcode());
+        if (request.getReceiptPaperWidth() != null) s.setReceiptPaperWidth(request.getReceiptPaperWidth());
+        if (request.getRequireDiscountReason() != null) s.setRequireDiscountReason(request.getRequireDiscountReason());
+        if (request.getRequirePinForPos() != null) s.setRequirePinForPos(request.getRequirePinForPos());
+        if (request.getEnableKitchenDisplay() != null) s.setEnableKitchenDisplay(request.getEnableKitchenDisplay());
+        if (request.getKitchenPrinterName() != null) s.setKitchenPrinterName(request.getKitchenPrinterName());
+        if (request.getLowStockAlert() != null) s.setLowStockAlert(request.getLowStockAlert());
+        if (request.getLowStockAlertEmail() != null) s.setLowStockAlertEmail(request.getLowStockAlertEmail());
+        repository.save(s);
+        return getPosSettings();
+    }
+
+    // ── Discount presets ──────────────────────────────────────────────────────
+
+    public SettingsDtos.DiscountPresetsResponse getDiscountPresets() {
+        BusinessSettings s = getOrCreateBusinessSettings();
+        String raw = s.getDiscountPresets();
+        SettingsDtos.DiscountPresetsResponse resp = new SettingsDtos.DiscountPresetsResponse();
+        resp.setRequireReason(s.isRequireDiscountReason());
+        if (raw == null || raw.isBlank()) {
+            resp.setPresets(defaultDiscountPresets());
+            return resp;
+        }
+        try {
+            List<SettingsDtos.DiscountPresetItem> presets = objectMapper.readValue(raw,
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, SettingsDtos.DiscountPresetItem.class));
+            resp.setPresets(presets);
+        } catch (Exception ex) {
+            log.warn("Failed to parse discount presets, using defaults", ex);
+            resp.setPresets(defaultDiscountPresets());
+        }
+        return resp;
+    }
+
+    @Transactional
+    public SettingsDtos.DiscountPresetsResponse updateDiscountPresets(SettingsDtos.DiscountPresetsRequest request) {
+        BusinessSettings s = getOrCreateBusinessSettings();
+        if (request.getPresets() != null) {
+            s.setDiscountPresets(writeJson(request.getPresets()));
+        }
+        if (request.getRequireReason() != null) {
+            s.setRequireDiscountReason(request.getRequireReason());
+        }
+        repository.save(s);
+        return getDiscountPresets();
+    }
+
+    private List<SettingsDtos.DiscountPresetItem> defaultDiscountPresets() {
+        return java.util.List.of(
+            discountPreset("10% Off", 10.0, 0.0),
+            discountPreset("15% Off", 15.0, 0.0),
+            discountPreset("20% Off", 20.0, 0.0),
+            discountPreset("50% Off", 50.0, 0.0),
+            discountPreset("$1 Off", 0.0, 1.0),
+            discountPreset("$5 Off", 0.0, 5.0)
+        );
+    }
+
+    private SettingsDtos.DiscountPresetItem discountPreset(String label, double percent, double amount) {
+        SettingsDtos.DiscountPresetItem item = new SettingsDtos.DiscountPresetItem();
+        item.setLabel(label);
+        item.setPercent(percent);
+        item.setAmount(java.math.BigDecimal.valueOf(amount));
+        return item;
     }
 
     private String normalizeLanguage(String language) {

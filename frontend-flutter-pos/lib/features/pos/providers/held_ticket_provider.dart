@@ -69,6 +69,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       final data = {
         'status': 'open',
         'cart': items.map((e) => e.toJson()).toList(),
+        'createdAt': DateTime.now().toIso8601String(),
       };
       // if a table is selected, include its info in the held ticket
       final table = ref.read(tableSelectionProvider);

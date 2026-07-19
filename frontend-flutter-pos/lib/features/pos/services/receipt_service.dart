@@ -1,39 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
+import '../models/receipt_models.dart';
 
-/// Abstract service for receipt-related operations in POS.
-/// Extend this class to provide concrete implementations.
-///
-/// Consider returning a Result/Either type for error handling.
-abstract class ReceiptService {
-  /// API service dependency
-  final ApiService api;
-  ReceiptService(this.api);
-  // Add receipt-related methods here.
-}
+/// Service for receipt operations. Returns a typed [ReceiptResponse].
+class ReceiptService {
+  final ApiService _api;
 
-/// Concrete implementation of ReceiptService using ApiService.
-class ApiReceiptService extends ReceiptService {
-  ApiReceiptService(ApiService api) : super(api);
+  ReceiptService(this._api);
 
-  // Example method: fetch receipt summary
-  Future<dynamic> fetchReceiptSummary(int saleId) async {
-    final response = await api.get('/receipts/$saleId');
-    return response;
+  /// Fetch a typed receipt for a completed sale.
+  Future<ReceiptResponse> fetchReceiptSummary(int saleId) async {
+    final raw =
+        await _api.get<Map<String, dynamic>>('/api/pos/sales/$saleId/receipt');
+    return ReceiptResponse.fromJson(raw);
   }
 }
 
-/// Provider for ReceiptService using ApiReceiptService.
-final Provider<ReceiptService> receiptServiceProvider =
-    Provider<ReceiptService>((final ref) {
+/// Provider for ReceiptService.
+final receiptServiceProvider = Provider<ReceiptService>((final ref) {
   final ApiService api = ref.read(apiServiceProvider);
-  return ApiReceiptService(api);
+  return ReceiptService(api);
 });
-
-// For testing, create a FakeReceiptService or MockReceiptService.
-// Example:
-// class FakeReceiptService extends ReceiptService {
-//   FakeReceiptService() : super(FakeApiService());
-//   // Implement methods for testing.
-// }

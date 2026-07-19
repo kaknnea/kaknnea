@@ -11,7 +11,8 @@ class SettingsService {
     return _api.get<Map<String, dynamic>>('/api/settings/general');
   }
 
-  Future<Map<String, dynamic>> updateGeneral(Map<String, dynamic> request) async {
+  Future<Map<String, dynamic>> updateGeneral(
+      Map<String, dynamic> request) async {
     return _api.put<Map<String, dynamic>>(
       '/api/settings/general',
       data: request,
@@ -60,11 +61,73 @@ class SettingsService {
     return content.cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> updatePaymentMethodStatus(
+    Object id,
+    bool active,
+  ) async {
+    return _api.patch<Map<String, dynamic>>(
+      '/api/settings/payment-methods/$id/status',
+      data: {'active': active},
+    );
+  }
+
   Future<List<Map<String, dynamic>>> getCurrencies() async {
     final response =
         await _api.get<Map<String, dynamic>>('/api/settings/currencies');
     final content = (response['content'] as List<dynamic>? ?? const []);
     return content.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> updateCurrencyStatus(
+    Object id,
+    bool active,
+  ) async {
+    return _api.patch<Map<String, dynamic>>(
+      '/api/settings/currencies/$id/status',
+      data: {'active': active},
+    );
+  }
+
+  // ── POS Layout settings (Loyverse-inspired) ───────────────────────────────
+
+  Future<Map<String, dynamic>> getPosLayout() async {
+    return _api.get<Map<String, dynamic>>('/api/settings/pos-layout');
+  }
+
+  Future<Map<String, dynamic>> updatePosLayout(
+      Map<String, dynamic> request) async {
+    return _api.put<Map<String, dynamic>>(
+      '/api/settings/pos-layout',
+      data: request,
+    );
+  }
+
+  // ── POS operational settings (Loyverse-inspired) ──────────────────────────
+
+  Future<Map<String, dynamic>> getPosSettings() async {
+    return _api.get<Map<String, dynamic>>('/api/settings/pos');
+  }
+
+  Future<Map<String, dynamic>> updatePosSettings(
+      Map<String, dynamic> request) async {
+    return _api.put<Map<String, dynamic>>(
+      '/api/settings/pos',
+      data: request,
+    );
+  }
+
+  // ── Discount presets ─────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> getDiscountPresets() async {
+    return _api.get<Map<String, dynamic>>('/api/settings/discount-presets');
+  }
+
+  Future<Map<String, dynamic>> updateDiscountPresets(
+      Map<String, dynamic> request) async {
+    return _api.put<Map<String, dynamic>>(
+      '/api/settings/discount-presets',
+      data: request,
+    );
   }
 }
 

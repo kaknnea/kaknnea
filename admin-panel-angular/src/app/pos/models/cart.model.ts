@@ -14,6 +14,7 @@ export interface CartItem {
   discountAmount: number;
   totalPrice: number;
   subtotal: number;
+  note?: string;
   createdAt?: string;
   updatedAt?: string;
 }

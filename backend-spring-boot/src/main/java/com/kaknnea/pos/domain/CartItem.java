@@ -39,42 +39,68 @@ public class CartItem extends BaseEntity {
     @Column(name = "total_price", nullable = false, precision = 18, scale = 2)
     private BigDecimal totalPrice;
 
+    /** Optional note/instruction for this line item (e.g. "no ice", "extra sauce"). */
+    @Column(name = "note", length = 500)
+    private String note;
+
     /**
-     * Update quantity and recalculate total
+     * Update quantity and recalculate total.
+     * Validates quantity is within acceptable range.
      */
     public void updateQuantity(int newQuantity) {
         if (newQuantity <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than 0");
+        }
+        if (newQuantity > 100000) {
+            throw new IllegalArgumentException("Quantity exceeds maximum allowed (100,000)");
         }
         this.quantity = newQuantity;
         calculateTotal();
     }
 
     /**
-     * Calculate total price (unit_price * quantity - discount)
+     * Calculate total price (unit_price * quantity - discount).
+     * Null-safe on all BigDecimal fields.
      */
     public void calculateTotal() {
-        this.totalPrice = unitPrice
+        BigDecimal safeUnitPrice = unitPrice == null ? BigDecimal.ZERO : unitPrice;
+        BigDecimal safeDiscount = discountAmount == null ? BigDecimal.ZERO : discountAmount;
+        this.totalPrice = safeUnitPrice
                 .multiply(new BigDecimal(quantity))
-                .subtract(discountAmount);
+                .subtract(safeDiscount);
+        if (this.totalPrice.compareTo(BigDecimal.ZERO) < 0) {
+            this.totalPrice = BigDecimal.ZERO;
+        }
     }
 
     /**
-     * Apply discount to item
+     * Apply discount to item. Also recalculates the total.
      */
     public void applyDiscount(BigDecimal discountAmount) {
+        if (discountAmount == null) {
+            this.discountAmount = BigDecimal.ZERO;
+            calculateTotal();
+            return;
+        }
         if (discountAmount.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Discount amount cannot be negative");
+        }
+        BigDecimal safeUnitPrice = unitPrice == null ? BigDecimal.ZERO : unitPrice;
+        BigDecimal maxDiscount = safeUnitPrice.multiply(new BigDecimal(quantity));
+        if (discountAmount.compareTo(maxDiscount) > 0) {
+            throw new IllegalArgumentException("Discount cannot exceed item total");
         }
         this.discountAmount = discountAmount;
         calculateTotal();
     }
 
     /**
-     * Get subtotal before discount
+     * Get subtotal before discount (unit_price × quantity).
+     * Null-safe.
      */
     @Transient
     public BigDecimal getSubtotal() {
-        return unitPrice.multiply(new BigDecimal(quantity));
+        BigDecimal safeUnitPrice = unitPrice == null ? BigDecimal.ZERO : unitPrice;
+        return safeUnitPrice.multiply(new BigDecimal(quantity));
     }
 }

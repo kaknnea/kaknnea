@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/config/currency_utils.dart';
 import '../models/product_models.dart';
+import '../providers/cart_provider.dart';
 
 /// Loyverse-inspired product card — polished and performant.
 ///
@@ -10,12 +14,13 @@ import '../models/product_models.dart';
 /// - Stock indicator integrated in info section
 /// - Out-of-stock / low-stock visual states
 /// - Minimal rebuild with const sub-widgets
-class ProductCard extends StatefulWidget {
+class ProductCard extends ConsumerStatefulWidget {
   final Product product;
   final void Function(Product)? onTap;
   final void Function(Product)? onLongPress;
   final void Function(Product)? onQuickAdd;
   final void Function(Product)? onDelete;
+  final int cartQty;
 
   const ProductCard({
     super.key,
@@ -24,13 +29,14 @@ class ProductCard extends StatefulWidget {
     this.onLongPress,
     this.onQuickAdd,
     this.onDelete,
+    this.cartQty = 0,
   });
 
   @override
-  State<ProductCard> createState() => _ProductCardState();
+  ConsumerState<ProductCard> createState() => _ProductCardState();
 }
 
-class _ProductCardState extends State<ProductCard> {
+class _ProductCardState extends ConsumerState<ProductCard> {
   bool _pressed = false;
 
   Product get p => widget.product;
@@ -74,9 +80,8 @@ class _ProductCardState extends State<ProductCard> {
                   ? PosTheme.warningAmber.withOpacity(0.4)
                   : PosTheme.borderColor,
             ),
-            boxShadow: _pressed
-                ? [PosTheme.cardShadow.first]
-                : PosTheme.cardShadow,
+            boxShadow:
+                _pressed ? [PosTheme.cardShadow.first] : PosTheme.cardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,8 +119,38 @@ class _ProductCardState extends State<ProductCard> {
                       Positioned(
                         bottom: 6,
                         right: 6,
-                        child: _QuickAddButton(
-                            onTap: () => widget.onQuickAdd!(p)),
+                        child:
+                            _QuickAddButton(onTap: () => widget.onQuickAdd!(p)),
+                      ),
+
+                    // Cart item count badge (green pill top-right)
+                    if (widget.cartQty > 0)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: PosTheme.primaryGreen,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.2),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            '${widget.cartQty}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
 
                     // Out of stock overlay
@@ -162,7 +197,7 @@ class _ProductCardState extends State<ProductCard> {
                       children: [
                         Flexible(
                           child: Text(
-                            '\$${p.price.toStringAsFixed(2)}',
+                            formatAmount(p.price, readCurrency(ref)),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -199,11 +234,16 @@ class _ProductCardState extends State<ProductCard> {
 
   Color _categoryColor(int catId) {
     switch (catId) {
-      case 1: return const Color(0xFF42A5F5);
-      case 2: return const Color(0xFFFFA726);
-      case 3: return const Color(0xFF66BB6A);
-      case 4: return const Color(0xFFAB47BC);
-      default: return PosTheme.dividerColor;
+      case 1:
+        return const Color(0xFF42A5F5);
+      case 2:
+        return const Color(0xFFFFA726);
+      case 3:
+        return const Color(0xFF66BB6A);
+      case 4:
+        return const Color(0xFFAB47BC);
+      default:
+        return PosTheme.dividerColor;
     }
   }
 }
@@ -216,21 +256,31 @@ class _CategoryPlaceholder extends StatelessWidget {
 
   Color get _bgColor {
     switch (categoryId) {
-      case 1: return const Color(0xFFE3F2FD);
-      case 2: return const Color(0xFFFFF3E0);
-      case 3: return const Color(0xFFE8F5E9);
-      case 4: return const Color(0xFFF3E5F5);
-      default: return PosTheme.backgroundPage;
+      case 1:
+        return const Color(0xFFE3F2FD);
+      case 2:
+        return const Color(0xFFFFF3E0);
+      case 3:
+        return const Color(0xFFE8F5E9);
+      case 4:
+        return const Color(0xFFF3E5F5);
+      default:
+        return PosTheme.backgroundPage;
     }
   }
 
   IconData get _icon {
     switch (categoryId) {
-      case 1: return Icons.local_cafe;
-      case 2: return Icons.restaurant;
-      case 3: return Icons.cookie;
-      case 4: return Icons.shopping_bag;
-      default: return Icons.inventory_2_outlined;
+      case 1:
+        return Icons.local_cafe;
+      case 2:
+        return Icons.restaurant;
+      case 3:
+        return Icons.cookie;
+      case 4:
+        return Icons.shopping_bag;
+      default:
+        return Icons.inventory_2_outlined;
     }
   }
 
@@ -295,7 +345,10 @@ class _QuickAddButton extends StatelessWidget {
       elevation: 2,
       child: InkWell(
         borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
-        onTap: onTap,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
         child: const Padding(
           padding: EdgeInsets.all(6),
           child: Icon(Icons.add, color: Colors.white, size: 18),

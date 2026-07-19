@@ -1,5 +1,7 @@
 // POS screen — Loyverse-inspired clean layout
 import 'package:flutter/foundation.dart' hide Category;
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,7 +10,9 @@ import '../providers/cart_provider.dart';
 import '../providers/product_provider.dart';
 import '../providers/category_provider.dart';
 import '../models/product_models.dart';
+import '../models/cart_models.dart';
 import '../widgets/product_grid.dart';
+import '../widgets/product_modifier_sheet.dart';
 import '../widgets/cart_panel.dart';
 import './_pos_drawer.dart';
 
@@ -28,7 +32,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
+    Future.microtask(() async {
+      ref.read(productsProvider.notifier).loadProducts();
+      // Sync tax rate from backend settings into the cart
+      ref.read(cartProvider.notifier).syncTaxRate();
+    });
   }
 
   @override
@@ -96,8 +104,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.settings, size: 18),
                   label: const Text('Settings'),
-                  onPressed: () =>
-                      Navigator.of(context).pushNamed('/settings'),
+                  onPressed: () => Navigator.of(context).pushNamed('/settings'),
                 ),
               ],
             ),
@@ -140,16 +147,36 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         hasMore: prodState.hasMore,
         isLoadingMore: prodState.isLoadingMore,
         onLoadMore: () => notifier.loadMore(),
-        onProductTap: (prod) {
-          ref.read(cartProvider.notifier).addItemFromProduct(prod);
-        },
-        onProductLongPress: (prod) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${prod.nameEn} — Stock: ${prod.stock}'),
-              duration: const Duration(seconds: 2),
+        // Tap is handled directly by ProductGrid → addItemFromProduct
+        // onProductTap: used as modifier sheet trigger via onQuickAdd
+        onProductTap: (prod) async {
+          final result = await showModalBottomSheet<CartItem>(
+            context: context,
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(PosTheme.radiusLarge)),
             ),
+            builder: (_) => ProductModifierSheet(product: prod),
           );
+          if (result != null) {
+            ref.read(cartProvider.notifier).addItem(result);
+          }
+        },
+        // Long-press opens modifier sheet too (for mobile users)
+        onProductLongPress: (prod) async {
+          final result = await showModalBottomSheet<CartItem>(
+            context: context,
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(PosTheme.radiusLarge)),
+            ),
+            builder: (_) => ProductModifierSheet(product: prod),
+          );
+          if (result != null) {
+            ref.read(cartProvider.notifier).addItem(result);
+          }
         },
       );
     }
@@ -198,23 +225,28 @@ class _PosAppBar extends ConsumerStatefulWidget implements PreferredSizeWidget {
 
 class _PosAppBarState extends ConsumerState<_PosAppBar> {
   final TextEditingController _searchCtl = TextEditingController();
+  Timer? _searchDebounce;
 
   @override
   void initState() {
     super.initState();
-    _searchCtl.addListener(_applySearch);
+    _searchCtl.addListener(_onSearchChanged);
   }
 
   @override
   void dispose() {
-    _searchCtl.removeListener(_applySearch);
+    _searchCtl.removeListener(_onSearchChanged);
+    _searchDebounce?.cancel();
     _searchCtl.dispose();
     super.dispose();
   }
 
-  void _applySearch() {
-    final query = _searchCtl.text.trim();
-    ref.read(productsProvider.notifier).searchProducts(query);
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      final query = _searchCtl.text.trim();
+      ref.read(productsProvider.notifier).searchProducts(query);
+    });
   }
 
   @override
@@ -234,7 +266,8 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
                 color: PosTheme.primaryGreen,
                 borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
               ),
-              child: const Icon(Icons.point_of_sale, color: Colors.white, size: 22),
+              child: const Icon(Icons.point_of_sale,
+                  color: Colors.white, size: 22),
             ),
             const SizedBox(width: 12),
             const Text(
@@ -271,12 +304,18 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.notifications_none, color: PosTheme.textSecondary),
-          onPressed: () {},
+          icon: const Icon(Icons.notifications_none,
+              color: PosTheme.textSecondary),
+          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Notifications coming soon'),
+                duration: Duration(seconds: 1)),
+          ),
         ),
         IconButton(
-          icon: const Icon(Icons.settings_outlined, color: PosTheme.textSecondary),
-          onPressed: () {},
+          icon: const Icon(Icons.settings_outlined,
+              color: PosTheme.textSecondary),
+          onPressed: () => Navigator.of(context).pushNamed('/settings'),
         ),
         if (kDebugMode)
           IconButton(
@@ -289,7 +328,8 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
                     .read(cartProvider.notifier)
                     .addProductByBarcode(prods.first.barcode);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Simulated scan ${prods.first.barcode}')),
+                  SnackBar(
+                      content: Text('Simulated scan ${prods.first.barcode}')),
                 );
               }
             },
@@ -299,7 +339,9 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
           child: CircleAvatar(
             backgroundColor: PosTheme.primaryGreen,
             radius: 16,
-            child: Text('K', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            child: Text('K',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w600)),
           ),
         ),
       ],
@@ -343,7 +385,8 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
               : Category(
                   id: (c as dynamic).id as int,
                   nameEn: (c as dynamic).nameEn ?? 'Cat ${(c as dynamic).id}',
-                  nameKm: (c as dynamic).nameKm ?? 'កាតេកូរី ${(c as dynamic).id}',
+                  nameKm:
+                      (c as dynamic).nameKm ?? 'កាតេកូរី ${(c as dynamic).id}',
                   active: true,
                 ),
         );
@@ -379,20 +422,25 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
         itemCount: usedCats.length,
         itemBuilder: (context, index) {
           final cat = usedCats[index];
-          final isSelected = (cat.id <= 0 && selectedId == null) ||
-              cat.id == selectedId;
+          final isSelected =
+              (cat.id <= 0 && selectedId == null) || cat.id == selectedId;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: GestureDetector(
               onTap: () => _applyCategory(cat.id <= 0 ? null : cat.id),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isSelected ? PosTheme.primaryGreen : PosTheme.backgroundPage,
+                  color: isSelected
+                      ? PosTheme.primaryGreen
+                      : PosTheme.backgroundPage,
                   borderRadius: BorderRadius.circular(PosTheme.radiusPill),
                   border: Border.all(
-                    color: isSelected ? PosTheme.primaryGreen : PosTheme.borderColor,
+                    color: isSelected
+                        ? PosTheme.primaryGreen
+                        : PosTheme.borderColor,
                     width: 1,
                   ),
                 ),
@@ -401,7 +449,8 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
                     cat.nameEn,
                     style: TextStyle(
                       color: isSelected ? Colors.white : PosTheme.textSecondary,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w400,
                       fontSize: 13,
                     ),
                   ),

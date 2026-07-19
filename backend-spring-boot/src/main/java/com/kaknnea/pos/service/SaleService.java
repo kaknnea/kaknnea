@@ -34,10 +34,6 @@ import com.kaknnea.pos.util.SecurityUtil;
 public class SaleService {
     private static final Logger log = LoggerFactory.getLogger(SaleService.class);
     private static final BigDecimal REFUND_APPROVAL_THRESHOLD = new BigDecimal("50.00");
-    @Transactional
-    public void processSale(Sale sale) {
-        // ...existing code...
-    }
 
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
@@ -130,22 +126,6 @@ public class SaleService {
         Shift currentShift = shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN")
                 .orElse(null);
         sale.setShift(currentShift);
-        sale.setTerminalId(request.getTerminalId());
-
-        if (request.getCustomerId() != null) {
-            sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
-        }
-
-        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), LocalDate.now()));
-        sale.setDeliveryDate(parseDate(request.getDeliveryDate()));
-        sale.setPaymentTerms(resolvePaymentTerms(request.getPaymentTerms(), sale.getCustomer()));
-        sale.setDeliveryCharge(safeAmount(request.getDeliveryCharge()));
-        sale.setOtherCharge(safeAmount(request.getOtherCharge()));
-        sale.setDepositAmount(safeAmount(request.getDepositAmount()));
-
-        if (request.getTableId() != null) {
-            sale.setTable(tableRepository.findById(request.getTableId()).orElse(null));
-        }
         sale.setTerminalId(request.getTerminalId());
 
         if (request.getCustomerId() != null) {
@@ -1389,6 +1369,11 @@ public class SaleService {
         resp.setId(sale.getId());
         resp.setInvoiceNumber(displaySaleNumber(sale));
         resp.setStatus(sale.getStatus());
+        // Set currency from business settings
+        try {
+            var settings = businessSettingsRepository.findFirstByOrderByIdAsc().orElse(null);
+            if (settings != null) resp.setCurrency(settings.getCurrency());
+        } catch (Exception ignored) {}
         resp.setDisplayName(sale.getDisplayName());
         resp.setSubtotal(sale.getSubtotal());
         resp.setDiscountAmount(sale.getDiscountAmount());

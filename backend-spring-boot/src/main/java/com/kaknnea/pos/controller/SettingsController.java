@@ -216,6 +216,32 @@ public class SettingsController {
         return settingsService.updateOpenTicketSettings(request);
     }
 
+    @GetMapping("/pos")
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    public SettingsDtos.PosSettingsResponse getPosSettings() {
+        return settingsService.getPosSettings();
+    }
+
+    @PutMapping("/pos")
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    public SettingsDtos.PosSettingsResponse updatePosSettings(
+            @RequestBody SettingsDtos.PosSettingsRequest request) {
+        return settingsService.updatePosSettings(request);
+    }
+
+    @GetMapping("/discount-presets")
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    public SettingsDtos.DiscountPresetsResponse getDiscountPresets() {
+        return settingsService.getDiscountPresets();
+    }
+
+    @PutMapping("/discount-presets")
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    public SettingsDtos.DiscountPresetsResponse updateDiscountPresets(
+            @RequestBody SettingsDtos.DiscountPresetsRequest request) {
+        return settingsService.updateDiscountPresets(request);
+    }
+
     @GetMapping("/import-templates/{templateType}")
     @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
     public ResponseEntity<byte[]> downloadImportTemplate(@PathVariable String templateType) {

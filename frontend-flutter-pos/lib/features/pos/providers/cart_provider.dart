@@ -7,6 +7,7 @@ import '../../../core/utils/money.dart';
 import '../models/cart_models.dart';
 import '../models/product_models.dart';
 import '../services/cart_service.dart';
+import '../services/settings_service.dart';
 import 'product_provider.dart';
 
 /// State for the shopping cart.
@@ -17,18 +18,27 @@ class CartState {
         'discountType': discountType.index,
         'loyalty': loyalty,
         'loading': loading,
+        'orderMode': orderMode.index,
+        'taxRate': taxRate,
+        'customerId': customerId,
+        'tableId': tableId,
       };
 
   static CartState fromJson(Map<String, dynamic> json) {
+    final itemsRaw = (json['items'] as List<dynamic>?)
+            ?.map((e) => CartItem.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
     return CartState(
-      items: (json['items'] as List<dynamic>?)
-              ?.map((e) => CartItem.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
+      items: itemsRaw,
       discount: (json['discount'] as num?)?.toDouble() ?? 0,
       discountType: DiscountType.values[json['discountType'] ?? 0],
       loyalty: (json['loyalty'] as num?)?.toDouble() ?? 0,
       loading: json['loading'] as bool? ?? false,
+      orderMode: OrderMode.values[json['orderMode'] ?? 0],
+      taxRate: (json['taxRate'] as num?)?.toDouble() ?? 0.08,
+      customerId: json['customerId'] as int?,
+      tableId: json['tableId'] as int?,
     );
   }
 
@@ -38,15 +48,24 @@ class CartState {
     this.discountType = DiscountType.fixed,
     this.loyalty = 0,
     this.loading = false,
+    this.orderMode = OrderMode.dineIn,
+    this.taxRate = 0.08,
+    this.customerId,
+    this.tableId,
   });
 
-  factory CartState.initial() => CartState(items: <CartItem>[]);
+  factory CartState.initial() =>
+      CartState(items: <CartItem>[], orderMode: OrderMode.dineIn);
 
   final List<CartItem> items;
   final double discount;
   final DiscountType discountType;
   final double loyalty;
   final bool loading;
+  final OrderMode orderMode;
+  final double taxRate;
+  final int? customerId;
+  final int? tableId;
 
   CartState copyWith({
     List<CartItem>? items,
@@ -54,6 +73,10 @@ class CartState {
     DiscountType? discountType,
     double? loyalty,
     bool? loading,
+    OrderMode? orderMode,
+    double? taxRate,
+    int? customerId,
+    int? tableId,
   }) {
     return CartState(
       items: items ?? this.items,
@@ -61,6 +84,10 @@ class CartState {
       discountType: discountType ?? this.discountType,
       loyalty: loyalty ?? this.loyalty,
       loading: loading ?? this.loading,
+      orderMode: orderMode ?? this.orderMode,
+      taxRate: taxRate ?? this.taxRate,
+      customerId: customerId ?? this.customerId,
+      tableId: tableId ?? this.tableId,
     );
   }
 
@@ -71,7 +98,14 @@ class CartState {
             sum + Money.lineTotalMinor(item.product.price, item.qty),
       );
 
-  /// Discount in integer minor units, never more than the subtotal.
+  /// Per-item discount amount in minor units.
+  int get _itemDiscountsMinor => items.fold<int>(
+        0,
+        (int sum, CartItem item) =>
+            sum + Money.toMinor((item.discountAmount ?? 0) * item.qty),
+      );
+
+  /// Cart-level discount in integer minor units, never more than the subtotal.
   int get _discountMinor {
     final int raw = discountType == DiscountType.fixed
         ? Money.toMinor(discount)
@@ -79,22 +113,33 @@ class CartState {
     return raw.clamp(0, _subtotalMinor);
   }
 
-  double get total => Money.toMajor(_subtotalMinor);
+  /// Subtotal after per-item discounts.
+  double get total => Money.toMajor(_subtotalMinor - _itemDiscountsMinor);
 
   double get discountAmount => Money.toMajor(_discountMinor);
 
+  /// Tax amount calculated on the discounted subtotal.
+  double get taxAmount => total * taxRate;
+
+  /// Grand total: subtotal - cart discount + tax - loyalty
   double get finalTotal {
-    final int net = (_subtotalMinor - _discountMinor - Money.toMinor(loyalty))
-        .clamp(0, _subtotalMinor);
-    return Money.toMajor(net);
+    final int subtotalAfterItemDiscounts = _subtotalMinor - _itemDiscountsMinor;
+    final int net =
+        (subtotalAfterItemDiscounts - _discountMinor - Money.toMinor(loyalty))
+            .clamp(0, subtotalAfterItemDiscounts);
+    final double netMajor = Money.toMajor(net);
+    return netMajor + taxAmount;
   }
+
+  /// Set a new tax rate (e.g. 0.10 for 10%).
+  CartState withTaxRate(double rate) => copyWith(taxRate: rate.clamp(0, 1.0));
 }
 
 /// Notifier responsible for loading/modifying the cart.
 class CartNotifier extends StateNotifier<CartState> {
   static const _cartPrefsKey = 'cart_state_v2';
 
-  /// Loads cart from shared preferences on startup.
+  /// Restore cart from SharedPreferences. Called eagerly from constructor.
   Future<void> restoreCart() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -122,6 +167,9 @@ class CartNotifier extends StateNotifier<CartState> {
 
   /// Default constructor for CartNotifier.
   CartNotifier(this.service, this._ref) : super(CartState.initial()) {
+    // Eagerly restore cart from pre-warmed SharedPreferences.
+    // This fires immediately and StateNotifier will update the state as soon
+    // as SharedPreferences returns data, which is instant after pre-warming.
     restoreCart();
   }
 
@@ -141,23 +189,20 @@ class CartNotifier extends StateNotifier<CartState> {
   }
 
   /// Adds a new item to cart from a product. If the product is already in the
-  /// cart, it increments the quantity.
+  /// cart, it increments the quantity (Loyverse-style direct tap).
   Future<void> addItemFromProduct(Product product) async {
-    final existingItem = state.items.firstWhere(
-      (item) => item.product.id == product.id,
-      orElse: () => CartItem(
-        id: '',
-        product: product,
-        qty: 0,
-        addedAt: 0,
-      ), // Empty item
-    );
+    // Find existing item by product id (not string id which is ephemeral)
+    final existingIdx =
+        state.items.indexWhere((item) => item.product.id == product.id);
 
-    if (existingItem.id.isNotEmpty) {
-      await incrementItem(existingItem.id);
+    if (existingIdx >= 0) {
+      // Already in cart — increment quantity
+      final existing = state.items[existingIdx];
+      await incrementItem(existing.id);
     } else {
+      // New item — generate unique id and add
       final newItem = CartItem(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: '${DateTime.now().microsecondsSinceEpoch}_${product.id}',
         product: product,
         qty: 1,
         addedAt: DateTime.now().millisecondsSinceEpoch,
@@ -326,6 +371,12 @@ class CartNotifier extends StateNotifier<CartState> {
     persistCart();
   }
 
+  /// Set the order mode (Dine-in / Takeaway / Delivery).
+  void setOrderMode(OrderMode mode) {
+    state = state.copyWith(orderMode: mode);
+    persistCart();
+  }
+
   /// Apply loyalty deduction.
   void applyLoyalty(final double amount) {
     state = state.copyWith(loyalty: amount);
@@ -333,6 +384,59 @@ class CartNotifier extends StateNotifier<CartState> {
 
   /// Remove any loyalty deduction.
   void clearLoyalty() => state = state.copyWith(loyalty: 0);
+
+  /// Set tax rate (decimal, e.g. 0.10 for 10%).
+  void setTaxRate(double rate) {
+    state = state.withTaxRate(rate);
+    persistCart();
+  }
+
+  /// Set per-item discount amount (applied per unit).
+  Future<void> setItemDiscount(String id, double amount) async {
+    state = state.copyWith(loading: true);
+    try {
+      final idx = state.items.indexWhere((i) => i.id == id);
+      if (idx < 0) return;
+      final item = state.items[idx];
+      final adjusted = amount.clamp(0.0, item.product.price);
+      final updated = item.copyWith(discountAmount: adjusted);
+      final list = [...state.items];
+      list[idx] = updated;
+      state = state.copyWith(items: list);
+      await service.saveCartItems(state.items);
+      await persistCart();
+    } catch (e) {
+      debugPrint('Cart item discount failed: $e');
+    } finally {
+      state = state.copyWith(loading: false);
+    }
+  }
+
+  /// Set the customer for this cart.
+  void setCustomer(int customerId) {
+    state = state.copyWith(customerId: customerId);
+    persistCart();
+  }
+
+  /// Set the table for dine-in orders.
+  void setTable(int tableId) {
+    state = state.copyWith(tableId: tableId);
+    persistCart();
+  }
+
+  /// Sync the tax rate from backend settings into the cart state.
+  /// Called on POS screen initialization.
+  Future<void> syncTaxRate() async {
+    try {
+      final settingsService = _ref.read(settingsServiceProvider);
+      final tax = await settingsService.getTax();
+      final rate = (tax['taxRate'] as num?)?.toDouble() ?? 0.08;
+      state = state.withTaxRate(rate);
+      await persistCart();
+    } catch (e) {
+      debugPrint('Tax rate sync skipped: $e');
+    }
+  }
 }
 
 /// Provider for the cart notifier.

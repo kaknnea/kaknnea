@@ -87,6 +87,24 @@ public class CartController {
     }
     
     /**
+     * Partially update a cart item (price override, discount, note).
+     * All fields in the request body are optional.
+     */
+    @PatchMapping("/{cartId}/items/{itemId}")
+    @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'OWNER')")
+    public ResponseEntity<CartDtos.CartItemResponse> patchItem(
+            @PathVariable Long cartId,
+            @PathVariable Long itemId,
+            @Valid @RequestBody CartDtos.PatchItemRequest request) {
+        log.info("Patching cart item. CartId: {}, ItemId: {}", cartId, itemId);
+
+        CartItem cartItem = cartService.patchCartItem(cartId, itemId, request);
+        CartDtos.CartItemResponse response = mapCartItemToResponse(cartItem);
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
      * Remove item from cart by item id
      */
     @DeleteMapping("/{cartId}/items/{itemId}")
@@ -175,6 +193,7 @@ public class CartController {
         response.setDiscountAmount(item.getDiscountAmount());
         response.setTotalPrice(item.getTotalPrice());
         response.setSubtotal(item.getSubtotal());
+        response.setNote(item.getNote());
         response.setCreatedAt(item.getCreatedAt());
         response.setUpdatedAt(item.getUpdatedAt());
 

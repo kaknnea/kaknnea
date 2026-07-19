@@ -372,4 +372,63 @@ public class SettingsDtos {
         private Boolean enableTransfer;
         private String predefinedTicketPrefix;
     }
+
+    // ── Loyverse-inspired POS settings ───────────────────────────────────────
+
+    @Data
+    public static class PosSettingsRequest {
+        private String saleScreenLayout;       // GRID, LIST, COMPACT
+        private Integer productGridColumns;
+        private String cashRoundingMode;       // NONE, ROUND_UP, ROUND_DOWN, ROUND_NEAREST
+        private Integer cashRoundingInterval;
+        private Boolean enableFavorites;
+        private Boolean autoPrintReceipt;
+        private Boolean receiptShowCustomer;
+        private Boolean receiptShowBarcode;
+        private Integer receiptPaperWidth;
+        private Boolean requireDiscountReason;
+        private Boolean requirePinForPos;
+        private Boolean enableKitchenDisplay;
+        private String kitchenPrinterName;
+        private Boolean lowStockAlert;
+        private String lowStockAlertEmail;
+    }
+
+    @Data
+    public static class PosSettingsResponse {
+        private String saleScreenLayout;
+        private Integer productGridColumns;
+        private String cashRoundingMode;
+        private Integer cashRoundingInterval;
+        private boolean enableFavorites;
+        private boolean autoPrintReceipt;
+        private boolean receiptShowCustomer;
+        private boolean receiptShowBarcode;
+        private Integer receiptPaperWidth;
+        private boolean requireDiscountReason;
+        private boolean requirePinForPos;
+        private boolean enableKitchenDisplay;
+        private String kitchenPrinterName;
+        private boolean lowStockAlert;
+        private String lowStockAlertEmail;
+    }
+
+    @Data
+    public static class DiscountPresetItem {
+        private String label;
+        private double percent;
+        private java.math.BigDecimal amount;
+    }
+
+    @Data
+    public static class DiscountPresetsRequest {
+        private List<DiscountPresetItem> presets;
+        private Boolean requireReason;
+    }
+
+    @Data
+    public static class DiscountPresetsResponse {
+        private List<DiscountPresetItem> presets;
+        private boolean requireReason;
+    }
 }

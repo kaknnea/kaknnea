@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
 
 /// Loyverse-inspired navigation drawer with clean sections and icons.
-class PosDrawer extends StatelessWidget {
+class PosDrawer extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Drawer(
       child: Column(
         children: [
@@ -73,17 +75,26 @@ class PosDrawer extends StatelessWidget {
               children: [
                 const SizedBox(height: 8),
                 _navTile(Icons.dashboard_rounded, 'Register', 'pos', context),
-                _navTile(Icons.history_rounded, 'Held Tickets', 'open-tickets', context),
-                _navTile(Icons.inventory_2_rounded, 'Stock', 'inventory', context),
-                _navTile(Icons.receipt_long_rounded, 'Receipts', 'receipts', context),
+                _navTile(Icons.history_rounded, 'Held Tickets', 'open-tickets',
+                    context),
+                _navTile(Icons.inventory_2_rounded, 'Stock Lookup', 'inventory',
+                    context),
+                _navTile(Icons.receipt_long_rounded, 'Receipts', 'receipts',
+                    context),
+                const SizedBox(height: 4),
+                _navTile(Icons.sell_rounded, 'Items', 'items', context),
+                _navTile(Icons.category_rounded, 'Categories', 'categories',
+                    context),
                 const SizedBox(height: 8),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Divider(color: PosTheme.dividerColor),
                 ),
                 const SizedBox(height: 8),
-                _navTile(Icons.people_outline_rounded, 'Customers', 'customers', context),
-                _navTile(Icons.table_restaurant_rounded, 'Tables', 'tables', context),
+                _navTile(Icons.people_outline_rounded, 'Customers', 'customers',
+                    context),
+                _navTile(Icons.table_restaurant_rounded, 'Tables', 'tables',
+                    context),
                 _navTile(Icons.schedule_rounded, 'Shifts', 'shifts', context),
                 const SizedBox(height: 8),
                 const Padding(
@@ -91,9 +102,9 @@ class PosDrawer extends StatelessWidget {
                   child: Divider(color: PosTheme.dividerColor),
                 ),
                 const SizedBox(height: 8),
-                _navTile(Icons.settings_outlined, 'Settings', 'settings', context),
-                _navTile(Icons.logout_rounded, 'Logout', '', context,
-                    color: PosTheme.errorRed),
+                _navTile(
+                    Icons.settings_outlined, 'Settings', 'settings', context),
+                _logoutTile(context, ref),
               ],
             ),
           ),
@@ -132,7 +143,8 @@ class PosDrawer extends StatelessWidget {
     );
   }
 
-  Widget _navTile(IconData icon, String title, String route, BuildContext context,
+  Widget _navTile(
+      IconData icon, String title, String route, BuildContext context,
       {Color? color}) {
     final tileColor = color ?? PosTheme.textPrimary;
     return ListTile(
@@ -145,12 +157,66 @@ class PosDrawer extends StatelessWidget {
           color: tileColor,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
+      trailing:
+          const Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
       onTap: () {
         Navigator.pop(context);
         if (route.isNotEmpty) {
           Navigator.of(context).pushNamed('/$route');
         }
+      },
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+      horizontalTitleGap: 12,
+      dense: true,
+    );
+  }
+
+  /// Logout tile with confirmation dialog.
+  Widget _logoutTile(BuildContext context, WidgetRef ref) {
+    return ListTile(
+      leading:
+          const Icon(Icons.logout_rounded, color: PosTheme.errorRed, size: 22),
+      title: const Text(
+        'Logout',
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: PosTheme.errorRed,
+        ),
+      ),
+      trailing:
+          const Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
+      onTap: () {
+        Navigator.pop(context);
+        showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Logout'),
+            content: const Text('Are you sure you want to logout?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop(true);
+                  // Logout clears auth state → MaterialApp's home
+                  // auto-switches to LoginScreen.
+                  ref.read(authProvider.notifier).logout();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: PosTheme.errorRed,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Logout'),
+              ),
+            ],
+          ),
+        );
       },
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),

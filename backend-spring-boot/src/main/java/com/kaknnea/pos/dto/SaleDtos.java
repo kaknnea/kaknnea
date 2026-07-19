@@ -56,6 +56,7 @@ public class SaleDtos {
         private Long id;
         private String invoiceNumber;
         private String status;
+        private String currency;
         private String displayName;
         private BigDecimal subtotal;
         private BigDecimal discountAmount;

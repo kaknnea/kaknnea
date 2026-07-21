@@ -13,9 +13,10 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController =
-      TextEditingController(text: 'owner@kaknnea.local');
+      TextEditingController(text: 'owner@kaknnea.loc');
   final TextEditingController _passwordController =
-      TextEditingController(text: 'Password123!');
+      TextEditingController(text: 'Password1d');
+  // final TextEditingController _terminalID = TextEditingController(text: '1');
   bool _obscurePassword = true;
 
   @override
@@ -31,6 +32,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref.read(authProvider.notifier).login(
             _emailController.text.trim(),
             _passwordController.text.trim(),
+            // terminalId: _terminalID.text.trim(),
           );
       if (mounted) Navigator.of(context).pushReplacementNamed('/pos');
     } catch (error) {

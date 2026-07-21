@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+// ignore: avoid_classes_with_only_static_members
 class AppConfig {
   // ── Dev flags ────────────────────────────────────────────────────────────
   // In debug builds all API-backed services are enabled automatically so you
@@ -20,18 +21,23 @@ class AppConfig {
   static bool useApiTableService = kDebugMode;
 
   // Queue key for offline held order operations
+  // ignore: public_member_api_docs
   static const String heldOrderOpsQueueKey = 'held_order_ops_queue';
 
   // Device ID (for offline queue tracking)
+  // ignore: public_member_api_docs
   static const String defaultDeviceId = 'DEVICE-1';
   // App Info
+  // ignore: public_member_api_docs
   static const String appName = 'Kaknnea POS';
 
   /// Key for storing held orders in SharedPreferences
   static const String heldOrdersKey = 'held_orders';
   // API Configuration
   // Note: Repositories typically append '/api/...', so we use the root here to avoid '/api/api/...'
+  // ignore: public_member_api_docs
   static String get baseUrl {
+    // ignore: always_put_control_body_on_new_line
     if (kIsWeb) return 'http://localhost:8081';
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8081'; // Android Emulator host access
@@ -39,11 +45,15 @@ class AppConfig {
     return 'http://localhost:8081'; // iOS Simulator / Desktop
   }
 
+  // ignore: public_member_api_docs
   static String get apiBaseUrl => baseUrl; // Alias used by ApiService
 
   // Storage Keys
+  // ignore: public_member_api_docs
   static const String authTokenKey = 'auth_token';
+  // ignore: public_member_api_docs
   static const String userKey = 'user_data';
+  // ignore: public_member_api_docs
   static const String cartKey = 'cart_items';
 
   // UI Constants

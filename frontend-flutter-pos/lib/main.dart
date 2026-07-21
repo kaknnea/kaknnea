@@ -46,6 +46,7 @@ class PosApp extends ConsumerWidget {
       darkTheme: PosTheme.darkTheme,
       themeMode: ref.watch(themeModeProvider).value,
       routes: <String, WidgetBuilder>{
+        '/login': (context) => const LoginScreen(),
         '/pos': (final BuildContext context) => const PosScreen(),
         '/settings': (final BuildContext context) =>
             const SettingsModulesScreen(),

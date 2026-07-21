@@ -62,7 +62,7 @@ class PosDrawer extends ConsumerWidget {
                     Text('Online · Cashier',
                         style: TextStyle(
                             color: Colors.white.withOpacity(0.85),
-                            fontSize: 13)),
+                            fontSize: 13),),
                   ],
                 ),
               ],
@@ -177,10 +177,64 @@ class PosDrawer extends ConsumerWidget {
   }
 
   /// Logout tile with confirmation dialog.
+  // Widget _logoutTile(BuildContext context, WidgetRef ref) {
+  //   return ListTile(
+  //     leading:
+  //         const Icon(Icons.logout_rounded, color: PosTheme.errorRed, size: 22),
+  //     title: const Text(
+  //       'Logout',
+  //       style: TextStyle(
+  //         fontSize: 15,
+  //         fontWeight: FontWeight.w500,
+  //         color: PosTheme.errorRed,
+  //       ),
+  //     ),
+  //     trailing:
+  //         const Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
+  //     onTap: () {
+  //       Navigator.pop(context);
+  //       showDialog<bool>(
+  //         context: context,
+  //         builder: (ctx) => AlertDialog(
+  //           title: const Text('Logout'),
+  //           content: const Text('Are you sure you want to logout?'),
+  //           actions: [
+  //             TextButton(
+  //               onPressed: () => Navigator.of(ctx).pop(false),
+  //               child: const Text('Cancel'),
+  //             ),
+  //             ElevatedButton(
+  //               onPressed: () {
+  //                 Navigator.of(ctx).pop(true);
+  //                 // Logout clears auth state → MaterialApp's home
+  //                 // auto-switches to LoginScreen.
+  //                 ref.read(authProvider.notifier).logout();
+  //               },
+  //               style: ElevatedButton.styleFrom(
+  //                 backgroundColor: PosTheme.errorRed,
+  //                 foregroundColor: Colors.white,
+  //               ),
+  //               child: const Text('Logout'),
+  //             ),
+  //           ],
+  //         ),
+  //       );
+  //     },
+  //     shape: RoundedRectangleBorder(
+  //       borderRadius: BorderRadius.circular(8),
+  //     ),
+  //     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+  //     horizontalTitleGap: 12,
+  //     dense: true,
+  //   );
+  // }
   Widget _logoutTile(BuildContext context, WidgetRef ref) {
     return ListTile(
-      leading:
-          const Icon(Icons.logout_rounded, color: PosTheme.errorRed, size: 22),
+      leading: const Icon(
+        Icons.logout_rounded,
+        color: PosTheme.errorRed,
+        size: 22,
+      ),
       title: const Text(
         'Logout',
         style: TextStyle(
@@ -189,26 +243,32 @@ class PosDrawer extends ConsumerWidget {
           color: PosTheme.errorRed,
         ),
       ),
-      trailing:
-          const Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
-      onTap: () {
-        Navigator.pop(context);
-        showDialog<bool>(
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 18,
+        color: PosTheme.textHint,
+      ),
+      onTap: () async {
+        // Capture these while PosDrawer is still mounted.
+        final authNotifier = ref.read(authProvider.notifier);
+        final navigator = Navigator.of(context);
+
+        // Do not close the drawer before showing the dialog.
+        final confirmed = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (dialogContext) => AlertDialog(
             title: const Text('Logout'),
             content: const Text('Are you sure you want to logout?'),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
+                onPressed: () {
+                  Navigator.of(dialogContext).pop(false);
+                },
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
                 onPressed: () {
-                  Navigator.of(ctx).pop(true);
-                  // Logout clears auth state → MaterialApp's home
-                  // auto-switches to LoginScreen.
-                  ref.read(authProvider.notifier).logout();
+                  Navigator.of(dialogContext).pop(true);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: PosTheme.errorRed,
@@ -219,11 +279,22 @@ class PosDrawer extends ConsumerWidget {
             ],
           ),
         );
+
+        if (confirmed != true) return;
+
+        await authNotifier.logout();
+
+        if (!navigator.mounted) return;
+
+        navigator.pushNamedAndRemoveUntil(
+          '/login',
+          (route) => false,
+        );
       },
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       horizontalTitleGap: 12,
       dense: true,
     );

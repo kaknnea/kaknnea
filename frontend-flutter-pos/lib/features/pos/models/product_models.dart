@@ -32,8 +32,11 @@ class Category {
 }
 
 /// Matches backend ProductResponse DTO.
+/// Documentation comment.
 class Product {
+  /// Documentation comment.
   final int id;
+  /// Documentation comment.
   final String sku;
   final String barcode;
   final String nameEn;

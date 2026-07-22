@@ -4,14 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 
-/// Loyverse-inspired navigation drawer with clean sections and icons.
+/// POS navigation drawer.
 class PosDrawer extends ConsumerWidget {
+  const PosDrawer({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Drawer(
       child: Column(
         children: [
-          // ── Header ──
+          // ───────────────── Header ─────────────────
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 48, 16, 20),
@@ -37,16 +39,22 @@ class PosDrawer extends ConsumerWidget {
                   child: const CircleAvatar(
                     radius: 22,
                     backgroundColor: Colors.white,
-                    child: Icon(Icons.point_of_sale,
-                        color: PosTheme.primaryGreen, size: 26),
+                    child: Icon(
+                      Icons.point_of_sale,
+                      color: PosTheme.primaryGreen,
+                      size: 26,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text('Kaknnea POS',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold)),
+                const Text(
+                  'Kaknnea POS',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
@@ -59,78 +67,148 @@ class PosDrawer extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text('Online · Cashier',
-                        style: TextStyle(
-                            color: Colors.white.withOpacity(0.85),
-                            fontSize: 13),),
+                    Text(
+                      'Online · Cashier',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.85),
+                        fontSize: 13,
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
           ),
-          // ── Navigation items ──
+
+          // ───────────────── Navigation ─────────────────
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
                 const SizedBox(height: 8),
-                _navTile(Icons.dashboard_rounded, 'Register', 'pos', context),
-                _navTile(Icons.history_rounded, 'Held Tickets', 'open-tickets',
-                    context),
-                _navTile(Icons.inventory_2_rounded, 'Stock Lookup', 'inventory',
-                    context),
-                _navTile(Icons.receipt_long_rounded, 'Receipts', 'receipts',
-                    context),
+
                 _navTile(
-                    Icons.trending_up_rounded, 'Reports', 'reports', context),
+                  icon: Icons.dashboard_rounded,
+                  title: 'Register',
+                  route: 'pos',
+                  context: context,
+                ),
+
+                _navTile(
+                  icon: Icons.history_rounded,
+                  title: 'Held Tickets',
+                  route: 'open-tickets',
+                  context: context,
+                ),
+
+                _navTile(
+                  icon: Icons.inventory_2_rounded,
+                  title: 'Stock Lookup',
+                  route: 'inventory',
+                  context: context,
+                ),
+
+                _navTile(
+                  icon: Icons.receipt_long_rounded,
+                  title: 'Receipts',
+                  route: 'receipts',
+                  context: context,
+                ),
+
+                _navTile(
+                  icon: Icons.trending_up_rounded,
+                  title: 'Reports',
+                  route: 'reports',
+                  context: context,
+                ),
+
                 const SizedBox(height: 4),
-                _navTile(Icons.sell_rounded, 'Items', 'items', context),
-                _navTile(Icons.category_rounded, 'Categories', 'categories',
-                    context),
+
+                // Clicking Items expands its child menu.
+                _itemsExpansionMenu(context),
+
                 const SizedBox(height: 8),
+
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Divider(color: PosTheme.dividerColor),
+                  child: Divider(
+                    color: PosTheme.dividerColor,
+                  ),
                 ),
+
                 const SizedBox(height: 8),
-                _navTile(Icons.people_outline_rounded, 'Customers', 'customers',
-                    context),
-                _navTile(Icons.table_restaurant_rounded, 'Tables', 'tables',
-                    context),
-                _navTile(Icons.schedule_rounded, 'Shifts', 'shifts', context),
-                const SizedBox(height: 8),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Divider(color: PosTheme.dividerColor),
-                ),
-                const SizedBox(height: 8),
+
                 _navTile(
-                    Icons.settings_outlined, 'Settings', 'settings', context),
+                  icon: Icons.people_outline_rounded,
+                  title: 'Customers',
+                  route: 'customers',
+                  context: context,
+                ),
+
+                _navTile(
+                  icon: Icons.table_restaurant_rounded,
+                  title: 'Tables',
+                  route: 'tables',
+                  context: context,
+                ),
+
+                _navTile(
+                  icon: Icons.schedule_rounded,
+                  title: 'Shifts',
+                  route: 'shifts',
+                  context: context,
+                ),
+
+                const SizedBox(height: 8),
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Divider(
+                    color: PosTheme.dividerColor,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                _navTile(
+                  icon: Icons.settings_outlined,
+                  title: 'Settings',
+                  route: 'settings',
+                  context: context,
+                ),
+
                 _logoutTile(context, ref),
               ],
             ),
           ),
-          // ── Footer ──
+
+          // ───────────────── Footer ─────────────────
           Container(
             padding: const EdgeInsets.all(16),
             decoration: const BoxDecoration(
               border: Border(
-                top: BorderSide(color: PosTheme.dividerColor),
+                top: BorderSide(
+                  color: PosTheme.dividerColor,
+                ),
               ),
             ),
-            child: Row(
+            child: const Row(
               children: [
-                Icon(Icons.store_outlined, size: 16, color: PosTheme.textHint),
-                const SizedBox(width: 8),
-                const Text(
+                Icon(
+                  Icons.store_outlined,
+                  size: 16,
+                  color: PosTheme.textHint,
+                ),
+                SizedBox(width: 8),
+                Text(
                   'Kaknnea Store',
                   style: TextStyle(
                     fontSize: 12,
                     color: PosTheme.textHint,
                   ),
                 ),
-                const Spacer(),
-                const Text(
+                Spacer(),
+                Text(
                   'v1.0',
                   style: TextStyle(
                     fontSize: 11,
@@ -145,12 +223,99 @@ class PosDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _navTile(
-      IconData icon, String title, String route, BuildContext context,
-      {Color? color}) {
+  // ───────────────── Items expandable menu ─────────────────
+
+  Widget _itemsExpansionMenu(BuildContext context) {
+    return ExpansionTile(
+      key: const PageStorageKey<String>('items-expansion-menu'),
+
+      // Items is collapsed when first displayed.
+      initiallyExpanded: false,
+
+      leading: const Icon(
+        Icons.sell_rounded,
+        color: PosTheme.textPrimary,
+        size: 22,
+      ),
+
+      title: const Text(
+        'Items',
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: PosTheme.textPrimary,
+        ),
+      ),
+
+      iconColor: PosTheme.primaryGreen,
+      collapsedIconColor: PosTheme.textHint,
+
+      tilePadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ),
+
+      childrenPadding: const EdgeInsets.only(
+        left: 20,
+        right: 4,
+        bottom: 8,
+      ),
+
+      // Removes the default borders.
+      shape: const Border(),
+      collapsedShape: const Border(),
+
+      children: [
+        _subNavTile(
+          context: context,
+          icon: Icons.list_alt_rounded,
+          title: 'Item List',
+          route: 'items',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.add_box_outlined,
+          title: 'Add Item',
+          route: 'add-item',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.category_outlined,
+          title: 'Categories',
+          route: 'categories',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.tune_rounded,
+          title: 'Modifiers',
+          route: 'modifiers',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.straighten_rounded,
+          title: 'Units',
+          route: 'units',
+        ),
+      ],
+    );
+  }
+
+  // ───────────────── Normal navigation item ─────────────────
+
+  Widget _navTile({
+    required IconData icon,
+    required String title,
+    required String route,
+    required BuildContext context,
+    Color? color,
+  }) {
     final tileColor = color ?? PosTheme.textPrimary;
+
     return ListTile(
-      leading: Icon(icon, color: tileColor, size: 22),
+      leading: Icon(
+        icon,
+        color: tileColor,
+        size: 22,
+      ),
       title: Text(
         title,
         style: TextStyle(
@@ -159,76 +324,95 @@ class PosDrawer extends ConsumerWidget {
           color: tileColor,
         ),
       ),
-      trailing:
-          const Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 18,
+        color: PosTheme.textHint,
+      ),
       onTap: () {
-        Navigator.pop(context);
+        final navigator = Navigator.of(context);
+
+        // Close the drawer.
+        navigator.pop();
+
         if (route.isNotEmpty) {
-          Navigator.of(context).pushNamed('/$route');
+          navigator.pushNamed('/$route');
         }
       },
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ),
       horizontalTitleGap: 12,
       dense: true,
     );
   }
 
-  /// Logout tile with confirmation dialog.
-  // Widget _logoutTile(BuildContext context, WidgetRef ref) {
-  //   return ListTile(
-  //     leading:
-  //         const Icon(Icons.logout_rounded, color: PosTheme.errorRed, size: 22),
-  //     title: const Text(
-  //       'Logout',
-  //       style: TextStyle(
-  //         fontSize: 15,
-  //         fontWeight: FontWeight.w500,
-  //         color: PosTheme.errorRed,
-  //       ),
-  //     ),
-  //     trailing:
-  //         const Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
-  //     onTap: () {
-  //       Navigator.pop(context);
-  //       showDialog<bool>(
-  //         context: context,
-  //         builder: (ctx) => AlertDialog(
-  //           title: const Text('Logout'),
-  //           content: const Text('Are you sure you want to logout?'),
-  //           actions: [
-  //             TextButton(
-  //               onPressed: () => Navigator.of(ctx).pop(false),
-  //               child: const Text('Cancel'),
-  //             ),
-  //             ElevatedButton(
-  //               onPressed: () {
-  //                 Navigator.of(ctx).pop(true);
-  //                 // Logout clears auth state → MaterialApp's home
-  //                 // auto-switches to LoginScreen.
-  //                 ref.read(authProvider.notifier).logout();
-  //               },
-  //               style: ElevatedButton.styleFrom(
-  //                 backgroundColor: PosTheme.errorRed,
-  //                 foregroundColor: Colors.white,
-  //               ),
-  //               child: const Text('Logout'),
-  //             ),
-  //           ],
-  //         ),
-  //       );
-  //     },
-  //     shape: RoundedRectangleBorder(
-  //       borderRadius: BorderRadius.circular(8),
-  //     ),
-  //     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-  //     horizontalTitleGap: 12,
-  //     dense: true,
-  //   );
-  // }
-  Widget _logoutTile(BuildContext context, WidgetRef ref) {
+  // child navigation item
+
+  Widget _subNavTile({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required String route,
+  }) {
+    return ListTile(
+      leading: Icon(
+        icon,
+        size: 19,
+        color: PosTheme.textHint,
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          color: PosTheme.textPrimary,
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 16,
+        color: PosTheme.textHint,
+      ),
+      dense: true,
+      horizontalTitleGap: 10,
+      contentPadding: const EdgeInsets.only(
+        left: 20,
+        right: 16,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      ),
+      // onTap: () {
+      //   final navigator = Navigator.of(context);
+
+      //   // Close the drawer.
+      //   navigator.pop();
+
+      //   // Navigate to the selected child page.
+      //   navigator.pushNamed('/$route');
+      // },
+
+      onTap: () async {
+        final navigator = Navigator.of(context);
+
+        // Do not close the drawer here.
+        await navigator.pushNamed('/$route');
+
+        // After pressing Back, the previous drawer remains open.
+      },
+    );
+  }
+
+  // ───────────────── Logout ─────────────────
+
+  Widget _logoutTile(
+    BuildContext context,
+    WidgetRef ref,
+  ) {
     return ListTile(
       leading: const Icon(
         Icons.logout_rounded,
@@ -249,42 +433,48 @@ class PosDrawer extends ConsumerWidget {
         color: PosTheme.textHint,
       ),
       onTap: () async {
-        // Capture these while PosDrawer is still mounted.
         final authNotifier = ref.read(authProvider.notifier);
         final navigator = Navigator.of(context);
 
-        // Do not close the drawer before showing the dialog.
         final confirmed = await showDialog<bool>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Logout'),
-            content: const Text('Are you sure you want to logout?'),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop(false);
-                },
-                child: const Text('Cancel'),
+          builder: (dialogContext) {
+            return AlertDialog(
+              title: const Text('Logout'),
+              content: const Text(
+                'Are you sure you want to logout?',
               ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop(true);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: PosTheme.errorRed,
-                  foregroundColor: Colors.white,
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop(false);
+                  },
+                  child: const Text('Cancel'),
                 ),
-                child: const Text('Logout'),
-              ),
-            ],
-          ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop(true);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: PosTheme.errorRed,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Logout'),
+                ),
+              ],
+            );
+          },
         );
 
-        if (confirmed != true) return;
+        if (confirmed != true) {
+          return;
+        }
 
         await authNotifier.logout();
 
-        if (!navigator.mounted) return;
+        if (!navigator.mounted) {
+          return;
+        }
 
         navigator.pushNamedAndRemoveUntil(
           '/login',
@@ -294,7 +484,9 @@ class PosDrawer extends ConsumerWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ),
       horizontalTitleGap: 12,
       dense: true,
     );

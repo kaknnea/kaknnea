@@ -52,7 +52,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   Future<void> _createProduct() async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => const _ProductFormScreen(isEdit: false),
+        builder: (_) => const ProductFormScreen(isEdit: false),
       ),
     );
     if (result == true) await _refresh();
@@ -61,7 +61,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   Future<void> _editProduct(Product product) async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => _ProductFormScreen(isEdit: true, product: product),
+        builder: (_) => ProductFormScreen(isEdit: true, product: product),
       ),
     );
     if (result == true) await _refresh();
@@ -166,7 +166,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
             child: state.isLoading && products.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : products.isEmpty
-                    ? Center(
+                    ? const Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -337,20 +337,20 @@ class _ProductListTile extends StatelessWidget {
 
 /// Full-screen form for creating or editing a product.
 /// Integrates with backend API via ProductService.
-class _ProductFormScreen extends ConsumerStatefulWidget {
+class ProductFormScreen extends ConsumerStatefulWidget {
   final bool isEdit;
   final Product? product;
 
-  const _ProductFormScreen({
+  const ProductFormScreen({
     required this.isEdit,
     this.product,
   });
 
   @override
-  ConsumerState<_ProductFormScreen> createState() => _ProductFormScreenState();
+  ConsumerState<ProductFormScreen> createState() => ProductFormScreenState();
 }
 
-class _ProductFormScreenState extends ConsumerState<_ProductFormScreen> {
+class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameEnCtl;
   late final TextEditingController _nameKmCtl;

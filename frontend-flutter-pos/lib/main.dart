@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/create_modifier.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/modifier_management.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/config/app_config.dart';
 import 'core/config/pos_theme.dart';
@@ -61,8 +63,15 @@ class PosApp extends ConsumerWidget {
             const TableManagementScreen(),
         // ── Item management (full CRUD) ──
         '/items': (final BuildContext context) => const ItemManagementScreen(),
+        '/add-item': (final BuildContext context) => const ProductFormScreen(
+              isEdit: false,
+            ),
         '/categories': (final BuildContext context) =>
             const CategoryManagementScreen(),
+        '/modifiers': (final BuildContext context) =>
+            const ModifierManagement(),
+        '/create-modifier': (final BuildContext context) =>
+            const CreateModifier(),
         // ── Inventory (read-only stock lookup) ──
         '/inventory': (final BuildContext context) =>
             const InventoryHubScreen(),

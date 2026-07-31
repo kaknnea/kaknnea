@@ -1,6 +1,7 @@
 package com.kaknnea.pos.dto;
 
 import lombok.Data;
+import org.springframework.data.domain.Page;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -226,7 +227,7 @@ public class ReportDtos {
     @Data
     public static class SalesReportResponse {
         private SalesReportSummary summary;
-        private List<SalesDetail> sales;
+        private Page<SalesDetail> sales;
         private List<PaymentBreakdown> paymentBreakdown;
         private List<TopProduct> topProducts;
         private List<SalesSummaryFilterOption> customers;
@@ -273,7 +274,7 @@ public class ReportDtos {
         private List<SalesSummaryFilterOption> stores;
         private List<SalesSummaryFilterOption> cashiers;
         private List<SalesSummaryFilterOption> payments;
-        private List<SalesSummaryRow> rows;
+        private Page<SalesSummaryRow> rows;
         private SalesSummaryTotals totals;
     }
 
@@ -555,5 +556,70 @@ public class ReportDtos {
         private Long snapshotId;
         private String status;
         private String message;
+    }
+
+    // Sales by Item
+    @Data
+    public static class SalesByItemRow {
+        private Long productId;
+        private String nameEn;
+        private String nameKm;
+        private String sku;
+        private BigDecimal quantitySold;
+        private BigDecimal grossSales;
+        private BigDecimal discount;
+        private BigDecimal netSales;
+    }
+
+    // Sales by Modifier
+    @Data
+    public static class ModifierPerformance {
+        private String groupName;
+        private String optionName;
+        private BigDecimal quantity;
+        private BigDecimal revenue;
+    }
+
+    // Discounts
+    @Data
+    public static class DiscountRow {
+        private Long saleId;
+        private String saleNumber;
+        private LocalDate date;
+        private String employeeName;
+        private String discountType;
+        private BigDecimal amount;
+        private String reason;
+    }
+
+    @Data
+    public static class DiscountTotals {
+        private long count;
+        private BigDecimal totalAmount;
+    }
+
+    @Data
+    public static class DiscountReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private Page<DiscountRow> rows;
+        private DiscountTotals totals;
+    }
+
+    // Tax range report
+    @Data
+    public static class TaxReportRow {
+        private LocalDate date;
+        private BigDecimal taxableSales;
+        private BigDecimal taxCollected;
+        private long salesCount;
+    }
+
+    @Data
+    public static class TaxRangeReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private Page<TaxReportRow> rows;
+        private BigDecimal totalTaxCollected;
     }
 }

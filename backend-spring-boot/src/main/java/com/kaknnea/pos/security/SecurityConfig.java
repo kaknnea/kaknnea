@@ -79,6 +79,7 @@ public class SecurityConfig {
             http.authorizeHttpRequests(auth -> auth
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
                             "/actuator/health", "/media/**", "/api/settings/public/**").permitAll()
+                    .requestMatchers("/ws/**").permitAll()
                     .anyRequest().authenticated());
             http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         } else {
@@ -86,7 +87,7 @@ public class SecurityConfig {
             http.authorizeHttpRequests(auth -> auth
                     // Permit both /auth/... and /api/auth/... since frontend may call either path
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
-                            "/actuator/health", "/media/**", "/api/settings/public/**").permitAll()
+                            "/actuator/health", "/media/**", "/api/settings/public/**", "/ws/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**")
                     .hasAnyRole("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT", "ADMIN")
                     .anyRequest().authenticated());

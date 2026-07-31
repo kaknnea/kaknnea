@@ -88,6 +88,24 @@ public class ProductDtos {
     }
 
     @Data
+    public static class ModifierOptionSummary {
+        private Long id;
+        private String nameEn;
+        private String nameKm;
+        private BigDecimal priceDelta;
+    }
+
+    @Data
+    public static class ModifierGroupSummary {
+        private Long id;
+        private String nameEn;
+        private String nameKm;
+        private boolean required;
+        private boolean multiSelect;
+        private List<ModifierOptionSummary> options;
+    }
+
+    @Data
     public static class ProductResponse {
         private Long id;
         private String sku;
@@ -127,5 +145,6 @@ public class ProductDtos {
         private boolean lowStock;
         private List<ProductImageResponse> images;
         private List<ProductBundleComponentResponse> bundleComponents;
+        private List<ModifierGroupSummary> modifierGroups;
     }
 }

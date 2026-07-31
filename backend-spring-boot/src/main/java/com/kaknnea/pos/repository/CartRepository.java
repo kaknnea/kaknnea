@@ -34,4 +34,6 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
      */
     @Query("SELECT c FROM Cart c WHERE c.store.id = :storeId AND c.status = 'ACTIVE' ORDER BY c.createdAt DESC")
     List<Cart> findActiveCartsByStoreId(@Param("storeId") Long storeId);
+
+
 }

@@ -1,5 +1,7 @@
 package com.kaknnea.pos.mapper;
 
+import com.kaknnea.pos.domain.ModifierGroup;
+import com.kaknnea.pos.domain.ModifierOption;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.ProductBundleComponent;
 import com.kaknnea.pos.domain.ProductImage;
@@ -26,9 +28,14 @@ public interface ProductMapper {
         @Mapping(target = "stockUnitId", source = "stockUnit.id"),
         @Mapping(target = "stockUnitCode", source = "stockUnit.code"),
         @Mapping(target = "bundleComponents", source = "bundleComponents"),
-        @Mapping(target = "images", source = "images")
+        @Mapping(target = "images", source = "images"),
+        @Mapping(target = "modifierGroups", source = "modifierGroups")
     })
     ProductDtos.ProductResponse toResponse(Product product);
+
+    ProductDtos.ModifierGroupSummary toModifierGroupSummary(ModifierGroup group);
+
+    ProductDtos.ModifierOptionSummary toModifierOptionSummary(ModifierOption option);
 
     @Mapping(target = "primary", source = "primaryImage")
     ProductDtos.ProductImageResponse toImageResponse(ProductImage image);

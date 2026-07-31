@@ -14,8 +14,10 @@ public class ReceiptDtos {
         private BigDecimal qty;
         private String unitSymbol;
         private BigDecimal unitPrice;
+        private BigDecimal modifierAmount;
         private BigDecimal lineTotal;
         private BigDecimal refundedQty;
+        private String modifierSummary;
     }
 
     @Data

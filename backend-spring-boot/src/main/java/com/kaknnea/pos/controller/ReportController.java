@@ -3,6 +3,7 @@ package com.kaknnea.pos.controller;
 import com.kaknnea.pos.dto.ReportDtos;
 import com.kaknnea.pos.service.ReportService;
 import com.kaknnea.pos.service.InventoryService;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -44,8 +45,13 @@ public class ReportController {
             @RequestParam(required = false) Long customerId,
             @RequestParam(required = false) Long storeId,
             @RequestParam(required = false) Long cashierId,
-            @RequestParam(required = false) String payment) {
-        return reportService.salesReport(from, to, customerId, storeId, cashierId, payment);
+            @RequestParam(required = false) String payment,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.salesReport(from, to, customerId, storeId, cashierId, payment, fromHour, toHour, page,
+                size);
     }
 
     @GetMapping("/sales-summary")
@@ -55,8 +61,65 @@ public class ReportController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long storeId,
             @RequestParam(required = false) Long cashierId,
-            @RequestParam(required = false) String payment) {
-        return reportService.salesSummaryReport(from, to, storeId, cashierId, payment);
+            @RequestParam(required = false) String payment,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.salesSummaryReport(from, to, storeId, cashierId, payment, fromHour, toHour, page, size);
+    }
+
+    @GetMapping("/sales-by-item")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public Page<ReportDtos.SalesByItemRow> salesByItem(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "revenue") String sort) {
+        return reportService.salesByItemReport(from, to, fromHour, toHour, employeeId, page, size, sort);
+    }
+
+    @GetMapping("/sales-by-modifier")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public Page<ReportDtos.ModifierPerformance> salesByModifier(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.salesByModifierReport(from, to, fromHour, toHour, employeeId, page, size);
+    }
+
+    @GetMapping("/discounts")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public ReportDtos.DiscountReportResponse discounts(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.discounts(from, to, fromHour, toHour, employeeId, page, size);
+    }
+
+    @GetMapping("/tax-report")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public ReportDtos.TaxRangeReportResponse taxRangeReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.taxRangeReport(from, to, fromHour, toHour, employeeId, page, size);
     }
 
     @GetMapping("/purchase-summary")
@@ -177,17 +240,28 @@ public class ReportController {
 
     @GetMapping("/payment-mix")
     @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
-    public java.util.List<ReportDtos.PaymentBreakdown> paymentMix(
+    public Page<ReportDtos.PaymentBreakdown> paymentMix(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return reportService.paymentMixByRange(from, to);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.paymentMixByRange(from, to, fromHour, toHour, employeeId, page, size);
     }
 
     @GetMapping("/cashier-performance")
     @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
-    public java.util.List<ReportDtos.CashierPerformance> cashierPerformance(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return reportService.dailyReport(date).getCashiers();
+    public Page<ReportDtos.CashierPerformance> cashierPerformance(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.cashierPerformance(from, to, fromHour, toHour, employeeId, page, size);
     }
 
     @GetMapping("/inventory-valuation")
@@ -199,10 +273,15 @@ public class ReportController {
 
     @GetMapping("/category-performance")
     @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
-    public java.util.List<ReportDtos.CategoryPerformance> categoryPerformance(
+    public Page<ReportDtos.CategoryPerformance> categoryPerformance(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return reportService.categoryPerformance(from, to);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer fromHour,
+            @RequestParam(required = false) Integer toHour,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reportService.categoryPerformance(from, to, fromHour, toHour, employeeId, page, size);
     }
 
     @GetMapping("/stock-movements")

@@ -3,6 +3,7 @@ package com.kaknnea.pos.service;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.SaleLine;
+import com.kaknnea.pos.domain.SaleDiscount;
 import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.Expense;
 import com.kaknnea.pos.domain.ExpenseCategory;
@@ -42,10 +43,14 @@ import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.StockItemRepository;
 import com.kaknnea.pos.repository.StockMovementRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityNotFoundException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -70,6 +75,8 @@ public class ReportService {
         private static final java.util.Set<String> REPORT_STATUSES = java.util.Set.of("PAID", "CREDIT");
         private static final java.util.Set<String> PROFIT_LOSS_STATUSES = java.util.Set.of("PAID", "CREDIT");
         private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Phnom_Penh");
+        private static final ObjectMapper MODIFIER_JSON_MAPPER = new ObjectMapper()
+                        .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         private final SaleRepository saleRepository;
         private final PurchaseRepository purchaseRepository;
         private final PurchaseOrderRepository purchaseOrderRepository;
@@ -227,12 +234,22 @@ public class ReportService {
                                 .collect(Collectors.toList());
         }
 
-        public List<ReportDtos.PaymentBreakdown> paymentMixByRange(LocalDate from, LocalDate to) {
-                List<Sale> rangeSales = filterSalesByInvoiceDateRange(from, to);
+        public Page<ReportDtos.PaymentBreakdown> paymentMixByRange(
+                        LocalDate from,
+                        LocalDate to,
+                        Integer fromHour,
+                        Integer toHour,
+                        Long employeeId,
+                        int page,
+                        int size) {
+                List<Sale> rangeSales = filterSalesByInvoiceDateRange(from, to).stream()
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
+                                .filter(sale -> matchesEmployee(sale, employeeId))
+                                .toList();
                 Map<String, List<Payment>> byMethod = rangeSales.stream()
                                 .flatMap(s -> s.getPayments().stream())
                                 .collect(Collectors.groupingBy(Payment::getMethod));
-                return byMethod.entrySet().stream().map(entry -> {
+                List<ReportDtos.PaymentBreakdown> rows = byMethod.entrySet().stream().map(entry -> {
                         ReportDtos.PaymentBreakdown pb = new ReportDtos.PaymentBreakdown();
                         pb.setMethod(entry.getKey());
                         pb.setTotal(entry.getValue().stream().map(Payment::getAmount)
@@ -240,6 +257,7 @@ public class ReportService {
                         pb.setCount(entry.getValue().size());
                         return pb;
                 }).collect(Collectors.toList());
+                return paginate(rows, page, size);
         }
 
         public ReportDtos.TaxReport taxReport(LocalDate date) {
@@ -288,7 +306,11 @@ public class ReportService {
                         LocalDate to,
                         Long storeId,
                         Long cashierId,
-                        String paymentMethod) {
+                        String paymentMethod,
+                        Integer fromHour,
+                        Integer toHour,
+                        int page,
+                        int size) {
                 if (from == null || to == null) {
                         throw new ApiException("From and to dates are required");
                 }
@@ -308,6 +330,7 @@ public class ReportService {
                                                 || sale.getPayments().stream()
                                                                 .anyMatch(payment -> paymentMethod
                                                                                 .equalsIgnoreCase(payment.getMethod())))
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
                                 .toList();
 
                 Map<LocalDate, List<Sale>> byDate = filtered.stream()
@@ -369,7 +392,7 @@ public class ReportService {
                 response.setSelectedStoreId(storeId);
                 response.setSelectedCashierId(cashierId);
                 response.setSelectedPayment(paymentMethod == null || paymentMethod.isBlank() ? "ALL" : paymentMethod);
-                response.setRows(rows);
+                response.setRows(paginate(rows, page, size));
                 response.setTotals(totals);
                 response.setStores(rangeSales.stream()
                                 .filter(sale -> sale.getShift() != null && sale.getShift().getStore() != null)
@@ -969,10 +992,19 @@ public class ReportService {
                 return response;
         }
 
-        public List<ReportDtos.CategoryPerformance> categoryPerformance(LocalDate from, LocalDate to) {
+        public Page<ReportDtos.CategoryPerformance> categoryPerformance(
+                        LocalDate from,
+                        LocalDate to,
+                        Integer fromHour,
+                        Integer toHour,
+                        Long employeeId,
+                        int page,
+                        int size) {
                 var start = from.atStartOfDay().toInstant(ZoneOffset.UTC);
                 var end = to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-                return filterSalesByRange(start, end).stream()
+                List<ReportDtos.CategoryPerformance> rows = filterSalesByRange(start, end).stream()
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
+                                .filter(sale -> matchesEmployee(sale, employeeId))
                                 .flatMap(s -> s.getLines().stream())
                                 .filter(line -> line.getProduct().getCategory() != null)
                                 .collect(Collectors.groupingBy(line -> line.getProduct().getCategory().getId()))
@@ -994,6 +1026,285 @@ public class ReportService {
                                         return cp;
                                 }).sorted(Comparator.comparing(ReportDtos.CategoryPerformance::getTotal).reversed())
                                 .collect(Collectors.toList());
+                return paginate(rows, page, size);
+        }
+
+        public Page<ReportDtos.CashierPerformance> cashierPerformance(
+                        LocalDate from,
+                        LocalDate to,
+                        Integer fromHour,
+                        Integer toHour,
+                        Long employeeId,
+                        int page,
+                        int size) {
+                if (from == null || to == null) {
+                        throw new ApiException("From and to dates are required");
+                }
+                if (to.isBefore(from)) {
+                        throw new ApiException("Date To cannot be earlier than Date From");
+                }
+                List<Sale> sales = filterSalesByInvoiceDateRange(from, to).stream()
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
+                                .filter(sale -> matchesEmployee(sale, employeeId))
+                                .toList();
+
+                Map<Long, List<Sale>> byCashier = sales.stream()
+                                .filter(s -> s.getCreatedBy() != null)
+                                .collect(Collectors.groupingBy(s -> s.getCreatedBy().getId()));
+
+                List<ReportDtos.CashierPerformance> rows = byCashier.values().stream().map(list -> {
+                        var user = list.get(0).getCreatedBy();
+                        BigDecimal total = list.stream().map(Sale::getGrandTotal).reduce(BigDecimal.ZERO,
+                                        BigDecimal::add);
+                        ReportDtos.CashierPerformance perf = new ReportDtos.CashierPerformance();
+                        perf.setCashierId(user.getId());
+                        perf.setCashierName(user.getFullName());
+                        perf.setSalesTotal(total);
+                        perf.setSalesCount(list.size());
+                        return perf;
+                }).sorted(Comparator.comparing(ReportDtos.CashierPerformance::getSalesTotal).reversed())
+                                .collect(Collectors.toList());
+
+                return paginate(rows, page, size);
+        }
+
+        public Page<ReportDtos.SalesByItemRow> salesByItemReport(
+                        LocalDate from,
+                        LocalDate to,
+                        Integer fromHour,
+                        Integer toHour,
+                        Long employeeId,
+                        int page,
+                        int size,
+                        String sort) {
+                if (from == null || to == null) {
+                        throw new ApiException("From and to dates are required");
+                }
+                if (to.isBefore(from)) {
+                        throw new ApiException("Date To cannot be earlier than Date From");
+                }
+                List<Sale> filtered = filterSalesByInvoiceDateRange(from, to).stream()
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
+                                .filter(sale -> matchesEmployee(sale, employeeId))
+                                .toList();
+
+                Map<Long, List<SaleLine>> byProduct = filtered.stream()
+                                .flatMap(s -> s.getLines().stream())
+                                .collect(Collectors.groupingBy(sl -> sl.getProduct().getId()));
+
+                List<ReportDtos.SalesByItemRow> rows = byProduct.values().stream().map(lineList -> {
+                        var product = lineList.get(0).getProduct();
+                        BigDecimal qty = lineList.stream().map(SaleLine::getQuantity)
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        BigDecimal gross = lineList.stream()
+                                        .map(line -> safe(line.getUnitPrice()).multiply(safe(line.getQuantity())))
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        BigDecimal discount = lineList.stream().map(SaleLine::getLineDiscount).map(this::safe)
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        BigDecimal net = lineList.stream().map(SaleLine::getLineTotal).map(this::safe)
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        ReportDtos.SalesByItemRow row = new ReportDtos.SalesByItemRow();
+                        row.setProductId(product.getId());
+                        row.setNameEn(product.getNameEn());
+                        row.setNameKm(product.getNameKm());
+                        row.setSku(product.getSku());
+                        row.setQuantitySold(qty);
+                        row.setGrossSales(gross);
+                        row.setDiscount(discount);
+                        row.setNetSales(net);
+                        return row;
+                }).collect(Collectors.toList());
+
+                Comparator<ReportDtos.SalesByItemRow> comparator = "quantity".equalsIgnoreCase(sort)
+                                ? Comparator.comparing(ReportDtos.SalesByItemRow::getQuantitySold)
+                                : Comparator.comparing(ReportDtos.SalesByItemRow::getNetSales);
+                rows = rows.stream().sorted(comparator.reversed()).collect(Collectors.toList());
+
+                return paginate(rows, page, size);
+        }
+
+        public Page<ReportDtos.ModifierPerformance> salesByModifierReport(
+                        LocalDate from,
+                        LocalDate to,
+                        Integer fromHour,
+                        Integer toHour,
+                        Long employeeId,
+                        int page,
+                        int size) {
+                if (from == null || to == null) {
+                        throw new ApiException("From and to dates are required");
+                }
+                if (to.isBefore(from)) {
+                        throw new ApiException("Date To cannot be earlier than Date From");
+                }
+                List<Sale> sales = filterSalesByInvoiceDateRange(from, to).stream()
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
+                                .filter(sale -> matchesEmployee(sale, employeeId))
+                                .toList();
+
+                Map<String, ReportDtos.ModifierPerformance> byOption = new LinkedHashMap<>();
+                for (Sale sale : sales) {
+                        if (sale.getLines() == null) {
+                                continue;
+                        }
+                        for (SaleLine line : sale.getLines()) {
+                                String json = line.getModifierData();
+                                if (json == null || json.isBlank()) {
+                                        continue;
+                                }
+                                ModifierSelectionJson[] selections;
+                                try {
+                                        selections = MODIFIER_JSON_MAPPER.readValue(json, ModifierSelectionJson[].class);
+                                } catch (Exception ex) {
+                                        // Malformed/unparseable modifierData - skip this line rather than failing the report.
+                                        continue;
+                                }
+                                if (selections == null) {
+                                        continue;
+                                }
+                                BigDecimal qty = safe(line.getQuantity());
+                                for (ModifierSelectionJson selection : selections) {
+                                        if (selection == null) {
+                                                continue;
+                                        }
+                                        String optionName = selection.optionName == null || selection.optionName.isBlank()
+                                                        ? "Unknown"
+                                                        : selection.optionName;
+                                        ReportDtos.ModifierPerformance perf = byOption.computeIfAbsent(optionName, key -> {
+                                                ReportDtos.ModifierPerformance created = new ReportDtos.ModifierPerformance();
+                                                created.setGroupName(selection.groupName);
+                                                created.setOptionName(optionName);
+                                                created.setQuantity(BigDecimal.ZERO);
+                                                created.setRevenue(BigDecimal.ZERO);
+                                                return created;
+                                        });
+                                        BigDecimal priceDelta = safe(selection.priceDelta);
+                                        perf.setQuantity(perf.getQuantity().add(qty));
+                                        perf.setRevenue(perf.getRevenue().add(priceDelta.multiply(qty)));
+                                }
+                        }
+                }
+
+                List<ReportDtos.ModifierPerformance> rows = byOption.values().stream()
+                                .sorted(Comparator.comparing(ReportDtos.ModifierPerformance::getRevenue).reversed())
+                                .collect(Collectors.toList());
+
+                return paginate(rows, page, size);
+        }
+
+        public ReportDtos.DiscountReportResponse discounts(
+                        LocalDate from,
+                        LocalDate to,
+                        Integer fromHour,
+                        Integer toHour,
+                        Long employeeId,
+                        int page,
+                        int size) {
+                if (from == null || to == null) {
+                        throw new ApiException("From and to dates are required");
+                }
+                if (to.isBefore(from)) {
+                        throw new ApiException("Date To cannot be earlier than Date From");
+                }
+                List<Sale> sales = filterSalesByInvoiceDateRange(from, to).stream()
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
+                                .filter(sale -> matchesEmployee(sale, employeeId))
+                                .toList();
+
+                List<ReportDtos.DiscountRow> rows = sales.stream()
+                                .flatMap(sale -> discountRowsForSale(sale).stream())
+                                .sorted(Comparator.comparing(ReportDtos.DiscountRow::getDate).reversed())
+                                .collect(Collectors.toList());
+
+                ReportDtos.DiscountTotals totals = new ReportDtos.DiscountTotals();
+                totals.setCount(rows.size());
+                totals.setTotalAmount(rows.stream()
+                                .map(ReportDtos.DiscountRow::getAmount)
+                                .map(this::safe)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add));
+
+                ReportDtos.DiscountReportResponse response = new ReportDtos.DiscountReportResponse();
+                response.setFromDate(from);
+                response.setToDate(to);
+                response.setRows(paginate(rows, page, size));
+                response.setTotals(totals);
+                return response;
+        }
+
+        private List<ReportDtos.DiscountRow> discountRowsForSale(Sale sale) {
+                if (sale.getDiscounts() == null || sale.getDiscounts().isEmpty()) {
+                        return List.of();
+                }
+                return sale.getDiscounts().stream()
+                                .map(discount -> toDiscountRow(sale, discount))
+                                .toList();
+        }
+
+        private ReportDtos.DiscountRow toDiscountRow(Sale sale, SaleDiscount discount) {
+                ReportDtos.DiscountRow row = new ReportDtos.DiscountRow();
+                row.setSaleId(sale.getId());
+                row.setSaleNumber(reportDocumentNumber(sale));
+                row.setDate(resolveSaleInvoiceDate(sale));
+                row.setEmployeeName(sale.getCreatedBy() != null ? sale.getCreatedBy().getFullName() : "Unknown");
+                row.setDiscountType(discount.getDiscountType());
+                row.setAmount(safe(discount.getAmount()));
+                row.setReason(discount.getReason());
+                return row;
+        }
+
+        public ReportDtos.TaxRangeReportResponse taxRangeReport(
+                        LocalDate from,
+                        LocalDate to,
+                        Integer fromHour,
+                        Integer toHour,
+                        Long employeeId,
+                        int page,
+                        int size) {
+                if (from == null || to == null) {
+                        throw new ApiException("From and to dates are required");
+                }
+                if (to.isBefore(from)) {
+                        throw new ApiException("Date To cannot be earlier than Date From");
+                }
+                List<Sale> sales = filterSalesByInvoiceDateRange(from, to).stream()
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
+                                .filter(sale -> matchesEmployee(sale, employeeId))
+                                .toList();
+
+                Map<LocalDate, List<Sale>> byDate = sales.stream()
+                                .collect(Collectors.groupingBy(
+                                                this::resolveSaleInvoiceDate,
+                                                LinkedHashMap::new,
+                                                Collectors.toList()));
+
+                List<ReportDtos.TaxReportRow> rows = byDate.entrySet().stream()
+                                .sorted(Map.Entry.comparingByKey())
+                                .map(entry -> {
+                                        List<Sale> daySales = entry.getValue();
+                                        ReportDtos.TaxReportRow row = new ReportDtos.TaxReportRow();
+                                        row.setDate(entry.getKey());
+                                        // Taxable sales follow the same "taxable = subtotal - discount" convention
+                                        // SaleService uses when computing taxAmount at checkout.
+                                        row.setTaxableSales(daySales.stream()
+                                                        .map(sale -> safe(sale.getSubtotal()).subtract(safe(sale.getDiscountAmount())))
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        row.setTaxCollected(daySales.stream()
+                                                        .map(Sale::getTaxAmount)
+                                                        .map(this::safe)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        row.setSalesCount(daySales.size());
+                                        return row;
+                                }).collect(Collectors.toList());
+
+                BigDecimal totalTax = sales.stream().map(Sale::getTaxAmount).map(this::safe)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                ReportDtos.TaxRangeReportResponse response = new ReportDtos.TaxRangeReportResponse();
+                response.setFromDate(from);
+                response.setToDate(to);
+                response.setRows(paginate(rows, page, size));
+                response.setTotalTaxCollected(totalTax);
+                return response;
         }
 
         @Transactional(readOnly = true)
@@ -1139,6 +1450,61 @@ public class ReportService {
                                 from.atStartOfDay().toInstant(ZoneOffset.UTC),
                                 to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC),
                                 REPORT_STATUSES);
+        }
+
+        /**
+         * Hour-of-day filter shared by the range-based reports. When both bounds are null, no
+         * filtering is applied. Hours are evaluated in {@link #REPORT_ZONE} so the "hour" a sale
+         * happened in matches what a cashier in that timezone would expect.
+         */
+        private boolean matchesHourRange(Sale sale, Integer fromHour, Integer toHour) {
+                if (fromHour == null && toHour == null) {
+                        return true;
+                }
+                if (sale.getCreatedAt() == null) {
+                        return false;
+                }
+                int hour = sale.getCreatedAt().atZone(REPORT_ZONE).getHour();
+                if (fromHour != null && hour < fromHour) {
+                        return false;
+                }
+                if (toHour != null && hour > toHour) {
+                        return false;
+                }
+                return true;
+        }
+
+        /**
+         * employeeId filters against {@link Sale#getCreatedBy()} - the cashier who rang up the
+         * sale. Same identity already used by cashierId on /sales and /sales-summary.
+         */
+        private boolean matchesEmployee(Sale sale, Long employeeId) {
+                return employeeId == null
+                                || (sale.getCreatedBy() != null && employeeId.equals(sale.getCreatedBy().getId()));
+        }
+
+        /**
+         * Manual pagination over an already-computed in-memory list. Mirrors the Page JSON shape
+         * (content/totalElements/totalPages/number/size) used by repository-backed Page<T>
+         * endpoints elsewhere in the app (e.g. ProductController.search).
+         */
+        private <T> Page<T> paginate(List<T> items, int page, int size) {
+                int safePage = Math.max(0, page);
+                int safeSize = Math.min(Math.max(1, size), 200);
+                int total = items.size();
+                int fromIndex = Math.min(safePage * safeSize, total);
+                int toIndex = Math.min(fromIndex + safeSize, total);
+                List<T> content = items.subList(fromIndex, toIndex);
+                return new PageImpl<>(content, PageRequest.of(safePage, safeSize), total);
+        }
+
+        /** Mirrors the write-side JSON shape produced at checkout for SaleLine.modifierData. */
+        private static class ModifierSelectionJson {
+                public Long groupId;
+                public String groupName;
+                public Long optionId;
+                public String optionName;
+                public BigDecimal priceDelta;
         }
 
         private LocalDate resolveSaleInvoiceDate(Sale sale) {
@@ -1764,7 +2130,8 @@ public class ReportService {
 
         @Transactional(readOnly = true)
         public ReportDtos.SalesReportResponse salesReport(LocalDate fromDate, LocalDate toDate,
-                        Long customerId, Long storeId, Long cashierId, String paymentMethod) {
+                        Long customerId, Long storeId, Long cashierId, String paymentMethod,
+                        Integer fromHour, Integer toHour, int page, int size) {
                 List<Sale> rangeSales = filterSalesByInvoiceDateRange(fromDate, toDate);
 
                 // Apply optional filters
@@ -1783,6 +2150,7 @@ public class ReportService {
                                                 || (sale.getPayments() != null && sale.getPayments().stream()
                                                                 .anyMatch(p -> paymentMethod
                                                                                 .equalsIgnoreCase(p.getMethod()))))
+                                .filter(sale -> matchesHourRange(sale, fromHour, toHour))
                                 .toList();
 
                 // Calculate summary from filtered list
@@ -1963,7 +2331,7 @@ public class ReportService {
 
                 ReportDtos.SalesReportResponse response = new ReportDtos.SalesReportResponse();
                 response.setSummary(summary);
-                response.setSales(salesDetails);
+                response.setSales(paginate(salesDetails, page, size));
                 response.setPaymentBreakdown(paymentBreakdown);
                 response.setTopProducts(topProducts);
                 response.setCustomers(customerOptions);

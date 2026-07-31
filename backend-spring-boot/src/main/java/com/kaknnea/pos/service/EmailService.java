@@ -193,12 +193,16 @@ public class EmailService {
                 BigDecimal qty = line.getQty() != null ? line.getQty() : BigDecimal.ONE;
                 BigDecimal price = line.getUnitPrice() != null ? line.getUnitPrice() : BigDecimal.ZERO;
                 BigDecimal lineTotal = line.getLineTotal() != null ? line.getLineTotal() : BigDecimal.ZERO;
+                String modifierSummary = line.getModifierSummary();
+                String modifierHtml = (modifierSummary != null && !modifierSummary.isBlank())
+                        ? "<div style=\"font-size:11px;color:#6b7280;font-style:italic;\">" + modifierSummary + "</div>"
+                        : "";
                 linesHtml.append(String.format("""
-                    <tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">%s</td>
+                    <tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">%s%s</td>
                         <td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:center;">%s</td>
                         <td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:right;">%s %s</td></tr>
                     """,
-                    name, qty.toPlainString(), symbol, lineTotal.toPlainString()));
+                    name, modifierHtml, qty.toPlainString(), symbol, lineTotal.toPlainString()));
             }
         }
 

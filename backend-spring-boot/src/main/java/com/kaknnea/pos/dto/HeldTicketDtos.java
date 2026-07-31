@@ -45,6 +45,20 @@ public class HeldTicketDtos {
         @Valid
         @NotNull
         private ProductPayload product;
+
+        // Modifier options chosen for this line (e.g. Sugar Level: 50%) — same
+        // shape the POS cart sends at checkout (CartItem.selectedModifiers).
+        @Valid
+        private List<SelectedModifierPayload> selectedModifiers;
+    }
+
+    @Data
+    public static class SelectedModifierPayload {
+        private Long groupId;
+        private String groupName;
+        private Long optionId;
+        private String optionName;
+        private BigDecimal priceDelta;
     }
 
     @Data
@@ -93,6 +107,7 @@ public class HeldTicketDtos {
         private String note;
         private Long addedAt;
         private ProductResponse product;
+        private List<SelectedModifierPayload> selectedModifiers;
     }
 
     @Data

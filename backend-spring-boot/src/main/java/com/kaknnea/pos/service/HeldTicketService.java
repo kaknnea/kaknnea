@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -487,17 +488,79 @@ public class HeldTicketService {
             line.setSale(sale);
             line.setProduct(product);
             line.setQuantity(req.getQty());
-            BigDecimal unitPrice = req.getUnitPrice() != null ? req.getUnitPrice()
+            BigDecimal baseUnitPrice = req.getUnitPrice() != null ? req.getUnitPrice()
                     : (req.getProduct().getPrice() != null ? req.getProduct().getPrice() : BigDecimal.ZERO);
+            BigDecimal unitPrice = baseUnitPrice.add(modifierPriceDelta(req.getSelectedModifiers()));
             line.setUnitPrice(unitPrice);
             BigDecimal discount = req.getDiscount() == null ? BigDecimal.ZERO : req.getDiscount();
             line.setLineDiscount(discount);
             line.setLineNote(req.getNote());
+            line.setModifierSummary(buildModifierSummary(req.getSelectedModifiers()));
+            line.setModifierData(modifierDataJson(req.getSelectedModifiers()));
             line.setLineTotal(unitPrice.multiply(req.getQty()).subtract(discount));
             updatedLines.add(line);
         }
         sale.getLines().clear();
         sale.getLines().addAll(updatedLines);
+    }
+
+    /** Sums the `priceDelta` of every selected modifier option on a held-ticket line. */
+    private BigDecimal modifierPriceDelta(List<HeldTicketDtos.SelectedModifierPayload> selections) {
+        if (selections == null || selections.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (HeldTicketDtos.SelectedModifierPayload selection : selections) {
+            if (selection != null && selection.getPriceDelta() != null) {
+                total = total.add(selection.getPriceDelta());
+            }
+        }
+        return total;
+    }
+
+    /** Builds a human-readable summary like `"Sugar Level: 50%"`, grouped by modifier group. */
+    private String buildModifierSummary(List<HeldTicketDtos.SelectedModifierPayload> selections) {
+        if (selections == null || selections.isEmpty()) {
+            return null;
+        }
+        Map<String, List<String>> byGroup = new LinkedHashMap<>();
+        for (HeldTicketDtos.SelectedModifierPayload selection : selections) {
+            if (selection == null) {
+                continue;
+            }
+            String groupName = selection.getGroupName() == null ? "" : selection.getGroupName();
+            byGroup.computeIfAbsent(groupName, key -> new ArrayList<>())
+                    .add(selection.getOptionName() == null ? "" : selection.getOptionName());
+        }
+        return byGroup.entrySet().stream()
+                .map(entry -> entry.getKey() + ": " + String.join(", ", entry.getValue()))
+                .collect(Collectors.joining(", "));
+    }
+
+    /** Serializes selected modifiers to the same JSON contract `SaleLine.modifierData` uses elsewhere. */
+    private String modifierDataJson(List<HeldTicketDtos.SelectedModifierPayload> selections) {
+        if (selections == null || selections.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(selections);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    /** Reverses [modifierDataJson] for the response side, so resuming a ticket restores the same selections. */
+    private List<HeldTicketDtos.SelectedModifierPayload> parseModifierData(String modifierDataJson) {
+        if (modifierDataJson == null || modifierDataJson.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(modifierDataJson,
+                    objectMapper.getTypeFactory().constructCollectionType(
+                            List.class, HeldTicketDtos.SelectedModifierPayload.class));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void recalculateTotals(Sale sale) {
@@ -569,6 +632,7 @@ public class HeldTicketService {
         row.setUnitPrice(line.getUnitPrice().doubleValue());
         row.setNote(line.getLineNote());
         row.setAddedAt(Instant.now().toEpochMilli());
+        row.setSelectedModifiers(parseModifierData(line.getModifierData()));
 
         HeldTicketDtos.ProductResponse product = new HeldTicketDtos.ProductResponse();
         product.setId(line.getProduct().getId());
@@ -576,7 +640,12 @@ public class HeldTicketService {
         product.setBarcode(line.getProduct().getBarcode());
         product.setNameEn(line.getProduct().getNameEn());
         product.setNameKm(line.getProduct().getNameKm());
-        product.setPrice(line.getUnitPrice().doubleValue());
+        // Base catalog price only — NOT line.getUnitPrice(), which already has the
+        // modifier delta baked in. The POS frontend's CartItem.unitPrice getter
+        // adds selectedModifiers' priceDelta on top of product.price everywhere
+        // (add-to-cart, cart totals, receipts, ...); resuming a ticket must follow
+        // the same rule, or the modifier surcharge would be counted twice here.
+        product.setPrice(line.getProduct().getPrice() != null ? line.getProduct().getPrice().doubleValue() : 0d);
         row.setProduct(product);
         return row;
     }

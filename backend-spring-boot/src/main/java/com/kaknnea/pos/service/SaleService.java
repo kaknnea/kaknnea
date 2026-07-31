@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.exception.ApiException;
@@ -34,6 +36,7 @@ import com.kaknnea.pos.util.SecurityUtil;
 public class SaleService {
     private static final Logger log = LoggerFactory.getLogger(SaleService.class);
     private static final BigDecimal REFUND_APPROVAL_THRESHOLD = new BigDecimal("50.00");
+    private static final ObjectMapper MODIFIER_MAPPER = new ObjectMapper();
 
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
@@ -146,7 +149,8 @@ public class SaleService {
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
-            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer());
+            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
+                .add(modifierPriceDelta(lineReq.getModifierData()));
             SaleLine line = new SaleLine();
             line.setSale(sale);
             line.setProduct(product);
@@ -239,7 +243,8 @@ public class SaleService {
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
-            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer());
+            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
+                .add(modifierPriceDelta(lineReq.getModifierData()));
             SaleLine line = new SaleLine();
             line.setSale(sale);
             line.setProduct(product);
@@ -1055,7 +1060,8 @@ public class SaleService {
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
-            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer());
+            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
+                .add(modifierPriceDelta(lineReq.getModifierData()));
             SaleLine line = new SaleLine();
             line.setSale(sale);
             line.setProduct(product);
@@ -1373,7 +1379,9 @@ public class SaleService {
         try {
             var settings = businessSettingsRepository.findFirstByOrderByIdAsc().orElse(null);
             if (settings != null) resp.setCurrency(settings.getCurrency());
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            log.warn("toResponse: failed to resolve currency from business settings for sale {}", sale.getId(), ex);
+        }
         resp.setDisplayName(sale.getDisplayName());
         resp.setSubtotal(sale.getSubtotal());
         resp.setDiscountAmount(sale.getDiscountAmount());
@@ -1530,6 +1538,33 @@ public class SaleService {
             throw new ApiException("No price configured for product: " + product.getNameEn());
         }
         return basePrice;
+    }
+
+    /**
+     * Sums the `priceDelta` of every selected modifier option stored in a line's
+     * `modifierData` (the JSON array `[{groupId,groupName,optionId,optionName,priceDelta}]`
+     * the POS cart sends — see CartItem.modifierDataJson on the frontend). Returns
+     * ZERO for null/blank/unparseable data so a malformed value never blocks a sale.
+     */
+    private BigDecimal modifierPriceDelta(String modifierDataJson) {
+        if (modifierDataJson == null || modifierDataJson.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        try {
+            JsonNode node = MODIFIER_MAPPER.readTree(modifierDataJson);
+            BigDecimal total = BigDecimal.ZERO;
+            if (node.isArray()) {
+                for (JsonNode option : node) {
+                    if (option.hasNonNull("priceDelta")) {
+                        total = total.add(BigDecimal.valueOf(option.get("priceDelta").asDouble()));
+                    }
+                }
+            }
+            return total;
+        } catch (Exception e) {
+            log.warn("Could not parse modifierData for pricing: {}", e.getMessage());
+            return BigDecimal.ZERO;
+        }
     }
 
     /**
@@ -1790,8 +1825,10 @@ public class SaleService {
                 rl.setUnitSymbol(line.getProduct().getSaleUnit().getSymbol());
             }
             rl.setUnitPrice(line.getUnitPrice());
+            rl.setModifierAmount(modifierPriceDelta(line.getModifierData()));
             rl.setLineTotal(line.getLineTotal());
             rl.setRefundedQty(refundedQuantityForLine(line, sale));
+            rl.setModifierSummary(line.getModifierSummary());
             return rl;
         }).collect(java.util.stream.Collectors.toList()));
         resp.setPayments(paymentRepository.findBySaleIdOrderByCreatedAtAscIdAsc(sale.getId()).stream().map(payment -> {
@@ -1882,6 +1919,7 @@ public class SaleService {
                 .append(".line-table td{padding:8px 7px;vertical-align:top;color:#111827;border:0;line-height:1.7;}")
                 .append(".num{text-align:right;white-space:nowrap;}")
                 .append(".item strong{font-weight:600;}")
+                .append(".item .modifiers{display:block;color:#7b838a;font-size:9.5px;font-style:italic;margin-top:2px;}")
                 .append(".after-lines{width:100%;border-collapse:collapse;margin-bottom:16mm;}")
                 .append(".after-lines td{border:0;padding:0;vertical-align:top;}")
                 .append(".message{width:86mm;margin-top:6mm;padding-top:9mm;border-top:1px dashed #d1d5db;color:#4b5563;font-size:10px;line-height:1.55;}")
@@ -1940,6 +1978,9 @@ public class SaleService {
             for (var line : receipt.getLines()) {
                 String name = buildItemName(line.getNameKm(), line.getNameEn());
                 html.append("<tr><td class='item'><strong>").append(escapeHtml(name)).append("</strong>");
+                if (line.getModifierSummary() != null && !line.getModifierSummary().isBlank()) {
+                    html.append("<span class='modifiers'>").append(escapeHtml(line.getModifierSummary())).append("</span>");
+                }
                 html.append("</td>")
                         .append("<td class='num'>").append(formatQuantity(line.getQty())).append("</td>")
                         .append("<td>").append(escapeHtml(line.getUnitSymbol())).append("</td>")
@@ -2018,6 +2059,7 @@ public class SaleService {
                 .append("th, td { padding: 2px 0; text-align: left; font-size: 10px; }")
                 .append("th { font-weight: bold; }")
                 .append("td.num, th.num { text-align: right; }")
+                .append(".modifiers { display: block; font-size: 9px; font-style: italic; color: #444; }")
                 .append("</style></head><body>");
 
         // Header
@@ -2068,7 +2110,11 @@ public class SaleService {
             for (var line : receipt.getLines()) {
                 String itemName = buildItemName(line.getNameKm(), line.getNameEn());
                 html.append("<tr>")
-                        .append("<td>").append(itemName).append("</td>")
+                        .append("<td>").append(itemName);
+                if (line.getModifierSummary() != null && !line.getModifierSummary().isBlank()) {
+                    html.append("<span class='modifiers'>").append(escapeHtml(line.getModifierSummary())).append("</span>");
+                }
+                html.append("</td>")
                         .append("<td class='num'>").append(line.getQty()).append("</td>")
                         .append("<td class='num'>").append(formatMoney(line.getUnitPrice(), currency)).append("</td>")
                         .append("<td class='num'>").append(formatMoney(line.getLineTotal(), currency)).append("</td>")

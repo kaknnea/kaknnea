@@ -25,7 +25,17 @@ abstract class CartService {
   Future<void> removeCartItem(String id);
 }
 
+// ══ ONLINE (with a small OFFLINE cache) ═══════════════════════════════════
 /// Concrete implementation of CartService using API calls.
+/// Talks to the backend `/api/carts` endpoints via [ApiService]. Selected
+/// when `AppConfig.useApiCartService == true` (see the SWITCH POINT
+/// provider at the bottom of this file). Used by
+/// features/pos/providers/cart_provider.dart's CartNotifier.
+///
+/// It also keeps one small OFFLINE piece of state: the server-assigned
+/// cart id is cached in SharedPreferences (key `_prefsCartIdKey`) purely so
+/// the app doesn't create a brand-new backend cart on every app restart —
+/// the actual cart *contents* still live on the server, not on-device.
 class ApiCartService extends CartService {
   static const _prefsCartIdKey = 'api_cart_id';
 
@@ -103,7 +113,12 @@ class ApiCartService extends CartService {
   }
 }
 
+// ══ OFFLINE ════════════════════════════════════════════════════════════
 /// Local implementation using SharedPreferences for persistence.
+/// The entire cart (list of CartItem, JSON-encoded) lives on-device under
+/// key `_prefsKey` ('cart_items') — no network calls at all. Selected when
+/// `AppConfig.useApiCartService == false` (the default), i.e. normal
+/// day-to-day POS operation before the sale is finalized.
 class LocalCartService extends CartService {
   static const _prefsKey = 'cart_items';
 
@@ -147,15 +162,21 @@ class LocalCartService extends CartService {
   }
 }
 
+// ══ SWITCH POINT ═══════════════════════════════════════════════════════
 /// Provider for CartService.
-/// Chooses between a local (`LocalCartService`) or network-backed
-/// (`ApiCartService`) implementation based on an app configuration flag.
+/// Chooses between a local (`LocalCartService`, OFFLINE) or network-backed
+/// (`ApiCartService`, ONLINE) implementation based on the
+/// `AppConfig.useApiCartService` configuration flag. CartNotifier (in
+/// cart_provider.dart) only ever calls the abstract CartService methods, so
+/// it doesn't need to know which side of the switch it's on.
 final Provider<CartService> cartServiceProvider =
     Provider<CartService>((final ref) {
   if (AppConfig.useApiCartService) {
+    // -> ONLINE
     final api = ref.watch(apiServiceProvider);
     return ApiCartService(api);
   }
+  // -> OFFLINE
   return LocalCartService();
 });
 

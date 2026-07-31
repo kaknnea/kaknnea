@@ -5,8 +5,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/table_models.dart';
 import '../../../core/config/app_config.dart';
 
+// ══ OFFLINE (this whole file) ═════════════════════════════════════════
 /// StateNotifier that keeps track of the currently selected table and
 /// persists it to SharedPreferences so selection survives restarts.
+///
+/// Both `_load()` and `select()` below are OFFLINE-only: they read/write
+/// the table name string under `AppConfig.selectedTableKey` and never call
+/// the network. Note this only stores the table *name* — full table data
+/// (see table_service.dart, which IS a SWITCH POINT between online/offline)
+/// is fetched separately and not cached here.
 class TableSelectionNotifier extends StateNotifier<RestaurantTable?> {
   /// Default constructor used in production; it will load the previously
   /// selected table from shared preferences.

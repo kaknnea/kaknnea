@@ -1,3 +1,5 @@
+import 'modifier_models.dart';
+
 /// Matches backend CategoryResponse DTO.
 class Category {
   final int id;
@@ -34,6 +36,13 @@ class Category {
 /// Matches backend ProductResponse DTO.
 /// Documentation comment.
 class Product {
+  /// Modifier groups applicable to this product (e.g. Size, Toppings).
+  /// Parsed from the `modifierGroups` field the backend `ProductResponse`
+  /// includes. Reuses [ModifierGroupResponse]/[ModifierOptionResponse] from
+  /// `modifier_models.dart` since the JSON shape matches (management CRUD
+  /// screens already use those classes).
+  final List<ModifierGroupResponse> modifierGroups;
+
   /// Documentation comment.
   final int id;
   /// Documentation comment.
@@ -100,6 +109,7 @@ class Product {
     this.purchaseUnitCode,
     this.stockUnitId,
     this.stockUnitCode,
+    this.modifierGroups = const [],
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
@@ -136,6 +146,13 @@ class Product {
         purchaseUnitCode: json['purchaseUnitCode'] as String?,
         stockUnitId: (json['stockUnitId'] as num?)?.toInt(),
         stockUnitCode: json['stockUnitCode'] as String?,
+        modifierGroups: json['modifierGroups'] is List
+            ? (json['modifierGroups'] as List<dynamic>)
+                .whereType<Map>()
+                .map((e) =>
+                    ModifierGroupResponse.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
+            : const [],
       );
 
   Map<String, dynamic> toJson() => {
@@ -203,6 +220,7 @@ class Product {
     String? purchaseUnitCode,
     int? stockUnitId,
     String? stockUnitCode,
+    List<ModifierGroupResponse>? modifierGroups,
   }) {
     return Product(
       id: id ?? this.id,
@@ -236,6 +254,7 @@ class Product {
       purchaseUnitCode: purchaseUnitCode ?? this.purchaseUnitCode,
       stockUnitId: stockUnitId ?? this.stockUnitId,
       stockUnitCode: stockUnitCode ?? this.stockUnitCode,
+      modifierGroups: modifierGroups ?? this.modifierGroups,
     );
   }
 }

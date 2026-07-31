@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../providers/product_provider.dart';
+import '../models/modifier_models.dart';
 import '../models/product_models.dart';
 import '../services/category_service.dart';
 import '../services/demo_product_service.dart';
+import '../services/modifier_service.dart';
 
 /// Full end-to-end Item management screen.
 ///
@@ -371,10 +373,24 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   String _productType = 'SALE_ITEM';
   bool _saving = false;
   List<Category> _categories = [];
+
+  // ── Modifiers ──
+  // A modifier GROUP (e.g. "Size", "Toppings") is applied to a product with
+  // a switch here; the customer picks individual OPTIONS from that group
+  // when the product is added to the cart (see ProductModifierSheet).
+  List<ModifierGroupResponse> _modifierGroups = [];
+  bool _loadingModifiers = true;
+  late Set<int> _initialModifierGroupIds;
+  late Set<int> _selectedModifierGroupIds;
+
   @override
   void initState() {
     super.initState();
     final p = widget.product;
+    _initialModifierGroupIds =
+        p?.modifierGroups.map((g) => g.id).toSet() ?? <int>{};
+    _selectedModifierGroupIds = {..._initialModifierGroupIds};
+    _loadModifierGroups();
     _nameEnCtl = TextEditingController(text: p?.nameEn ?? '');
     _nameKmCtl = TextEditingController(text: p?.nameKm ?? '');
     _skuCtl = TextEditingController(text: p?.sku ?? '');
@@ -409,6 +425,20 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         }
       } catch (_) {}
     });
+  }
+
+  Future<void> _loadModifierGroups() async {
+    try {
+      final groups = await ref.read(modifierServiceProvider).getGroups();
+      if (mounted) {
+        setState(() {
+          _modifierGroups = groups;
+          _loadingModifiers = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingModifiers = false);
+    }
   }
 
   @override
@@ -565,11 +595,11 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         stock: stock.toDouble(),
       );
 
-      if (widget.isEdit) {
-        await service.updateProduct(product);
-      } else {
-        await service.createProduct(product);
-      }
+      final saved = widget.isEdit
+          ? await service.updateProduct(product)
+          : await service.createProduct(product);
+
+      await _syncModifierGroups(saved.id);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -593,6 +623,44 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Applies any modifier-switch changes to the saved product. `updateGroupProducts`
+  /// replaces a whole group's product list, so each changed group's current list is
+  /// read first and this product's id is added to or removed from it.
+  ///
+  /// The product itself has already been saved by the time this runs, so a
+  /// failure here is reported as a non-fatal warning rather than failing the
+  /// whole save.
+  Future<void> _syncModifierGroups(int productId) async {
+    final added = _selectedModifierGroupIds.difference(_initialModifierGroupIds);
+    final removed = _initialModifierGroupIds.difference(_selectedModifierGroupIds);
+    if (added.isEmpty && removed.isEmpty) return;
+
+    final service = ref.read(modifierServiceProvider);
+    try {
+      for (final groupId in {...added, ...removed}) {
+        final currentIds = (await service.getGroupProducts(groupId)).toSet();
+        if (added.contains(groupId)) {
+          currentIds.add(productId);
+        } else {
+          currentIds.remove(productId);
+        }
+        await service.updateGroupProducts(
+          groupId: groupId,
+          productIds: currentIds.toList(),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Item saved, but modifiers were not updated: $e'),
+            backgroundColor: PosTheme.warningAmber,
+          ),
+        );
+      }
     }
   }
 
@@ -806,6 +874,45 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               subtitle: const Text('Can be sold in POS'),
               onChanged: (v) => setState(() => _sellable = v),
             ),
+            const SizedBox(height: 16),
+
+            // ── Modifiers ──
+            _sectionHeader('Modifiers'),
+            const SizedBox(height: 8),
+            if (_loadingModifiers)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (_modifierGroups.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'No modifiers yet. Create one from Modifiers management first.',
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                ),
+              )
+            else
+              ..._modifierGroups.map((group) {
+                final name = group.nameEn.isNotEmpty ? group.nameEn : group.nameKm;
+                final optionNames = group.options.isEmpty
+                    ? 'No options'
+                    : group.options.map((o) => o.nameEn).join(', ');
+                return SwitchListTile(
+                  value: _selectedModifierGroupIds.contains(group.id),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(name),
+                  subtitle: Text(optionNames,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onChanged: (v) => setState(() {
+                    if (v) {
+                      _selectedModifierGroupIds.add(group.id);
+                    } else {
+                      _selectedModifierGroupIds.remove(group.id);
+                    }
+                  }),
+                );
+              }),
             const SizedBox(height: 16),
 
             // ── Image ──

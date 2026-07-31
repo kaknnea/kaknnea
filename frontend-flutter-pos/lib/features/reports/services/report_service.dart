@@ -14,9 +14,14 @@ abstract class ReportService {
     int? storeId,
     int? cashierId,
     String? payment,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
   });
 
-  /// Detailed sales report
+  /// Detailed sales report ("Receipts")
   Future<SalesReportResponse> salesReport({
     required String from,
     required String to,
@@ -24,18 +29,27 @@ abstract class ReportService {
     int? storeId,
     int? cashierId,
     String? payment,
+    int? fromHour,
+    int? toHour,
+    int? page,
+    int? size,
   });
 
-  /// Category performance
-  Future<List<CategoryPerformance>> categoryPerformance({
+  /// Category performance ("Sales by Category")
+  Future<PagedResult<CategoryPerformance>> categoryPerformance({
     required String from,
     required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
   });
 
   /// Monthly sales for a year
   Future<List<MonthlySales>> monthlySales(int year);
 
-  /// Tax report for a date
+  /// Tax report for a single date
   Future<TaxReport> taxReport(String date);
 
   /// Top products
@@ -45,14 +59,27 @@ abstract class ReportService {
     String? to,
   });
 
-  /// Payment mix
-  Future<List<PaymentBreakdown>> paymentMix({
+  /// Payment mix ("Sales by Payment Type")
+  Future<PagedResult<PaymentBreakdown>> paymentMix({
     required String from,
     required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
   });
 
-  /// Cashier performance
-  Future<List<CashierPerformance>> cashierPerformance(String date);
+  /// Cashier / employee performance ("Sales by Employee")
+  Future<PagedResult<CashierPerformance>> cashierPerformance({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  });
 
   /// Stock movements
   Future<List<StockMovementRow>> stockMovements({
@@ -62,6 +89,51 @@ abstract class ReportService {
 
   /// Inventory valuation
   Future<Map<String, dynamic>> inventoryValuation(int? storeId);
+
+  /// Sales by Item — paginated item table, sortable by quantity or revenue.
+  Future<PagedResult<SalesByItemRow>> salesByItem({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+    String? sort,
+  });
+
+  /// Sales by Modifier
+  Future<PagedResult<ModifierPerformance>> salesByModifier({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  });
+
+  /// Discounts
+  Future<DiscountsResponse> discounts({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  });
+
+  /// Taxes over a date range (distinct from the single-date [taxReport]).
+  Future<TaxRangeReportResponse> taxRangeReport({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  });
 }
 
 /// API implementation of ReportService.
@@ -86,6 +158,11 @@ class ApiReportService extends ReportService {
     int? storeId,
     int? cashierId,
     String? payment,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
   }) async {
     final params = <String, dynamic>{
       'from': from,
@@ -93,6 +170,11 @@ class ApiReportService extends ReportService {
       if (storeId != null) 'storeId': storeId.toString(),
       if (cashierId != null) 'cashierId': cashierId.toString(),
       if (payment != null) 'payment': payment,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
     };
     final resp = await _api.get<Map<String, dynamic>>(
       '/api/reports/sales-summary',
@@ -109,6 +191,10 @@ class ApiReportService extends ReportService {
     int? storeId,
     int? cashierId,
     String? payment,
+    int? fromHour,
+    int? toHour,
+    int? page,
+    int? size,
   }) async {
     final params = <String, dynamic>{
       'from': from,
@@ -117,6 +203,10 @@ class ApiReportService extends ReportService {
       if (storeId != null) 'storeId': storeId.toString(),
       if (cashierId != null) 'cashierId': cashierId.toString(),
       if (payment != null) 'payment': payment,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
     };
     final resp = await _api.get<Map<String, dynamic>>(
       '/api/reports/sales',
@@ -126,18 +216,29 @@ class ApiReportService extends ReportService {
   }
 
   @override
-  Future<List<CategoryPerformance>> categoryPerformance({
+  Future<PagedResult<CategoryPerformance>> categoryPerformance({
     required String from,
     required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
   }) async {
-    final resp = await _api.get<List<dynamic>>(
+    final params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
+    };
+    final resp = await _api.get<Map<String, dynamic>>(
       '/api/reports/category-performance',
-      queryParameters: {'from': from, 'to': to},
+      queryParameters: params,
     );
-    return resp
-        .cast<Map<String, dynamic>>()
-        .map((e) => CategoryPerformance.fromJson(e))
-        .toList();
+    return _pagedFrom(resp, CategoryPerformance.fromJson);
   }
 
   @override
@@ -183,30 +284,55 @@ class ApiReportService extends ReportService {
   }
 
   @override
-  Future<List<PaymentBreakdown>> paymentMix({
+  Future<PagedResult<PaymentBreakdown>> paymentMix({
     required String from,
     required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
   }) async {
-    final resp = await _api.get<List<dynamic>>(
+    final params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
+    };
+    final resp = await _api.get<Map<String, dynamic>>(
       '/api/reports/payment-mix',
-      queryParameters: {'from': from, 'to': to},
+      queryParameters: params,
     );
-    return resp
-        .cast<Map<String, dynamic>>()
-        .map((e) => PaymentBreakdown.fromJson(e))
-        .toList();
+    return _pagedFrom(resp, PaymentBreakdown.fromJson);
   }
 
   @override
-  Future<List<CashierPerformance>> cashierPerformance(String date) async {
-    final resp = await _api.get<List<dynamic>>(
+  Future<PagedResult<CashierPerformance>> cashierPerformance({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  }) async {
+    final params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
+    };
+    final resp = await _api.get<Map<String, dynamic>>(
       '/api/reports/cashier-performance',
-      queryParameters: {'date': date},
+      queryParameters: params,
     );
-    return resp
-        .cast<Map<String, dynamic>>()
-        .map((e) => CashierPerformance.fromJson(e))
-        .toList();
+    return _pagedFrom(resp, CashierPerformance.fromJson);
   }
 
   @override
@@ -232,6 +358,126 @@ class ApiReportService extends ReportService {
       '/api/reports/inventory-valuation',
       queryParameters: params,
     );
+  }
+
+  @override
+  Future<PagedResult<SalesByItemRow>> salesByItem({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+    String? sort,
+  }) async {
+    final params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
+      if (sort != null) 'sort': sort,
+    };
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/sales-by-item',
+      queryParameters: params,
+    );
+    return _pagedFrom(resp, SalesByItemRow.fromJson);
+  }
+
+  @override
+  Future<PagedResult<ModifierPerformance>> salesByModifier({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  }) async {
+    final params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
+    };
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/sales-by-modifier',
+      queryParameters: params,
+    );
+    return _pagedFrom(resp, ModifierPerformance.fromJson);
+  }
+
+  @override
+  Future<DiscountsResponse> discounts({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  }) async {
+    final params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
+    };
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/discounts',
+      queryParameters: params,
+    );
+    return DiscountsResponse.fromJson(resp);
+  }
+
+  @override
+  Future<TaxRangeReportResponse> taxRangeReport({
+    required String from,
+    required String to,
+    int? fromHour,
+    int? toHour,
+    int? employeeId,
+    int? page,
+    int? size,
+  }) async {
+    final params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      if (fromHour != null) 'fromHour': fromHour.toString(),
+      if (toHour != null) 'toHour': toHour.toString(),
+      if (employeeId != null) 'employeeId': employeeId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (size != null) 'size': size.toString(),
+    };
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/tax-report',
+      queryParameters: params,
+    );
+    return TaxRangeReportResponse.fromJson(resp);
+  }
+
+  /// Parses a top-level Spring Data `Page<T>` JSON response
+  /// (`{content, totalElements, totalPages, number, size}`) into a
+  /// [PagedResult].
+  PagedResult<T> _pagedFrom<T>(
+    Map<String, dynamic> json,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    final content = (json['content'] as List<dynamic>?)
+            ?.map((e) => fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        <T>[];
+    return PagedResult<T>(content: content, meta: PageMeta.fromJson(json));
   }
 }
 

@@ -9,6 +9,25 @@ import '../models/product_models.dart';
 import '../services/cart_service.dart';
 import '../services/settings_service.dart';
 import 'product_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/cart_models.dart';
+import '../services/waiting_number_service.dart';
+
+final Provider<WaitingNumberService> waitingNumberServiceProvider =
+    Provider<WaitingNumberService>(
+  (Ref ref) => WaitingNumberService(),
+);
+
+final FutureProvider<List<WaitingTicket>> waitingTicketsProvider =
+    FutureProvider<List<WaitingTicket>>(
+  (Ref ref) async {
+    final WaitingNumberService service =
+        ref.watch(waitingNumberServiceProvider);
+
+    return service.getWaitingTickets();
+  },
+);
 
 /// State for the shopping cart.
 class CartState {
@@ -17,11 +36,13 @@ class CartState {
         'discount': discount,
         'discountType': discountType.index,
         'loyalty': loyalty,
-        'loading': loading,
+        // 'loading': loading,
         'orderMode': orderMode.index,
         'taxRate': taxRate,
         'customerId': customerId,
         'tableId': tableId,
+        'waitingNumber': waitingNumber,
+        'heldTicketId': heldTicketId,
       };
 
   static CartState fromJson(Map<String, dynamic> json) {
@@ -34,11 +55,14 @@ class CartState {
       discount: (json['discount'] as num?)?.toDouble() ?? 0,
       discountType: DiscountType.values[json['discountType'] ?? 0],
       loyalty: (json['loyalty'] as num?)?.toDouble() ?? 0,
-      loading: json['loading'] as bool? ?? false,
+      // loading: json['loading'] as bool? ?? false,
+      loading: false,
       orderMode: OrderMode.values[json['orderMode'] ?? 0],
       taxRate: (json['taxRate'] as num?)?.toDouble() ?? 0.08,
       customerId: json['customerId'] as int?,
       tableId: json['tableId'] as int?,
+      waitingNumber: (json['waitingNumber'] as num?)?.toInt(),
+      heldTicketId: (json['heldTicketId'] as num?)?.toInt(),
     );
   }
 
@@ -52,6 +76,8 @@ class CartState {
     this.taxRate = 0.08,
     this.customerId,
     this.tableId,
+    this.waitingNumber,
+    this.heldTicketId,
   });
 
   factory CartState.initial() =>
@@ -67,6 +93,14 @@ class CartState {
   final int? customerId;
   final int? tableId;
 
+  /// Customer queue number, from 1 to 100.
+  final int? waitingNumber;
+
+  /// Backend id of the held ticket this cart was resumed from, if any.
+  /// Set by [CartNotifier.restoreItems] and used by the Hold button to
+  /// update that same ticket in place instead of creating a new one.
+  final int? heldTicketId;
+
   CartState copyWith({
     List<CartItem>? items,
     double? discount,
@@ -77,6 +111,11 @@ class CartState {
     double? taxRate,
     int? customerId,
     int? tableId,
+    int? waitingNumber,
+    bool clearWaitingNumber = false,
+    bool clearCustomer = false,
+    int? heldTicketId,
+    bool clearHeldTicketId = false,
   }) {
     return CartState(
       items: items ?? this.items,
@@ -86,8 +125,12 @@ class CartState {
       loading: loading ?? this.loading,
       orderMode: orderMode ?? this.orderMode,
       taxRate: taxRate ?? this.taxRate,
-      customerId: customerId ?? this.customerId,
+      customerId: clearCustomer ? null : customerId ?? this.customerId,
       tableId: tableId ?? this.tableId,
+      waitingNumber:
+          clearWaitingNumber ? null : waitingNumber ?? this.waitingNumber,
+      heldTicketId:
+          clearHeldTicketId ? null : heldTicketId ?? this.heldTicketId,
     );
   }
 
@@ -95,7 +138,7 @@ class CartState {
   int get _subtotalMinor => items.fold<int>(
         0,
         (int sum, CartItem item) =>
-            sum + Money.lineTotalMinor(item.product.price, item.qty),
+            sum + Money.lineTotalMinor(item.unitPrice, item.qty),
       );
 
   /// Per-item discount amount in minor units.
@@ -135,27 +178,92 @@ class CartState {
   CartState withTaxRate(double rate) => copyWith(taxRate: rate.clamp(0, 1.0));
 }
 
+/// User-facing result of attempting to add a barcode to the active cart.
+class BarcodeAddResult {
+  const BarcodeAddResult({
+    required this.added,
+    required this.message,
+    this.product,
+  });
+
+  final bool added;
+  final String message;
+  final Product? product;
+}
+
 /// Notifier responsible for loading/modifying the cart.
+///
+/// This class mixes two different persistence layers, so read each method's
+/// comment carefully:
+///   - `restoreCart` / `persistCart` (OFFLINE): a full snapshot of `state`
+///     (items, discount, order mode, tax rate, table, waiting number, ...)
+///     is JSON-encoded into SharedPreferences under `_cartPrefsKey`
+///     ('cart_state_v2'). This is a UI-level cache purely so the on-screen
+///     cart survives an app restart/hot restart — it is independent of
+///     whichever CartService is active.
+///   - `service.getCartItems` / `saveCartItems` / `clearCart` (SWITCH
+///     POINT): `service` is whatever cart_service.dart's
+///     `cartServiceProvider` resolved to — ApiCartService (ONLINE) or
+///     LocalCartService (OFFLINE), based on `AppConfig.useApiCartService`.
+///     This is the source of truth for cart *items* specifically.
+///   - `syncTaxRate` (ONLINE): calls SettingsService, which always talks to
+///     the backend (settings has no offline/local variant).
 class CartNotifier extends StateNotifier<CartState> {
   static const _cartPrefsKey = 'cart_state_v2';
 
-  /// Restore cart from SharedPreferences. Called eagerly from constructor.
+  // ── OFFLINE ───────────────────────────────────────────────────────────
+  // Restores the cart when the application starts.
+  /// Loading is true while SharedPreferences is being checked.
+  /// Loading always becomes false when the operation finishes,
+  /// whether cart data exists, does not exist, or restoration fails.
+  /// Used by: the constructor below, so it runs once on app startup.
   Future<void> restoreCart() async {
+    state = state.copyWith(loading: true);
+
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonStr = prefs.getString(_cartPrefsKey);
-      if (jsonStr != null) {
-        try {
-          final decoded = json.decode(jsonStr) as Map<String, dynamic>;
-          state = CartState.fromJson(decoded);
-        } catch (_) {}
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+
+      final String? jsonString = prefs.getString(_cartPrefsKey);
+
+      // No saved cart.
+      if (jsonString == null || jsonString.isEmpty) {
+        state = CartState.initial().copyWith(
+          loading: true,
+        );
+        return;
       }
-    } catch (e) {
-      debugPrint('Cart restore skipped: $e');
+
+      final Map<String, dynamic> decoded =
+          json.decode(jsonString) as Map<String, dynamic>;
+
+      final CartState restored = CartState.fromJson(decoded);
+
+      // Keep loading true until finally executes.
+      // Remove an old waiting number when the restored cart is empty.
+      state = restored.copyWith(
+        loading: true,
+        clearWaitingNumber: restored.items.isEmpty,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Cart restore failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      state = CartState.initial().copyWith(
+        loading: true,
+      );
+    } finally {
+      // This always executes, including after return or error.
+      state = state.copyWith(
+        loading: false,
+      );
     }
   }
 
-  /// Saves cart to shared preferences.
+  // ── OFFLINE ───────────────────────────────────────────────────────────
+  /// Saves cart to shared preferences (key `_cartPrefsKey`). Called after
+  /// almost every cart mutation below (addItem, removeItem, increment/
+  /// decrement, discounts, order mode, table, tax rate, ...) so the on-screen
+  /// cart snapshot in SharedPreferences always matches `state`.
   Future<void> persistCart() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -165,19 +273,41 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
+  /// Best-effort sync to the remote/local `service` (the SWITCH POINT).
+  /// Failures here are logged only — they must never prevent or roll back
+  /// the on-disk `persistCart()` snapshot, which is the actual source of
+  /// truth `restoreCart()` reads on refresh. Without this separation, any
+  /// hiccup talking to `service` (e.g. the ApiCartService network round
+  /// trip) would silently stop new items from ever being restored, or
+  /// leave stale items frozen in the snapshot forever.
+  Future<void> _syncService(Future<void> Function() action, String label) async {
+    try {
+      await action();
+    } catch (e) {
+      debugPrint('Cart $label (remote) failed: $e');
+    }
+  }
+
   /// Default constructor for CartNotifier.
-  CartNotifier(this.service, this._ref) : super(CartState.initial()) {
-    // Eagerly restore cart from pre-warmed SharedPreferences.
-    // This fires immediately and StateNotifier will update the state as soon
-    // as SharedPreferences returns data, which is instant after pre-warming.
+  CartNotifier(
+    this.service,
+    this.waitingNumberService,
+    this._ref,
+  ) : super(CartState.initial().copyWith(loading: true)) {
     restoreCart();
   }
 
   /// The cart service.
   final CartService service;
+  final WaitingNumberService waitingNumberService;
   final Ref _ref;
 
-  /// Loads the cart from the service.
+  // ── SWITCH POINT (via `service`) ──────────────────────────────────────
+  /// Loads the cart from the service. `service` was injected by
+  /// `cartProvider` below from `cartServiceProvider`
+  /// (features/pos/services/cart_service.dart), which is itself the actual
+  /// online/offline switch (`AppConfig.useApiCartService`). This method
+  /// doesn't know or care which side it's talking to.
   Future<void> loadCart() async {
     try {
       final List<CartItem> list = await service.getCartItems();
@@ -188,8 +318,63 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
+  Future<int> ensureWaitingNumber() async {
+    // if (state.items.isEmpty) {
+    //   throw StateError(
+    //     'Cannot create waiting number for an empty cart.',
+    //   );
+    // }
+
+    if (state.waitingNumber != null) {
+      return state.waitingNumber!;
+    }
+
+    final int number = await waitingNumberService.issueNumber();
+
+    state = state.copyWith(waitingNumber: number);
+
+    await persistCart();
+
+    return number;
+  }
+
+  /// Loads a full set of items into the cart in one shot, e.g. when
+  /// resuming a held ticket. Unlike calling [addItem] in a loop, this does
+  /// NOT auto-issue a new waiting number per item — pass the ticket's
+  /// original [waitingNumber] (looked up via
+  /// `WaitingNumberService.getNumberForOrder`) so the resumed order keeps
+  /// showing the same number instead of climbing to a new one. Pass null
+  /// only for tickets held before waiting-number binding existed, in which
+  /// case the next [ensureWaitingNumber] call will issue a fresh one.
+  ///
+  /// [heldTicketId], when set, records which backend ticket this cart came
+  /// from so the Hold button can update that same ticket in place instead
+  /// of creating a new one.
+  Future<void> restoreItems({
+    required List<CartItem> items,
+    int? waitingNumber,
+    int? heldTicketId,
+  }) async {
+    state = state.copyWith(loading: true);
+    try {
+      state = CartState.initial().copyWith(
+        items: items,
+        waitingNumber: waitingNumber,
+        heldTicketId: heldTicketId,
+      );
+      await persistCart();
+      await _syncService(() => service.saveCartItems(items), 'restore');
+    } catch (e) {
+      debugPrint('Cart restore failed: $e');
+    } finally {
+      state = state.copyWith(loading: false);
+    }
+  }
+
   /// Adds a new item to cart from a product. If the product is already in the
-  /// cart, it increments the quantity (Loyverse-style direct tap).
+  /// cart, it increments the quantity (Loyverse-style direct tap). Never
+  /// prompts for modifiers itself — if the product has any, the cashier
+  /// picks them afterward via the "Modifier" button on the cart line.
   Future<void> addItemFromProduct(Product product) async {
     // Find existing item by product id (not string id which is ephemeral)
     final existingIdx =
@@ -211,25 +396,120 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
-  /// Finds a product by its barcode and adds it to the cart.
-  Future<void> addProductByBarcode(String barcode) async {
-    final products = _ref.read(productsProvider).products;
+  /// Finds a product by barcode and adds it through the same local-cart path
+  /// used when a cashier taps a product tile.
+  Future<BarcodeAddResult> addProductByBarcode(String barcode) async {
+    final String normalizedBarcode = barcode.trim();
+    if (normalizedBarcode.isEmpty) {
+      return const BarcodeAddResult(
+        added: false,
+        message: 'Enter or scan a barcode',
+      );
+    }
+
     try {
-      final product = products.firstWhere((p) => p.barcode == barcode);
+      Product? product;
+      final String comparableBarcode = normalizedBarcode.toLowerCase();
+
+      // Use an already-loaded product first for faster scanning. The visible
+      // catalog may be filtered, so use normal product search as a fallback.
+      for (final Product candidate in _ref.read(productsProvider).products) {
+        if (candidate.barcode.trim().toLowerCase() == comparableBarcode) {
+          product = candidate;
+          break;
+        }
+      }
+
+      product ??= await _ref
+          .read(productsProvider.notifier)
+          .findByBarcode(normalizedBarcode);
+
+      if (product == null) {
+        return BarcodeAddResult(
+          added: false,
+          message: 'No product found for barcode $normalizedBarcode',
+        );
+      }
+
+      if (!product.active) {
+        return BarcodeAddResult(
+          added: false,
+          message: '${product.nameEn} is inactive',
+          product: product,
+        );
+      }
+
+      if (!product.sellable) {
+        return BarcodeAddResult(
+          added: false,
+          message: '${product.nameEn} is not sellable',
+          product: product,
+        );
+      }
+
+      if (product.outOfStock) {
+        return BarcodeAddResult(
+          added: false,
+          message: '${product.nameEn} is out of stock',
+          product: product,
+        );
+      }
+
+      // This is the same path used by a normal product click. It adds a new
+      // local-cart line or increases the quantity of an existing line.
       await addItemFromProduct(product);
-    } catch (e) {
-      // Product not found, handle error appropriately
-      debugPrint('Product with barcode $barcode not found.');
+
+      return BarcodeAddResult(
+        added: true,
+        message: '${product.nameEn} added to cart',
+        product: product,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Barcode lookup failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return BarcodeAddResult(
+        added: false,
+        message: 'Could not look up barcode $normalizedBarcode',
+      );
     }
   }
 
-  /// Adds an item to the cart.
+  // ── SWITCH POINT (via `service`) + OFFLINE (via `persistCart`) ────────
+  /// Adds an item and assigns a waiting number to the cart.
+  ///
+  /// The waiting number is created only once for the whole cart,
+  /// not once for every product. Note the persistence order at the end:
+  /// `persistCart()` (the OFFLINE UI-state snapshot `restoreCart()` reads on
+  /// refresh) always runs first, and `service.saveCartItems` (the SWITCH
+  /// POINT — ONLINE or OFFLINE CartService) is synced afterwards via
+  /// `_syncService`, which swallows its own failures. This ordering matters:
+  /// if the remote sync ran first and failed, the on-refresh snapshot would
+  /// never see the change. The remaining mutators below (removeItem,
+  /// incrementItem, decrementItem, setItemQuantity, setItemNote,
+  /// setItemDiscount, clear, applyDiscount/clearDiscount, setOrderMode,
+  /// setTaxRate, setCustomer, setTable) follow this same pattern: mutate
+  /// `state`, persist locally, then best-effort sync `service.*`.
   Future<void> addItem(final CartItem item) async {
     state = state.copyWith(loading: true);
+
     try {
-      state = state.copyWith(items: [...state.items, item]);
-      await service.saveCartItems(state.items);
+      int? waitingNumber = state.waitingNumber;
+
+      // Assign a waiting number when the first product is added.
+      if (waitingNumber == null) {
+        waitingNumber = await waitingNumberService.issueNumber();
+      }
+
+      state = state.copyWith(
+        items: <CartItem>[
+          ...state.items,
+          item,
+        ],
+        waitingNumber: waitingNumber,
+      );
+
       await persistCart();
+      await _syncService(() => service.saveCartItems(state.items), 'add');
     } catch (e) {
       debugPrint('Cart add failed: $e');
     } finally {
@@ -243,8 +523,8 @@ class CartNotifier extends StateNotifier<CartState> {
     try {
       state = state.copyWith(
           items: state.items.where((element) => element.id != id).toList());
-      await service.saveCartItems(state.items);
       await persistCart();
+      await _syncService(() => service.saveCartItems(state.items), 'remove');
     } catch (e) {
       debugPrint('Cart remove failed: $e');
     } finally {
@@ -263,7 +543,9 @@ class CartNotifier extends StateNotifier<CartState> {
         final List<CartItem> list = <CartItem>[...state.items];
         list[idx] = updated;
         state = state.copyWith(items: list);
-        await service.saveCartItems(state.items);
+        await persistCart();
+        await _syncService(
+            () => service.saveCartItems(state.items), 'increment');
       }
     } catch (e) {
       debugPrint('Cart increment failed: $e');
@@ -286,12 +568,14 @@ class CartNotifier extends StateNotifier<CartState> {
           final List<CartItem> list = <CartItem>[...state.items];
           list[idx] = updated;
           state = state.copyWith(items: list);
-          await service.saveCartItems(state.items);
+          await persistCart();
+          await _syncService(
+              () => service.saveCartItems(state.items), 'decrement');
         }
-        state = state.copyWith(loading: false);
       }
     } catch (e) {
       debugPrint('Cart decrement failed: $e');
+    } finally {
       state = state.copyWith(loading: false);
     }
   }
@@ -313,10 +597,45 @@ class CartNotifier extends StateNotifier<CartState> {
       final List<CartItem> list = <CartItem>[...state.items];
       list[idx] = updated;
       state = state.copyWith(items: list);
-      await service.saveCartItems(state.items);
       await persistCart();
+      await _syncService(
+          () => service.saveCartItems(state.items), 'quantity update');
     } catch (e) {
       debugPrint('Cart quantity update failed: $e');
+    } finally {
+      state = state.copyWith(loading: false);
+    }
+  }
+
+  /// Update the modifier selections attached to a cart item (e.g. choosing
+  /// a Sugar Level for an Ice Latte already in the cart). Also updates the
+  /// quantity/note if they were changed in the same edit sheet.
+  Future<void> setItemModifiers(
+    final String id, {
+    required List<SelectedModifier> selectedModifiers,
+    int? qty,
+    String? note,
+  }) async {
+    state = state.copyWith(loading: true);
+    try {
+      final int idx = state.items.indexWhere((final CartItem i) => i.id == id);
+      if (idx < 0) {
+        return;
+      }
+      final CartItem item = state.items[idx];
+      final CartItem updated = item.copyWith(
+        qty: qty,
+        note: note,
+        selectedModifiers: selectedModifiers,
+      );
+      final List<CartItem> list = <CartItem>[...state.items];
+      list[idx] = updated;
+      state = state.copyWith(items: list);
+      await persistCart();
+      await _syncService(
+          () => service.saveCartItems(state.items), 'modifier update');
+    } catch (e) {
+      debugPrint('Cart modifier update failed: $e');
     } finally {
       state = state.copyWith(loading: false);
     }
@@ -335,8 +654,8 @@ class CartNotifier extends StateNotifier<CartState> {
       final List<CartItem> list = <CartItem>[...state.items];
       list[idx] = updated;
       state = state.copyWith(items: list);
-      await service.saveCartItems(state.items);
       await persistCart();
+      await _syncService(() => service.saveCartItems(state.items), 'note update');
     } catch (e) {
       debugPrint('Cart note update failed: $e');
     } finally {
@@ -345,17 +664,29 @@ class CartNotifier extends StateNotifier<CartState> {
   }
 
   /// Clears the cart.
-  Future<void> clear() async {
+  Future<void> clear({
+    bool releaseWaitingNumber = true,
+  }) async {
+    final int? waitingNumber = state.waitingNumber;
+
     state = state.copyWith(loading: true);
-    try {
-      state = CartState.initial();
-      await service.clearCart();
-      await persistCart();
-    } catch (e) {
-      debugPrint('Cart clear failed: $e');
-    } finally {
-      state = state.copyWith(loading: false);
+
+    if (releaseWaitingNumber && waitingNumber != null) {
+      try {
+        await waitingNumberService.releaseNumber(waitingNumber);
+      } catch (e) {
+        debugPrint('Cart clear (release waiting number) failed: $e');
+      }
     }
+
+    // Reset local state and the on-disk snapshot unconditionally, so a
+    // failure below (e.g. a network blip clearing the remote cart) can
+    // never leave the SharedPreferences snapshot stuck with stale items
+    // that `restoreCart()` would bring back on the next refresh.
+    state = CartState.initial();
+    await persistCart();
+    await _syncService(() => service.clearCart(), 'clear');
+    state = state.copyWith(loading: false);
   }
 
   /// Apply a discount (amount or percent).
@@ -403,8 +734,9 @@ class CartNotifier extends StateNotifier<CartState> {
       final list = [...state.items];
       list[idx] = updated;
       state = state.copyWith(items: list);
-      await service.saveCartItems(state.items);
       await persistCart();
+      await _syncService(
+          () => service.saveCartItems(state.items), 'item discount');
     } catch (e) {
       debugPrint('Cart item discount failed: $e');
     } finally {
@@ -418,14 +750,24 @@ class CartNotifier extends StateNotifier<CartState> {
     persistCart();
   }
 
+  /// Reverts the cart to a walk-in (no customer) sale.
+  void clearCustomer() {
+    state = state.copyWith(clearCustomer: true);
+    persistCart();
+  }
+
   /// Set the table for dine-in orders.
   void setTable(int tableId) {
     state = state.copyWith(tableId: tableId);
     persistCart();
   }
 
+  // ── ONLINE ────────────────────────────────────────────────────────────
   /// Sync the tax rate from backend settings into the cart state.
-  /// Called on POS screen initialization.
+  /// Called on POS screen initialization. Always goes over the network via
+  /// SettingsService (features/pos/services/settings_service.dart) — there
+  /// is no offline/local tax settings source, so if this fails it's caught
+  /// and simply skipped (cart keeps whatever tax rate it already had).
   Future<void> syncTaxRate() async {
     try {
       final settingsService = _ref.read(settingsServiceProvider);
@@ -439,10 +781,21 @@ class CartNotifier extends StateNotifier<CartState> {
   }
 }
 
-/// Provider for the cart notifier.
+// ══ SWITCH POINT (assembly) ═══════════════════════════════════════════
+/// Provider for the cart notifier. Reads `cartServiceProvider` (the actual
+/// ONLINE/OFFLINE switch, defined in cart_service.dart) and injects the
+/// resolved CartService into CartNotifier — this is where the switch
+/// point's output gets wired into the rest of the cart UI.
 final StateNotifierProvider<CartNotifier, CartState> cartProvider =
     StateNotifierProvider<CartNotifier, CartState>(
         (final StateNotifierProviderRef<CartNotifier, CartState> ref) {
   final CartService service = ref.read(cartServiceProvider);
-  return CartNotifier(service, ref);
+  final WaitingNumberService waitingNumberService =
+      ref.read(waitingNumberServiceProvider);
+
+  return CartNotifier(
+    service,
+    waitingNumberService,
+    ref,
+  );
 });

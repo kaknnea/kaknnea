@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../models/cart_models.dart';
+import '../providers/cart_provider.dart';
 import '../providers/held_ticket_provider.dart';
 import 'pos_screen.dart';
 
@@ -114,7 +115,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
 }
 
 /// Loyverse-style ticket card with rich info.
-class _TicketCard extends StatelessWidget {
+class _TicketCard extends ConsumerWidget {
   const _TicketCard({
     required this.ticket,
     required this.onRestore,
@@ -126,11 +127,11 @@ class _TicketCard extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final itemCount = ticket.cartItems?.length ?? 0;
     final total = ticket.cartItems?.fold<double>(
           0,
-          (sum, item) => sum + item.product.price * item.qty,
+          (sum, item) => sum + item.lineTotal,
         ) ??
         0;
     final timeAgo = _timeAgo(ticket.createdAt);
@@ -156,9 +157,23 @@ class _TicketCard extends StatelessWidget {
         ),
         title: Row(
           children: [
-            Text(
-              'Ticket #${ticket.id}',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            FutureBuilder<int?>(
+              // Prefer the stable local waiting number bound to this ticket
+              // (survives resume/re-hold) over the backend row id, which
+              // changes every time a ticket is resumed and held again.
+              future: ref
+                  .read(waitingNumberServiceProvider)
+                  .getNumberForOrder(ticket.id),
+              builder: (context, snapshot) {
+                final label = snapshot.data != null
+                    ? 'Ticket #${snapshot.data.toString().padLeft(3, '0')}'
+                    : 'Ticket #${ticket.id}';
+                return Text(
+                  label,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15),
+                );
+              },
             ),
             if (ticket.table?.displayName != null) ...[
               const SizedBox(width: 8),

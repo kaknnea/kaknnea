@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
+import '../providers/cart_provider.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
@@ -8,6 +8,7 @@ import '../models/cart_models.dart';
 import '../providers/held_ticket_provider.dart';
 import '../screens/payment_screen.dart';
 import '../services/settings_service.dart';
+import '../providers/waiting_ticket_provider.dart' as waiting;
 
 /// Loyverse-inspired cart totals panel.
 ///
@@ -74,7 +75,7 @@ class CartTotals extends ConsumerWidget {
                 ),
                 const Spacer(),
                 Text(
-                  '-${formatAmount(cart.total - cart.items.fold<double>(0, (s, i) => s + i.product.price * i.qty), cur)}',
+                  '-${formatAmount(cart.total - cart.items.fold<double>(0, (s, i) => s + i.lineTotal), cur)}',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -148,9 +149,73 @@ class CartTotals extends ConsumerWidget {
                   height: 40,
                   child: OutlinedButton(
                     onPressed: cart.items.isNotEmpty
-                        ? () => ref
-                            .read(heldTicketProvider.notifier)
-                            .holdCurrentCart(cart.items)
+                        ? () async {
+                            final List<CartItem> itemsSnapshot =
+                                List<CartItem>.from(cart.items);
+
+                            final OrderMode orderModeSnapshot = cart.orderMode;
+
+                            final double totalSnapshot = cart.finalTotal;
+
+                            try {
+                              final int waitingNumber =
+                                  await notifier.ensureWaitingNumber();
+
+                              final int? heldTicketId = await ref
+                                  .read(heldTicketProvider.notifier)
+                                  .holdCurrentCart(
+                                    itemsSnapshot,
+                                    ticketId: cart.heldTicketId,
+                                  );
+
+                              await ref
+                                  .read(
+                                    waiting.waitingNumberServiceProvider,
+                                  )
+                                  .saveWaitingTicket(
+                                    waitingNumber: waitingNumber,
+                                    items: itemsSnapshot,
+                                    orderMode: orderModeSnapshot,
+                                    status: WaitingTicketStatus.held,
+                                    total: totalSnapshot,
+                                    orderId: heldTicketId,
+                                  );
+
+                              ref.invalidate(
+                                waiting.waitingTicketsProvider,
+                              );
+
+                              // Clear the current cart, but do not release
+                              // the held customer's waiting number.
+                              await notifier.clear(
+                                releaseWaitingNumber: false,
+                              );
+
+                              if (!context.mounted) {
+                                return;
+                              }
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Ticket #${waitingNumber.toString().padLeft(3, '0')} held',
+                                  ),
+                                ),
+                              );
+                            } catch (error) {
+                              if (!context.mounted) {
+                                return;
+                              }
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Could not hold order: $error',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
                         : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: PosTheme.textSecondary,
@@ -177,8 +242,11 @@ class CartTotals extends ConsumerWidget {
                 child: SizedBox(
                   height: 40,
                   child: OutlinedButton(
-                    onPressed:
-                        cart.items.isNotEmpty ? () => notifier.clear() : null,
+                    onPressed: cart.items.isNotEmpty
+                        ? () => ref
+                            .read(heldTicketProvider.notifier)
+                            .cancelResume()
+                        : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: PosTheme.textSecondary,
                       side: const BorderSide(color: PosTheme.borderColor),
@@ -287,7 +355,9 @@ class CartTotals extends ConsumerWidget {
             height: 56,
             child: ElevatedButton(
               onPressed: finalTotal > 0
-                  ? () {
+                  ? () async {
+                      final int waitingNumber =
+                          await notifier.ensureWaitingNumber();
                       // Build sale lines from cart items for backend integration
                       final saleLines = cart.items.map((item) {
                         return <String, dynamic>{
@@ -297,6 +367,10 @@ class CartTotals extends ConsumerWidget {
                           if (item.discountAmount != null &&
                               item.discountAmount! > 0)
                             'lineDiscount': item.discountAmount! * item.qty,
+                          if (item.selectedModifiers.isNotEmpty) ...{
+                            'modifierSummary': item.modifierSummaryText,
+                            'modifierData': item.modifierDataJson,
+                          },
                         };
                       }).toList();
                       Navigator.of(context).push(MaterialPageRoute(
@@ -305,6 +379,8 @@ class CartTotals extends ConsumerWidget {
                           saleLines: saleLines,
                           customerId: cart.customerId,
                           tableId: cart.tableId,
+                          waitingNumber: waitingNumber,
+                          heldTicketId: cart.heldTicketId,
                         ),
                       ));
                     }

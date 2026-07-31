@@ -109,13 +109,13 @@ class LocalHeldService implements HeldTicketService {
       store.values.toList();
 
   @override
-  Future<bool> holdTicket(
+  Future<Map<String, dynamic>?> holdTicket(
       {required final Map<String, dynamic> ticketData}) async {
     final String id = (_next++).toString();
     final Map<String, dynamic> copy = Map<String, dynamic>.from(ticketData);
     copy['id'] = id;
     store[id] = copy;
-    return true;
+    return copy;
   }
 
   @override

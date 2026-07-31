@@ -9,6 +9,8 @@ import '../../../core/config/currency_utils.dart';
 import '../services/sale_service.dart';
 import '../services/print_service.dart';
 import '../providers/cart_provider.dart';
+import '../providers/held_ticket_provider.dart';
+import '../providers/waiting_ticket_provider.dart' as waiting;
 import '../models/cart_models.dart';
 import '../models/receipt_models.dart';
 import '../widgets/receipt_preview_screen.dart';
@@ -172,6 +174,13 @@ class PaymentScreen extends ConsumerStatefulWidget {
   final List<Map<String, dynamic>>? saleLines;
   final int? customerId;
   final int? tableId;
+  final int waitingNumber;
+
+  /// Backend id of the held ticket this cart was resumed from, if any —
+  /// once payment succeeds, that ticket is released (see
+  /// `_submitSaleToBackend`) so it doesn't linger as a phantom
+  /// in-progress entry that can never be resumed again.
+  final int? heldTicketId;
 
   const PaymentScreen({
     super.key,
@@ -179,6 +188,8 @@ class PaymentScreen extends ConsumerStatefulWidget {
     this.saleLines,
     this.customerId,
     this.tableId,
+    required this.waitingNumber,
+    this.heldTicketId,
   });
 
   @override
@@ -352,6 +363,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     setState(() => _isSubmitting = true);
 
     try {
+      // Keep a snapshot because the cart is cleared after payment succeeds.
+      final CartState cartSnapshot = ref.read(cartProvider);
+      final List<CartItem> saleItems = List<CartItem>.from(cartSnapshot.items);
+      final OrderMode saleOrderMode = cartSnapshot.orderMode;
+
       final saleService = ref.read(saleServiceProvider);
       final printService = ref.read(printServiceProvider);
 
@@ -374,20 +390,65 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final saleResponse = await saleService.createSale(request);
       final saleId = saleResponse.id;
 
-      // Save cart items before clearing (for receipt preview)
-      _savedSaleItems = ref.read(cartProvider).items.toList();
+      // Save cart items before clearing (for receipt preview).
+      _savedSaleItems = saleItems;
 
       SaleResponse? payResponse;
 
-      // Process payments if any
+      // Process payments if any.
       if (payments.isNotEmpty) {
         payResponse = await saleService.paySale(saleId, payments);
       } else {
         payResponse = saleResponse;
       }
 
-      // Clear the cart on success
-      if (mounted) ref.read(cartProvider.notifier).clear();
+      if (!mounted) return;
+
+      // This cart came from a held ticket and just became a real sale —
+      // release the original ticket so it doesn't linger as a phantom
+      // in-progress entry that can never be resumed again.
+      if (widget.heldTicketId != null) {
+        unawaited(
+          ref
+              .read(heldTicketProvider.notifier)
+              .releaseTicketById(widget.heldTicketId!),
+        );
+      }
+
+      // Add the paid order to the local waiting-number list.
+      // The backend currently does not store waiting numbers.
+      try {
+        await ref.read(waiting.waitingNumberServiceProvider).saveWaitingTicket(
+              waitingNumber: widget.waitingNumber,
+              items: saleItems,
+              orderMode: saleOrderMode,
+              status: WaitingTicketStatus.paid,
+              total: widget.total,
+              orderId: saleId,
+            );
+
+        // Refresh the dialog opened by clicking "Ticket".
+        ref.invalidate(waitingTicketsProvider);
+      } catch (e) {
+        // Payment already succeeded, so a local queue-storage failure must not
+        // change the sale to a failed payment.
+        debugPrint('Waiting ticket save failed (non-fatal): $e');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                  'Payment succeeded, but waiting ticket was not saved: $e'),
+              backgroundColor: PosTheme.warningAmber,
+            ),
+          );
+        }
+      }
+
+      // Clear the sold cart but keep its waiting number reserved.
+      // It is released only when the customer presses "Collected".
+      await ref.read(cartProvider.notifier).clear(
+            releaseWaitingNumber: false,
+          );
 
       // Update UI to completed state
       if (mounted) {
@@ -437,14 +498,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   void _done() {
-    // All splits are authorized — just pop back to POS screen
-    ref.read(cartProvider.notifier).clear();
+    // The cart was already cleared after the sale was submitted successfully.
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   void _newSale() {
-    // Clear cart after successful sale
-    ref.read(cartProvider.notifier).clear();
+    // Return to the POS. The completed sale's waiting number remains active.
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
@@ -641,17 +700,33 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              item.product.nameEn.isNotEmpty
-                  ? item.product.nameEn
-                  : item.product.nameKm,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.product.nameEn.isNotEmpty
+                      ? item.product.nameEn
+                      : item.product.nameKm,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+                if (item.modifierSummaryText.isNotEmpty)
+                  Text(
+                    item.modifierSummaryText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: PosTheme.textHint,
+                        fontStyle: FontStyle.italic),
+                  ),
+              ],
             ),
           ),
           const SizedBox(width: 8),
-          Text(formatAmount(item.product.price * item.qty, _currency),
+          Text(formatAmount(item.lineTotal, _currency),
               style:
                   const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         ]),
@@ -802,6 +877,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Widget _rightSplitPanel() {
     final remaining = widget.total - _totalPaid;
     return Container(
+      
       color: PosTheme.backgroundPage,
       child: Column(children: [
         // Header: total + counter
@@ -872,7 +948,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     label: const Text('Done',
                         style: TextStyle(
                             fontSize: 17, fontWeight: FontWeight.w700)),
-                    onPressed: _done,
+                    onPressed: _submitSaleToBackend,
                     style: ElevatedButton.styleFrom(
                         backgroundColor: PosTheme.primaryGreen,
                         foregroundColor: Colors.white,
@@ -1062,6 +1138,28 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   fontWeight: FontWeight.w500),
             ),
           ],
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 8,
+            ),
+            decoration: BoxDecoration(
+              color: PosTheme.primaryGreen.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: PosTheme.primaryGreen.withOpacity(0.3),
+              ),
+            ),
+            child: Text(
+              'Waiting Number  #${widget.waitingNumber.toString().padLeft(3, '0')}',
+              style: const TextStyle(
+                color: PosTheme.primaryGreen,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           const SizedBox(height: 24),
 
           // Receipt card — single receipt with multiple payment types

@@ -718,36 +718,122 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   }
 
   void _showRefundDialog(BuildContext context, ReceiptResponse receipt) {
+    final remaining = receipt.total - receipt.refundedAmount;
+    final reasonCtl = TextEditingController();
+    final managerEmailCtl = TextEditingController();
+    final managerPasswordCtl = TextEditingController();
+    bool submitting = false;
+    String? error;
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Refund'),
-        content: Text(
-          'Issue a refund for ${receipt.saleNumber ?? 'receipt #${receipt.saleId}'}?\n\n'
-          'Total: \$${receipt.total.toStringAsFixed(2)}${receipt.refundedAmount > 0 ? '\nAlready refunded: \$${receipt.refundedAmount.toStringAsFixed(2)}' : ''}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> submit() async {
+            setDialogState(() {
+              submitting = true;
+              error = null;
+            });
+            try {
+              await ref.read(saleServiceProvider).refundSale(
+                    receipt.saleId,
+                    amount: remaining,
+                    method: 'CASH',
+                    reason: reasonCtl.text.trim(),
+                    managerEmail: managerEmailCtl.text.trim(),
+                    managerPassword: managerPasswordCtl.text,
+                  );
+              if (!ctx.mounted) return;
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Refund submitted'),
-                  backgroundColor: Colors.green,
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: PosTheme.errorRed,
-              foregroundColor: Colors.white,
+              await ref
+                  .read(receiptProvider.notifier)
+                  .loadReceipt(receipt.saleId);
+              _refresh();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Refund submitted'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            } catch (e) {
+              setDialogState(() {
+                submitting = false;
+                error = e.toString();
+              });
+            }
+          }
+
+          return AlertDialog(
+            title: const Text('Refund'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Issue a refund for ${receipt.saleNumber ?? 'receipt #${receipt.saleId}'}?\n\n'
+                    'Total: \$${receipt.total.toStringAsFixed(2)}'
+                    '${receipt.refundedAmount > 0 ? '\nAlready refunded: \$${receipt.refundedAmount.toStringAsFixed(2)}' : ''}'
+                    '\nRefund amount: \$${remaining.toStringAsFixed(2)}',
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: reasonCtl,
+                    enabled: !submitting,
+                    decoration: const InputDecoration(
+                        labelText: 'Reason (optional)', isDense: true),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: managerEmailCtl,
+                    enabled: !submitting,
+                    decoration: const InputDecoration(
+                        labelText: 'Manager email', isDense: true),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: managerPasswordCtl,
+                    enabled: !submitting,
+                    decoration: const InputDecoration(
+                        labelText: 'Manager password', isDense: true),
+                    obscureText: true,
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(error!,
+                        style:
+                            const TextStyle(color: Colors.red, fontSize: 12)),
+                  ],
+                ],
+              ),
             ),
-            child: const Text('Confirm Refund'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: submitting ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: submitting || remaining <= 0 ? null : submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: PosTheme.errorRed,
+                  foregroundColor: Colors.white,
+                ),
+                child: submitting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Confirm Refund'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -811,10 +897,26 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  fmt(line.unitPrice) +
-                      (line.unitSymbol != null ? ' /${line.unitSymbol}' : ''),
+                  line.modifierAmount != 0
+                      ? 'Base: ${fmt(line.basePrice)}/${line.unitSymbol ?? 'ea'}'
+                          ' + Modifiers: ${fmt(line.modifierAmount)}/${line.unitSymbol ?? 'ea'}'
+                      : fmt(line.unitPrice) +
+                          (line.unitSymbol != null
+                              ? ' /${line.unitSymbol}'
+                              : ''),
                   style: TextStyle(fontSize: 11, color: Colors.grey[500]),
                 ),
+                if (line.modifierSummary != null &&
+                    line.modifierSummary!.isNotEmpty) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    line.modifierSummary!,
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.grey[500],
+                        fontStyle: FontStyle.italic),
+                  ),
+                ],
               ],
             ),
           ),

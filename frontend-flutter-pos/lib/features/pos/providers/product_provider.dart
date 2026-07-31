@@ -130,6 +130,13 @@ class ProductNotifier extends StateNotifier<ProductState> {
     await loadProducts(query: query.isEmpty ? null : query);
   }
 
+  /// Finds one exact barcode match without replacing the product grid state.
+  ///
+  /// This reuses the backend's existing GET /api/products?q=... search endpoint.
+  Future<Product?> findByBarcode(String barcode) {
+    return _service.findByBarcode(barcode);
+  }
+
   /// Category filter helper.
   Future<void> filterByCategory(int? categoryId) async {
     await loadProducts(categoryId: categoryId);

@@ -34,7 +34,7 @@ class ProductGrid extends ConsumerStatefulWidget {
 class _ProductGridState extends ConsumerState<ProductGrid> {
   final ScrollController _scrollController = ScrollController();
 
-  static const int _fixedColumns = 4;
+  static const int _fixedColumns = 5;
 
   @override
   void initState() {
@@ -99,12 +99,16 @@ class _ProductGridState extends ConsumerState<ProductGrid> {
             key: ValueKey('product_${product.id}_${product.stock}'),
             product: product,
             cartQty: cartQty,
-            // Tap → quick-add directly to cart (Loyverse behaviour)
+            // Tap → quick-add directly to cart (Loyverse behaviour), even
+            // for products with modifier groups. To choose a modifier
+            // (e.g. Sugar Level on an Ice Latte), tap "Modifier" on the
+            // cart line afterward.
             onTap: (p) => ref.read(cartProvider.notifier).addItemFromProduct(p),
-            // + icon → also quick-add (same as tap)
+            // + icon → same as tap.
             onQuickAdd: (p) =>
                 ref.read(cartProvider.notifier).addItemFromProduct(p),
-            // Long-press → open modifier sheet for customization
+            // Long-press → open modifier sheet for customization before
+            // adding, for anyone who prefers to pick options up front.
             onLongPress: widget.onProductLongPress ?? widget.onProductTap,
             onDelete: widget.onDelete,
           );

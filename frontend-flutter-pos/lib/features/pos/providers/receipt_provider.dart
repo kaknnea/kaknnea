@@ -50,6 +50,7 @@ class ReceiptState {
     String? searchQuery,
     bool clearSelectedReceipt = false,
     bool clearError = false,
+    bool clearStatusFilter = false,
   }) {
     return ReceiptState(
       loading: loading ?? this.loading,
@@ -57,7 +58,7 @@ class ReceiptState {
       selectedReceipt:
           clearSelectedReceipt ? null : selectedReceipt ?? this.selectedReceipt,
       error: clearError ? null : error ?? this.error,
-      statusFilter: statusFilter ?? this.statusFilter,
+      statusFilter: clearStatusFilter ? null : statusFilter ?? this.statusFilter,
       searchQuery: searchQuery ?? this.searchQuery,
     );
   }
@@ -94,6 +95,7 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
         loading: false,
         sales: sales,
         statusFilter: status,
+        clearStatusFilter: status == null,
         clearSelectedReceipt: sales.isEmpty,
       );
     } catch (e) {
@@ -110,7 +112,7 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
   }
 
   void setStatusFilter(String? status) {
-    state = state.copyWith(statusFilter: status);
+    state = state.copyWith(statusFilter: status, clearStatusFilter: status == null);
   }
 
   Future<void> loadReceipt(int saleId) async {

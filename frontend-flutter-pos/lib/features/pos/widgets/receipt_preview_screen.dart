@@ -54,7 +54,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     final items = saleItems ?? [];
     final computedSubtotal = subtotal > 0
         ? subtotal
-        : items.fold(0.0, (s, i) => s + (i.product.price * i.qty));
+        : items.fold(0.0, (s, i) => s + i.lineTotal);
     final totalPaid = splits.fold(0.0, (sum, s) => sum + s.amount);
     final change = totalPaid > total ? totalPaid - total : 0.0;
     final now = DateTime.now();
@@ -253,14 +253,14 @@ class ReceiptPreviewScreen extends ConsumerWidget {
 
   // ── Build helpers ────────────────────────────────
 
-  Widget _buildRow(covariant dynamic item) {
-    final qty = item.qty as int;
-    final name = (item.product.nameEn as String).isNotEmpty
-        ? item.product.nameEn as String
-        : item.product.nameKm as String;
-    final price = (item.product.price as num).toDouble();
-    final lineTotal = price * qty;
-    final note = item.note as String?;
+  Widget _buildRow(CartItem item) {
+    final qty = item.qty;
+    final name = item.product.nameEn.isNotEmpty
+        ? item.product.nameEn
+        : item.product.nameKm;
+    final note = item.note;
+    final modifierSummary = item.modifierSummaryText;
+    final modifierDelta = item.modifierPriceDelta;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -269,10 +269,23 @@ class ReceiptPreviewScreen extends ConsumerWidget {
           children: [
             Expanded(child: _Text(name, 9)),
             _Text('$qty', 9, width: 32, align: TextAlign.right),
-            _Text(_fmt(lineTotal), 9,
+            _Text(_fmt(item.lineTotal), 9,
                 width: 60, align: TextAlign.right, bold: true),
           ],
         ),
+        if (modifierDelta != 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: _Text(
+                'Base: ${_fmt(item.product.price)} + Modifiers: ${_fmt(modifierDelta)}',
+                7,
+                color: _grey),
+          ),
+        if (modifierSummary.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: _Text(modifierSummary, 7, color: _grey),
+          ),
         if (note != null && note.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 1),
@@ -348,16 +361,19 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     final items = saleItems ?? [];
     final sub = subtotal > 0
         ? subtotal
-        : items.fold(0.0, (s, i) => s + (i.product.price * i.qty));
+        : items.fold(0.0, (s, i) => s + i.lineTotal);
     final paid = splits.fold(0.0, (sum, s) => sum + s.amount);
     final chg = paid > total ? paid - total : 0.0;
     for (final item in items) {
       final qty = item.qty;
-      final name = (item.product.nameEn as String).isNotEmpty
-          ? item.product.nameEn as String
-          : item.product.nameKm as String;
-      final t = (item.product.price as num).toDouble() * qty;
-      buf.writeln('  ${name.padRight(20)} $qty${_fmt(t).padLeft(8)}');
+      final name = item.product.nameEn.isNotEmpty
+          ? item.product.nameEn
+          : item.product.nameKm;
+      buf.writeln(
+          '  ${name.padRight(20)} $qty${_fmt(item.lineTotal).padLeft(8)}');
+      if (item.modifierSummaryText.isNotEmpty) {
+        buf.writeln('    ${item.modifierSummaryText}');
+      }
     }
     buf.writeln();
     buf.writeln('  Subtotal${_fmt(sub).padLeft(24)}');

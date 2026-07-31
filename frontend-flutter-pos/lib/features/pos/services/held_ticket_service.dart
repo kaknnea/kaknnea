@@ -27,15 +27,22 @@ abstract class HeldTicketService {
   /// Fetch held tickets (raw JSON maps)
   Future<List<Map<String, dynamic>>> fetchHeldTickets();
 
-  /// Hold a ticket
-  Future<bool> holdTicket({required final Map<String, dynamic> ticketData});
+  /// Hold a ticket. Returns the created/updated ticket (including its
+  /// backend `id`) on success, or null on failure.
+  Future<Map<String, dynamic>?> holdTicket(
+      {required final Map<String, dynamic> ticketData});
 
   /// Release a held ticket
   Future<bool> releaseTicket({required final String ticketId});
 }
 
+// ══ OFFLINE ════════════════════════════════════════════════════════════
 /// In-memory implementation with SharedPreferences persistence.
-/// Used when sync is disabled or in tests.
+/// Used when sync is disabled or in tests. Held tickets are kept in the
+/// in-memory `_store` map and mirrored to SharedPreferences under key
+/// `_prefsKey` ('held_tickets_local') on every write, and reloaded from
+/// there on construction (`_loadFromPrefs`) — no network calls at all.
+/// Selected when `AppConfig.enableHeldTicketSync == false`.
 class LocalHeldTicketService extends HeldTicketService {
   static const String _prefsKey = 'held_tickets_local';
 
@@ -82,14 +89,15 @@ class LocalHeldTicketService extends HeldTicketService {
   }
 
   @override
-  Future<bool> holdTicket({required Map<String, dynamic> ticketData}) async {
+  Future<Map<String, dynamic>?> holdTicket(
+      {required Map<String, dynamic> ticketData}) async {
     final providedId = ticketData['id']?.toString();
     if (providedId != null && _store.containsKey(providedId)) {
       final copy = Map<String, dynamic>.from(ticketData);
       copy['id'] = providedId;
       _store[providedId] = copy;
       await _saveToPrefs();
-      return true;
+      return copy;
     }
 
     final id = (_nextId++).toString();
@@ -97,7 +105,7 @@ class LocalHeldTicketService extends HeldTicketService {
     copy['id'] = id;
     _store[id] = copy;
     await _saveToPrefs();
-    return true;
+    return copy;
   }
 
   @override
@@ -108,7 +116,11 @@ class LocalHeldTicketService extends HeldTicketService {
   }
 }
 
-/// Network-backed implementation that calls the backend REST API.
+// ══ ONLINE ═════════════════════════════════════════════════════════════
+/// Network-backed implementation that calls the backend REST API
+/// (`HeldTicketService.endpoint` = '/api/pos/open-tickets') via
+/// [ApiService]. No local persistence — every read/write round-trips to
+/// the server. Selected when `AppConfig.enableHeldTicketSync == true`.
 class ApiHeldTicketService extends HeldTicketService {
   ApiHeldTicketService(super.api, super.cartService);
 
@@ -119,12 +131,12 @@ class ApiHeldTicketService extends HeldTicketService {
   }
 
   @override
-  Future<bool> holdTicket({required Map<String, dynamic> ticketData}) async {
-    final resp = await api.post<Map<String, dynamic>>(
+  Future<Map<String, dynamic>?> holdTicket(
+      {required Map<String, dynamic> ticketData}) async {
+    return api.post<Map<String, dynamic>>(
       HeldTicketService.endpoint,
       data: ticketData,
     );
-    return resp != null;
   }
 
   @override
@@ -134,14 +146,20 @@ class ApiHeldTicketService extends HeldTicketService {
   }
 }
 
+// ══ SWITCH POINT ═══════════════════════════════════════════════════════
 /// Provider for HeldTicketService.
-/// Selects the network or local implementation via a config flag.
+/// Selects the network (ONLINE) or local (OFFLINE) implementation via the
+/// `AppConfig.enableHeldTicketSync` config flag. Consumers (e.g. the held
+/// tickets / open tickets screens) just `ref.read(heldTicketServiceProvider)`
+/// and call the abstract HeldTicketService API.
 final Provider<HeldTicketService> heldTicketServiceProvider =
     Provider<HeldTicketService>((final ref) {
   final ApiService api = ref.read(apiServiceProvider);
   final CartService cartService = ref.read(cartServiceProvider);
   if (AppConfig.enableHeldTicketSync) {
+    // -> ONLINE
     return ApiHeldTicketService(api, cartService);
   }
+  // -> OFFLINE
   return LocalHeldTicketService(api, cartService);
 });

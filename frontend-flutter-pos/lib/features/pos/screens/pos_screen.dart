@@ -15,6 +15,7 @@ import '../widgets/product_grid.dart';
 import '../widgets/product_modifier_sheet.dart';
 import '../widgets/cart_panel.dart';
 import './_pos_drawer.dart';
+import '../widgets/phone_scanner_receiver_button.dart';
 
 /// Main POS screen with Loyverse-inspired design:
 /// - Clean white header with store branding, search, notifications
@@ -47,12 +48,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     Widget productArea;
 
     if (prodState.isLoading) {
-      productArea = Center(
+      productArea = const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const CircularProgressIndicator(color: PosTheme.primaryGreen),
-            const SizedBox(height: 16),
+            CircularProgressIndicator(color: PosTheme.primaryGreen),
+            SizedBox(height: 16),
             Text(
               'Loading products...',
               style: TextStyle(
@@ -225,12 +226,23 @@ class _PosAppBar extends ConsumerStatefulWidget implements PreferredSizeWidget {
 
 class _PosAppBarState extends ConsumerState<_PosAppBar> {
   final TextEditingController _searchCtl = TextEditingController();
+  final TextEditingController _barcodeCtl = TextEditingController();
+  final FocusNode _barcodeFocusNode = FocusNode(debugLabel: 'barcode-input');
   Timer? _searchDebounce;
+  bool _barcodeLookupInProgress = false;
 
   @override
   void initState() {
     super.initState();
     _searchCtl.addListener(_onSearchChanged);
+
+    // USB, Bluetooth and 2.4 GHz POS scanners normally behave like keyboards.
+    // Focusing this field makes the scanner ready without a special cart API.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _barcodeFocusNode.requestFocus();
+      }
+    });
   }
 
   @override
@@ -238,15 +250,78 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
     _searchCtl.removeListener(_onSearchChanged);
     _searchDebounce?.cancel();
     _searchCtl.dispose();
+    _barcodeCtl.dispose();
+    _barcodeFocusNode.dispose();
     super.dispose();
   }
 
   void _onSearchChanged() {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
-      final query = _searchCtl.text.trim();
+      final String query = _searchCtl.text.trim();
       ref.read(productsProvider.notifier).searchProducts(query);
     });
+  }
+
+  Future<void> _submitBarcode() async {
+    if (_barcodeLookupInProgress) {
+      return;
+    }
+
+    final String barcode = _barcodeCtl.text.trim();
+    if (barcode.isEmpty) {
+      _showBarcodeMessage('Enter or scan a barcode', isError: true);
+      _barcodeFocusNode.requestFocus();
+      return;
+    }
+
+    setState(() {
+      _barcodeLookupInProgress = true;
+    });
+
+    final BarcodeAddResult result =
+        await ref.read(cartProvider.notifier).addProductByBarcode(barcode);
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _barcodeLookupInProgress = false;
+    });
+
+    if (result.added) {
+      _barcodeCtl.clear();
+    } else {
+      // Keep an unsuccessful manually typed value easy to replace.
+      _barcodeCtl.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _barcodeCtl.text.length,
+      );
+    }
+
+    _barcodeFocusNode.requestFocus();
+    _showBarcodeMessage(result.message, isError: !result.added);
+  }
+
+  void _focusScannerInput() {
+    _barcodeFocusNode.requestFocus();
+    _showBarcodeMessage(
+      'Scanner ready — scan a code or type it and press Enter',
+    );
+  }
+
+  void _showBarcodeMessage(String message, {bool isError = false}) {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? PosTheme.errorRed : PosTheme.primaryGreen,
+          duration: Duration(milliseconds: isError ? 1800 : 900),
+        ),
+      );
   }
 
   @override
@@ -259,15 +334,17 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
         height: 64,
         child: Row(
           children: [
-            // Store badge
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: PosTheme.primaryGreen,
                 borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
               ),
-              child: const Icon(Icons.point_of_sale,
-                  color: Colors.white, size: 22),
+              child: const Icon(
+                Icons.point_of_sale,
+                color: Colors.white,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             const Text(
@@ -279,7 +356,6 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
               ),
             ),
             const SizedBox(width: 20),
-            // Search box (moved to left side)
             SizedBox(
               width: 280,
               child: TextField(
@@ -299,49 +375,82 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
                 style: const TextStyle(fontSize: 14),
               ),
             ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 250,
+              child: TextField(
+                key: const Key('barcode_input'),
+                controller: _barcodeCtl,
+                focusNode: _barcodeFocusNode,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submitBarcode(),
+                decoration: InputDecoration(
+                  hintText: 'Enter or scan barcode',
+                  prefixIcon: const Icon(Icons.qr_code_scanner, size: 20),
+                  suffixIcon: _barcodeLookupInProgress
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : IconButton(
+                          key: const Key('scanner_connect'),
+                          tooltip: 'Connect/focus barcode scanner',
+                          icon: const Icon(Icons.usb, size: 20),
+                          onPressed: _focusScannerInput,
+                        ),
+                  filled: true,
+                  fillColor: PosTheme.backgroundPage,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                  isDense: true,
+                ),
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
           ],
         ),
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.notifications_none,
-              color: PosTheme.textSecondary),
+          icon: const Icon(
+            Icons.notifications_none,
+            color: PosTheme.textSecondary,
+          ),
           onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-                content: Text('Notifications coming soon'),
-                duration: Duration(seconds: 1)),
+              content: Text('Notifications coming soon'),
+              duration: Duration(seconds: 1),
+            ),
           ),
         ),
+        // Phone scanner icon
+        const PhoneScannerReceiverButton(),
         IconButton(
-          icon: const Icon(Icons.settings_outlined,
-              color: PosTheme.textSecondary),
+          icon: const Icon(
+            Icons.settings_outlined,
+            color: PosTheme.textSecondary,
+          ),
           onPressed: () => Navigator.of(context).pushNamed('/settings'),
         ),
-        if (kDebugMode)
-          IconButton(
-            key: const Key('simulate_scan'),
-            icon: const Icon(Icons.bug_report, color: PosTheme.textSecondary),
-            onPressed: () {
-              final prods = ref.read(productsProvider).products;
-              if (prods.isNotEmpty) {
-                ref
-                    .read(cartProvider.notifier)
-                    .addProductByBarcode(prods.first.barcode);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                      content: Text('Simulated scan ${prods.first.barcode}')),
-                );
-              }
-            },
-          ),
         const Padding(
           padding: EdgeInsets.only(right: 12, left: 4),
           child: CircleAvatar(
             backgroundColor: PosTheme.primaryGreen,
             radius: 16,
-            child: Text('K',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w600)),
+            child: Text(
+              'K',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ],

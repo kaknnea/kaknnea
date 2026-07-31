@@ -117,6 +117,17 @@ class ReceiptLine {
   final double lineTotal;
   final double refundedQty;
 
+  /// Sum of modifier price deltas baked into [unitPrice] — e.g. 0.50 for a
+  /// single "Large +$0.50" option. Zero when the line has no modifiers.
+  final double modifierAmount;
+
+  /// Human-readable modifier choices for this line, e.g.
+  /// `"Sugar Level: 50%"` — set only when the sale line had any.
+  final String? modifierSummary;
+
+  /// [unitPrice] with [modifierAmount] backed out — the plain product price.
+  double get basePrice => unitPrice - modifierAmount;
+
   ReceiptLine({
     this.saleLineId,
     this.nameEn,
@@ -126,6 +137,8 @@ class ReceiptLine {
     this.unitPrice = 0,
     this.lineTotal = 0,
     this.refundedQty = 0,
+    this.modifierAmount = 0,
+    this.modifierSummary,
   });
 
   factory ReceiptLine.fromJson(Map<String, dynamic> json) {
@@ -138,6 +151,8 @@ class ReceiptLine {
       unitPrice: (json['unitPrice'] as num?)?.toDouble() ?? 0,
       lineTotal: (json['lineTotal'] as num?)?.toDouble() ?? 0,
       refundedQty: (json['refundedQty'] as num?)?.toDouble() ?? 0,
+      modifierAmount: (json['modifierAmount'] as num?)?.toDouble() ?? 0,
+      modifierSummary: json['modifierSummary'] as String?,
     );
   }
 }

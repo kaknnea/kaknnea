@@ -8,6 +8,7 @@ import '../models/customer_models.dart';
 /// Consider returning a Result/Either type for error handling.
 abstract class CustomerService {
   Future<List<Customer>> listCustomers({String query = ''});
+  Future<Customer?> getCustomer(int id);
   Future<Customer> createCustomer(CreateCustomerRequest request);
   Future<Customer> updateCustomer(int id, CreateCustomerRequest request);
   Future<void> deleteCustomer(int id);
@@ -29,6 +30,17 @@ class ApiCustomerService extends CustomerService {
         .cast<Map<String, dynamic>>()
         .map(Customer.fromJson)
         .toList();
+  }
+
+  @override
+  Future<Customer?> getCustomer(int id) async {
+    try {
+      final response = await _api.get<Map<String, dynamic>>('/api/customers/$id');
+      return Customer.fromJson(response);
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
   }
 
   @override

@@ -69,3 +69,11 @@ final customerProvider =
     StateNotifierProvider<CustomerNotifier, CustomerState>((ref) {
   return CustomerNotifier(ref.watch(customerServiceProvider));
 });
+
+/// Resolves a single customer by id (e.g. to show the name of the customer
+/// already attached to the cart). Always ONLINE — there is no local
+/// customer cache.
+final customerByIdProvider =
+    FutureProvider.family<Customer?, int>((ref, id) {
+  return ref.watch(customerServiceProvider).getCustomer(id);
+});

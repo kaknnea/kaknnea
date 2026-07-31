@@ -115,12 +115,8 @@ class PosDrawer extends ConsumerWidget {
                   context: context,
                 ),
 
-                _navTile(
-                  icon: Icons.trending_up_rounded,
-                  title: 'Reports',
-                  route: 'reports',
-                  context: context,
-                ),
+                // Clicking Reports expands its child menu.
+                _reportsExpansionMenu(context),
 
                 const SizedBox(height: 4),
 
@@ -220,6 +216,106 @@ class PosDrawer extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  // ───────────────── Reports expandable menu ─────────────────
+
+  Widget _reportsExpansionMenu(BuildContext context) {
+    return ExpansionTile(
+      key: const PageStorageKey<String>('reports-expansion-menu'),
+
+      // Reports is collapsed when first displayed.
+      initiallyExpanded: false,
+
+      leading: const Icon(
+        Icons.trending_up_rounded,
+        color: PosTheme.textPrimary,
+        size: 22,
+      ),
+
+      title: const Text(
+        'Reports',
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: PosTheme.textPrimary,
+        ),
+      ),
+
+      iconColor: PosTheme.primaryGreen,
+      collapsedIconColor: PosTheme.textHint,
+
+      tilePadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ),
+
+      childrenPadding: const EdgeInsets.only(
+        left: 20,
+        right: 4,
+        bottom: 8,
+      ),
+
+      // Removes the default borders.
+      shape: const Border(),
+      collapsedShape: const Border(),
+
+      children: [
+        _subNavTile(
+          context: context,
+          icon: Icons.date_range_rounded,
+          title: 'Sales Summary',
+          route: 'report-sales-summary',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.inventory_rounded,
+          title: 'Sales by Item',
+          route: 'report-sales-by-item',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.category_rounded,
+          title: 'Sales by Category',
+          route: 'report-sales-by-category',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.person_rounded,
+          title: 'Sales by Employee',
+          route: 'report-sales-by-employee',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.payment_rounded,
+          title: 'Sales by Payment Type',
+          route: 'report-sales-by-payment-type',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.receipt_long_rounded,
+          title: 'Receipts',
+          route: 'report-receipts',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.tune_rounded,
+          title: 'Sales by Modifier',
+          route: 'report-sales-by-modifier',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.discount_rounded,
+          title: 'Discounts',
+          route: 'report-discounts',
+        ),
+        _subNavTile(
+          context: context,
+          icon: Icons.request_quote_rounded,
+          title: 'Taxes',
+          route: 'report-taxes',
+        ),
+      ],
     );
   }
 

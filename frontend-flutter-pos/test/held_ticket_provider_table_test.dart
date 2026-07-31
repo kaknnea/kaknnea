@@ -37,9 +37,10 @@ class RecordingHeldTicketService extends HeldTicketService {
   Future<List<Map<String, dynamic>>> fetchHeldTickets() async => <Map<String, dynamic>>[];
 
   @override
-  Future<bool> holdTicket({required final Map<String, dynamic> ticketData}) async {
+  Future<Map<String, dynamic>?> holdTicket(
+      {required final Map<String, dynamic> ticketData}) async {
     lastData = ticketData;
-    return true;
+    return <String, dynamic>{...ticketData, 'id': ticketData['id'] ?? '1'};
   }
 
   @override

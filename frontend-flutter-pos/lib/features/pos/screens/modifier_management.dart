@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/modifier_models.dart';
 import '../providers/modifier_provider.dart';
 import 'create_modifier.dart';
+import 'modifier_product_assignment_screen.dart';
 
 class ModifierManagement extends ConsumerStatefulWidget {
   const ModifierManagement({super.key});
@@ -591,15 +592,15 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                             ],
                           ),
                         ),
-                        const Icon(
-                          Icons.drag_handle,
-                          size: 30,
-                          color: Colors.grey,
-                        ),
                       ],
                     ),
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Apply to products',
+                onPressed: () => _openAssignProducts(group),
+                icon: const Icon(Icons.inventory_2_outlined),
               ),
             ],
           ),
@@ -607,6 +608,20 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
         const Divider(height: 1),
       ],
     );
+  }
+
+  Future<void> _openAssignProducts(ModifierGroupResponse group) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => ModifierProductAssignmentScreen(group: group),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Updated products for "${group.nameEn}".')),
+      );
+    }
   }
 
   Widget _buildPaginationControls({

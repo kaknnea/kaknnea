@@ -44,7 +44,8 @@ class FailingHeldTicketService extends HeldTicketService {
   }
 
   @override
-  Future<bool> holdTicket({required Map<String, dynamic> ticketData}) async {
+  Future<Map<String, dynamic>?> holdTicket(
+      {required Map<String, dynamic> ticketData}) async {
     throw Exception('hold failed');
   }
 

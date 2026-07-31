@@ -156,6 +156,26 @@ class SaleService {
         .toList();
   }
 
+  Future<SaleResponse> refundSale(
+    int saleId, {
+    required double amount,
+    required String method,
+    String? reason,
+    String? managerEmail,
+    String? managerPassword,
+  }) async {
+    final data = await _api.post('/api/pos/sales/$saleId/refund', data: {
+      'amount': amount,
+      'method': method,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+      if (managerEmail != null && managerEmail.isNotEmpty)
+        'managerEmail': managerEmail,
+      if (managerPassword != null && managerPassword.isNotEmpty)
+        'managerPassword': managerPassword,
+    }) as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
   Future<List<SaleResponse>> listSales({String? query, String? status}) async {
     final data = await _api.get<List<dynamic>>(
       '/api/pos/sales',

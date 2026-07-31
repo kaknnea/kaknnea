@@ -41,7 +41,13 @@ abstract class TableService {
   Future<TableStats> getStats();
 }
 
+// ══ ONLINE ═════════════════════════════════════════════════════════════
 /// Concrete implementation of TableService using ApiService.
+/// Hits the real backend (`/api/tables`, `/api/tables/stats`) over HTTP via
+/// [ApiService]. Selected when `AppConfig.useApiTableService == true` (see
+/// the SWITCH POINT provider at the bottom of this file). Used by
+/// table_selection_provider.dart / table management screens whenever the
+/// tableServiceProvider resolves to this class.
 class ApiTableService extends TableService {
   /// Constructor for ApiTableService
   ApiTableService(super.api);
@@ -80,8 +86,14 @@ class ApiTableService extends TableService {
   }
 }
 
+// ══ OFFLINE ════════════════════════════════════════════════════════════
 /// Simple local implementation returning sample data. Useful when the
 /// backend isn't available (offline mode) and for widget tests.
+/// NOTE: unlike the cart/held-ticket local services, this one does not use
+/// SharedPreferences — it just returns static in-memory sample data
+/// (`TablePage.sample()` / `TableStats.sample()`), since there is nothing to
+/// persist across restarts. Selected when
+/// `AppConfig.useApiTableService == false`.
 class LocalTableService extends TableService {
   LocalTableService() : super(ApiService());
 
@@ -105,15 +117,21 @@ class LocalTableService extends TableService {
   }
 }
 
-/// Provider for TableService. Chooses between local and network-backed
-/// implementations depending on a configuration flag. Tests can override this
-/// value to exercise both paths.
+// ══ SWITCH POINT ═══════════════════════════════════════════════════════
+/// Provider for TableService. Chooses between local (OFFLINE) and
+/// network-backed (ONLINE) implementations depending on the
+/// `AppConfig.useApiTableService` configuration flag. Tests can override this
+/// value to exercise both paths. Every consumer just does
+/// `ref.read(tableServiceProvider)` and calls the abstract TableService API —
+/// they never know or care which implementation they got.
 final Provider<TableService> tableServiceProvider =
     Provider<TableService>((final ref) {
   if (AppConfig.useApiTableService) {
+    // -> ONLINE
     final ApiService api = ref.read(apiServiceProvider);
     return ApiTableService(api);
   }
+  // -> OFFLINE
   return LocalTableService();
 });
 

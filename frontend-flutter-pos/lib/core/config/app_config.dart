@@ -7,17 +7,44 @@ class AppConfig {
   // In debug builds all API-backed services are enabled automatically so you
   // can develop against a running backend without manually flipping flags.
   // In release builds everything defaults to false for safety.
+  //
+  // ══ SWITCH POINTS ══════════════════════════════════════════════════════
+  // These three booleans are the actual "online vs offline" switches used by
+  // this app. There is no live network/connectivity check anywhere in the
+  // codebase (see core/providers/connectivity_provider.dart, which exists but
+  // is not read by any of these flags) — instead each flag is read once when
+  // its Provider is created, and it decides whether that feature's Provider
+  // builds the ONLINE (Api***Service, talks to the backend over HTTP) or the
+  // OFFLINE (Local***Service, reads/writes SharedPreferences on-device)
+  // implementation. Flip a flag → the app switches which implementation the
+  // rest of the code talks to.
+  // They can also be toggled at runtime from the developer menu, see
+  // features/pos/screens/debug_settings_screen.dart (_useApiCart,
+  // _syncHeldTickets).
 
-  /// When true the held-ticket queue is synced with the backend.
+  /// SWITCH POINT for held tickets.
+  /// true  -> ApiHeldTicketService  (ONLINE, backend `/api/pos/open-tickets`)
+  /// false -> LocalHeldTicketService (OFFLINE, SharedPreferences key
+  ///          'held_tickets_local')
+  /// Read by: features/pos/services/held_ticket_service.dart
+  /// (heldTicketServiceProvider).
   static bool enableHeldTicketSync = kDebugMode;
 
-  /// When true the cart is persisted on the backend instead of locally.
-  /// Useful for end‑to‑end testing and multi‑device workflows.
-  /// NOTE: Disabled by default — cart syncs to backend at sale-finalization time.
-  static bool useApiCartService = false;
+  /// SWITCH POINT for the shopping cart backend.
+  /// true  -> ApiCartService  (ONLINE, backend `/api/carts`)
+  /// false -> LocalCartService (OFFLINE, SharedPreferences key 'cart_items')
+  /// NOTE: ONLINE is now the default (backend `/api/carts` is ready). The
+  /// OFFLINE implementation is still fully intact in cart_service.dart and
+  /// can be restored either by setting this back to `false` or by flipping
+  /// the "Use API cart" toggle in the developer menu
+  /// (debug_settings_screen.dart) at runtime.
+  /// Read by: features/pos/services/cart_service.dart (cartServiceProvider).
+  static bool useApiCartService = true;
 
-  /// When true table operations go to the backend instead of using local
-  /// sample data.
+  /// SWITCH POINT for table search/stats.
+  /// true  -> ApiTableService  (ONLINE, backend `/api/tables`)
+  /// false -> LocalTableService (OFFLINE, static in-memory sample data)
+  /// Read by: features/pos/services/table_service.dart (tableServiceProvider).
   static bool useApiTableService = kDebugMode;
 
   // Queue key for offline held order operations
@@ -29,7 +56,7 @@ class AppConfig {
   static const String defaultDeviceId = 'DEVICE-1';
   // App Info
   // ignore: public_member_api_docs
-  static const String appName = 'Kaknnea POS';
+  static const String appName = 'D1 Scan QR';
 
   /// Key for storing held orders in SharedPreferences
   static const String heldOrdersKey = 'held_orders';

@@ -11,6 +11,10 @@ import 'top_products_screen.dart';
 import 'payment_mix_screen.dart';
 import 'cashier_performance_screen.dart';
 import 'stock_movement_screen.dart';
+import 'sales_by_item_screen.dart';
+import 'sales_by_modifier_screen.dart';
+import 'discounts_screen.dart';
+import 'taxes_screen.dart';
 
 /// Reports hub — Loyverse-inspired main reports menu with categorized cards.
 class ReportsHubScreen extends ConsumerWidget {
@@ -33,14 +37,6 @@ class ReportsHubScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           _reportCard(
             context,
-            icon: Icons.summarize_rounded,
-            title: 'Daily / X-Report',
-            subtitle: 'Today\'s sales snapshot with top products & payments',
-            color: const Color(0xFF1B5E20),
-            onTap: () => _push(context, const DailyReportScreen()),
-          ),
-          _reportCard(
-            context,
             icon: Icons.date_range_rounded,
             title: 'Sales Summary',
             subtitle: 'Daily sales totals with filters by store & cashier',
@@ -49,11 +45,11 @@ class ReportsHubScreen extends ConsumerWidget {
           ),
           _reportCard(
             context,
-            icon: Icons.receipt_long_rounded,
-            title: 'Sales Details',
-            subtitle: 'In-depth sales with items, customers & payments',
+            icon: Icons.inventory_rounded,
+            title: 'Sales by Item',
+            subtitle: 'Quantity sold, gross, discount & net per product',
             color: const Color(0xFF388E3C),
-            onTap: () => _push(context, const SalesReportScreen()),
+            onTap: () => _push(context, const SalesByItemScreen()),
           ),
           _reportCard(
             context,
@@ -65,33 +61,81 @@ class ReportsHubScreen extends ConsumerWidget {
           ),
           _reportCard(
             context,
+            icon: Icons.person_rounded,
+            title: 'Sales by Employee',
+            subtitle: 'Sales totals & transaction counts per employee',
+            color: const Color(0xFF558B2F),
+            onTap: () => _push(context, const CashierPerformanceScreen()),
+          ),
+          _reportCard(
+            context,
+            icon: Icons.payment_rounded,
+            title: 'Sales by Payment Type',
+            subtitle: 'Revenue breakdown by payment method',
+            color: const Color(0xFF81C784),
+            onTap: () => _push(context, const PaymentMixScreen()),
+          ),
+          _reportCard(
+            context,
+            icon: Icons.receipt_long_rounded,
+            title: 'Receipts',
+            subtitle: 'In-depth sales with items, customers & payments',
+            color: const Color(0xFF00695C),
+            onTap: () => _push(context, const SalesReportScreen()),
+          ),
+          _reportCard(
+            context,
+            icon: Icons.tune_rounded,
+            title: 'Sales by Modifier',
+            subtitle: 'Revenue & quantity per modifier option',
+            color: const Color(0xFF00897B),
+            onTap: () => _push(context, const SalesByModifierScreen()),
+          ),
+          _reportCard(
+            context,
+            icon: Icons.discount_rounded,
+            title: 'Discounts',
+            subtitle: 'Discounts applied across receipts',
+            color: const Color(0xFFEF6C00),
+            onTap: () => _push(context, const DiscountsScreen()),
+          ),
+          _reportCard(
+            context,
+            icon: Icons.request_quote_rounded,
+            title: 'Taxes',
+            subtitle: 'Taxable sales & tax collected per day',
+            color: const Color(0xFF6D4C41),
+            onTap: () => _push(context, const TaxesScreen()),
+          ),
+          const SizedBox(height: 20),
+
+          // ── Other Reports section ──
+          _sectionHeader(context, 'Other Reports', Icons.insights_rounded),
+          const SizedBox(height: 8),
+          _reportCard(
+            context,
+            icon: Icons.summarize_rounded,
+            title: 'Daily / X-Report',
+            subtitle: 'Today\'s sales snapshot with top products & payments',
+            color: const Color(0xFF1B5E20),
+            onTap: () => _push(context, const DailyReportScreen()),
+          ),
+          _reportCard(
+            context,
             icon: Icons.star_rounded,
             title: 'Top Products',
             subtitle: 'Best-selling items by quantity & revenue',
             color: const Color(0xFF66BB6A),
             onTap: () => _push(context, const TopProductsScreen()),
           ),
-          _reportCard(
-            context,
-            icon: Icons.payment_rounded,
-            title: 'Payment Mix',
-            subtitle: 'Revenue breakdown by payment method',
-            color: const Color(0xFF81C784),
-            onTap: () => _push(context, const PaymentMixScreen()),
-          ),
           const SizedBox(height: 20),
 
           // ── Performance section ──
+          // Note: Cashier Performance was upgraded in place and renamed
+          // "Sales by Employee" — it now lives in the Sales Reports section
+          // above (same CashierPerformanceScreen, not a duplicate screen).
           _sectionHeader(context, 'Performance', Icons.people_outline),
           const SizedBox(height: 8),
-          _reportCard(
-            context,
-            icon: Icons.person_rounded,
-            title: 'Cashier Performance',
-            subtitle: 'Sales totals & transaction counts per cashier',
-            color: const Color(0xFF1565C0),
-            onTap: () => _push(context, const CashierPerformanceScreen()),
-          ),
           _reportCard(
             context,
             icon: Icons.calendar_month_rounded,

@@ -185,7 +185,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
+                        fontSize: 20,
                         color: PosTheme.textPrimary,
                         height: 1.2,
                       ),
@@ -201,7 +201,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: PosTheme.primaryGreen,
                             ),

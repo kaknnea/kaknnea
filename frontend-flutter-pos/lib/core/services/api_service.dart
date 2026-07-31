@@ -12,6 +12,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 
+/// ONLINE: thin wrapper around Dio that every Api***Service in the app calls
+/// to talk to the backend over HTTP (get/post/put/patch/delete/download/
+/// upload). Used by: core/services/auth_service.dart, and every
+/// Api***Service under features/pos/services/ (cart, table, held ticket,
+/// settings, ...) when its SWITCH POINT flag in AppConfig selects the
+/// network-backed implementation.
+///
+/// It also contains a small OFFLINE piece: the auth token is cached in
+/// SharedPreferences (see `_getAuthToken`/`_clearAuthToken` below) so it
+/// survives app restarts and doesn't need to be re-sent on every call.
 class ApiService {
   /// Download bytes from an endpoint (e.g., for PDF or image files)
   Future<Uint8List> getBytes(

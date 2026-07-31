@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
+import '../widgets/report_filter_bar.dart';
+import '../widgets/report_pagination_bar.dart';
+import '../widgets/report_charts.dart';
 
 /// Sales by Category — revenue & quantity per category (like Loyverse).
 class CategoryPerformanceScreen extends ConsumerStatefulWidget {
@@ -15,14 +18,17 @@ class CategoryPerformanceScreen extends ConsumerStatefulWidget {
 
 class _CategoryPerformanceScreenState
     extends ConsumerState<CategoryPerformanceScreen> {
-  String _from = _fmt(DateTime.now().subtract(const Duration(days: 30)));
-  String _to = _fmt(DateTime.now());
-  List<CategoryPerformance> _data = [];
+  ReportFilterState _filter = ReportFilterState.initial().copyWith(
+    period: ReportPeriod.thisMonth,
+    from: DateTime.now().subtract(const Duration(days: 30)),
+    to: DateTime.now(),
+  );
+  int _page = 0;
+  static const _pageSize = 20;
+  List<CategoryPerformance> _rows = [];
+  PageMeta _meta = PageMeta.empty;
   bool _loading = false;
   String? _error;
-
-  static String _fmt(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override
   void initState() {
@@ -37,9 +43,18 @@ class _CategoryPerformanceScreenState
     });
     try {
       final svc = ref.read(reportServiceProvider);
-      final data = await svc.categoryPerformance(from: _from, to: _to);
+      final data = await svc.categoryPerformance(
+        from: _filter.fromStr,
+        to: _filter.toStr,
+        fromHour: _filter.fromHour == 0 ? null : _filter.fromHour,
+        toHour: _filter.toHour == 23 ? null : _filter.toHour,
+        employeeId: _filter.employeeId,
+        page: _page,
+        size: _pageSize,
+      );
       setState(() {
-        _data = data;
+        _rows = data.content;
+        _meta = data.meta;
         _loading = false;
       });
     } catch (e) {
@@ -50,22 +65,17 @@ class _CategoryPerformanceScreenState
     }
   }
 
-  Future<void> _pickRange() async {
-    final from = DateTime.tryParse(_from) ?? DateTime.now();
-    final to = DateTime.tryParse(_to) ?? DateTime.now();
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: DateTimeRange(start: from, end: to),
-    );
-    if (range != null) {
-      setState(() {
-        _from = _fmt(range.start);
-        _to = _fmt(range.end);
-      });
-      _load();
-    }
+  void _applyFilter(ReportFilterState filter) {
+    setState(() {
+      _filter = filter;
+      _page = 0;
+    });
+    _load();
+  }
+
+  void _changePage(int page) {
+    setState(() => _page = page);
+    _load();
   }
 
   @override
@@ -78,62 +88,80 @@ class _CategoryPerformanceScreenState
         elevation: 0,
         actions: [
           IconButton(
-              icon: const Icon(Icons.date_range),
-              onPressed: _pickRange,
-              tooltip: 'Date range'),
-          IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
               tooltip: 'Refresh'),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? _errorView()
-              : _data.isEmpty
-                  ? const Center(
-                      child: Text('No data for this period',
-                          style: TextStyle(color: PosTheme.textHint)))
-                  : _buildContent(),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            ReportFilterBar(value: _filter, onChanged: _applyFilter),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_error != null)
+              _errorView()
+            else
+              _buildContent(),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _errorView() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline,
-                  size: 48, color: PosTheme.errorRed),
-              const SizedBox(height: 12),
-              Text(_error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: PosTheme.errorRed)),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
-            ],
-          ),
+  Widget _errorView() => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: PosTheme.errorRed),
+            const SizedBox(height: 12),
+            Text(_error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: PosTheme.errorRed)),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+          ],
         ),
       );
 
   Widget _buildContent() {
-    final totalRev = _data.fold(0.0, (sum, c) => sum + c.total);
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: Text('$_from — $_to',
-                style: const TextStyle(
-                    fontSize: 13,
-                    color: PosTheme.textHint,
-                    fontWeight: FontWeight.w600)),
-          ),
+    final totalRev = _rows.fold(0.0, (sum, c) => sum + c.total);
+    final chartData = _rows
+        .map((c) => (
+              label: c.categoryNameEn ?? 'Category #${c.categoryId}',
+              value: c.total,
+            ))
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_rows.isNotEmpty) ...[
+          const Text('Top Categories by Revenue',
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: PosTheme.textPrimary,
+                  fontSize: 15)),
+          const SizedBox(height: 8),
+          ReportBarChart(data: chartData, valuePrefix: '\$'),
           const SizedBox(height: 16),
-          ..._data.map((c) {
+        ],
+        if (_rows.isEmpty)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Text('No data for this period',
+                  style: TextStyle(color: PosTheme.textHint)),
+            ),
+          )
+        else
+          ..._rows.map((c) {
             final pct = totalRev > 0 ? (c.total / totalRev * 100) : 0.0;
             return Card(
               margin: const EdgeInsets.only(bottom: 6),
@@ -190,8 +218,9 @@ class _CategoryPerformanceScreenState
               ),
             );
           }),
-        ],
-      ),
+        if (_rows.isNotEmpty)
+          ReportPaginationBar(meta: _meta, onPageChange: _changePage),
+      ],
     );
   }
 

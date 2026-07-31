@@ -4,9 +4,19 @@ import '../../../core/config/pos_theme.dart';
 
 /// Loyverse-inspired status bar showing shift info, staff name, online status,
 /// and quick action buttons (Cash, Transactions, Bills).
+///
+/// This widget is purely visual — it just displays whatever `online` value
+/// its caller passes in (see the cloud icon / "Online"/"Offline" label
+/// below); it contains no SharedPreferences logic and does not itself check
+/// network status. NOTE: as of writing, `PosStatusBar` is not instantiated
+/// anywhere else in the app, so `online` currently always falls back to its
+/// default (`true`). To make this reflect real connectivity, a caller would
+/// need to feed it from core/providers/connectivity_provider.dart's
+/// `connectivityProvider` (see the SWITCH POINT note there).
 class PosStatusBar extends StatelessWidget {
   final String shiftStatus;
   final String staffName;
+  /// Purely a display flag — see the class doc comment above.
   final bool online;
   final VoidCallback? onMenuToggle;
 
@@ -57,6 +67,7 @@ class PosStatusBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 16),
+              // Display-only online/offline indicator (see class doc comment).
               Icon(
                 online ? Icons.cloud_done : Icons.cloud_off,
                 size: 18,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../providers/cart_provider.dart';
 import '../providers/held_ticket_provider.dart';
 
 /// Loyverse-inspired dialog for viewing and restoring held/saved tickets.
@@ -153,10 +154,24 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                           child: const Icon(Icons.receipt_long,
                               color: PosTheme.primaryGreen, size: 20),
                         ),
-                        title: Text('Ticket #${ticket.id}',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14)),
+                        title: FutureBuilder<int?>(
+                          // Prefer the stable local waiting number bound to
+                          // this ticket (survives resume/re-hold) over the
+                          // backend row id, which changes every time a
+                          // ticket is resumed and held again.
+                          future: ref
+                              .read(waitingNumberServiceProvider)
+                              .getNumberForOrder(ticket.id),
+                          builder: (context, snapshot) {
+                            final label = snapshot.data != null
+                                ? 'Ticket #${snapshot.data.toString().padLeft(3, '0')}'
+                                : 'Ticket #${ticket.id}';
+                            return Text(label,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14));
+                          },
+                        ),
                         subtitle: Text('Tap to restore',
                             style: TextStyle(
                                 fontSize: 12,

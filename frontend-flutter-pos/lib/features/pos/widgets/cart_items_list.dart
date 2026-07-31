@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
 import '../models/cart_models.dart';
-import 'qty_stepper.dart';
 import 'held_tickets_dialog.dart';
+import 'product_modifier_sheet.dart';
+import 'qty_stepper.dart';
 
 /// Cart items list — card-style tiles with swipe-to-delete, tap-to-edit.
 class CartItemsList extends ConsumerWidget {
@@ -118,6 +119,25 @@ class _CartItemCard extends StatelessWidget {
   final dynamic notifier;
   final String currency;
 
+  Future<void> _editModifiers(BuildContext context) async {
+    final result = await showModalBottomSheet<CartItem>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(PosTheme.radiusLarge)),
+      ),
+      builder: (_) => ProductModifierSheet(product: item.product, initialItem: item),
+    );
+    if (result != null) {
+      notifier.setItemModifiers(
+        item.id,
+        selectedModifiers: result.selectedModifiers,
+        qty: result.qty,
+        note: result.note,
+      );
+    }
+  }
+
   void _showEditDialog(BuildContext context) {
     final controller = TextEditingController(text: item.qty.toString());
     final noteController = TextEditingController(text: item.note ?? '');
@@ -191,7 +211,7 @@ class _CartItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lineTotal = item.product.price * item.qty;
+    final lineTotal = item.lineTotal;
     final hasNote = item.note != null && item.note!.isNotEmpty;
     final lowStock = item.product.trackInventory && item.product.stock <= 3;
 
@@ -292,6 +312,18 @@ class _CartItemCard extends StatelessWidget {
                                 ),
                             ],
                           ),
+                          if (item.modifierSummaryText.isNotEmpty)
+                            Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Text(
+                                item.modifierSummaryText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: PosTheme.textHint),
+                              ),
+                            ),
                           if (hasNote)
                             Padding(
                               padding: EdgeInsets.only(top: 2),
@@ -319,11 +351,11 @@ class _CartItemCard extends StatelessWidget {
                             fontWeight: FontWeight.w600, fontSize: 14),
                       ),
                     ),
-                    // Price (unit price)
+                    // Price (unit price, including modifier surcharges)
                     SizedBox(
                       width: 60,
                       child: Text(
-                        formatAmount(item.product.price, currency),
+                        formatAmount(item.unitPrice, currency),
                         textAlign: TextAlign.right,
                         style: const TextStyle(
                             fontSize: 13, color: PosTheme.textSecondary),
@@ -368,6 +400,17 @@ class _CartItemCard extends StatelessWidget {
                           notifier.setItemQuantity(item.id, item.qty - 1);
                       },
                     ),
+                    if (item.product.modifierGroups.isNotEmpty) ...[
+                      GestureDetector(
+                        onTap: () => _editModifiers(context),
+                        child: Text('Modifier',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: PosTheme.primaryGreen,
+                                decoration: TextDecoration.underline)),
+                      ),
+                      SizedBox(width: 16),
+                    ],
                     Spacer(),
                     GestureDetector(
                       onTap: () => notifier.removeItem(item.id),

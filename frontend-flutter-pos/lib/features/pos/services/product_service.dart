@@ -16,6 +16,32 @@ abstract class ProductService {
 
   Future<List<Category>> getCategories();
 
+  /// Looks up a product through the existing product-search flow, then requires
+  /// an exact barcode match.
+  ///
+  /// The default implementation also lets demo/local product services support
+  /// barcode scanning without adding a separate cart API.
+  Future<Product?> findByBarcode(String barcode) async {
+    final String normalizedBarcode = barcode.trim().toLowerCase();
+    if (normalizedBarcode.isEmpty) {
+      return null;
+    }
+
+    final List<Product> matches = await getProducts(
+      query: normalizedBarcode,
+      page: 0,
+      size: 50,
+    );
+
+    for (final Product product in matches) {
+      if (product.barcode.trim().toLowerCase() == normalizedBarcode) {
+        return product;
+      }
+    }
+
+    return null;
+  }
+
   Future<List<Product>> getPopularProducts({int limit = 10});
 
   Future<List<Product>> getLowStockProducts();
@@ -94,7 +120,8 @@ class ApiProductService extends ProductService {
     return resp
         .cast<Map<String, dynamic>>()
         .map((e) => Product.fromJson(e))
-        .where((p) => p.lowStock || (p.trackInventory && p.stock <= p.lowStockThreshold))
+        .where((p) =>
+            p.lowStock || (p.trackInventory && p.stock <= p.lowStockThreshold))
         .toList();
   }
 

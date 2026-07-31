@@ -264,6 +264,7 @@ class SalesSummaryReportResponse {
   final List<FilterOption> cashiers;
   final List<FilterOption> payments;
   final List<SalesSummaryRow> rows;
+  final PageMeta rowsMeta;
   final SalesSummaryTotals? totals;
 
   SalesSummaryReportResponse({
@@ -276,38 +277,62 @@ class SalesSummaryReportResponse {
     this.cashiers = const [],
     this.payments = const [],
     this.rows = const [],
+    this.rowsMeta = PageMeta.empty,
     this.totals,
   });
 
-  factory SalesSummaryReportResponse.fromJson(Map<String, dynamic> json) =>
-      SalesSummaryReportResponse(
-        fromDate: json['fromDate'] as String?,
-        toDate: json['toDate'] as String?,
-        selectedStoreId: json['selectedStoreId'] as int?,
-        selectedCashierId: json['selectedCashierId'] as int?,
-        selectedPayment: json['selectedPayment'] as String?,
-        stores: (json['stores'] as List<dynamic>?)
-                ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        cashiers: (json['cashiers'] as List<dynamic>?)
-                ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        payments: (json['payments'] as List<dynamic>?)
-                ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        rows: (json['rows'] as List<dynamic>?)
-                ?.map(
-                    (e) => SalesSummaryRow.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        totals: json['totals'] != null
-            ? SalesSummaryTotals.fromJson(
-                json['totals'] as Map<String, dynamic>)
-            : null,
+  factory SalesSummaryReportResponse.fromJson(Map<String, dynamic> json) {
+    final rawRows = json['rows'];
+    List<SalesSummaryRow> rows;
+    PageMeta rowsMeta;
+    if (rawRows is Map<String, dynamic>) {
+      // Paginated Page<SalesSummaryRow> shape.
+      rows = (rawRows['content'] as List<dynamic>?)
+              ?.map((e) =>
+                  SalesSummaryRow.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [];
+      rowsMeta = PageMeta.fromJson(rawRows);
+    } else if (rawRows is List) {
+      rows = rawRows
+          .map((e) => SalesSummaryRow.fromJson(e as Map<String, dynamic>))
+          .toList();
+      rowsMeta = PageMeta(
+        page: 0,
+        size: rows.length,
+        totalElements: rows.length,
+        totalPages: rows.isEmpty ? 0 : 1,
       );
+    } else {
+      rows = [];
+      rowsMeta = PageMeta.empty;
+    }
+
+    return SalesSummaryReportResponse(
+      fromDate: json['fromDate'] as String?,
+      toDate: json['toDate'] as String?,
+      selectedStoreId: json['selectedStoreId'] as int?,
+      selectedCashierId: json['selectedCashierId'] as int?,
+      selectedPayment: json['selectedPayment'] as String?,
+      stores: (json['stores'] as List<dynamic>?)
+              ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      cashiers: (json['cashiers'] as List<dynamic>?)
+              ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      payments: (json['payments'] as List<dynamic>?)
+              ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      rows: rows,
+      rowsMeta: rowsMeta,
+      totals: json['totals'] != null
+          ? SalesSummaryTotals.fromJson(json['totals'] as Map<String, dynamic>)
+          : null,
+    );
+  }
 }
 
 // ──────────────────────────────────────────────
@@ -465,6 +490,7 @@ class SalesReportSummary {
 class SalesReportResponse {
   final SalesReportSummary? summary;
   final List<SalesDetail> sales;
+  final PageMeta salesMeta;
   final List<PaymentBreakdown> paymentBreakdown;
   final List<TopProduct> topProducts;
   final List<FilterOption> customers;
@@ -475,6 +501,7 @@ class SalesReportResponse {
   SalesReportResponse({
     this.summary,
     this.sales = const [],
+    this.salesMeta = PageMeta.empty,
     this.paymentBreakdown = const [],
     this.topProducts = const [],
     this.customers = const [],
@@ -483,42 +510,65 @@ class SalesReportResponse {
     this.paymentOptions = const [],
   });
 
-  factory SalesReportResponse.fromJson(Map<String, dynamic> json) =>
-      SalesReportResponse(
-        summary: json['summary'] != null
-            ? SalesReportSummary.fromJson(
-                json['summary'] as Map<String, dynamic>)
-            : null,
-        sales: (json['sales'] as List<dynamic>?)
-                ?.map((e) => SalesDetail.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        paymentBreakdown: (json['paymentBreakdown'] as List<dynamic>?)
-                ?.map(
-                    (e) => PaymentBreakdown.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        topProducts: (json['topProducts'] as List<dynamic>?)
-                ?.map((e) => TopProduct.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        customers: (json['customers'] as List<dynamic>?)
-                ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        stores: (json['stores'] as List<dynamic>?)
-                ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        cashiers: (json['cashiers'] as List<dynamic>?)
-                ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        paymentOptions: (json['paymentOptions'] as List<dynamic>?)
-                ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
+  factory SalesReportResponse.fromJson(Map<String, dynamic> json) {
+    final rawSales = json['sales'];
+    List<SalesDetail> sales;
+    PageMeta salesMeta;
+    if (rawSales is Map<String, dynamic>) {
+      sales = (rawSales['content'] as List<dynamic>?)
+              ?.map((e) => SalesDetail.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [];
+      salesMeta = PageMeta.fromJson(rawSales);
+    } else if (rawSales is List) {
+      sales = rawSales
+          .map((e) => SalesDetail.fromJson(e as Map<String, dynamic>))
+          .toList();
+      salesMeta = PageMeta(
+        page: 0,
+        size: sales.length,
+        totalElements: sales.length,
+        totalPages: sales.isEmpty ? 0 : 1,
       );
+    } else {
+      sales = [];
+      salesMeta = PageMeta.empty;
+    }
+
+    return SalesReportResponse(
+      summary: json['summary'] != null
+          ? SalesReportSummary.fromJson(
+              json['summary'] as Map<String, dynamic>)
+          : null,
+      sales: sales,
+      salesMeta: salesMeta,
+      paymentBreakdown: (json['paymentBreakdown'] as List<dynamic>?)
+              ?.map(
+                  (e) => PaymentBreakdown.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      topProducts: (json['topProducts'] as List<dynamic>?)
+              ?.map((e) => TopProduct.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      customers: (json['customers'] as List<dynamic>?)
+              ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      stores: (json['stores'] as List<dynamic>?)
+              ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      cashiers: (json['cashiers'] as List<dynamic>?)
+              ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      paymentOptions: (json['paymentOptions'] as List<dynamic>?)
+              ?.map((e) => FilterOption.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+  }
 }
 
 // ──────────────────────────────────────────────
@@ -625,12 +675,251 @@ class StockMovementRow {
 // ──────────────────────────────────────────────
 
 enum ReportPeriod {
+  all('All'),
   today('Today'),
   yesterday('Yesterday'),
   thisWeek('This Week'),
   thisMonth('This Month'),
+  thisYear('This Year'),
   custom('Custom');
 
   final String label;
   const ReportPeriod(this.label);
+}
+
+// ──────────────────────────────────────────────
+// Pagination (Spring Data Page<T> JSON shape)
+// ──────────────────────────────────────────────
+
+/// Metadata for a Spring Data `Page<T>` response:
+/// `{content, totalElements, totalPages, number, size}`.
+///
+/// `content` is parsed separately by each caller since Dart generics don't
+/// survive JSON decoding.
+class PageMeta {
+  final int page;
+  final int size;
+  final int totalElements;
+  final int totalPages;
+
+  const PageMeta({
+    this.page = 0,
+    this.size = 20,
+    this.totalElements = 0,
+    this.totalPages = 0,
+  });
+
+  factory PageMeta.fromJson(Map<String, dynamic> json) => PageMeta(
+        page: (json['number'] as num?)?.toInt() ?? 0,
+        size: (json['size'] as num?)?.toInt() ?? 0,
+        totalElements: (json['totalElements'] as num?)?.toInt() ?? 0,
+        totalPages: (json['totalPages'] as num?)?.toInt() ?? 0,
+      );
+
+  static const empty = PageMeta();
+}
+
+/// Generic wrapper for a paginated list of rows plus its [PageMeta].
+class PagedResult<T> {
+  final List<T> content;
+  final PageMeta meta;
+
+  const PagedResult({required this.content, required this.meta});
+
+  factory PagedResult.empty() =>
+      PagedResult<T>(content: const [], meta: PageMeta.empty);
+}
+
+// ──────────────────────────────────────────────
+// Sales by Item
+// ──────────────────────────────────────────────
+
+class SalesByItemRow {
+  final int productId;
+  final String nameEn;
+  final String? nameKm;
+  final String? sku;
+  final double quantitySold;
+  final double grossSales;
+  final double discount;
+  final double netSales;
+
+  SalesByItemRow({
+    required this.productId,
+    required this.nameEn,
+    this.nameKm,
+    this.sku,
+    this.quantitySold = 0,
+    this.grossSales = 0,
+    this.discount = 0,
+    this.netSales = 0,
+  });
+
+  factory SalesByItemRow.fromJson(Map<String, dynamic> json) =>
+      SalesByItemRow(
+        productId: (json['productId'] as num?)?.toInt() ?? 0,
+        nameEn: json['nameEn'] as String? ?? '',
+        nameKm: json['nameKm'] as String?,
+        sku: json['sku'] as String?,
+        quantitySold: (json['quantitySold'] as num?)?.toDouble() ?? 0,
+        grossSales: (json['grossSales'] as num?)?.toDouble() ?? 0,
+        discount: (json['discount'] as num?)?.toDouble() ?? 0,
+        netSales: (json['netSales'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+// ──────────────────────────────────────────────
+// Sales by Modifier
+// ──────────────────────────────────────────────
+
+class ModifierPerformance {
+  final String groupName;
+  final String optionName;
+  final double quantity;
+  final double revenue;
+
+  ModifierPerformance({
+    required this.groupName,
+    required this.optionName,
+    this.quantity = 0,
+    this.revenue = 0,
+  });
+
+  factory ModifierPerformance.fromJson(Map<String, dynamic> json) =>
+      ModifierPerformance(
+        groupName: json['groupName'] as String? ?? '',
+        optionName: json['optionName'] as String? ?? '',
+        quantity: (json['quantity'] as num?)?.toDouble() ?? 0,
+        revenue: (json['revenue'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+// ──────────────────────────────────────────────
+// Discounts
+// ──────────────────────────────────────────────
+
+class DiscountRow {
+  final int saleId;
+  final String? saleNumber;
+  final String? date;
+  final String? employeeName;
+  final String? discountType;
+  final double amount;
+  final String? reason;
+
+  DiscountRow({
+    required this.saleId,
+    this.saleNumber,
+    this.date,
+    this.employeeName,
+    this.discountType,
+    this.amount = 0,
+    this.reason,
+  });
+
+  factory DiscountRow.fromJson(Map<String, dynamic> json) => DiscountRow(
+        saleId: (json['saleId'] as num?)?.toInt() ?? 0,
+        saleNumber: json['saleNumber'] as String?,
+        date: json['date'] as String?,
+        employeeName: json['employeeName'] as String?,
+        discountType: json['discountType'] as String?,
+        amount: (json['amount'] as num?)?.toDouble() ?? 0,
+        reason: json['reason'] as String?,
+      );
+}
+
+class DiscountTotals {
+  final int count;
+  final double totalAmount;
+
+  DiscountTotals({this.count = 0, this.totalAmount = 0});
+
+  factory DiscountTotals.fromJson(Map<String, dynamic> json) =>
+      DiscountTotals(
+        count: (json['count'] as num?)?.toInt() ?? 0,
+        totalAmount: (json['totalAmount'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+/// Wraps a paginated `Page<DiscountRow>` response with an extra `totals`
+/// field (same top-level-Page-plus-extra-field shape used elsewhere, e.g.
+/// sales-summary's `rows`+`totals`).
+class DiscountsResponse {
+  final List<DiscountRow> rows;
+  final PageMeta meta;
+  final DiscountTotals totals;
+
+  DiscountsResponse({
+    this.rows = const [],
+    this.meta = PageMeta.empty,
+    DiscountTotals? totals,
+  }) : totals = totals ?? DiscountTotals();
+
+  factory DiscountsResponse.fromJson(Map<String, dynamic> json) =>
+      DiscountsResponse(
+        rows: (json['content'] as List<dynamic>?)
+                ?.map((e) => DiscountRow.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            [],
+        meta: PageMeta.fromJson(json),
+        totals: json['totals'] != null
+            ? DiscountTotals.fromJson(json['totals'] as Map<String, dynamic>)
+            : DiscountTotals(),
+      );
+}
+
+// ──────────────────────────────────────────────
+// Tax range report
+// ──────────────────────────────────────────────
+
+class TaxReportRow {
+  final String date;
+  final double taxableSales;
+  final double taxCollected;
+  final int salesCount;
+
+  TaxReportRow({
+    required this.date,
+    this.taxableSales = 0,
+    this.taxCollected = 0,
+    this.salesCount = 0,
+  });
+
+  factory TaxReportRow.fromJson(Map<String, dynamic> json) => TaxReportRow(
+        date: json['date'] as String? ?? '',
+        taxableSales: (json['taxableSales'] as num?)?.toDouble() ?? 0,
+        taxCollected: (json['taxCollected'] as num?)?.toDouble() ?? 0,
+        salesCount: (json['salesCount'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Wraps a paginated `Page<TaxReportRow>` response with an extra
+/// `totalTaxCollected` field.
+class TaxRangeReportResponse {
+  final String? fromDate;
+  final String? toDate;
+  final List<TaxReportRow> rows;
+  final PageMeta meta;
+  final double totalTaxCollected;
+
+  TaxRangeReportResponse({
+    this.fromDate,
+    this.toDate,
+    this.rows = const [],
+    this.meta = PageMeta.empty,
+    this.totalTaxCollected = 0,
+  });
+
+  factory TaxRangeReportResponse.fromJson(Map<String, dynamic> json) =>
+      TaxRangeReportResponse(
+        fromDate: json['fromDate'] as String?,
+        toDate: json['toDate'] as String?,
+        rows: (json['content'] as List<dynamic>?)
+                ?.map((e) => TaxReportRow.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            [],
+        meta: PageMeta.fromJson(json),
+        totalTaxCollected:
+            (json['totalTaxCollected'] as num?)?.toDouble() ?? 0,
+      );
 }

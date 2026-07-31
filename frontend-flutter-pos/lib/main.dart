@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/create_modifier.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/modifier_management.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/phone_screen_scan.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/config/app_config.dart';
 import 'core/config/pos_theme.dart';
@@ -22,10 +23,24 @@ import 'features/pos/screens/item_management_screen.dart';
 import 'features/pos/screens/category_management_screen.dart';
 import 'features/inventory/screens/inventory_hub_screen.dart';
 import 'features/reports/screens/reports_hub_screen.dart';
+import 'features/reports/screens/sales_summary_report_screen.dart';
+import 'features/reports/screens/sales_by_item_screen.dart';
+import 'features/reports/screens/category_performance_screen.dart';
+import 'features/reports/screens/cashier_performance_screen.dart';
+import 'features/reports/screens/payment_mix_screen.dart';
+import 'features/reports/screens/sales_report_screen.dart';
+import 'features/reports/screens/sales_by_modifier_screen.dart';
+import 'features/reports/screens/discounts_screen.dart';
+import 'features/reports/screens/taxes_screen.dart';
 
-void main() async {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   await AppConfig.initialize();
-  // Pre-warm SharedPreferences so cart restoration is instant on first load.
+  // OFFLINE: pre-warm the SharedPreferences singleton (it's just a cached
+  // plugin instance under the hood) so every OFFLINE read that happens
+  // during startup — auth_service.dart's session check, cart_provider.dart's
+  // restoreCart(), table_selection_provider.dart's load, etc. — is instant
+  // instead of paying the first-call initialization cost.
   await SharedPreferences.getInstance();
   runApp(const ProviderScope(child: PosApp()));
 }
@@ -37,8 +52,12 @@ class PosApp extends ConsumerWidget {
   Widget build(final BuildContext context, final WidgetRef ref) {
     final authState = ref.watch(authProvider);
 
-    // When the backend rejects the session (HTTP 401), log the user out so
-    // the app returns to the login screen instead of holding a dead token.
+    // ONLINE-triggered, OFFLINE cleanup: wires up ApiService's 401
+    // interceptor (core/services/api_service.dart) — fired whenever any
+    // ONLINE request gets rejected by the backend — to authProvider's
+    // logout, which clears the OFFLINE cached session (see
+    // auth_service.dart's `logout()`) so the app returns to the login
+    // screen instead of holding a dead token.
     ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
 
     return MaterialApp(
@@ -77,7 +96,25 @@ class PosApp extends ConsumerWidget {
             const InventoryHubScreen(),
         // ── Reports ──
         '/reports': (final BuildContext context) => const ReportsHubScreen(),
+        '/report-sales-summary': (final BuildContext context) =>
+            const SalesSummaryReportScreen(),
+        '/report-sales-by-item': (final BuildContext context) =>
+            const SalesByItemScreen(),
+        '/report-sales-by-category': (final BuildContext context) =>
+            const CategoryPerformanceScreen(),
+        '/report-sales-by-employee': (final BuildContext context) =>
+            const CashierPerformanceScreen(),
+        '/report-sales-by-payment-type': (final BuildContext context) =>
+            const PaymentMixScreen(),
+        '/report-receipts': (final BuildContext context) =>
+            const SalesReportScreen(),
+        '/report-sales-by-modifier': (final BuildContext context) =>
+            const SalesByModifierScreen(),
+        '/report-discounts': (final BuildContext context) =>
+            const DiscountsScreen(),
+        '/report-taxes': (final BuildContext context) => const TaxesScreen(),
       },
+      // home: const PhoneScannerScreen(),
       home: authState.maybeWhen(
         data: (final User? user) =>
             user != null ? const PosScreen() : const LoginScreen(),

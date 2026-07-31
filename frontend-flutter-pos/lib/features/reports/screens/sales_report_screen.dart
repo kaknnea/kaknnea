@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
+import '../widgets/report_filter_bar.dart';
+import '../widgets/report_pagination_bar.dart';
 
-/// Detailed Sales Report — individual sales with items, customers, payments.
+/// Receipts — individual sales with items, customers, payments.
 class SalesReportScreen extends ConsumerStatefulWidget {
   const SalesReportScreen({super.key});
 
@@ -13,14 +15,16 @@ class SalesReportScreen extends ConsumerStatefulWidget {
 }
 
 class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
-  String _from = _fmt(DateTime.now().subtract(const Duration(days: 7)));
-  String _to = _fmt(DateTime.now());
+  ReportFilterState _filter = ReportFilterState.initial().copyWith(
+    period: ReportPeriod.thisWeek,
+    from: DateTime.now().subtract(const Duration(days: 7)),
+    to: DateTime.now(),
+  );
+  int _page = 0;
+  static const _pageSize = 20;
   SalesReportResponse? _data;
   bool _loading = false;
   String? _error;
-
-  static String _fmt(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override
   void initState() {
@@ -35,7 +39,15 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
     });
     try {
       final svc = ref.read(reportServiceProvider);
-      final data = await svc.salesReport(from: _from, to: _to);
+      final data = await svc.salesReport(
+        from: _filter.fromStr,
+        to: _filter.toStr,
+        cashierId: _filter.employeeId,
+        fromHour: _filter.fromHour == 0 ? null : _filter.fromHour,
+        toHour: _filter.toHour == 23 ? null : _filter.toHour,
+        page: _page,
+        size: _pageSize,
+      );
       setState(() {
         _data = data;
         _loading = false;
@@ -48,67 +60,72 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
     }
   }
 
-  Future<void> _pickRange() async {
-    final from = DateTime.tryParse(_from) ?? DateTime.now();
-    final to = DateTime.tryParse(_to) ?? DateTime.now();
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: DateTimeRange(start: from, end: to),
-    );
-    if (range != null) {
-      setState(() {
-        _from = _fmt(range.start);
-        _to = _fmt(range.end);
-      });
-      _load();
-    }
+  void _applyFilter(ReportFilterState filter) {
+    setState(() {
+      _filter = filter;
+      _page = 0;
+    });
+    _load();
+  }
+
+  void _changePage(int page) {
+    setState(() => _page = page);
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sales Details'),
+        title: const Text('Receipts'),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
-          IconButton(
-              icon: const Icon(Icons.date_range),
-              onPressed: _pickRange,
-              tooltip: 'Date range'),
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
               tooltip: 'Refresh'),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? _errorView()
-              : _buildContent(),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            ReportFilterBar(
+              value: _filter,
+              employees: _data?.cashiers ?? const [],
+              onChanged: _applyFilter,
+            ),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_error != null)
+              _errorView()
+            else
+              _buildContent(),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _errorView() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline,
-                  size: 48, color: PosTheme.errorRed),
-              const SizedBox(height: 12),
-              Text(_error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: PosTheme.errorRed)),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
-            ],
-          ),
+  Widget _errorView() => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: PosTheme.errorRed),
+            const SizedBox(height: 12),
+            Text(_error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: PosTheme.errorRed)),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+          ],
         ),
       );
 
@@ -117,87 +134,85 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
     if (data == null) return const SizedBox();
     final s = data.summary;
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // ── Summary ──
-          if (s != null)
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: PosTheme.dividerColor),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Summary ──
+        if (s != null)
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: PosTheme.dividerColor),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  const Text('Summary',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  _sRow('Gross Sales', '\$${_fmtNum(s.totalGrossSales)}'),
+                  _sRow('Net Sales', '\$${_fmtNum(s.totalNetSales)}',
+                      bold: true, color: PosTheme.primaryGreen),
+                  _sRow('Discounts', '\$${_fmtNum(s.totalDiscount)}'),
+                  _sRow('Tax', '\$${_fmtNum(s.totalTax)}'),
+                  const Divider(),
+                  _sRow('Sales Count', '${s.totalSalesCount}'),
+                  _sRow('Items Sold', '${s.totalItemsSold}'),
+                  _sRow('Avg Sale', '\$${_fmtNum(s.averageSaleAmount)}'),
+                ],
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    const Text('Summary',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
-                    _sRow('Gross Sales', '\$${_fmtNum(s.totalGrossSales)}'),
-                    _sRow('Net Sales', '\$${_fmtNum(s.totalNetSales)}',
-                        bold: true, color: PosTheme.primaryGreen),
-                    _sRow('Discounts', '\$${_fmtNum(s.totalDiscount)}'),
-                    _sRow('Tax', '\$${_fmtNum(s.totalTax)}'),
-                    const Divider(),
-                    _sRow('Sales Count', '${s.totalSalesCount}'),
-                    _sRow('Items Sold', '${s.totalItemsSold}'),
-                    _sRow('Avg Sale', '\$${_fmtNum(s.averageSaleAmount)}'),
-                  ],
+            ),
+          ),
+        const SizedBox(height: 16),
+
+        // ── Payment breakdown ──
+        if (data.paymentBreakdown.isNotEmpty) ...[
+          const Text('Payment Methods',
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: PosTheme.textPrimary,
+                  fontSize: 15)),
+          const SizedBox(height: 8),
+          ...data.paymentBreakdown.map((p) => Card(
+                margin: const EdgeInsets.only(bottom: 4),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: PosTheme.dividerColor),
                 ),
-              ),
-            ),
+                child: ListTile(
+                  dense: true,
+                  title: Text(p.method),
+                  trailing: Text('\$${_fmtNum(p.total)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${p.count} tx'),
+                ),
+              )),
           const SizedBox(height: 16),
-
-          // ── Payment breakdown ──
-          if (data.paymentBreakdown.isNotEmpty) ...[
-            const Text('Payment Methods',
-                style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: PosTheme.textPrimary,
-                    fontSize: 15)),
-            const SizedBox(height: 8),
-            ...data.paymentBreakdown.map((p) => Card(
-                  margin: const EdgeInsets.only(bottom: 4),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: PosTheme.dividerColor),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    title: Text(p.method),
-                    trailing: Text('\$${_fmtNum(p.total)}',
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('${p.count} tx'),
-                  ),
-                )),
-            const SizedBox(height: 16),
-          ],
-
-          // ── Individual sales ──
-          if (data.sales.isNotEmpty) ...[
-            const Text('Transactions',
-                style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: PosTheme.textPrimary,
-                    fontSize: 15)),
-            const SizedBox(height: 8),
-            ...data.sales.map((sale) => _saleCard(sale)),
-          ] else
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text('No sales for this period',
-                    style: TextStyle(color: PosTheme.textHint)),
-              ),
-            ),
         ],
-      ),
+
+        // ── Individual sales (receipts) ──
+        if (data.sales.isNotEmpty) ...[
+          const Text('Receipts',
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: PosTheme.textPrimary,
+                  fontSize: 15)),
+          const SizedBox(height: 8),
+          ...data.sales.map((sale) => _saleCard(sale)),
+          ReportPaginationBar(meta: data.salesMeta, onPageChange: _changePage),
+        ] else
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Text('No receipts for this period',
+                  style: TextStyle(color: PosTheme.textHint)),
+            ),
+          ),
+      ],
     );
   }
 

@@ -24,14 +24,18 @@ class TablePage {
   });
 
   /// Creates a TablePage from JSON.
+  ///
+  /// The backend's `TablePageResponse` serializes the page index as
+  /// `"page"` (its Java field name), not `"number"` — reading the wrong
+  /// key here made this throw a null-cast error on every table search.
   factory TablePage.fromJson(Map<String, dynamic> json) => TablePage(
         content: (json['content'] as List<dynamic>)
             .map((e) => RestaurantTable.fromJson(e as Map<String, dynamic>))
             .toList(),
-        number: json['number'] as int,
-        size: json['size'] as int,
-        totalElements: json['totalElements'] as int,
-        totalPages: json['totalPages'] as int,
+        number: (json['page'] as int?) ?? 0,
+        size: (json['size'] as int?) ?? 0,
+        totalElements: (json['totalElements'] as int?) ?? 0,
+        totalPages: (json['totalPages'] as int?) ?? 0,
       );
 
   /// Converts TablePage to JSON.
@@ -110,6 +114,7 @@ class RestaurantTable {
   final DateTime createdAt;
   final DateTime updatedAt;
   final String? section;
+  final String? notes;
 
   RestaurantTable({
     required this.id,
@@ -121,6 +126,7 @@ class RestaurantTable {
     required this.createdAt,
     required this.updatedAt,
     this.section,
+    this.notes,
   });
 
   /// Helper to copy with minimal fields; used when only tableName is known.
@@ -134,6 +140,7 @@ class RestaurantTable {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? section,
+    String? notes,
   }) {
     return RestaurantTable(
       id: id ?? this.id,
@@ -145,22 +152,36 @@ class RestaurantTable {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       section: section ?? this.section,
+      notes: notes ?? this.notes,
     );
   }
 
   /// Creates RestaurantTable from JSON.
-  factory RestaurantTable.fromJson(Map<String, dynamic> json) =>
-      RestaurantTable(
-        id: json['id'] as int,
-        tableNumber: json['tableNumber'] as String,
-        displayName: json['displayName'] as String,
-        status: json['status'] as String,
-        capacity: json['capacity'] as int,
-        isActive: json['isActive'] as bool,
-        createdAt: DateTime.parse(json['createdAt'] as String),
-        updatedAt: DateTime.parse(json['updatedAt'] as String),
-        section: json['section'] as String?,
-      );
+  factory RestaurantTable.fromJson(Map<String, dynamic> json) {
+    final tableNumber = json['tableNumber'] as String;
+    return RestaurantTable(
+      id: json['id'] as int,
+      tableNumber: tableNumber,
+      // displayName is optional server-side (backend `display_name` column
+      // has no default) — fall back to the table number, matching what
+      // the create form's "leave blank to use the table number" hint
+      // promises but the backend itself doesn't enforce.
+      displayName: (json['displayName'] as String?)?.isNotEmpty == true
+          ? json['displayName'] as String
+          : tableNumber,
+      status: json['status'] as String,
+      capacity: json['capacity'] as int,
+      isActive: json['isActive'] as bool,
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+              DateTime.now(),
+      updatedAt:
+          DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+              DateTime.now(),
+      section: json['section'] as String?,
+      notes: json['notes'] as String?,
+    );
+  }
 
   /// Converts RestaurantTable to JSON.
   Map<String, dynamic> toJson() => {
@@ -173,6 +194,7 @@ class RestaurantTable {
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
         'section': section,
+        'notes': notes,
       };
 
   /// Sample data for testing.
@@ -187,4 +209,59 @@ class RestaurantTable {
         updatedAt: DateTime.now(),
         section: 'Main',
       );
+}
+
+/// Request payload to create a new restaurant table.
+class TableCreateRequest {
+  final String tableNumber;
+  final String? displayName;
+  final int capacity;
+  final String? section;
+  final String? notes;
+
+  TableCreateRequest({
+    required this.tableNumber,
+    this.displayName,
+    required this.capacity,
+    this.section,
+    this.notes,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'tableNumber': tableNumber,
+        if (displayName != null) 'displayName': displayName,
+        'capacity': capacity,
+        if (section != null) 'section': section,
+        if (notes != null) 'notes': notes,
+      };
+}
+
+/// Request payload to update an existing restaurant table.
+/// The table number itself cannot be changed after creation (backend
+/// constraint — TableUpdateRequest has no tableNumber field).
+class TableUpdateRequest {
+  final String? displayName;
+  final int capacity;
+  final String? section;
+  final String? notes;
+  final String? status;
+  final bool? isActive;
+
+  TableUpdateRequest({
+    this.displayName,
+    required this.capacity,
+    this.section,
+    this.notes,
+    this.status,
+    this.isActive,
+  });
+
+  Map<String, dynamic> toJson() => {
+        if (displayName != null) 'displayName': displayName,
+        'capacity': capacity,
+        if (section != null) 'section': section,
+        if (notes != null) 'notes': notes,
+        if (status != null) 'status': status,
+        if (isActive != null) 'isActive': isActive,
+      };
 }

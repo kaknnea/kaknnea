@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -77,7 +80,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Receipts'),
+        title: Text(context.l10n.navReceipts),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -85,7 +88,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -124,7 +127,8 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -149,19 +153,24 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  const Text('Summary',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(context.l10n.reportsSummary,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
-                  _sRow('Gross Sales', '\$${_fmtNum(s.totalGrossSales)}'),
-                  _sRow('Net Sales', '\$${_fmtNum(s.totalNetSales)}',
+                  _sRow(context.l10n.reportsGrossSales,
+                      '\$${_fmtNum(s.totalGrossSales)}'),
+                  _sRow(context.l10n.reportsNetSales,
+                      '\$${_fmtNum(s.totalNetSales)}',
                       bold: true, color: PosTheme.primaryGreen),
-                  _sRow('Discounts', '\$${_fmtNum(s.totalDiscount)}'),
-                  _sRow('Tax', '\$${_fmtNum(s.totalTax)}'),
+                  _sRow(context.l10n.reportsDiscounts,
+                      '\$${_fmtNum(s.totalDiscount)}'),
+                  _sRow(context.l10n.cartTax, '\$${_fmtNum(s.totalTax)}'),
                   const Divider(),
-                  _sRow('Sales Count', '${s.totalSalesCount}'),
-                  _sRow('Items Sold', '${s.totalItemsSold}'),
-                  _sRow('Avg Sale', '\$${_fmtNum(s.averageSaleAmount)}'),
+                  _sRow(context.l10n.reportsSalesCountLabel,
+                      '${s.totalSalesCount}'),
+                  _sRow(context.l10n.reportsItemsSold, '${s.totalItemsSold}'),
+                  _sRow(context.l10n.reportsAvgSale,
+                      '\$${_fmtNum(s.averageSaleAmount)}'),
                 ],
               ),
             ),
@@ -170,8 +179,8 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
 
         // ── Payment breakdown ──
         if (data.paymentBreakdown.isNotEmpty) ...[
-          const Text('Payment Methods',
-              style: TextStyle(
+          Text(context.l10n.reportsPaymentMethods,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -188,7 +197,8 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                   title: Text(p.method),
                   trailing: Text('\$${_fmtNum(p.total)}',
                       style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('${p.count} tx'),
+                  subtitle:
+                      Text(context.l10n.reportsTransactionsCount(p.count)),
                 ),
               )),
           const SizedBox(height: 16),
@@ -196,8 +206,8 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
 
         // ── Individual sales (receipts) ──
         if (data.sales.isNotEmpty) ...[
-          const Text('Receipts',
-              style: TextStyle(
+          Text(context.l10n.navReceipts,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -205,11 +215,11 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
           ...data.sales.map((sale) => _saleCard(sale)),
           ReportPaginationBar(meta: data.salesMeta, onPageChange: _changePage),
         ] else
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No receipts for this period',
-                  style: TextStyle(color: PosTheme.textHint)),
+              padding: const EdgeInsets.all(32),
+              child: Text(context.l10n.reportsNoReceiptsForPeriod,
+                  style: const TextStyle(color: PosTheme.textHint)),
             ),
           ),
       ],
@@ -237,6 +247,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
   }
 
   Widget _saleCard(SalesDetail sale) {
+    final lang = ref.watch(appLanguageProvider);
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
@@ -264,34 +275,48 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
           ],
         ),
         subtitle: Text(
-          '${sale.saleDate ?? ''}  ·  ${sale.cashierName ?? ''}  ·  ${sale.paymentMethod ?? ''}',
+          [
+            sale.saleDate ?? '',
+            sale.cashierName ?? '',
+            sale.paymentMethod ?? '',
+            if (sale.tableNumber != null && sale.tableNumber!.isNotEmpty)
+              '${context.l10n.posTable} ${sale.tableNumber}',
+          ].join('  ·  '),
           style: const TextStyle(fontSize: 12, color: PosTheme.textHint),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         children: [
+          if (sale.tableNumber != null && sale.tableNumber!.isNotEmpty)
+            _detail(context.l10n.posTable, sale.tableNumber!),
           if (sale.customerName != null)
-            _detail('Customer', sale.customerName!),
-          _detail('Gross', '\$${_fmtNum(sale.grossAmount)}'),
-          _detail('Discount', '\$${_fmtNum(sale.discountAmount)}'),
-          _detail('Tax', '\$${_fmtNum(sale.taxAmount)}'),
-          _detail('Paid', '\$${_fmtNum(sale.paidAmount)}'),
+            _detail(context.l10n.posCustomer, sale.customerName!),
+          _detail(context.l10n.reportsGross, '\$${_fmtNum(sale.grossAmount)}'),
+          _detail(
+              context.l10n.cartDiscount, '\$${_fmtNum(sale.discountAmount)}'),
+          _detail(context.l10n.cartTax, '\$${_fmtNum(sale.taxAmount)}'),
+          _detail(context.l10n.receiptPaid, '\$${_fmtNum(sale.paidAmount)}'),
           if (sale.balance > 0)
-            _detail('Balance', '\$${_fmtNum(sale.balance)}',
+            _detail(context.l10n.reportsBalance, '\$${_fmtNum(sale.balance)}',
                 color: PosTheme.errorRed),
           if (sale.creditSale)
-            const _Badge('Credit Sale', PosTheme.warningAmber),
+            _Badge(context.l10n.reportsCreditSale, PosTheme.warningAmber),
           if (sale.items.isNotEmpty) ...[
             const SizedBox(height: 8),
-            const Text('Items',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            Text(context.l10n.navItems,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             const SizedBox(height: 4),
             ...sale.items.map((item) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(item.productNameEn,
+                        child: Text(
+                            resolveBilingual(
+                                en: item.productNameEn,
+                                km: item.productNameKm,
+                                language: lang),
                             style: const TextStyle(fontSize: 13),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),

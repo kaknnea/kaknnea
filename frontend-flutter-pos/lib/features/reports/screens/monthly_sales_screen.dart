@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 
@@ -48,7 +49,7 @@ class _MonthlySalesScreenState extends ConsumerState<MonthlySalesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Monthly Sales — $_year'),
+        title: Text(context.l10n.monthlySalesTitle(_year.toString())),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -59,18 +60,18 @@ class _MonthlySalesScreenState extends ConsumerState<MonthlySalesScreen> {
                 setState(() => _year--);
                 _load();
               },
-              tooltip: 'Previous year'),
+              tooltip: context.l10n.monthlySalesPreviousYear),
           IconButton(
               icon: const Icon(Icons.chevron_right),
               onPressed: () {
                 setState(() => _year++);
                 _load();
               },
-              tooltip: 'Next year'),
+              tooltip: context.l10n.monthlySalesNextYear),
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: _loading
@@ -78,9 +79,9 @@ class _MonthlySalesScreenState extends ConsumerState<MonthlySalesScreen> {
           : _error != null
               ? _errorView()
               : _data.isEmpty
-                  ? const Center(
-                      child: Text('No data for this year',
-                          style: TextStyle(color: PosTheme.textHint)))
+                  ? Center(
+                      child: Text(context.l10n.monthlySalesNoData,
+                          style: const TextStyle(color: PosTheme.textHint)))
                   : _buildContent(),
     );
   }
@@ -98,7 +99,8 @@ class _MonthlySalesScreenState extends ConsumerState<MonthlySalesScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: PosTheme.errorRed)),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
+              ElevatedButton(
+                  onPressed: _load, child: Text(context.l10n.commonRetry)),
             ],
           ),
         ),
@@ -125,8 +127,8 @@ class _MonthlySalesScreenState extends ConsumerState<MonthlySalesScreen> {
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  const Text('Total Revenue',
-                      style: TextStyle(
+                  Text(context.l10n.monthlySalesTotalRevenue,
+                      style: const TextStyle(
                           color: PosTheme.textHint,
                           fontSize: 13,
                           fontWeight: FontWeight.w500)),

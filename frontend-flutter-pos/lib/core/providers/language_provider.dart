@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,6 +16,9 @@ final appLanguageProvider =
 
 extension AppLanguageX on AppLanguage {
   bool get isKhmer => this == AppLanguage.km;
+
+  /// The `Locale` this language maps to, for `MaterialApp.locale`.
+  Locale toLocale() => Locale(name);
 }
 
 // ══ OFFLINE (this whole file) ═════════════════════════════════════════

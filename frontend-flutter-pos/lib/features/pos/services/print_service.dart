@@ -1,38 +1,82 @@
-/// Printing service for generating and printing receipts.
-///
-/// Uses the `pdf` and `printing` packages to render receipt content
-/// as a PDF document and send it to a thermal printer.
-import 'dart:typed_data';
+// Printing service for generating and printing receipts.
+//
+// Two pipelines, chosen by the printer configured in Settings → Printers
+// (see [PrinterConfig]):
+//  - [PrinterTransportType.pdfDriver]: renders a PDF (with the bundled
+//    Khmer font embedded) and hands it to the OS print dialog via the
+//    `printing` package — for driver-connected / large-format printers.
+//  - bluetooth/usb/network: builds raw ESC/POS bytes (native text, or a
+//    Khmer bitmap when needed) via [ThermalPrinterService] and writes them
+//    directly to the transport — for thermal printers with no OS driver.
+//
+// Both pipelines render from the same [ReceiptViewModel] (see
+// `printing/receipt_view_model.dart`), so PDF and thermal output never
+// drift out of sync with each other or with the on-screen preview.
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../models/receipt_models.dart';
+import 'printing/printer_profile.dart';
+import 'printing/receipt_view_model.dart';
+import 'printing/thermal_printer_service.dart';
 
-/// Print service capable of rendering and printing receipts.
-///
-/// The receipt data comes from `GET /api/pos/sales/{id}/receipt` which returns
-/// a [ReceiptDtos.ReceiptResponse](backend) with these field names:
-///   saleNumber, storeName, cashierName, customerName, createdAt,
-///   lines[].nameEn, lines[].qty, lines[].lineTotal,
-///   subtotal, discountAmount, taxAmount, deliveryCharge, otherCharge, total,
-///   footer, logoUrl
 class PrintService {
-  PrintService(this._api);
+  PrintService(this._api, this._ref);
 
   final ApiService _api;
+  final Ref _ref;
 
-  /// Print a receipt for the given [saleId].
+  static pw.Font? _khmerRegular;
+  static pw.Font? _khmerBold;
+
+  static Future<void> _ensureKhmerFontLoaded() async {
+    if (_khmerRegular != null) return;
+    final regularData =
+        await rootBundle.load('assets/fonts/NotoSansKhmer-Regular.ttf');
+    final boldData =
+        await rootBundle.load('assets/fonts/NotoSansKhmer-Bold.ttf');
+    _khmerRegular = pw.Font.ttf(regularData);
+    _khmerBold = pw.Font.ttf(boldData);
+  }
+
+  /// Print a receipt for the given [saleId]. [context] must be mounted —
+  /// callers invoking this after an `await` must check `mounted` first,
+  /// since it may need to rasterize a Khmer bitmap (see
+  /// [ThermalPrinterService.printReceipt]).
   /// Returns true if the print job was submitted successfully.
-  Future<bool> printReceipt(int saleId) async {
+  Future<bool> printReceipt(BuildContext context, int saleId) async {
     try {
-      final pdfBytes = await _generateReceiptPdf(saleId);
-      await Printing.layoutPdf(
-        onLayout: (_) => pdfBytes,
-        name: 'receipt_$saleId',
-      );
+      final receiptJson = await _api
+          .get<Map<String, dynamic>>('/api/pos/sales/$saleId/receipt');
+      if (!context.mounted) return false;
+      final receipt = ReceiptResponse.fromJson(receiptJson);
+      final language = _ref.read(appLanguageProvider);
+      final l10n = AppLocalizations.of(context);
+      final viewModel =
+          ReceiptViewModel.fromReceiptResponse(receipt, language, l10n);
+
+      final config =
+          await _ref.read(thermalPrinterServiceProvider).loadConfig();
+      if (config.transportType == PrinterTransportType.pdfDriver) {
+        final pdfBytes = await _generateReceiptPdf(viewModel);
+        await Printing.layoutPdf(
+          onLayout: (_) => pdfBytes,
+          name: 'receipt_$saleId',
+        );
+      } else {
+        if (!context.mounted) return false;
+        await _ref
+            .read(thermalPrinterServiceProvider)
+            .printReceipt(context, viewModel, config);
+      }
       return true;
     } catch (e) {
       debugPrint('Print failed: $e');
@@ -40,22 +84,12 @@ class PrintService {
     }
   }
 
-  /// Generate a PDF receipt for a completed sale.
-  /// Field names match the backend ReceiptDtos.ReceiptResponse.
-  Future<Uint8List> _generateReceiptPdf(int saleId) async {
-    // Fetch receipt data from the API
-    final receiptJson =
-        await _api.get<Map<String, dynamic>>('/api/pos/sales/$saleId/receipt');
-
-    final currency = receiptJson['currency'] as String? ?? 'USD';
-    final sym = currency == 'KHR' ? '៛' : r'$';
-
-    String fmt(num? value) {
-      if (value == null) return '${sym}0.00';
-      return '$sym${value.toStringAsFixed(2)}';
-    }
-
-    final doc = pw.Document();
+  /// Generate a PDF receipt from an already-localized [ReceiptViewModel].
+  Future<Uint8List> _generateReceiptPdf(ReceiptViewModel r) async {
+    await _ensureKhmerFontLoaded();
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(base: _khmerRegular!, bold: _khmerBold!),
+    );
 
     doc.addPage(
       pw.Page(
@@ -64,155 +98,127 @@ class PrintService {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              // ── Header ──
-              if (receiptJson['logoUrl'] != null &&
-                  (receiptJson['logoUrl'] as String).isNotEmpty)
-                pw.Image(
-                  pw.MemoryImage(Uint8List.fromList(
-                      (receiptJson['logoUrl'] as String).codeUnits)),
-                  height: 40,
-                  alignment: pw.Alignment.center,
-                ),
               pw.Text(
-                receiptJson['businessName'] as String? ??
-                    receiptJson['storeName'] as String? ??
-                    'Kaknnea POS',
+                r.businessName,
                 textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(
-                  fontSize: 18,
-                  fontWeight: pw.FontWeight.bold,
-                ),
+                style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
               ),
-              if (receiptJson['address'] != null &&
-                  (receiptJson['address'] as String).isNotEmpty)
-                pw.Text(
-                  receiptJson['address'] as String,
-                  textAlign: pw.TextAlign.center,
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-              if (receiptJson['phone'] != null &&
-                  (receiptJson['phone'] as String).isNotEmpty)
-                pw.Text(
-                  'Tel: ${receiptJson['phone']}',
-                  textAlign: pw.TextAlign.center,
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
+              if (r.address != null && r.address!.isNotEmpty)
+                pw.Text(r.address!,
+                    textAlign: pw.TextAlign.center,
+                    style: const pw.TextStyle(fontSize: 12)),
+              if (r.phone != null && r.phone!.isNotEmpty)
+                pw.Text('Tel: ${r.phone}',
+                    textAlign: pw.TextAlign.center,
+                    style: const pw.TextStyle(fontSize: 12)),
               pw.SizedBox(height: 4),
-              pw.Text(
-                'SALE RECEIPT',
-                textAlign: pw.TextAlign.center,
-                style: const pw.TextStyle(fontSize: 14, letterSpacing: 2),
-              ),
               pw.Divider(),
-              // ── Sale info ──
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('#${receiptJson['saleNumber'] ?? saleId}',
-                      style: const pw.TextStyle(fontSize: 11)),
-                  pw.Text(
-                    '${receiptJson['createdAt'] ?? ''}'.length >= 10
-                        ? '${receiptJson['createdAt']}'.substring(0, 10)
-                        : '${receiptJson['createdAt'] ?? ''}',
-                    style: const pw.TextStyle(fontSize: 11),
-                  ),
+                  pw.Text(r.invoiceNumber, style: const pw.TextStyle(fontSize: 13)),
+                  pw.Text(r.date, style: const pw.TextStyle(fontSize: 13)),
                 ],
               ),
               pw.SizedBox(height: 4),
-              if (receiptJson['cashierName'] != null)
-                pw.Text('Cashier: ${receiptJson['cashierName']}',
-                    style: const pw.TextStyle(fontSize: 11)),
-              if (receiptJson['customerName'] != null)
-                pw.Text('Customer: ${receiptJson['customerName']}',
-                    style: const pw.TextStyle(fontSize: 11)),
+              if (r.cashierName != null)
+                pw.Text(r.cashierName!, style: const pw.TextStyle(fontSize: 13)),
+              if (r.customerName != null)
+                pw.Text(r.customerName!, style: const pw.TextStyle(fontSize: 13)),
+              if (r.tableNumber != null)
+                pw.Text(r.tableNumber!, style: const pw.TextStyle(fontSize: 13)),
               pw.Divider(),
-              // ── Items header ──
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('Item',
-                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Qty',
-                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total',
-                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
-              pw.Divider(thickness: 0.5),
               // ── Line items ──
-              ...((receiptJson['lines'] as List<dynamic>?) ?? [])
-                  .map<pw.Widget>((line) {
-                final m = line as Map<String, dynamic>;
-                final name = (m['nameEn'] as String?) ?? '';
-                final qty = (m['qty'] as num?) ?? 0;
-                final lineTotal = (m['lineTotal'] as num?) ?? 0;
+              ...r.lines.map<pw.Widget>((line) {
                 return pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
-                    pw.Text(name, style: const pw.TextStyle(fontSize: 11)),
+                    pw.Text(line.name, style: const pw.TextStyle(fontSize: 13)),
                     pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
                         pw.Text(
-                            '  ${qty.toStringAsFixed(0)} × ${fmt(m['unitPrice'] as num?)}',
-                            style: const pw.TextStyle(fontSize: 10)),
-                        pw.Text(fmt(lineTotal),
-                            style: const pw.TextStyle(fontSize: 11)),
+                            '  ${line.qty.toStringAsFixed(0)} × ${r.fmt(line.unitPrice)}',
+                            style: const pw.TextStyle(fontSize: 12)),
+                        pw.Text(r.fmt(line.lineTotal),
+                            style: const pw.TextStyle(fontSize: 13)),
                       ],
                     ),
+                    if (line.modifierAmount != 0)
+                      pw.Text(
+                        '  Base: ${r.fmt(line.basePrice)} + Modifier: ${r.fmt(line.modifierAmount)}',
+                        style: pw.TextStyle(
+                            fontSize: 10, fontStyle: pw.FontStyle.italic),
+                      ),
+                    if (line.modifierSummary != null &&
+                        line.modifierSummary!.isNotEmpty)
+                      pw.Text(
+                        '  ${line.modifierSummary}',
+                        style: pw.TextStyle(
+                            fontSize: 10, fontStyle: pw.FontStyle.italic),
+                      ),
                   ],
                 );
-              }).toList(),
+              }),
               pw.Divider(),
               // ── Totals ──
-              _totalsRow('Subtotal', receiptJson['subtotal'] as num? ?? 0, sym),
-              if ((receiptJson['deliveryCharge'] as num? ?? 0) > 0)
-                _totalsRow('Delivery',
-                    receiptJson['deliveryCharge'] as num? ?? 0, sym),
-              if ((receiptJson['otherCharge'] as num? ?? 0) > 0)
-                _totalsRow('Other Charge',
-                    receiptJson['otherCharge'] as num? ?? 0, sym),
-              if ((receiptJson['discountAmount'] as num? ?? 0) > 0)
-                _totalsRow('Discount',
-                    -(receiptJson['discountAmount'] as num? ?? 0), sym),
-              _totalsRow('Tax', receiptJson['taxAmount'] as num? ?? 0, sym),
+              _totalsRow('Subtotal', r.subtotal, r),
+              if (r.deliveryCharge > 0)
+                _totalsRow('Delivery', r.deliveryCharge, r),
+              if (r.otherCharge > 0) _totalsRow('Other Charge', r.otherCharge, r),
+              if (r.discountAmount > 0)
+                _totalsRow('Discount', -r.discountAmount, r),
+              _totalsRow('Tax', r.taxAmount, r),
               pw.Divider(),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text('TOTAL',
                       style: pw.TextStyle(
-                          fontWeight: pw.FontWeight.bold, fontSize: 14)),
+                          fontWeight: pw.FontWeight.bold, fontSize: 16)),
                   pw.Text(
-                    fmt(receiptJson['total'] as num?),
+                    r.fmt(r.total),
                     style: pw.TextStyle(
-                        fontWeight: pw.FontWeight.bold, fontSize: 14),
+                        fontWeight: pw.FontWeight.bold, fontSize: 16),
                   ),
                 ],
               ),
-              if ((receiptJson['paidAmount'] as num? ?? 0) > 0)
-                _totalsRow('Paid', receiptJson['paidAmount'] as num? ?? 0, sym),
-              if ((receiptJson['changeAmount'] as num? ?? 0) > 0)
-                _totalsRow(
-                    'Change', receiptJson['changeAmount'] as num? ?? 0, sym),
+              if (r.showExchangeRate) ...[
+                pw.SizedBox(height: 2),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text('Exchange Rate', style: const pw.TextStyle(fontSize: 12)),
+                    pw.Text(
+                        '1 USD = ${ReceiptViewModel.khrGroup(r.exchangeRateKhr!)} KHR',
+                        style: const pw.TextStyle(fontSize: 12)),
+                  ],
+                ),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text('Total (Riel)',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text('${ReceiptViewModel.khrGroup(r.khrTotal)} ៛',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                  ],
+                ),
+              ],
+              if (r.paidAmount > 0) _totalsRow('Paid', r.paidAmount, r),
+              if (r.changeAmount > 0) _totalsRow('Change', r.changeAmount, r),
               pw.Divider(),
-              // ── Footer ──
               pw.Text(
-                receiptJson['footer'] as String? ??
-                    'Thank you for your purchase!',
+                r.footer,
                 textAlign: pw.TextAlign.center,
-                style:
-                    pw.TextStyle(fontSize: 11, fontStyle: pw.FontStyle.italic),
+                style: pw.TextStyle(fontSize: 13, fontStyle: pw.FontStyle.italic),
               ),
-              // ── QR (KHQR) if present ──
-              if (receiptJson['qrImageData'] != null &&
-                  (receiptJson['qrImageData'] as String).isNotEmpty)
+              if (r.qrImageData != null && r.qrImageData!.isNotEmpty)
                 pw.Padding(
                   padding: const pw.EdgeInsets.only(top: 8),
                   child: pw.Image(
-                    pw.MemoryImage(Uint8List.fromList(
-                        (receiptJson['qrImageData'] as String).codeUnits)),
-                    height: 60,
+                    pw.MemoryImage(
+                        Uint8List.fromList(r.qrImageData!.codeUnits)),
+                    height: 62,
                     alignment: pw.Alignment.center,
                   ),
                 ),
@@ -225,15 +231,14 @@ class PrintService {
     return doc.save();
   }
 
-  pw.Widget _totalsRow(String label, num amount, String sym) {
+  pw.Widget _totalsRow(String label, num amount, ReceiptViewModel r) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 1),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(label, style: const pw.TextStyle(fontSize: 11)),
-          pw.Text('$sym${amount.toStringAsFixed(2)}',
-              style: const pw.TextStyle(fontSize: 11)),
+          pw.Text(label, style: const pw.TextStyle(fontSize: 13)),
+          pw.Text(r.fmt(amount.toDouble()), style: const pw.TextStyle(fontSize: 13)),
         ],
       ),
     );
@@ -241,5 +246,5 @@ class PrintService {
 }
 
 final printServiceProvider = Provider<PrintService>((ref) {
-  return PrintService(ref.read(apiServiceProvider));
+  return PrintService(ref.read(apiServiceProvider), ref);
 });

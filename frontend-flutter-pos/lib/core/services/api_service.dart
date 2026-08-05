@@ -259,6 +259,8 @@ class ApiService {
           message = 'Access forbidden';
         case 404:
           message = 'Resource not found';
+        case 409:
+          message = extracted ?? 'Conflict';
         case 422:
           message = extracted ?? 'Validation error';
         case 500:

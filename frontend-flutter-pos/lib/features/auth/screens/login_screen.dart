@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -39,7 +40,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Login failed: $error'),
+              content: Text('${context.l10n.authLoginFailed}: $error'),
               backgroundColor: PosTheme.errorRed),
         );
       }
@@ -49,6 +50,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(final BuildContext context) {
     final authState = ref.watch(authProvider);
+    final l10n = context.l10n;
 
     return Scaffold(
       body: Row(
@@ -148,7 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   size: 16,
                                   color: Colors.white.withOpacity(0.9)),
                               const SizedBox(width: 8),
-                              Text('Smart Restaurant POS',
+                              Text(l10n.loginScreenBadge,
                                   style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
@@ -158,7 +160,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: 30),
                         // Title
-                        const Text('Modern POS\nFor Fast Business',
+                        Text(l10n.loginScreenHeadline,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 fontSize: 56,
@@ -168,7 +170,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 height: 1.1)),
                         const SizedBox(height: 20),
                         Text(
-                            'Manage restaurant orders, inventory, kitchen workflow,\ncustomer management, payments, and business reports\nfrom one complete POS platform.',
+                            l10n.loginScreenDescription,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 fontSize: 15,
@@ -181,10 +183,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           runSpacing: 12,
                           alignment: WrapAlignment.center,
                           children: [
-                            _featurePill(Icons.restaurant, 'Restaurant'),
-                            _featurePill(Icons.inventory_2, 'Inventory'),
-                            _featurePill(Icons.trending_up, 'Reports'),
-                            _featurePill(Icons.store, 'Multi Branch'),
+                            _featurePill(Icons.restaurant,
+                                l10n.loginScreenFeatureRestaurant),
+                            _featurePill(Icons.inventory_2, l10n.navInventory),
+                            _featurePill(Icons.trending_up, l10n.navReports),
+                            _featurePill(Icons.store,
+                                l10n.loginScreenFeatureMultiBranch),
                           ],
                         ),
                       ],
@@ -197,7 +201,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   left: 0,
                   right: 0,
                   child: Center(
-                    child: Text('© 2026 KAKNNEA Technologies',
+                    child: Text(l10n.loginScreenCopyright,
                         style: TextStyle(
                             fontSize: 12,
                             color: Colors.white.withOpacity(0.8))),
@@ -304,20 +308,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             color: Colors.white))),
                               ),
                               const SizedBox(height: 20),
-                              const Text('Welcome Back',
-                                  style: TextStyle(
+                              Text(l10n.loginScreenWelcomeBack,
+                                  style: const TextStyle(
                                       fontSize: 36,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF111827))),
                               const SizedBox(height: 20),
-                              const Text('Welcome Back',
-                                  style: TextStyle(
+                              Text(l10n.loginScreenWelcomeBack,
+                                  style: const TextStyle(
                                       fontSize: 36,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF111827))),
                               const SizedBox(height: 8),
                               Text(
-                                  'Login to access your dashboard and manage\nyour restaurant or retail business operations.',
+                                  l10n.loginScreenSubtitle,
                                   style: TextStyle(
                                       fontSize: 14,
                                       color: Colors.grey[600],
@@ -325,15 +329,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 36),
 
                               // Email
-                              _label('Email'),
+                              _label(l10n.formEmail),
                               const SizedBox(height: 8),
                               _inputField(
                                 controller: _emailController,
-                                hint: 'Enter username',
+                                hint: l10n.loginScreenEnterUsernameHint,
                                 keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
                                 validator: (v) => (v == null || v.isEmpty)
-                                    ? 'Please enter your email'
+                                    ? l10n.loginScreenEmailRequired
                                     : null,
                                 errorBorder: const OutlineInputBorder(
                                     borderRadius:
@@ -349,7 +353,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 20),
 
                               // Password
-                              _label('Password'),
+                              _label(l10n.authPassword),
                               const SizedBox(height: 8),
                               TextFormField(
                                 controller: _passwordController,
@@ -357,7 +361,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 textInputAction: TextInputAction.done,
                                 onFieldSubmitted: (_) => _login(),
                                 decoration: InputDecoration(
-                                  hintText: 'Enter password',
+                                  hintText: l10n.loginScreenEnterPasswordHint,
                                   filled: true,
                                   fillColor: Colors.white,
                                   contentPadding: const EdgeInsets.symmetric(
@@ -396,9 +400,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                 ),
                                 validator: (v) => (v == null || v.isEmpty)
-                                    ? 'Please enter your password'
+                                    ? l10n.loginScreenPasswordRequired
                                     : (v.length < 6
-                                        ? 'Min 6 characters'
+                                        ? l10n.loginScreenPasswordMinLength
                                         : null),
                               ),
                               const SizedBox(height: 20),
@@ -421,8 +425,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                 const Color(0xFF0f766e))),
                                       ),
                                       const SizedBox(width: 8),
-                                      const Text('Remember me',
-                                          style: TextStyle(
+                                      Text(l10n.loginScreenRememberMe,
+                                          style: const TextStyle(
                                               fontSize: 13,
                                               color: Color(0xFF4b5563))),
                                     ],
@@ -431,8 +435,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     cursor: SystemMouseCursors.click,
                                     child: GestureDetector(
                                       onTap: () {},
-                                      child: const Text('Forgot Password?',
-                                          style: TextStyle(
+                                      child: Text(l10n.loginScreenForgotPassword,
+                                          style: const TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
                                               color: Color(0xFF0f766e),
@@ -480,17 +484,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                               valueColor:
                                                   AlwaysStoppedAnimation<Color>(
                                                       Colors.white)))
-                                      : const Row(
+                                      : Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
                                           children: [
-                                            Text('LOGIN',
-                                                style: TextStyle(
+                                            Text(l10n.authLogin.toUpperCase(),
+                                                style: const TextStyle(
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.w700,
                                                     letterSpacing: 0.5)),
-                                            SizedBox(width: 10),
-                                            Icon(Icons.arrow_forward, size: 18),
+                                            const SizedBox(width: 10),
+                                            const Icon(Icons.arrow_forward, size: 18),
                                           ],
                                         ),
                                 ),
@@ -504,15 +508,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text("Don't have an account?",
+                                      Text(l10n.loginScreenNoAccount,
                                           style: TextStyle(
                                               fontSize: 13,
                                               color: Colors.grey[600])),
                                       const SizedBox(width: 4),
                                       GestureDetector(
                                         onTap: () {},
-                                        child: const Text('Register',
-                                            style: TextStyle(
+                                        child: Text(l10n.loginScreenRegisterLink,
+                                            style: const TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
                                                 color: Color(0xFFf97316))),

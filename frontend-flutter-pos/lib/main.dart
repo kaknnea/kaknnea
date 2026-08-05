@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/create_modifier.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/employee_management_screen.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/user_account_screen.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/role_management_screen.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/permission_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/modifier_management.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/phone_screen_scan.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,8 +13,10 @@ import 'core/config/app_config.dart';
 import 'core/config/pos_theme.dart';
 import 'core/models/auth_models.dart';
 import 'core/providers/auth_provider.dart';
+import 'core/providers/language_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/pos/screens/pos_screen.dart';
 import 'features/pos/screens/settings_modules_screen.dart';
@@ -19,9 +26,18 @@ import 'features/pos/screens/open_ticket_page.dart';
 import 'features/pos/screens/receipts_screen.dart';
 import 'features/pos/screens/shift_screen.dart';
 import 'features/pos/screens/table_management_screen.dart';
+import 'features/pos/screens/create_table.dart';
 import 'features/pos/screens/item_management_screen.dart';
 import 'features/pos/screens/category_management_screen.dart';
 import 'features/inventory/screens/inventory_hub_screen.dart';
+import 'features/inventory/screens/purchase_orders_screen.dart';
+import 'features/inventory/screens/transfer_orders_screen.dart';
+import 'features/inventory/screens/stock_adjustments_screen.dart';
+import 'features/inventory/screens/inventory_counts_screen.dart';
+import 'features/inventory/screens/productions_screen.dart';
+import 'features/inventory/screens/suppliers_screen.dart';
+import 'features/inventory/screens/inventory_history_screen.dart';
+import 'features/inventory/screens/inventory_valuation_screen.dart';
 import 'features/reports/screens/reports_hub_screen.dart';
 import 'features/reports/screens/sales_summary_report_screen.dart';
 import 'features/reports/screens/sales_by_item_screen.dart';
@@ -66,6 +82,14 @@ class PosApp extends ConsumerWidget {
       theme: PosTheme.lightTheme,
       darkTheme: PosTheme.darkTheme,
       themeMode: ref.watch(themeModeProvider).value,
+      locale: ref.watch(appLanguageProvider).toLocale(),
+      supportedLocales: const [Locale('en'), Locale('km')],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       routes: <String, WidgetBuilder>{
         '/login': (context) => const LoginScreen(),
         '/pos': (final BuildContext context) => const PosScreen(),
@@ -75,11 +99,14 @@ class PosApp extends ConsumerWidget {
             const PosSettingsScreen(),
         '/customers': (final BuildContext context) =>
             const CustomerManagementScreen(),
+        '/add-customer': (final BuildContext context) =>
+            const CustomerFormScreen(),
         '/open-tickets': (final BuildContext context) => const OpenTicketPage(),
         '/receipts': (final BuildContext context) => const ReceiptsScreen(),
         '/shifts': (final BuildContext context) => const ShiftScreen(),
         '/tables': (final BuildContext context) =>
             const TableManagementScreen(),
+        '/add-table': (final BuildContext context) => const CreateTable(),
         // ── Item management (full CRUD) ──
         '/items': (final BuildContext context) => const ItemManagementScreen(),
         '/add-item': (final BuildContext context) => const ProductFormScreen(
@@ -91,9 +118,25 @@ class PosApp extends ConsumerWidget {
             const ModifierManagement(),
         '/create-modifier': (final BuildContext context) =>
             const CreateModifier(),
-        // ── Inventory (read-only stock lookup) ──
+        // ── Inventory Management ──
         '/inventory': (final BuildContext context) =>
             const InventoryHubScreen(),
+        '/purchase-orders': (final BuildContext context) =>
+            const PurchaseOrdersScreen(),
+        '/transfer-orders': (final BuildContext context) =>
+            const TransferOrdersScreen(),
+        '/stock-adjustments': (final BuildContext context) =>
+            const StockAdjustmentsScreen(),
+        '/inventory-counts': (final BuildContext context) =>
+            const InventoryCountsScreen(),
+        '/productions': (final BuildContext context) =>
+            const ProductionsScreen(),
+        '/suppliers': (final BuildContext context) =>
+            const SuppliersScreen(),
+        '/inventory-history': (final BuildContext context) =>
+            const InventoryHistoryScreen(),
+        '/inventory-valuation': (final BuildContext context) =>
+            const InventoryValuationScreen(),
         // ── Reports ──
         '/reports': (final BuildContext context) => const ReportsHubScreen(),
         '/report-sales-summary': (final BuildContext context) =>
@@ -113,6 +156,15 @@ class PosApp extends ConsumerWidget {
         '/report-discounts': (final BuildContext context) =>
             const DiscountsScreen(),
         '/report-taxes': (final BuildContext context) => const TaxesScreen(),
+
+        // --- employee ---
+        '/employeelist': (final BuildContext context) =>
+            const EmployeeManagementScreen(),
+        '/useraccount': (final BuildContext context) =>
+            const UserAccountScreen(),
+        '/accessRole': (final BuildContext context) =>
+            const RoleManagementScreen(),
+        '/permission': (final BuildContext context) => const PermissionScreen(),
       },
       // home: const PhoneScannerScreen(),
       home: authState.maybeWhen(

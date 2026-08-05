@@ -206,6 +206,8 @@ public class ReportDtos {
         private String paymentMethod;
         private String status;
         private boolean creditSale;
+        private Long tableId;
+        private String tableNumber;
         private List<SaleItemDetail> items;
     }
 
@@ -276,6 +278,10 @@ public class ReportDtos {
         private List<SalesSummaryFilterOption> payments;
         private Page<SalesSummaryRow> rows;
         private SalesSummaryTotals totals;
+        // Sales count/total per cashier for the filtered range — same shape
+        // as the dedicated "Sales by Cashier" report, shown here alongside
+        // the daily breakdown so it's visible without switching screens.
+        private List<CashierPerformance> cashierBreakdown;
     }
 
     @Data

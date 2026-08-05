@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../providers/cart_provider.dart';
 import '../providers/product_provider.dart';
 import '../providers/category_provider.dart';
@@ -16,6 +19,9 @@ import '../widgets/product_modifier_sheet.dart';
 import '../widgets/cart_panel.dart';
 import './_pos_drawer.dart';
 import '../widgets/phone_scanner_receiver_button.dart';
+import '../widgets/customer_display_status_button.dart';
+import '../providers/customer_display_provider.dart';
+import '../../../core/config/currency_utils.dart';
 
 /// Main POS screen with Loyverse-inspired design:
 /// - Clean white header with store branding, search, notifications
@@ -44,20 +50,28 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   Widget build(BuildContext context) {
     final prodState = ref.watch(productsProvider);
     final notifier = ref.read(productsProvider.notifier);
+    final l10n = context.l10n;
+
+    ref.listen<CartState>(cartProvider, (previous, next) {
+      ref.read(customerDisplayProvider.notifier).broadcastCartState(
+            next,
+            currencySymbol: currencySymbol('USD'),
+          );
+    });
 
     Widget productArea;
 
     if (prodState.isLoading) {
-      productArea = const Center(
+      productArea = Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(color: PosTheme.primaryGreen),
-            SizedBox(height: 16),
+            const CircularProgressIndicator(color: PosTheme.primaryGreen),
+            const SizedBox(height: 16),
             Text(
-              'Loading products...',
+              l10n.commonLoading,
               style: TextStyle(
-                color: PosTheme.textSecondary,
+                color: PosTheme.textSecondaryOf(context),
                 fontSize: 14,
               ),
             ),
@@ -79,18 +93,19 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   color: PosTheme.errorRed, size: 40),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Cannot connect to server',
+            Text(
+              l10n.errorNetwork,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                color: PosTheme.textPrimary,
+                color: PosTheme.textPrimaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Using demo data instead',
-              style: TextStyle(fontSize: 13, color: PosTheme.textSecondary),
+            Text(
+              l10n.errorSomethingWentWrong,
+              style: TextStyle(
+                  fontSize: 13, color: PosTheme.textSecondaryOf(context)),
             ),
             const SizedBox(height: 20),
             Row(
@@ -98,13 +113,13 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               children: [
                 OutlinedButton.icon(
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Retry'),
+                  label: Text(l10n.commonRetry),
                   onPressed: () => notifier.loadProducts(),
                 ),
                 const SizedBox(width: 12),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.settings, size: 18),
-                  label: const Text('Settings'),
+                  label: Text(l10n.navSettings),
                   onPressed: () => Navigator.of(context).pushNamed('/settings'),
                 ),
               ],
@@ -118,25 +133,26 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.inventory_2_outlined,
-                size: 56, color: PosTheme.textHint),
+                size: 56, color: PosTheme.textHintOf(context)),
             const SizedBox(height: 16),
-            const Text(
-              'No products available',
+            Text(
+              l10n.posEmptyCart,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w500,
-                color: PosTheme.textSecondary,
+                color: PosTheme.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Add products in Settings or connect the backend',
-              style: TextStyle(fontSize: 13, color: PosTheme.textHint),
+            Text(
+              l10n.errorNotFound,
+              style: TextStyle(
+                  fontSize: 13, color: PosTheme.textHintOf(context)),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
               icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Reload Products'),
+              label: Text(l10n.commonRefresh),
               onPressed: () => notifier.loadProducts(),
             ),
           ],
@@ -199,10 +215,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           // ── Cart sidebar (fixed 380px, right side — Loyverse standard) ──
           Container(
             width: 380,
-            decoration: const BoxDecoration(
-              color: PosTheme.backgroundCard,
+            decoration: BoxDecoration(
+              color: PosTheme.backgroundCardOf(context),
               border: Border(
-                left: BorderSide(color: PosTheme.dividerColor),
+                left: BorderSide(color: PosTheme.dividerColorOf(context)),
               ),
             ),
             child: const CartPanel(),
@@ -270,7 +286,7 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
 
     final String barcode = _barcodeCtl.text.trim();
     if (barcode.isEmpty) {
-      _showBarcodeMessage('Enter or scan a barcode', isError: true);
+      _showBarcodeMessage(context.l10n.posBarcodeHint, isError: true);
       _barcodeFocusNode.requestFocus();
       return;
     }
@@ -306,9 +322,7 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
 
   void _focusScannerInput() {
     _barcodeFocusNode.requestFocus();
-    _showBarcodeMessage(
-      'Scanner ready — scan a code or type it and press Enter',
-    );
+    _showBarcodeMessage(context.l10n.posScannerReady);
   }
 
   void _showBarcodeMessage(String message, {bool isError = false}) {
@@ -326,9 +340,13 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
 
   @override
   Widget build(BuildContext context) {
+    // This bar is always brand green (see PosTheme.lightTheme/darkTheme
+    // appBarTheme) regardless of light/dark mode, so every foreground
+    // element here is a fixed white/near-white — not the theme-aware
+    // `...Of(context)` colors, which would go dark-on-dark against it.
+    final l10n = context.l10n;
     return AppBar(
       elevation: 0,
-      backgroundColor: PosTheme.backgroundCard,
       toolbarHeight: 64,
       title: SizedBox(
         height: 64,
@@ -337,21 +355,21 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: PosTheme.primaryGreen,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
               ),
               child: const Icon(
                 Icons.point_of_sale,
-                color: Colors.white,
+                color: PosTheme.primaryGreen,
                 size: 22,
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Kaknnea POS',
-              style: TextStyle(
+            Text(
+              '${l10n.appName} ${l10n.navPos}',
+              style: const TextStyle(
                 fontWeight: FontWeight.w700,
-                color: PosTheme.textPrimary,
+                color: Colors.white,
                 fontSize: 18,
               ),
             ),
@@ -361,10 +379,10 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
               child: TextField(
                 controller: _searchCtl,
                 decoration: InputDecoration(
-                  hintText: 'Search products...',
+                  hintText: l10n.posSearchHint,
                   prefixIcon: const Icon(Icons.search, size: 20),
                   filled: true,
-                  fillColor: PosTheme.backgroundPage,
+                  fillColor: Colors.white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                     borderSide: BorderSide.none,
@@ -372,7 +390,7 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
                   contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   isDense: true,
                 ),
-                style: const TextStyle(fontSize: 14),
+                style: const TextStyle(fontSize: 14, color: Colors.black87),
               ),
             ),
             const SizedBox(width: 12),
@@ -385,7 +403,7 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submitBarcode(),
                 decoration: InputDecoration(
-                  hintText: 'Enter or scan barcode',
+                  hintText: l10n.posBarcodeHint,
                   prefixIcon: const Icon(Icons.qr_code_scanner, size: 20),
                   suffixIcon: _barcodeLookupInProgress
                       ? const Padding(
@@ -398,12 +416,12 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
                         )
                       : IconButton(
                           key: const Key('scanner_connect'),
-                          tooltip: 'Connect/focus barcode scanner',
+                          tooltip: l10n.posConnectScanner,
                           icon: const Icon(Icons.usb, size: 20),
                           onPressed: _focusScannerInput,
                         ),
                   filled: true,
-                  fillColor: PosTheme.backgroundPage,
+                  fillColor: Colors.white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                     borderSide: BorderSide.none,
@@ -411,7 +429,7 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
                   contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   isDense: true,
                 ),
-                style: const TextStyle(fontSize: 14),
+                style: const TextStyle(fontSize: 14, color: Colors.black87),
               ),
             ),
           ],
@@ -421,33 +439,54 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
         IconButton(
           icon: const Icon(
             Icons.notifications_none,
-            color: PosTheme.textSecondary,
+            color: Colors.white,
           ),
           onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Notifications coming soon'),
-              duration: Duration(seconds: 1),
+            SnackBar(
+              content: Text(l10n.posNotificationsComingSoon),
+              duration: const Duration(seconds: 1),
             ),
           ),
         ),
         // Phone scanner icon
         const PhoneScannerReceiverButton(),
+        // Customer display pairing icon
+        const CustomerDisplayStatusButton(),
+        PopupMenuButton<AppLanguage>(
+          key: const Key('language_switcher'),
+          tooltip: l10n.languageLabel,
+          icon: const Icon(Icons.language, color: Colors.white),
+          initialValue: ref.watch(appLanguageProvider),
+          onSelected: (language) =>
+              ref.read(appLanguageProvider.notifier).setLanguage(language),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: AppLanguage.en,
+              child: Text(l10n.languageEnglish),
+            ),
+            PopupMenuItem(
+              value: AppLanguage.km,
+              child: Text(l10n.languageKhmer),
+            ),
+          ],
+        ),
         IconButton(
           icon: const Icon(
             Icons.settings_outlined,
-            color: PosTheme.textSecondary,
+            color: Colors.white,
           ),
+          tooltip: l10n.navSettings,
           onPressed: () => Navigator.of(context).pushNamed('/settings'),
         ),
         const Padding(
           padding: EdgeInsets.only(right: 12, left: 4),
           child: CircleAvatar(
-            backgroundColor: PosTheme.primaryGreen,
+            backgroundColor: Colors.white,
             radius: 16,
             child: Text(
               'K',
               style: TextStyle(
-                color: Colors.white,
+                color: PosTheme.primaryGreen,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -479,6 +518,8 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final language = ref.watch(appLanguageProvider);
     final catState = ref.watch(categoriesProvider);
     final productsState = ref.watch(productsProvider);
     final products = productsState.products;
@@ -513,7 +554,7 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
     }
 
     final usedCats = [
-      Category(id: -1, nameEn: 'All Items', nameKm: 'ទាំងអស់', active: true),
+      Category(id: -1, nameEn: l10n.commonAll, nameKm: l10n.commonAll, active: true),
       ...baseCats,
     ];
 
@@ -521,9 +562,10 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
 
     return Container(
       height: 56,
-      decoration: const BoxDecoration(
-        color: PosTheme.backgroundCard,
-        border: Border(bottom: BorderSide(color: PosTheme.dividerColor)),
+      decoration: BoxDecoration(
+        color: PosTheme.backgroundCardOf(context),
+        border:
+            Border(bottom: BorderSide(color: PosTheme.dividerColorOf(context))),
       ),
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
@@ -544,20 +586,22 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? PosTheme.primaryGreen
-                      : PosTheme.backgroundPage,
+                      : PosTheme.backgroundPageOf(context),
                   borderRadius: BorderRadius.circular(PosTheme.radiusPill),
                   border: Border.all(
                     color: isSelected
                         ? PosTheme.primaryGreen
-                        : PosTheme.borderColor,
+                        : PosTheme.borderColorOf(context),
                     width: 1,
                   ),
                 ),
                 child: Center(
                   child: Text(
-                    cat.nameEn,
+                    cat.localizedName(language),
                     style: TextStyle(
-                      color: isSelected ? Colors.white : PosTheme.textSecondary,
+                      color: isSelected
+                          ? Colors.white
+                          : PosTheme.textSecondaryOf(context),
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.w400,
                       fontSize: 13,

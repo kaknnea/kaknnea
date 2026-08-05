@@ -56,7 +56,7 @@ class AppConfig {
   static const String defaultDeviceId = 'DEVICE-1';
   // App Info
   // ignore: public_member_api_docs
-  static const String appName = 'D1 Scan QR';
+  static const String appName = 'KAKNNEA';
 
   /// Key for storing held orders in SharedPreferences
   static const String heldOrdersKey = 'held_orders';

@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/utils/l10n_extensions.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../services/printing/bluetooth_printer_transport.dart';
+import '../services/printing/printer_profile.dart';
+import '../services/printing/receipt_view_model.dart';
+import '../services/printing/thermal_printer_service.dart';
 import '../services/settings_service.dart';
 
 class SettingsModulesScreen extends ConsumerStatefulWidget {
@@ -27,7 +36,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   bool _savingPrinters = false;
 
   late final TextEditingController _languageCtl;
-  late final TextEditingController _currencyCtl;
+  String? _selectedCurrencyCode;
   late final TextEditingController _receiptFooterCtl;
   late final TextEditingController _businessNameCtl;
   late final TextEditingController _addressCtl;
@@ -42,11 +51,22 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   bool _showKhqr = false;
   bool _showTax = true;
 
+  // ── Direct thermal printer config (device-local, separate from the
+  // backend-persisted `printers` settings above — see PrinterConfig) ──
+  PrinterTransportType _transportType = PrinterTransportType.pdfDriver;
+  PrinterPaperSize _paperSize = PrinterPaperSize.mm80;
+  String? _bluetoothAddress;
+  late final TextEditingController _networkHostCtl;
+  late final TextEditingController _networkPortCtl;
+  late final TextEditingController _usbVendorCtl;
+  late final TextEditingController _usbProductCtl;
+  bool _savingThermalConfig = false;
+  bool _testPrinting = false;
+
   @override
   void initState() {
     super.initState();
     _languageCtl = TextEditingController();
-    _currencyCtl = TextEditingController();
     _receiptFooterCtl = TextEditingController();
     _businessNameCtl = TextEditingController();
     _addressCtl = TextEditingController();
@@ -56,13 +76,17 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _printerTypeCtl = TextEditingController();
     _printerAddressCtl = TextEditingController();
     _printerFooterCtl = TextEditingController();
+    _networkHostCtl = TextEditingController();
+    _networkPortCtl = TextEditingController(text: '9100');
+    _usbVendorCtl = TextEditingController();
+    _usbProductCtl = TextEditingController();
     Future.microtask(_load);
+    Future.microtask(_loadThermalConfig);
   }
 
   @override
   void dispose() {
     _languageCtl.dispose();
-    _currencyCtl.dispose();
     _receiptFooterCtl.dispose();
     _businessNameCtl.dispose();
     _addressCtl.dispose();
@@ -72,7 +96,106 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _printerTypeCtl.dispose();
     _printerAddressCtl.dispose();
     _printerFooterCtl.dispose();
+    _networkHostCtl.dispose();
+    _networkPortCtl.dispose();
+    _usbVendorCtl.dispose();
+    _usbProductCtl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadThermalConfig() async {
+    final config = await ref.read(thermalPrinterServiceProvider).loadConfig();
+    if (!mounted) return;
+    setState(() {
+      _transportType = config.transportType;
+      _paperSize = config.paperSize;
+      _bluetoothAddress = config.bluetoothAddress;
+      _networkHostCtl.text = config.networkHost ?? '';
+      _networkPortCtl.text = '${config.networkPort}';
+      _usbVendorCtl.text = config.usbVendorId?.toString() ?? '';
+      _usbProductCtl.text = config.usbProductId?.toString() ?? '';
+    });
+  }
+
+  Future<void> _saveThermalConfig() async {
+    final l10n = context.l10n;
+    setState(() => _savingThermalConfig = true);
+    try {
+      final config = PrinterConfig(
+        transportType: _transportType,
+        paperSize: _paperSize,
+        bluetoothAddress: _bluetoothAddress,
+        usbVendorId: int.tryParse(_usbVendorCtl.text.trim()),
+        usbProductId: int.tryParse(_usbProductCtl.text.trim()),
+        networkHost: _networkHostCtl.text.trim().isEmpty
+            ? null
+            : _networkHostCtl.text.trim(),
+        networkPort: int.tryParse(_networkPortCtl.text.trim()) ?? 9100,
+      );
+      await ref.read(thermalPrinterServiceProvider).saveConfig(config);
+      _toast(l10n.settingsPrinters);
+    } finally {
+      if (mounted) setState(() => _savingThermalConfig = false);
+    }
+  }
+
+  Future<void> _testPrint() async {
+    final l10n = context.l10n;
+    final language = ref.read(appLanguageProvider);
+    setState(() => _testPrinting = true);
+    try {
+      final config = PrinterConfig(
+        transportType: _transportType,
+        paperSize: _paperSize,
+        bluetoothAddress: _bluetoothAddress,
+        usbVendorId: int.tryParse(_usbVendorCtl.text.trim()),
+        usbProductId: int.tryParse(_usbProductCtl.text.trim()),
+        networkHost: _networkHostCtl.text.trim().isEmpty
+            ? null
+            : _networkHostCtl.text.trim(),
+        networkPort: int.tryParse(_networkPortCtl.text.trim()) ?? 9100,
+      );
+      final sample = _sampleReceipt(language, l10n);
+      if (config.transportType == PrinterTransportType.pdfDriver) {
+        _toast(l10n.printerTestPrint);
+      } else {
+        if (!mounted) return;
+        await ref
+            .read(thermalPrinterServiceProvider)
+            .printReceipt(context, sample, config);
+      }
+      if (mounted) _toast(l10n.printerPrintSuccess);
+    } catch (e) {
+      if (mounted) {
+        _toast(e is ApiException ? e.message : l10n.printerPrintFailed,
+            isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _testPrinting = false);
+    }
+  }
+
+  ReceiptViewModel _sampleReceipt(AppLanguage language, AppLocalizations l10n) {
+    return ReceiptViewModel(
+      language: language,
+      businessName: l10n.appName,
+      invoiceNumber: 'TEST-0001',
+      date: '01/01/2026',
+      time: '12:00:00',
+      lines: [
+        ReceiptLineViewModel(
+          name: language.isKhmer ? 'ទំនិញសាកល្បង' : 'Test Item',
+          qty: 1,
+          unitPrice: 1.00,
+          lineTotal: 1.00,
+        ),
+      ],
+      subtotal: 1.00,
+      total: 1.00,
+      paidAmount: 1.00,
+      currencyCode: 'USD',
+      footer: l10n.receiptThankYou,
+    );
   }
 
   /// Formats a 0-1 tax fraction from the backend as a percent string for
@@ -100,7 +223,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       final currencies = await service.getCurrencies();
 
       _languageCtl.text = '${general['defaultLanguage'] ?? ''}';
-      _currencyCtl.text = '${general['currency'] ?? ''}';
+      _selectedCurrencyCode = (general['currency'] as String?)?.toUpperCase();
       _receiptFooterCtl.text = '${general['receiptFooter'] ?? ''}';
       _businessNameCtl.text = '${company['businessName'] ?? ''}';
       _addressCtl.text = '${company['address'] ?? ''}';
@@ -126,28 +249,34 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   }
 
   Future<void> _saveGeneral() async {
+    final l10n = context.l10n;
+    if (_selectedCurrencyCode == null || _selectedCurrencyCode!.isEmpty) {
+      _toast(l10n.errorValidation, isError: true);
+      return;
+    }
     final service = ref.read(settingsServiceProvider);
     setState(() => _savingGeneral = true);
     try {
       await service.updateGeneral({
         'defaultLanguage': _languageCtl.text.trim(),
-        'currency': _currencyCtl.text.trim(),
+        'currency': _selectedCurrencyCode,
         'receiptFooter': _receiptFooterCtl.text.trim(),
         'showKhqr': _showKhqr,
         'requireShiftForSales': _requireShiftForSales,
       });
-      _toast('General settings saved');
+      ref.invalidate(currencyCodeProvider);
+      _toast(l10n.settingsSaveGeneral);
     } catch (e) {
-      _toast(e is ApiException ? e.message : 'Failed to save: $e',
-          isError: true);
+      _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
     } finally {
       if (mounted) setState(() => _savingGeneral = false);
     }
   }
 
   Future<void> _saveCompany() async {
+    final l10n = context.l10n;
     if (_businessNameCtl.text.trim().isEmpty) {
-      _toast('Business name is required', isError: true);
+      _toast(l10n.formPleaseEnterValue, isError: true);
       return;
     }
     final service = ref.read(settingsServiceProvider);
@@ -159,19 +288,19 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'phone': _phoneCtl.text.trim(),
         'receiptFooter': _receiptFooterCtl.text.trim(),
       });
-      _toast('Company profile saved');
+      _toast(l10n.settingsCompanyProfile);
     } catch (e) {
-      _toast(e is ApiException ? e.message : 'Failed to save: $e',
-          isError: true);
+      _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
     } finally {
       if (mounted) setState(() => _savingCompany = false);
     }
   }
 
   Future<void> _saveTax() async {
+    final l10n = context.l10n;
     final percent = double.tryParse(_taxRatePercentCtl.text.trim());
     if (percent == null || percent < 0 || percent > 100) {
-      _toast('Enter a tax rate between 0 and 100', isError: true);
+      _toast(l10n.formInvalidValue, isError: true);
       return;
     }
     final service = ref.read(settingsServiceProvider);
@@ -181,16 +310,16 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'taxRate': percent / 100,
         'showTax': _showTax,
       });
-      _toast('Tax settings saved');
+      _toast(l10n.settingsTax);
     } catch (e) {
-      _toast(e is ApiException ? e.message : 'Failed to save: $e',
-          isError: true);
+      _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
     } finally {
       if (mounted) setState(() => _savingTax = false);
     }
   }
 
   Future<void> _savePrinters() async {
+    final l10n = context.l10n;
     final service = ref.read(settingsServiceProvider);
     setState(() => _savingPrinters = true);
     try {
@@ -200,16 +329,16 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'printerAddress': _printerAddressCtl.text.trim(),
         'invoiceFooter': _printerFooterCtl.text.trim(),
       });
-      _toast('Printer settings saved');
+      _toast(l10n.settingsPrinters);
     } catch (e) {
-      _toast(e is ApiException ? e.message : 'Failed to save: $e',
-          isError: true);
+      _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
     } finally {
       if (mounted) setState(() => _savingPrinters = false);
     }
   }
 
   Future<void> _togglePaymentMethod(int index, bool active) async {
+    final l10n = context.l10n;
     final method = _paymentMethods[index];
     final id = method['id'];
     setState(() {
@@ -225,12 +354,12 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         _paymentMethods = List<Map<String, dynamic>>.from(_paymentMethods);
         _paymentMethods[index] = method;
       });
-      _toast(e is ApiException ? e.message : 'Failed to update: $e',
-          isError: true);
+      _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
     }
   }
 
   Future<void> _toggleCurrency(int index, bool active) async {
+    final l10n = context.l10n;
     final currency = _currencies[index];
     final id = currency['id'];
     setState(() {
@@ -246,8 +375,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         _currencies = List<Map<String, dynamic>>.from(_currencies);
         _currencies[index] = currency;
       });
-      _toast(e is ApiException ? e.message : 'Failed to update: $e',
-          isError: true);
+      _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
     }
   }
 
@@ -263,14 +391,15 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(l10n.settingsTitle),
         actions: [
           IconButton(
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh),
-            tooltip: 'Reload',
+            tooltip: l10n.commonRefresh,
           ),
         ],
       ),
@@ -284,16 +413,18 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                     padding: const EdgeInsets.all(PosTheme.spacingLg),
                     children: [
                       _SectionCard(
-                        title: 'General',
+                        title: l10n.settingsGeneral,
                         icon: Icons.tune,
                         children: [
-                          _textField(_languageCtl, 'Default language'),
-                          _textField(_currencyCtl, 'Currency code'),
-                          _textField(_receiptFooterCtl, 'Receipt footer'),
+                          _textField(
+                              _languageCtl, l10n.settingsDefaultLanguage),
+                          _currencyDropdown(),
+                          _textField(
+                              _receiptFooterCtl, l10n.settingsReceiptFooter),
                           SwitchListTile(
                             value: _requireShiftForSales,
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Require shift for sales'),
+                            title: Text(l10n.settingsRequireShiftForSales),
                             onChanged: (value) => setState(
                               () => _requireShiftForSales = value,
                             ),
@@ -301,9 +432,30 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                           SwitchListTile(
                             value: _showKhqr,
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Show KHQR on receipts'),
+                            title: Text(l10n.settingsShowKhqrOnReceipts),
                             onChanged: (value) =>
                                 setState(() => _showKhqr = value),
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.language, size: 20),
+                            title: Text(l10n.settingsLanguage),
+                            trailing: SegmentedButton<AppLanguage>(
+                              segments: [
+                                ButtonSegment(
+                                  value: AppLanguage.en,
+                                  label: Text(l10n.languageEnglish),
+                                ),
+                                ButtonSegment(
+                                  value: AppLanguage.km,
+                                  label: Text(l10n.languageKhmer),
+                                ),
+                              ],
+                              selected: {ref.watch(appLanguageProvider)},
+                              onSelectionChanged: (selection) => ref
+                                  .read(appLanguageProvider.notifier)
+                                  .setLanguage(selection.first),
+                            ),
                           ),
                           SwitchListTile(
                             value: ref.watch(themeModeProvider).value ==
@@ -316,43 +468,43 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                                   : Icons.light_mode,
                               size: 20,
                             ),
-                            title: const Text('Dark mode'),
+                            title: Text(l10n.settingsDarkMode),
                             onChanged: (value) {
                               ref.read(themeModeProvider.notifier).toggle();
                             },
                           ),
                           _saveButton(
-                            'Save General',
+                            l10n.settingsSaveGeneral,
                             _savingGeneral,
                             _saveGeneral,
                           ),
                         ],
                       ),
                       _SectionCard(
-                        title: 'Company Profile',
+                        title: l10n.settingsCompanyProfile,
                         icon: Icons.storefront_outlined,
                         children: [
-                          _textField(_businessNameCtl, 'Business name'),
-                          _textField(_addressCtl, 'Address'),
+                          _textField(_businessNameCtl, l10n.formName),
+                          _textField(_addressCtl, l10n.formAddress),
                           _textField(
                             _phoneCtl,
-                            'Phone',
+                            l10n.formPhone,
                             keyboardType: TextInputType.phone,
                           ),
                           _saveButton(
-                            'Save Company',
+                            l10n.settingsSaveCompany,
                             _savingCompany,
                             _saveCompany,
                           ),
                         ],
                       ),
                       _SectionCard(
-                        title: 'Tax',
+                        title: l10n.settingsTax,
                         icon: Icons.receipt_long_outlined,
                         children: [
                           _textField(
                             _taxRatePercentCtl,
-                            'Tax rate',
+                            l10n.settingsTaxRateLabel,
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -366,33 +518,38 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                           SwitchListTile(
                             value: _showTax,
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Show tax on documents'),
+                            title: Text(l10n.receiptTax),
                             onChanged: (value) =>
                                 setState(() => _showTax = value),
                           ),
-                          _saveButton('Save Tax', _savingTax, _saveTax),
+                          _saveButton(l10n.settingsSaveTax, _savingTax, _saveTax),
                         ],
                       ),
                       _SectionCard(
-                        title: 'Printers',
+                        title: l10n.settingsPrinters,
                         icon: Icons.print_outlined,
                         children: [
-                          _textField(_printerNameCtl, 'Printer name'),
-                          _textField(_printerTypeCtl, 'Printer type'),
-                          _textField(_printerAddressCtl, 'Printer address'),
-                          _textField(_printerFooterCtl, 'Invoice footer'),
+                          _textField(_printerNameCtl, l10n.formName),
+                          _textField(
+                              _printerTypeCtl, l10n.printerTransportType),
+                          _textField(
+                              _printerAddressCtl, l10n.printerIpAddress),
+                          _textField(
+                              _printerFooterCtl, l10n.settingsReceiptFooter),
                           _saveButton(
-                            'Save Printers',
+                            l10n.settingsSavePrinters,
                             _savingPrinters,
                             _savePrinters,
                           ),
+                          const Divider(height: PosTheme.spacingXl),
+                          _thermalPrinterSection(l10n),
                         ],
                       ),
                       _SectionCard(
-                        title: 'Payment Methods',
+                        title: l10n.settingsPaymentMethods,
                         icon: Icons.payments_outlined,
                         children: _paymentMethods.isEmpty
-                            ? [_emptyState('No payment methods configured')]
+                            ? [_emptyState(l10n.commonNone)]
                             : _paymentMethods
                                 .asMap()
                                 .entries
@@ -412,7 +569,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                                 .toList(),
                       ),
                       _SectionCard(
-                        title: 'POS Settings',
+                        title: l10n.settingsPosSettings,
                         icon: Icons.point_of_sale,
                         children: [
                           ListTile(
@@ -430,8 +587,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                                 size: 20,
                               ),
                             ),
-                            title: const Text('Sale Screen & Receipts'),
-                            subtitle: const Text('Layout, rounding, printing'),
+                            title: Text(l10n.settingsPosSettings),
+                            subtitle: Text(l10n.settingsReceiptFooter),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context)
                                 .pushNamed('/pos-settings'),
@@ -439,10 +596,10 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         ],
                       ),
                       _SectionCard(
-                        title: 'Currencies',
+                        title: l10n.settingsCurrencies,
                         icon: Icons.currency_exchange,
                         children: _currencies.isEmpty
-                            ? [_emptyState('No currencies configured')]
+                            ? [_emptyState(l10n.commonNone)]
                             : _currencies
                                 .asMap()
                                 .entries
@@ -455,7 +612,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                                       '${entry.value['code']} ${entry.value['symbol'] ?? ''}',
                                     ),
                                     subtitle: Text('${entry.value['name']}'
-                                        '${entry.value['defaultCurrency'] == true ? ' · Default' : ''}'),
+                                        '${entry.value['defaultCurrency'] == true ? ' · ${l10n.commonActive}' : ''}'),
                                     onChanged: (value) =>
                                         _toggleCurrency(entry.key, value),
                                   ),
@@ -473,7 +630,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       padding: const EdgeInsets.symmetric(vertical: PosTheme.spacingMd),
       child: Text(
         message,
-        style: const TextStyle(color: PosTheme.textSecondary),
+        style: TextStyle(color: PosTheme.textSecondaryOf(context)),
       ),
     );
   }
@@ -495,6 +652,154 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
           labelText: label,
           suffixText: suffixText,
         ),
+      ),
+    );
+  }
+
+  /// Direct thermal printer configuration (req. 10-13): which transport to
+  /// use for raw ESC/POS printing — Bluetooth, USB or Network — plus paper
+  /// width. Kept separate from the backend `printers` fields above, which
+  /// only describe a document label/footer, not a live connection.
+  Widget _thermalPrinterSection(AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<PrinterTransportType>(
+          initialValue: _transportType,
+          decoration: InputDecoration(labelText: l10n.printerTransportType),
+          items: [
+            DropdownMenuItem(
+              value: PrinterTransportType.pdfDriver,
+              child: Text(l10n.printerPdfDriver),
+            ),
+            DropdownMenuItem(
+              value: PrinterTransportType.bluetooth,
+              child: Text(l10n.printerBluetooth),
+            ),
+            DropdownMenuItem(
+              value: PrinterTransportType.usb,
+              child: Text(l10n.printerUsb),
+            ),
+            DropdownMenuItem(
+              value: PrinterTransportType.network,
+              child: Text(l10n.printerNetwork),
+            ),
+          ],
+          onChanged: (value) =>
+              setState(() => _transportType = value ?? _transportType),
+        ),
+        const SizedBox(height: PosTheme.spacingMd),
+        DropdownButtonFormField<PrinterPaperSize>(
+          initialValue: _paperSize,
+          decoration: InputDecoration(labelText: l10n.printerPaperSize),
+          items: [
+            DropdownMenuItem(
+              value: PrinterPaperSize.mm58,
+              child: Text(l10n.printerPaper58mm),
+            ),
+            DropdownMenuItem(
+              value: PrinterPaperSize.mm80,
+              child: Text(l10n.printerPaper80mm),
+            ),
+          ],
+          onChanged: (value) =>
+              setState(() => _paperSize = value ?? _paperSize),
+        ),
+        const SizedBox(height: PosTheme.spacingMd),
+        if (_transportType == PrinterTransportType.bluetooth)
+          FutureBuilder<List<BluetoothInfo>>(
+            future: BluetoothPrinterTransport.pairedDevices(),
+            builder: (context, snapshot) {
+              final devices = snapshot.data ?? const [];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
+                child: DropdownButtonFormField<String>(
+                  initialValue: devices.any((d) => d.macAdress == _bluetoothAddress)
+                      ? _bluetoothAddress
+                      : null,
+                  decoration:
+                      InputDecoration(labelText: l10n.printerSelectDevice),
+                  items: devices
+                      .map((d) => DropdownMenuItem(
+                            value: d.macAdress,
+                            child: Text('${d.name} (${d.macAdress})'),
+                          ))
+                      .toList(),
+                  onChanged: (value) =>
+                      setState(() => _bluetoothAddress = value),
+                ),
+              );
+            },
+          ),
+        if (_transportType == PrinterTransportType.usb) ...[
+          _textField(_usbVendorCtl, 'Vendor ID',
+              keyboardType: TextInputType.number),
+          _textField(_usbProductCtl, 'Product ID',
+              keyboardType: TextInputType.number),
+        ],
+        if (_transportType == PrinterTransportType.network) ...[
+          _textField(_networkHostCtl, l10n.printerIpAddress),
+          _textField(_networkPortCtl, l10n.printerPort,
+              keyboardType: TextInputType.number),
+        ],
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _testPrinting ? null : _testPrint,
+              icon: _testPrinting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.print, size: 18),
+              label: Text(l10n.printerTestPrint),
+            ),
+            const SizedBox(width: PosTheme.spacingSm),
+            _saveButton(l10n.commonSave, _savingThermalConfig, _saveThermalConfig),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// The currency picker for General settings. Options come from the
+  /// Currencies section below (active currencies); the currently selected
+  /// code is always included even if it isn't in that list, so a legacy
+  /// value never disappears from the field.
+  Widget _currencyDropdown() {
+    final options = <String>{
+      for (final currency in _currencies)
+        if (currency['active'] == true) '${currency['code']}',
+      if (_selectedCurrencyCode != null &&
+          _selectedCurrencyCode!.isNotEmpty)
+        _selectedCurrencyCode!,
+    }.toList()
+      ..sort();
+    final byCode = {
+      for (final currency in _currencies) '${currency['code']}': currency,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
+      child: DropdownButtonFormField<String>(
+        initialValue: options.contains(_selectedCurrencyCode)
+            ? _selectedCurrencyCode
+            : null,
+        decoration: InputDecoration(labelText: context.l10n.settingsCurrencies),
+        items: options
+            .map(
+              (code) => DropdownMenuItem(
+                value: code,
+                child: Text(
+                  byCode[code] != null
+                      ? '$code · ${byCode[code]!['name']} (${byCode[code]!['symbol'] ?? ''})'
+                      : code,
+                ),
+              ),
+            )
+            .toList(),
+        onChanged: (value) => setState(() => _selectedCurrencyCode = value),
       ),
     );
   }
@@ -543,13 +848,13 @@ class _ErrorView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: PosTheme.textSecondary),
+              style: TextStyle(color: PosTheme.textSecondaryOf(context)),
             ),
             const SizedBox(height: PosTheme.spacingLg),
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
+              label: Text(context.l10n.commonRetry),
             ),
           ],
         ),
@@ -575,9 +880,9 @@ class _SectionCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: PosTheme.spacingLg),
       padding: const EdgeInsets.all(PosTheme.spacingLg),
       decoration: BoxDecoration(
-        color: PosTheme.backgroundCard,
+        color: PosTheme.backgroundCardOf(context),
         borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        border: Border.all(color: PosTheme.borderColor),
+        border: Border.all(color: PosTheme.borderColorOf(context)),
         boxShadow: PosTheme.cardShadow,
       ),
       child: Column(
@@ -589,10 +894,10 @@ class _SectionCard extends StatelessWidget {
               const SizedBox(width: PosTheme.spacingSm),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: PosTheme.fontSizeLg,
                   fontWeight: FontWeight.w700,
-                  color: PosTheme.textPrimary,
+                  color: PosTheme.textPrimaryOf(context),
                 ),
               ),
             ],
@@ -629,10 +934,12 @@ class _PaymentMethodTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: active ? Colors.white : PosTheme.backgroundPage,
+        color: active ? Colors.white : PosTheme.backgroundPageOf(context),
         borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
         border: Border.all(
-          color: active ? PosTheme.borderColor : PosTheme.dividerColor,
+          color: active
+              ? PosTheme.borderColorOf(context)
+              : PosTheme.dividerColorOf(context),
         ),
       ),
       child: ListTile(
@@ -647,7 +954,7 @@ class _PaymentMethodTile extends StatelessWidget {
           ),
           child: Icon(
             iconData,
-            color: active ? color : PosTheme.textHint,
+            color: active ? color : PosTheme.textHintOf(context),
             size: 20,
           ),
         ),
@@ -656,14 +963,16 @@ class _PaymentMethodTile extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 14,
-            color: active ? PosTheme.textPrimary : PosTheme.textHint,
+            color: active
+                ? PosTheme.textPrimaryOf(context)
+                : PosTheme.textHintOf(context),
           ),
         ),
         subtitle: Text(
           code,
           style: TextStyle(
             fontSize: 11,
-            color: active ? PosTheme.textHint : PosTheme.textHint,
+            color: PosTheme.textHintOf(context),
           ),
         ),
         trailing: Switch(

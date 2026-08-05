@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/category_tabs.dart';
+
+import 'test_l10n_helper.dart';
 
 void main() {
   testWidgets('CategoryTabs shows all categories and handles taps',
@@ -12,7 +15,9 @@ void main() {
     ];
     int? selected;
 
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
       home: Scaffold(
         body: CategoryTabs(
           categories: categories,
@@ -20,7 +25,7 @@ void main() {
           onSelected: (id) => selected = id,
         ),
       ),
-    ));
+    )));
     await tester.pumpAndSettle();
 
     // should render "All" plus each category name and icon
@@ -48,7 +53,9 @@ void main() {
       Category(id: 1, nameEn: 'Foo', nameKm: 'ហ្វូ', active: true),
       Category(id: 2, nameEn: 'Bar', nameKm: 'បារ', active: true),
     ];
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
       home: Scaffold(
         body: SizedBox(
           height: 300,
@@ -60,7 +67,7 @@ void main() {
           ),
         ),
       ),
-    ));
+    )));
     await tester.pumpAndSettle();
 
     // verify that the tabs scroll vertically by checking the

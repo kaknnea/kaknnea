@@ -5,6 +5,9 @@ import '../../../core/config/currency_utils.dart';
 import '../models/receipt_models.dart';
 import '../providers/receipt_provider.dart';
 import '../services/sale_service.dart';
+import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/providers/language_provider.dart';
 
 class ReceiptsScreen extends ConsumerStatefulWidget {
   final int? initialSaleId;
@@ -59,7 +62,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final displaySales = state.filteredSales;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Receipts'),
+        automaticallyImplyLeading: true,
+        title: Text(context.l10n.navReceipts),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -101,27 +105,52 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             child: TextField(
               controller: _searchCtl,
               decoration: InputDecoration(
-                hintText: 'Search by invoice, customer...',
+                hintText: context.l10n.receiptsScreenSearchHint,
                 prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchCtl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchCtl.clear();
+
+                          ref.read(receiptProvider.notifier).setSearchQuery('');
+
+                          setState(() {});
+                        },
+                      )
+                    : null,
                 filled: true,
                 fillColor: PosTheme.backgroundPage,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                  borderRadius: BorderRadius.circular(
+                    PosTheme.radiusMedium,
+                  ),
                   borderSide: BorderSide.none,
                 ),
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 0,
+                ),
               ),
               style: const TextStyle(fontSize: 14),
-              onChanged: (v) =>
-                  ref.read(receiptProvider.notifier).setSearchQuery(v),
+              onChanged: (value) {
+                ref.read(receiptProvider.notifier).setSearchQuery(value);
+
+                setState(() {});
+              },
             ),
           ),
           const SizedBox(width: 12),
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Shift')),
-              ButtonSegment(value: true, label: Text('All')),
+            segments: [
+              ButtonSegment(
+                value: false,
+                label: Text(context.l10n.receiptsScreenShiftSegment),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text(context.l10n.commonAll),
+              ),
             ],
             selected: {_showAllSales},
             onSelectionChanged: (v) {
@@ -160,7 +189,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               padding: const EdgeInsets.only(right: 6),
               child: FilterChip(
                 label: Text(
-                  status ?? 'All',
+                  status ?? context.l10n.commonAll,
                   style: TextStyle(
                       fontSize: 12, color: selected ? Colors.white : null),
                 ),
@@ -197,7 +226,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text(
-              '${displaySales.length} receipt${displaySales.length == 1 ? '' : 's'}',
+              context.l10n.receiptsScreenReceiptCount(
+                displaySales.length.toString(),
+              ),
               style: TextStyle(fontSize: 12, color: PosTheme.textSecondary),
             ),
           ),
@@ -272,13 +303,13 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             Icon(Icons.receipt_long_outlined,
                 size: 56, color: Colors.grey[300]),
             const SizedBox(height: 16),
-            Text('No receipts yet',
+            Text(context.l10n.receiptsScreenEmptyTitle,
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: Colors.grey[500])),
             const SizedBox(height: 6),
-            Text('Complete a sale to see it here',
+            Text(context.l10n.receiptsScreenEmptySubtitle,
                 style: TextStyle(fontSize: 13, color: Colors.grey[400])),
           ],
         ),
@@ -293,7 +324,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         children: [
           Icon(Icons.touch_app, size: 40, color: Colors.grey[300]),
           const SizedBox(height: 12),
-          Text('Tap a receipt to view details',
+          Text(context.l10n.receiptsScreenSelectHint,
               style: TextStyle(color: Colors.grey[500], fontSize: 14)),
         ],
       ),
@@ -347,7 +378,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          sale.invoiceNumber ?? 'Sale #${sale.id}',
+                          sale.invoiceNumber ??
+                              context.l10n.receiptsScreenSaleFallback(
+                                sale.id.toString(),
+                              ),
                           style: const TextStyle(
                               fontSize: 14, fontWeight: FontWeight.w600),
                         ),
@@ -355,7 +389,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         Row(
                           children: [
                             Text(
-                              sale.customerName ?? 'Walk-in',
+                              sale.customerName ??
+                                  context.l10n.receiptsScreenWalkIn,
                               style: TextStyle(
                                   fontSize: 12, color: PosTheme.textSecondary),
                             ),
@@ -417,10 +452,18 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       final dt = DateTime.parse(iso);
       final now = DateTime.now();
       final diff = now.difference(dt);
-      if (diff.inMinutes < 1) return 'just now';
-      if (diff.inHours < 1) return '${diff.inMinutes}m ago';
-      if (diff.inHours < 24) return '${diff.inHours}h ago';
-      if (diff.inDays < 7) return '${diff.inDays}d ago';
+      if (diff.inMinutes < 1) return context.l10n.receiptsScreenJustNow;
+      if (diff.inHours < 1) {
+        return context.l10n.receiptsScreenMinutesAgo(
+          diff.inMinutes.toString(),
+        );
+      }
+      if (diff.inHours < 24) {
+        return context.l10n.receiptsScreenHoursAgo(diff.inHours.toString());
+      }
+      if (diff.inDays < 7) {
+        return context.l10n.receiptsScreenDaysAgo(diff.inDays.toString());
+      }
       return '${dt.month}/${dt.day}';
     } catch (_) {
       return iso;
@@ -454,7 +497,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             children: [
               // ═══ HEADER ═══
               Center(
-                  child: Text('KAKNNEA',
+                  child: Text(context.l10n.appName,
                       style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
@@ -472,7 +515,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                             TextStyle(fontSize: 9, color: Colors.grey[500]))),
               if (receipt.phone != null)
                 Center(
-                    child: Text('Tel: ${receipt.phone!}',
+                    child: Text(
+                        context.l10n.receiptsScreenTelLabel(receipt.phone!),
                         style:
                             TextStyle(fontSize: 9, color: Colors.grey[500]))),
               const SizedBox(height: 14),
@@ -480,16 +524,20 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               const SizedBox(height: 14),
 
               // ═══ INFO ═══
-              _infoLine(
-                  'Receipt No.', receipt.saleNumber ?? '#${receipt.saleId}'),
+              _infoLine(context.l10n.receiptsScreenReceiptNoLabel,
+                  receipt.saleNumber ?? '#${receipt.saleId}'),
               if (receipt.createdAt != null)
-                _infoLine('Date', receipt.createdAt!),
+                _infoLine(context.l10n.receiptDate, receipt.createdAt!),
               if (receipt.cashierName != null)
-                _infoLine('Cashier', receipt.cashierName!),
+                _infoLine(context.l10n.receiptCashier, receipt.cashierName!),
               if (receipt.customerName != null)
-                _infoLine('Customer', receipt.customerName!),
+                _infoLine(
+                    context.l10n.receiptCustomer, receipt.customerName!),
               if (receipt.orderMode != null)
-                _infoLine('Mode', receipt.orderMode!),
+                _infoLine(
+                    context.l10n.receiptsScreenModeLabel, receipt.orderMode!),
+              if (receipt.tableNumber != null && receipt.tableNumber!.isNotEmpty)
+                _infoLine(context.l10n.receiptTable, receipt.tableNumber!),
               const SizedBox(height: 14),
               _miniDivider,
               const SizedBox(height: 14),
@@ -498,7 +546,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('Description',
+                  Text(context.l10n.receiptsScreenDescriptionHeader,
                       style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
@@ -506,7 +554,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   const Spacer(),
                   SizedBox(
                       width: 30,
-                      child: Text('Qty',
+                      child: Text(context.l10n.receiptQty,
                           textAlign: TextAlign.right,
                           style: TextStyle(
                               fontSize: 9,
@@ -514,7 +562,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                               color: Colors.grey[700]))),
                   SizedBox(
                       width: 58,
-                      child: Text('Total',
+                      child: Text(context.l10n.receiptTotal,
                           textAlign: TextAlign.right,
                           style: TextStyle(
                               fontSize: 9,
@@ -545,7 +593,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(p.method ?? 'Payment',
+                            Text(
+                                p.method ??
+                                    context.l10n.receiptsScreenPaymentFallback,
                                 style: const TextStyle(fontSize: 12)),
                             Text(_fmt(p.amount),
                                 style: const TextStyle(
@@ -583,8 +633,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     TextButton.icon(
                       onPressed: () => _showRefundDialog(context, receipt),
                       icon: const Icon(Icons.replay, size: 16),
-                      label:
-                          const Text('Refund', style: TextStyle(fontSize: 13)),
+                      label: Text(context.l10n.receiptsScreenRefund,
+                          style: const TextStyle(fontSize: 13)),
                       style: TextButton.styleFrom(
                           foregroundColor: Colors.redAccent),
                     ),
@@ -593,27 +643,29 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     onSelected: (value) {
                       if (value == 'print') {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content:
-                                  Text('Print receipt - connect a printer')),
+                          SnackBar(
+                              content: Text(
+                                  context.l10n.receiptsScreenPrintNotConnected)),
                         );
                       } else if (value == 'email') {
                         _showEmailDialog(context, receipt);
                       }
                     },
                     itemBuilder: (_) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                           value: 'print',
                           child: ListTile(
-                              leading: Icon(Icons.print, size: 20),
-                              title: Text('Print Receipt'),
+                              leading: const Icon(Icons.print, size: 20),
+                              title:
+                                  Text(context.l10n.receiptsScreenPrintReceipt),
                               dense: true,
                               contentPadding: EdgeInsets.zero)),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                           value: 'email',
                           child: ListTile(
-                              leading: Icon(Icons.email, size: 20),
-                              title: Text('Send by Email'),
+                              leading: const Icon(Icons.email, size: 20),
+                              title: Text(
+                                  context.l10n.receiptsScreenSendByEmail),
                               dense: true,
                               contentPadding: EdgeInsets.zero)),
                     ],
@@ -630,8 +682,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                             TextStyle(fontSize: 10, color: Colors.grey[500])))
               else ...[
                 Center(
-                    child: const Text('Thank you ❤️',
-                        style: TextStyle(
+                    child: Text(context.l10n.receiptsScreenThankYouFooter,
+                        style: const TextStyle(
                             fontSize: 11, fontWeight: FontWeight.w700))),
                 const SizedBox(height: 4),
                 Center(
@@ -640,7 +692,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                             TextStyle(fontSize: 8, color: Colors.grey[500]))),
                 const SizedBox(height: 2),
                 Center(
-                    child: Text('Powered by KAKNNEA',
+                    child: Text(context.l10n.receiptsScreenPoweredBy,
                         style:
                             TextStyle(fontSize: 7, color: Colors.grey[500]))),
               ],
@@ -678,17 +730,17 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Email Receipt'),
+        title: Text(context.l10n.receiptsScreenEmailDialogTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Enter the customer\'s email address:'),
+            Text(context.l10n.receiptsScreenEmailDialogBody),
             const SizedBox(height: 12),
             TextField(
               controller: emailCtl,
-              decoration: const InputDecoration(
-                hintText: 'customer@example.com',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: context.l10n.receiptsScreenEmailHint,
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
               keyboardType: TextInputType.emailAddress,
@@ -698,19 +750,21 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Receipt sent to ${emailCtl.text}'),
+                  content: Text(
+                    context.l10n.receiptsScreenReceiptSentTo(emailCtl.text),
+                  ),
                   backgroundColor: Colors.green,
                 ),
               );
             },
-            child: const Text('Send'),
+            child: Text(context.l10n.receiptsScreenSendButton),
           ),
         ],
       ),
@@ -752,8 +806,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               _refresh();
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Refund submitted'),
+                  SnackBar(
+                    content: Text(context.l10n.receiptsScreenRefundSubmitted),
                     backgroundColor: Colors.green,
                   ),
                 );
@@ -767,39 +821,43 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           }
 
           return AlertDialog(
-            title: const Text('Refund'),
+            title: Text(context.l10n.receiptsScreenRefund),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Issue a refund for ${receipt.saleNumber ?? 'receipt #${receipt.saleId}'}?\n\n'
-                    'Total: \$${receipt.total.toStringAsFixed(2)}'
-                    '${receipt.refundedAmount > 0 ? '\nAlready refunded: \$${receipt.refundedAmount.toStringAsFixed(2)}' : ''}'
-                    '\nRefund amount: \$${remaining.toStringAsFixed(2)}',
+                    '${context.l10n.receiptsScreenRefundConfirmPrefix(receipt.saleNumber ?? context.l10n.receiptsScreenRefundReceiptFallback(receipt.saleId.toString()))}\n\n'
+                    '${context.l10n.receiptsScreenRefundTotalLine('\$${receipt.total.toStringAsFixed(2)}')}'
+                    '${receipt.refundedAmount > 0 ? '\n${context.l10n.receiptsScreenRefundAlreadyRefundedLine('\$${receipt.refundedAmount.toStringAsFixed(2)}')}' : ''}'
+                    '\n${context.l10n.receiptsScreenRefundAmountLine('\$${remaining.toStringAsFixed(2)}')}',
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: reasonCtl,
                     enabled: !submitting,
-                    decoration: const InputDecoration(
-                        labelText: 'Reason (optional)', isDense: true),
+                    decoration: InputDecoration(
+                        labelText: context.l10n.receiptsScreenReasonOptionalLabel,
+                        isDense: true),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: managerEmailCtl,
                     enabled: !submitting,
-                    decoration: const InputDecoration(
-                        labelText: 'Manager email', isDense: true),
+                    decoration: InputDecoration(
+                        labelText: context.l10n.receiptsScreenManagerEmailLabel,
+                        isDense: true),
                     keyboardType: TextInputType.emailAddress,
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: managerPasswordCtl,
                     enabled: !submitting,
-                    decoration: const InputDecoration(
-                        labelText: 'Manager password', isDense: true),
+                    decoration: InputDecoration(
+                        labelText:
+                            context.l10n.receiptsScreenManagerPasswordLabel,
+                        isDense: true),
                     obscureText: true,
                   ),
                   if (error != null) ...[
@@ -814,7 +872,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             actions: [
               TextButton(
                 onPressed: submitting ? null : () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.commonCancel),
               ),
               ElevatedButton(
                 onPressed: submitting || remaining <= 0 ? null : submit,
@@ -829,7 +887,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Confirm Refund'),
+                    : Text(context.l10n.receiptsScreenConfirmRefundButton),
               ),
             ],
           );
@@ -863,6 +921,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
   Widget _buildLineItem(ReceiptLine line, String? currency) {
     final fmt = (double v) => formatAmount(v, currency);
+    final lang = ref.watch(appLanguageProvider);
+    final localizedLineName = line.localizedName(lang);
+    final unitFallback = context.l10n.receiptsScreenEachUnitFallback;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -889,7 +950,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  line.nameEn ?? line.nameKm ?? 'Item',
+                  localizedLineName.isEmpty
+                      ? context.l10n.receiptsScreenItemFallback
+                      : localizedLineName,
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w500),
                   maxLines: 1,
@@ -898,8 +961,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 const SizedBox(height: 1),
                 Text(
                   line.modifierAmount != 0
-                      ? 'Base: ${fmt(line.basePrice)}/${line.unitSymbol ?? 'ea'}'
-                          ' + Modifiers: ${fmt(line.modifierAmount)}/${line.unitSymbol ?? 'ea'}'
+                      ? '${context.l10n.receiptsScreenBaseWithUnit(fmt(line.basePrice), line.unitSymbol ?? unitFallback)}'
+                          ' + ${context.l10n.receiptsScreenModifiersWithUnit(fmt(line.modifierAmount), line.unitSymbol ?? unitFallback)}'
                       : fmt(line.unitPrice) +
                           (line.unitSymbol != null
                               ? ' /${line.unitSymbol}'
@@ -938,19 +1001,50 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final fmt = (double v) => formatAmount(v, currency);
     return Column(
       children: [
-        _totalRow('Subtotal', fmt(r.subtotal)),
+        _totalRow(context.l10n.receiptSubtotal, fmt(r.subtotal)),
         if (r.discountAmount > 0)
-          _totalRow('Discount', '-${fmt(r.discountAmount)}'),
-        if (r.taxAmount > 0) _totalRow('Tax', fmt(r.taxAmount)),
-        if (r.deliveryCharge > 0) _totalRow('Delivery', fmt(r.deliveryCharge)),
-        if (r.otherCharge > 0) _totalRow('Other', fmt(r.otherCharge)),
+          _totalRow(context.l10n.receiptDiscount, '-${fmt(r.discountAmount)}'),
+        if (r.taxAmount > 0) _totalRow(context.l10n.receiptTax, fmt(r.taxAmount)),
+        if (r.deliveryCharge > 0)
+          _totalRow(
+              context.l10n.receiptsScreenDeliveryLabel, fmt(r.deliveryCharge)),
+        if (r.otherCharge > 0)
+          _totalRow(context.l10n.receiptsScreenOtherLabel, fmt(r.otherCharge)),
         const Divider(height: 16),
-        _totalRow('Total', fmt(r.total), bold: true, large: true),
+        _totalRow(context.l10n.receiptTotal, fmt(r.total),
+            bold: true, large: true),
         if (r.paidAmount > 0 && r.paidAmount != r.total)
-          _totalRow('Paid', fmt(r.paidAmount)),
-        if (r.changeAmount > 0) _totalRow('Change', fmt(r.changeAmount)),
+          _totalRow(context.l10n.receiptPaid, fmt(r.paidAmount)),
+        if (r.changeAmount > 0)
+          _totalRow(context.l10n.receiptChange, fmt(r.changeAmount)),
+        // Riel conversion, using the rate frozen onto this sale at the time
+        // it was made — never the live Settings rate — so an old receipt
+        // keeps showing the rate that was actually in effect back then.
+        if ((r.exchangeRateKhr ?? 0) > 0 &&
+            currency?.toUpperCase() != 'KHR') ...[
+          const Divider(height: 16),
+          _totalRow(
+              context.l10n.receiptExchangeRate,
+              context.l10n.receiptsScreenExchangeRateValue(
+                  _khrGroup(r.exchangeRateKhr!))),
+          _totalRow(context.l10n.receiptsScreenTotalRielLabel,
+              '${_khrGroup(r.total * r.exchangeRateKhr!)} ៛',
+              bold: true),
+        ],
       ],
     );
+  }
+
+  /// Groups a riel amount with thousands separators and no decimals
+  /// (e.g. 82000 -> "82,000"), since riel is never quoted in cents.
+  String _khrGroup(num v) {
+    final s = v.round().toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+      buf.write(s[i]);
+    }
+    return buf.toString();
   }
 
   Widget _totalRow(String label, String value,

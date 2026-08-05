@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -78,7 +79,7 @@ class _TaxesScreenState extends ConsumerState<TaxesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Taxes'),
+        title: Text(context.l10n.reportsTaxes),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -86,7 +87,7 @@ class _TaxesScreenState extends ConsumerState<TaxesScreen> {
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -121,7 +122,8 @@ class _TaxesScreenState extends ConsumerState<TaxesScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -146,11 +148,11 @@ class _TaxesScreenState extends ConsumerState<TaxesScreen> {
             padding: const EdgeInsets.all(20),
             child: Column(
               children: [
-                const Text('Summary',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(context.l10n.reportsSummary,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
-                _sRow('Total Tax Collected',
+                _sRow(context.l10n.reportsTotalTaxCollected,
                     '\$${_fmtNum(data.totalTaxCollected)}',
                     bold: true, color: PosTheme.primaryGreen),
               ],
@@ -160,24 +162,24 @@ class _TaxesScreenState extends ConsumerState<TaxesScreen> {
         const SizedBox(height: 16),
 
         if (data.rows.isEmpty)
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No tax data for this period',
-                  style: TextStyle(color: PosTheme.textHint)),
+              padding: const EdgeInsets.all(32),
+              child: Text(context.l10n.reportsNoTaxDataForPeriod,
+                  style: const TextStyle(color: PosTheme.textHint)),
             ),
           )
         else ...[
-          const Text('Tax Collected per Day',
-              style: TextStyle(
+          Text(context.l10n.reportsTaxCollectedPerDay,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
           const SizedBox(height: 8),
           ReportLineChart(data: chartData, valuePrefix: '\$'),
           const SizedBox(height: 16),
-          const Text('Daily Breakdown',
-              style: TextStyle(
+          Text(context.l10n.reportsDailyBreakdown,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -208,12 +210,14 @@ class _TaxesScreenState extends ConsumerState<TaxesScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                _chip('Taxable Sales', '\$${_fmtNum(r.taxableSales)}'),
+                _chip(context.l10n.reportsTaxableSales,
+                    '\$${_fmtNum(r.taxableSales)}'),
                 const SizedBox(width: 8),
-                _chip('Tax Collected', '\$${_fmtNum(r.taxCollected)}',
+                _chip(context.l10n.reportsTaxCollected,
+                    '\$${_fmtNum(r.taxCollected)}',
                     bold: true),
                 const SizedBox(width: 8),
-                _chip('Sales', '${r.salesCount}'),
+                _chip(context.l10n.reportsSalesLabel, '${r.salesCount}'),
               ],
             ),
           ],

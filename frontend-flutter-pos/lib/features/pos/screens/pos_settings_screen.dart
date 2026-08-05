@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../services/settings_service.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 class PosSettingsScreen extends ConsumerStatefulWidget {
   const PosSettingsScreen({super.key});
@@ -130,14 +131,16 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('POS settings saved')),
+          SnackBar(content: Text(context.l10n.posSettingsScreenSaved)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save: $e'),
+            content: Text(
+              context.l10n.posSettingsScreenSaveFailed(e.toString()),
+            ),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -151,7 +154,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('POS Settings'),
+        title: Text(context.l10n.settingsPosSettings),
         actions: [
           if (_saving)
             const Padding(
@@ -165,7 +168,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
             IconButton(
               icon: const Icon(Icons.save),
               onPressed: _save,
-              tooltip: 'Save all settings',
+              tooltip: context.l10n.posSettingsScreenSaveAllTooltip,
             ),
         ],
       ),
@@ -184,7 +187,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                       OutlinedButton.icon(
                         onPressed: _load,
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Retry'),
+                        label: Text(context.l10n.commonRetry),
                       ),
                     ],
                   ),
@@ -194,17 +197,17 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                   children: [
                     // ── Sale Screen Layout ──
                     _SectionCard(
-                      title: 'Sale Screen',
+                      title: context.l10n.posSettingsScreenSaleScreen,
                       icon: Icons.grid_view,
                       children: [
                         _dropdownField(
-                          'Default layout',
+                          context.l10n.posSettingsScreenDefaultLayout,
                           _saleScreenLayout,
                           ['GRID', 'LIST', 'COMPACT'],
                           (v) => setState(() => _saleScreenLayout = v!),
                         ),
                         _dropdownField(
-                          'Columns',
+                          context.l10n.posSettingsScreenColumns,
                           _productGridColumns.toString(),
                           ['3', '4', '5', '6'],
                           (v) => setState(
@@ -213,8 +216,10 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                         SwitchListTile(
                           value: _enableFavorites,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Enable favorites'),
-                          subtitle: const Text('Pin favourite products'),
+                          title:
+                              Text(context.l10n.posSettingsScreenEnableFavorites),
+                          subtitle: Text(
+                              context.l10n.posSettingsScreenPinFavoriteProducts),
                           onChanged: (v) =>
                               setState(() => _enableFavorites = v),
                         ),
@@ -222,18 +227,18 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                     ),
                     // ── Cash Rounding ──
                     _SectionCard(
-                      title: 'Cash Rounding',
+                      title: context.l10n.posSettingsScreenCashRounding,
                       icon: Icons.monetization_on_outlined,
                       children: [
                         _dropdownField(
-                          'Rounding mode',
+                          context.l10n.posSettingsScreenRoundingMode,
                           _cashRoundingMode,
                           ['NONE', 'ROUND_UP', 'ROUND_DOWN', 'ROUND_NEAREST'],
                           (v) => setState(() => _cashRoundingMode = v!),
                         ),
                         if (_cashRoundingMode != 'NONE')
                           _dropdownField(
-                            'Rounding interval',
+                            context.l10n.posSettingsScreenRoundingInterval,
                             _cashRoundingInterval.toString(),
                             ['50', '100', '500'],
                             (v) => setState(
@@ -243,11 +248,11 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                     ),
                     // ── Receipt ──
                     _SectionCard(
-                      title: 'Receipt',
+                      title: context.l10n.receiptTitle,
                       icon: Icons.receipt_long,
                       children: [
                         _dropdownField(
-                          'Paper width (mm)',
+                          context.l10n.posSettingsScreenPaperWidth,
                           _receiptPaperWidth.toString(),
                           ['58', '80'],
                           (v) => setState(
@@ -256,21 +261,23 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                         SwitchListTile(
                           value: _autoPrintReceipt,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Auto-print after payment'),
+                          title: Text(context.l10n.posSettingsScreenAutoPrint),
                           onChanged: (v) =>
                               setState(() => _autoPrintReceipt = v),
                         ),
                         SwitchListTile(
                           value: _receiptShowCustomer,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Show customer info'),
+                          title: Text(
+                              context.l10n.posSettingsScreenShowCustomerInfo),
                           onChanged: (v) =>
                               setState(() => _receiptShowCustomer = v),
                         ),
                         SwitchListTile(
                           value: _receiptShowBarcode,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Show barcodes'),
+                          title:
+                              Text(context.l10n.posSettingsScreenShowBarcodes),
                           onChanged: (v) =>
                               setState(() => _receiptShowBarcode = v),
                         ),
@@ -278,13 +285,14 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                     ),
                     // ── Discount ──
                     _SectionCard(
-                      title: 'Discount',
+                      title: context.l10n.posSettingsScreenDiscount,
                       icon: Icons.sell_outlined,
                       children: [
                         SwitchListTile(
                           value: _requireDiscountReason,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Require reason for discount'),
+                          title: Text(context
+                              .l10n.posSettingsScreenRequireDiscountReason),
                           onChanged: (v) =>
                               setState(() => _requireDiscountReason = v),
                         ),
@@ -292,24 +300,30 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                              'Quick presets: ${_discountPresets.map((d) => d['label']).join(', ')}',
-                              style: const TextStyle(
-                                  fontSize: 12, color: PosTheme.textSecondary),
+                              context.l10n.posSettingsScreenQuickPresets(
+                                _discountPresets
+                                    .map((d) => d['label'])
+                                    .join(', '),
+                              ),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: PosTheme.textSecondaryOf(context)),
                             ),
                           ),
                       ],
                     ),
                     // ── Security ──
                     _SectionCard(
-                      title: 'Security',
+                      title: context.l10n.posSettingsScreenSecurity,
                       icon: Icons.lock_outline,
                       children: [
                         SwitchListTile(
                           value: _requirePinForPos,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Require PIN to open POS'),
+                          title:
+                              Text(context.l10n.posSettingsScreenRequirePin),
                           subtitle:
-                              const Text('Cashier must enter PIN on launch'),
+                              Text(context.l10n.posSettingsScreenPinSubtitle),
                           onChanged: (v) =>
                               setState(() => _requirePinForPos = v),
                         ),
@@ -317,37 +331,39 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                     ),
                     // ── Kitchen Display ──
                     _SectionCard(
-                      title: 'Kitchen Display',
+                      title: context.l10n.posSettingsScreenKitchenDisplay,
                       icon: Icons.dining_outlined,
                       children: [
                         SwitchListTile(
                           value: _enableKitchenDisplay,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Enable kitchen display'),
-                          subtitle:
-                              const Text('Send orders to kitchen printer'),
+                          title: Text(context
+                              .l10n.posSettingsScreenEnableKitchenDisplay),
+                          subtitle: Text(
+                              context.l10n.posSettingsScreenKitchenSubtitle),
                           onChanged: (v) =>
                               setState(() => _enableKitchenDisplay = v),
                         ),
                         if (_enableKitchenDisplay)
                           _textField(_kitchenPrinterNameCtl,
-                              'Kitchen printer name/IP'),
+                              context.l10n.posSettingsScreenKitchenPrinterLabel),
                       ],
                     ),
                     // ── Stock Alerts ──
                     _SectionCard(
-                      title: 'Stock Alerts',
+                      title: context.l10n.posSettingsScreenStockAlerts,
                       icon: Icons.inventory_2_outlined,
                       children: [
                         SwitchListTile(
                           value: _lowStockAlert,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Low stock alert'),
+                          title:
+                              Text(context.l10n.posSettingsScreenLowStockAlert),
                           onChanged: (v) => setState(() => _lowStockAlert = v),
                         ),
                         if (_lowStockAlert)
-                          _textField(
-                              _lowStockAlertEmailCtl, 'Alert email (optional)',
+                          _textField(_lowStockAlertEmailCtl,
+                              context.l10n.posSettingsScreenAlertEmailLabel,
                               keyboardType: TextInputType.emailAddress),
                       ],
                     ),
@@ -367,8 +383,9 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                                 ),
                               )
                             : const Icon(Icons.save),
-                        label:
-                            Text(_saving ? 'Saving...' : 'Save All Settings'),
+                        label: Text(_saving
+                            ? context.l10n.posSettingsScreenSaving
+                            : context.l10n.posSettingsScreenSaveAll),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
                           foregroundColor: Colors.white,
@@ -439,9 +456,9 @@ class _SectionCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: PosTheme.backgroundCard,
+        color: PosTheme.backgroundCardOf(context),
         borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        border: Border.all(color: PosTheme.borderColor),
+        border: Border.all(color: PosTheme.borderColorOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,10 +469,10 @@ class _SectionCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: PosTheme.textPrimary,
+                  color: PosTheme.textPrimaryOf(context),
                 ),
               ),
             ],

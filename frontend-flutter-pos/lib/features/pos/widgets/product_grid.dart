@@ -68,7 +68,7 @@ class _ProductGridState extends ConsumerState<ProductGrid> {
     final totalCount = widget.hasMore ? itemCount + 1 : itemCount;
 
     return Container(
-      color: PosTheme.backgroundPage,
+      color: PosTheme.backgroundPageOf(context),
       child: GridView.builder(
         controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -126,7 +126,7 @@ class _LoadMoreIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: PosTheme.backgroundPage,
+        color: PosTheme.backgroundPageOf(context),
         borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
       ),
       child: const Center(

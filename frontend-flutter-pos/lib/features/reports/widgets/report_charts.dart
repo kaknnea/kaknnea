@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 /// A single labeled data point consumed by the report chart wrappers.
 typedef ChartRow = ({String label, double value});
@@ -24,11 +25,12 @@ const List<Color> kReportChartColors = [
 /// Single-series emphasis color (categorical slot 1 / sequential default hue).
 const Color kReportChartPrimary = Color(0xFF2A78D6);
 
-Widget _emptyState(double height) => SizedBox(
+Widget _emptyState(BuildContext context, double height) => SizedBox(
       height: height,
-      child: const Center(
-        child: Text('No data for this period',
-            style: TextStyle(color: PosTheme.textHint, fontSize: 13)),
+      child: Center(
+        child: Text(context.l10n.reportsNoDataForPeriod,
+            style:
+                const TextStyle(color: PosTheme.textHint, fontSize: 13)),
       ),
     );
 
@@ -51,7 +53,7 @@ class ReportBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (data.isEmpty) return _emptyState(height);
+    if (data.isEmpty) return _emptyState(context, height);
 
     final double maxY =
         data.map((d) => d.value).fold<double>(0, (m, v) => v > m ? v : m);
@@ -144,7 +146,7 @@ class ReportLineChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (data.isEmpty) return _emptyState(height);
+    if (data.isEmpty) return _emptyState(context, height);
 
     final double maxY =
         data.map((d) => d.value).fold<double>(0, (m, v) => v > m ? v : m);
@@ -249,7 +251,7 @@ class ReportPieChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (data.isEmpty) return _emptyState(height);
+    if (data.isEmpty) return _emptyState(context, height);
 
     final double total = data.fold<double>(0, (s, d) => s + d.value);
 

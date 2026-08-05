@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
+import '../models/cart_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/held_ticket_provider.dart';
 
@@ -28,6 +30,53 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
   void dispose() {
     _searchCtl.dispose();
     super.dispose();
+  }
+
+  /// Cancels (voids) a held ticket before it's ever paid — frees its table
+  /// (see HeldTicketService.softDelete on the backend) and removes it from
+  /// the list. This does not touch payment/sales records since the ticket
+  /// was never converted into a completed sale.
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    HeldOrder ticket,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.l10n.heldTicketsCancelTitle),
+        content: Text(
+          dialogContext.l10n.heldTicketsCancelConfirm(ticket.id.toString()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.l10n.heldTicketsKeep),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.l10n.heldTicketsCancelTicketButton,
+                style: const TextStyle(color: PosTheme.errorRed)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await ref.read(heldTicketProvider.notifier).deleteTicket(ticket);
+
+    if (!context.mounted) return;
+
+    final error = ref.read(heldTicketProvider).error;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error != null
+            ? context.l10n.heldTicketsCancelFailed(error)
+            : context.l10n.heldTicketsCancelled(ticket.id.toString())),
+        backgroundColor: error != null ? PosTheme.errorRed : null,
+      ),
+    );
   }
 
   @override
@@ -60,12 +109,12 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                 color: PosTheme.primaryGreen, size: 20),
           ),
           const SizedBox(width: 12),
-          const Text(
-            'Held Tickets',
+          Text(
+            context.l10n.heldTicketsTitle,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 18,
-              color: PosTheme.textPrimary,
+              color: PosTheme.textPrimaryOf(context),
             ),
           ),
         ],
@@ -79,10 +128,10 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
             TextField(
               controller: _searchCtl,
               decoration: InputDecoration(
-                hintText: 'Search tickets...',
+                hintText: context.l10n.heldTicketsSearchHint,
                 prefixIcon: const Icon(Icons.search, size: 20),
                 filled: true,
-                fillColor: PosTheme.backgroundPage,
+                fillColor: PosTheme.backgroundPageOf(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                   borderSide: BorderSide.none,
@@ -99,27 +148,27 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
               Container(
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
-                  color: PosTheme.backgroundPage,
+                  color: PosTheme.backgroundPageOf(context),
                   borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                 ),
                 child: Column(
                   children: [
                     Icon(Icons.inbox_rounded,
-                        size: 48, color: PosTheme.textHint),
+                        size: 48, color: PosTheme.textHintOf(context)),
                     const SizedBox(height: 12),
-                    const Text(
-                      'No held tickets',
+                    Text(
+                      context.l10n.heldTicketsEmpty,
                       style: TextStyle(
-                        color: PosTheme.textSecondary,
+                        color: PosTheme.textSecondaryOf(context),
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Tap "Hold" on a sale to save it here',
+                    Text(
+                      context.l10n.heldTicketsEmptyHint,
                       style: TextStyle(
-                        color: PosTheme.textHint,
+                        color: PosTheme.textHintOf(context),
                         fontSize: 13,
                       ),
                     ),
@@ -141,13 +190,13 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                       shape: RoundedRectangleBorder(
                         borderRadius:
                             BorderRadius.circular(PosTheme.radiusMedium),
-                        side: const BorderSide(color: PosTheme.borderColor),
+                        side: BorderSide(color: PosTheme.borderColorOf(ctx)),
                       ),
                       child: ListTile(
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: PosTheme.backgroundPage,
+                            color: PosTheme.backgroundPageOf(ctx),
                             borderRadius:
                                 BorderRadius.circular(PosTheme.radiusSmall),
                           ),
@@ -164,20 +213,36 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                               .getNumberForOrder(ticket.id),
                           builder: (context, snapshot) {
                             final label = snapshot.data != null
-                                ? 'Ticket #${snapshot.data.toString().padLeft(3, '0')}'
-                                : 'Ticket #${ticket.id}';
+                                ? context.l10n.heldTicketsTicketLabel(
+                                    snapshot.data.toString().padLeft(3, '0'))
+                                : context.l10n
+                                    .heldTicketsTicketLabel(ticket.id.toString());
                             return Text(label,
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600,
                                     fontSize: 14));
                           },
                         ),
-                        subtitle: Text('Tap to restore',
+                        subtitle: Text(
+                            ticket.table != null
+                                ? '${ticket.table!.displayText} • ${ctx.l10n.heldTicketsTapToRestore}'
+                                : ctx.l10n.heldTicketsTapToRestore,
                             style: TextStyle(
                                 fontSize: 12,
-                                color: PosTheme.textSecondary)),
-                        trailing: const Icon(Icons.restore,
-                            size: 20, color: PosTheme.accentBlue),
+                                color: PosTheme.textSecondaryOf(ctx))),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: ctx.l10n.heldTicketsCancelTitle,
+                              icon: const Icon(Icons.delete_outline,
+                                  size: 20, color: PosTheme.errorRed),
+                              onPressed: () => _confirmDelete(context, ref, ticket),
+                            ),
+                            const Icon(Icons.restore,
+                                size: 20, color: PosTheme.accentBlue),
+                          ],
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius:
                               BorderRadius.circular(PosTheme.radiusMedium),
@@ -200,13 +265,13 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           style: TextButton.styleFrom(
-            foregroundColor: PosTheme.textSecondary,
+            foregroundColor: PosTheme.textSecondaryOf(context),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
             ),
           ),
-          child: const Text('Close'),
+          child: Text(context.l10n.commonClose),
         ),
       ],
     );

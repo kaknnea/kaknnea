@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../providers/cart_provider.dart';
 import '../services/scanner_relay_role.dart';
 
@@ -63,8 +64,9 @@ class _PhoneScannerReceiverButtonState
 
     final String sessionCode = _generateSessionCode();
     _sessionCode = sessionCode;
-    _status.value = const _PhoneScannerStatus(
-      message: 'Connecting POS to scanner relay...',
+    final l10n = context.l10n;
+    _status.value = _PhoneScannerStatus(
+      message: l10n.phoneScannerConnecting,
     );
 
     try {
@@ -73,13 +75,13 @@ class _PhoneScannerReceiverButtonState
         sessionCode: sessionCode,
         role: ScannerRelayRole.pos,
       );
-      _status.value = const _PhoneScannerStatus(
+      _status.value = _PhoneScannerStatus(
         relayConnected: true,
-        message: 'Waiting for phone scanner',
+        message: l10n.phoneScannerWaiting,
       );
     } catch (_) {
-      _status.value = const _PhoneScannerStatus(
-        error: 'Could not start phone scanner session',
+      _status.value = _PhoneScannerStatus(
+        error: l10n.phoneScannerStartFailed,
       );
     }
 
@@ -92,7 +94,7 @@ class _PhoneScannerReceiverButtonState
     _sessionCode = null;
 
     _status.value = _PhoneScannerStatus(
-      message: message ?? 'Scanner session stopped',
+      message: message ?? context.l10n.phoneScannerStopped,
     );
 
     if (mounted) {
@@ -112,11 +114,14 @@ class _PhoneScannerReceiverButtonState
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.phone_android),
-              SizedBox(width: 10),
-              Text('Phone scanner'),
+              const Icon(
+                Icons.phone_android,
+                color: Colors.green,
+              ),
+              const SizedBox(width: 10),
+              Text(dialogContext.l10n.phoneScannerDialogTitle),
             ],
           ),
           content: SizedBox(
@@ -128,13 +133,10 @@ class _PhoneScannerReceiverButtonState
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'On the phone, open Phone 1D Scanner. Enter the '
-                      'Windows computer/server LAN address and this code:',
-                    ),
+                    Text(context.l10n.phoneScannerInstructions),
                     const SizedBox(height: 16),
                     SelectableText(
-                      _sessionCode ?? 'Unavailable',
+                      _sessionCode ?? context.l10n.phoneScannerUnavailable,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 30,
@@ -152,15 +154,14 @@ class _PhoneScannerReceiverButtonState
                               );
                             },
                       icon: const Icon(Icons.copy),
-                      label: const Text('Copy session code'),
+                      label: Text(context.l10n.phoneScannerCopyCode),
                     ),
                     const SizedBox(height: 12),
                     _StatusLine(status: status),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Example phone URL: http://192.168.1.10:8081\n'
-                      'Do not enter localhost on the phone.',
-                      style: TextStyle(fontSize: 12),
+                    Text(
+                      context.l10n.phoneScannerExampleUrl,
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ],
                 );
@@ -174,15 +175,15 @@ class _PhoneScannerReceiverButtonState
 
                 unawaited(
                   _stopSession(
-                    message: 'Scanner session stopped',
+                    message: dialogContext.l10n.phoneScannerStopped,
                   ),
                 );
               },
-              child: const Text('Stop session'),
+              child: Text(dialogContext.l10n.phoneScannerStopSession),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Keep running'),
+              child: Text(dialogContext.l10n.phoneScannerKeepRunning),
             ),
           ],
         );
@@ -199,22 +200,22 @@ class _PhoneScannerReceiverButtonState
 
     switch (message.type) {
       case 'ready':
-        _status.value = const _PhoneScannerStatus(
+        _status.value = _PhoneScannerStatus(
           relayConnected: true,
-          message: 'Waiting for phone scanner',
+          message: context.l10n.phoneScannerWaiting,
         );
         break;
       case 'scanner_connected':
-        _status.value = const _PhoneScannerStatus(
+        _status.value = _PhoneScannerStatus(
           relayConnected: true,
           phoneConnected: true,
-          message: 'Phone connected and ready',
+          message: context.l10n.phoneScannerPhoneReady,
         );
         break;
       case 'scanner_disconnected':
         unawaited(
           _stopSession(
-            message: 'Phone disconnected — session stopped',
+            message: context.l10n.phoneScannerPhoneDisconnected,
           ),
         );
         return;
@@ -246,7 +247,7 @@ class _PhoneScannerReceiverButtonState
         break;
       case 'error':
         _status.value = _status.value.copyWith(
-          error: message.message ?? 'Scanner relay error',
+          error: message.message ?? context.l10n.phoneScannerRelayError,
         );
         break;
     }
@@ -271,8 +272,9 @@ class _PhoneScannerReceiverButtonState
 
     return IconButton(
       key: const Key('phone_scanner_button'),
-      tooltip:
-          phoneConnected ? 'Phone scanner connected' : 'Connect phone scanner',
+      tooltip: phoneConnected
+          ? context.l10n.phoneScannerConnectedTooltip
+          : context.l10n.phoneScannerConnectTooltip,
       icon: Icon(
         phoneConnected ? Icons.phonelink_ring : Icons.phonelink_setup,
         color: phoneConnected ? Colors.green : null,
@@ -305,7 +307,9 @@ class _StatusLine extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            status.error ?? status.message ?? 'Scanner session is stopped',
+            status.error ??
+                status.message ??
+                context.l10n.phoneScannerSessionStoppedStatus,
             style: TextStyle(
               color: color,
               fontWeight: FontWeight.w600,

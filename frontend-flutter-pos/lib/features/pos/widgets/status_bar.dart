@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 /// Loyverse-inspired status bar showing shift info, staff name, online status,
 /// and quick action buttons (Cash, Transactions, Bills).
@@ -32,9 +33,9 @@ class PosStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: PosTheme.backgroundCard,
-        border: const Border(
-          bottom: BorderSide(color: PosTheme.dividerColor),
+        color: PosTheme.backgroundCardOf(context),
+        border: Border(
+          bottom: BorderSide(color: PosTheme.dividerColorOf(context)),
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -44,25 +45,25 @@ class PosStatusBar extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.menu, color: PosTheme.textSecondary),
-                tooltip: 'Toggle menu',
+                icon: Icon(Icons.menu, color: PosTheme.textSecondaryOf(context)),
+                tooltip: context.l10n.statusBarToggleMenu,
                 onPressed: onMenuToggle,
                 visualDensity: VisualDensity.compact,
               ),
               const SizedBox(width: 8),
               _statusChip(
                 Icons.sync,
-                'Shift: $shiftStatus',
+                '${context.l10n.statusBarShiftLabel}: $shiftStatus',
                 shiftStatus == 'OPEN'
                     ? PosTheme.primaryGreen
-                    : PosTheme.textSecondary,
+                    : PosTheme.textSecondaryOf(context),
               ),
               const SizedBox(width: 16),
               Text(
                 staffName,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: PosTheme.textSecondary,
+                  color: PosTheme.textSecondaryOf(context),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -75,7 +76,7 @@ class PosStatusBar extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                online ? 'Online' : 'Offline',
+                online ? context.l10n.statusBarOnline : context.l10n.statusBarOffline,
                 style: TextStyle(
                   fontSize: 11,
                   color: online ? PosTheme.primaryGreen : PosTheme.errorRed,
@@ -85,11 +86,11 @@ class PosStatusBar extends StatelessWidget {
           ),
           Row(
             children: [
-              _actionButton(Icons.attach_money, 'Cash'),
+              _actionButton(Icons.attach_money, context.l10n.cartCash),
               const SizedBox(width: 4),
-              _actionButton(Icons.bar_chart, 'Trans'),
+              _actionButton(Icons.bar_chart, context.l10n.statusBarTransactions),
               const SizedBox(width: 4),
-              _actionButton(Icons.description, 'Bills'),
+              _actionButton(Icons.description, context.l10n.statusBarBills),
             ],
           ),
         ],

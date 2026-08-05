@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../services/scanner_relay_role.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 class PhoneScannerScreen extends StatefulWidget {
   const PhoneScannerScreen({super.key});
@@ -78,7 +79,7 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
 
     if (!RegExp(r'^[A-Z2-9]{8}$').hasMatch(sessionCode)) {
       setState(() {
-        _statusMessage = 'Enter the 8-character code shown on the POS';
+        _statusMessage = context.l10n.phoneScanScreenEnterCode;
       });
       return;
     }
@@ -96,8 +97,7 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _statusMessage =
-              'Could not connect. Check the server URL, Wi-Fi and code.';
+          _statusMessage = context.l10n.phoneScanScreenConnectFailed;
         });
       }
     }
@@ -107,7 +107,7 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
     await _relay.disconnect();
     if (mounted) {
       setState(() {
-        _statusMessage = 'Disconnected';
+        _statusMessage = context.l10n.phoneScanScreenDisconnected;
       });
     }
   }
@@ -120,17 +120,19 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
     setState(() {
       switch (message.type) {
         case 'ready':
-          _statusMessage = 'Connected — point the camera at a 1D barcode';
+          _statusMessage = context.l10n.phoneScanScreenConnectedReady;
           break;
         case 'barcode_ack':
           _lastBarcode = message.value;
-          _statusMessage = '${message.value} sent to POS';
+          _statusMessage =
+              context.l10n.phoneScanScreenBarcodeSent(message.value ?? '');
           break;
         case 'pos_disconnected':
-          _statusMessage = 'The POS ended this scanner session';
+          _statusMessage = context.l10n.phoneScanScreenPosEndedSession;
           break;
         case 'error':
-          _statusMessage = message.message ?? 'Scanner relay error';
+          _statusMessage =
+              message.message ?? context.l10n.phoneScanScreenRelayError;
           break;
       }
     });
@@ -169,7 +171,7 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
 
     setState(() {
       _lastBarcode = value;
-      _statusMessage = '$value detected — sending to POS';
+      _statusMessage = context.l10n.phoneScanScreenDetectedSending(value!);
     });
   }
 
@@ -180,17 +182,17 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Phone 1D Scanner'),
+        title: Text(context.l10n.phoneScanScreenTitle),
         actions: [
           if (connected)
             IconButton(
-              tooltip: 'Flashlight',
+              tooltip: context.l10n.phoneScanScreenFlashlight,
               icon: const Icon(Icons.flashlight_on_outlined),
               onPressed: _cameraController.toggleTorch,
             ),
           if (connected)
             IconButton(
-              tooltip: 'Disconnect',
+              tooltip: context.l10n.phoneScanScreenDisconnectTooltip,
               icon: const Icon(Icons.link_off),
               onPressed: _disconnect,
             ),
@@ -214,17 +216,17 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
             color: Colors.green,
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Connect this phone to the active POS',
+          Text(
+            context.l10n.phoneScanScreenConnectHeadline,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'The phone and POS must use the same Wi-Fi and backend server.',
+          Text(
+            context.l10n.phoneScanScreenConnectSubtitle,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
@@ -232,10 +234,10 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
             controller: _serverController,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            decoration: const InputDecoration(
-              labelText: 'POS server URL',
+            decoration: InputDecoration(
+              labelText: context.l10n.phoneScanScreenServerUrlLabel,
               hintText: 'http://192.168.1.10:8081',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
@@ -249,10 +251,10 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
                 RegExp(r'[A-Za-z2-9]'),
               ),
             ],
-            decoration: const InputDecoration(
-              labelText: 'POS session code',
-              hintText: 'Example: 7KMX4P2R',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.phoneScanScreenSessionCodeLabel,
+              hintText: context.l10n.phoneScanScreenSessionCodeHint,
+              border: const OutlineInputBorder(),
             ),
           ),
           if (_statusMessage != null) ...[
@@ -273,7 +275,11 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.link),
-            label: Text(connecting ? 'Connecting...' : 'Connect to POS'),
+            label: Text(
+              connecting
+                  ? context.l10n.phoneScanScreenConnecting
+                  : context.l10n.phoneScanScreenConnectButton,
+            ),
           ),
         ],
       ),
@@ -312,14 +318,15 @@ class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _statusMessage ?? 'Ready to scan',
+                    _statusMessage ?? context.l10n.phoneScanScreenReadyToScan,
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white),
                   ),
                   if (_lastBarcode != null) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Last barcode: $_lastBarcode',
+                      context.l10n
+                          .phoneScanScreenLastBarcode(_lastBarcode!),
                       style: const TextStyle(
                         color: Colors.greenAccent,
                         fontWeight: FontWeight.w700,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -79,7 +80,7 @@ class _SalesByModifierScreenState extends ConsumerState<SalesByModifierScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sales by Modifier'),
+        title: Text(context.l10n.reportsSalesByModifier),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -87,7 +88,7 @@ class _SalesByModifierScreenState extends ConsumerState<SalesByModifierScreen> {
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -122,7 +123,8 @@ class _SalesByModifierScreenState extends ConsumerState<SalesByModifierScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -130,11 +132,11 @@ class _SalesByModifierScreenState extends ConsumerState<SalesByModifierScreen> {
   Widget _buildContent() {
     final data = _data;
     if (data == null || data.content.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text('No data for this period',
-              style: TextStyle(color: PosTheme.textHint)),
+          padding: const EdgeInsets.all(32),
+          child: Text(context.l10n.reportsNoDataForPeriod,
+              style: const TextStyle(color: PosTheme.textHint)),
         ),
       );
     }
@@ -146,8 +148,8 @@ class _SalesByModifierScreenState extends ConsumerState<SalesByModifierScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Top Modifier Options by Revenue',
-            style: TextStyle(
+        Text(context.l10n.salesByModifierTopOptionsTitle,
+            style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 color: PosTheme.textPrimary,
                 fontSize: 15)),
@@ -173,9 +175,11 @@ class _SalesByModifierScreenState extends ConsumerState<SalesByModifierScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _chip('Qty', _fmtNum(m.quantity)),
+                        _chip(context.l10n.cartQty, _fmtNum(m.quantity)),
                         const SizedBox(width: 8),
-                        _chip('Revenue', '\$${_fmtNum(m.revenue)}', bold: true),
+                        _chip(context.l10n.reportsRevenue,
+                            '\$${_fmtNum(m.revenue)}',
+                            bold: true),
                       ],
                     ),
                   ],

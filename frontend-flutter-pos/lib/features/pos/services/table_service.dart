@@ -39,6 +39,16 @@ abstract class TableService {
   /// Gets table statistics.
   /// Returns a [TableStats] or throws an exception on failure.
   Future<TableStats> getStats();
+
+  /// Creates a new table. Returns the created [RestaurantTable] or throws
+  /// on failure (e.g. duplicate table number).
+  Future<RestaurantTable> createTable(TableCreateRequest request);
+
+  /// Updates an existing table's editable fields.
+  Future<RestaurantTable> updateTable(int id, TableUpdateRequest request);
+
+  /// Deletes a table. Throws if the table is currently OCCUPIED.
+  Future<void> deleteTable(int id);
 }
 
 // ══ ONLINE ═════════════════════════════════════════════════════════════
@@ -84,6 +94,29 @@ class ApiTableService extends TableService {
     final dynamic response = await api.get('/api/tables/stats');
     return TableStats.fromJson(response as Map<String, dynamic>);
   }
+
+  @override
+  Future<RestaurantTable> createTable(TableCreateRequest request) async {
+    final dynamic response = await api.post(
+      '/api/tables',
+      data: request.toJson(),
+    );
+    return RestaurantTable.fromJson(response as Map<String, dynamic>);
+  }
+
+  @override
+  Future<RestaurantTable> updateTable(int id, TableUpdateRequest request) async {
+    final dynamic response = await api.put(
+      '/api/tables/$id',
+      data: request.toJson(),
+    );
+    return RestaurantTable.fromJson(response as Map<String, dynamic>);
+  }
+
+  @override
+  Future<void> deleteTable(int id) async {
+    await api.delete('/api/tables/$id');
+  }
 }
 
 // ══ OFFLINE ════════════════════════════════════════════════════════════
@@ -97,6 +130,11 @@ class ApiTableService extends TableService {
 class LocalTableService extends TableService {
   LocalTableService() : super(ApiService());
 
+  /// Mutable in-memory table list so create/update/delete are visible to
+  /// the admin screen while running offline, without needing persistence.
+  static final List<RestaurantTable> _tables = [RestaurantTable.sample()];
+  static int _nextId = 2;
+
   @override
   Future<TablePage> searchTables({
     String? search,
@@ -107,13 +145,81 @@ class LocalTableService extends TableService {
     int size = 20,
     String? sortBy,
   }) async {
-    // ignore parameters for now; just return static sample
-    return TablePage.sample();
+    final needle = (search ?? '').trim().toLowerCase();
+    final matches = _tables.where((t) {
+      final matchesSearch = needle.isEmpty ||
+          t.tableNumber.toLowerCase().contains(needle) ||
+          t.displayName.toLowerCase().contains(needle);
+      final matchesStatus = status == null || t.status == status;
+      final matchesSection = section == null || t.section == section;
+      final matchesActive = isActive == null || t.isActive == isActive;
+      return matchesSearch && matchesStatus && matchesSection && matchesActive;
+    }).toList();
+
+    return TablePage(
+      content: matches,
+      number: 0,
+      size: matches.length,
+      totalElements: matches.length,
+      totalPages: 1,
+    );
   }
 
   @override
   Future<TableStats> getStats() async {
     return TableStats.sample();
+  }
+
+  @override
+  Future<RestaurantTable> createTable(TableCreateRequest request) async {
+    if (_tables.any((t) => t.tableNumber == request.tableNumber)) {
+      throw Exception('Table number already exists: ${request.tableNumber}');
+    }
+    final table = RestaurantTable(
+      id: _nextId++,
+      tableNumber: request.tableNumber,
+      displayName: request.displayName?.isNotEmpty == true
+          ? request.displayName!
+          : request.tableNumber,
+      status: 'AVAILABLE',
+      capacity: request.capacity,
+      isActive: true,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      section: request.section,
+      notes: request.notes,
+    );
+    _tables.add(table);
+    return table;
+  }
+
+  @override
+  Future<RestaurantTable> updateTable(int id, TableUpdateRequest request) async {
+    final index = _tables.indexWhere((t) => t.id == id);
+    if (index == -1) throw Exception('Table not found');
+    final updated = _tables[index].copyWith(
+      displayName: request.displayName,
+      capacity: request.capacity,
+      section: request.section,
+      notes: request.notes,
+      status: request.status,
+      isActive: request.isActive,
+      updatedAt: DateTime.now(),
+    );
+    _tables[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteTable(int id) async {
+    final table = _tables.firstWhere(
+      (t) => t.id == id,
+      orElse: () => throw Exception('Table not found'),
+    );
+    if (table.status == 'OCCUPIED') {
+      throw Exception('Cannot delete table that is currently occupied');
+    }
+    _tables.removeWhere((t) => t.id == id);
   }
 }
 

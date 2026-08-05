@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -78,7 +79,7 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Discounts'),
+        title: Text(context.l10n.reportsDiscounts),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -86,7 +87,7 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -121,7 +122,8 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -151,12 +153,13 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
             padding: const EdgeInsets.all(20),
             child: Column(
               children: [
-                const Text('Summary',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(context.l10n.discountsScreenSummary,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
-                _sRow('Discounts Given', '${data.totals.count}'),
-                _sRow('Total Discount Amount',
+                _sRow(context.l10n.discountsScreenDiscountsGiven,
+                    '${data.totals.count}'),
+                _sRow(context.l10n.discountsScreenTotalDiscountAmount,
                     '\$${_fmtNum(data.totals.totalAmount)}',
                     bold: true, color: PosTheme.accentBlue),
               ],
@@ -166,24 +169,24 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
         const SizedBox(height: 16),
 
         if (data.rows.isEmpty)
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No discounts for this period',
-                  style: TextStyle(color: PosTheme.textHint)),
+              padding: const EdgeInsets.all(32),
+              child: Text(context.l10n.discountsScreenNoData,
+                  style: const TextStyle(color: PosTheme.textHint)),
             ),
           )
         else ...[
-          const Text('Discount Amount',
-              style: TextStyle(
+          Text(context.l10n.discountsScreenChartTitle,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
           const SizedBox(height: 8),
           ReportBarChart(data: chartData, valuePrefix: '\$'),
           const SizedBox(height: 16),
-          const Text('Discount Transactions',
-              style: TextStyle(
+          Text(context.l10n.discountsScreenTransactionsTitle,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),

@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/product_models.dart';
 
 /// Loyverse-inspired horizontal scrollable category pills.
 ///
 /// Clean pill-shaped buttons with green fill for the active category.
-class CategoryTabs extends StatelessWidget {
+class CategoryTabs extends ConsumerWidget {
   final List<Category> categories;
   final int? selectedId;
   final ValueChanged<int?> onSelected;
@@ -23,37 +27,39 @@ class CategoryTabs extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final items = <Category?>[null]..addAll(categories);
+    final lang = ref.watch(appLanguageProvider);
 
     if (vertical) {
       return SingleChildScrollView(
         scrollDirection: Axis.vertical,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         child: Column(
-          children: items.map(_buildPill).toList(),
+          children:
+              items.map((cat) => _buildPill(context, cat, lang)).toList(),
         ),
       );
     }
 
     return Container(
       height: 52,
-      color: PosTheme.backgroundCard,
+      color: PosTheme.backgroundCardOf(context),
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         itemCount: items.length,
         itemBuilder: (context, index) => Padding(
           padding: const EdgeInsets.only(right: 6),
-          child: _buildPill(items[index]),
+          child: _buildPill(context, items[index], lang),
         ),
       ),
     );
   }
 
-  Widget _buildPill(Category? cat) {
+  Widget _buildPill(BuildContext context, Category? cat, AppLanguage lang) {
     final id = cat?.id;
-    final name = cat?.nameEn ?? 'All Items';
+    final name = cat?.localizedName(lang) ?? context.l10n.commonAll;
     final isSelected = id == selectedId;
 
     return GestureDetector(

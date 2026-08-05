@@ -25,20 +25,27 @@ class ReceiptState {
 
   /// Filtered sales list based on status and search query.
   List<SaleResponse> get filteredSales {
-    var result = sales;
-    if (statusFilter != null && statusFilter!.isNotEmpty) {
-      result = result.where((s) => s.status == statusFilter).toList();
+    Iterable<SaleResponse> result = sales;
+
+    final status = statusFilter?.trim();
+    if (status != null && status.isNotEmpty) {
+      result = result.where((sale) => sale.status == status);
     }
-    if (searchQuery != null && searchQuery!.isNotEmpty) {
-      final q = searchQuery!.toLowerCase();
-      result = result.where((s) {
-        if (s.invoiceNumber?.toLowerCase().contains(q) ?? false) return true;
-        if (s.customerName?.toLowerCase().contains(q) ?? false) return true;
-        if (s.id.toString().contains(q)) return true;
-        return false;
-      }).toList();
+
+    final query = searchQuery?.trim().toLowerCase();
+    if (query != null && query.isNotEmpty) {
+      result = result.where((sale) {
+        final invoice = sale.invoiceNumber?.toLowerCase() ?? '';
+        final customer = sale.customerName?.toLowerCase() ?? '';
+        final id = sale.id.toString();
+
+        return invoice.contains(query) ||
+            customer.contains(query) ||
+            id.contains(query);
+      });
     }
-    return result;
+
+    return result.toList();
   }
 
   ReceiptState copyWith({
@@ -51,6 +58,7 @@ class ReceiptState {
     bool clearSelectedReceipt = false,
     bool clearError = false,
     bool clearStatusFilter = false,
+    bool clearSearchQuery = false,
   }) {
     return ReceiptState(
       loading: loading ?? this.loading,
@@ -58,8 +66,9 @@ class ReceiptState {
       selectedReceipt:
           clearSelectedReceipt ? null : selectedReceipt ?? this.selectedReceipt,
       error: clearError ? null : error ?? this.error,
-      statusFilter: clearStatusFilter ? null : statusFilter ?? this.statusFilter,
-      searchQuery: searchQuery ?? this.searchQuery,
+      statusFilter:
+          clearStatusFilter ? null : statusFilter ?? this.statusFilter,
+      searchQuery: clearSearchQuery ? null : searchQuery ?? this.searchQuery,
     );
   }
 }
@@ -108,11 +117,17 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
   }
 
   void setSearchQuery(String query) {
-    state = state.copyWith(searchQuery: query.isEmpty ? null : query);
+    final value = query.trim();
+
+    state = state.copyWith(
+      searchQuery: value.isEmpty ? null : value,
+      clearSearchQuery: value.isEmpty,
+    );
   }
 
   void setStatusFilter(String? status) {
-    state = state.copyWith(statusFilter: status, clearStatusFilter: status == null);
+    state =
+        state.copyWith(statusFilter: status, clearStatusFilter: status == null);
   }
 
   Future<void> loadReceipt(int saleId) async {

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import 'held_tickets_dialog.dart';
 import 'product_modifier_sheet.dart';
@@ -22,23 +25,26 @@ class CartItemsList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cur = readCurrency(ref);
+    final lang = ref.watch(appLanguageProvider);
     if (items.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.add_shopping_cart_outlined,
-                size: 48, color: PosTheme.textHint),
+                size: 48, color: PosTheme.textHintOf(context)),
             const SizedBox(height: 12),
-            const Text('Cart is empty',
-                style: TextStyle(color: PosTheme.textSecondary, fontSize: 15)),
+            Text(context.l10n.posEmptyCart,
+                style: TextStyle(
+                    color: PosTheme.textSecondaryOf(context), fontSize: 15)),
             const SizedBox(height: 4),
-            const Text('Tap a product to add it',
-                style: TextStyle(color: PosTheme.textHint, fontSize: 13)),
+            Text(context.l10n.cartItemsListTapToAdd,
+                style: TextStyle(
+                    color: PosTheme.textHintOf(context), fontSize: 13)),
             const SizedBox(height: 16),
             OutlinedButton.icon(
               icon: const Icon(Icons.history, size: 18),
-              label: const Text('Open Held Tickets'),
+              label: Text(context.l10n.cartItemsListOpenHeldTickets),
               onPressed: () => showDialog<void>(
                   context: context, builder: (_) => const HeldTicketsDialog()),
             ),
@@ -54,7 +60,7 @@ class CartItemsList extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           decoration: BoxDecoration(
-            color: PosTheme.backgroundPage,
+            color: PosTheme.backgroundPageOf(context),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Row(
@@ -62,39 +68,39 @@ class CartItemsList extends ConsumerWidget {
               const SizedBox(width: 32),
               Expanded(
                 flex: 3,
-                child: Text('Description',
+                child: Text(context.l10n.cartItemsListDescriptionHeader,
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: PosTheme.textHint)),
+                        color: PosTheme.textHintOf(context))),
               ),
-              const SizedBox(
+              SizedBox(
                 width: 50,
-                child: Text('QTY',
+                child: Text(context.l10n.cartQty.toUpperCase(),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: PosTheme.textHint)),
+                        color: PosTheme.textHintOf(context))),
               ),
-              const SizedBox(
+              SizedBox(
                 width: 60,
-                child: Text('Price',
+                child: Text(context.l10n.cartPrice,
                     textAlign: TextAlign.right,
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: PosTheme.textHint)),
+                        color: PosTheme.textHintOf(context))),
               ),
               SizedBox(width: 12),
-              const SizedBox(
+              SizedBox(
                 width: 70,
-                child: Text('Amount',
+                child: Text(context.l10n.receiptAmount,
                     textAlign: TextAlign.right,
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: PosTheme.textHint)),
+                        color: PosTheme.textHintOf(context))),
               ),
             ],
           ),
@@ -104,7 +110,10 @@ class CartItemsList extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             itemCount: items.length,
             itemBuilder: (_, index) => _CartItemCard(
-                item: items[index], notifier: notifier, currency: cur),
+                item: items[index],
+                notifier: notifier,
+                currency: cur,
+                lang: lang),
           ),
         ),
       ],
@@ -114,10 +123,14 @@ class CartItemsList extends ConsumerWidget {
 
 class _CartItemCard extends StatelessWidget {
   const _CartItemCard(
-      {required this.item, required this.notifier, required this.currency});
+      {required this.item,
+      required this.notifier,
+      required this.currency,
+      required this.lang});
   final CartItem item;
   final dynamic notifier;
   final String currency;
+  final AppLanguage lang;
 
   Future<void> _editModifiers(BuildContext context) async {
     final result = await showModalBottomSheet<CartItem>(
@@ -146,25 +159,26 @@ class _CartItemCard extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Edit ${item.product.nameEn}'),
+        title: Text(ctx.l10n
+            .cartItemsListEditItemTitle(item.product.localizedName(lang))),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: controller,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Quantity',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: ctx.l10n.cartItemsListQuantityLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: noteController,
-              decoration: const InputDecoration(
-                labelText: 'Note',
-                hintText: 'e.g. extra sauce, no ice',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: ctx.l10n.cartItemsListNoteLabel,
+                hintText: ctx.l10n.cartItemsListNoteHint,
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
@@ -174,8 +188,9 @@ class _CartItemCard extends StatelessWidget {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: 'Discount per unit',
-                hintText: 'Max ${formatAmount(item.product.price, currency)}',
+                labelText: ctx.l10n.cartItemsListDiscountPerUnitLabel,
+                hintText: ctx.l10n.cartItemsListMaxDiscountHint(
+                    formatAmount(item.product.price, currency)),
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -184,7 +199,7 @@ class _CartItemCard extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () {
@@ -202,7 +217,7 @@ class _CartItemCard extends StatelessWidget {
               }
               Navigator.of(ctx).pop();
             },
-            child: const Text('Save'),
+            child: Text(ctx.l10n.commonSave),
           ),
         ],
       ),
@@ -231,10 +246,12 @@ class _CartItemCard extends StatelessWidget {
         notifier.removeItem(item.id);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Removed ${removed.product.nameEn}'),
+            content: Text(context.l10n.cartItemsListRemovedItem(
+                removed.product.localizedName(lang))),
             duration: const Duration(seconds: 3),
             action: SnackBarAction(
-                label: 'Undo', onPressed: () => notifier.addItem(removed)),
+                label: context.l10n.cartItemsListUndoAction,
+                onPressed: () => notifier.addItem(removed)),
           ),
         );
       },
@@ -289,7 +306,7 @@ class _CartItemCard extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  item.product.nameEn,
+                                  item.product.localizedName(lang),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -312,6 +329,25 @@ class _CartItemCard extends StatelessWidget {
                                 ),
                             ],
                           ),
+                          // Show the modifier's own price before the
+                          // combined unit price in the Price column, so
+                          // it's clear what the modifier actually added.
+                          if (item.modifierPriceDelta != 0)
+                            Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Text(
+                                context.l10n.cartItemsListBaseModifierBreakdown(
+                                  formatAmount(item.product.price, currency),
+                                  formatAmount(
+                                      item.modifierPriceDelta, currency),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: PosTheme.textHintOf(context)),
+                              ),
+                            ),
                           if (item.modifierSummaryText.isNotEmpty)
                             Padding(
                               padding: EdgeInsets.only(top: 2),
@@ -321,7 +357,7 @@ class _CartItemCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                     fontSize: 11,
-                                    color: PosTheme.textHint),
+                                    color: PosTheme.textHintOf(context)),
                               ),
                             ),
                           if (hasNote)
@@ -333,7 +369,7 @@ class _CartItemCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                     fontSize: 12,
-                                    color: PosTheme.textSecondary,
+                                    color: PosTheme.textSecondaryOf(context),
                                     fontStyle: FontStyle.italic),
                               ),
                             ),
@@ -357,8 +393,8 @@ class _CartItemCard extends StatelessWidget {
                       child: Text(
                         formatAmount(item.unitPrice, currency),
                         textAlign: TextAlign.right,
-                        style: const TextStyle(
-                            fontSize: 13, color: PosTheme.textSecondary),
+                        style: TextStyle(
+                            fontSize: 13, color: PosTheme.textSecondaryOf(context)),
                       ),
                     ),
                     SizedBox(width: 12),
@@ -403,7 +439,7 @@ class _CartItemCard extends StatelessWidget {
                     if (item.product.modifierGroups.isNotEmpty) ...[
                       GestureDetector(
                         onTap: () => _editModifiers(context),
-                        child: Text('Modifier',
+                        child: Text(context.l10n.cartItemsListModifierLink,
                             style: TextStyle(
                                 fontSize: 12,
                                 color: PosTheme.primaryGreen,
@@ -414,7 +450,7 @@ class _CartItemCard extends StatelessWidget {
                     Spacer(),
                     GestureDetector(
                       onTap: () => notifier.removeItem(item.id),
-                      child: Text('Remove',
+                      child: Text(context.l10n.cartRemove,
                           style: TextStyle(
                               fontSize: 12,
                               color: PosTheme.errorRed,

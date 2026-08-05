@@ -59,6 +59,7 @@ public class SaleService {
     private final CreditCollectionService creditCollectionService;
     private final CustomerCreditAllocationRepository creditAllocationRepository;
     private final EmailService emailService;
+    private final CurrencySettingRepository currencySettingRepository;
 
     public SaleService(SaleRepository saleRepository,
             ProductRepository productRepository,
@@ -80,7 +81,8 @@ public class SaleService {
             PriceListService priceListService,
             CreditCollectionService creditCollectionService,
             CustomerCreditAllocationRepository creditAllocationRepository,
-            EmailService emailService) {
+            EmailService emailService,
+            CurrencySettingRepository currencySettingRepository) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.stockItemRepository = stockItemRepository;
@@ -102,6 +104,14 @@ public class SaleService {
         this.creditCollectionService = creditCollectionService;
         this.creditAllocationRepository = creditAllocationRepository;
         this.emailService = emailService;
+        this.currencySettingRepository = currencySettingRepository;
+    }
+
+    /** The KHR-per-USD rate currently configured in Settings, or null if KHR isn't set up. */
+    private BigDecimal currentKhrExchangeRate() {
+        return currencySettingRepository.findByCode("KHR")
+                .map(CurrencySetting::getExchangeRate)
+                .orElse(null);
     }
 
     // All methods (create, update, hold, resume, voidSale, pay, credit, refund,
@@ -190,6 +200,7 @@ public class SaleService {
         sale.setDeliveryAddress(request.getDeliveryAddress());
         sale.setDeliveryLandmark(request.getDeliveryLandmark());
         sale.setDeliveryNote(request.getDeliveryNote());
+        sale.setExchangeRateKhr(currentKhrExchangeRate());
 
         Sale saved = saleRepository.save(sale);
         persistInvoiceDiscount(saved, discount);
@@ -1233,6 +1244,7 @@ public class SaleService {
         sale.setPaidAmount(BigDecimal.ZERO);
         sale.setChangeAmount(BigDecimal.ZERO);
         sale.setClientRef(null); // don't reuse clientRef
+        sale.setExchangeRateKhr(currentKhrExchangeRate());
 
         Sale saved = saleRepository.save(sale);
 
@@ -1797,6 +1809,10 @@ public class SaleService {
             resp.setCustomerName(sale.getCustomer().getNameEn());
             resp.setCustomerPhone(sale.getCustomer().getPhone());
         }
+        if (sale.getTable() != null) {
+            resp.setTableId(sale.getTable().getId());
+            resp.setTableNumber(sale.getTable().getTableNumber());
+        }
         resp.setOrderMode(sale.getOrderMode());
         resp.setDeliveryRecipientName(sale.getDeliveryRecipientName());
         resp.setDeliveryPhone(sale.getDeliveryPhone());
@@ -1813,6 +1829,7 @@ public class SaleService {
         resp.setChangeAmount(sale.getChangeAmount());
         resp.setRefundedAmount(totalRefundedAmount(sale));
         resp.setStatus(sale.getStatus());
+        resp.setExchangeRateKhr(sale.getExchangeRateKhr());
         resp.setQrImageData(buildQrImageData(sale.getId(), 180));
         applyReceiptBalanceSummary(resp, sale);
         resp.setLines(sale.getLines().stream().map(line -> {
@@ -1972,12 +1989,23 @@ public class SaleService {
         } else {
             html.append("<tr><th>DUE DATE</th><td>").append(invoiceDate).append("</td></tr>");
         }
+        if (receipt.getTableNumber() != null && !receipt.getTableNumber().isBlank()) {
+            html.append("<tr><th>TABLE</th><td>").append(escapeHtml(receipt.getTableNumber())).append("</td></tr>");
+        }
         html.append("</table></td></tr></table>")
                 .append("<table class='line-table'><thead><tr><th>ITEM</th><th class='num'>QTY</th><th>UNIT</th><th class='num'>RATE</th><th class='num'>AMOUNT</th></tr></thead><tbody>");
         if (receipt.getLines() != null) {
             for (var line : receipt.getLines()) {
                 String name = buildItemName(line.getNameKm(), line.getNameEn());
                 html.append("<tr><td class='item'><strong>").append(escapeHtml(name)).append("</strong>");
+                BigDecimal modifierAmount = line.getModifierAmount() == null ? BigDecimal.ZERO : line.getModifierAmount();
+                if (modifierAmount.compareTo(BigDecimal.ZERO) != 0) {
+                    BigDecimal basePrice = (line.getUnitPrice() == null ? BigDecimal.ZERO : line.getUnitPrice())
+                            .subtract(modifierAmount);
+                    html.append("<span class='modifiers'>Base: ").append(symbol).append(formatMoney(basePrice, currency))
+                            .append(" + Modifier: ").append(symbol).append(formatMoney(modifierAmount, currency))
+                            .append("</span>");
+                }
                 if (line.getModifierSummary() != null && !line.getModifierSummary().isBlank()) {
                     html.append("<span class='modifiers'>").append(escapeHtml(line.getModifierSummary())).append("</span>");
                 }
@@ -2098,6 +2126,11 @@ public class SaleService {
                     .append(receipt.getStoreName() != null ? " • " + receipt.getStoreName() : "")
                     .append("</div><div class='line'></div>");
         }
+        if (receipt.getTableNumber() != null && !receipt.getTableNumber().isBlank()) {
+            html.append("<div class='center bold'>Table: ")
+                    .append(escapeHtml(receipt.getTableNumber()))
+                    .append("</div><div class='line'></div>");
+        }
 
         // Items
         html.append("<table><thead><tr>")
@@ -2111,6 +2144,14 @@ public class SaleService {
                 String itemName = buildItemName(line.getNameKm(), line.getNameEn());
                 html.append("<tr>")
                         .append("<td>").append(itemName);
+                BigDecimal modifierAmount = line.getModifierAmount() == null ? BigDecimal.ZERO : line.getModifierAmount();
+                if (modifierAmount.compareTo(BigDecimal.ZERO) != 0) {
+                    BigDecimal basePrice = (line.getUnitPrice() == null ? BigDecimal.ZERO : line.getUnitPrice())
+                            .subtract(modifierAmount);
+                    html.append("<span class='modifiers'>Base: ").append(symbol).append(formatMoney(basePrice, currency))
+                            .append(" + Modifier: ").append(symbol).append(formatMoney(modifierAmount, currency))
+                            .append("</span>");
+                }
                 if (line.getModifierSummary() != null && !line.getModifierSummary().isBlank()) {
                     html.append("<span class='modifiers'>").append(escapeHtml(line.getModifierSummary())).append("</span>");
                 }

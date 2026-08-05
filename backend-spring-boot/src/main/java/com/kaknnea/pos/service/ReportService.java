@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Sale;
+import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.SaleLine;
 import com.kaknnea.pos.domain.SaleDiscount;
@@ -440,6 +441,23 @@ public class ReportService {
                                         option.setLabel(method.replace('_', ' '));
                                         return option;
                                 })
+                                .toList());
+                response.setCashierBreakdown(filtered.stream()
+                                .filter(sale -> sale.getCreatedBy() != null)
+                                .collect(Collectors.groupingBy(sale -> sale.getCreatedBy().getId()))
+                                .values().stream()
+                                .map(cashierSales -> {
+                                        User cashier = cashierSales.get(0).getCreatedBy();
+                                        ReportDtos.CashierPerformance perf = new ReportDtos.CashierPerformance();
+                                        perf.setCashierId(cashier.getId());
+                                        perf.setCashierName(cashier.getFullName());
+                                        perf.setSalesCount(cashierSales.size());
+                                        perf.setSalesTotal(cashierSales.stream()
+                                                        .map(Sale::getGrandTotal)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+                                        return perf;
+                                })
+                                .sorted(Comparator.comparing(ReportDtos.CashierPerformance::getSalesTotal).reversed())
                                 .toList());
                 return response;
         }
@@ -2211,6 +2229,10 @@ public class ReportService {
                                                                         : "N/A");
                                         detail.setStatus(sale.getStatus());
                                         detail.setCreditSale(isReceivableSale(sale));
+                                        if (sale.getTable() != null) {
+                                                detail.setTableId(sale.getTable().getId());
+                                                detail.setTableNumber(sale.getTable().getTableNumber());
+                                        }
                                         List<ReportDtos.SaleItemDetail> items = sale.getLines().stream().map(line -> {
                                                 ReportDtos.SaleItemDetail item = new ReportDtos.SaleItemDetail();
                                                 item.setProductId(line.getProduct().getId());

@@ -4,6 +4,7 @@ import '../providers/cart_provider.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../providers/held_ticket_provider.dart';
 import '../screens/payment_screen.dart';
@@ -38,9 +39,9 @@ class CartTotals extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: PosTheme.backgroundCard,
-        border: const Border(
-          top: BorderSide(color: PosTheme.dividerColor),
+        color: PosTheme.backgroundCardOf(context),
+        border: Border(
+          top: BorderSide(color: PosTheme.dividerColorOf(context)),
         ),
         boxShadow: [
           BoxShadow(
@@ -56,19 +57,20 @@ class CartTotals extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           // ── Subtotal ──
-          _buildRow('Subtotal', formatAmount(subtotal, cur)),
+          _buildRow(context.l10n.cartSubtotal, formatAmount(subtotal, cur)),
           const SizedBox(height: 4),
           // ── Tax ──
-          _buildRow('Tax (${(cart.taxRate * 100).toStringAsFixed(0)}%)',
+          _buildRow(
+              '${context.l10n.cartTax} (${(cart.taxRate * 100).toStringAsFixed(0)}%)',
               formatAmount(tax, cur)),
           // ── Item-level discounts (if any) ──
           if (hasItemDiscounts) ...[
             const SizedBox(height: 4),
             Row(
               children: [
-                const Text(
-                  'Item Discounts',
-                  style: TextStyle(
+                Text(
+                  context.l10n.cartTotalsItemDiscounts,
+                  style: const TextStyle(
                     fontSize: 13,
                     color: PosTheme.warningAmber,
                   ),
@@ -90,9 +92,9 @@ class CartTotals extends ConsumerWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Text(
-                  'Discount',
-                  style: TextStyle(
+                Text(
+                  context.l10n.cartDiscount,
+                  style: const TextStyle(
                     fontSize: 13,
                     color: PosTheme.accentBlue,
                   ),
@@ -111,17 +113,17 @@ class CartTotals extends ConsumerWidget {
           ],
           const SizedBox(height: 4),
           // ── Divider ──
-          const Divider(height: 1, color: PosTheme.dividerColor),
+          Divider(height: 1, color: PosTheme.dividerColorOf(context)),
           const SizedBox(height: 8),
           // ── Total ──
           Row(
             children: [
-              const Text(
-                'Total',
+              Text(
+                context.l10n.cartTotal,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
-                  color: PosTheme.textSecondary,
+                  color: PosTheme.textSecondaryOf(context),
                 ),
               ),
               const Spacer(),
@@ -130,10 +132,10 @@ class CartTotals extends ConsumerWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     formatAmount(finalTotal, cur),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 24,
-                      color: PosTheme.textPrimary,
+                      color: PosTheme.textPrimaryOf(context),
                     ),
                   ),
                 ),
@@ -168,6 +170,19 @@ class CartTotals extends ConsumerWidget {
                                     ticketId: cart.heldTicketId,
                                   );
 
+                              if (heldTicketId == null) {
+                                // holdCurrentCart() swallows its own errors
+                                // into heldTicketProvider's state and
+                                // returns null on failure (e.g. the
+                                // selected table is already in use) —
+                                // surface that here instead of silently
+                                // reporting success and wiping the cart.
+                                throw Exception(
+                                  ref.read(heldTicketProvider).error ??
+                                      'Failed to hold ticket',
+                                );
+                              }
+
                               await ref
                                   .read(
                                     waiting.waitingNumberServiceProvider,
@@ -198,7 +213,9 @@ class CartTotals extends ConsumerWidget {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Ticket #${waitingNumber.toString().padLeft(3, '0')} held',
+                                    context.l10n.cartTotalsTicketHeld(
+                                      waitingNumber.toString().padLeft(3, '0'),
+                                    ),
                                   ),
                                 ),
                               );
@@ -210,7 +227,9 @@ class CartTotals extends ConsumerWidget {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Could not hold order: $error',
+                                    context.l10n.cartTotalsHoldFailed(
+                                      error.toString(),
+                                    ),
                                   ),
                                 ),
                               );
@@ -218,20 +237,21 @@ class CartTotals extends ConsumerWidget {
                           }
                         : null,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: PosTheme.textSecondary,
-                      side: const BorderSide(color: PosTheme.borderColor),
+                      foregroundColor: PosTheme.textSecondaryOf(context),
+                      side: BorderSide(color: PosTheme.borderColorOf(context)),
                       shape: RoundedRectangleBorder(
                         borderRadius:
                             BorderRadius.circular(PosTheme.radiusMedium),
                       ),
                       padding: EdgeInsets.zero,
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.pause, size: 16),
-                        SizedBox(width: 4),
-                        Text('Hold', style: TextStyle(fontSize: 13)),
+                        const Icon(Icons.pause, size: 16),
+                        const SizedBox(width: 4),
+                        Text(context.l10n.cartTotalsHold,
+                            style: const TextStyle(fontSize: 13)),
                       ],
                     ),
                   ),
@@ -248,20 +268,21 @@ class CartTotals extends ConsumerWidget {
                             .cancelResume()
                         : null,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: PosTheme.textSecondary,
-                      side: const BorderSide(color: PosTheme.borderColor),
+                      foregroundColor: PosTheme.textSecondaryOf(context),
+                      side: BorderSide(color: PosTheme.borderColorOf(context)),
                       shape: RoundedRectangleBorder(
                         borderRadius:
                             BorderRadius.circular(PosTheme.radiusMedium),
                       ),
                       padding: EdgeInsets.zero,
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.delete_sweep, size: 16),
-                        SizedBox(width: 4),
-                        Text('Clear', style: TextStyle(fontSize: 13)),
+                        const Icon(Icons.delete_sweep, size: 16),
+                        const SizedBox(width: 4),
+                        Text(context.l10n.cartClear,
+                            style: const TextStyle(fontSize: 13)),
                       ],
                     ),
                   ),
@@ -281,29 +302,29 @@ class CartTotals extends ConsumerWidget {
                   size: 16,
                   color: cart.discount > 0
                       ? PosTheme.accentBlue
-                      : PosTheme.textSecondary,
+                      : PosTheme.textSecondaryOf(context),
                 ),
                 label: Text(
                   cart.discount > 0
-                      ? 'Discount ${cart.discountType == DiscountType.fixed ? '${formatAmount(cart.discount, cur)}' : '${cart.discount.toStringAsFixed(0)}%'}'
-                      : 'Add Discount',
+                      ? '${context.l10n.cartDiscount} ${cart.discountType == DiscountType.fixed ? '${formatAmount(cart.discount, cur)}' : '${cart.discount.toStringAsFixed(0)}%'}'
+                      : context.l10n.cartTotalsAddDiscount,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight:
                         cart.discount > 0 ? FontWeight.w600 : FontWeight.w400,
                     color: cart.discount > 0
                         ? PosTheme.accentBlue
-                        : PosTheme.textSecondary,
+                        : PosTheme.textSecondaryOf(context),
                   ),
                 ),
                 onPressed: () =>
                     _showDiscountDialog(context, ref, notifier, cart),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: PosTheme.textSecondary,
+                  foregroundColor: PosTheme.textSecondaryOf(context),
                   side: BorderSide(
                     color: cart.discount > 0
                         ? PosTheme.accentBlue.withOpacity(0.3)
-                        : PosTheme.borderColor,
+                        : PosTheme.borderColorOf(context),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
@@ -389,7 +410,7 @@ class CartTotals extends ConsumerWidget {
                 backgroundColor: PosTheme.primaryGreen,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                disabledBackgroundColor: PosTheme.dividerColor,
+                disabledBackgroundColor: PosTheme.dividerColorOf(context),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                 ),
@@ -493,9 +514,9 @@ void _showDiscountDialog(
                       color: PosTheme.accentBlue, size: 20),
                 ),
                 const SizedBox(width: 12),
-                const Text('Discount',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                Text(ctx.l10n.cartDiscount,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 18)),
               ],
             ),
             content: SizedBox(
@@ -507,10 +528,12 @@ void _showDiscountDialog(
                   // Type toggle
                   Row(
                     children: [
-                      _typeChip('Fixed \$', DiscountType.fixed, type,
+                      _typeChip(ctx.l10n.cartTotalsFixedAmount,
+                          DiscountType.fixed, type,
                           (t) => setDialogState(() => type = t)),
                       const SizedBox(width: 8),
-                      _typeChip('Percent %', DiscountType.percent, type,
+                      _typeChip(ctx.l10n.cartTotalsPercentAmount,
+                          DiscountType.percent, type,
                           (t) => setDialogState(() => type = t)),
                     ],
                   ),
@@ -521,8 +544,8 @@ void _showDiscountDialog(
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: type == DiscountType.fixed
-                          ? 'Amount (\$)'
-                          : 'Percent (%)',
+                          ? ctx.l10n.cartTotalsAmountLabel
+                          : ctx.l10n.cartTotalsPercentLabel,
                       prefixIcon: Icon(
                         type == DiscountType.fixed
                             ? Icons.attach_money
@@ -534,16 +557,16 @@ void _showDiscountDialog(
                             BorderRadius.circular(PosTheme.radiusMedium),
                       ),
                       filled: true,
-                      fillColor: PosTheme.backgroundPage,
+                      fillColor: PosTheme.backgroundPageOf(ctx),
                     ),
                   ),
                   const SizedBox(height: 12),
                   // Quick presets row
-                  const Text('Quick select:',
+                  Text(ctx.l10n.cartTotalsQuickSelect,
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: PosTheme.textSecondary)),
+                          color: PosTheme.textSecondaryOf(ctx))),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -593,12 +616,12 @@ void _showDiscountDialog(
                     notifier.clearDiscount();
                     Navigator.of(ctx).pop();
                   },
-                  child: const Text('Remove',
-                      style: TextStyle(color: PosTheme.errorRed)),
+                  child: Text(ctx.l10n.cartTotalsRemoveDiscount,
+                      style: const TextStyle(color: PosTheme.errorRed)),
                 ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Cancel'),
+                child: Text(ctx.l10n.commonCancel),
               ),
               ElevatedButton(
                 onPressed: () {
@@ -612,7 +635,7 @@ void _showDiscountDialog(
                   backgroundColor: PosTheme.accentBlue,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('Apply'),
+                child: Text(ctx.l10n.commonApply),
               ),
             ],
           );

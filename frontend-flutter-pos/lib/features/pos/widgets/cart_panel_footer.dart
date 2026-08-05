@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/l10n_extensions.dart';
+
 /// Footer for the cart panel with action buttons.
 class CartPanelFooter extends StatelessWidget {
   const CartPanelFooter({super.key});
@@ -11,9 +13,13 @@ class CartPanelFooter extends StatelessWidget {
       color: Colors.white,
       child: Row(
         children: [
-          ElevatedButton(onPressed: () {}, child: const Text('Charge')),
+          ElevatedButton(
+              onPressed: () {},
+              child: Text(context.l10n.cartPanelFooterCharge)),
           const SizedBox(width: 8),
-          ElevatedButton(onPressed: () {}, child: const Text('Hold')),
+          ElevatedButton(
+              onPressed: () {},
+              child: Text(context.l10n.cartPanelFooterHold)),
         ],
       ),
     );

@@ -31,6 +31,37 @@ class PosTheme {
   static const Color warningAmber = Color(0xFFFFA000);
   static const Color successGreen = Color(0xFF43A047);
 
+  // ── Theme-aware colors ──────────────────────────────────────────
+  // The constants above are fixed to the light palette — every widget
+  // that reads them directly ignores dark mode entirely. These `xOf`
+  // variants pick the right shade for the current Theme.of(context)
+  // brightness, reusing the same dark palette as [darkTheme] below so
+  // the two stay visually consistent. New/updated screens should use
+  // these; the old constants remain for screens not yet migrated.
+  static bool _isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  static Color backgroundPageOf(BuildContext context) =>
+      _isDark(context) ? const Color(0xFF121212) : backgroundPage;
+
+  static Color backgroundCardOf(BuildContext context) =>
+      _isDark(context) ? const Color(0xFF1E1E1E) : backgroundCard;
+
+  static Color textPrimaryOf(BuildContext context) =>
+      _isDark(context) ? Colors.white : textPrimary;
+
+  static Color textSecondaryOf(BuildContext context) =>
+      _isDark(context) ? Colors.grey.shade300 : textSecondary;
+
+  static Color textHintOf(BuildContext context) =>
+      _isDark(context) ? Colors.grey.shade500 : textHint;
+
+  static Color dividerColorOf(BuildContext context) =>
+      _isDark(context) ? Colors.grey.shade800 : dividerColor;
+
+  static Color borderColorOf(BuildContext context) =>
+      _isDark(context) ? Colors.grey.shade700 : borderColor;
+
   // ── Shadows ──────────────────────────────────────────────────────
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
@@ -85,14 +116,23 @@ class PosTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: backgroundPage,
 
-      // AppBar
+      // Khmer script falls back to this bundled font wherever the default
+      // font lacks the glyphs (see requirements: no tofu boxes, no restart
+      // needed) — Latin text keeps its existing look untouched.
+      fontFamilyFallback: const ['NotoSansKhmer'],
+
+      // AppBar — branded green header, consistent in light and dark mode
+      // (see darkTheme below) rather than switching to a neutral surface
+      // color, so the app keeps one clear brand identity either way.
       appBarTheme: const AppBarTheme(
-        backgroundColor: backgroundCard,
-        foregroundColor: textPrimary,
+        backgroundColor: primaryGreen,
+        foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
+        iconTheme: IconThemeData(color: Colors.white),
+        actionsIconTheme: IconThemeData(color: Colors.white),
         titleTextStyle: TextStyle(
-          color: textPrimary,
+          color: Colors.white,
           fontSize: 20,
           fontWeight: FontWeight.w600,
         ),
@@ -211,12 +251,15 @@ class PosTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: const Color(0xFF121212),
-      appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFF1E1E1E),
+      fontFamilyFallback: const ['NotoSansKhmer'],
+      appBarTheme: const AppBarTheme(
+        backgroundColor: primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: const TextStyle(
+        iconTheme: IconThemeData(color: Colors.white),
+        actionsIconTheme: IconThemeData(color: Colors.white),
+        titleTextStyle: TextStyle(
           color: Colors.white,
           fontSize: 20,
           fontWeight: FontWeight.w600,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 
@@ -71,7 +72,7 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Stock Movements'),
+        title: Text(context.l10n.reportsStockMovements),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -79,11 +80,11 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
           IconButton(
               icon: const Icon(Icons.date_range),
               onPressed: _pickRange,
-              tooltip: 'Date range'),
+              tooltip: context.l10n.reportsDateRange),
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: _loading
@@ -91,9 +92,9 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
           : _error != null
               ? _errorView()
               : _data.isEmpty
-                  ? const Center(
-                      child: Text('No movements for this period',
-                          style: TextStyle(color: PosTheme.textHint)))
+                  ? Center(
+                      child: Text(context.l10n.reportsNoMovementsForPeriod,
+                          style: const TextStyle(color: PosTheme.textHint)))
                   : _buildContent(),
     );
   }
@@ -111,7 +112,8 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: PosTheme.errorRed)),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
+              ElevatedButton(
+                  onPressed: _load, child: Text(context.l10n.commonRetry)),
             ],
           ),
         ),
@@ -170,7 +172,10 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(m.productNameEn ?? 'Product #${m.productId}',
+                          Text(
+                              m.productNameEn ??
+                                  context.l10n
+                                      .reportsProductFallback(m.productId),
                               style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   color: PosTheme.textPrimary),

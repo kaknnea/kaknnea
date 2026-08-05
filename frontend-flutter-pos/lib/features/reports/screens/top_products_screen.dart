@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 
@@ -70,7 +73,7 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Top Products'),
+        title: Text(context.l10n.reportsTopProducts),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -78,11 +81,11 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
           IconButton(
               icon: const Icon(Icons.date_range),
               onPressed: _pickRange,
-              tooltip: 'Date range'),
+              tooltip: context.l10n.reportsDateRange),
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: _loading
@@ -90,9 +93,9 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
           : _error != null
               ? _errorView()
               : _data.isEmpty
-                  ? const Center(
-                      child: Text('No data for this period',
-                          style: TextStyle(color: PosTheme.textHint)))
+                  ? Center(
+                      child: Text(context.l10n.reportsNoDataForPeriod,
+                          style: const TextStyle(color: PosTheme.textHint)))
                   : _buildContent(),
     );
   }
@@ -110,13 +113,15 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: PosTheme.errorRed)),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
+              ElevatedButton(
+                  onPressed: _load, child: Text(context.l10n.commonRetry)),
             ],
           ),
         ),
       );
 
   Widget _buildContent() {
+    final lang = ref.watch(appLanguageProvider);
     final maxQty =
         _data.fold<double>(0, (m, p) => m > p.quantity ? m : p.quantity);
     return RefreshIndicator(
@@ -167,7 +172,9 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(p.nameEn,
+                          child: Text(
+                              resolveBilingual(
+                                  en: p.nameEn, km: p.nameKm, language: lang),
                               style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   color: PosTheme.textPrimary),
@@ -191,7 +198,9 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text('${_fmtNum(p.quantity)} sold',
+                    Text(
+                        context.l10n
+                            .reportsQuantitySold(_fmtNum(p.quantity)),
                         style: const TextStyle(
                             fontSize: 12, color: PosTheme.textHint)),
                   ],

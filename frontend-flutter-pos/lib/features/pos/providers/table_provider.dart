@@ -9,6 +9,7 @@ import '../services/table_service.dart';
 /// [TablePage] object since tables are paginated.
 class TableNotifier extends StateNotifier<AsyncValue<TablePage>> {
   final TableService _service;
+  String? _lastQuery;
 
   TableNotifier(this._service) : super(const AsyncValue.loading());
 
@@ -21,6 +22,7 @@ class TableNotifier extends StateNotifier<AsyncValue<TablePage>> {
     int page = 0,
     int size = 20,
   }) async {
+    _lastQuery = query;
     try {
       state = const AsyncValue.loading();
       final result = await _service.searchTables(
@@ -35,6 +37,23 @@ class TableNotifier extends StateNotifier<AsyncValue<TablePage>> {
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
+  }
+
+  Future<RestaurantTable> create(TableCreateRequest request) async {
+    final created = await _service.createTable(request);
+    await search(query: _lastQuery, size: 1000);
+    return created;
+  }
+
+  Future<RestaurantTable> update(int id, TableUpdateRequest request) async {
+    final updated = await _service.updateTable(id, request);
+    await search(query: _lastQuery, size: 1000);
+    return updated;
+  }
+
+  Future<void> delete(int id) async {
+    await _service.deleteTable(id);
+    await search(query: _lastQuery, size: 1000);
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/held_ticket_provider.dart';
@@ -40,7 +41,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                   color: PosTheme.primaryGreen, size: 18),
             ),
             const SizedBox(width: 12),
-            const Text('Held Tickets'),
+            Text(context.l10n.posOpenTickets),
             if (!state.loading && state.tickets.isNotEmpty) ...[
               const SizedBox(width: 8),
               Container(
@@ -71,16 +72,16 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                       Icon(Icons.inbox_rounded,
                           size: 64, color: PosTheme.textHint),
                       const SizedBox(height: 16),
-                      const Text('No held tickets',
-                          style: TextStyle(
+                      Text(context.l10n.openTicketPageEmptyTitle,
+                          style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
                               color: PosTheme.textSecondary)),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Tap "Hold" on the POS screen to save a sale here',
-                        style:
-                            TextStyle(fontSize: 14, color: PosTheme.textHint),
+                      Text(
+                        context.l10n.openTicketPageEmptySubtitle,
+                        style: const TextStyle(
+                            fontSize: 14, color: PosTheme.textHint),
                       ),
                     ],
                   ),
@@ -134,7 +135,7 @@ class _TicketCard extends ConsumerWidget {
           (sum, item) => sum + item.lineTotal,
         ) ??
         0;
-    final timeAgo = _timeAgo(ticket.createdAt);
+    final timeAgo = _timeAgo(context, ticket.createdAt);
 
     return Card(
       elevation: 0,
@@ -166,8 +167,10 @@ class _TicketCard extends ConsumerWidget {
                   .getNumberForOrder(ticket.id),
               builder: (context, snapshot) {
                 final label = snapshot.data != null
-                    ? 'Ticket #${snapshot.data.toString().padLeft(3, '0')}'
-                    : 'Ticket #${ticket.id}';
+                    ? context.l10n.openTicketPageTicketNumber(
+                        snapshot.data.toString().padLeft(3, '0'))
+                    : context.l10n
+                        .openTicketPageTicketNumber(ticket.id.toString());
                 return Text(
                   label,
                   style: const TextStyle(
@@ -199,7 +202,8 @@ class _TicketCard extends ConsumerWidget {
           child: Row(
             children: [
               if (itemCount > 0) ...[
-                Text('$itemCount items', style: const TextStyle(fontSize: 12)),
+                Text(context.l10n.openTicketPageItemCount(itemCount),
+                    style: const TextStyle(fontSize: 12)),
                 Container(
                     margin: const EdgeInsets.symmetric(horizontal: 6),
                     width: 3,
@@ -235,7 +239,7 @@ class _TicketCard extends ConsumerWidget {
                 onPressed: onRestore,
                 icon: const Icon(Icons.restore,
                     size: 20, color: PosTheme.primaryGreen),
-                tooltip: 'Restore',
+                tooltip: context.l10n.openTicketPageRestore,
               ),
             ),
             const SizedBox(width: 4),
@@ -248,7 +252,7 @@ class _TicketCard extends ConsumerWidget {
                 onPressed: onDelete,
                 icon: Icon(Icons.delete_outline,
                     size: 20, color: PosTheme.errorRed),
-                tooltip: 'Delete',
+                tooltip: context.l10n.commonDelete,
               ),
             ),
           ],
@@ -258,15 +262,19 @@ class _TicketCard extends ConsumerWidget {
     );
   }
 
-  String? _timeAgo(String? dateStr) {
+  String? _timeAgo(BuildContext context, String? dateStr) {
     if (dateStr == null) return null;
     try {
       final dt = DateTime.parse(dateStr);
       final diff = DateTime.now().difference(dt);
-      if (diff.inMinutes < 1) return 'Just now';
-      if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-      if (diff.inHours < 24) return '${diff.inHours}h ago';
-      return '${diff.inDays}d ago';
+      if (diff.inMinutes < 1) return context.l10n.openTicketPageJustNow;
+      if (diff.inMinutes < 60) {
+        return context.l10n.openTicketPageMinutesAgo(diff.inMinutes);
+      }
+      if (diff.inHours < 24) {
+        return context.l10n.openTicketPageHoursAgo(diff.inHours);
+      }
+      return context.l10n.openTicketPageDaysAgo(diff.inDays);
     } catch (_) {
       return null;
     }

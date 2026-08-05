@@ -267,6 +267,11 @@ class SalesSummaryReportResponse {
   final PageMeta rowsMeta;
   final SalesSummaryTotals? totals;
 
+  /// Sales count/total per cashier for the filtered range — same shape as
+  /// the dedicated "Sales by Cashier" report, shown here alongside the
+  /// daily breakdown so it's visible without switching screens.
+  final List<CashierPerformance> cashierBreakdown;
+
   SalesSummaryReportResponse({
     this.fromDate,
     this.toDate,
@@ -279,6 +284,7 @@ class SalesSummaryReportResponse {
     this.rows = const [],
     this.rowsMeta = PageMeta.empty,
     this.totals,
+    this.cashierBreakdown = const [],
   });
 
   factory SalesSummaryReportResponse.fromJson(Map<String, dynamic> json) {
@@ -331,6 +337,11 @@ class SalesSummaryReportResponse {
       totals: json['totals'] != null
           ? SalesSummaryTotals.fromJson(json['totals'] as Map<String, dynamic>)
           : null,
+      cashierBreakdown: (json['cashierBreakdown'] as List<dynamic>?)
+              ?.map((e) =>
+                  CashierPerformance.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
     );
   }
 }
@@ -398,6 +409,8 @@ class SalesDetail {
   final String? paymentMethod;
   final String? status;
   final bool creditSale;
+  final int? tableId;
+  final String? tableNumber;
   final List<SaleItemDetail> items;
 
   SalesDetail({
@@ -417,6 +430,8 @@ class SalesDetail {
     this.paymentMethod,
     this.status,
     this.creditSale = false,
+    this.tableId,
+    this.tableNumber,
     this.items = const [],
   });
 
@@ -437,6 +452,8 @@ class SalesDetail {
         paymentMethod: json['paymentMethod'] as String?,
         status: json['status'] as String?,
         creditSale: json['creditSale'] as bool? ?? false,
+        tableId: (json['tableId'] as num?)?.toInt(),
+        tableNumber: json['tableNumber'] as String?,
         items: (json['items'] as List<dynamic>?)
                 ?.map((e) => SaleItemDetail.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -678,8 +695,12 @@ enum ReportPeriod {
   all('All'),
   today('Today'),
   yesterday('Yesterday'),
-  thisWeek('This Week'),
-  thisMonth('This Month'),
+  thisWeek('This week'),
+  lastWeek('Last week'),
+  thisMonth('This month'),
+  lastMonth('Last month'),
+  last7Days('Last 7 days'),
+  last30Days('Last 30 days'),
   thisYear('This Year'),
   custom('Custom');
 

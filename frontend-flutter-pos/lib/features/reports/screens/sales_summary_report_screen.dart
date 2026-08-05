@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -80,7 +81,7 @@ class _SalesSummaryReportScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sales Summary'),
+        title: Text(context.l10n.reportsSalesSummary),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -88,7 +89,7 @@ class _SalesSummaryReportScreenState
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -127,7 +128,8 @@ class _SalesSummaryReportScreenState
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -154,24 +156,28 @@ class _SalesSummaryReportScreenState
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  const Text('Summary',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(context.l10n.reportsSummary,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
-                  _totRow('Gross Sales', totals.gross),
-                  _totRow('Discounts', totals.discount,
+                  _totRow(context.l10n.reportsGrossSales, totals.gross),
+                  _totRow(context.l10n.reportsDiscounts, totals.discount,
                       color: PosTheme.errorRed),
-                  _totRow('Tax', totals.tax),
+                  _totRow(context.l10n.cartTax, totals.tax),
                   const Divider(),
-                  _totRow('Net Sales', totals.net,
+                  _totRow(context.l10n.reportsNetSales, totals.net,
                       bold: true, color: PosTheme.primaryGreen),
                   const Divider(),
-                  _totRow('Transactions', totals.orders.toDouble(),
+                  _totRow(
+                      context.l10n.reportsTransactions, totals.orders.toDouble(),
                       isInt: true),
-                  _totRow('Items Sold', totals.quantity.toDouble(),
+                  _totRow(context.l10n.reportsItemsSold,
+                      totals.quantity.toDouble(),
                       isInt: true),
                   if (totals.orders > 0)
-                    _totRow('Avg per Sale', totals.net / totals.orders,
+                    _totRow(
+                        context.l10n.reportsAvgPerSale,
+                        totals.net / totals.orders,
                         prefix: '\$'),
                 ],
               ),
@@ -181,8 +187,8 @@ class _SalesSummaryReportScreenState
 
         // ── Net sales trend ──
         if (data.rows.isNotEmpty) ...[
-          const Text('Net Sales per Day',
-              style: TextStyle(
+          Text(context.l10n.reportsNetSalesPerDay,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -191,10 +197,22 @@ class _SalesSummaryReportScreenState
           const SizedBox(height: 16),
         ],
 
+        // ── Per-cashier breakdown ──
+        if (data.cashierBreakdown.isNotEmpty) ...[
+          Text(context.l10n.reportsSalesByCashier,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: PosTheme.textPrimary,
+                  fontSize: 15)),
+          const SizedBox(height: 8),
+          ...data.cashierBreakdown.map((c) => _cashierCard(c)),
+          const SizedBox(height: 16),
+        ],
+
         // ── Daily rows table ──
         if (data.rows.isNotEmpty) ...[
-          const Text('Daily Breakdown',
-              style: TextStyle(
+          Text(context.l10n.reportsDailyBreakdown,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -202,11 +220,11 @@ class _SalesSummaryReportScreenState
           ...data.rows.map((r) => _rowCard(r)),
           ReportPaginationBar(meta: data.rowsMeta, onPageChange: _changePage),
         ] else
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No data for this period',
-                  style: TextStyle(color: PosTheme.textHint)),
+              padding: const EdgeInsets.all(32),
+              child: Text(context.l10n.reportsNoDataForPeriod,
+                  style: const TextStyle(color: PosTheme.textHint)),
             ),
           ),
       ],
@@ -258,11 +276,12 @@ class _SalesSummaryReportScreenState
             const SizedBox(height: 6),
             Row(
               children: [
-                _chip('Orders', '${r.orders}'),
+                _chip(context.l10n.reportsOrders, '${r.orders}'),
                 const SizedBox(width: 8),
-                _chip('Gross', '\$${_fmtNum(r.gross)}'),
+                _chip(context.l10n.reportsGross, '\$${_fmtNum(r.gross)}'),
                 const SizedBox(width: 8),
-                _chip('Net', '\$${_fmtNum(r.net)}', bold: true),
+                _chip(context.l10n.reportsNet, '\$${_fmtNum(r.net)}',
+                    bold: true),
               ],
             ),
           ],
@@ -287,6 +306,54 @@ class _SalesSummaryReportScreenState
                     fontWeight: bold ? FontWeight.bold : FontWeight.w600)),
             Text(label,
                 style: const TextStyle(fontSize: 10, color: PosTheme.textHint)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cashierCard(CashierPerformance c) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 6),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: PosTheme.dividerColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            const CircleAvatar(
+              radius: 15,
+              backgroundColor: PosTheme.backgroundPage,
+              child: Icon(Icons.person_rounded,
+                  size: 16, color: PosTheme.primaryGreen),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(c.cashierName,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: PosTheme.textPrimary)),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('\$${_fmtNum(c.salesTotal)}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: PosTheme.primaryGreen)),
+                Text(
+                    c.salesCount == 1
+                        ? context.l10n.reportsSalesCountSingular(c.salesCount)
+                        : context.l10n.reportsSalesCountPlural(c.salesCount),
+                    style: const TextStyle(
+                        fontSize: 11, color: PosTheme.textHint)),
+              ],
+            ),
           ],
         ),
       ),

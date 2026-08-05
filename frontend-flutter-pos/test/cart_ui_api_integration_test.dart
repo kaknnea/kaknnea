@@ -13,6 +13,8 @@ import 'package:frontend_flutter_pos/features/pos/models/table_models.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/core/config/app_config.dart';
 
+import 'test_l10n_helper.dart';
+
 /// Minimal fake that records POST/GET calls used by ApiCartService.
 class FakeApiService extends ApiService {
   final List<String> calls = [];
@@ -111,7 +113,11 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       parent: container,
-      child: MaterialApp(home: SizedBox(width: 800, child: PosScreen())),
+      child: MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: SizedBox(width: 800, child: PosScreen()),
+      ),
     ));
     await tester.pumpAndSettle();
 
@@ -143,7 +149,11 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       parent: container,
-      child: MaterialApp(home: SizedBox(width: 800, child: PosScreen())),
+      child: MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: SizedBox(width: 800, child: PosScreen()),
+      ),
     ));
     await tester.pumpAndSettle();
 

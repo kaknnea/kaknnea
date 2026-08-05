@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import 'sales_summary_report_screen.dart';
@@ -24,7 +27,7 @@ class ReportsHubScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reports'),
+        title: Text(context.l10n.reportsTitle),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -33,98 +36,100 @@ class ReportsHubScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           // ── Sales Reports section ──
-          _sectionHeader(context, 'Sales Reports', Icons.trending_up),
+          _sectionHeader(context, context.l10n.reportsHubSalesReportsSection,
+              Icons.trending_up),
           const SizedBox(height: 8),
           _reportCard(
             context,
             icon: Icons.date_range_rounded,
-            title: 'Sales Summary',
-            subtitle: 'Daily sales totals with filters by store & cashier',
+            title: context.l10n.reportsSalesSummary,
+            subtitle: context.l10n.reportsHubSalesSummarySubtitle,
             color: const Color(0xFF2E7D32),
             onTap: () => _push(context, const SalesSummaryReportScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.inventory_rounded,
-            title: 'Sales by Item',
-            subtitle: 'Quantity sold, gross, discount & net per product',
+            title: context.l10n.reportsSalesByItem,
+            subtitle: context.l10n.reportsHubSalesByItemSubtitle,
             color: const Color(0xFF388E3C),
             onTap: () => _push(context, const SalesByItemScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.category_rounded,
-            title: 'Sales by Category',
-            subtitle: 'Revenue & quantity per product category',
+            title: context.l10n.reportsSalesByCategory,
+            subtitle: context.l10n.reportsHubSalesByCategorySubtitle,
             color: const Color(0xFF43A047),
             onTap: () => _push(context, const CategoryPerformanceScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.person_rounded,
-            title: 'Sales by Employee',
-            subtitle: 'Sales totals & transaction counts per employee',
+            title: context.l10n.cashierPerformanceTitle,
+            subtitle: context.l10n.reportsHubSalesByCashierSubtitle,
             color: const Color(0xFF558B2F),
             onTap: () => _push(context, const CashierPerformanceScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.payment_rounded,
-            title: 'Sales by Payment Type',
-            subtitle: 'Revenue breakdown by payment method',
+            title: context.l10n.reportsSalesByPaymentType,
+            subtitle: context.l10n.reportsHubPaymentMixSubtitle,
             color: const Color(0xFF81C784),
             onTap: () => _push(context, const PaymentMixScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.receipt_long_rounded,
-            title: 'Receipts',
-            subtitle: 'In-depth sales with items, customers & payments',
+            title: context.l10n.navReceipts,
+            subtitle: context.l10n.reportsHubReceiptsSubtitle,
             color: const Color(0xFF00695C),
             onTap: () => _push(context, const SalesReportScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.tune_rounded,
-            title: 'Sales by Modifier',
-            subtitle: 'Revenue & quantity per modifier option',
+            title: context.l10n.reportsHubSalesByModifierTitle,
+            subtitle: context.l10n.reportsHubSalesByModifierSubtitle,
             color: const Color(0xFF00897B),
             onTap: () => _push(context, const SalesByModifierScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.discount_rounded,
-            title: 'Discounts',
-            subtitle: 'Discounts applied across receipts',
+            title: context.l10n.reportsDiscounts,
+            subtitle: context.l10n.reportsHubDiscountsSubtitle,
             color: const Color(0xFFEF6C00),
             onTap: () => _push(context, const DiscountsScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.request_quote_rounded,
-            title: 'Taxes',
-            subtitle: 'Taxable sales & tax collected per day',
+            title: context.l10n.reportsTaxes,
+            subtitle: context.l10n.reportsHubTaxesSubtitle,
             color: const Color(0xFF6D4C41),
             onTap: () => _push(context, const TaxesScreen()),
           ),
           const SizedBox(height: 20),
 
           // ── Other Reports section ──
-          _sectionHeader(context, 'Other Reports', Icons.insights_rounded),
+          _sectionHeader(context, context.l10n.reportsHubOtherReportsSection,
+              Icons.insights_rounded),
           const SizedBox(height: 8),
           _reportCard(
             context,
             icon: Icons.summarize_rounded,
-            title: 'Daily / X-Report',
-            subtitle: 'Today\'s sales snapshot with top products & payments',
+            title: context.l10n.reportsHubDailyReportTitle,
+            subtitle: context.l10n.reportsHubDailyReportSubtitle,
             color: const Color(0xFF1B5E20),
             onTap: () => _push(context, const DailyReportScreen()),
           ),
           _reportCard(
             context,
             icon: Icons.star_rounded,
-            title: 'Top Products',
-            subtitle: 'Best-selling items by quantity & revenue',
+            title: context.l10n.reportsHubTopProductsTitle,
+            subtitle: context.l10n.reportsHubTopProductsSubtitle,
             color: const Color(0xFF66BB6A),
             onTap: () => _push(context, const TopProductsScreen()),
           ),
@@ -134,26 +139,28 @@ class ReportsHubScreen extends ConsumerWidget {
           // Note: Cashier Performance was upgraded in place and renamed
           // "Sales by Employee" — it now lives in the Sales Reports section
           // above (same CashierPerformanceScreen, not a duplicate screen).
-          _sectionHeader(context, 'Performance', Icons.people_outline),
+          _sectionHeader(context, context.l10n.reportsHubPerformanceSection,
+              Icons.people_outline),
           const SizedBox(height: 8),
           _reportCard(
             context,
             icon: Icons.calendar_month_rounded,
-            title: 'Monthly Sales',
-            subtitle: 'Revenue trend across months in a year',
+            title: context.l10n.reportsHubMonthlySalesTitle,
+            subtitle: context.l10n.reportsHubMonthlySalesSubtitle,
             color: const Color(0xFF1976D2),
             onTap: () => _push(context, const MonthlySalesScreen()),
           ),
           const SizedBox(height: 20),
 
           // ── Inventory section ──
-          _sectionHeader(context, 'Inventory', Icons.inventory_2_rounded),
+          _sectionHeader(
+              context, context.l10n.navInventory, Icons.inventory_2_rounded),
           const SizedBox(height: 8),
           _reportCard(
             context,
             icon: Icons.swap_vert_rounded,
-            title: 'Stock Movements',
-            subtitle: 'In/out movements within a date range',
+            title: context.l10n.reportsHubStockMovementsTitle,
+            subtitle: context.l10n.reportsHubStockMovementsSubtitle,
             color: const Color(0xFF6A1B9A),
             onTap: () => _push(context, const StockMovementScreen()),
           ),
@@ -324,7 +331,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Daily / X-Report'),
+        title: Text(context.l10n.reportsHubDailyReportTitle),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -332,12 +339,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           IconButton(
             icon: const Icon(Icons.calendar_today),
             onPressed: _pickDate,
-            tooltip: 'Change date',
+            tooltip: context.l10n.reportsHubChangeDateTooltip,
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _load,
-            tooltip: 'Refresh',
+            tooltip: context.l10n.commonRefresh,
           ),
         ],
       ),
@@ -358,7 +365,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                             style: const TextStyle(color: PosTheme.errorRed)),
                         const SizedBox(height: 16),
                         ElevatedButton(
-                            onPressed: _load, child: const Text('Retry')),
+                            onPressed: _load,
+                            child: Text(context.l10n.commonRetry)),
                       ],
                     ),
                   ),
@@ -392,14 +400,16 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                           fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 20),
-                    _metricRow('Gross Sales', s.grossSales),
-                    _metricRow('Net Sales', s.netSales,
+                    _metricRow(context.l10n.reportsHubGrossSales,
+                        s.grossSales),
+                    _metricRow(context.l10n.reportsHubNetSales, s.netSales,
                         color: PosTheme.primaryGreen, bold: true),
-                    _metricRow('Transactions', s.salesCount.toDouble(),
+                    _metricRow(context.l10n.reportsHubTransactions,
+                        s.salesCount.toDouble(),
                         isInt: true),
                     if (s.salesCount > 0)
                       _metricRow(
-                        'Avg per Sale',
+                        context.l10n.reportsHubAvgPerSale,
                         s.netSales / s.salesCount,
                         prefix: '\$',
                       ),
@@ -411,24 +421,24 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
           // ── Payment breakdown ──
           if ((_data?.payments.length ?? 0) > 0) ...[
-            _sectionTitle('Payment Breakdown'),
+            _sectionTitle(context.l10n.reportsHubPaymentBreakdown),
             const SizedBox(height: 8),
             ..._data!.payments.map(
-              (p) =>
-                  _listRow(p.method, '\$${_fmtNum(p.total)}', '${p.count} tx'),
+              (p) => _listRow(p.method, '\$${_fmtNum(p.total)}',
+                  context.l10n.reportsTxCount(p.count.toString())),
             ),
             const SizedBox(height: 16),
           ],
 
           // ── Top Products ──
           if ((_data?.topProducts.length ?? 0) > 0) ...[
-            _sectionTitle('Top Products'),
+            _sectionTitle(context.l10n.reportsHubTopProductsTitle),
             const SizedBox(height: 8),
             ..._data!.topProducts.take(5).map(
                   (p) => _listRow(
-                    p.nameEn,
+                    _topProductLabel(p),
                     '\$${_fmtNum(p.total)}',
-                    '${p.quantity} sold',
+                    context.l10n.reportsHubQuantitySold(_fmtNum(p.quantity)),
                   ),
                 ),
             const SizedBox(height: 16),
@@ -436,13 +446,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
           // ── Cashiers ──
           if ((_data?.cashiers.length ?? 0) > 0) ...[
-            _sectionTitle('Cashier Performance'),
+            _sectionTitle(context.l10n.reportsHubCashierPerformanceSection),
             const SizedBox(height: 8),
             ..._data!.cashiers.map(
               (c) => _listRow(
                 c.cashierName,
                 '\$${_fmtNum(c.salesTotal)}',
-                '${c.salesCount} tx',
+                context.l10n.reportsTxCount(c.salesCount.toString()),
               ),
             ),
             const SizedBox(height: 16),
@@ -450,11 +460,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
           // ── Shifts ──
           if ((_data?.shifts.length ?? 0) > 0) ...[
-            _sectionTitle('Shifts'),
+            _sectionTitle(context.l10n.navShifts),
             const SizedBox(height: 8),
             ..._data!.shifts.map(
               (s) => _listRow(
-                '${s.openedBy ?? 'N/A'}',
+                s.openedBy ?? context.l10n.reportsHubNotAvailable,
                 '\$${_fmtNum(s.salesTotal)}',
                 s.status ?? '',
               ),
@@ -530,4 +540,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 
   String _fmtNum(double v) => v.toStringAsFixed(2);
+
+  /// Resolves the display name for a top-product row, switching between the
+  /// bilingual DB name's English/Khmer values with the current app language.
+  String _topProductLabel(TopProduct p) {
+    final lang = ref.watch(appLanguageProvider);
+    return resolveBilingual(en: p.nameEn, km: p.nameKm, language: lang);
+  }
 }

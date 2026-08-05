@@ -132,19 +132,23 @@ SKIP_BACKUP=1 SYNC_DB=1 SSH_PASS="<your_password>" ./deploy-from-local.sh
 - `SYNC_DB=1` will sync local MySQL -> remote MySQL
 - `SKIP_BACKUP=1` skips running the remote backup script
 
----
+http://192.168.1.101:8081';
+if (defaultTargetPlatform == TargetPlatfo---
 
 ## 6) Key Files / Areas to Know
 
 ### Backend
+
 - `backend-spring-boot/src/main/java/com/kaknnea/pos/` - main Java code
 - `backend-spring-boot/src/main/resources/db/migration/` - Flyway migrations
 
 ### Frontend
+
 - `admin-panel-angular/src/app/` - Angular components + services
 - `admin-panel-angular/e2e/` - Playwright end-to-end tests
 
 ### Deploy
+
 - `deploy-from-local.sh` - local deploy helper
 - `docker-compose.prod.yml` - production docker compose config
 
@@ -153,6 +157,7 @@ SKIP_BACKUP=1 SYNC_DB=1 SSH_PASS="<your_password>" ./deploy-from-local.sh
 ## 7) Common Tasks
 
 ### Add a new API endpoint
+
 1. Create/add controller in `backend-spring-boot/src/main/java/com/kaknnea/pos/controller`
 2. Add service method in `service/`
 3. Add dto in `dto/` for request+response
@@ -160,6 +165,7 @@ SKIP_BACKUP=1 SYNC_DB=1 SSH_PASS="<your_password>" ./deploy-from-local.sh
 5. Add tests (unit + integration)
 
 ### Add a frontend feature
+
 1. Add component/service under `admin-panel-angular/src/app`
 2. Update routing/navigation configuration
 3. Add or update translations in `src/assets/i18n/*.json`
@@ -176,6 +182,7 @@ SKIP_BACKUP=1 SYNC_DB=1 SSH_PASS="<your_password>" ./deploy-from-local.sh
 ---
 
 ## 9) Who to ask
+
 - For backend logic / database: **[Your backend lead or core maintainer]**
 - For frontend UI/UX: **[Your frontend lead or designer]**
 - For deployment: **[Your DevOps/Infra contact]**

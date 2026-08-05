@@ -17,6 +17,8 @@ class ReceiptResponse {
   final String? storeName;
   final String? customerName;
   final String? customerPhone;
+  final int? tableId;
+  final String? tableNumber;
   final String? orderMode;
   final String? status;
   final List<ReceiptLine> lines;
@@ -33,6 +35,11 @@ class ReceiptResponse {
   final String? qrImageData;
   final String? logoUrl;
 
+  /// KHR-per-USD rate that was in effect when this sale was created —
+  /// frozen at that moment, so it stays correct even if Settings' rate
+  /// changes later. Null for sales made before this was tracked.
+  final double? exchangeRateKhr;
+
   ReceiptResponse({
     this.businessName,
     this.address,
@@ -48,6 +55,8 @@ class ReceiptResponse {
     this.storeName,
     this.customerName,
     this.customerPhone,
+    this.tableId,
+    this.tableNumber,
     this.orderMode,
     this.status,
     this.lines = const [],
@@ -63,6 +72,7 @@ class ReceiptResponse {
     this.refundedAmount = 0,
     this.qrImageData,
     this.logoUrl,
+    this.exchangeRateKhr,
   });
 
   factory ReceiptResponse.fromJson(Map<String, dynamic> json) {
@@ -81,6 +91,8 @@ class ReceiptResponse {
       storeName: json['storeName'] as String?,
       customerName: json['customerName'] as String?,
       customerPhone: json['customerPhone'] as String?,
+      tableId: (json['tableId'] as num?)?.toInt(),
+      tableNumber: json['tableNumber'] as String?,
       orderMode: json['orderMode'] as String?,
       status: json['status'] as String?,
       lines: (json['lines'] as List<dynamic>?)
@@ -102,6 +114,7 @@ class ReceiptResponse {
       refundedAmount: (json['refundedAmount'] as num?)?.toDouble() ?? 0,
       qrImageData: json['qrImageData'] as String?,
       logoUrl: json['logoUrl'] as String?,
+      exchangeRateKhr: (json['exchangeRateKhr'] as num?)?.toDouble(),
     );
   }
 }

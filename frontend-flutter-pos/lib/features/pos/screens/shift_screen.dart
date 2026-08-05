@@ -5,6 +5,7 @@ import '../../../core/config/pos_theme.dart';
 import '../models/cash_event_model.dart';
 import '../providers/cash_event_provider.dart';
 import '../providers/shift_provider.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 class ShiftScreen extends ConsumerStatefulWidget {
   const ShiftScreen({super.key});
@@ -37,38 +38,46 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     final cashState = ref.watch(cashEventProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Shift Management')),
+      appBar: AppBar(title: Text(context.l10n.shiftScreenTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           if (currentShift == null)
             _ShiftSummaryCard(
-              title: 'No open shift',
-              subtitle: 'Open a shift before taking sales.',
+              title: context.l10n.shiftScreenNoOpenShiftTitle,
+              subtitle: context.l10n.shiftScreenNoOpenShiftSubtitle,
               child: ElevatedButton.icon(
                 onPressed: () => _showOpenShiftDialog(context),
                 icon: const Icon(Icons.lock_open),
-                label: const Text('Open Shift'),
+                label: Text(context.l10n.shiftScreenOpenShift),
               ),
             )
           else ...[
             _ShiftSummaryCard(
-              title: 'Shift #${currentShift.id}',
-              subtitle: 'Opened ${currentShift.startTime}',
+              title: context.l10n.shiftScreenShiftNumber(
+                currentShift.id.toString(),
+              ),
+              subtitle: context.l10n.shiftScreenOpened(currentShift.startTime),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Opening cash: \$${currentShift.openingFloat.toStringAsFixed(2)}',
+                    context.l10n.shiftScreenOpeningCash(
+                      '\$${currentShift.openingFloat.toStringAsFixed(2)}',
+                    ),
                   ),
                   const SizedBox(height: 8),
                   if (currentShift.expectedCash != null)
                     Text(
-                      'Expected cash: \$${currentShift.expectedCash!.toStringAsFixed(2)}',
+                      context.l10n.shiftScreenExpectedCash(
+                        '\$${currentShift.expectedCash!.toStringAsFixed(2)}',
+                      ),
                     ),
                   if (currentShift.variance != null)
                     Text(
-                      'Variance: \$${currentShift.variance!.toStringAsFixed(2)}',
+                      context.l10n.shiftScreenVariance(
+                        '\$${currentShift.variance!.toStringAsFixed(2)}',
+                      ),
                     ),
                   const SizedBox(height: 16),
                   Wrap(
@@ -82,7 +91,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                           CashEventType.cashIn,
                         ),
                         icon: const Icon(Icons.add_circle_outline),
-                        label: const Text('Cash In'),
+                        label: Text(context.l10n.shiftScreenCashIn),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => _showCashEventDialog(
@@ -91,12 +100,12 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                           CashEventType.cashOut,
                         ),
                         icon: const Icon(Icons.remove_circle_outline),
-                        label: const Text('Cash Out'),
+                        label: Text(context.l10n.shiftScreenCashOut),
                       ),
                       ElevatedButton.icon(
                         onPressed: () => _showCloseShiftDialog(context),
                         icon: const Icon(Icons.task_alt),
-                        label: const Text('Close Shift'),
+                        label: Text(context.l10n.shiftScreenCloseShift),
                       ),
                     ],
                   ),
@@ -104,15 +113,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Cash Events',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Text(
+              context.l10n.shiftScreenCashEvents,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             if (cashState.loading)
               const Center(child: CircularProgressIndicator())
             else if (cashState.events.isEmpty)
-              const Text('No cash events yet')
+              Text(context.l10n.shiftScreenNoCashEvents)
             else
               ...cashState.events.map(
                 (event) => ListTile(
@@ -142,19 +151,19 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Open Shift'),
+        title: Text(context.l10n.shiftScreenOpenShift),
         content: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Opening cash',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: context.l10n.shiftScreenOpeningCashLabel,
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -166,11 +175,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to open shift: $e')),
+                  SnackBar(
+                    content: Text(
+                      context.l10n.shiftScreenOpenShiftFailed(e.toString()),
+                    ),
+                  ),
                 );
               }
             },
-            child: const Text('Open'),
+            child: Text(context.l10n.shiftScreenOpen),
           ),
         ],
       ),
@@ -185,7 +198,11 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load close precheck: $e')),
+          SnackBar(
+            content: Text(
+              context.l10n.shiftScreenPrecheckFailed(e.toString()),
+            ),
+          ),
         );
       }
     }
@@ -195,7 +212,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Close Shift'),
+        title: Text(context.l10n.shiftScreenCloseShift),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -206,15 +223,17 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                 padding: const EdgeInsets.all(12),
                 color: Colors.amber.shade50,
                 child: Text(
-                  'Blockers: ${(precheck['blockers'] as List<dynamic>).join(', ')}',
+                  context.l10n.shiftScreenBlockers(
+                    (precheck['blockers'] as List<dynamic>).join(', '),
+                  ),
                 ),
               ),
             TextField(
               controller: controller,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Closing cash',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.shiftScreenClosingCashLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -222,7 +241,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -234,11 +253,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to close shift: $e')),
+                  SnackBar(
+                    content: Text(
+                      context.l10n.shiftScreenCloseShiftFailed(e.toString()),
+                    ),
+                  ),
                 );
               }
             },
-            child: const Text('Close Shift'),
+            child: Text(context.l10n.shiftScreenCloseShift),
           ),
         ],
       ),
@@ -262,17 +285,17 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             TextField(
               controller: amountCtl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Amount',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.receiptAmount,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: reasonCtl,
-              decoration: const InputDecoration(
-                labelText: 'Reason',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.shiftScreenReasonLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -280,7 +303,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -295,11 +318,17 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to save cash event: $e')),
+                  SnackBar(
+                    content: Text(
+                      context.l10n.shiftScreenSaveCashEventFailed(
+                        e.toString(),
+                      ),
+                    ),
+                  ),
                 );
               }
             },
-            child: const Text('Save'),
+            child: Text(context.l10n.commonSave),
           ),
         ],
       ),

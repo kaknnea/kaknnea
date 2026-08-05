@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -82,7 +85,7 @@ class _CategoryPerformanceScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sales by Category'),
+        title: Text(context.l10n.reportsSalesByCategory),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -90,7 +93,7 @@ class _CategoryPerformanceScreenState
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -125,16 +128,32 @@ class _CategoryPerformanceScreenState
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
+
+  /// Resolves the display name for a category row: prefers the
+  /// bilingual DB name (switching with the current app language), falling
+  /// back to a generic "Category #id" placeholder when no name was set.
+  String _categoryLabel(CategoryPerformance c) {
+    final lang = ref.watch(appLanguageProvider);
+    final name = resolveBilingual(
+      en: c.categoryNameEn ?? '',
+      km: c.categoryNameKm,
+      language: lang,
+    );
+    return name.isNotEmpty
+        ? name
+        : context.l10n.categoryPerformanceFallbackName(c.categoryId.toString());
+  }
 
   Widget _buildContent() {
     final totalRev = _rows.fold(0.0, (sum, c) => sum + c.total);
     final chartData = _rows
         .map((c) => (
-              label: c.categoryNameEn ?? 'Category #${c.categoryId}',
+              label: _categoryLabel(c),
               value: c.total,
             ))
         .toList();
@@ -143,8 +162,8 @@ class _CategoryPerformanceScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_rows.isNotEmpty) ...[
-          const Text('Top Categories by Revenue',
-              style: TextStyle(
+          Text(context.l10n.categoryPerformanceTopByRevenue,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -153,11 +172,11 @@ class _CategoryPerformanceScreenState
           const SizedBox(height: 16),
         ],
         if (_rows.isEmpty)
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No data for this period',
-                  style: TextStyle(color: PosTheme.textHint)),
+              padding: const EdgeInsets.all(32),
+              child: Text(context.l10n.reportsNoDataForPeriod,
+                  style: const TextStyle(color: PosTheme.textHint)),
             ),
           )
         else
@@ -179,7 +198,7 @@ class _CategoryPerformanceScreenState
                       children: [
                         Expanded(
                           child: Text(
-                              c.categoryNameEn ?? 'Category #${c.categoryId}',
+                              _categoryLabel(c),
                               style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   color: PosTheme.textPrimary)),
@@ -204,7 +223,9 @@ class _CategoryPerformanceScreenState
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Text('${_fmtNum(c.quantity)} items sold',
+                        Text(
+                            context.l10n.categoryPerformanceItemsSoldCount(
+                                _fmtNum(c.quantity)),
                             style: const TextStyle(
                                 fontSize: 12, color: PosTheme.textHint)),
                         const Spacer(),

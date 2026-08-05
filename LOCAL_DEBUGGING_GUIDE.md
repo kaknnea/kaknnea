@@ -140,10 +140,11 @@ cd /Users/sotheakh/Documents/develop/kaknnea-pos
 docker compose up --build -d
 ```
 
-| Service       | URL                             |
-|---------------|---------------------------------|
-| Frontend (UI) | http://localhost:4200           |
-| Backend API   | http://localhost:8080           |
+
+| Service       | URL                                   |
+| ------------- | ------------------------------------- |
+| Frontend (UI) | http://localhost:4200                 |
+| Backend API   | http://localhost:8080                 |
 | Swagger UI    | http://localhost:8080/swagger-ui.html |
 
 > Note: Docker Compose exposes the backend on port **8080** (not 8081) and frontend on port **4200** (not 4300).
@@ -200,14 +201,15 @@ docker compose down -v
 
 ### 5.5 Common Debug Scenarios
 
-| Symptom | Likely Cause | Fix |
-|---------|-------------|-----|
-| Backend fails with "Access Denied" | MySQL not ready or wrong credentials | Wait for MySQL health check, check `.env` values |
-| Backend fails with "Port 8081 already in use" | Previous instance still running | `lsof -ti:8081 \| xargs kill -9` |
-| Angular fails with "Port 4300 already in use" | Previous instance still running | `lsof -ti:4300 \| xargs kill -9` |
-| Angular loads but API calls fail (404) | Backend not running or wrong proxy target | Start backend on 8081, check `proxy.conf.json` |
-| Login returns "Network Error" in browser | Proxy not forwarding correctly | Verify backend is running, check proxy config |
-| Flyway migration errors | Schema mismatch or dirty migration | Check `flyway_schema_history` table in MySQL |
+
+| Symptom                                       | Likely Cause                              | Fix                                             |
+| --------------------------------------------- | ----------------------------------------- | ----------------------------------------------- |
+| Backend fails with "Access Denied"            | MySQL not ready or wrong credentials      | Wait for MySQL health check, check`.env` values |
+| Backend fails with "Port 8081 already in use" | Previous instance still running           | `lsof -ti:8081 | xargs kill -9`                 |
+| Angular fails with "Port 4300 already in use" | Previous instance still running           | `lsof -ti:4300 | xargs kill -9`                 |
+| Angular loads but API calls fail (404)        | Backend not running or wrong proxy target | Start backend on 8081, check`proxy.conf.json`   |
+| Login returns "Network Error" in browser      | Proxy not forwarding correctly            | Verify backend is running, check proxy config   |
+| Flyway migration errors                       | Schema mismatch or dirty migration        | Check`flyway_schema_history` table in MySQL     |
 
 ---
 

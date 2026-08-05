@@ -13,6 +13,8 @@ import 'package:frontend_flutter_pos/features/pos/services/product_service.dart'
 import 'package:frontend_flutter_pos/features/pos/widgets/product_card.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/product_grid.dart';
 
+import 'test_l10n_helper.dart';
+
 // status_bar and category_tabs widgets no longer used by POS screen
 // imports retained for legacy tests or removed if unused.
 
@@ -143,6 +145,8 @@ void main() {
           ),
         ],
         child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           home: SizedBox(width: 800, height: 600, child: PosScreen()),
         ),
       ),
@@ -180,6 +184,8 @@ void main() {
           ),
         ],
         child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           home: SizedBox(width: 800, height: 600, child: PosScreen()),
         ),
       ),
@@ -226,6 +232,8 @@ void main() {
           ),
         ],
         child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           home: SizedBox(width: 800, height: 600, child: PosScreen()),
         ),
       ),
@@ -295,6 +303,8 @@ void main() {
           ),
         ],
         child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           home: SizedBox(width: 800, height: 600, child: PosScreen()),
         ),
       ),

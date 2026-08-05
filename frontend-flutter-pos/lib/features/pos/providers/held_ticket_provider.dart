@@ -133,12 +133,14 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         items: ticket.cartItems!,
         waitingNumber: waitingNumber,
         heldTicketId: ticket.id,
+        tableId: ticket.table?.id,
       );
 
-      // if the ticket had a table, set it as the current selection too
-      if (ticket.table != null) {
-        ref.read(tableSelectionProvider.notifier).state = ticket.table;
-      }
+      // Mirror the ticket's table (or lack of one) into the current
+      // selection too — restoreItems() above only updates cart.tableId
+      // (used at checkout), this keeps the cart panel's table chip in sync
+      // instead of showing a stale table left over from a previous ticket.
+      ref.read(tableSelectionProvider.notifier).select(ticket.table);
       state = state.copyWith(selected: ticket);
       try {
         await service.holdTicket(ticketData: {
@@ -172,6 +174,25 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           'status': 'open',
           'cart': cartState.items.map((e) => e.toJson()).toList(),
         });
+        await loadHeldTickets();
+      } catch (e) {
+        state = state.copyWith(error: e.toString());
+      }
+    }
+    await ref.read(cartProvider.notifier).clear();
+  }
+
+  /// Cancels the ticket the active cart was resumed from (if any) — voids
+  /// it on the backend (see HeldTicketService.softDelete, which frees its
+  /// table if no other open ticket still holds it) and clears the working
+  /// cart. Unlike [cancelResume], this permanently cancels the order rather
+  /// than putting it back on hold. Safe to call even when the cart wasn't
+  /// resumed from a ticket (just clears).
+  Future<void> cancelCurrentTicket() async {
+    final ticketId = ref.read(cartProvider).heldTicketId;
+    if (ticketId != null) {
+      try {
+        await service.releaseTicket(ticketId: ticketId.toString());
         await loadHeldTickets();
       } catch (e) {
         state = state.copyWith(error: e.toString());

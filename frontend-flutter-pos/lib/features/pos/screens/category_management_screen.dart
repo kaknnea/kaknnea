@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/product_models.dart';
 import '../services/category_service.dart';
 
@@ -74,7 +75,8 @@ class _CategoryManagementScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to update: $e'),
+            content:
+                Text('${context.l10n.categoryManagementUpdateFailedPrefix}: $e'),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -86,7 +88,7 @@ class _CategoryManagementScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Categories'),
+        title: Text(context.l10n.navCategories),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -109,7 +111,7 @@ class _CategoryManagementScreenState
                       OutlinedButton.icon(
                         onPressed: _load,
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Retry'),
+                        label: Text(context.l10n.commonRetry),
                       ),
                     ],
                   ),
@@ -122,12 +124,12 @@ class _CategoryManagementScreenState
                           Icon(Icons.category_outlined,
                               size: 48, color: PosTheme.textHint),
                           const SizedBox(height: 12),
-                          const Text('No categories yet',
-                              style: TextStyle(
+                          Text(context.l10n.categoryManagementEmptyTitle,
+                              style: const TextStyle(
                                   color: PosTheme.textSecondary, fontSize: 16)),
                           const SizedBox(height: 4),
-                          const Text('Tap + to add a category',
-                              style: TextStyle(
+                          Text(context.l10n.categoryManagementEmptyHint,
+                              style: const TextStyle(
                                   color: PosTheme.textHint, fontSize: 13)),
                         ],
                       ),
@@ -197,8 +199,8 @@ class _CategoryManagementScreenState
                                         color: PosTheme.dividerColor,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: const Text('Inactive',
-                                          style: TextStyle(
+                                      child: Text(context.l10n.commonInactive,
+                                          style: const TextStyle(
                                               fontSize: 10,
                                               color: PosTheme.textHint)),
                                     ),
@@ -217,7 +219,7 @@ class _CategoryManagementScreenState
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showForm(),
         icon: const Icon(Icons.add),
-        label: const Text('Add Category'),
+        label: Text(context.l10n.categoryManagementAddButton),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
       ),
@@ -333,8 +335,8 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(widget.category != null
-                ? '"${data['nameEn']}" updated'
-                : '"${data['nameEn']}" created'),
+                ? '"${data['nameEn']}" ${context.l10n.categoryManagementUpdatedSuffix}'
+                : '"${data['nameEn']}" ${context.l10n.categoryManagementCreatedSuffix}'),
             backgroundColor: PosTheme.successGreen,
           ),
         );
@@ -344,7 +346,8 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save: $e'),
+            content:
+                Text('${context.l10n.categoryManagementSaveFailedPrefix}: $e'),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -359,7 +362,9 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
     final isEdit = widget.category != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEdit ? 'Edit Category' : 'New Category'),
+        title: Text(isEdit
+            ? context.l10n.categoryManagementEditTitle
+            : context.l10n.categoryManagementNewTitle),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -369,8 +374,8 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Save',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                : Text(context.l10n.commonSave,
+                    style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
           ),
         ],
       ),
@@ -380,8 +385,8 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             // ── Color picker (Loyverse style) ──
-            const Text('Color',
-                style: TextStyle(
+            Text(context.l10n.categoryManagementColorLabel,
+                style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                     color: PosTheme.textSecondary)),
@@ -423,19 +428,20 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
             // ── Name fields ──
             TextFormField(
               controller: _nameEnCtl,
-              decoration: const InputDecoration(
-                labelText: 'Name (English) *',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: '${context.l10n.formNameEn} *',
+                border: const OutlineInputBorder(),
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? context.l10n.commonRequired
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _nameKmCtl,
-              decoration: const InputDecoration(
-                labelText: 'Name (Khmer)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.formNameKm,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -443,8 +449,8 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
             SwitchListTile(
               value: _active,
               contentPadding: EdgeInsets.zero,
-              title: const Text('Active'),
-              subtitle: const Text('Show in POS category filter'),
+              title: Text(context.l10n.commonActive),
+              subtitle: Text(context.l10n.categoryManagementActiveSubtitle),
               onChanged: (v) => setState(() => _active = v),
             ),
             const SizedBox(height: 24),
@@ -478,7 +484,7 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
                       Text(
                         _nameEnCtl.text.isNotEmpty
                             ? _nameEnCtl.text
-                            : 'Category Name',
+                            : context.l10n.categoryManagementPreviewNamePlaceholder,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 16,

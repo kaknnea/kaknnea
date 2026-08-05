@@ -42,6 +42,8 @@ public class ReceiptDtos {
         private String storeName;
         private String customerName;
         private String customerPhone;
+        private Long tableId;
+        private String tableNumber;
         private String orderMode;
         private String deliveryRecipientName;
         private String deliveryPhone;
@@ -64,5 +66,8 @@ public class ReceiptDtos {
         private String status;
         private String qrImageData;
         private String logoUrl;
+
+        /** KHR-per-USD rate that was in effect when this sale was created. */
+        private BigDecimal exchangeRateKhr;
     }
 }

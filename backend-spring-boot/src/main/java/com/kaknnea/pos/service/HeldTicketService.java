@@ -130,8 +130,22 @@ public class HeldTicketService {
         }
 
         if (request.getTableName() != null && !request.getTableName().isBlank()) {
-            RestaurantTable table = tableRepository.findByTableNumber(request.getTableName()).orElse(null);
-            sale.setTable(table);
+            RestaurantTable newTable = tableRepository.findByTableNumber(request.getTableName()).orElse(null);
+            RestaurantTable previousTable = sale.getTable();
+            boolean tableChanged = !Objects.equals(
+                    newTable == null ? null : newTable.getId(),
+                    previousTable == null ? null : previousTable.getId());
+
+            if (tableChanged && newTable != null) {
+                assertTableAvailable(newTable, sale.getId());
+            }
+
+            sale.setTable(newTable);
+
+            if (tableChanged) {
+                markTableOccupied(newTable);
+                freeTableIfUnused(previousTable, sale.getId());
+            }
         }
 
         if (request.getAssignedEmployeeId() != null) {
@@ -165,9 +179,11 @@ public class HeldTicketService {
     @Transactional
     public void softDelete(Long ticketId) {
         Sale sale = requireOpenTicket(ticketId);
+        RestaurantTable table = sale.getTable();
         sale.setStatus("VOID");
         sale.setClosedReason("VOID");
         saleRepository.save(sale);
+        freeTableIfUnused(table, sale.getId());
         logOperation(sale, "DELETE", null, Map.of("ticketId", ticketId, "closedReason", "VOID"));
     }
 
@@ -673,6 +689,43 @@ public class HeldTicketService {
         long occupied = saleRepository.countActiveByPredefinedTicketIdExcluding(predefinedTicketId, excludeTicketId);
         if (occupied > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Predefined ticket slot is occupied");
+        }
+    }
+
+    /**
+     * Guards against two open tickets holding the same table at once. This
+     * backs up the client-side check in the table picker (which already
+     * hides non-AVAILABLE tables) for races between terminals.
+     */
+    private void assertTableAvailable(RestaurantTable table, Long excludeSaleId) {
+        long occupied = saleRepository.countActiveByTableIdExcluding(table.getId(), excludeSaleId);
+        if (occupied > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Table is already in use by another open ticket");
+        }
+    }
+
+    /** Marks a table OCCUPIED once a ticket starts holding it. Leaves RESERVED/OUT_OF_ORDER alone. */
+    private void markTableOccupied(RestaurantTable table) {
+        if (table != null && "AVAILABLE".equals(table.getStatus())) {
+            table.setStatus("OCCUPIED");
+            tableRepository.save(table);
+        }
+    }
+
+    /**
+     * Frees a table back to AVAILABLE once no other open ticket still holds
+     * it (voided/paid tickets don't count — see OPEN_STATUSES). Leaves
+     * RESERVED/OUT_OF_ORDER alone since those are set manually, not by this
+     * occupancy tracking.
+     */
+    private void freeTableIfUnused(RestaurantTable table, Long excludeSaleId) {
+        if (table == null || !"OCCUPIED".equals(table.getStatus())) {
+            return;
+        }
+        long stillActive = saleRepository.countActiveByTableIdExcluding(table.getId(), excludeSaleId);
+        if (stillActive == 0) {
+            table.setStatus("AVAILABLE");
+            tableRepository.save(table);
         }
     }
 

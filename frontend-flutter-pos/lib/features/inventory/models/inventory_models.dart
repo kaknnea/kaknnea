@@ -1,98 +1,76 @@
-/// Models for Loyverse-style Advanced Inventory Management.
-///
-/// Covers: Stock Adjustments, Inventory Counts, Transfer Orders,
-/// Purchase Orders, Suppliers, and Inventory History.
+/// Models for Advanced Inventory Management — Stock Adjustments, Inventory
+/// Counts, Transfer Orders, Purchase Orders, Suppliers, Inventory History
+/// and Valuation. Field shapes are matched directly against the backend
+/// DTOs (InventoryDtos, SupplierDtos, PurchasingWorkflowDtos, TransferDtos)
+/// rather than guessed — see each class for which backend DTO it mirrors.
 
 // ─────────────────────────────────────────────────────────────
-// Stock Adjustment
+// Stock Movement (backs both Stock Adjustments and Inventory History —
+// same backend shape: InventoryDtos.StockMovementResponse, from
+// GET /api/inventory/movements).
 // ─────────────────────────────────────────────────────────────
-enum AdjustmentReason {
-  received,
-  damaged,
-  lost,
-  found,
-  returned,
-  manual,
-  other,
-}
-
-extension AdjustmentReasonExt on AdjustmentReason {
-  String get label {
-    switch (this) {
-      case AdjustmentReason.received:
-        return 'Received';
-      case AdjustmentReason.damaged:
-        return 'Damaged';
-      case AdjustmentReason.lost:
-        return 'Lost';
-      case AdjustmentReason.found:
-        return 'Found';
-      case AdjustmentReason.returned:
-        return 'Returned';
-      case AdjustmentReason.manual:
-        return 'Manual Count';
-      case AdjustmentReason.other:
-        return 'Other';
-    }
-  }
-}
-
-class StockAdjustment {
+class StockMovementEntry {
   final int? id;
   final int productId;
   final String productName;
-  final int previousStock;
-  final int newStock;
-  final int quantityChange; // positive = increase, negative = decrease
-  final AdjustmentReason reason;
-  final String? note;
-  final DateTime createdAt;
+  final int? storeId;
+  final String? storeName;
+  final String movementType;
+  final double quantity;
+  final String? reason;
   final String? createdBy;
+  final DateTime createdAt;
 
-  StockAdjustment({
+  StockMovementEntry({
     this.id,
     required this.productId,
     required this.productName,
-    required this.previousStock,
-    required this.newStock,
-    required this.quantityChange,
-    required this.reason,
-    this.note,
-    DateTime? createdAt,
+    this.storeId,
+    this.storeName,
+    required this.movementType,
+    required this.quantity,
+    this.reason,
     this.createdBy,
+    DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
-  factory StockAdjustment.fromJson(Map<String, dynamic> json) {
-    return StockAdjustment(
-      id: json['id'] as int?,
-      productId: json['productId'] as int,
-      productName: json['productName'] as String? ?? '',
-      previousStock: json['previousStock'] as int,
-      newStock: json['newStock'] as int,
-      quantityChange: json['quantityChange'] as int,
-      reason: AdjustmentReason.values.firstWhere(
-        (r) => r.name == json['reason'],
-        orElse: () => AdjustmentReason.manual,
-      ),
-      note: json['note'] as String?,
-      createdAt: json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'] as String)
-          : DateTime.now(),
+  factory StockMovementEntry.fromJson(Map<String, dynamic> json) {
+    return StockMovementEntry(
+      id: (json['id'] as num?)?.toInt(),
+      productId: (json['productId'] as num?)?.toInt() ?? 0,
+      productName: json['productNameEn'] as String? ?? '',
+      storeId: (json['storeId'] as num?)?.toInt(),
+      storeName: json['storeName'] as String?,
+      movementType: json['movementType'] as String? ?? '',
+      quantity: (json['quantity'] as num?)?.toDouble() ?? 0,
+      reason: json['reason'] as String?,
       createdBy: json['createdBy'] as String?,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
+}
+
+/// Request payload to record a manual stock adjustment.
+/// Mirrors InventoryDtos.StockAdjustRequest (POST /api/inventory/adjust).
+class StockAdjustmentRequest {
+  final int productId;
+  final double quantity;
+  final int? storeId;
+  final String? reason;
+
+  StockAdjustmentRequest({
+    required this.productId,
+    required this.quantity,
+    this.storeId,
+    this.reason,
+  });
 
   Map<String, dynamic> toJson() => {
-        if (id != null) 'id': id,
         'productId': productId,
-        'productName': productName,
-        'previousStock': previousStock,
-        'newStock': newStock,
-        'quantityChange': quantityChange,
-        'reason': reason.name,
-        if (note != null) 'note': note,
-        'createdAt': createdAt.toIso8601String(),
-        if (createdBy != null) 'createdBy': createdBy,
+        'quantity': quantity,
+        if (storeId != null) 'storeId': storeId,
+        if (reason != null) 'reason': reason,
       };
 }
 
@@ -117,489 +95,360 @@ extension CountStatusExt on CountStatus {
 }
 
 class InventoryCountItem {
+  final int? snapshotId;
   final int productId;
   final String productName;
-  final int expectedStock;
-  final int countedStock;
-  final int? discrepancy;
+  final double expectedStock;
+  final double countedStock;
+  final double discrepancy;
+  final String? countStatus;
 
   InventoryCountItem({
+    this.snapshotId,
     required this.productId,
     required this.productName,
     required this.expectedStock,
     required this.countedStock,
-    this.discrepancy,
+    required this.discrepancy,
+    this.countStatus,
   });
-
-  int get actualDiscrepancy => countedStock - expectedStock;
 
   factory InventoryCountItem.fromJson(Map<String, dynamic> json) {
     return InventoryCountItem(
-      productId: json['productId'] as int,
-      productName: json['productName'] as String? ?? '',
-      expectedStock: json['expectedStock'] as int,
-      countedStock: json['countedStock'] as int,
-      discrepancy: json['discrepancy'] as int?,
+      snapshotId: (json['snapshotId'] as num?)?.toInt(),
+      productId: (json['productId'] as num?)?.toInt() ?? 0,
+      productName: json['productNameEn'] as String? ?? '',
+      expectedStock: (json['expectedQuantity'] as num?)?.toDouble() ?? 0,
+      countedStock: (json['countedQuantity'] as num?)?.toDouble() ??
+          (json['expectedQuantity'] as num?)?.toDouble() ??
+          0,
+      discrepancy: (json['varianceQuantity'] as num?)?.toDouble() ?? 0,
+      countStatus: json['countStatus'] as String?,
     );
   }
-
-  Map<String, dynamic> toJson() => {
-        'productId': productId,
-        'productName': productName,
-        'expectedStock': expectedStock,
-        'countedStock': countedStock,
-        'discrepancy': actualDiscrepancy,
-      };
 }
 
+/// A day's inventory count — grouped client-side from InventoryCountItem
+/// entries returned by GET /api/inventory/counts?date=...&storeId=....
+/// There's no single backend "count" entity; a count is just "the set of
+/// snapshot entries for a given date".
 class InventoryCount {
-  final int? id;
-  final String title;
+  final String snapshotDate;
   final CountStatus status;
   final List<InventoryCountItem> items;
-  final DateTime createdAt;
-  final DateTime? completedAt;
-  final String? createdBy;
-  final String? note;
 
   InventoryCount({
-    this.id,
-    required this.title,
-    this.status = CountStatus.draft,
+    required this.snapshotDate,
+    required this.status,
     this.items = const [],
-    DateTime? createdAt,
-    this.completedAt,
-    this.createdBy,
-    this.note,
-  }) : createdAt = createdAt ?? DateTime.now();
+  });
 
   int get totalDiscrepancies =>
-      items.fold(0, (sum, item) => sum + item.actualDiscrepancy.abs());
+      items.fold(0, (sum, item) => sum + item.discrepancy.abs().round());
 
   int get itemCount => items.length;
-
-  factory InventoryCount.fromJson(Map<String, dynamic> json) {
-    return InventoryCount(
-      id: json['id'] as int?,
-      title: json['title'] as String,
-      status: CountStatus.values.firstWhere(
-        (s) => s.name == json['status'],
-        orElse: () => CountStatus.draft,
-      ),
-      items: (json['items'] as List<dynamic>?)
-              ?.map((e) =>
-                  InventoryCountItem.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-      createdAt: json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'] as String)
-          : DateTime.now(),
-      completedAt: json['completedAt'] != null
-          ? DateTime.parse(json['completedAt'] as String)
-          : null,
-      createdBy: json['createdBy'] as String?,
-      note: json['note'] as String?,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        if (id != null) 'id': id,
-        'title': title,
-        'status': status.name,
-        'items': items.map((e) => e.toJson()).toList(),
-        'createdAt': createdAt.toIso8601String(),
-        if (completedAt != null) 'completedAt': completedAt!.toIso8601String(),
-        if (createdBy != null) 'createdBy': createdBy,
-        if (note != null) 'note': note,
-      };
 }
 
 // ─────────────────────────────────────────────────────────────
-// Supplier
+// Supplier — mirrors SupplierDtos.SupplierRequest / SupplierResponse.
 // ─────────────────────────────────────────────────────────────
 class Supplier {
   final int? id;
   final String name;
   final String? contactPerson;
-  final String? email;
   final String? phone;
+  final String? email;
   final String? address;
+  final String? paymentTerms;
+  final int? leadTimeDays;
+  final String? taxId;
+  final String defaultCurrency;
   final bool active;
+  final String? notes;
+
+  // Response-only fields (ignored on create/update).
+  final int? catalogItemCount;
+  final double? openPayable;
+  final String? lastPurchaseDate;
 
   Supplier({
     this.id,
     required this.name,
     this.contactPerson,
-    this.email,
     this.phone,
+    this.email,
     this.address,
+    this.paymentTerms,
+    this.leadTimeDays,
+    this.taxId,
+    this.defaultCurrency = 'KHR',
     this.active = true,
+    this.notes,
+    this.catalogItemCount,
+    this.openPayable,
+    this.lastPurchaseDate,
   });
 
   factory Supplier.fromJson(Map<String, dynamic> json) => Supplier(
-        id: json['id'] as int?,
-        name: json['name'] as String,
+        id: (json['id'] as num?)?.toInt(),
+        name: json['name'] as String? ?? '',
         contactPerson: json['contactPerson'] as String?,
-        email: json['email'] as String?,
         phone: json['phone'] as String?,
+        email: json['email'] as String?,
         address: json['address'] as String?,
+        paymentTerms: json['paymentTerms'] as String?,
+        leadTimeDays: (json['leadTimeDays'] as num?)?.toInt(),
+        taxId: json['taxId'] as String?,
+        defaultCurrency: json['defaultCurrency'] as String? ?? 'KHR',
         active: json['active'] as bool? ?? true,
+        notes: json['notes'] as String?,
+        catalogItemCount: (json['catalogItemCount'] as num?)?.toInt(),
+        openPayable: (json['openPayable'] as num?)?.toDouble(),
+        lastPurchaseDate: json['lastPurchaseDate'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
-        if (id != null) 'id': id,
         'name': name,
         if (contactPerson != null) 'contactPerson': contactPerson,
-        if (email != null) 'email': email,
         if (phone != null) 'phone': phone,
+        if (email != null) 'email': email,
         if (address != null) 'address': address,
+        if (paymentTerms != null) 'paymentTerms': paymentTerms,
+        if (leadTimeDays != null) 'leadTimeDays': leadTimeDays,
+        if (taxId != null) 'taxId': taxId,
+        'defaultCurrency': defaultCurrency,
         'active': active,
+        if (notes != null) 'notes': notes,
       };
 }
 
 // ─────────────────────────────────────────────────────────────
-// Purchase Order
+// Purchase Order — mirrors PurchasingWorkflowDtos.PurchaseOrderRequest /
+// PurchaseOrderResponse (POST/GET/PUT /api/purchase-orders, transitions
+// via POST /api/purchase-orders/{id}/{action}).
 // ─────────────────────────────────────────────────────────────
-enum PurchaseOrderStatus { draft, sent, partiallyReceived, received, cancelled }
-
-extension PurchaseOrderStatusExt on PurchaseOrderStatus {
-  String get label {
-    switch (this) {
-      case PurchaseOrderStatus.draft:
-        return 'Draft';
-      case PurchaseOrderStatus.sent:
-        return 'Sent';
-      case PurchaseOrderStatus.partiallyReceived:
-        return 'Partially Received';
-      case PurchaseOrderStatus.received:
-        return 'Received';
-      case PurchaseOrderStatus.cancelled:
-        return 'Cancelled';
-    }
-  }
-}
-
-class PurchaseOrderItem {
+class PurchaseOrderLine {
+  final int? id;
   final int productId;
-  final String productName;
-  final int quantityOrdered;
-  final int quantityReceived;
+  final String? productNameEn;
+  final double quantity;
+  final double? receivedQuantity;
   final double unitCost;
+  final double? lineTotal;
+  final String? lineNote;
 
-  PurchaseOrderItem({
+  PurchaseOrderLine({
+    this.id,
     required this.productId,
-    required this.productName,
-    required this.quantityOrdered,
-    this.quantityReceived = 0,
-    this.unitCost = 0,
+    this.productNameEn,
+    required this.quantity,
+    this.receivedQuantity,
+    required this.unitCost,
+    this.lineTotal,
+    this.lineNote,
   });
 
-  double get totalCost => unitCost * quantityOrdered;
-  bool get isFullyReceived => quantityReceived >= quantityOrdered;
-
-  factory PurchaseOrderItem.fromJson(Map<String, dynamic> json) =>
-      PurchaseOrderItem(
-        productId: json['productId'] as int,
-        productName: json['productName'] as String? ?? '',
-        quantityOrdered: json['quantityOrdered'] as int,
-        quantityReceived: json['quantityReceived'] as int? ?? 0,
+  factory PurchaseOrderLine.fromJson(Map<String, dynamic> json) =>
+      PurchaseOrderLine(
+        id: (json['id'] as num?)?.toInt(),
+        productId: (json['productId'] as num?)?.toInt() ?? 0,
+        productNameEn: json['productNameEn'] as String?,
+        quantity: (json['quantity'] as num?)?.toDouble() ?? 0,
+        receivedQuantity: (json['receivedQuantity'] as num?)?.toDouble(),
         unitCost: (json['unitCost'] as num?)?.toDouble() ?? 0,
+        lineTotal: (json['lineTotal'] as num?)?.toDouble(),
+        lineNote: json['lineNote'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
         'productId': productId,
-        'productName': productName,
-        'quantityOrdered': quantityOrdered,
-        'quantityReceived': quantityReceived,
+        'quantity': quantity,
         'unitCost': unitCost,
+        if (lineNote != null) 'lineNote': lineNote,
       };
 }
 
 class PurchaseOrder {
   final int? id;
-  final String orderNumber;
-  final int? supplierId;
+  final String? referenceNumber;
+  final int supplierId;
   final String? supplierName;
-  final PurchaseOrderStatus status;
-  final List<PurchaseOrderItem> items;
-  final DateTime createdAt;
-  final DateTime? expectedDate;
-  final String? note;
-  final double? shippingCost;
-  final double? additionalCost;
+  final int? storeId;
+  final String? storeName;
+  final String status;
+  final DateTime? orderDeadline;
+  final DateTime? expectedArrival;
+  final double taxRate;
+  final double? subtotal;
+  final double? taxAmount;
+  final double? totalAmount;
+  final String? notes;
+  final List<PurchaseOrderLine> lines;
 
   PurchaseOrder({
     this.id,
-    required this.orderNumber,
-    this.supplierId,
+    this.referenceNumber,
+    required this.supplierId,
     this.supplierName,
-    this.status = PurchaseOrderStatus.draft,
-    this.items = const [],
-    DateTime? createdAt,
-    this.expectedDate,
-    this.note,
-    this.shippingCost,
-    this.additionalCost,
-  }) : createdAt = createdAt ?? DateTime.now();
+    this.storeId,
+    this.storeName,
+    this.status = 'DRAFT',
+    this.orderDeadline,
+    this.expectedArrival,
+    this.taxRate = 0,
+    this.subtotal,
+    this.taxAmount,
+    this.totalAmount,
+    this.notes,
+    this.lines = const [],
+  });
 
-  double get totalCost =>
-      items.fold(0.0, (sum, item) => sum + item.totalCost) +
-      (shippingCost ?? 0) +
-      (additionalCost ?? 0);
-
-  int get totalItems =>
-      items.fold(0, (sum, item) => sum + item.quantityOrdered);
+  int get totalItems => lines.length;
 
   factory PurchaseOrder.fromJson(Map<String, dynamic> json) => PurchaseOrder(
-        id: json['id'] as int?,
-        orderNumber: json['orderNumber'] as String,
-        supplierId: json['supplierId'] as int?,
+        id: (json['id'] as num?)?.toInt(),
+        referenceNumber: json['referenceNumber'] as String?,
+        supplierId: (json['supplierId'] as num?)?.toInt() ?? 0,
         supplierName: json['supplierName'] as String?,
-        status: PurchaseOrderStatus.values.firstWhere(
-          (s) => s.name == json['status'],
-          orElse: () => PurchaseOrderStatus.draft,
-        ),
-        items: (json['items'] as List<dynamic>?)
-                ?.map(
-                    (e) => PurchaseOrderItem.fromJson(e as Map<String, dynamic>))
+        storeId: (json['storeId'] as num?)?.toInt(),
+        storeName: json['storeName'] as String?,
+        status: json['status'] as String? ?? 'DRAFT',
+        orderDeadline: json['orderDeadline'] != null
+            ? DateTime.tryParse(json['orderDeadline'] as String)
+            : null,
+        expectedArrival: json['expectedArrival'] != null
+            ? DateTime.tryParse(json['expectedArrival'] as String)
+            : null,
+        taxRate: (json['taxRate'] as num?)?.toDouble() ?? 0,
+        subtotal: (json['subtotal'] as num?)?.toDouble(),
+        taxAmount: (json['taxAmount'] as num?)?.toDouble(),
+        totalAmount: (json['totalAmount'] as num?)?.toDouble(),
+        notes: json['notes'] as String?,
+        lines: (json['lines'] as List<dynamic>?)
+                ?.map((e) =>
+                    PurchaseOrderLine.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             [],
-        createdAt: json['createdAt'] != null
-            ? DateTime.parse(json['createdAt'] as String)
-            : DateTime.now(),
-        expectedDate: json['expectedDate'] != null
-            ? DateTime.parse(json['expectedDate'] as String)
-            : null,
-        note: json['note'] as String?,
-        shippingCost: (json['shippingCost'] as num?)?.toDouble(),
-        additionalCost: (json['additionalCost'] as num?)?.toDouble(),
       );
 
+  /// Request payload for create/update (PurchaseOrderRequest shape).
   Map<String, dynamic> toJson() => {
-        if (id != null) 'id': id,
-        'orderNumber': orderNumber,
-        if (supplierId != null) 'supplierId': supplierId,
-        if (supplierName != null) 'supplierName': supplierName,
-        'status': status.name,
-        'items': items.map((e) => e.toJson()).toList(),
-        'createdAt': createdAt.toIso8601String(),
-        if (expectedDate != null)
-          'expectedDate': expectedDate!.toIso8601String(),
-        if (note != null) 'note': note,
-        if (shippingCost != null) 'shippingCost': shippingCost,
-        if (additionalCost != null) 'additionalCost': additionalCost,
+        'supplierId': supplierId,
+        if (storeId != null) 'storeId': storeId,
+        if (orderDeadline != null)
+          'orderDeadline': _dateOnly(orderDeadline!),
+        if (expectedArrival != null)
+          'expectedArrival': _dateOnly(expectedArrival!),
+        'taxRate': taxRate,
+        if (notes != null) 'notes': notes,
+        'lines': lines.map((e) => e.toJson()).toList(),
       };
+
+  static String _dateOnly(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
 // ─────────────────────────────────────────────────────────────
-// Transfer Order (between locations)
+// Transfer Order — mirrors TransferDtos.TransferCreateRequest /
+// TransferResponse (POST/GET /api/inventory/transfers,
+// POST /{id}/complete, POST /{id}/cancel — no arbitrary update).
 // ─────────────────────────────────────────────────────────────
-enum TransferOrderStatus { draft, inTransit, received, cancelled }
-
-extension TransferOrderStatusExt on TransferOrderStatus {
-  String get label {
-    switch (this) {
-      case TransferOrderStatus.draft:
-        return 'Draft';
-      case TransferOrderStatus.inTransit:
-        return 'In Transit';
-      case TransferOrderStatus.received:
-        return 'Received';
-      case TransferOrderStatus.cancelled:
-        return 'Cancelled';
-    }
-  }
-}
-
-class TransferOrderItem {
+class TransferOrderLine {
   final int productId;
-  final String productName;
-  final int quantity;
+  final String? productNameEn;
+  final String? stockUnitCode;
+  final double quantity;
 
-  TransferOrderItem({
+  TransferOrderLine({
     required this.productId,
-    required this.productName,
+    this.productNameEn,
+    this.stockUnitCode,
     required this.quantity,
   });
 
-  factory TransferOrderItem.fromJson(Map<String, dynamic> json) =>
-      TransferOrderItem(
-        productId: json['productId'] as int,
-        productName: json['productName'] as String? ?? '',
-        quantity: json['quantity'] as int,
+  factory TransferOrderLine.fromJson(Map<String, dynamic> json) =>
+      TransferOrderLine(
+        productId: (json['productId'] as num?)?.toInt() ?? 0,
+        productNameEn: json['productNameEn'] as String?,
+        stockUnitCode: json['stockUnitCode'] as String?,
+        quantity: (json['quantity'] as num?)?.toDouble() ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
         'productId': productId,
-        'productName': productName,
         'quantity': quantity,
       };
 }
 
 class TransferOrder {
   final int? id;
-  final String transferNumber;
-  final String fromLocation;
-  final String toLocation;
-  final TransferOrderStatus status;
-  final List<TransferOrderItem> items;
-  final DateTime createdAt;
-  final DateTime? receivedAt;
-  final String? note;
+  final String? transferNumber;
+  final int fromStoreId;
+  final String? fromStoreName;
+  final int toStoreId;
+  final String? toStoreName;
+  final String status;
+  final String? notes;
+  final DateTime? createdAt;
+  final DateTime? completedAt;
+  final List<TransferOrderLine> lines;
 
   TransferOrder({
     this.id,
-    required this.transferNumber,
-    required this.fromLocation,
-    required this.toLocation,
-    this.status = TransferOrderStatus.draft,
-    this.items = const [],
-    DateTime? createdAt,
-    this.receivedAt,
-    this.note,
-  }) : createdAt = createdAt ?? DateTime.now();
+    this.transferNumber,
+    required this.fromStoreId,
+    this.fromStoreName,
+    required this.toStoreId,
+    this.toStoreName,
+    this.status = 'DRAFT',
+    this.notes,
+    this.createdAt,
+    this.completedAt,
+    this.lines = const [],
+  });
 
-  int get totalItems =>
-      items.fold(0, (sum, item) => sum + item.quantity);
+  int get totalItems => lines.length;
 
   factory TransferOrder.fromJson(Map<String, dynamic> json) => TransferOrder(
-        id: json['id'] as int?,
-        transferNumber: json['transferNumber'] as String,
-        fromLocation: json['fromLocation'] as String,
-        toLocation: json['toLocation'] as String,
-        status: TransferOrderStatus.values.firstWhere(
-          (s) => s.name == json['status'],
-          orElse: () => TransferOrderStatus.draft,
-        ),
-        items: (json['items'] as List<dynamic>?)
+        id: (json['id'] as num?)?.toInt(),
+        transferNumber: json['transferNumber'] as String?,
+        fromStoreId: (json['fromStoreId'] as num?)?.toInt() ?? 0,
+        fromStoreName: json['fromStoreName'] as String?,
+        toStoreId: (json['toStoreId'] as num?)?.toInt() ?? 0,
+        toStoreName: json['toStoreName'] as String?,
+        status: json['status'] as String? ?? 'DRAFT',
+        notes: json['notes'] as String?,
+        createdAt: json['createdAt'] != null
+            ? DateTime.tryParse(json['createdAt'] as String)
+            : null,
+        completedAt: json['completedAt'] != null
+            ? DateTime.tryParse(json['completedAt'] as String)
+            : null,
+        lines: (json['lines'] as List<dynamic>?)
                 ?.map((e) =>
-                    TransferOrderItem.fromJson(e as Map<String, dynamic>))
+                    TransferOrderLine.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             [],
-        createdAt: json['createdAt'] != null
-            ? DateTime.parse(json['createdAt'] as String)
-            : DateTime.now(),
-        receivedAt: json['receivedAt'] != null
-            ? DateTime.parse(json['receivedAt'] as String)
-            : null,
-        note: json['note'] as String?,
       );
 
+  /// Request payload for create (TransferCreateRequest shape).
   Map<String, dynamic> toJson() => {
-        if (id != null) 'id': id,
-        'transferNumber': transferNumber,
-        'fromLocation': fromLocation,
-        'toLocation': toLocation,
-        'status': status.name,
-        'items': items.map((e) => e.toJson()).toList(),
-        'createdAt': createdAt.toIso8601String(),
-        if (receivedAt != null) 'receivedAt': receivedAt!.toIso8601String(),
-        if (note != null) 'note': note,
+        'fromStoreId': fromStoreId,
+        'toStoreId': toStoreId,
+        if (notes != null) 'notes': notes,
+        'lines': lines.map((e) => e.toJson()).toList(),
       };
 }
 
 // ─────────────────────────────────────────────────────────────
-// Inventory History Entry
-// ─────────────────────────────────────────────────────────────
-enum InventoryEventType {
-  sale,
-  purchaseReceived,
-  adjustment,
-  count,
-  transferOut,
-  transferIn,
-  production,
-  returnIn,
-  returnOut,
-}
-
-extension InventoryEventTypeExt on InventoryEventType {
-  String get label {
-    switch (this) {
-      case InventoryEventType.sale:
-        return 'Sale';
-      case InventoryEventType.purchaseReceived:
-        return 'Purchase Received';
-      case InventoryEventType.adjustment:
-        return 'Adjustment';
-      case InventoryEventType.count:
-        return 'Inventory Count';
-      case InventoryEventType.transferOut:
-        return 'Transfer Out';
-      case InventoryEventType.transferIn:
-        return 'Transfer In';
-      case InventoryEventType.production:
-        return 'Production';
-      case InventoryEventType.returnIn:
-        return 'Return In';
-      case InventoryEventType.returnOut:
-        return 'Return Out';
-    }
-  }
-}
-
-class InventoryHistoryEntry {
-  final int? id;
-  final int productId;
-  final String productName;
-  final InventoryEventType eventType;
-  final int quantityChange; // negative = decrease, positive = increase
-  final int stockAfter;
-  final String? referenceNumber;
-  final DateTime createdAt;
-  final String? createdBy;
-
-  InventoryHistoryEntry({
-    this.id,
-    required this.productId,
-    required this.productName,
-    required this.eventType,
-    required this.quantityChange,
-    required this.stockAfter,
-    this.referenceNumber,
-    DateTime? createdAt,
-    this.createdBy,
-  }) : createdAt = createdAt ?? DateTime.now();
-
-  factory InventoryHistoryEntry.fromJson(Map<String, dynamic> json) =>
-      InventoryHistoryEntry(
-        id: json['id'] as int?,
-        productId: json['productId'] as int,
-        productName: json['productName'] as String? ?? '',
-        eventType: InventoryEventType.values.firstWhere(
-          (e) => e.name == json['eventType'],
-          orElse: () => InventoryEventType.adjustment,
-        ),
-        quantityChange: json['quantityChange'] as int,
-        stockAfter: json['stockAfter'] as int,
-        referenceNumber: json['referenceNumber'] as String?,
-        createdAt: json['createdAt'] != null
-            ? DateTime.parse(json['createdAt'] as String)
-            : DateTime.now(),
-        createdBy: json['createdBy'] as String?,
-      );
-
-  Map<String, dynamic> toJson() => {
-        if (id != null) 'id': id,
-        'productId': productId,
-        'productName': productName,
-        'eventType': eventType.name,
-        'quantityChange': quantityChange,
-        'stockAfter': stockAfter,
-        if (referenceNumber != null) 'referenceNumber': referenceNumber,
-        'createdAt': createdAt.toIso8601String(),
-        if (createdBy != null) 'createdBy': createdBy,
-      };
-}
-
-// ─────────────────────────────────────────────────────────────
-// Inventory Valuation
+// Inventory Valuation — mirrors InventoryDtos.StockValuationResponse,
+// whose `items` are plain StockResponse rows.
 // ─────────────────────────────────────────────────────────────
 class InventoryValuationItem {
   final int productId;
   final String productName;
   final String sku;
-  final int stock;
+  final double stock;
   final double cost;
   final double totalValue;
 
@@ -614,61 +463,39 @@ class InventoryValuationItem {
 
   factory InventoryValuationItem.fromJson(Map<String, dynamic> json) =>
       InventoryValuationItem(
-        productId: json['productId'] as int,
-        productName: json['productName'] as String,
-        sku: json['sku'] as String? ?? '',
-        stock: json['stock'] as int,
-        cost: (json['cost'] as num).toDouble(),
-        totalValue: (json['totalValue'] as num).toDouble(),
+        productId: (json['productId'] as num?)?.toInt() ?? 0,
+        productName: json['productNameEn'] as String? ?? '',
+        sku: json['productCode'] as String? ?? '',
+        stock: (json['quantity'] as num?)?.toDouble() ?? 0,
+        cost: (json['unitCost'] as num?)?.toDouble() ?? 0,
+        totalValue: (json['totalValue'] as num?)?.toDouble() ?? 0,
       );
-
-  Map<String, dynamic> toJson() => {
-        'productId': productId,
-        'productName': productName,
-        'sku': sku,
-        'stock': stock,
-        'cost': cost,
-        'totalValue': totalValue,
-      };
 }
 
 class InventoryValuationReport {
-  final DateTime generatedAt;
+  final String? valuedAt;
   final List<InventoryValuationItem> items;
   final double totalValue;
-  final int totalItems;
-  final int totalProducts;
 
   InventoryValuationReport({
-    DateTime? generatedAt,
+    this.valuedAt,
     this.items = const [],
     this.totalValue = 0,
-    this.totalItems = 0,
-    this.totalProducts = 0,
-  }) : generatedAt = generatedAt ?? DateTime.now();
+  });
+
+  int get totalProducts => items.length;
+  double get totalStock => items.fold(0, (sum, i) => sum + i.stock);
 
   factory InventoryValuationReport.fromJson(Map<String, dynamic> json) =>
       InventoryValuationReport(
-        generatedAt: json['generatedAt'] != null
-            ? DateTime.parse(json['generatedAt'] as String)
-            : DateTime.now(),
+        valuedAt: json['valuedAt'] as String?,
         items: (json['items'] as List<dynamic>?)
-                ?.map((e) =>
-                    InventoryValuationItem.fromJson(e as Map<String, dynamic>))
+                ?.map((e) => InventoryValuationItem.fromJson(
+                    e as Map<String, dynamic>))
                 .toList() ??
             [],
         totalValue: (json['totalValue'] as num?)?.toDouble() ?? 0,
-        totalItems: json['totalItems'] as int? ?? 0,
-        totalProducts: json['totalProducts'] as int? ?? 0,
       );
-
-  Map<String, dynamic> toJson() => {
-        'generatedAt': generatedAt.toIso8601String(),
-        'items': items.map((e) => e.toJson()).toList(),
-        'totalValue': totalValue,
-        'totalItems': totalItems,
-        'totalProducts': totalProducts,
-      };
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -688,18 +515,11 @@ class StoreLocation {
   });
 
   factory StoreLocation.fromJson(Map<String, dynamic> json) => StoreLocation(
-        id: json['id'] as int?,
-        name: json['name'] as String,
+        id: (json['id'] as num?)?.toInt(),
+        name: json['name'] as String? ?? '',
         address: json['address'] as String?,
         active: json['active'] as bool? ?? true,
       );
-
-  Map<String, dynamic> toJson() => {
-        if (id != null) 'id': id,
-        'name': name,
-        if (address != null) 'address': address,
-        'active': active,
-      };
 
   static StoreLocation sample() => StoreLocation(id: 1, name: 'Main Store');
 }

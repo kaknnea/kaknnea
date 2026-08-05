@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/report_models.dart';
 
 /// Prev/next pagination control driven by a [PageMeta], shown under a
@@ -30,10 +31,11 @@ class ReportPaginationBar extends StatelessWidget {
             icon: const Icon(Icons.chevron_left),
             color: hasPrev ? PosTheme.textPrimary : PosTheme.textHint,
             onPressed: hasPrev ? () => onPageChange(meta.page - 1) : null,
-            tooltip: 'Previous page',
+            tooltip: context.l10n.reportPaginationPreviousPage,
           ),
           Text(
-            'Page ${meta.page + 1} of $shownTotalPages (${meta.totalElements} total)',
+            context.l10n.reportPaginationPageInfo(
+                meta.page + 1, shownTotalPages, meta.totalElements),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -44,7 +46,7 @@ class ReportPaginationBar extends StatelessWidget {
             icon: const Icon(Icons.chevron_right),
             color: hasNext ? PosTheme.textPrimary : PosTheme.textHint,
             onPressed: hasNext ? () => onPageChange(meta.page + 1) : null,
-            tooltip: 'Next page',
+            tooltip: context.l10n.reportPaginationNextPage,
           ),
         ],
       ),

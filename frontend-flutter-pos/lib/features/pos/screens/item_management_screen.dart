@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../providers/product_provider.dart';
 import '../models/modifier_models.dart';
 import '../models/product_models.dart';
@@ -10,7 +15,9 @@ import '../services/category_service.dart';
 import '../services/demo_product_service.dart';
 import '../services/modifier_service.dart';
 
-/// Full end-to-end Item management screen.
+/// Full end-to-end Item management screen — follows the same list UI as
+/// Employees: inline ADD button, checkbox multi-select + bulk delete,
+/// search box, and client-side pagination.
 ///
 /// - Lists all products with search & category filter
 /// - Create / Edit / Delete products
@@ -24,14 +31,24 @@ class ItemManagementScreen extends ConsumerStatefulWidget {
 }
 
 class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
+  static const int _pageSize = 6;
+
   final TextEditingController _searchCtl = TextEditingController();
   int? _filterCategoryId;
-  String? _filterQuery;
+  int _currentPage = 0;
+
+  // Selected product IDs remain selected when changing pages.
+  final Set<int> _selectedProductIds = {};
+
+  bool _hasLoadedOnce = false;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
+    Future.microtask(() async {
+      await _loadAll();
+      if (mounted) setState(() => _hasLoadedOnce = true);
+    });
   }
 
   @override
@@ -40,27 +57,39 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     super.dispose();
   }
 
-  void _search(String query) {
-    setState(() => _filterQuery = query.isEmpty ? null : query);
-    ref.read(productsProvider.notifier).searchProducts(query);
+  /// The product provider paginates from the backend in chunks (for the POS
+  /// grid's infinite scroll). The admin list needs the *full* matching set
+  /// up front so it can paginate client-side like the Employees screen.
+  Future<void> _loadAll({String? query}) async {
+    final notifier = ref.read(productsProvider.notifier);
+    await notifier.loadProducts(query: query, categoryId: _filterCategoryId);
+    while (ref.read(productsProvider).hasMore) {
+      await notifier.loadMore();
+    }
   }
 
   Future<void> _refresh() async {
-    await ref
-        .read(productsProvider.notifier)
-        .loadProducts(query: _filterQuery, categoryId: _filterCategoryId);
+    await _loadAll(query: _searchCtl.text.trim().isEmpty ? null : _searchCtl.text.trim());
   }
 
-  Future<void> _createProduct() async {
+  void _search(String query) {
+    _loadAll(query: query.trim().isEmpty ? null : query.trim());
+    setState(() => _currentPage = 0);
+  }
+
+  Future<void> _openCreateItem() async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => const ProductFormScreen(isEdit: false),
       ),
     );
-    if (result == true) await _refresh();
+    if (result == true) {
+      await _refresh();
+      if (mounted) setState(() => _currentPage = 0);
+    }
   }
 
-  Future<void> _editProduct(Product product) async {
+  Future<void> _openEditItem(Product product) async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => ProductFormScreen(isEdit: true, product: product),
@@ -69,240 +98,431 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     if (result == true) await _refresh();
   }
 
-  Future<void> _deleteProduct(Product product) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Product'),
-        content: Text('Are you sure you want to delete "${product.nameEn}"?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: PosTheme.errorRed),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirm == true) {
-      try {
-        await ref.read(productsProvider.notifier).deleteProduct(product.id);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('"${product.nameEn}" deleted'),
-              backgroundColor: PosTheme.successGreen,
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to delete: $e'),
-              backgroundColor: PosTheme.errorRed,
-            ),
-          );
-        }
+  void _toggleProduct(int productId, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedProductIds.add(productId);
+      } else {
+        _selectedProductIds.remove(productId);
       }
+    });
+  }
+
+  void _toggleCurrentPage(List<Product> pageProducts) {
+    final pageIds = pageProducts.map((p) => p.id).toSet();
+    final allPageItemsSelected =
+        pageIds.isNotEmpty && pageIds.every(_selectedProductIds.contains);
+
+    setState(() {
+      if (allPageItemsSelected) {
+        _selectedProductIds.removeAll(pageIds);
+      } else {
+        _selectedProductIds.addAll(pageIds);
+      }
+    });
+  }
+
+  Future<void> _deleteSelectedProducts() async {
+    if (_selectedProductIds.isEmpty) return;
+
+    final numberSelected = _selectedProductIds.length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(dialogContext.l10n.itemManagementDeleteItemsTitle),
+          content: Text(
+            dialogContext.l10n.itemManagementDeleteItemsMessage(numberSelected),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(dialogContext.l10n.commonCancel.toUpperCase()),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(dialogContext.l10n.commonDelete.toUpperCase(),
+                  style: const TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    final idsToDelete = _selectedProductIds.toList();
+
+    try {
+      for (final productId in idsToDelete) {
+        await ref.read(productsProvider.notifier).deleteProduct(productId);
+      }
+
+      if (!mounted) return;
+
+      final remaining = ref.read(productsProvider).products;
+      final totalPages =
+          remaining.isEmpty ? 1 : (remaining.length / _pageSize).ceil();
+
+      setState(() {
+        _selectedProductIds.clear();
+        if (_currentPage >= totalPages) {
+          _currentPage = totalPages - 1;
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n
+              .itemManagementItemsDeletedSuccess(idsToDelete.length)),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content:
+                Text(context.l10n.itemManagementFailedToDeleteItems('$e'))),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(productsProvider);
-    final products = state.products;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Items'),
-        backgroundColor: PosTheme.backgroundCard,
+        title: Text(context.l10n.navItems),
         elevation: 0.5,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
+            tooltip: context.l10n.commonRefresh,
             onPressed: _refresh,
           ),
         ],
       ),
-      body: Column(
+      body: SafeArea(child: Builder(builder: (context) {
+        if (!_hasLoadedOnce) {
+          if (state.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (state.error != null) {
+            return _buildErrorState(state.error!);
+          }
+        }
+
+        final isSearching = _searchCtl.text.trim().isNotEmpty;
+
+        if (!state.isLoading && !isSearching && state.products.isEmpty) {
+          if (state.error != null) {
+            return _buildErrorState(state.error!);
+          }
+          return _buildEmptyState();
+        }
+
+        return _buildItemList(state.products, loading: state.isLoading);
+      })),
+    );
+  }
+
+  Widget _buildItemList(List<Product> allProducts, {required bool loading}) {
+    final totalItems = allProducts.length;
+    final totalPages = math.max(1, (totalItems / _pageSize).ceil());
+    final safeCurrentPage = math.min(_currentPage, totalPages - 1);
+
+    final startIndex = safeCurrentPage * _pageSize;
+    final endIndex = math.min(startIndex + _pageSize, totalItems);
+    final pageProducts = allProducts.sublist(startIndex, endIndex);
+
+    final pageIds = pageProducts.map((p) => p.id).toSet();
+    final allPageItemsSelected =
+        pageIds.isNotEmpty && pageIds.every(_selectedProductIds.contains);
+    final somePageItemsSelected = pageIds.any(_selectedProductIds.contains);
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(28),
         children: [
-          // ── Search bar ──
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            color: PosTheme.backgroundCard,
-            child: TextField(
-              controller: _searchCtl,
-              decoration: InputDecoration(
-                hintText: 'Search items by name or SKU...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searchCtl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchCtl.clear();
-                          _search('');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: PosTheme.backgroundPage,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                isDense: true,
-              ),
-              style: const TextStyle(fontSize: 14),
-              onChanged: (q) => _search(q.trim()),
-            ),
-          ),
-          // ── Product list ──
-          Expanded(
-            child: state.isLoading && products.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : products.isEmpty
-                    ? const Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.inventory_2_outlined,
-                                size: 48, color: PosTheme.textHint),
-                            const SizedBox(height: 12),
-                            const Text('No items found',
-                                style: TextStyle(
-                                    color: PosTheme.textSecondary,
-                                    fontSize: 16)),
-                            const SizedBox(height: 4),
-                            const Text('Tap + to add a new item',
-                                style: TextStyle(
-                                    color: PosTheme.textHint, fontSize: 13)),
-                          ],
+          Card(
+            color: Colors.white,
+            elevation: 3,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
+                  child: Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: _openCreateItem,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: PosTheme.primaryGreen,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(160, 50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _refresh,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: products.length,
-                          itemBuilder: (context, index) {
-                            final product = products[index];
-                            return _ProductListTile(
-                              product: product,
-                              onTap: () => _editProduct(product),
-                              onDelete: () => _deleteProduct(product),
-                            );
-                          },
+                        icon: const Icon(Icons.add),
+                        label: Text(
+                          context.l10n.itemManagementAddItem.toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
+                      const SizedBox(width: 12),
+                      IconButton(
+                        tooltip:
+                            context.l10n.itemManagementDeleteSelectedItemsTooltip,
+                        onPressed: _selectedProductIds.isEmpty
+                            ? null
+                            : _deleteSelectedProducts,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(50, 50),
+                          foregroundColor: Colors.red,
+                          disabledForegroundColor: Colors.grey.shade400,
+                          side: BorderSide(
+                            color: _selectedProductIds.isEmpty
+                                ? Colors.grey.shade300
+                                : Colors.red,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                      if (_selectedProductIds.isNotEmpty) ...[
+                        const SizedBox(width: 12),
+                        Text(
+                          context.l10n.itemManagementSelectedCount(
+                              _selectedProductIds.length),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w500,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      SizedBox(
+                        width: 260,
+                        height: 42,
+                        child: TextField(
+                          controller: _searchCtl,
+                          onChanged: _search,
+                          decoration: InputDecoration(
+                            hintText: context.l10n.itemManagementSearchHint,
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            suffixIcon: _searchCtl.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () {
+                                      _searchCtl.clear();
+                                      _search('');
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: PosTheme.backgroundPage,
+                            border: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(PosTheme.radiusMedium),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 0,
+                              horizontal: 12,
+                            ),
+                            isDense: true,
+                          ),
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 18,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 42,
+                        child: Checkbox(
+                          tristate: true,
+                          value: allPageItemsSelected
+                              ? true
+                              : somePageItemsSelected
+                                  ? null
+                                  : false,
+                          onChanged: (_) => _toggleCurrentPage(pageProducts),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          context.l10n.navItems,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        context.l10n.itemManagementShowingCount(
+                            pageProducts.length, totalItems),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                if (pageProducts.isEmpty)
+                  _buildNoResultsRow(loading: loading)
+                else
+                  ...pageProducts.map(_buildItemRow),
+                if (pageProducts.isNotEmpty)
+                  _buildPaginationControls(
+                    currentPage: safeCurrentPage,
+                    totalPages: totalPages,
+                    totalItems: totalItems,
+                  ),
+              ],
+            ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _createProduct,
-        icon: const Icon(Icons.add),
-        label: const Text('Add Item'),
-        backgroundColor: PosTheme.primaryGreen,
-        foregroundColor: Colors.white,
+    );
+  }
+
+  Widget _buildNoResultsRow({required bool loading}) {
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 44, color: Colors.grey.shade400),
+            const SizedBox(height: 12),
+            Text(
+              context.l10n.itemManagementNoItemsFound,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
-}
 
-/// List tile for a product — shows name, price, stock, category, status.
-class _ProductListTile extends StatelessWidget {
-  final Product product;
-  final VoidCallback onTap;
-  final VoidCallback onDelete;
-
-  const _ProductListTile({
-    required this.product,
-    required this.onTap,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildItemRow(Product product) {
     final p = product;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        side: BorderSide(color: PosTheme.borderColor),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
+    final selected = _selectedProductIds.contains(p.id);
+
+    final subtitleParts = [
+      if (p.sku.isNotEmpty) '${context.l10n.formSku}: ${p.sku}',
+      if (p.categoryNameEn != null) p.categoryNameEn!,
+    ];
+    final subtitle = subtitleParts.isEmpty
+        ? context.l10n.itemManagementNoCategorySet
+        : subtitleParts.join(' • ');
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
           child: Row(
             children: [
-              // Product image / placeholder
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: PosTheme.primaryGreenLight,
-                  borderRadius: BorderRadius.circular(8),
-                  image: p.imageUrl != null && p.imageUrl!.isNotEmpty
-                      ? DecorationImage(
-                          image: NetworkImage(p.imageUrl!),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
+              SizedBox(
+                width: 42,
+                child: Checkbox(
+                  value: selected,
+                  onChanged: (value) => _toggleProduct(p.id, value ?? false),
                 ),
-                child: (p.imageUrl == null || p.imageUrl!.isEmpty)
-                    ? const Icon(Icons.inventory_2,
-                        color: PosTheme.primaryGreen, size: 24)
-                    : null,
               ),
               const SizedBox(width: 12),
-              // Name + SKU + category
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      p.nameEn.isNotEmpty ? p.nameEn : p.nameKm,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: () => _openEditItem(p),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
                       children: [
-                        if (p.sku.isNotEmpty)
-                          Text(
-                            'SKU: ${p.sku}',
-                            style: const TextStyle(
-                                fontSize: 11, color: PosTheme.textHint),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF99D267),
+                            borderRadius: BorderRadius.circular(24),
+                            image: p.imageUrl != null && p.imageUrl!.isNotEmpty
+                                ? DecorationImage(
+                                    image: NetworkImage(p.imageUrl!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
                           ),
-                        if (p.sku.isNotEmpty && p.categoryNameEn != null)
-                          const Text(' · ',
-                              style: TextStyle(
-                                  fontSize: 11, color: PosTheme.textHint)),
-                        if (p.categoryNameEn != null)
-                          Text(
-                            p.categoryNameEn!,
-                            style: const TextStyle(
-                                fontSize: 11, color: PosTheme.textHint),
+                          child: (p.imageUrl == null || p.imageUrl!.isEmpty)
+                              ? const Icon(Icons.inventory_2,
+                                  color: Colors.white)
+                              : null,
+                        ),
+                        const SizedBox(width: 22),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                p.localizedName(
+                                    ref.watch(appLanguageProvider)),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-              // Price + stock
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -310,27 +530,189 @@ class _ProductListTile extends StatelessWidget {
                     '\$${p.price.toStringAsFixed(2)}',
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 16,
+                      fontSize: 15,
                       color: PosTheme.primaryGreen,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    p.trackInventory ? 'Stock: ${p.stock.toInt()}' : '—',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: p.lowStock
-                          ? PosTheme.warningAmber
-                          : PosTheme.textHint,
-                      fontWeight: p.lowStock ? FontWeight.w600 : null,
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.active
+                          ? PosTheme.successGreen.withValues(alpha: 0.12)
+                          : PosTheme.errorRed.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      p.active
+                          ? context.l10n.commonActive.toUpperCase()
+                          : context.l10n.commonInactive.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: p.active
+                            ? PosTheme.successGreen
+                            : PosTheme.errorRed,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 18, color: PosTheme.textHint),
             ],
           ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  Widget _buildPaginationControls({
+    required int currentPage,
+    required int totalPages,
+    required int totalItems,
+  }) {
+    final firstItem = totalItems == 0 ? 0 : currentPage * _pageSize + 1;
+    final lastItem = math.min((currentPage + 1) * _pageSize, totalItems);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text(
+            context.l10n
+                .itemManagementRangeOfTotal(firstItem, lastItem, totalItems),
+            style: const TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(width: 20),
+          IconButton(
+            tooltip: context.l10n.itemManagementFirstPage,
+            onPressed: currentPage == 0
+                ? null
+                : () => setState(() => _currentPage = 0),
+            icon: const Icon(Icons.first_page),
+          ),
+          IconButton(
+            tooltip: context.l10n.itemManagementPreviousPage,
+            onPressed: currentPage == 0
+                ? null
+                : () => setState(() => _currentPage = currentPage - 1),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Container(
+            constraints: const BoxConstraints(minWidth: 100),
+            alignment: Alignment.center,
+            child: Text(
+              context.l10n
+                  .itemManagementPageOfPages(currentPage + 1, totalPages),
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+          IconButton(
+            tooltip: context.l10n.itemManagementNextPage,
+            onPressed: currentPage >= totalPages - 1
+                ? null
+                : () => setState(() => _currentPage = currentPage + 1),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
+            tooltip: context.l10n.itemManagementLastPage,
+            onPressed: currentPage >= totalPages - 1
+                ? null
+                : () => setState(() => _currentPage = totalPages - 1),
+            icon: const Icon(Icons.last_page),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 650),
+            child: Card(
+              color: Colors.white,
+              elevation: 3,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 40,
+                  vertical: 45,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 105,
+                      height: 105,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.inventory_2_outlined,
+                        size: 52,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      context.l10n.navItems,
+                      style: const TextStyle(
+                          fontSize: 30, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      context.l10n.itemManagementEmptyStateDescription,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 18, color: Colors.black54),
+                    ),
+                    const SizedBox(height: 28),
+                    ElevatedButton.icon(
+                      onPressed: _openCreateItem,
+                      style: ElevatedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(165, 54),
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        context.l10n.itemManagementAddItem.toUpperCase(),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 64, color: Colors.red),
+            const SizedBox(height: 16),
+            Text(error, textAlign: TextAlign.center),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _refresh,
+              child: Text(context.l10n.commonRetry.toUpperCase()),
+            ),
+          ],
         ),
       ),
     );
@@ -463,16 +845,16 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       builder: (ctx) {
         final urlCtl = TextEditingController();
         return AlertDialog(
-          title: const Text('Product Image'),
+          title: Text(ctx.l10n.itemManagementProductImageTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: urlCtl,
-                decoration: const InputDecoration(
-                  labelText: 'Image URL',
+                decoration: InputDecoration(
+                  labelText: ctx.l10n.itemManagementImageUrlLabel,
                   hintText: 'https://...',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
@@ -481,7 +863,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.link, size: 18),
-                  label: const Text('Use URL'),
+                  label: Text(ctx.l10n.itemManagementUseUrl),
                   onPressed: () {
                     final url = urlCtl.text.trim();
                     if (url.isNotEmpty) Navigator.of(ctx).pop(url);
@@ -489,7 +871,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 ),
               ),
               const Divider(height: 24),
-              Text('Or upload from device',
+              Text(ctx.l10n.itemManagementOrUploadFromDevice,
                   style:
                       TextStyle(fontSize: 12, color: PosTheme.textSecondary)),
               const SizedBox(height: 8),
@@ -497,7 +879,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.upload_file, size: 18),
-                  label: const Text('Upload Image'),
+                  label: Text(ctx.l10n.itemManagementUploadImage),
                   onPressed: () async {
                     // Start upload — backend returns the URL
                     try {
@@ -514,7 +896,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('Cancel'),
+              child: Text(ctx.l10n.commonCancel),
             ),
           ],
         );
@@ -532,8 +914,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     // Validate required fields (backend @NotBlank / @NotNull)
     if (_skuCtl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('SKU is required'),
+        SnackBar(
+          content: Text(context.l10n.itemManagementSkuRequired),
           backgroundColor: PosTheme.errorRed,
         ),
       );
@@ -541,8 +923,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
     if (_barcodeCtl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Barcode is required'),
+        SnackBar(
+          content: Text(context.l10n.itemManagementBarcodeRequired),
           backgroundColor: PosTheme.errorRed,
         ),
       );
@@ -550,8 +932,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
     if (_nameKmCtl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Khmer name is required'),
+        SnackBar(
+          content: Text(context.l10n.itemManagementKhmerNameRequired),
           backgroundColor: PosTheme.errorRed,
         ),
       );
@@ -559,8 +941,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
     if (_categoryId <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a category'),
+        SnackBar(
+          content: Text(context.l10n.itemManagementPleaseSelectCategory),
           backgroundColor: PosTheme.errorRed,
         ),
       );
@@ -605,8 +987,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(widget.isEdit
-                ? '"${product.nameEn}" updated'
-                : '"${product.nameEn}" created'),
+                ? context.l10n.itemManagementItemUpdated(product.nameEn)
+                : context.l10n.itemManagementItemCreated(product.nameEn)),
             backgroundColor: PosTheme.successGreen,
           ),
         );
@@ -616,7 +998,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save: $e'),
+            content: Text(context.l10n.itemManagementFailedToSave('$e')),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -656,7 +1038,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Item saved, but modifiers were not updated: $e'),
+            content:
+                Text(context.l10n.itemManagementModifiersNotUpdated('$e')),
             backgroundColor: PosTheme.warningAmber,
           ),
         );
@@ -669,7 +1052,9 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     final isEdit = widget.isEdit;
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEdit ? 'Edit Item' : 'New Item'),
+        title: Text(isEdit
+            ? context.l10n.itemManagementEditItemTitle
+            : context.l10n.itemManagementNewItemTitle),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -679,8 +1064,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Save',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                : Text(context.l10n.commonSave,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -690,26 +1075,28 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             // ── Basic Info ──
-            _sectionHeader('Basic Info'),
+            _sectionHeader(context.l10n.itemManagementSectionBasicInfo),
             const SizedBox(height: 8),
             TextFormField(
               controller: _nameEnCtl,
-              decoration: const InputDecoration(
-                labelText: 'Name (English) *',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: '${context.l10n.formNameEn} *',
+                border: const OutlineInputBorder(),
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? context.l10n.commonRequired
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _nameKmCtl,
-              decoration: const InputDecoration(
-                labelText: 'Name (Khmer) *',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: '${context.l10n.formNameKm} *',
+                border: const OutlineInputBorder(),
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? context.l10n.commonRequired
+                  : null,
             ),
             const SizedBox(height: 12),
             Row(
@@ -717,24 +1104,26 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _skuCtl,
-                    decoration: const InputDecoration(
-                      labelText: 'SKU *',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: '${context.l10n.formSku} *',
+                      border: const OutlineInputBorder(),
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? context.l10n.commonRequired
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextFormField(
                     controller: _barcodeCtl,
-                    decoration: const InputDecoration(
-                      labelText: 'Barcode *',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: '${context.l10n.formBarcode} *',
+                      border: const OutlineInputBorder(),
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? context.l10n.commonRequired
+                        : null,
                   ),
                 ),
               ],
@@ -742,59 +1131,63 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             const SizedBox(height: 16),
 
             // ── Category (Loyverse-style dropdown) ──
-            _sectionHeader('Category'),
+            _sectionHeader(context.l10n.formCategory),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               value: _categoryId > 0 ? _categoryId : null,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                hintText: 'Select a category',
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                hintText: context.l10n.itemManagementSelectCategoryHint,
               ),
               items: _categories
                   .map((cat) => DropdownMenuItem(
                         value: cat.id,
-                        child: Text(cat.nameEn),
+                        child: Text(
+                            cat.localizedName(ref.watch(appLanguageProvider))),
                       ))
                   .toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _categoryId = v);
               },
-              validator: (v) => (v == null || v <= 0) ? 'Required' : null,
+              validator: (v) =>
+                  (v == null || v <= 0) ? context.l10n.commonRequired : null,
             ),
             const SizedBox(height: 16),
 
             // ── Description (Loyverse-style) ──
-            _sectionHeader('Description (optional)'),
+            _sectionHeader(context.l10n.itemManagementSectionDescriptionOptional),
             const SizedBox(height: 8),
             TextFormField(
               controller: _descriptionCtl,
-              decoration: const InputDecoration(
-                hintText: 'Additional details visible in POS ticket',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: context.l10n.itemManagementDescriptionHint,
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
             const SizedBox(height: 16),
 
             // ── Pricing ──
-            _sectionHeader('Pricing'),
+            _sectionHeader(context.l10n.itemManagementSectionPricing),
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: TextFormField(
                     controller: _priceCtl,
-                    decoration: const InputDecoration(
-                      labelText: 'Sell Price *',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.itemManagementSellPriceLabel,
                       prefixText: '\$ ',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Required';
+                      if (v == null || v.trim().isEmpty) {
+                        return context.l10n.commonRequired;
+                      }
                       if (double.tryParse(v.trim()) == null) {
-                        return 'Invalid number';
+                        return context.l10n.itemManagementInvalidNumber;
                       }
                       return null;
                     },
@@ -804,10 +1197,10 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _costCtl,
-                    decoration: const InputDecoration(
-                      labelText: 'Cost',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.formCost,
                       prefixText: '\$ ',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
@@ -818,13 +1211,14 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             const SizedBox(height: 16),
 
             // ── Inventory ──
-            _sectionHeader('Inventory'),
+            _sectionHeader(context.l10n.itemManagementSectionInventory),
             const SizedBox(height: 8),
             SwitchListTile(
               value: _trackInventory,
               contentPadding: EdgeInsets.zero,
-              title: const Text('Track inventory'),
-              subtitle: const Text('Manage stock quantity'),
+              title: Text(context.l10n.itemManagementTrackInventoryTitle),
+              subtitle:
+                  Text(context.l10n.itemManagementManageStockQuantitySubtitle),
               onChanged: (v) => setState(() => _trackInventory = v),
             ),
             if (_trackInventory) ...[
@@ -834,9 +1228,9 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _initialStockCtl,
-                      decoration: const InputDecoration(
-                        labelText: 'Initial Stock',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: context.l10n.itemManagementInitialStockLabel,
+                        border: const OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
                     ),
@@ -845,9 +1239,9 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _lowStockCtl,
-                      decoration: const InputDecoration(
-                        labelText: 'Low Stock Alert',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: context.l10n.itemManagementLowStockAlertLabel,
+                        border: const OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
                     ),
@@ -858,26 +1252,28 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             const SizedBox(height: 16),
 
             // ── Status ──
-            _sectionHeader('Status'),
+            _sectionHeader(context.l10n.itemManagementSectionStatus),
             const SizedBox(height: 8),
             SwitchListTile(
               value: _active,
               contentPadding: EdgeInsets.zero,
-              title: const Text('Active'),
-              subtitle: const Text('Product is available for sale'),
+              title: Text(context.l10n.commonActive),
+              subtitle:
+                  Text(context.l10n.itemManagementProductAvailableSubtitle),
               onChanged: (v) => setState(() => _active = v),
             ),
             SwitchListTile(
               value: _sellable,
               contentPadding: EdgeInsets.zero,
-              title: const Text('Sellable'),
-              subtitle: const Text('Can be sold in POS'),
+              title: Text(context.l10n.itemManagementSellableTitle),
+              subtitle:
+                  Text(context.l10n.itemManagementCanBeSoldInPosSubtitle),
               onChanged: (v) => setState(() => _sellable = v),
             ),
             const SizedBox(height: 16),
 
             // ── Modifiers ──
-            _sectionHeader('Modifiers'),
+            _sectionHeader(context.l10n.itemManagementSectionModifiers),
             const SizedBox(height: 8),
             if (_loadingModifiers)
               const Padding(
@@ -888,16 +1284,17 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'No modifiers yet. Create one from Modifiers management first.',
+                  context.l10n.itemManagementNoModifiersYet,
                   style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
                 ),
               )
             else
               ..._modifierGroups.map((group) {
-                final name = group.nameEn.isNotEmpty ? group.nameEn : group.nameKm;
+                final lang = ref.watch(appLanguageProvider);
+                final name = group.localizedName(lang);
                 final optionNames = group.options.isEmpty
-                    ? 'No options'
-                    : group.options.map((o) => o.nameEn).join(', ');
+                    ? context.l10n.itemManagementNoOptions
+                    : group.options.map((o) => o.localizedName(lang)).join(', ');
                 return SwitchListTile(
                   value: _selectedModifierGroupIds.contains(group.id),
                   contentPadding: EdgeInsets.zero,
@@ -916,7 +1313,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             const SizedBox(height: 16),
 
             // ── Image ──
-            _sectionHeader('Image'),
+            _sectionHeader(context.l10n.itemManagementSectionImage),
             const SizedBox(height: 8),
             // Image preview
             if (_imageUrlCtl.text.isNotEmpty)
@@ -937,10 +1334,10 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _imageUrlCtl,
-                    decoration: const InputDecoration(
-                      labelText: 'Image URL',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.itemManagementImageUrlLabel,
                       hintText: 'https://example.com/image.jpg',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -982,8 +1379,10 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       )
                     : const Icon(Icons.save),
                 label: Text(_saving
-                    ? 'Saving...'
-                    : (isEdit ? 'Update Item' : 'Create Item')),
+                    ? context.l10n.itemManagementSavingEllipsis
+                    : (isEdit
+                        ? context.l10n.itemManagementUpdateItem
+                        : context.l10n.itemManagementCreateItem)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: PosTheme.primaryGreen,
                   foregroundColor: Colors.white,

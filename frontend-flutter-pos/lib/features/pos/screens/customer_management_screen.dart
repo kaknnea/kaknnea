@@ -1,14 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/customer_models.dart';
 import '../providers/customer_provider.dart';
 import '../services/customer_service.dart';
 
-/// Full customer management screen — Loyverse-inspired.
+/// Full customer management screen — follows the same list UI as
+/// Employees: inline ADD button, checkbox multi-select + bulk delete,
+/// search box, and client-side pagination.
 ///
 /// Features:
 /// - List/search customers with credit balance indicators
@@ -28,12 +34,23 @@ class CustomerManagementScreen extends ConsumerStatefulWidget {
 
 class _CustomerManagementScreenState
     extends ConsumerState<CustomerManagementScreen> {
+  static const int _pageSize = 6;
+
   final TextEditingController _searchCtl = TextEditingController();
+  int _currentPage = 0;
+
+  // Selected customer IDs remain selected when changing pages.
+  final Set<int> _selectedCustomerIds = {};
+
+  bool _hasLoadedOnce = false;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(customerProvider.notifier).load());
+    Future.microtask(() async {
+      await ref.read(customerProvider.notifier).load();
+      if (mounted) setState(() => _hasLoadedOnce = true);
+    });
   }
 
   @override
@@ -50,54 +67,106 @@ class _CustomerManagementScreenState
 
   void _search(String query) {
     ref.read(customerProvider.notifier).load(query: query.trim());
+    setState(() => _currentPage = 0);
   }
 
-  void _showCreateForm() {
-    _showCustomerForm(context);
+  Future<void> _openCreateCustomer() async {
+    final result = await _showCustomerForm(context);
+    if (result == true && mounted) setState(() => _currentPage = 0);
   }
 
-  Future<void> _deleteCustomer(Customer customer) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Customer'),
-        content: Text(
-            'Remove "${customer.resolvedDisplayName}" from customer base?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: PosTheme.errorRed),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirm == true) {
-      try {
-        final service = ref.read(customerServiceProvider);
-        await service.deleteCustomer(customer.id);
-        _refresh();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('"${customer.resolvedDisplayName}" deleted'),
-              backgroundColor: PosTheme.successGreen,
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Delete failed: $e'),
-              backgroundColor: PosTheme.errorRed,
-            ),
-          );
-        }
+  void _toggleCustomer(int customerId, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedCustomerIds.add(customerId);
+      } else {
+        _selectedCustomerIds.remove(customerId);
       }
+    });
+  }
+
+  void _toggleCurrentPage(List<Customer> pageCustomers) {
+    final pageIds = pageCustomers.map((c) => c.id).toSet();
+    final allPageItemsSelected =
+        pageIds.isNotEmpty && pageIds.every(_selectedCustomerIds.contains);
+
+    setState(() {
+      if (allPageItemsSelected) {
+        _selectedCustomerIds.removeAll(pageIds);
+      } else {
+        _selectedCustomerIds.addAll(pageIds);
+      }
+    });
+  }
+
+  Future<void> _deleteSelectedCustomers() async {
+    if (_selectedCustomerIds.isEmpty) return;
+
+    final numberSelected = _selectedCustomerIds.length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(context.l10n.customerManagementDeleteTitle),
+          content: Text(
+            '${context.l10n.customerManagementDeleteConfirmPrefix} '
+            '$numberSelected ${context.l10n.customerManagementDeleteConfirmSuffix}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(context.l10n.commonCancel.toUpperCase()),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(context.l10n.commonDelete.toUpperCase(),
+                  style: const TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    final idsToDelete = _selectedCustomerIds.toList();
+    final service = ref.read(customerServiceProvider);
+
+    try {
+      for (final customerId in idsToDelete) {
+        await service.deleteCustomer(customerId);
+      }
+
+      await _refresh();
+
+      if (!mounted) return;
+
+      final remaining = ref.read(customerProvider).customers;
+      final totalPages =
+          remaining.isEmpty ? 1 : (remaining.length / _pageSize).ceil();
+
+      setState(() {
+        _selectedCustomerIds.clear();
+        if (_currentPage >= totalPages) {
+          _currentPage = totalPages - 1;
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${idsToDelete.length} ${context.l10n.customerManagementDeletedSuffix}',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                '${context.l10n.customerManagementDeleteFailedPrefix}: $e')),
+      );
     }
   }
 
@@ -106,124 +175,528 @@ class _CustomerManagementScreenState
     final state = ref.watch(customerProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Customers'),
+        title: Text(context.l10n.navCustomers),
+        elevation: 0.5,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
+            tooltip: context.l10n.commonRefresh,
             onPressed: _refresh,
           ),
-          IconButton(
-            onPressed: _showCreateForm,
-            icon: const Icon(Icons.person_add_alt_1),
-          ),
         ],
       ),
-      body: Column(
+      body: SafeArea(child: Builder(builder: (context) {
+        if (!_hasLoadedOnce) {
+          if (state.loading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (state.error != null) {
+            return _buildErrorState(state.error!);
+          }
+        }
+
+        final isSearching = _searchCtl.text.trim().isNotEmpty;
+
+        if (!state.loading && !isSearching && state.customers.isEmpty) {
+          if (state.error != null) {
+            return _buildErrorState(state.error!);
+          }
+          return _buildEmptyState();
+        }
+
+        return _buildCustomerList(state.customers, loading: state.loading);
+      })),
+    );
+  }
+
+  Widget _buildCustomerList(
+    List<Customer> allCustomers, {
+    required bool loading,
+  }) {
+    final totalItems = allCustomers.length;
+    final totalPages = math.max(1, (totalItems / _pageSize).ceil());
+    final safeCurrentPage = math.min(_currentPage, totalPages - 1);
+
+    final startIndex = safeCurrentPage * _pageSize;
+    final endIndex = math.min(startIndex + _pageSize, totalItems);
+    final pageCustomers = allCustomers.sublist(startIndex, endIndex);
+
+    final pageIds = pageCustomers.map((c) => c.id).toSet();
+    final allPageItemsSelected =
+        pageIds.isNotEmpty && pageIds.every(_selectedCustomerIds.contains);
+    final somePageItemsSelected = pageIds.any(_selectedCustomerIds.contains);
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(28),
         children: [
-          // Search bar
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            color: PosTheme.backgroundCard,
-            child: TextField(
-              controller: _searchCtl,
-              onChanged: (v) => _search(v),
-              decoration: InputDecoration(
-                hintText: 'Search by name, phone or email...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searchCtl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchCtl.clear();
-                          _search('');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: PosTheme.backgroundPage,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-                  borderSide: BorderSide.none,
+          Card(
+            color: Colors.white,
+            elevation: 3,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
+                  child: Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: _openCreateCustomer,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: PosTheme.primaryGreen,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(180, 50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: Text(
+                          context.l10n.customerManagementAddButton,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      IconButton(
+                        tooltip:
+                            context.l10n.customerManagementDeleteSelectedTooltip,
+                        onPressed: _selectedCustomerIds.isEmpty
+                            ? null
+                            : _deleteSelectedCustomers,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(50, 50),
+                          foregroundColor: Colors.red,
+                          disabledForegroundColor: Colors.grey.shade400,
+                          side: BorderSide(
+                            color: _selectedCustomerIds.isEmpty
+                                ? Colors.grey.shade300
+                                : Colors.red,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                      if (_selectedCustomerIds.isNotEmpty) ...[
+                        const SizedBox(width: 12),
+                        Text(
+                          '${_selectedCustomerIds.length} ${context.l10n.customerManagementSelectedSuffix}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w500,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      SizedBox(
+                        width: 260,
+                        height: 42,
+                        child: TextField(
+                          controller: _searchCtl,
+                          onChanged: _search,
+                          decoration: InputDecoration(
+                            hintText: context.l10n.customerManagementSearchHint,
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            suffixIcon: _searchCtl.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () {
+                                      _searchCtl.clear();
+                                      _search('');
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: PosTheme.backgroundPage,
+                            border: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(PosTheme.radiusMedium),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 0,
+                              horizontal: 12,
+                            ),
+                            isDense: true,
+                          ),
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                isDense: true,
-              ),
-              style: const TextStyle(fontSize: 14),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 18,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 42,
+                        child: Checkbox(
+                          tristate: true,
+                          value: allPageItemsSelected
+                              ? true
+                              : somePageItemsSelected
+                                  ? null
+                                  : false,
+                          onChanged: (_) => _toggleCurrentPage(pageCustomers),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          context.l10n.navCustomers,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${context.l10n.customerManagementShowingPrefix} ${pageCustomers.length} ${context.l10n.customerManagementOfLabel} $totalItems',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                if (pageCustomers.isEmpty)
+                  _buildNoResultsRow(loading: loading)
+                else
+                  ...pageCustomers.map(_buildCustomerRow),
+                if (pageCustomers.isNotEmpty)
+                  _buildPaginationControls(
+                    currentPage: safeCurrentPage,
+                    totalPages: totalPages,
+                    totalItems: totalItems,
+                  ),
+              ],
             ),
           ),
-          // List
-          Expanded(
-            child: state.loading
-                ? const Center(child: CircularProgressIndicator())
-                : state.error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.error_outline,
-                                color: PosTheme.errorRed, size: 40),
-                            const SizedBox(height: 12),
-                            Text(state.error!),
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              onPressed: _refresh,
-                              icon: const Icon(Icons.refresh),
-                              label: const Text('Retry'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : state.customers.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.people_outline,
-                                    size: 48, color: PosTheme.textHint),
-                                const SizedBox(height: 12),
-                                const Text('No customers found',
-                                    style: TextStyle(
-                                        color: PosTheme.textSecondary,
-                                        fontSize: 16)),
-                                const SizedBox(height: 4),
-                                const Text('Tap + to add a new customer',
-                                    style: TextStyle(
-                                        color: PosTheme.textHint,
-                                        fontSize: 13)),
-                              ],
-                            ),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _refresh,
-                            child: ListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: state.customers.length,
-                              itemBuilder: (context, index) {
-                                final c = state.customers[index];
-                                return _CustomerListTile(
-                                  customer: c,
-                                  onTap: () => _openCustomerDetail(c),
-                                  onSelect: widget.onCustomerSelected != null
-                                      ? () {
-                                          widget.onCustomerSelected!(c);
-                                          Navigator.of(context).pop();
-                                        }
-                                      : null,
-                                  onLongPress: () => _deleteCustomer(c),
-                                );
-                              },
-                            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNoResultsRow({required bool loading}) {
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 44, color: Colors.grey.shade400),
+            const SizedBox(height: 12),
+            Text(
+              context.l10n.customerManagementNoResultsTitle,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCustomerRow(Customer customer) {
+    final c = customer;
+    final selected = _selectedCustomerIds.contains(c.id);
+    final hasCredit = c.creditBalance > 0;
+    final isOverdue = c.overdue;
+    final lang = ref.watch(appLanguageProvider);
+
+    final subtitleParts = [
+      if (c.phone != null && c.phone!.isNotEmpty) c.phone!,
+      if (c.email != null && c.email!.isNotEmpty) c.email!,
+    ];
+    final subtitle = subtitleParts.isEmpty
+        ? context.l10n.customerManagementNoContactInfo
+        : subtitleParts.join(' • ');
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 42,
+                child: Checkbox(
+                  value: selected,
+                  onChanged: (value) => _toggleCustomer(c.id, value ?? false),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: () => _openCustomerDetail(c),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: isOverdue
+                              ? PosTheme.errorRed
+                              : const Color(0xFF99D267),
+                          child: Icon(
+                            isOverdue ? Icons.warning_amber : Icons.person,
+                            color: Colors.white,
                           ),
+                        ),
+                        const SizedBox(width: 22),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                c.localizedName(lang),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (hasCredit)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isOverdue
+                        ? PosTheme.errorRed.withValues(alpha: 0.12)
+                        : PosTheme.warningAmber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '\$${c.creditBalance.toStringAsFixed(0)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isOverdue
+                          ? PosTheme.errorRed
+                          : PosTheme.warningAmber,
+                    ),
+                  ),
+                ),
+              if (widget.onCustomerSelected != null) ...[
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () {
+                    widget.onCustomerSelected!(c);
+                    Navigator.of(context).pop();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 6),
+                    backgroundColor: PosTheme.primaryGreen,
+                    foregroundColor: Colors.white,
+                    textStyle: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600),
+                    minimumSize: Size.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(PosTheme.radiusSmall),
+                    ),
+                  ),
+                  child: Text(context.l10n.commonSelect),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  Widget _buildPaginationControls({
+    required int currentPage,
+    required int totalPages,
+    required int totalItems,
+  }) {
+    final firstItem = totalItems == 0 ? 0 : currentPage * _pageSize + 1;
+    final lastItem = math.min((currentPage + 1) * _pageSize, totalItems);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text(
+            '$firstItem–$lastItem ${context.l10n.customerManagementOfLabel} $totalItems',
+            style: const TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(width: 20),
+          IconButton(
+            tooltip: context.l10n.customerManagementFirstPageTooltip,
+            onPressed: currentPage == 0
+                ? null
+                : () => setState(() => _currentPage = 0),
+            icon: const Icon(Icons.first_page),
+          ),
+          IconButton(
+            tooltip: context.l10n.customerManagementPreviousPageTooltip,
+            onPressed: currentPage == 0
+                ? null
+                : () => setState(() => _currentPage = currentPage - 1),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Container(
+            constraints: const BoxConstraints(minWidth: 100),
+            alignment: Alignment.center,
+            child: Text(
+              '${context.l10n.customerManagementPagePrefix} ${currentPage + 1} ${context.l10n.customerManagementOfLabel} $totalPages',
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+          IconButton(
+            tooltip: context.l10n.customerManagementNextPageTooltip,
+            onPressed: currentPage >= totalPages - 1
+                ? null
+                : () => setState(() => _currentPage = currentPage + 1),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
+            tooltip: context.l10n.customerManagementLastPageTooltip,
+            onPressed: currentPage >= totalPages - 1
+                ? null
+                : () => setState(() => _currentPage = totalPages - 1),
+            icon: const Icon(Icons.last_page),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showCreateForm,
-        icon: const Icon(Icons.add),
-        label: const Text('Add Customer'),
-        backgroundColor: PosTheme.primaryGreen,
-        foregroundColor: Colors.white,
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 650),
+            child: Card(
+              color: Colors.white,
+              elevation: 3,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 40,
+                  vertical: 45,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 105,
+                      height: 105,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.people_outline,
+                        size: 52,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      context.l10n.navCustomers,
+                      style: const TextStyle(
+                          fontSize: 30, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      context.l10n.customerManagementEmptyDescription,
+                      textAlign: TextAlign.center,
+                      style:
+                          const TextStyle(fontSize: 18, color: Colors.black54),
+                    ),
+                    const SizedBox(height: 28),
+                    ElevatedButton.icon(
+                      onPressed: _openCreateCustomer,
+                      style: ElevatedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(180, 54),
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        context.l10n.customerManagementAddButton,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 64, color: Colors.red),
+            const SizedBox(height: 16),
+            Text(error, textAlign: TextAlign.center),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _refresh,
+              child: Text(context.l10n.commonRetry.toUpperCase()),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -236,178 +709,32 @@ class _CustomerManagementScreenState
     );
   }
 
-  Future<void> _showCustomerForm(
+  Future<bool?> _showCustomerForm(
     BuildContext context, {
     Customer? customer,
   }) async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => _CustomerFormScreen(customer: customer),
+        builder: (_) => CustomerFormScreen(customer: customer),
       ),
     );
-    if (result == true) _refresh();
-  }
-}
-
-/// Styled customer list tile with credit info.
-class _CustomerListTile extends StatelessWidget {
-  final Customer customer;
-  final VoidCallback onTap;
-  final VoidCallback? onSelect;
-  final VoidCallback? onLongPress;
-
-  const _CustomerListTile({
-    required this.customer,
-    required this.onTap,
-    this.onSelect,
-    this.onLongPress,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = customer;
-    final hasCredit = c.creditBalance > 0;
-    final isOverdue = c.overdue;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        side: BorderSide(
-          color: isOverdue
-              ? PosTheme.errorRed.withOpacity(0.3)
-              : PosTheme.borderColor,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              // Avatar
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: isOverdue
-                      ? PosTheme.errorRed.withOpacity(0.1)
-                      : PosTheme.primaryGreen.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  isOverdue ? Icons.warning_amber : Icons.person,
-                  color: isOverdue ? PosTheme.errorRed : PosTheme.primaryGreen,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c.resolvedDisplayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        if (c.phone != null && c.phone!.isNotEmpty)
-                          Text(c.phone!,
-                              style: const TextStyle(
-                                  fontSize: 12, color: PosTheme.textSecondary)),
-                        if (c.phone != null &&
-                            c.phone!.isNotEmpty &&
-                            c.email != null &&
-                            c.email!.isNotEmpty)
-                          const Text(' · ',
-                              style: TextStyle(
-                                  fontSize: 12, color: PosTheme.textHint)),
-                        if (c.email != null && c.email!.isNotEmpty)
-                          Text(c.email!,
-                              style: const TextStyle(
-                                  fontSize: 12, color: PosTheme.textSecondary)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              // Credit badge
-              if (hasCredit)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isOverdue
-                        ? PosTheme.errorRed.withOpacity(0.1)
-                        : PosTheme.warningAmber.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '\$${c.creditBalance.toStringAsFixed(0)}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color:
-                          isOverdue ? PosTheme.errorRed : PosTheme.warningAmber,
-                    ),
-                  ),
-                ),
-              if (onSelect != null) ...[
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: onSelect,
-                  style: ElevatedButton.styleFrom(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    backgroundColor: PosTheme.primaryGreen,
-                    foregroundColor: Colors.white,
-                    textStyle: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600),
-                    minimumSize: Size.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
-                    ),
-                  ),
-                  child: const Text('Select'),
-                ),
-              ],
-              if (onSelect == null)
-                const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Icon(Icons.chevron_right,
-                      size: 18, color: PosTheme.textHint),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+    if (result == true) await _refresh();
+    return result;
   }
 }
 
 /// Full-screen customer form (create / edit).
-class _CustomerFormScreen extends ConsumerStatefulWidget {
+class CustomerFormScreen extends ConsumerStatefulWidget {
   final Customer? customer;
 
-  const _CustomerFormScreen({this.customer});
+  const CustomerFormScreen({super.key, this.customer});
 
   @override
-  ConsumerState<_CustomerFormScreen> createState() =>
+  ConsumerState<CustomerFormScreen> createState() =>
       _CustomerFormScreenState();
 }
 
-class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
+class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtl;
   late final TextEditingController _phoneCtl;
@@ -471,8 +798,8 @@ class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(widget.customer == null
-                ? 'Customer created'
-                : 'Customer updated'),
+                ? context.l10n.customerManagementCreatedMessage
+                : context.l10n.customerManagementUpdatedMessage),
             backgroundColor: PosTheme.successGreen,
           ),
         );
@@ -482,7 +809,8 @@ class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save: $e'),
+            content:
+                Text('${context.l10n.customerManagementSaveFailedPrefix}: $e'),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -497,7 +825,9 @@ class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
     final isEdit = widget.customer != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEdit ? 'Edit Customer' : 'New Customer'),
+        title: Text(isEdit
+            ? context.l10n.customerManagementEditTitle
+            : context.l10n.customerManagementNewTitle),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -507,7 +837,7 @@ class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Save'),
+                : Text(context.l10n.commonSave),
           ),
         ],
       ),
@@ -518,48 +848,49 @@ class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
           children: [
             TextFormField(
               controller: _nameCtl,
-              decoration: const InputDecoration(
-                labelText: 'Customer Name *',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.customerManagementNameLabel,
+                border: const OutlineInputBorder(),
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? context.l10n.commonRequired
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _phoneCtl,
-              decoration: const InputDecoration(
-                labelText: 'Phone',
+              decoration: InputDecoration(
+                labelText: context.l10n.formPhone,
                 hintText: '+855 12 345 678',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _emailCtl,
-              decoration: const InputDecoration(
-                labelText: 'Email',
+              decoration: InputDecoration(
+                labelText: context.l10n.formEmail,
                 hintText: 'customer@example.com',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               keyboardType: TextInputType.emailAddress,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _addressCtl,
-              decoration: const InputDecoration(
-                labelText: 'Address',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.formAddress,
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _creditCtl,
-              decoration: const InputDecoration(
-                labelText: 'Credit Limit (\$)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.customerManagementCreditLimitLabel,
+                border: const OutlineInputBorder(),
               ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
@@ -567,9 +898,9 @@ class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _notesCtl,
-              decoration: const InputDecoration(
-                labelText: 'Notes',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.customerManagementNotesLabel,
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
@@ -587,8 +918,10 @@ class _CustomerFormScreenState extends ConsumerState<_CustomerFormScreen> {
                       )
                     : const Icon(Icons.save),
                 label: Text(_saving
-                    ? 'Saving...'
-                    : (isEdit ? 'Update Customer' : 'Create Customer')),
+                    ? context.l10n.customerManagementSavingLabel
+                    : (isEdit
+                        ? context.l10n.customerManagementUpdateButtonLabel
+                        : context.l10n.customerManagementCreateButtonLabel)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: PosTheme.primaryGreen,
                   foregroundColor: Colors.white,
@@ -659,9 +992,12 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLanguageProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_customer?.resolvedDisplayName ?? 'Customer'),
+        title: Text(_customer != null
+            ? _customer!.localizedName(lang)
+            : context.l10n.customerManagementDetailFallbackTitle),
         actions: [
           if (_customer != null)
             IconButton(
@@ -669,7 +1005,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
               onPressed: () async {
                 final result = await Navigator.of(context).push<bool>(
                   MaterialPageRoute(
-                    builder: (_) => _CustomerFormScreen(customer: _customer),
+                    builder: (_) => CustomerFormScreen(customer: _customer),
                   ),
                 );
                 if (result == true) _load();
@@ -699,6 +1035,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
 
   Widget _buildInfoCard() {
     final c = _customer!;
+    final lang = ref.watch(appLanguageProvider);
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -727,7 +1064,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(c.resolvedDisplayName,
+                      Text(c.localizedName(lang),
                           style: const TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 18)),
                       if (c.phone != null || c.email != null)
@@ -777,22 +1114,23 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.credit_card, size: 20, color: PosTheme.warningAmber),
-                SizedBox(width: 8),
-                Text('Credit Account',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const Icon(Icons.credit_card,
+                    size: 20, color: PosTheme.warningAmber),
+                const SizedBox(width: 8),
+                Text(context.l10n.customerManagementCreditAccountTitle,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 16)),
               ],
             ),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Balance',
-                    style:
-                        TextStyle(fontSize: 13, color: PosTheme.textSecondary)),
+                Text(context.l10n.customerManagementBalanceLabel,
+                    style: const TextStyle(
+                        fontSize: 13, color: PosTheme.textSecondary)),
                 Text('\$${balance.toStringAsFixed(2)}',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
@@ -809,10 +1147,12 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Limit: \$${limit.toStringAsFixed(2)}',
+                Text(
+                    '${context.l10n.customerManagementLimitPrefix} \$${limit.toStringAsFixed(2)}',
                     style: const TextStyle(
                         fontSize: 12, color: PosTheme.textHint)),
-                Text('${usagePercent.toStringAsFixed(0)}% used',
+                Text(
+                    '${usagePercent.toStringAsFixed(0)}% ${context.l10n.customerManagementUsedSuffix}',
                     style: const TextStyle(
                         fontSize: 12, color: PosTheme.textHint)),
               ],
@@ -841,13 +1181,13 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
 
   Widget _buildHistorySection() {
     if (_history.isEmpty) {
-      return const Card(
+      return Card(
         elevation: 0,
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Center(
-            child: Text('No purchase history',
-                style: TextStyle(color: PosTheme.textSecondary)),
+            child: Text(context.l10n.customerManagementNoPurchaseHistory,
+                style: const TextStyle(color: PosTheme.textSecondary)),
           ),
         ),
       );
@@ -855,10 +1195,11 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text('Purchase History',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(context.l10n.customerManagementPurchaseHistoryTitle,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w700, fontSize: 16)),
         ),
         ..._history.map((sale) {
           final id = sale['saleId'] ?? sale['id'];
@@ -874,7 +1215,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
             ),
             child: ListTile(
               dense: true,
-              title: Text('Sale #$id',
+              title: Text('${context.l10n.customerManagementSalePrefix}$id',
                   style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(
                   '${date.length >= 10 ? date.substring(0, 10) : date} · $status'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../providers/waiting_ticket_provider.dart';
 
@@ -28,9 +29,9 @@ class WaitingTicketsDialog extends ConsumerWidget {
                     color: PosTheme.primaryGreen,
                   ),
                   const SizedBox(width: 10),
-                  const Text(
-                    'Waiting Numbers',
-                    style: TextStyle(
+                  Text(
+                    context.l10n.waitingTicketsTitle,
+                    style: const TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
                     ),
@@ -52,16 +53,16 @@ class WaitingTicketsDialog extends ConsumerWidget {
                 ),
                 error: (Object error, StackTrace stack) {
                   return Center(
-                    child: Text('Error: $error'),
+                    child: Text('${context.l10n.commonError}: $error'),
                   );
                 },
                 data: (List<WaitingTicket> tickets) {
                   if (tickets.isEmpty) {
-                    return const Center(
+                    return Center(
                       child: Text(
-                        'No waiting customers',
+                        context.l10n.waitingTicketsEmpty,
                         style: TextStyle(
-                          color: PosTheme.textSecondary,
+                          color: PosTheme.textSecondaryOf(context),
                         ),
                       ),
                     );
@@ -113,7 +114,7 @@ class _WaitingTicketTile extends ConsumerWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         border: Border.all(
-          color: PosTheme.borderColor,
+          color: PosTheme.borderColorOf(context),
         ),
         borderRadius: BorderRadius.circular(10),
       ),
@@ -151,10 +152,10 @@ class _WaitingTicketTile extends ConsumerWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '$quantity items • '
+                  '${context.l10n.waitingTicketsItemsCount(quantity)} • '
                   '\$${ticket.total.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    color: PosTheme.textSecondary,
+                  style: TextStyle(
+                    color: PosTheme.textSecondaryOf(context),
                   ),
                 ),
               ],
@@ -169,7 +170,7 @@ class _WaitingTicketTile extends ConsumerWidget {
 
                 ref.invalidate(waitingTicketsProvider);
               },
-              child: const Text('Ready'),
+              child: Text(context.l10n.waitingTicketsReady),
             ),
           const SizedBox(width: 8),
           FilledButton(
@@ -180,7 +181,7 @@ class _WaitingTicketTile extends ConsumerWidget {
 
               ref.invalidate(waitingTicketsProvider);
             },
-            child: const Text('Collected'),
+            child: Text(context.l10n.waitingTicketsCollected),
           ),
         ],
       ),

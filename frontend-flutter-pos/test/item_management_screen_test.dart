@@ -8,6 +8,8 @@ import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 
+import 'test_l10n_helper.dart';
+
 /// A fake product service that returns a fixed list of products or throws.
 /// It can also supply mock categories when needed by the UI.
 class FakeProductService extends ProductService {
@@ -104,7 +106,11 @@ void main() {
         products: [Product.sample(), Product.sample().copyWith(id: 2)]);
     await tester.pumpWidget(ProviderScope(
       overrides: [productServiceProvider.overrideWithValue(service)],
-      child: const MaterialApp(home: ItemManagementScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: ItemManagementScreen(),
+      ),
     ));
 
     // initial loading state
@@ -120,7 +126,11 @@ void main() {
     final service = FakeProductService(shouldFail: true);
     await tester.pumpWidget(ProviderScope(
       overrides: [productServiceProvider.overrideWithValue(service)],
-      child: const MaterialApp(home: ItemManagementScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: ItemManagementScreen(),
+      ),
     ));
     await tester.pumpAndSettle();
     expect(find.textContaining('Error:'), findsOneWidget);
@@ -131,7 +141,11 @@ void main() {
     final service = _MutableFakeProductService();
     await tester.pumpWidget(ProviderScope(
       overrides: [productServiceProvider.overrideWithValue(service)],
-      child: const MaterialApp(home: ItemManagementScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: ItemManagementScreen(),
+      ),
     ));
     await tester.pumpAndSettle();
 
@@ -162,7 +176,11 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [productServiceProvider.overrideWithValue(service)],
-      child: const MaterialApp(home: ItemManagementScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: ItemManagementScreen(),
+      ),
     ));
     await tester.pumpAndSettle();
 
@@ -195,7 +213,11 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [productServiceProvider.overrideWithValue(service)],
-      child: const MaterialApp(home: ItemManagementScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: ItemManagementScreen(),
+      ),
     ));
     await tester.pumpAndSettle();
 

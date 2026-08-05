@@ -6,6 +6,8 @@ import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/cart_footer.dart';
 
+import 'test_l10n_helper.dart';
+
 // minimal fake service used for provider; state is manipulated directly
 class FakeCartService extends CartService {
   @override
@@ -30,7 +32,11 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: CartFooter())),
+        child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: Scaffold(body: CartFooter()),
+        ),
       ),
     );
 

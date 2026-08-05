@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -80,7 +81,7 @@ class _PaymentMixScreenState extends ConsumerState<PaymentMixScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sales by Payment Type'),
+        title: Text(context.l10n.reportsSalesByPaymentType),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -88,7 +89,7 @@ class _PaymentMixScreenState extends ConsumerState<PaymentMixScreen> {
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -123,7 +124,8 @@ class _PaymentMixScreenState extends ConsumerState<PaymentMixScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -137,16 +139,16 @@ class _PaymentMixScreenState extends ConsumerState<PaymentMixScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_rows.isEmpty)
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No data for this period',
-                  style: TextStyle(color: PosTheme.textHint)),
+              padding: const EdgeInsets.all(32),
+              child: Text(context.l10n.reportsNoDataForPeriod,
+                  style: const TextStyle(color: PosTheme.textHint)),
             ),
           )
         else ...[
-          const Text('Share by Payment Method',
-              style: TextStyle(
+          Text(context.l10n.paymentMixShareByMethod,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -218,7 +220,8 @@ class _PaymentMixScreenState extends ConsumerState<PaymentMixScreen> {
           }),
           const SizedBox(height: 8),
           Center(
-            child: Text('Total: \$${_fmtNum(total)}',
+            child: Text(
+                '${context.l10n.paymentMixTotalLabel} \$${_fmtNum(total)}',
                 style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,

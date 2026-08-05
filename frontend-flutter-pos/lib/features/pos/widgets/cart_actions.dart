@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../providers/cart_provider.dart';
 
 class CartActions extends ConsumerWidget {
@@ -21,24 +22,24 @@ class CartActions extends ConsumerWidget {
                       builder: (ctx) {
                         final ctl = TextEditingController();
                         return AlertDialog(
-                          title: const Text('Apply Discount'),
+                          title: Text(ctx.l10n.cartActionsApplyDiscountTitle),
                           content: TextField(
                             controller: ctl,
                             keyboardType: const TextInputType.numberWithOptions(
                                 decimal: true),
-                            decoration:
-                                const InputDecoration(hintText: 'Amount'),
+                            decoration: InputDecoration(
+                                hintText: ctx.l10n.cartActionsAmountHint),
                           ),
                           actions: [
                             TextButton(
                                 onPressed: () => Navigator.of(ctx).pop(),
-                                child: const Text('Cancel')),
+                                child: Text(ctx.l10n.commonCancel)),
                             ElevatedButton(
                                 onPressed: () {
                                   final val = double.tryParse(ctl.text) ?? 0;
                                   Navigator.of(ctx).pop(val);
                                 },
-                                child: const Text('Apply')),
+                                child: Text(ctx.l10n.commonApply)),
                           ],
                         );
                       },
@@ -48,14 +49,14 @@ class CartActions extends ConsumerWidget {
                     }
                   }
                 : null,
-            child: const Text('Discount'),
+            child: Text(context.l10n.cartDiscount),
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: OutlinedButton(
             onPressed: cart.items.isNotEmpty ? () => notifier.clear() : null,
-            child: const Text('Clear Cart'),
+            child: Text(context.l10n.cartActionsClearCart),
           ),
         ),
       ],

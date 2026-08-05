@@ -97,7 +97,14 @@ public class InventoryService {
         }
         Store store = resolveStore(request.getStoreId());
         StockItem item = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
-                .orElseThrow(() -> new ApiException("Stock item not found"));
+                .orElseGet(() -> {
+                    StockItem s = new StockItem();
+                    s.setProduct(product);
+                    s.setStore(store);
+                    s.setQuantity(BigDecimal.ZERO);
+                    s.setLowStockThreshold(product.getLowStockThreshold());
+                    return s;
+                });
         BigDecimal newQty = item.getQuantity().add(request.getQuantity());
         if (newQty.compareTo(BigDecimal.ZERO) < 0 && !(RoleUtil.hasRole("OWNER") || RoleUtil.hasRole("MANAGER"))) {
             throw new ApiException("Negative stock not allowed");

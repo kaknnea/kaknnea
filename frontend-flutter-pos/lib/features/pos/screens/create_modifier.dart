@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/modifier_models.dart';
 import '../providers/modifier_provider.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 class CreateModifier extends ConsumerStatefulWidget {
   final ModifierGroupResponse? initialModifier;
@@ -125,9 +128,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
   void _removeOption(int index) {
     if (_options.length == 1) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'A modifier must have at least one option.',
+            context.l10n.createModifierMinOneOptionError,
           ),
         ),
       );
@@ -157,20 +160,20 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
       barrierDismissible: false,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            'Unsaved changes',
+          title: Text(
+            context.l10n.dialogUnsavedChangesTitle,
           ),
-          content: const Text(
-            'Are you sure you want to leave this page and discard changes?',
+          content: Text(
+            context.l10n.createModifierDiscardChangesMessage,
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(false);
               },
-              child: const Text(
-                'CONTINUE EDITING',
-                style: TextStyle(
+              child: Text(
+                context.l10n.createModifierContinueEditingButton,
+                style: const TextStyle(
                   color: Colors.black87,
                 ),
               ),
@@ -179,9 +182,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
               onPressed: () {
                 Navigator.of(dialogContext).pop(true);
               },
-              child: const Text(
-                'DISCARD CHANGES',
-                style: TextStyle(
+              child: Text(
+                context.l10n.createModifierDiscardChangesButton,
+                style: const TextStyle(
                   color: darkGreen,
                 ),
               ),
@@ -313,8 +316,8 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
         SnackBar(
           content: Text(
             widget.isEditing
-                ? 'Modifier updated successfully.'
-                : 'Modifier created successfully.',
+                ? context.l10n.createModifierUpdatedMessage
+                : context.l10n.createModifierCreatedMessage,
           ),
         ),
       );
@@ -325,8 +328,8 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
         return;
       }
 
-      final error =
-          ref.read(modifiersProvider).error ?? 'Failed to save modifier.';
+      final error = ref.read(modifiersProvider).error ??
+          context.l10n.createModifierSaveFailedFallback;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -347,24 +350,25 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Delete modifier'),
+          title: Text(context.l10n.createModifierDeleteTitle),
           content: Text(
-            'Are you sure you want to delete "${modifier.nameEn}"?',
+            '${context.l10n.createModifierDeleteConfirmPrefix} '
+            '"${modifier.localizedName(ref.read(appLanguageProvider))}"?',
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(false);
               },
-              child: const Text('CANCEL'),
+              child: Text(context.l10n.commonCancel.toUpperCase()),
             ),
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(true);
               },
-              child: const Text(
-                'DELETE',
-                style: TextStyle(
+              child: Text(
+                context.l10n.commonDelete.toUpperCase(),
+                style: const TextStyle(
                   color: Colors.red,
                 ),
               ),
@@ -386,9 +390,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Modifier deleted successfully.',
+            context.l10n.createModifierDeletedMessage,
           ),
         ),
       );
@@ -399,8 +403,8 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
         return;
       }
 
-      final error =
-          ref.read(modifiersProvider).error ?? 'Failed to delete modifier.';
+      final error = ref.read(modifiersProvider).error ??
+          context.l10n.createModifierDeleteFailedFallback;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -427,7 +431,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
         backgroundColor: const Color(0xFFF7F7F7),
         appBar: AppBar(
           title: Text(
-            widget.isEditing ? 'Edit Modifier' : 'Create Modifier',
+            widget.isEditing
+                ? context.l10n.createModifierEditTitle
+                : context.l10n.createModifierCreateTitle,
           ),
           backgroundColor: Colors.white,
           foregroundColor: Colors.black87,
@@ -500,9 +506,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                     Icons.add_circle_outline,
                                     size: 28,
                                   ),
-                                  label: const Text(
-                                    'ADD OPTION',
-                                    style: TextStyle(
+                                  label: Text(
+                                    context.l10n.createModifierAddOptionButton,
+                                    style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -511,11 +517,11 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                 const SizedBox(height: 10),
                                 SwitchListTile(
                                   contentPadding: EdgeInsets.zero,
-                                  title: const Text(
-                                    'Required',
+                                  title: Text(
+                                    context.l10n.commonRequired,
                                   ),
-                                  subtitle: const Text(
-                                    'Customer must select an option.',
+                                  subtitle: Text(
+                                    context.l10n.createModifierRequiredSubtitle,
                                   ),
                                   value: _isRequired,
                                   activeThumbColor: primaryGreen,
@@ -529,11 +535,12 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                 ),
                                 SwitchListTile(
                                   contentPadding: EdgeInsets.zero,
-                                  title: const Text(
-                                    'Allow multiple selections',
+                                  title: Text(
+                                    context.l10n.createModifierMultiSelectTitle,
                                   ),
-                                  subtitle: const Text(
-                                    'Customer can select more than one option.',
+                                  subtitle: Text(
+                                    context
+                                        .l10n.createModifierMultiSelectSubtitle,
                                   ),
                                   value: _multiSelect,
                                   activeThumbColor: primaryGreen,
@@ -573,9 +580,10 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                           strokeWidth: 2,
                                         ),
                                       )
-                                    : const Text(
-                                        'DELETE',
-                                        style: TextStyle(
+                                    : Text(
+                                        context.l10n.commonDelete
+                                            .toUpperCase(),
+                                        style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
@@ -589,9 +597,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                 elevation: 3,
                                 minimumSize: const Size(95, 52),
                               ),
-                              child: const Text(
-                                'CANCEL',
-                                style: TextStyle(
+                              child: Text(
+                                context.l10n.commonCancel.toUpperCase(),
+                                style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -614,9 +622,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Text(
-                                      'SAVE',
-                                      style: TextStyle(
+                                  : Text(
+                                      context.l10n.commonSave.toUpperCase(),
+                                      style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -645,11 +653,11 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
           fontWeight: FontWeight.w500,
         ),
         decoration: _inputDecoration(
-          labelText: 'Modifier name',
+          labelText: context.l10n.createModifierNameLabel,
         ),
         validator: (value) {
           if (value == null || value.trim().isEmpty) {
-            return 'Modifier name cannot be blank';
+            return context.l10n.createModifierNameRequiredError;
           }
 
           return null;
@@ -732,7 +740,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
             Padding(
               padding: const EdgeInsets.only(top: 7),
               child: IconButton(
-                tooltip: 'Delete option',
+                tooltip: context.l10n.createModifierDeleteOptionTooltip,
                 onPressed: () {
                   _removeOption(index);
                 },
@@ -756,12 +764,14 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
       child: TextFormField(
         controller: option.nameController,
         decoration: _inputDecoration(
-          labelText: option.nameController.text.isEmpty ? null : 'Option name',
-          hintText: 'Option name',
+          labelText: option.nameController.text.isEmpty
+              ? null
+              : context.l10n.createModifierOptionNameLabel,
+          hintText: context.l10n.createModifierOptionNameLabel,
         ),
         validator: (value) {
           if (value == null || value.trim().isEmpty) {
-            return 'Option name is required';
+            return context.l10n.createModifierOptionNameRequiredError;
           }
 
           return null;
@@ -786,23 +796,23 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
           ),
         ],
         decoration: _inputDecoration(
-          labelText: 'Price',
+          labelText: context.l10n.formPrice,
           prefixText: 'KHR ',
           hintText: '0',
         ),
         validator: (value) {
           if (value == null || value.trim().isEmpty) {
-            return 'Price is required';
+            return context.l10n.createModifierPriceRequiredError;
           }
 
           final price = double.tryParse(value.trim());
 
           if (price == null) {
-            return 'Enter a valid price';
+            return context.l10n.createModifierInvalidPriceError;
           }
 
           if (price < 0) {
-            return 'Price cannot be negative';
+            return context.l10n.createModifierNegativePriceError;
           }
 
           return null;

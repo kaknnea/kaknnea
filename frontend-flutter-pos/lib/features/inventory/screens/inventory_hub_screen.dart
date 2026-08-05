@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 
@@ -11,13 +14,14 @@ class InventoryHubScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(productsProvider).products;
+    final language = ref.watch(appLanguageProvider);
     final totalProducts = products.length;
     final lowStockCount =
         products.where((p) => p.stock <= 5 && p.stock > 0).length;
     final outOfStockCount = products.where((p) => p.stock == 0).length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Stock Lookup')),
+      appBar: AppBar(title: Text(context.l10n.inventoryHubTitle)),
       body: Column(
         children: [
           Padding(
@@ -26,19 +30,19 @@ class InventoryHubScreen extends ConsumerWidget {
               children: [
                 _SummaryCard(
                     icon: Icons.inventory_2,
-                    label: 'Total',
+                    label: context.l10n.inventoryHubTotalLabel,
                     value: '$totalProducts',
                     color: PosTheme.accentBlue),
                 const SizedBox(width: 8),
                 _SummaryCard(
                     icon: Icons.warning_amber_rounded,
-                    label: 'Low Stock',
+                    label: context.l10n.inventoryHubLowStockLabel,
                     value: '$lowStockCount',
                     color: PosTheme.warningAmber),
                 const SizedBox(width: 8),
                 _SummaryCard(
                     icon: Icons.block,
-                    label: 'Out',
+                    label: context.l10n.inventoryHubOutOfStockLabel,
                     value: '$outOfStockCount',
                     color: PosTheme.errorRed),
               ],
@@ -47,11 +51,12 @@ class InventoryHubScreen extends ConsumerWidget {
           const Divider(height: 1, color: PosTheme.dividerColor),
           Expanded(
             child: products.isEmpty
-                ? const Center(child: Text('No products found'))
+                ? Center(child: Text(context.l10n.inventoryNoProductsFound))
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: products.length,
-                    itemBuilder: (ctx, i) => _StockRow(product: products[i]),
+                    itemBuilder: (ctx, i) =>
+                        _StockRow(product: products[i], language: language),
                   ),
           ),
         ],
@@ -97,8 +102,9 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _StockRow extends StatelessWidget {
-  const _StockRow({required this.product});
+  const _StockRow({required this.product, required this.language});
   final Product product;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -114,11 +120,11 @@ class _StockRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(product.nameEn,
+                Text(product.localizedName(language),
                     style: const TextStyle(
                         fontWeight: FontWeight.w600, fontSize: 14)),
                 if (product.sku.isNotEmpty)
-                  Text('SKU: ${product.sku}',
+                  Text('${context.l10n.formSku}: ${product.sku}',
                       style: TextStyle(fontSize: 11, color: PosTheme.textHint)),
               ],
             ),

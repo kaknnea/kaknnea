@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../models/modifier_models.dart';
 import '../models/product_models.dart';
@@ -13,17 +17,18 @@ import '../models/product_models.dart';
 /// the sheet in "edit" mode instead: fields are pre-filled from it, the
 /// returned [CartItem] carries over its `id`/`addedAt`, and the caller should
 /// apply the result back onto that same line instead of adding a new one.
-class ProductModifierSheet extends StatefulWidget {
+class ProductModifierSheet extends ConsumerStatefulWidget {
   final Product product;
   final CartItem? initialItem;
 
   const ProductModifierSheet({super.key, required this.product, this.initialItem});
 
   @override
-  State<ProductModifierSheet> createState() => _ProductModifierSheetState();
+  ConsumerState<ProductModifierSheet> createState() =>
+      _ProductModifierSheetState();
 }
 
-class _ProductModifierSheetState extends State<ProductModifierSheet> {
+class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
   int _qty = 1;
   final TextEditingController _noteCtl = TextEditingController();
 
@@ -74,6 +79,7 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
   }
 
   List<SelectedModifier> get _selectedModifiers {
+    final lang = ref.read(appLanguageProvider);
     final List<SelectedModifier> result = [];
     for (final group in widget.product.modifierGroups) {
       final selectedIds = _selections[group.id] ?? const <int>{};
@@ -81,10 +87,9 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
         if (selectedIds.contains(option.id)) {
           result.add(SelectedModifier(
             groupId: group.id,
-            groupName: group.nameEn.isNotEmpty ? group.nameEn : group.nameKm,
+            groupName: group.localizedName(lang),
             optionId: option.id,
-            optionName:
-                option.nameEn.isNotEmpty ? option.nameEn : option.nameKm,
+            optionName: option.localizedName(lang),
             priceDelta: option.priceDelta,
           ));
         }
@@ -114,6 +119,7 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
   Widget build(BuildContext context) {
     final product = widget.product;
     final lineTotal = (product.price + _selectedDelta) * _qty;
+    final lang = ref.watch(appLanguageProvider);
 
     return Container(
       padding: EdgeInsets.only(
@@ -160,13 +166,11 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          product.nameEn.isNotEmpty
-                              ? product.nameEn
-                              : product.nameKm,
-                          style: const TextStyle(
+                          product.localizedName(lang),
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: PosTheme.textPrimary,
+                            color: PosTheme.textPrimaryOf(context),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -198,11 +202,11 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Quantity',
+                  Text(context.l10n.modifierSheetQuantity,
                       style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
-                          color: PosTheme.textPrimary)),
+                          color: PosTheme.textPrimaryOf(context))),
                   Row(
                     children: [
                       _qtyButton(Icons.remove, _qty > 1, () {
@@ -229,10 +233,10 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
               TextField(
                 controller: _noteCtl,
                 decoration: InputDecoration(
-                  hintText: 'Add a note...',
+                  hintText: context.l10n.modifierSheetNoteHint,
                   prefixIcon: const Icon(Icons.notes, size: 20),
                   filled: true,
-                  fillColor: PosTheme.backgroundPage,
+                  fillColor: PosTheme.backgroundPageOf(context),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                     borderSide: BorderSide.none,
@@ -252,7 +256,7 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Please select an option for all required modifiers.',
+                        context.l10n.modifierSheetValidationError,
                         style: const TextStyle(
                             fontSize: 12, color: PosTheme.errorRed),
                       ),
@@ -270,14 +274,15 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Line Total',
+                        Text(context.l10n.modifierSheetLineTotal,
                             style: TextStyle(
-                                fontSize: 12, color: PosTheme.textSecondary)),
+                                fontSize: 12,
+                                color: PosTheme.textSecondaryOf(context))),
                         Text('\$${lineTotal.toStringAsFixed(2)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
-                                color: PosTheme.textPrimary)),
+                                color: PosTheme.textPrimaryOf(context))),
                       ],
                     ),
                   ),
@@ -286,7 +291,9 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.add_shopping_cart, size: 20),
                       label: Text(
-                          widget.initialItem != null ? 'Update' : 'Add $_qty',
+                          widget.initialItem != null
+                              ? context.l10n.modifierSheetUpdate
+                              : '${context.l10n.commonAdd} $_qty',
                           style: const TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 16)),
                       onPressed: () {
@@ -331,6 +338,7 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
 
   Widget _buildGroupSection(ModifierGroupResponse group) {
     final selectedIds = _selections[group.id] ?? const <int>{};
+    final lang = ref.watch(appLanguageProvider);
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -339,11 +347,11 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
           Row(
             children: [
               Text(
-                group.nameEn.isNotEmpty ? group.nameEn : group.nameKm,
-                style: const TextStyle(
+                group.localizedName(lang),
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 15,
-                  color: PosTheme.textPrimary,
+                  color: PosTheme.textPrimaryOf(context),
                 ),
               ),
               if (group.isRequired) ...[
@@ -355,9 +363,9 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                     color: PosTheme.errorRed.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const Text(
-                    'Required',
-                    style: TextStyle(
+                  child: Text(
+                    context.l10n.commonRequired,
+                    style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: PosTheme.errorRed),
@@ -365,9 +373,10 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                 ),
               ] else ...[
                 const SizedBox(width: 6),
-                const Text(
-                  'Optional',
-                  style: TextStyle(fontSize: 11, color: PosTheme.textHint),
+                Text(
+                  context.l10n.commonOptional,
+                  style: TextStyle(
+                      fontSize: 11, color: PosTheme.textHintOf(context)),
                 ),
               ],
             ],
@@ -375,14 +384,12 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
           const SizedBox(height: 4),
           Container(
             decoration: BoxDecoration(
-              color: PosTheme.backgroundPage,
+              color: PosTheme.backgroundPageOf(context),
               borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
             ),
             child: Column(
               children: group.options.map((option) {
-                final label = option.nameEn.isNotEmpty
-                    ? option.nameEn
-                    : option.nameKm;
+                final label = option.localizedName(lang);
                 final priceLabel = option.priceDelta == 0
                     ? ''
                     : (option.priceDelta > 0
@@ -401,10 +408,10 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                     secondary: priceLabel.isEmpty
                         ? null
                         : Text(priceLabel,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: PosTheme.textSecondary)),
+                                color: PosTheme.textSecondaryOf(context))),
                   );
                 }
                 return RadioListTile<int>(
@@ -422,10 +429,10 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
                   secondary: priceLabel.isEmpty
                       ? null
                       : Text(priceLabel,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: PosTheme.textSecondary)),
+                              color: PosTheme.textSecondaryOf(context))),
                 );
               }).toList(),
             ),
@@ -448,7 +455,9 @@ class _ProductModifierSheetState extends State<ProductModifierSheet> {
           alignment: Alignment.center,
           child: Icon(icon,
               size: 18,
-              color: enabled ? PosTheme.primaryGreen : PosTheme.textHint),
+              color: enabled
+                  ? PosTheme.primaryGreen
+                  : PosTheme.textHintOf(context)),
         ),
       ),
     );

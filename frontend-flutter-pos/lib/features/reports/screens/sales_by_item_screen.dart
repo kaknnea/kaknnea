@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
@@ -90,7 +93,7 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sales by Item'),
+        title: Text(context.l10n.reportsSalesByItem),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -98,7 +101,7 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -111,7 +114,7 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
               spacing: 6,
               children: [
                 ChoiceChip(
-                  label: const Text('By Revenue'),
+                  label: Text(context.l10n.salesByItemSortByRevenue),
                   selected: _sort == 'revenue',
                   onSelected: (_) => _setSort('revenue'),
                   selectedColor: PosTheme.primaryGreenLight,
@@ -124,7 +127,7 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
                   ),
                 ),
                 ChoiceChip(
-                  label: const Text('By Quantity'),
+                  label: Text(context.l10n.salesByItemSortByQuantity),
                   selected: _sort == 'quantity',
                   onSelected: (_) => _setSort('quantity'),
                   selectedColor: PosTheme.primaryGreenLight,
@@ -165,19 +168,27 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
 
+  /// Resolves the display name for a sold-item row, switching between the
+  /// bilingual DB name's English/Khmer values with the current app language.
+  String _itemLabel(SalesByItemRow r) {
+    final lang = ref.watch(appLanguageProvider);
+    return resolveBilingual(en: r.nameEn, km: r.nameKm, language: lang);
+  }
+
   Widget _buildContent() {
     final data = _data;
     if (data == null || data.content.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text('No data for this period',
-              style: TextStyle(color: PosTheme.textHint)),
+          padding: const EdgeInsets.all(32),
+          child: Text(context.l10n.reportsNoDataForPeriod,
+              style: const TextStyle(color: PosTheme.textHint)),
         ),
       );
     }
@@ -185,7 +196,7 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
     final chartData = content
         .take(10)
         .map((r) => (
-              label: r.nameEn,
+              label: _itemLabel(r),
               value: _sort == 'revenue' ? r.netSales : r.quantitySold,
             ))
         .toList();
@@ -193,8 +204,8 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Top Items',
-            style: TextStyle(
+        Text(context.l10n.salesByItemTopItems,
+            style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 color: PosTheme.textPrimary,
                 fontSize: 15)),
@@ -216,27 +227,32 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(r.nameEn,
+                    Text(_itemLabel(r),
                         style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             color: PosTheme.textPrimary)),
                     if ((r.sku ?? '').isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text('SKU: ${r.sku}',
+                        child: Text(
+                            '${context.l10n.salesByItemSkuLabel} ${r.sku}',
                             style: const TextStyle(
                                 fontSize: 11, color: PosTheme.textHint)),
                       ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _chip('Qty', _fmtNum(r.quantitySold)),
+                        _chip(context.l10n.cartQty, _fmtNum(r.quantitySold)),
                         const SizedBox(width: 8),
-                        _chip('Gross', '\$${_fmtNum(r.grossSales)}'),
+                        _chip(context.l10n.salesByItemGrossLabel,
+                            '\$${_fmtNum(r.grossSales)}'),
                         const SizedBox(width: 8),
-                        _chip('Discount', '\$${_fmtNum(r.discount)}'),
+                        _chip(context.l10n.cartDiscount,
+                            '\$${_fmtNum(r.discount)}'),
                         const SizedBox(width: 8),
-                        _chip('Net', '\$${_fmtNum(r.netSales)}', bold: true),
+                        _chip(context.l10n.salesByItemNetLabel,
+                            '\$${_fmtNum(r.netSales)}',
+                            bold: true),
                       ],
                     ),
                   ],

@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/product_models.dart';
 import '../providers/cart_provider.dart';
 
@@ -60,6 +63,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
     final isLowStock = _isLowStock;
     final hasImage = _hasImage;
     final scale = _pressed ? 0.94 : 1.0;
+    final lang = ref.watch(appLanguageProvider);
 
     return GestureDetector(
       onTap: _onTap,
@@ -73,12 +77,12 @@ class _ProductCardState extends ConsumerState<ProductCard> {
         child: Container(
           clipBehavior: Clip.hardEdge,
           decoration: BoxDecoration(
-            color: PosTheme.backgroundCard,
+            color: PosTheme.backgroundCardOf(context),
             borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
             border: Border.all(
               color: isLowStock
                   ? PosTheme.warningAmber.withOpacity(0.4)
-                  : PosTheme.borderColor,
+                  : PosTheme.borderColorOf(context),
             ),
             boxShadow:
                 _pressed ? [PosTheme.cardShadow.first] : PosTheme.cardShadow,
@@ -180,13 +184,13 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                   children: [
                     // Product name
                     Text(
-                      p.nameEn,
+                      p.localizedName(lang),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 20,
-                        color: PosTheme.textPrimary,
+                        color: PosTheme.textPrimaryOf(context),
                         height: 1.2,
                       ),
                     ),
@@ -203,7 +207,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                              color: PosTheme.primaryGreen,
+                              color: PosTheme.errorRed,
                             ),
                           ),
                         ),
@@ -215,7 +219,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                               fontSize: 11,
                               color: isLowStock
                                   ? PosTheme.warningAmber
-                                  : PosTheme.textHint,
+                                  : PosTheme.textHintOf(context),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -243,7 +247,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
       case 4:
         return const Color(0xFFAB47BC);
       default:
-        return PosTheme.dividerColor;
+        return PosTheme.dividerColorOf(context);
     }
   }
 }
@@ -289,7 +293,7 @@ class _CategoryPlaceholder extends StatelessWidget {
     return Container(
       color: _bgColor,
       child: Center(
-        child: Icon(_icon, color: PosTheme.textHint, size: 34),
+        child: Icon(_icon, color: PosTheme.textHintOf(context), size: 34),
       ),
     );
   }
@@ -363,18 +367,18 @@ class _OutOfStockLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const FittedBox(
+    return FittedBox(
       fit: BoxFit.scaleDown,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.block, size: 12, color: PosTheme.errorRed),
-            SizedBox(width: 4),
+            const Icon(Icons.block, size: 12, color: PosTheme.errorRed),
+            const SizedBox(width: 4),
             Text(
-              'Out of Stock',
-              style: TextStyle(
+              context.l10n.productCardOutOfStock,
+              style: const TextStyle(
                 color: PosTheme.errorRed,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,

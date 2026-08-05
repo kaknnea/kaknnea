@@ -114,6 +114,7 @@ class CartState {
     int? waitingNumber,
     bool clearWaitingNumber = false,
     bool clearCustomer = false,
+    bool clearTable = false,
     int? heldTicketId,
     bool clearHeldTicketId = false,
   }) {
@@ -126,7 +127,7 @@ class CartState {
       orderMode: orderMode ?? this.orderMode,
       taxRate: taxRate ?? this.taxRate,
       customerId: clearCustomer ? null : customerId ?? this.customerId,
-      tableId: tableId ?? this.tableId,
+      tableId: clearTable ? null : tableId ?? this.tableId,
       waitingNumber:
           clearWaitingNumber ? null : waitingNumber ?? this.waitingNumber,
       heldTicketId:
@@ -354,6 +355,7 @@ class CartNotifier extends StateNotifier<CartState> {
     required List<CartItem> items,
     int? waitingNumber,
     int? heldTicketId,
+    int? tableId,
   }) async {
     state = state.copyWith(loading: true);
     try {
@@ -361,6 +363,7 @@ class CartNotifier extends StateNotifier<CartState> {
         items: items,
         waitingNumber: waitingNumber,
         heldTicketId: heldTicketId,
+        tableId: tableId,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');
@@ -756,9 +759,17 @@ class CartNotifier extends StateNotifier<CartState> {
     persistCart();
   }
 
-  /// Set the table for dine-in orders.
+  /// Set the table for dine-in orders. Optional — counter-service shops
+  /// never call this and the cart just stays table-less.
   void setTable(int tableId) {
     state = state.copyWith(tableId: tableId);
+    persistCart();
+  }
+
+  /// Detaches the table from this cart (e.g. counter-service order, or the
+  /// cashier picked "No Table" in the table picker).
+  void clearTable() {
+    state = state.copyWith(clearTable: true);
     persistCart();
   }
 

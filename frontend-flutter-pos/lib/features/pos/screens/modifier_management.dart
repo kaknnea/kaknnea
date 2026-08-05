@@ -5,8 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/modifier_models.dart';
 import '../providers/modifier_provider.dart';
+import '../providers/product_provider.dart';
 import 'create_modifier.dart';
 import 'modifier_product_assignment_screen.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 class ModifierManagement extends ConsumerStatefulWidget {
   const ModifierManagement({super.key});
@@ -28,12 +32,26 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
   // Selected modifier IDs remain selected when changing pages.
   final Set<int> _selectedModifierIds = {};
 
+  final TextEditingController _searchCtl = TextEditingController();
+
   @override
   void initState() {
     super.initState();
 
     Future.microtask(() {
       ref.read(modifiersProvider.notifier).loadGroups();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  void _search(String query) {
+    setState(() {
+      _currentPage = 0;
     });
   }
 
@@ -121,25 +139,26 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Delete modifiers'),
+          title: Text(dialogContext.l10n.modifierManagementDeleteDialogTitle),
           content: Text(
-            'Are you sure you want to delete '
-            '$numberSelected selected modifier(s)?',
+            dialogContext.l10n.modifierManagementDeleteDialogMessage(
+              numberSelected.toString(),
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(false);
               },
-              child: const Text('CANCEL'),
+              child: Text(dialogContext.l10n.commonCancel.toUpperCase()),
             ),
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(true);
               },
-              child: const Text(
-                'DELETE',
-                style: TextStyle(
+              child: Text(
+                dialogContext.l10n.commonDelete.toUpperCase(),
+                style: const TextStyle(
                   color: Colors.red,
                 ),
               ),
@@ -178,15 +197,17 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${idsToDelete.length} modifier(s) deleted successfully.',
+            context.l10n.modifierManagementDeleteSuccess(
+              idsToDelete.length.toString(),
+            ),
           ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
 
-      final error =
-          ref.read(modifiersProvider).error ?? 'Failed to delete modifiers.';
+      final error = ref.read(modifiersProvider).error ??
+          context.l10n.modifierManagementDeleteFailedDefault;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -223,7 +244,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
       backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
         automaticallyImplyLeading: true,
-        title: const Text('Modifiers'),
+        title: Text(context.l10n.modifierManagementTitle),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 1,
@@ -247,8 +268,23 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
               return _buildEmptyState();
             }
 
+            final query = _searchCtl.text.trim().toLowerCase();
+
+            final filteredGroups = query.isEmpty
+                ? modifierState.groups
+                : modifierState.groups.where((group) {
+                    final nameMatches =
+                        group.nameEn.toLowerCase().contains(query);
+
+                    final optionMatches = group.options.any(
+                      (option) => option.nameEn.toLowerCase().contains(query),
+                    );
+
+                    return nameMatches || optionMatches;
+                  }).toList();
+
             return _buildModifierList(
-              modifierState.groups,
+              filteredGroups,
             );
           },
         ),
@@ -290,19 +326,18 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const Text(
-                    'Item modifiers',
-                    style: TextStyle(
+                  Text(
+                    context.l10n.modifierManagementEmptyTitle,
+                    style: const TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Create sets of options that can be '
-                    'applied to items.',
+                  Text(
+                    context.l10n.modifierManagementEmptyDescription,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 18,
                       color: Colors.black54,
                     ),
@@ -316,9 +351,9 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                       minimumSize: const Size(165, 54),
                     ),
                     icon: const Icon(Icons.add),
-                    label: const Text(
-                      'ADD MODIFIER',
-                      style: TextStyle(
+                    label: Text(
+                      context.l10n.modifierManagementAddModifier,
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -402,9 +437,9 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                           ),
                         ),
                         icon: const Icon(Icons.add),
-                        label: const Text(
-                          'ADD MODIFIER',
-                          style: TextStyle(
+                        label: Text(
+                          context.l10n.modifierManagementAddModifier,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -414,7 +449,8 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
 
                       // Delete icon near ADD MODIFIER.
                       IconButton(
-                        tooltip: 'Delete selected modifiers',
+                        tooltip:
+                            context.l10n.modifierManagementDeleteSelectedTooltip,
                         onPressed: _selectedModifierIds.isEmpty
                             ? null
                             : _deleteSelectedModifiers,
@@ -438,14 +474,55 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
 
                       const Spacer(),
 
-                      if (_selectedModifierIds.isNotEmpty)
+                      if (_selectedModifierIds.isNotEmpty) ...[
+                        const SizedBox(width: 12),
                         Text(
-                          '${_selectedModifierIds.length} selected',
+                          context.l10n.modifierManagementSelectedCount(
+                            _selectedModifierIds.length.toString(),
+                          ),
                           style: const TextStyle(
                             fontWeight: FontWeight.w500,
                             color: Colors.black54,
                           ),
                         ),
+                      ],
+
+                      const Spacer(),
+
+                      // Search box in the top-right corner of the card.
+                      SizedBox(
+                        width: 260,
+                        height: 42,
+                        child: TextField(
+                          controller: _searchCtl,
+                          onChanged: _search,
+                          decoration: InputDecoration(
+                            hintText: context.l10n.modifierManagementSearchHint,
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            suffixIcon: _searchCtl.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () {
+                                      _searchCtl.clear();
+                                      _search('');
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: const Color(0xFFF7F7F7),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 0,
+                              horizontal: 12,
+                            ),
+                            isDense: true,
+                          ),
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -476,17 +553,20 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Modifier',
-                          style: TextStyle(
+                          context.l10n.modifierManagementSectionHeader,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             color: Colors.black54,
                           ),
                         ),
                       ),
                       Text(
-                        'Showing ${pageGroups.length} of $totalItems',
+                        context.l10n.modifierManagementShowingCount(
+                          pageGroups.length.toString(),
+                          totalItems.toString(),
+                        ),
                         style: const TextStyle(
                           fontSize: 13,
                           color: Colors.black54,
@@ -498,16 +578,20 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
 
                 const Divider(height: 1),
 
-                // Maximum of 10 rows.
-                ...pageGroups.map(_buildModifierRow),
+                if (pageGroups.isEmpty)
+                  _buildNoResultsRow()
+                else
+                  // Maximum of 10 rows.
+                  ...pageGroups.map(_buildModifierRow),
 
                 // ───────────── Pagination ─────────────
 
-                _buildPaginationControls(
-                  currentPage: safeCurrentPage,
-                  totalPages: totalPages,
-                  totalItems: totalItems,
-                ),
+                if (pageGroups.isNotEmpty)
+                  _buildPaginationControls(
+                    currentPage: safeCurrentPage,
+                    totalPages: totalPages,
+                    totalItems: totalItems,
+                  ),
               ],
             ),
           ),
@@ -516,14 +600,38 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
     );
   }
 
+  Widget _buildNoResultsRow() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 44, color: Colors.grey.shade400),
+            const SizedBox(height: 12),
+            Text(
+              context.l10n.modifierManagementNoModifiersFound,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildModifierRow(
     ModifierGroupResponse group,
   ) {
     final selected = _selectedModifierIds.contains(group.id);
+    final lang = ref.watch(appLanguageProvider);
 
     final optionNames = group.options.isEmpty
-        ? 'No options'
-        : group.options.map((option) => option.nameEn).join(', ');
+        ? context.l10n.modifierManagementNoOptions
+        : group.options.map((option) => option.localizedName(lang)).join(', ');
 
     return Column(
       children: [
@@ -573,7 +681,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                group.nameEn,
+                                group.localizedName(lang),
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -598,7 +706,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                 ),
               ),
               IconButton(
-                tooltip: 'Apply to products',
+                tooltip: context.l10n.modifierManagementApplyToProductsTooltip,
                 onPressed: () => _openAssignProducts(group),
                 icon: const Icon(Icons.inventory_2_outlined),
               ),
@@ -618,8 +726,17 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
     );
 
     if (saved == true && mounted) {
+      await ref.read(modifiersProvider.notifier).loadGroups();
+      await ref.read(productsProvider.notifier).refresh();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Updated products for "${group.nameEn}".')),
+        SnackBar(
+          content: Text(
+            context.l10n.modifierManagementProductsUpdated(
+              group.localizedName(ref.read(appLanguageProvider)),
+            ),
+          ),
+        ),
       );
     }
   }
@@ -645,7 +762,11 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Text(
-            '$firstItem–$lastItem of $totalItems',
+            context.l10n.modifierManagementRangeOfTotal(
+              firstItem.toString(),
+              lastItem.toString(),
+              totalItems.toString(),
+            ),
             style: const TextStyle(
               color: Colors.black54,
             ),
@@ -655,7 +776,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
 
           // First page.
           IconButton(
-            tooltip: 'First page',
+            tooltip: context.l10n.modifierManagementFirstPage,
             onPressed: currentPage == 0
                 ? null
                 : () {
@@ -670,7 +791,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
 
           // Previous page.
           IconButton(
-            tooltip: 'Previous page',
+            tooltip: context.l10n.modifierManagementPreviousPage,
             onPressed: currentPage == 0
                 ? null
                 : () {
@@ -689,7 +810,10 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
             ),
             alignment: Alignment.center,
             child: Text(
-              'Page ${currentPage + 1} of $totalPages',
+              context.l10n.modifierManagementPageOf(
+                (currentPage + 1).toString(),
+                totalPages.toString(),
+              ),
               style: const TextStyle(
                 fontWeight: FontWeight.w500,
               ),
@@ -698,7 +822,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
 
           // Next page.
           IconButton(
-            tooltip: 'Next page',
+            tooltip: context.l10n.modifierManagementNextPage,
             onPressed: currentPage >= totalPages - 1
                 ? null
                 : () {
@@ -713,7 +837,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
 
           // Last page.
           IconButton(
-            tooltip: 'Last page',
+            tooltip: context.l10n.modifierManagementLastPage,
             onPressed: currentPage >= totalPages - 1
                 ? null
                 : () {
@@ -750,7 +874,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _refreshModifiers,
-              child: const Text('RETRY'),
+              child: Text(context.l10n.commonRetry.toUpperCase()),
             ),
           ],
         ),

@@ -5,6 +5,8 @@ import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/settings_modules_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/services/settings_service.dart';
 
+import 'test_l10n_helper.dart';
+
 class FakeApiService extends ApiService {
   final Map<String, dynamic> getResponses = {};
   final List<String> calls = [];
@@ -91,7 +93,11 @@ void main() {
       overrides: [
         settingsServiceProvider.overrideWithValue(SettingsService(fakeApi)),
       ],
-      child: const MaterialApp(home: SettingsModulesScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: SettingsModulesScreen(),
+      ),
     );
   }
 
@@ -179,7 +185,11 @@ void main() {
           settingsServiceProvider
               .overrideWithValue(SettingsService(erroringApi)),
         ],
-        child: const MaterialApp(home: SettingsModulesScreen()),
+        child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: SettingsModulesScreen(),
+      ),
       ),
     );
 

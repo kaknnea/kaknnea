@@ -198,6 +198,15 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       @Param("excludeSaleId") Long excludeSaleId);
 
   @Query("""
+      select count(s) from Sale s
+      where s.table.id = :tableId
+        and (:excludeSaleId is null or s.id <> :excludeSaleId)
+        and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+      """)
+  long countActiveByTableIdExcluding(@Param("tableId") Long tableId,
+      @Param("excludeSaleId") Long excludeSaleId);
+
+  @Query("""
       select s from Sale s
       where s.status = 'HOLD'
         and s.customer is not null

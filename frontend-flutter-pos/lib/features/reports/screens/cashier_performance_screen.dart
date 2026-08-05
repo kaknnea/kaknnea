@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
 import '../widgets/report_pagination_bar.dart';
 import '../widgets/report_charts.dart';
 
-/// Sales by Employee — sales totals & transaction counts per employee.
+/// Sales by Cashier — sales totals & transaction counts per cashier.
 class CashierPerformanceScreen extends ConsumerStatefulWidget {
   const CashierPerformanceScreen({super.key});
 
@@ -78,7 +79,7 @@ class _CashierPerformanceScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sales by Employee'),
+        title: Text(context.l10n.cashierPerformanceTitle),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -86,7 +87,7 @@ class _CashierPerformanceScreenState
           IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _load,
-              tooltip: 'Refresh'),
+              tooltip: context.l10n.commonRefresh),
         ],
       ),
       body: RefreshIndicator(
@@ -94,7 +95,7 @@ class _CashierPerformanceScreenState
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Note: employee dropdown here filters by the same employee
+            // Note: cashier dropdown here filters by the same cashier
             // this report already breaks down by — kept for consistency
             // with the shared filter bar used on every report screen.
             ReportFilterBar(value: _filter, onChanged: _applyFilter),
@@ -124,7 +125,8 @@ class _CashierPerformanceScreenState
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: PosTheme.errorRed)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
+            ElevatedButton(
+                onPressed: _load, child: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -140,16 +142,16 @@ class _CashierPerformanceScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_rows.isEmpty)
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No data for this period',
-                  style: TextStyle(color: PosTheme.textHint)),
+              padding: const EdgeInsets.all(32),
+              child: Text(context.l10n.reportsNoDataForPeriod,
+                  style: const TextStyle(color: PosTheme.textHint)),
             ),
           )
         else ...[
-          const Text('Sales by Employee',
-              style: TextStyle(
+          Text(context.l10n.cashierPerformanceTitle,
+              style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   color: PosTheme.textPrimary,
                   fontSize: 15)),
@@ -193,7 +195,9 @@ class _CashierPerformanceScreenState
                                     fontWeight: FontWeight.bold,
                                     color: PosTheme.primaryGreen,
                                     fontSize: 15)),
-                            Text('${c.salesCount} tx',
+                            Text(
+                                context.l10n
+                                    .reportsTxCount(c.salesCount.toString()),
                                 style: const TextStyle(
                                     fontSize: 12, color: PosTheme.textHint)),
                           ],

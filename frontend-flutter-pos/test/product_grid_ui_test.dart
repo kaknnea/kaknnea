@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/product_grid.dart';
+
+import 'test_l10n_helper.dart';
 
 void main() {
   testWidgets('ProductCard shows placeholder icon, stock badge and quick-add',
@@ -15,7 +18,9 @@ void main() {
     );
 
     bool tapped = false;
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
       home: Scaffold(
         body: ProductGrid(
           products: [product],
@@ -25,7 +30,7 @@ void main() {
           },
         ),
       ),
-    ));
+    )));
     await tester.pumpAndSettle();
 
     // placeholder icon for category 1 (coffee) is a Material icon, not text
@@ -49,7 +54,9 @@ void main() {
     );
 
     bool tapped = false;
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
       home: Scaffold(
         body: ProductGrid(
           products: [product],
@@ -59,7 +66,7 @@ void main() {
           },
         ),
       ),
-    ));
+    )));
     await tester.pumpAndSettle();
 
     expect(find.text('Out of Stock'), findsOneWidget);

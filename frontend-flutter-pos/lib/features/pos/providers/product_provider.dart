@@ -142,6 +142,13 @@ class ProductNotifier extends StateNotifier<ProductState> {
     await loadProducts(categoryId: categoryId);
   }
 
+  /// Re-fetches the current page with the active search/filter, so cached
+  /// products (e.g. their `modifierGroups`) pick up changes made elsewhere,
+  /// such as assigning products to a modifier group.
+  Future<void> refresh() async {
+    await loadProducts(query: _currentQuery, categoryId: _currentCategoryId);
+  }
+
   /// Creates product and refreshes.
   Future<void> addProduct(Product product) async {
     try {

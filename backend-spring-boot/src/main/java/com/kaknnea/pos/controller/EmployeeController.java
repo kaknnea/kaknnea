@@ -58,6 +58,13 @@ public class EmployeeController {
         return employeeService.setEmployeeStatus(id, request.getStatus());
     }
 
+    @DeleteMapping("/api/employees/{id}")
+    @PreAuthorize(EMPLOYEE_WRITE)
+    public ResponseEntity<?> deleteEmployee(@PathVariable Long id) {
+        employeeService.deleteEmployee(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/api/employees/master-data/{type}")
     @PreAuthorize(EMPLOYEE_READ)
     public List<EmployeeDtos.EmployeeMasterDataOption> masterData(@PathVariable String type) {

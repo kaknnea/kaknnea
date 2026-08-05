@@ -98,6 +98,13 @@ public class EmployeeService {
         return toEmployeeResponse(employeeRepository.save(employee));
     }
 
+    @Transactional
+    public void deleteEmployee(Long id) {
+        Employee employee = findEmployee(id);
+        employee.setActive(false);
+        employeeRepository.save(employee);
+    }
+
     @Transactional(readOnly = true)
     public List<EmployeeDtos.EmployeeMasterDataOption> listMasterData(String type) {
         MasterDataKind kind = resolveMasterDataKind(type);

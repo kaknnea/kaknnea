@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/modifier_models.dart';
 import '../models/product_models.dart';
 import '../services/demo_product_service.dart';
@@ -94,7 +97,11 @@ class _ModifierProductAssignmentScreenState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Search failed: $e')),
+        SnackBar(
+          content: Text(
+            context.l10n.modifierProductAssignmentSearchFailed(e.toString()),
+          ),
+        ),
       );
     }
   }
@@ -132,14 +139,15 @@ class _ModifierProductAssignmentScreenState
 
   @override
   Widget build(BuildContext context) {
-    final groupName = widget.group.nameEn.isNotEmpty
-        ? widget.group.nameEn
-        : widget.group.nameKm;
+    final groupName =
+        widget.group.localizedName(ref.watch(appLanguageProvider));
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
-        title: Text('Apply "$groupName" to products'),
+        title: Text(
+          context.l10n.modifierProductAssignmentTitle(groupName),
+        ),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 1,
@@ -152,7 +160,10 @@ class _ModifierProductAssignmentScreenState
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('SAVE', style: TextStyle(fontWeight: FontWeight.bold)),
+                : Text(
+                    context.l10n.commonSave.toUpperCase(),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
           ),
         ],
       ),
@@ -183,7 +194,10 @@ class _ModifierProductAssignmentScreenState
             const SizedBox(height: 16),
             Text(_error!, textAlign: TextAlign.center),
             const SizedBox(height: 20),
-            ElevatedButton(onPressed: _loadInitial, child: const Text('RETRY')),
+            ElevatedButton(
+              onPressed: _loadInitial,
+              child: Text(context.l10n.commonRetry.toUpperCase()),
+            ),
           ],
         ),
       ),
@@ -199,8 +213,7 @@ class _ModifierProductAssignmentScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Customers will be able to choose from this modifier '
-                'whenever a checked product is added to the cart.',
+                context.l10n.modifierProductAssignmentDescription,
                 style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 12),
@@ -208,7 +221,7 @@ class _ModifierProductAssignmentScreenState
                 controller: _searchCtl,
                 onChanged: _onSearchChanged,
                 decoration: InputDecoration(
-                  hintText: 'Search products...',
+                  hintText: context.l10n.posSearchProducts,
                   prefixIcon: const Icon(Icons.search, size: 20),
                   filled: true,
                   fillColor: Colors.white,
@@ -223,7 +236,8 @@ class _ModifierProductAssignmentScreenState
               ),
               const SizedBox(height: 4),
               Text(
-                '${_selectedIds.length} product(s) selected',
+                context.l10n
+                    .modifierProductAssignmentSelectedCount(_selectedIds.length),
                 style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
             ],
@@ -236,7 +250,9 @@ class _ModifierProductAssignmentScreenState
           ),
         Expanded(
           child: _products.isEmpty
-              ? const Center(child: Text('No products found'))
+              ? Center(
+                  child: Text(context.l10n.modifierProductAssignmentNoProducts),
+                )
               : ListView.builder(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   itemCount: _products.length,
@@ -249,7 +265,9 @@ class _ModifierProductAssignmentScreenState
 
   Widget _buildProductTile(Product product) {
     final selected = _selectedIds.contains(product.id);
-    final name = product.nameEn.isNotEmpty ? product.nameEn : product.nameKm;
+    final lang = ref.watch(appLanguageProvider);
+    final name = product.localizedName(lang);
+    final categoryName = product.localizedCategoryName(lang);
     return CheckboxListTile(
       value: selected,
       onChanged: (value) => _toggle(product.id, value ?? false),
@@ -258,7 +276,7 @@ class _ModifierProductAssignmentScreenState
       title: Text(name),
       subtitle: Text(
         '\$${product.price.toStringAsFixed(2)}'
-        '${product.categoryNameEn != null ? ' · ${product.categoryNameEn}' : ''}',
+        '${categoryName != null ? ' · $categoryName' : ''}',
         style: const TextStyle(fontSize: 12),
       ),
     );

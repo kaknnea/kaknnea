@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/utils/l10n_extensions.dart';
 
 /// Lightweight debug/settings page that lets developers toggle feature flags.
 /// Only visible in debug mode (`kDebugMode`).
@@ -28,28 +29,28 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
       AppConfig.enableHeldTicketSync = _syncHeldTickets;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Settings updated')),
+      SnackBar(content: Text(context.l10n.debugSettingsUpdatedMessage)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     if (!kDebugMode) {
-      return const Scaffold(
-        body: Center(child: Text('Unavailable in release mode')),
+      return Scaffold(
+        body: Center(child: Text(context.l10n.debugSettingsUnavailableMessage)),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Debug Settings')),
+      appBar: AppBar(title: Text(context.l10n.debugSettingsTitle)),
       body: ListView(
         children: [
           SwitchListTile(
-            title: const Text('Use API cart service'),
+            title: Text(context.l10n.debugSettingsUseApiCartLabel),
             value: _useApiCart,
             onChanged: (v) => setState(() => _useApiCart = v),
           ),
           SwitchListTile(
-            title: const Text('Enable held-ticket sync'),
+            title: Text(context.l10n.debugSettingsHeldTicketSyncLabel),
             value: _syncHeldTickets,
             onChanged: (v) => setState(() => _syncHeldTickets = v),
           ),
@@ -57,7 +58,7 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton(
               onPressed: _save,
-              child: const Text('Apply'),
+              child: Text(context.l10n.commonApply),
             ),
           ),
         ],

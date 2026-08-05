@@ -6,6 +6,8 @@ import 'package:frontend_flutter_pos/core/config/app_config.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/debug_settings_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/pos_screen.dart';
 
+import 'test_l10n_helper.dart';
+
 void main() {
   setUp(() {
     // ensure flags have known defaults
@@ -15,7 +17,11 @@ void main() {
 
   testWidgets('DebugSettingsScreen shows switches and updates flags',
       (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: DebugSettingsScreen()));
+    await tester.pumpWidget(const MaterialApp(
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
+      home: DebugSettingsScreen(),
+    ));
 
     expect(find.text('Use API cart service'), findsOneWidget);
     expect(find.text('Enable held-ticket sync'), findsOneWidget);
@@ -37,7 +43,11 @@ void main() {
       (tester) async {
     // kDebugMode is true in tests by default
     await tester.pumpWidget(ProviderScope(
-      child: const MaterialApp(home: PosScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: PosScreen(),
+      ),
     ));
     expect(find.byIcon(Icons.settings), findsOneWidget);
 

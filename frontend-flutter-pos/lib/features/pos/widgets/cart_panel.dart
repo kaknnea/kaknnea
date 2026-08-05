@@ -1,16 +1,23 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../models/customer_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/customer_provider.dart';
+import '../providers/held_ticket_provider.dart';
+import '../providers/table_selection_provider.dart';
 import '../providers/waiting_ticket_provider.dart' as waiting;
 import 'cart_items_list.dart';
 import 'cart_totals.dart';
+import 'table_selector.dart';
 import 'waiting_tickets_dialog.dart';
 
 /// Main cart panel with a horizontally scrollable header section.
@@ -25,7 +32,7 @@ class CartPanel extends ConsumerWidget {
     return Stack(
       children: [
         ColoredBox(
-          color: PosTheme.backgroundPage,
+          color: PosTheme.backgroundPageOf(context),
           child: Column(
             children: [
               _buildHeader(
@@ -62,6 +69,65 @@ class CartPanel extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+
+  /// Handles the header's "Clear Cart" icon.
+  ///
+  /// If this cart was resumed from a held ticket, clearing it here means
+  /// cancelling that order outright (same as the trash icon in
+  /// HeldTicketsDialog) — voiding it on the backend, which frees its table
+  /// if no other open ticket still holds it — rather than just putting it
+  /// back on hold ([HeldTicketNotifier.cancelResume], used elsewhere for
+  /// "I'll come back to this later"). A cart that was never a held ticket
+  /// just clears immediately, no confirmation needed.
+  Future<void> _handleClearPressed(
+    BuildContext context,
+    WidgetRef ref,
+    CartState cart,
+  ) async {
+    if (cart.heldTicketId == null) {
+      await ref.read(cartProvider.notifier).clear();
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.l10n.cartPanelCancelTicketTitle),
+        content: Text(
+          dialogContext.l10n
+              .cartPanelCancelTicketMessage('${cart.heldTicketId}'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.l10n.cartPanelKeepButton.toUpperCase()),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+                dialogContext.l10n.cartPanelCancelTicketButton.toUpperCase(),
+                style: const TextStyle(color: PosTheme.errorRed)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await ref.read(heldTicketProvider.notifier).cancelCurrentTicket();
+
+    if (!context.mounted) return;
+
+    final error = ref.read(heldTicketProvider).error;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error != null
+            ? context.l10n.cartPanelCancelTicketFailed(error)
+            : context.l10n.cartPanelTicketCancelled),
+        backgroundColor: error != null ? PosTheme.errorRed : null,
+      ),
     );
   }
 
@@ -134,8 +200,8 @@ class CartPanel extends ConsumerWidget {
                   builder: (_) => const WaitingTicketsDialog(),
                 );
               },
-              child: const Padding(
-                padding: EdgeInsets.symmetric(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
                   horizontal: 4,
                   vertical: 6,
                 ),
@@ -143,15 +209,15 @@ class CartPanel extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Ticket',
-                      style: TextStyle(
+                      context.l10n.cartPanelTicketLabel,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(width: 2),
-                    Icon(
+                    const SizedBox(width: 2),
+                    const Icon(
                       Icons.keyboard_arrow_down_rounded,
                       color: Colors.white,
                       size: 19,
@@ -166,32 +232,29 @@ class CartPanel extends ConsumerWidget {
 
           // Scrollable middle section
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _ItemCountChip(
-                    count: cart.items.length,
-                  ),
+            child: _ScrollableChipRow(
+              children: [
+                _ItemCountChip(
+                  count: cart.items.length,
+                ),
+                const SizedBox(width: 7),
+                _OrderModeChip(
+                  mode: cart.orderMode,
+                  onChanged: notifier.setOrderMode,
+                ),
+                const SizedBox(width: 7),
+                const _TableChip(),
+                const SizedBox(width: 7),
+                _CustomerChip(
+                  customerId: cart.customerId,
+                ),
+                if (cart.waitingNumber != null) ...[
                   const SizedBox(width: 7),
-                  _OrderModeChip(
-                    mode: cart.orderMode,
-                    onChanged: notifier.setOrderMode,
+                  _WaitingNumberChip(
+                    number: cart.waitingNumber!,
                   ),
-                  const SizedBox(width: 7),
-                  _CustomerChip(
-                    customerId: cart.customerId,
-                  ),
-                  if (cart.waitingNumber != null) ...[
-                    const SizedBox(width: 7),
-                    _WaitingNumberChip(
-                      number: cart.waitingNumber!,
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
 
@@ -199,9 +262,10 @@ class CartPanel extends ConsumerWidget {
 
           // Fixed clear button
           IconButton(
-            tooltip: 'Clear Cart',
-            onPressed:
-                cart.items.isNotEmpty && !cart.loading ? notifier.clear : null,
+            tooltip: context.l10n.cartActionsClearCart,
+            onPressed: cart.items.isNotEmpty && !cart.loading
+                ? () => _handleClearPressed(context, ref, cart)
+                : null,
             style: IconButton.styleFrom(
               minimumSize: const Size(36, 36),
               fixedSize: const Size(36, 36),
@@ -430,13 +494,15 @@ class _CustomerChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLanguageProvider);
+    final fallbackLabel = context.l10n.cartPanelCustomerFallback('$customerId');
     final String label = customerId == null
-        ? 'Walk-in'
+        ? context.l10n.cartPanelWalkIn
         : ref.watch(customerByIdProvider(customerId!)).when(
               data: (customer) =>
-                  customer?.resolvedDisplayName ?? 'Customer #$customerId',
-              loading: () => 'Customer #$customerId',
-              error: (_, __) => 'Customer #$customerId',
+                  customer?.localizedName(lang) ?? fallbackLabel,
+              loading: () => fallbackLabel,
+              error: (_, __) => fallbackLabel,
             );
 
     return Material(
@@ -462,6 +528,63 @@ class _CustomerChip extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.person_outline, size: 13, color: Colors.white),
+              const SizedBox(width: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 100),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tappable chip showing the table attached to the cart, or just "Table" if
+/// none — table selection is entirely optional (counter-service shops never
+/// need to touch it). Tapping opens [TableSelector], which updates both
+/// [tableSelectionProvider] and `cartProvider`'s `tableId`.
+class _TableChip extends ConsumerWidget {
+  const _TableChip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final table = ref.watch(tableSelectionProvider);
+    final String label = table?.displayText ?? context.l10n.posTable;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+        onTap: () {
+          showDialog<void>(
+            context: context,
+            builder: (_) => const TableSelector(),
+          );
+        },
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 25),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.table_restaurant_outlined,
+                  size: 13, color: Colors.white),
               const SizedBox(width: 4),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 100),
@@ -519,7 +642,7 @@ class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
     final CustomerState state = ref.watch(customerProvider);
 
     return AlertDialog(
-      title: const Text('Select Customer'),
+      title: Text(context.l10n.cartSelectCustomer),
       contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       content: SizedBox(
         width: 360,
@@ -529,9 +652,9 @@ class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
             TextField(
               controller: _searchCtl,
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Search name or phone',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: context.l10n.cartPanelSearchCustomerHint,
+                prefixIcon: const Icon(Icons.search),
                 isDense: true,
               ),
               onChanged: _onSearchChanged,
@@ -549,11 +672,11 @@ class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
             ref.read(cartProvider.notifier).clearCustomer();
             Navigator.of(context).pop();
           },
-          child: const Text('Walk-in (no customer)'),
+          child: Text(context.l10n.cartPanelWalkInNoCustomerButton),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.commonCancel),
         ),
       ],
     );
@@ -564,25 +687,27 @@ class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
       return const Center(child: CircularProgressIndicator());
     }
     if (state.error != null) {
-      return Center(child: Text('Failed to load customers: ${state.error}'));
+      return Center(
+          child: Text(
+              context.l10n.cartPanelLoadCustomersFailed('${state.error}')));
     }
     if (state.customers.isEmpty) {
-      return const Center(child: Text('No customers found'));
+      return Center(child: Text(context.l10n.cartPanelNoCustomersFound));
     }
+    final lang = ref.watch(appLanguageProvider);
     return ListView.separated(
       itemCount: state.customers.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final Customer customer = state.customers[index];
+        final displayName = customer.localizedName(lang);
         return ListTile(
           leading: CircleAvatar(
             child: Text(
-              customer.resolvedDisplayName.isNotEmpty
-                  ? customer.resolvedDisplayName[0].toUpperCase()
-                  : '?',
+              displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
             ),
           ),
-          title: Text(customer.resolvedDisplayName),
+          title: Text(displayName),
           subtitle: customer.phone != null ? Text(customer.phone!) : null,
           onTap: () {
             ref.read(cartProvider.notifier).setCustomer(customer.id);
@@ -592,4 +717,70 @@ class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
       },
     );
   }
+}
+
+/// Horizontally scrollable row of header chips.
+///
+/// Flutter's default [ScrollBehavior] only lets touch/stylus/trackpad
+/// devices drag-scroll — a plain mouse click-drag does nothing, and desktop/
+/// web users instinctively reach for the mouse wheel instead, which by
+/// default only scrolls vertically. This widget fixes both: it enables mouse
+/// drag via a custom [ScrollBehavior], and redirects vertical wheel input
+/// into horizontal scrolling.
+class _ScrollableChipRow extends StatefulWidget {
+  const _ScrollableChipRow({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  State<_ScrollableChipRow> createState() => _ScrollableChipRowState();
+}
+
+class _ScrollableChipRowState extends State<_ScrollableChipRow> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_controller.hasClients) return;
+    final double delta =
+        event.scrollDelta.dy != 0 ? event.scrollDelta.dy : event.scrollDelta.dx;
+    final position = _controller.position;
+    final double target = (position.pixels + delta)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    _controller.jumpTo(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerSignal: _handlePointerSignal,
+      child: ScrollConfiguration(
+        behavior: _MouseDragScrollBehavior(),
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: widget.children,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Adds mouse to the set of devices allowed to drag-scroll, on top of the
+/// platform default (touch/stylus/trackpad).
+class _MouseDragScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        ...super.dragDevices,
+        PointerDeviceKind.mouse,
+      };
 }

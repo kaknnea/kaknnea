@@ -225,4 +225,13 @@ public class Sale extends BaseEntity {
 
     @Column(name = "converted_from_estimate_id")
     private Long convertedFromEstimateId;
+
+    /**
+     * KHR-per-USD rate in effect when this sale was created, copied from
+     * CurrencySetting("KHR").exchangeRate at that moment. Receipts must
+     * always convert using this stored value, never the current live rate,
+     * so a later rate change in Settings never rewrites an old receipt.
+     */
+    @Column(name = "exchange_rate_khr", precision = 18, scale = 6)
+    private BigDecimal exchangeRateKhr;
 }

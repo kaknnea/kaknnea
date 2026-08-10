@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/utils/print_perf.dart';
 import 'bluetooth_printer_transport.dart';
 import 'escpos_receipt_builder.dart';
 import 'network_printer_transport.dart';
@@ -76,12 +77,47 @@ class ThermalPrinterService {
     PrinterConfig config,
   ) async {
     final transport = _transportFor(config);
-    await transport.connect();
+    await timePrintStage('transportConnect', () => transport.connect());
     try {
-      final bytes = await builder.build(context, receipt, config.paperSize);
-      await transport.write(bytes);
+      final bytes = await timePrintStage('builderBuild',
+          () => builder.build(context, receipt, config.paperSize));
+      await timePrintStage('transportWrite', () => transport.write(bytes));
     } finally {
-      await transport.disconnect();
+      await timePrintStage('transportDisconnect', () => transport.disconnect());
+    }
+  }
+
+  /// Prints every receipt in [receipts] over a single connect/disconnect
+  /// cycle instead of one per receipt — reconnecting per receipt (Bluetooth
+  /// especially) is slow enough to make a large "Print All" batch
+  /// impractical. Each receipt still gets its own feed+cut, exactly as
+  /// [EscPosReceiptBuilder.build] already appends for a single receipt, so
+  /// physical output is identical to calling [printReceipt] N times — only
+  /// the connection overhead is batched, not the per-receipt formatting.
+  ///
+  /// [onProgress], if given, is called with (receipts printed so far, total)
+  /// after each receipt is written. [context] must stay mounted for the
+  /// whole call (used for Khmer bitmap rendering, same as [printReceipt]).
+  Future<void> printReceipts(
+    BuildContext context,
+    List<ReceiptViewModel> receipts,
+    PrinterConfig config, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final transport = _transportFor(config);
+    await timePrintStage('transportConnect', () => transport.connect());
+    try {
+      await timePrintStage('printReceiptsBatchTotal', () async {
+        for (var i = 0; i < receipts.length; i++) {
+          if (!context.mounted) return;
+          final bytes = await timePrintStage('builderBuild',
+              () => builder.build(context, receipts[i], config.paperSize));
+          await timePrintStage('transportWrite', () => transport.write(bytes));
+          onProgress?.call(i + 1, receipts.length);
+        }
+      });
+    } finally {
+      await timePrintStage('transportDisconnect', () => transport.disconnect());
     }
   }
 }
@@ -90,7 +126,6 @@ final thermalPrinterServiceProvider = Provider<ThermalPrinterService>((ref) {
   return ThermalPrinterService();
 });
 
-final printerConfigProvider =
-    FutureProvider<PrinterConfig>((ref) async {
+final printerConfigProvider = FutureProvider<PrinterConfig>((ref) async {
   return ref.read(thermalPrinterServiceProvider).loadConfig();
 });

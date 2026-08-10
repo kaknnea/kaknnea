@@ -1,9 +1,11 @@
 import '../../../../core/config/currency_utils.dart';
 import '../../../../core/providers/language_provider.dart';
 import '../../../../core/utils/bilingual.dart';
+import '../../../../core/utils/khmer_text.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../models/cart_models.dart';
 import '../../models/receipt_models.dart';
+import 'receipt_labels.dart';
 
 /// One printable line item, already localized and formatted — the on-screen
 /// preview, the PDF builder and the ESC/POS/bitmap builder all read from
@@ -28,6 +30,42 @@ class ReceiptLineViewModel {
   final double modifierAmount;
   final String? modifierSummary;
   final String? note;
+}
+
+/// Which financial adjustment a [ReceiptAdjustment] row represents. Kept
+/// separate from display text — [ReceiptAdjustmentTypeLabel.labelFrom] below
+/// is the one place that maps a type to its localized word, shared by every
+/// renderer (PDF, ESC/POS, Khmer bitmap) instead of each repeating its own
+/// switch statement.
+enum ReceiptAdjustmentType { discount, delivery, otherCharge, tax }
+
+extension ReceiptAdjustmentTypeLabel on ReceiptAdjustmentType {
+  String labelFrom(ReceiptLabels labels) {
+    switch (this) {
+      case ReceiptAdjustmentType.discount:
+        return labels.discount;
+      case ReceiptAdjustmentType.delivery:
+        return labels.delivery;
+      case ReceiptAdjustmentType.otherCharge:
+        return labels.otherCharge;
+      case ReceiptAdjustmentType.tax:
+        return labels.tax;
+    }
+  }
+}
+
+/// One non-zero row to show between Subtotal and Total. See
+/// [ReceiptViewModel.adjustments].
+class ReceiptAdjustment {
+  const ReceiptAdjustment(this.type, this.amount);
+
+  final ReceiptAdjustmentType type;
+
+  /// Always the positive magnitude — [isSubtraction] says how to sign it
+  /// for display (see [ReceiptViewModel.fmtAdjustment]).
+  final double amount;
+
+  bool get isSubtraction => type == ReceiptAdjustmentType.discount;
 }
 
 /// A fully localized, formatted, print-ready receipt.
@@ -64,6 +102,7 @@ class ReceiptViewModel {
     this.logoUrl,
     required this.footer,
     this.paymentMethodLabel,
+    this.labels = ReceiptLabels.fallback,
   });
 
   final AppLanguage language;
@@ -92,12 +131,15 @@ class ReceiptViewModel {
   final String footer;
   final String? paymentMethodLabel;
 
+  /// Field labels for this receipt's UI language — see `receipt_labels.dart`
+  /// for why every renderer reads from here instead of hardcoding English.
+  final ReceiptLabels labels;
+
   /// Whether this receipt has any Khmer text in it (Khmer UI language, or a
   /// Khmer-only line/customer/business name) — the printing pipeline uses
   /// this to decide whether to fall back to bitmap rendering (see
   /// [EscPosReceiptBuilder]).
-  bool get containsKhmer =>
-      language.isKhmer || _khmerPattern.hasMatch(_allText);
+  bool get containsKhmer => language.isKhmer || containsKhmerText(_allText);
 
   String get _allText => [
         businessName,
@@ -107,14 +149,39 @@ class ReceiptViewModel {
         ...lines.map((l) => l.name),
       ].whereType<String>().join();
 
-  static final RegExp _khmerPattern = RegExp(r'[ក-៿]');
-
   bool get showExchangeRate =>
       (exchangeRateKhr ?? 0) > 0 && currencyCode?.toUpperCase() != 'KHR';
 
   double get khrTotal => total * (exchangeRateKhr ?? 0);
 
   String fmt(double amount) => formatAmount(amount, currencyCode);
+
+  /// Non-zero financial adjustment rows to show between Subtotal and Total,
+  /// in display order (discount, delivery, other/service charge, tax) —
+  /// the single source of truth for "which rows, in what order, hidden when
+  /// zero" so the on-screen preview and the printed PDF can't drift apart
+  /// on this again. Amounts are the plain (always positive) values already
+  /// authoritative on this model — nothing here recomputes them; [Total]
+  /// itself still comes straight from [total], never derived from this list.
+  /// Use [fmtAdjustment] to format a row's amount with the correct sign.
+  List<ReceiptAdjustment> get adjustments => [
+        if (discountAmount > 0)
+          ReceiptAdjustment(ReceiptAdjustmentType.discount, discountAmount),
+        if (deliveryCharge > 0)
+          ReceiptAdjustment(ReceiptAdjustmentType.delivery, deliveryCharge),
+        if (otherCharge > 0)
+          ReceiptAdjustment(ReceiptAdjustmentType.otherCharge, otherCharge),
+        if (taxAmount > 0)
+          ReceiptAdjustment(ReceiptAdjustmentType.tax, taxAmount),
+      ];
+
+  /// Formats [adjustment]'s amount with the correct sign placement — a
+  /// discount renders as e.g. "-$1.00" (minus before the currency symbol);
+  /// [fmt] alone would render a negated amount as "$-1.00" since it just
+  /// appends `toStringAsFixed` (which puts the sign first) after the symbol.
+  String fmtAdjustment(ReceiptAdjustment adjustment) => adjustment.isSubtraction
+      ? '-${fmt(adjustment.amount)}'
+      : fmt(adjustment.amount);
 
   /// Groups a riel amount with thousands separators and no decimals
   /// (e.g. 82000 -> "82,000"), since riel is never quoted in cents.
@@ -176,6 +243,7 @@ class ReceiptViewModel {
           : l10n.receiptThankYou,
       paymentMethodLabel:
           r.payments.isNotEmpty ? r.payments.first.method : null,
+      labels: ReceiptLabels.fromL10n(l10n),
     );
   }
 
@@ -187,6 +255,10 @@ class ReceiptViewModel {
     required AppLocalizations l10n,
     required double total,
     double subtotal = 0,
+    double discountAmount = 0,
+    double taxAmount = 0,
+    double deliveryCharge = 0,
+    double otherCharge = 0,
     required List<CartItem> items,
     required double paidAmount,
     double changeAmount = 0,
@@ -231,16 +303,20 @@ class ReceiptViewModel {
               ))
           .toList(),
       subtotal: computedSubtotal,
+      discountAmount: discountAmount,
+      taxAmount: taxAmount,
+      deliveryCharge: deliveryCharge,
+      otherCharge: otherCharge,
       total: total,
       paidAmount: paidAmount,
       changeAmount: changeAmount,
       currencyCode: currency,
       exchangeRateKhr: exchangeRateKhr,
       qrImageData: qrImageData,
-      footer: (footer != null && footer.isNotEmpty)
-          ? footer
-          : l10n.receiptThankYou,
+      footer:
+          (footer != null && footer.isNotEmpty) ? footer : l10n.receiptThankYou,
       paymentMethodLabel: paymentMethodLabel,
+      labels: ReceiptLabels.fromL10n(l10n),
     );
   }
 }

@@ -1,18 +1,19 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/receipt_date_format.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
+import '../services/print_service.dart';
 import '../services/printing/printer_profile.dart';
+import '../services/printing/receipt_bitmap_renderer.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
+import 'receipt_paper_view.dart';
 
 /// Minimalist thermal receipt preview inspired by Apple / MUJI design.
 /// Black text on white, generous spacing, clean alignment. Optimised for
@@ -25,11 +26,14 @@ import '../services/printing/thermal_printer_service.dart';
 class ReceiptPreviewScreen extends ConsumerWidget {
   final double total;
   final double subtotal;
+  final double discountAmount;
+  final double taxAmount;
+  final double deliveryCharge;
+  final double otherCharge;
   final List<SplitRowReceipt> splits;
   final String? invoiceNumber;
   final String cashierName;
   final List<CartItem>? saleItems;
-  final String? qrCodeBase64;
   final String? businessName;
   final String? businessAddress;
   final String? businessPhone;
@@ -38,6 +42,14 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   final String? saleDate;
   final String? saleTime;
   final String? tableNumber;
+
+  /// Overrides the splits-derived paid/change amounts with the backend's
+  /// authoritative values (`ReceiptResponse.paidAmount`/`.changeAmount`)
+  /// once the finalized sale has loaded. Null falls back to computing from
+  /// [splits] (amount applied vs. [total]) — used only for the brief window
+  /// before the backend receipt is available.
+  final double? paidAmountOverride;
+  final double? changeAmountOverride;
 
   /// KHR-per-USD rate frozen onto this sale at the time it was created —
   /// never the live Settings rate, so an old receipt keeps showing the
@@ -49,11 +61,14 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     super.key,
     required this.total,
     this.subtotal = 0,
+    this.discountAmount = 0,
+    this.taxAmount = 0,
+    this.deliveryCharge = 0,
+    this.otherCharge = 0,
     required this.splits,
     this.invoiceNumber,
     this.cashierName = '',
     this.saleItems,
-    this.qrCodeBase64,
     this.businessName,
     this.businessAddress,
     this.businessPhone,
@@ -62,25 +77,31 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     this.saleDate,
     this.saleTime,
     this.tableNumber,
+    this.paidAmountOverride,
+    this.changeAmountOverride,
     this.exchangeRateKhr,
   });
 
   ReceiptViewModel _buildViewModel(
       AppLanguage language, AppLocalizations l10n) {
     final items = saleItems ?? [];
-    final totalPaid = splits.fold(0.0, (sum, s) => sum + s.amount);
-    final change = totalPaid > total ? totalPaid - total : 0.0;
+    final splitsPaid = splits.fold(0.0, (sum, s) => sum + s.amount);
+    final totalPaid = paidAmountOverride ?? splitsPaid;
+    final change =
+        changeAmountOverride ?? (splitsPaid > total ? splitsPaid - total : 0.0);
     final now = DateTime.now();
-    final dispDate = saleDate ??
-        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
-    final dispTime = saleTime ??
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
+    final dispDate = saleDate ?? formatReceiptDate(now);
+    final dispTime = saleTime ?? formatReceiptTime(now);
 
     return ReceiptViewModel.fromCart(
       language: language,
       l10n: l10n,
       total: total,
       subtotal: subtotal,
+      discountAmount: discountAmount,
+      taxAmount: taxAmount,
+      deliveryCharge: deliveryCharge,
+      otherCharge: otherCharge,
       items: items,
       paidAmount: totalPaid,
       changeAmount: change,
@@ -94,7 +115,6 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       saleDate: dispDate,
       saleTime: dispTime,
       tableNumber: tableNumber,
-      qrImageData: qrCodeBase64,
       exchangeRateKhr: exchangeRateKhr,
     );
   }
@@ -132,252 +152,11 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-          child: _ReceiptPaper(
-            width: 300,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // ═══════════════════════════════════════════
-                //  HEADER
-                // ═══════════════════════════════════════════
-                const _Spacer(20),
-                Center(
-                    child: _Text(receipt.businessName, 22,
-                        bold: true, letterSpacing: 4.0)),
-                const _Spacer(6),
-                if (receipt.address != null && receipt.address!.isNotEmpty)
-                  Center(child: _Text(receipt.address!, 8, color: _grey)),
-                if (receipt.phone != null && receipt.phone!.isNotEmpty)
-                  Center(
-                      child: _Text('Tel: ${receipt.phone}', 8, color: _grey)),
-                const _Spacer(6),
-                _dashed,
-                const _Spacer(10),
-
-                // ═══════════════════════════════════════════
-                //  INFO
-                // ═══════════════════════════════════════════
-                _info(l10n.receiptInvoiceNumber, receipt.invoiceNumber),
-                _info(l10n.receiptDate, receipt.date),
-                _info(l10n.receiptTime, receipt.time),
-                if (receipt.cashierName != null)
-                  _info(l10n.receiptCashier, receipt.cashierName!),
-                if (receipt.tableNumber != null)
-                  _info(l10n.receiptTable, receipt.tableNumber!),
-                const _Spacer(10),
-                _dashed,
-                const _Spacer(10),
-
-                // ═══════════════════════════════════════════
-                //  ITEMS HEADER
-                // ═══════════════════════════════════════════
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _Text(l10n.receiptItem, 8, bold: true, color: _greyDark),
-                    const Spacer(),
-                    _Text(l10n.receiptQty, 8,
-                        bold: true,
-                        color: _greyDark,
-                        width: 32,
-                        align: TextAlign.right),
-                    _Text(l10n.receiptTotal, 8,
-                        bold: true,
-                        color: _greyDark,
-                        width: 60,
-                        align: TextAlign.right),
-                  ],
-                ),
-                const _Spacer(4),
-                _solid,
-                const _Spacer(8),
-
-                // ═══════════════════════════════════════════
-                //  ITEMS
-                // ═══════════════════════════════════════════
-                if (receipt.lines.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Center(
-                        child: _Text(l10n.posEmptyCart, 9, color: _grey)),
-                  )
-                else
-                  ...List.generate(receipt.lines.length, (i) {
-                    final isLast = i == receipt.lines.length - 1;
-                    return Column(
-                      children: [
-                        _buildRow(receipt.lines[i], receipt),
-                        if (!isLast) const _Spacer(6),
-                      ],
-                    );
-                  }),
-
-                const _Spacer(10),
-                _dashed,
-                const _Spacer(10),
-
-                // ═══════════════════════════════════════════
-                //  TOTALS
-                // ═══════════════════════════════════════════
-                _total(l10n.receiptSubtotal, receipt.fmt(receipt.subtotal)),
-                const _Spacer(3),
-                _total(l10n.receiptTotal, receipt.fmt(receipt.total),
-                    bold: true, large: true),
-                const _Spacer(14),
-                _dashed,
-                const _Spacer(10),
-
-                // ═══════════════════════════════════════════
-                //  PAYMENT
-                // ═══════════════════════════════════════════
-                _total(l10n.receiptPaid, receipt.fmt(receipt.paidAmount),
-                    bold: true),
-                const _Spacer(3),
-                if (receipt.changeAmount > 0)
-                  _total(l10n.receiptChange, receipt.fmt(receipt.changeAmount),
-                      color: _green),
-                if (receipt.changeAmount > 0) const _Spacer(10),
-                if (receipt.changeAmount > 0) _dashed,
-                if (receipt.changeAmount > 0) const _Spacer(10),
-
-                // ═══════════════════════════════════════════
-                //  EXCHANGE RATE
-                // ═══════════════════════════════════════════
-                if (receipt.showExchangeRate) ...[
-                  Center(
-                      child: _Text('─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─', 8, color: _grey)),
-                  const _Spacer(8),
-                  Center(
-                      child: _Text(l10n.receiptExchangeRate, 8,
-                          bold: true, color: _greyDark)),
-                  const _Spacer(4),
-                  Center(
-                      child: _Text(
-                          '1 USD = ${ReceiptViewModel.khrGroup(receipt.exchangeRateKhr!)} KHR',
-                          9,
-                          bold: true)),
-                  const _Spacer(4),
-                  Center(
-                      child: _Text(
-                          '${l10n.receiptTotal} (Riel):  ${ReceiptViewModel.khrGroup(receipt.khrTotal)} ៛',
-                          9,
-                          bold: true)),
-                  const _Spacer(10),
-                  _solid,
-                  const _Spacer(10),
-                ],
-
-                // ═══════════════════════════════════════════
-                //  QR CODE
-                // ═══════════════════════════════════════════
-                if (receipt.qrImageData != null &&
-                    receipt.qrImageData!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Center(
-                      child: Image.memory(
-                        base64Decode(receipt.qrImageData!),
-                        width: 72,
-                        height: 72,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
-
-                // ═══════════════════════════════════════════
-                //  FOOTER
-                // ═══════════════════════════════════════════
-                const _Spacer(12),
-                Center(child: _Text(receipt.footer, 12, bold: true)),
-                const _Spacer(4),
-                Center(child: _Text('www.kaknnea.com', 8, color: _grey)),
-                const _Spacer(2),
-                Center(
-                    child: _Text('Powered by ${receipt.businessName}', 7,
-                        color: _grey)),
-                const _Spacer(20),
-              ],
-            ),
-          ),
+          child: ReceiptPaperView(receipt: receipt, width: 300),
         ),
       ),
     );
   }
-
-  // ── Build helpers ────────────────────────────────
-
-  Widget _buildRow(ReceiptLineViewModel line, ReceiptViewModel receipt) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _Text(line.name, 9)),
-            _Text(line.qty.toStringAsFixed(0), 9,
-                width: 32, align: TextAlign.right),
-            _Text(receipt.fmt(line.lineTotal), 9,
-                width: 60, align: TextAlign.right, bold: true),
-          ],
-        ),
-        if (line.modifierAmount != 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: _Text(
-                'Base: ${receipt.fmt(line.basePrice)} + Modifiers: ${receipt.fmt(line.modifierAmount)}',
-                7,
-                color: _grey),
-          ),
-        if (line.modifierSummary != null && line.modifierSummary!.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: _Text(line.modifierSummary!, 7, color: _grey),
-          ),
-        if (line.note != null && line.note!.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: _Text(line.note!, 7, color: _grey),
-          ),
-      ],
-    );
-  }
-
-  Widget _info(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        _Text(label, 8, color: _grey),
-        _Text(value, 8, bold: true),
-      ]),
-    );
-  }
-
-  Widget _total(String label, String value,
-      {bool bold = false, bool large = false, Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        _Text(label, bold ? 10 : 9, bold: bold),
-        _Text(value, large ? 16 : 10, bold: bold, color: color),
-      ]),
-    );
-  }
-
-  // ── Divider helpers ─────────────────────────────
-
-  Widget get _dashed => LayoutBuilder(
-        builder: (_, c) => Wrap(
-          spacing: 0,
-          runSpacing: 0,
-          children: List.generate(
-            (c.maxWidth / 8).ceil(),
-            (i) => SizedBox(
-                width: 4, height: 1, child: Container(color: Colors.grey[300])),
-          ),
-        ),
-      );
-
-  Widget get _solid => Container(height: 1, color: Colors.grey[300]);
 
   // ── Print action ─────────────────────────────────
   // Copies plain text to the clipboard as a fallback, then prints via
@@ -397,12 +176,13 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   }
 
   String _plainTextReceipt(ReceiptViewModel r) {
+    final labels = r.labels;
     final buf = StringBuffer()
       ..writeln()
       ..writeln('       ${r.businessName}')
       ..writeln();
     if (r.address != null) buf.writeln('  ${r.address}');
-    if (r.phone != null) buf.writeln('  Tel: ${r.phone}');
+    if (r.phone != null) buf.writeln('  ${labels.telFormat(r.phone!)}');
     buf.writeln();
     buf.writeln('  ${r.invoiceNumber}');
     buf.writeln('  ${r.date} ${r.time}');
@@ -417,18 +197,25 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       }
     }
     buf.writeln();
-    buf.writeln('  Subtotal${r.fmt(r.subtotal).padLeft(24)}');
-    buf.writeln('  TOTAL${r.fmt(r.total).padLeft(28)}');
+    buf.writeln('  ${labels.subtotal}${r.fmt(r.subtotal).padLeft(24)}');
+    for (final adj in r.adjustments) {
+      final label = adj.type.labelFrom(labels);
+      buf.writeln('  $label${r.fmtAdjustment(adj).padLeft(32 - label.length)}');
+    }
+    buf.writeln('  ${labels.total.toUpperCase()}${r.fmt(r.total).padLeft(28)}');
     buf.writeln();
-    buf.writeln('  Paid${r.fmt(r.paidAmount).padLeft(28)}');
-    if (r.changeAmount > 0)
-      buf.writeln('  Change${r.fmt(r.changeAmount).padLeft(26)}');
+    buf.writeln('  ${labels.paid}${r.fmt(r.paidAmount).padLeft(28)}');
+    if (r.changeAmount > 0) {
+      buf.writeln(
+          '  ${labels.cashReceived}${r.fmt(r.paidAmount + r.changeAmount).padLeft(19)}');
+      buf.writeln('  ${labels.change}${r.fmt(r.changeAmount).padLeft(26)}');
+    }
     if (r.showExchangeRate) {
       buf.writeln();
       buf.writeln(
-          '  Exchange Rate   1 USD = ${ReceiptViewModel.khrGroup(r.exchangeRateKhr!)} KHR');
+          '  ${labels.exchangeRate}   ${labels.exchangeRateValueFormat(ReceiptViewModel.khrGroup(r.exchangeRateKhr!))}');
       buf.writeln(
-          '  Total (Riel)${ReceiptViewModel.khrGroup(r.khrTotal).padLeft(20)} ៛');
+          '  ${labels.totalRiel}${ReceiptViewModel.khrGroup(r.khrTotal).padLeft(20)} ៛');
     }
     buf.writeln();
     buf.writeln('       ${r.footer}');
@@ -445,8 +232,14 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       if (!context.mounted) return;
 
       if (config.transportType == PrinterTransportType.pdfDriver) {
+        // Same PrintService.buildReceiptPdf a reprint from receipts_screen.dart
+        // uses — one PDF receipt design in the app, not a second "lightweight"
+        // one that visually disagrees with what's on screen.
+        final pdfBytes = await ref
+            .read(printServiceProvider)
+            .buildReceiptPdf(receipt, config.paperSize, context: context);
         await Printing.layoutPdf(
-          onLayout: (format) async => _buildSimplePdf(receipt),
+          onLayout: (format) async => pdfBytes,
           name: 'receipt_${invoiceNumber ?? "preview"}',
         );
       } else {
@@ -457,111 +250,14 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     } catch (e) {
       debugPrint('Print failed: $e');
       if (context.mounted) {
+        final message = e is ReceiptRenderException
+            ? e.message
+            : context.l10n.printerPrintFailed;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.printerPrintFailed)),
+          SnackBar(content: Text(message)),
         );
       }
     }
-  }
-
-  /// A lightweight PDF fallback used only for the immediate post-sale
-  /// preview (before the backend receipt — and its logo/footer — has
-  /// necessarily loaded). Uses the plain-text layout; the full itemized PDF
-  /// (with the Khmer font embedded) is [PrintService]'s job for reprints.
-  Future<Uint8List> _buildSimplePdf(ReceiptViewModel receipt) async {
-    final text = _plainTextReceipt(receipt);
-    final doc = pw.Document();
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.roll80,
-        build: (ctx) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-          children: text
-              .split('\n')
-              .map((line) =>
-                  pw.Text(line, style: const pw.TextStyle(fontSize: 10)))
-              .toList(),
-        ),
-      ),
-    );
-    return doc.save();
-  }
-}
-
-// ── Reusable styled text widget ───────────────────
-
-const _grey = Color(0xFF999999);
-const _greyDark = Color(0xFF666666);
-const _green = Color(0xFF4CAF50);
-
-class _Text extends StatelessWidget {
-  final String data;
-  final double size;
-  final bool bold;
-  final Color? color;
-  final double? width;
-  final TextAlign align;
-  final double letterSpacing;
-  const _Text(this.data, this.size,
-      {this.bold = false,
-      this.color,
-      this.width,
-      this.align = TextAlign.left,
-      this.letterSpacing = 0.0});
-
-  @override
-  Widget build(BuildContext context) {
-    final widget = Text(
-      data,
-      textAlign: align,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontFamily: 'monospace',
-        fontFamilyFallback: const ['NotoSansKhmer'],
-        fontSize: size,
-        fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-        color: color ?? Colors.black,
-        letterSpacing: letterSpacing,
-        height: 1.3,
-      ),
-    );
-    if (width == null) return widget;
-    return SizedBox(width: width, child: widget);
-  }
-}
-
-class _Spacer extends StatelessWidget {
-  final double height;
-  const _Spacer(this.height);
-  @override
-  Widget build(BuildContext context) => SizedBox(height: height);
-}
-
-/// Wraps the receipt content in a white card with subtle shadow, simulating
-/// thermal receipt paper.
-class _ReceiptPaper extends StatelessWidget {
-  final double width;
-  final Widget child;
-  const _ReceiptPaper({required this.width, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(2),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 16,
-              offset: const Offset(0, 4)),
-        ],
-      ),
-      child: child,
-    );
   }
 }
 

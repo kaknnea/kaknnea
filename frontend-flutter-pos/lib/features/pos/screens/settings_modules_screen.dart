@@ -9,6 +9,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/main_color_provider.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -21,6 +22,29 @@ import '../services/printing/receipt_bitmap_renderer.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
 import '../services/settings_service.dart';
+
+/// Accessibility label for a main-color swatch — kMainColorOptions is a
+/// fixed, ordered palette (see main_color_provider.dart), so matching by
+/// index here is safe and doesn't need per-color hex-based lookup logic.
+String _mainColorName(AppLocalizations l10n, Color color) {
+  final index = kMainColorOptions.indexOf(color);
+  switch (index) {
+    case 0:
+      return l10n.settingsMainColorGreen;
+    case 1:
+      return l10n.settingsMainColorBlue;
+    case 2:
+      return l10n.settingsMainColorPurple;
+    case 3:
+      return l10n.settingsMainColorOrange;
+    case 4:
+      return l10n.settingsMainColorRed;
+    case 5:
+      return l10n.settingsMainColorTeal;
+    default:
+      return l10n.settingsMainColor;
+  }
+}
 
 class SettingsModulesScreen extends ConsumerStatefulWidget {
   const SettingsModulesScreen({super.key});
@@ -48,7 +72,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _addressCtl;
   late final TextEditingController _phoneCtl;
   late final TextEditingController _websiteCtl;
-  late final TextEditingController _taxRatePercentCtl;
   late final TextEditingController _printerNameCtl;
   late final TextEditingController _printerTypeCtl;
   late final TextEditingController _printerAddressCtl;
@@ -79,7 +102,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _addressCtl = TextEditingController();
     _phoneCtl = TextEditingController();
     _websiteCtl = TextEditingController();
-    _taxRatePercentCtl = TextEditingController();
     _printerNameCtl = TextEditingController();
     _printerTypeCtl = TextEditingController();
     _printerAddressCtl = TextEditingController();
@@ -100,7 +122,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _addressCtl.dispose();
     _phoneCtl.dispose();
     _websiteCtl.dispose();
-    _taxRatePercentCtl.dispose();
     _printerNameCtl.dispose();
     _printerTypeCtl.dispose();
     _printerAddressCtl.dispose();
@@ -215,19 +236,9 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       subtotal: 1.00,
       total: 1.00,
       paidAmount: 1.00,
-      currencyCode: 'USD',
+      currencyCode: 'KHR',
       footer: l10n.receiptThankYou,
     );
-  }
-
-  /// Formats a 0-1 tax fraction from the backend as a percent string for
-  /// display, e.g. 0.1 -> "10". Trims a trailing ".0" for whole numbers.
-  String _fractionToPercentText(num fraction) {
-    final percent = fraction * 100;
-    if (percent == percent.roundToDouble()) {
-      return percent.toInt().toString();
-    }
-    return percent.toString();
   }
 
   Future<void> _load() async {
@@ -251,8 +262,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _addressCtl.text = '${company['address'] ?? ''}';
       _phoneCtl.text = '${company['phone'] ?? ''}';
       _websiteCtl.text = '${company['website'] ?? ''}';
-      _taxRatePercentCtl.text =
-          _fractionToPercentText(tax['taxRate'] as num? ?? 0);
       _printerNameCtl.text = '${printers['printerName'] ?? ''}';
       _printerTypeCtl.text = '${printers['printerType'] ?? ''}';
       _printerAddressCtl.text = '${printers['printerAddress'] ?? ''}';
@@ -325,20 +334,15 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     }
   }
 
+  /// Tax is per-product now (set on each item, see item_management_screen.dart)
+  /// — this no longer saves a store-wide rate, only the receipt tax-line
+  /// visibility toggle.
   Future<void> _saveTax() async {
     final l10n = context.l10n;
-    final percent = double.tryParse(_taxRatePercentCtl.text.trim());
-    if (percent == null || percent < 0 || percent > 100) {
-      _toast(l10n.formInvalidValue, isError: true);
-      return;
-    }
     final service = ref.read(settingsServiceProvider);
     setState(() => _savingTax = true);
     try {
-      await service.updateTax({
-        'taxRate': percent / 100,
-        'showTax': _showTax,
-      });
+      await service.updateTax({'showTax': _showTax});
       _toast(l10n.settingsTax);
     } catch (e) {
       _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
@@ -594,6 +598,53 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                               ref.read(themeModeProvider.notifier).toggle();
                             },
                           ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading:
+                                const Icon(Icons.palette_outlined, size: 20),
+                            title: Text(l10n.settingsMainColor),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Wrap(
+                                spacing: 10,
+                                runSpacing: 8,
+                                children: kMainColorOptions.map((color) {
+                                  final selected =
+                                      ref.watch(mainColorProvider) == color;
+                                  return Semantics(
+                                    button: true,
+                                    selected: selected,
+                                    label: _mainColorName(l10n, color),
+                                    child: GestureDetector(
+                                      onTap: () => ref
+                                          .read(mainColorProvider.notifier)
+                                          .setMainColor(color),
+                                      child: Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: color,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: selected
+                                                ? PosTheme.textPrimaryOf(
+                                                    context)
+                                                : Colors.transparent,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: selected
+                                            ? const Icon(Icons.check,
+                                                color: Colors.white, size: 18)
+                                            : null,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
                           _saveButton(
                             l10n.settingsSaveGeneral,
                             _savingGeneral,
@@ -628,19 +679,9 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         title: l10n.settingsTax,
                         icon: Icons.receipt_long_outlined,
                         children: [
-                          _textField(
-                            _taxRatePercentCtl,
-                            l10n.settingsTaxRateLabel,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*\.?\d*'),
-                              ),
-                            ],
-                            suffixText: '%',
-                          ),
+                          // Tax rate is per-product now (see
+                          // item_management_screen.dart) — this section only
+                          // controls whether the tax line prints on receipts.
                           SwitchListTile(
                             value: _showTax,
                             contentPadding: EdgeInsets.zero,
@@ -707,7 +748,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                                 color: PosTheme.primaryGreen.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.grid_view,
                                 color: PosTheme.primaryGreen,
                                 size: 20,

@@ -524,6 +524,8 @@ That from this point forward, **every "CREATE" instruction in this plan means "c
 frontend-flutter-pos/lib/core/config/pos_theme.dart
 frontend-flutter-pos/lib/core/providers/language_provider.dart
 frontend-flutter-pos/lib/core/providers/theme_provider.dart
+frontend-flutter-pos/lib/core/providers/main_color_provider.dart
+frontend-flutter-pos/lib/core/utils/khmer_text_scaler.dart
 frontend-flutter-pos/lib/core/utils/l10n_extensions.dart
 frontend-flutter-pos/lib/core/utils/money.dart
 frontend-flutter-pos/lib/core/utils/bilingual.dart
@@ -541,6 +543,8 @@ mobile-flutter-pos/lib/l10n/app_km.arb
 mobile-flutter-pos/lib/core/config/pos_theme.dart
 mobile-flutter-pos/lib/core/providers/language_provider.dart
 mobile-flutter-pos/lib/core/providers/theme_provider.dart
+mobile-flutter-pos/lib/core/providers/main_color_provider.dart
+mobile-flutter-pos/lib/core/utils/khmer_text_scaler.dart
 mobile-flutter-pos/lib/core/utils/l10n_extensions.dart
 mobile-flutter-pos/lib/core/utils/money.dart
 mobile-flutter-pos/lib/core/utils/bilingual.dart
@@ -598,6 +602,76 @@ class Money {
 
 `[OLD/SOURCE] frontend-flutter-pos/lib/core/utils/bilingual.dart::resolveBilingual({required String en, String? km, required AppLanguage language})` — the central EN/KM field picker every bilingual model (`Product`, `Category`, `Customer`, ...) uses.
 
+`[OLD/SOURCE] frontend-flutter-pos/lib/core/config/pos_theme.dart` — as of the "configurable main app color" work, `primaryGreen`/`primaryGreenDark`/`primaryGreenLight` are no longer `static const`. They're computed getters backed by a private mutable field, so every one of the ~150 existing call sites across the app that reads `PosTheme.primaryGreen` picks up a newly-selected color automatically, with zero per-call-site changes:
+```dart
+static Color _mainColor = const Color(0xFF4CAF50);   // original brand green, default
+static Color get primaryGreen => _mainColor;
+static Color get primaryGreenDark => _shade(_mainColor, -0.11);
+static Color get primaryGreenLight => _shade(_mainColor, 0.35);
+static void applyMainColor(Color color) { _mainColor = color; }
+static Color _shade(Color color, double amount) { /* HSL lightness shift, clamped 0..1 */ }
+```
+Semantic colors (`errorRed`, `warningAmber`, `successGreen`) stay plain `static const Color` — they are NEVER touched by `applyMainColor`, because a status/error/warning/success meaning must stay fixed no matter which main color a merchant picks. `[NEW/MOBILE]`'s own `PosTheme` must reproduce this getter-vs-const split exactly, not flatten it back to all-`const`.
+
+`[OLD/SOURCE] frontend-flutter-pos/lib/core/providers/main_color_provider.dart` — the state owner behind `applyMainColor`, following the EXACT same shape as `AppLanguageNotifier` above (device-local `SharedPreferences`, no backend field — there is no backend "appearance" concept, same reasoning as `language`/`themeMode` already living device-local):
+```dart
+const _mainColorPreferenceKey = 'app_main_color';
+const List<Color> kMainColorOptions = [
+  Color(0xFF4CAF50), Color(0xFF2196F3), Color(0xFF9C27B0),
+  Color(0xFFFF9800), Color(0xFFE53935), Color(0xFF009688),
+];
+final mainColorProvider = StateNotifierProvider<MainColorNotifier, Color>((ref) => MainColorNotifier());
+class MainColorNotifier extends StateNotifier<Color> {
+  MainColorNotifier() : super(kMainColorOptions.first) { _loadPreference(); }
+  Future<void> _loadPreference() async { /* reads int from SharedPreferences['app_main_color'], matches
+      against kMainColorOptions by .value, falls back to kMainColorOptions.first on miss */ }
+  Future<void> setMainColor(Color color) async { state = color; /* persist color.value, fire-and-forget */ }
+}
+```
+`[OLD/SOURCE] frontend-flutter-pos/lib/main.dart`'s `PosApp.build()` is the ONE place these two files meet: `PosTheme.applyMainColor(ref.watch(mainColorProvider));` runs once per build, immediately before `MaterialApp(theme: PosTheme.lightTheme, darkTheme: PosTheme.darkTheme, ...)` is constructed. Because `PosApp` is a `ConsumerWidget` watching `mainColorProvider`, picking a new color in Settings (Day 19) rebuilds `PosApp` immediately — no restart needed, and it works identically for light and dark theme (dark mode's contrast is handled by `ColorScheme.fromSeed`, unaffected by this mechanism). The full chain, to reproduce identically in `[NEW/MOBILE]`:
+```text
+Settings swatch tap (Day 19)
+↓
+ref.read(mainColorProvider.notifier).setMainColor(color)
+↓
+state = color   (synchronous — SharedPreferences write happens after, fire-and-forget)
+↓
+PosApp rebuilds (ConsumerWidget watching mainColorProvider)
+↓
+PosTheme.applyMainColor(ref.watch(mainColorProvider))
+↓
+PosTheme.lightTheme / darkTheme rebuilt using the mutable primaryGreen getters
+↓
+every screen/widget reading PosTheme.primaryGreen (POS category tabs, buttons, chips, ...) reflects the
+new color automatically — zero per-widget code changes
+```
+
+`[OLD/SOURCE] frontend-flutter-pos/lib/core/utils/khmer_text_scaler.dart` — a second, unrelated "core foundation" piece that landed on the same branch: a custom `TextScaler` that makes Khmer UI text easier to read without touching English typography at all.
+```dart
+class KhmerTextScaler extends TextScaler {
+  const KhmerTextScaler(this._base);
+  final TextScaler _base;   // whatever scaler was already in effect (platform accessibility setting)
+  @override
+  double scale(double fontSize) {
+    final scaled = _base.scale(fontSize);
+    if (scaled >= 28) return scaled;        // large display text (e.g. cart totals) — left alone
+    if (scaled >= 20) return scaled + 3;    // titles
+    return scaled + 2;                      // everything else
+  }
+}
+TextScaler khmerAwareTextScaler(TextScaler base, {required bool isKhmer}) =>
+    isKhmer ? KhmerTextScaler(base) : base;   // English path returns base UNCHANGED
+```
+The bump is a flat ADDITIVE offset on top of whatever scale is already in effect — deliberately NOT `TextScaler.linear(1.x)`, which would over-inflate large headings and under-inflate small labels relative to each other — and it composes with the platform's own accessibility text-size setting rather than overriding it. `[OLD/SOURCE] frontend-flutter-pos/lib/main.dart` wires this in `MaterialApp.builder`, wrapping `child` in a `MediaQuery` that overrides `textScaler`:
+```dart
+builder: (context, child) => MediaQuery(
+  data: MediaQuery.of(context).copyWith(
+    textScaler: khmerAwareTextScaler(MediaQuery.of(context).textScaler, isKhmer: ...)),
+  child: child,
+),
+```
+This is a Flutter-widget-tree-level change only, applied via `MediaQuery`/`MaterialApp.builder` — study the ACTUAL final `khmer_text_scaler.dart` and its `MaterialApp.builder` wiring directly rather than inventing a separate scaling scheme from scratch; `[NEW/MOBILE]` should port this file close to verbatim. **This has nothing to do with, and must never be applied to, receipt/PDF/thermal-print font sizing** — see Day 14 for why those render through a completely separate system and must stay untouched by this mechanism.
+
 ## C. Backend/API Chain
 
 None — localization/theme/Money are entirely client-side, no network call.
@@ -610,7 +684,9 @@ None — localization/theme/Money are entirely client-side, no network call.
 | `core/utils/bilingual.dart` | `resolveBilingual` | **COPY/ADAPT NEARLY EXACTLY** |
 | `core/providers/language_provider.dart` | `AppLanguageNotifier` | **COPY/ADAPT NEARLY EXACTLY** — same SharedPreferences key `app_language`, same synchronous-state-then-persist pattern |
 | `core/providers/theme_provider.dart` | `ThemeModeNotifier` | **COPY/ADAPT NEARLY EXACTLY** |
-| `core/config/pos_theme.dart` | `PosTheme` (colors/spacing constants) | **RECREATE USING SAME LOGIC** — reuse the color palette/spacing scale values, but expect to retune specific widget-level constants (font sizes, touch-target heights) for phone screens as mobile screens get built (Days 5+) |
+| `core/config/pos_theme.dart` | `PosTheme` (colors/spacing constants, `primaryGreen`/`primaryGreenDark`/`primaryGreenLight` mutable getters, `applyMainColor`) | **RECREATE USING SAME LOGIC** — reuse the color palette/spacing scale values AND the getter-backed-by-mutable-field pattern for the main-color trio specifically (not plain `static const`), so `[NEW/MOBILE]`'s own Settings color picker (Day 19) can drive it the same way; semantic colors (`errorRed`/`warningAmber`/`successGreen`) stay `static const`, untouched; expect to retune specific widget-level constants (font sizes, touch-target heights) for phone screens as mobile screens get built (Days 5+) |
+| `core/providers/main_color_provider.dart` | `MainColorNotifier`, `kMainColorOptions` | **COPY/ADAPT NEARLY EXACTLY** — same SharedPreferences key `app_main_color`, same synchronous-state-then-persist pattern as `AppLanguageNotifier` |
+| `core/utils/khmer_text_scaler.dart` | `KhmerTextScaler`, `khmerAwareTextScaler` | **COPY/ADAPT NEARLY EXACTLY** — port near-verbatim, then wire into `[NEW/MOBILE] main.dart`'s own `MaterialApp.builder` exactly as `[OLD/SOURCE]` does |
 | `core/utils/l10n_extensions.dart` | `L10nX` extension | **COPY/ADAPT NEARLY EXACTLY** — points at `mobile-flutter-pos`'s own generated `AppLocalizations`, not `frontend-flutter-pos`'s |
 | `l10n/app_en.arb`, `app_km.arb` | source strings | **RECREATE USING SAME LOGIC** — `mobile-flutter-pos` gets its OWN `.arb` files; copy every key/value pair you'll actually use as a starting point (don't blindly copy all ~990/~615 keys — many are desktop-screen-specific labels that won't exist in the mobile UI, and mobile will need some new keys of its own), then let both projects' translation vocabularies diverge naturally over time as each app's screens diverge |
 
@@ -623,6 +699,8 @@ mobile-flutter-pos/lib/l10n/app_km.arb                # own file, seeded from fr
 mobile-flutter-pos/lib/core/config/pos_theme.dart
 mobile-flutter-pos/lib/core/providers/language_provider.dart
 mobile-flutter-pos/lib/core/providers/theme_provider.dart
+mobile-flutter-pos/lib/core/providers/main_color_provider.dart
+mobile-flutter-pos/lib/core/utils/khmer_text_scaler.dart
 mobile-flutter-pos/lib/core/utils/l10n_extensions.dart
 mobile-flutter-pos/lib/core/utils/money.dart
 mobile-flutter-pos/lib/core/utils/bilingual.dart
@@ -668,8 +746,12 @@ AFTER: state = `AppLanguage.km`; `mobile-flutter-pos`'s own `SharedPreferences['
 Money, resolveBilingual, AppLanguageNotifier, ThemeModeNotifier, L10nX extension
 COPY/ADAPT NEARLY EXACTLY
 
-PosTheme's color/spacing constants
-RECREATE USING SAME LOGIC (values reused, specific widget constants retuned per mobile screen)
+MainColorNotifier/kMainColorOptions, KhmerTextScaler/khmerAwareTextScaler
+COPY/ADAPT NEARLY EXACTLY
+
+PosTheme's color/spacing constants, PosTheme's primaryGreen*/applyMainColor mutable-getter mechanism
+RECREATE USING SAME LOGIC (values and the getter-over-const pattern both reused; specific widget
+constants retuned per mobile screen; semantic colors stay static const, untouched by main color)
 
 app_en.arb / app_km.arb content
 RECREATE USING SAME LOGIC (own files, seeded from source, allowed to diverge over time)
@@ -682,9 +764,10 @@ RECREATE USING SAME LOGIC (own files, seeded from source, allowed to diverge ove
 3. Create `[NEW/MOBILE] mobile-flutter-pos/l10n.yaml` (same shape) and the two seeded `.arb` files.
 4. Create `[NEW/MOBILE] mobile-flutter-pos/lib/core/utils/l10n_extensions.dart`.
 5. Run `flutter gen-l10n` inside `mobile-flutter-pos` — confirm `mobile-flutter-pos/lib/l10n/generated/app_localizations.dart` is produced.
-6. Create `[NEW/MOBILE]` `money.dart`, `bilingual.dart`, `language_provider.dart`, `theme_provider.dart`, `pos_theme.dart` in `mobile-flutter-pos`, each adapted from its `[OLD/SOURCE]` counterpart per section D.
-7. Build a minimal placeholder `MaterialApp` in `mobile-flutter-pos/lib/main.dart` using `PosTheme`, wired to `appLanguageProvider`/`themeModeProvider`.
-8. Run on an Android emulator and iOS simulator, toggle EN↔KM and light↔dark, confirm both work — this is `mobile-flutter-pos`'s FIRST real running screen.
+6. Create `[NEW/MOBILE]` `money.dart`, `bilingual.dart`, `language_provider.dart`, `theme_provider.dart`, `pos_theme.dart` in `mobile-flutter-pos`, each adapted from its `[OLD/SOURCE]` counterpart per section D — for `pos_theme.dart`, reproduce the mutable-getter `primaryGreen`/`primaryGreenDark`/`primaryGreenLight` + `applyMainColor` mechanism, not plain constants.
+7. Create `[NEW/MOBILE]` `main_color_provider.dart` (same shape as `language_provider.dart`, key `app_main_color`) and `khmer_text_scaler.dart` (ported near-verbatim).
+8. Build a minimal placeholder `MaterialApp` in `mobile-flutter-pos/lib/main.dart` using `PosTheme`, wired to `appLanguageProvider`/`themeModeProvider`, PLUS: call `PosTheme.applyMainColor(ref.watch(mainColorProvider))` right before constructing `MaterialApp` (same spot `[OLD/SOURCE] PosApp.build()` does it), and wrap `child` in `MaterialApp.builder` with `khmerAwareTextScaler` as `[OLD/SOURCE] main.dart` does.
+9. Run on an Android emulator and iOS simulator, toggle EN↔KM and light↔dark, confirm both work — this is `mobile-flutter-pos`'s FIRST real running screen. The main-color/Khmer-scaling mechanisms won't have visible UI to drive them yet (that's Day 19's swatch picker and this same day's language toggle respectively) — confirming here only that `applyMainColor`/`khmerAwareTextScaler` compile and wire without breaking the placeholder screen.
 
 ## K. "When I Click This, What Happens?"
 
@@ -867,6 +950,18 @@ AuthDtos.LoginResponse{ token, user: {id, email, fullName, roles, permissions} }
 | `core/models/auth_models.dart` | `User`, `AuthResponse`, `LoginRequest` | **COPY/ADAPT NEARLY EXACTLY** — field names must match the shared backend DTO exactly |
 | `features/auth/screens/login_screen.dart` | `_login()`'s call sequence (NOT its widget tree) | **MOBILE UI REIMPLEMENT** — write `MobileLoginScreen` with the same call sequence (`authProvider.notifier.login(...)` then navigate), full-screen phone-appropriate form fields |
 
+**Do not hardcode a primary brand color in `MobileLoginScreen`.** `[OLD/SOURCE] frontend-flutter-pos/lib/features/auth/screens/login_screen.dart` used to hardcode `Color(0xFF0f766e)` (old brand teal) at its primary-brand-role spots; that branch converted every one of those spots to `Theme.of(context).colorScheme.primary` instead, so they track the app's live configured main color (Day 3's `PosTheme`/`mainColorProvider` mechanism) automatically. Reproduce that same judgment call in `[NEW/MOBILE]`'s `MobileLoginScreen`, not a hardcoded literal. The 6 converted spots to mirror:
+```text
+1. Logo container's background color
+2. Logo container's drop shadow color (derived from the same color, with opacity)
+3. Password field's focused border color
+4. "Remember me" checkbox's fill color
+5. "Forgot password" link's text color AND its underline decoration color
+6. LOGIN button's background color AND its shadow color
+   (plus: the shared `_inputField` helper's focused border, reused by other fields such as email)
+```
+Deliberately LEFT hardcoded in `[OLD/SOURCE]` — judged decorative, not primary-brand — and `[NEW/MOBILE]` should make the same call rather than converting everything indiscriminately: the left-panel branding gradient background, the decorative background circles, and the "Register" link's color. Converting those too is not "more correct" — it's over-theming visual flourishes that were never meant to track the merchant's chosen main color.
+
 ## E. Exact `[NEW/MOBILE]` Files to Create
 
 ```text
@@ -911,6 +1006,10 @@ class _MobileLoginScreenState extends ConsumerState<MobileLoginScreen> {
         // STEP 3: email/password TextFormFields, same validators as [OLD/SOURCE] LoginScreen
         ElevatedButton(
           onPressed: authState.isLoading ? null : _login,
+          // STEP 4: brand color comes from the live theme, never a hardcoded literal — see the
+          // note above section E for the full list of spots this applies to (logo, borders,
+          // checkbox, link, this button) and which decorative elements are deliberately excluded.
+          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           child: authState.isLoading ? const CircularProgressIndicator() : Text(context.l10n.authLogin),
         ),
       ])),
@@ -1250,6 +1349,8 @@ Identical for both clients — `[NEW/MOBILE]`'s `ApiProductService` calls the ex
 | `screens/pos_screen.dart` | desktop layout + search-debounce `Timer` PATTERN | **MOBILE UI REIMPLEMENT** for layout; **RECREATE USING SAME LOGIC** for the debounce pattern |
 | `models/product.dart`, `services/product_api_service.dart` | dead code | **DO NOT COPY** |
 
+**Selected/active states use the configurable main color; status/stock states never do.** `[OLD/SOURCE] widgets/category_tabs.dart` reads `PosTheme.primaryGreen` directly for its selected-tab background/border (`color: isSelected ? PosTheme.primaryGreen : PosTheme.backgroundPage`) — this is the concrete precedent to follow for any "this is the currently active/selected thing" state in `[NEW/MOBILE]`'s `MobileProductGrid`/`CategoryTabs`/`ProductCard`. Because `PosTheme.primaryGreen` is now a mutable getter (Day 3), `CategoryTabs`, `MobileProductGrid`'s selected-category chip, and any similar "active" indicator automatically track whatever main color the merchant configured in Settings (Day 19) — zero widget-level changes needed beyond reading the same getter `[OLD/SOURCE]` already reads. Keep this strictly separate from semantic colors: stock-status badges, error states, warning states, and similar meaning-carrying colors must stay on their own fixed constants (`errorRed`, `warningAmber`, etc.), entirely independent of the main color, exactly as `[OLD/SOURCE]`'s `PosTheme` already separates them. A grep-audit of `[OLD/SOURCE]`'s `lib/features/pos/screens/pos_screen.dart` and `lib/features/pos/widgets/*.dart` for hardcoded hex-color bypasses of this mechanism found none — `[NEW/MOBILE]`'s equivalent widgets should hold to the same standard.
+
 ## E. Exact `[NEW/MOBILE]` Files to Create
 
 Listed in "NEW MOBILE FILES TO CREATE/MODIFY" above.
@@ -1453,6 +1554,8 @@ CartController -> CartService.addItemToCart [backend — unchanged, shared]
 | `widgets/cart_items_list.dart` | `CartItemsList` (swipe-to-delete) | **COPY/ADAPT NEARLY EXACTLY** — already touch-friendly |
 | `widgets/cart_panel.dart` (380px sidebar) | — | **DO NOT COPY** |
 | `widgets/cart_panel_footer.dart`, `cart_footer.dart` | — | **DO NOT COPY** — confirmed dead code even in `[OLD/SOURCE]` itself |
+
+**Cart line-item actions are icon buttons, not text links — follow the current `[OLD/SOURCE]` precedent, don't reinvent it.** Inside `[OLD/SOURCE] widgets/cart_items_list.dart`'s private `_CartItemCard`, the old "Remove"/"Modifier" underlined-text `GestureDetector`s were replaced with icon buttons: `Icons.delete_outline` colored `PosTheme.errorRed` for remove, `Icons.tune` colored `PosTheme.primaryGreen` for editing modifiers — each wrapped in `Tooltip(message: ...)` carrying the same localized string that used to be the visible label, so the action stays accessible/discoverable without permanent on-screen text. Reproduce this exact icon/color pairing in `[NEW/MOBILE]`'s `CartItemsList`. **The underlying callbacks are unchanged** — remove still calls `notifier.removeItem(item.id)`, modifier-edit still opens the same `ProductModifierSheet` (Day 6) via the same private `_editModifiers(context)`-style method — this was a pure UI-presentation change in `[OLD/SOURCE]`, and `[NEW/MOBILE]` should port it the same way: new icon widgets wired to the identical `CartNotifier` methods documented in section B, no business-logic changes riding along with it.
 
 ## E. Exact `[NEW/MOBILE]` Files to Create
 
@@ -2223,7 +2326,7 @@ mobile-flutter-pos/lib/features/pos/screens/mobile_receipts_screen.dart
 
 `ReceiptViewModel.fromReceiptResponse` — full body, with its fallbacks (`businessName → r.businessName ?? r.storeName ?? l10n.appName`, `invoiceNumber → r.saleNumber ?? '#${r.saleId}'`, `paymentMethodLabel` only shows the FIRST payment even for a split sale) and `containsKhmer`/`_allText` (checked once per whole document) — **must be reproduced identically in `[NEW/MOBILE]`**, since these fallback rules are business decisions, not incidental code.
 
-`ReceiptContent` (`widgets/receipt_paper_view.dart`) — the ONE shared widget, `kReceiptContentWidth = 300` — reused for on-screen preview, PDF Khmer rasterization (Day 14), and ESC/POS Khmer rasterization (Day 14). `[NEW/MOBILE]`'s copy must remain the single shared widget across all three uses too — never fork it once written.
+`ReceiptContent` (`widgets/receipt_paper_view.dart`) — the ONE shared widget, `kReceiptContentWidth = 300` — reused for on-screen preview, PDF Khmer rasterization (Day 14), and ESC/POS Khmer rasterization (Day 14). `[NEW/MOBILE]`'s copy must remain the single shared widget across all three uses too — never fork it once written. Note for later: this widget's own font sizes are a fixed print/rasterization spec, not app UI typography — Day 14 explains in detail why Day 3's Khmer UI text-scaling work (`khmer_text_scaler.dart`) must never be applied here.
 
 ## C. Backend/API Chain (shared)
 
@@ -2548,7 +2651,7 @@ Same shape as the original Day 13 — this day required ZERO platform-specific l
 
 ## What I Should Understand Before Day 14
 
-Today required no changes beyond copy-adapt — contrast with Day 16, where genuinely new platform permission code is needed.
+Today required no changes beyond copy-adapt — contrast with Day 16, where genuinely new platform permission code is needed. One more thing to hold onto going into Day 14: `buildReceiptPdf`'s font sizes come entirely from `KhmerPdfFont`/`ReceiptContent`'s own `package:pdf` spec — none of it flows through `MaterialApp`/`Theme`/`MediaQuery`, so nothing Day 3 does to app UI typography (`khmer_text_scaler.dart`) can reach this pipeline even indirectly. Day 14 covers exactly why.
 
 ---
 
@@ -2577,6 +2680,8 @@ mobile-flutter-pos/assets/fonts/NotoSans-Regular.ttf, NotoSans-Bold.ttf,
 ## A. Where Do I Start?
 
 `[OLD/SOURCE — READ] frontend-flutter-pos/lib/features/pos/services/printing/escpos_receipt_builder.dart` — find the one `if (receipt.containsKhmer)` branch inside `build()`.
+
+**STOP — before touching anything below, understand this boundary: "Khmer Rendering" in this day's title means print-output glyph handling, and has NOTHING to do with Day 3's UI text-scaling work.** Day 3 covered `khmer_text_scaler.dart` — a `TextScaler` that bumps Khmer UI text size (+2px small text, +3px titles, +0 very-large-display) inside `MaterialApp`'s widget tree, via `MediaQuery`/`MaterialApp.builder`. This day's `ReceiptContent`, `khmer_pdf_font.dart`, `receipt_bitmap_renderer.dart`, and `escpos_receipt_builder.dart` (and Day 13's `receipt_layout_spec.dart`/thermal 58mm/80mm font sizes, and Day 18's `A4ReportPdf` typography) render through an entirely separate `package:pdf` `pw.*` widget system that shares ZERO code paths with `MaterialApp`/`Theme`/`MediaQuery` — this was independently verified by two research passes before the Day 3 feature shipped. **`[NEW/MOBILE]` must NOT apply the Day 3 `khmerAwareTextScaler`/`KhmerTextScaler` bump — or any variant of it — to any font size in this pipeline.** Every font size in `ReceiptContent`, the PDF path, and the ESC/POS path must stay exactly as `[OLD/SOURCE]` defines them, byte-for-byte, regardless of which language is selected in the app's UI or what Khmer UI-scaling work `[NEW/MOBILE]` has done elsewhere. If a future change to this pipeline's font sizes is ever wanted, it must be a deliberate, separate decision made here — never an automatic side effect of Day 3's UI scaler.
 
 ## B. `[OLD/SOURCE]` Function Chain — both branches, exact code (reproduce identically)
 
@@ -3166,7 +3271,8 @@ Same shape as the original Day 18 — every diagram now entirely `mobile-flutter
 frontend-flutter-pos/lib/features/pos/services/settings_service.dart
 frontend-flutter-pos/lib/core/providers/company_provider.dart
 frontend-flutter-pos/lib/core/providers/currency_provider.dart
-frontend-flutter-pos/lib/features/pos/screens/settings_modules_screen.dart   (paper-width duplication gotcha)
+frontend-flutter-pos/lib/core/providers/main_color_provider.dart             (already ported in Day 3 — see below for its Settings-screen UI)
+frontend-flutter-pos/lib/features/pos/screens/settings_modules_screen.dart   (paper-width duplication gotcha; Main Color swatch UI)
 frontend-flutter-pos/lib/features/pos/screens/pos_settings_screen.dart
 frontend-flutter-pos/lib/features/pos/screens/debug_settings_screen.dart
 ```
@@ -3177,7 +3283,7 @@ frontend-flutter-pos/lib/features/pos/screens/debug_settings_screen.dart
 mobile-flutter-pos/lib/features/pos/services/settings_service.dart
 mobile-flutter-pos/lib/core/providers/company_provider.dart
 mobile-flutter-pos/lib/core/providers/currency_provider.dart
-mobile-flutter-pos/lib/features/settings/screens/mobile_settings_screen.dart
+mobile-flutter-pos/lib/features/settings/screens/mobile_settings_screen.dart   (includes the Main Color swatch section)
 mobile-flutter-pos/lib/features/settings/screens/mobile_pos_settings_screen.dart
 mobile-flutter-pos/lib/features/settings/screens/mobile_debug_settings_screen.dart
 ```
@@ -3210,6 +3316,33 @@ String watchCompanyName(WidgetRef ref, {required String fallback}) {
 void _save() { setState(() { AppConfig.useApiCartService = _useApiCart; AppConfig.enableHeldTicketSync = _syncHeldTickets; }); }
 ```
 
+`[OLD/SOURCE] settings_modules_screen.dart` — Main Color: a new `ListTile` (icon `Icons.palette_outlined`, label from l10n key `settingsMainColor`) sits in the General settings section, immediately after the existing Dark Mode toggle. Its body is a `Wrap` of 6 tappable circular swatches, one per `kMainColorOptions` entry (Day 3):
+```dart
+ListTile(
+  leading: const Icon(Icons.palette_outlined, size: 20),
+  title: Text(l10n.settingsMainColor),
+  subtitle: Wrap(
+    children: kMainColorOptions.map((color) {
+      final selected = color.value == currentMainColor.value;
+      return Semantics(
+        button: true,
+        selected: selected,
+        label: _mainColorLabel(l10n, color),   // localized color name, e.g. "Green", "Blue"
+        child: GestureDetector(
+          onTap: () => ref.read(mainColorProvider.notifier).setMainColor(color),
+          child: Container(
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color,
+                border: selected ? Border.all(width: 3, /* highlight */) : null),
+            child: selected ? const Icon(Icons.check, color: Colors.white) : null,
+          ),
+        ),
+      );
+    }).toList(),
+  ),
+)
+```
+Unlike the rest of this settings screen's sections (company profile, tax, etc.), this control has **no separate Save button** — tapping a swatch calls `ref.read(mainColorProvider.notifier).setMainColor(color)` directly and the change is live immediately, exactly like the pre-existing Dark Mode toggle right above it. Each swatch is wrapped in `Semantics(button: true, selected: ..., label: <localized color name>)` for screen-reader accessibility, and the currently-selected swatch shows a white checkmark icon plus a border highlight. `[NEW/MOBILE]` must reproduce this same "no save button, updates instantly" pattern, the same swatch/checkmark/border visual language, and the same `Semantics` accessibility wrapping — this is the Settings-screen half of the mechanism whose provider/persistence/theme-application plumbing was already built in Day 3 (`mainColorProvider`, `MainColorNotifier`, `PosTheme.applyMainColor`). The `SharedPreferences` key to reuse is `app_main_color` — same key Day 3's `MainColorNotifier` already writes to, nothing new to add here beyond the UI.
+
 ## C. Backend/API Chain (shared, unchanged)
 
 ```text
@@ -3225,6 +3358,7 @@ GET/PUT /api/settings/company-profile   -> SettingsController [backend, shared]
 | `core/providers/company_provider.dart` | `companyProfileProvider`, `watchCompanyName` | **COPY/ADAPT NEARLY EXACTLY** |
 | `core/providers/currency_provider.dart` | `currencyCodeProvider` | **COPY/ADAPT NEARLY EXACTLY** |
 | `settings_modules_screen.dart` | save/invalidate call sequences | **COPY/ADAPT NEARLY EXACTLY** the logic |
+| `settings_modules_screen.dart`'s Main Color `ListTile` | swatch `Wrap`, `Semantics` wrapping, checkmark/border-on-selected, `setMainColor()` call | **COPY/ADAPT NEARLY EXACTLY** — same "no Save button, updates instantly" pattern, same accessibility wrapping, reusing Day 3's `mainColorProvider`/`app_main_color` key |
 | `settings_modules_screen.dart`, `pos_settings_screen.dart` | single long scrolling desktop form | **MOBILE UI REIMPLEMENT** — grouped sub-screens |
 | `debug_settings_screen.dart` | 2-flag in-memory mechanism | **COPY/ADAPT NEARLY EXACTLY**, or **RECREATE USING SAME LOGIC** if `[NEW/MOBILE]` also exposes `useApiTableService` (missing even in `[OLD/SOURCE]`) and/or persists to SharedPreferences — a deliberate, documented improvement if made |
 
@@ -3260,6 +3394,9 @@ Future<void> _save() async {
 SettingsService, companyProfileProvider/watchCompanyName, currencyCodeProvider, save/invalidate sequences
 COPY/ADAPT NEARLY EXACTLY
 
+Main Color ListTile (swatch Wrap, Semantics, checkmark/border, instant setMainColor())
+COPY/ADAPT NEARLY EXACTLY
+
 Desktop settings screen layouts
 MOBILE UI REIMPLEMENT
 
@@ -3273,10 +3410,10 @@ COPY/ADAPT NEARLY EXACTLY, optionally RECREATE USING SAME LOGIC with documented 
 2. **READ** `[OLD/SOURCE]` `settings_modules_screen.dart`'s save handlers and `_thermalPrinterSection` — note the paper-width duplication.
 3. **READ** `[OLD/SOURCE]` `debug_settings_screen.dart`.
 4. **CREATE** `[NEW/MOBILE]` `settings_service.dart`, `company_provider.dart`, `currency_provider.dart` — copy/adapt.
-5. **CREATE** `[NEW/MOBILE]` `mobile_settings_screen.dart` with section navigation, then each section's sub-screen.
+5. **CREATE** `[NEW/MOBILE]` `mobile_settings_screen.dart` with section navigation, then each section's sub-screen — include the Main Color `ListTile`/swatch `Wrap` in the General section, right after Dark Mode, wired to Day 3's already-ported `mainColorProvider`.
 6. **CREATE** `[NEW/MOBILE]` printer config sub-screen, wiring Day 15/16's permission flows in.
 7. **CREATE** `[NEW/MOBILE]` `mobile_debug_settings_screen.dart`.
-8. Test: change company name in `mobile-flutter-pos`, confirm its own AppBar updates without restart; confirm a `frontend-flutter-pos` session (if also running) is unaffected until IT independently refetches.
+8. Test: change company name in `mobile-flutter-pos`, confirm its own AppBar updates without restart; confirm a `frontend-flutter-pos` session (if also running) is unaffected until IT independently refetches. Also test: tap a color swatch, confirm the checkmark/border moves to it immediately with no Save button, restart the app, confirm the choice persisted.
 
 ## K–O
 
@@ -3378,6 +3515,22 @@ flutter test
 flutter test integration_test
 ```
 `mobile-flutter-pos/test/` and `mobile-flutter-pos/integration_test/` are entirely this project's own test suites — never mixed into `frontend-flutter-pos/test/`. Existing `[OLD/SOURCE]` tests (`frontend-flutter-pos/test/*.dart`) are read as references for scenarios worth covering; the actual test files written for `mobile-flutter-pos` live exclusively under `mobile-flutter-pos/test/`.
+
+### Main Color / Khmer Scaling / Cart Icons — End-to-End Regression Checklist
+
+Run this checklist against `mobile-flutter-pos` on a real device, in order, without restarting the app until step 6 tells you to:
+
+- [ ] 1. Change main color in Settings (Day 19's swatch `Wrap`).
+- [ ] 2. Settings screen itself updates immediately — the checkmark/border selection marker moves to the tapped swatch, no restart needed.
+- [ ] 3. POS screen updates immediately — the selected category tab (or other primary UI, e.g. selected buttons/chips) reflects the new color (Day 6).
+- [ ] 4. Log out.
+- [ ] 5. Login screen uses the same configured color — not a hardcoded old brand color (Day 4).
+- [ ] 6. Restart the app.
+- [ ] 7. The chosen color persists across restart — `SharedPreferences['app_main_color']` read back correctly (Day 3/19).
+- [ ] 8. Switch language to Khmer.
+- [ ] 9. Khmer text is visibly larger/more readable than before, while English text on the same screens is unchanged (Day 3's `khmer_text_scaler.dart`).
+- [ ] 10. Cart item rows show icon-only remove/modifier controls — no "Remove"/"Modifier" text — with working tooltips and unchanged underlying behavior (`removeItem`, `ProductModifierSheet`) (Day 7).
+- [ ] 11. Receipt/thermal print output typography is completely unchanged by any of the above — font sizes in printed receipts and A4 reports match pre-existing behavior exactly, unaffected by the Khmer UI scaling or main-color work (Day 12/13/14/18).
 
 ## E. Definition of Done — Release Readiness Checklist
 

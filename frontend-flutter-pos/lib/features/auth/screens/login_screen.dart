@@ -146,67 +146,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.point_of_sale,
-                                  size: 16,
-                                  color: Colors.white.withOpacity(0.9)),
-                              const SizedBox(width: 8),
-                              Text(l10n.loginScreenBadge,
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white.withOpacity(0.9))),
+                              // Icon(Icons.point_of_sale,
+                              //     size: 16,
+                              //     color: Colors.white.withOpacity(0.9)),
+                              // const SizedBox(width: 8),
+                              // Text(l10n.loginScreenBadge,
+                              //     style: TextStyle(
+                              //         fontSize: 14,
+                              //         fontWeight: FontWeight.w600,
+                              //         color: Colors.white.withOpacity(0.9))),
                             ],
                           ),
                         ),
                         const SizedBox(height: 30),
                         // Title
-                        Text(l10n.loginScreenHeadline,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 56,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: -0.5,
-                                height: 1.1)),
+                        // Text(l10n.loginScreenHeadline,
+                        //     textAlign: TextAlign.center,
+                        //     style: TextStyle(
+                        //         fontSize: 56,
+                        //         fontWeight: FontWeight.w800,
+                        //         color: Colors.white,
+                        //         letterSpacing: -0.5,
+                        //         height: 1.1)),
                         const SizedBox(height: 20),
-                        Text(
-                            l10n.loginScreenDescription,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 15,
-                                color: Colors.white.withOpacity(0.85),
-                                height: 1.8)),
-                        const SizedBox(height: 40),
+                        // Text(l10n.loginScreenDescription,
+                        //     textAlign: TextAlign.center,
+                        //     style: TextStyle(
+                        //         fontSize: 15,
+                        //         color: Colors.white.withOpacity(0.85),
+                        //         height: 1.8)),
+                        // const SizedBox(height: 40),
                         // Feature pills
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            _featurePill(Icons.restaurant,
-                                l10n.loginScreenFeatureRestaurant),
-                            _featurePill(Icons.inventory_2, l10n.navInventory),
-                            _featurePill(Icons.trending_up, l10n.navReports),
-                            _featurePill(Icons.store,
-                                l10n.loginScreenFeatureMultiBranch),
-                          ],
-                        ),
+                        // Wrap(
+                        //   spacing: 12,
+                        //   runSpacing: 12,
+                        //   alignment: WrapAlignment.center,
+                        //   children: [
+                        //     // _featurePill(Icons.restaurant,
+                        //     //     l10n.loginScreenFeatureRestaurant),
+                        //     _featurePill(Icons.inventory_2, l10n.navInventory),
+                        //     _featurePill(Icons.trending_up, l10n.navReports),
+                        //     _featurePill(Icons.store,
+                        //         l10n.loginScreenFeatureMultiBranch),
+                        //   ],
+                        // ),
                       ],
                     ),
                   ),
                 ),
                 // Footer
-                Positioned(
-                  bottom: 20,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Text(l10n.loginScreenCopyright,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.white.withOpacity(0.8))),
-                  ),
-                ),
+                // Positioned(
+                //   bottom: 20,
+                //   left: 0,
+                //   right: 0,
+                //   child: Center(
+                //     child: Text(l10n.loginScreenCopyright,
+                //         style: TextStyle(
+                //             fontSize: 12,
+                //             color: Colors.white.withOpacity(0.8))),
+                //   ),
+                // ),
               ],
             ),
           ),
@@ -290,11 +289,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 width: 60,
                                 height: 60,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0f766e),
+                                  color: Theme.of(context).colorScheme.primary,
                                   borderRadius: BorderRadius.circular(16),
                                   boxShadow: [
                                     BoxShadow(
-                                        color: const Color(0xFF0f766e)
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
                                             .withOpacity(0.4),
                                         blurRadius: 16,
                                         offset: const Offset(0, 6)),
@@ -313,15 +314,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       fontSize: 36,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF111827))),
-                              const SizedBox(height: 20),
-                              Text(l10n.loginScreenWelcomeBack,
-                                  style: const TextStyle(
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF111827))),
                               const SizedBox(height: 8),
-                              Text(
-                                  l10n.loginScreenSubtitle,
+                              Text(l10n.loginScreenSubtitle,
                                   style: TextStyle(
                                       fontSize: 14,
                                       color: Colors.grey[600],
@@ -376,8 +370,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           color: Color(0xFFd1d5db))),
                                   focusedBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(14),
-                                      borderSide: const BorderSide(
-                                          color: Color(0xFF0f766e), width: 2)),
+                                      borderSide: BorderSide(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          width: 2)),
                                   errorBorder: const OutlineInputBorder(
                                       borderRadius:
                                           BorderRadius.all(Radius.circular(14)),
@@ -422,7 +419,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             value: true,
                                             onChanged: (_) {},
                                             fillColor: WidgetStateProperty.all(
-                                                const Color(0xFF0f766e))),
+                                                Theme.of(context)
+                                                    .colorScheme
+                                                    .primary)),
                                       ),
                                       const SizedBox(width: 8),
                                       Text(l10n.loginScreenRememberMe,
@@ -435,15 +434,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     cursor: SystemMouseCursors.click,
                                     child: GestureDetector(
                                       onTap: () {},
-                                      child: Text(l10n.loginScreenForgotPassword,
-                                          style: const TextStyle(
+                                      child: Text(
+                                          l10n.loginScreenForgotPassword,
+                                          style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
-                                              color: Color(0xFF0f766e),
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
                                               decoration:
                                                   TextDecoration.underline,
-                                              decorationColor:
-                                                  Color(0xFF0f766e))),
+                                              decorationColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary)),
                                     ),
                                   ),
                                 ],
@@ -459,7 +462,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       authState.isLoading ? null : _login,
                                   style: ButtonStyle(
                                     backgroundColor: WidgetStateProperty.all(
-                                        const Color(0xFF0f766e)),
+                                        Theme.of(context).colorScheme.primary),
                                     foregroundColor:
                                         WidgetStateProperty.all(Colors.white),
                                     shape: WidgetStateProperty.all(
@@ -472,7 +475,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                 ? 8
                                                 : 0),
                                     shadowColor: WidgetStateProperty.all(
-                                        const Color(0xFF0f766e)
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .primary
                                             .withOpacity(0.3)),
                                   ),
                                   child: authState.isLoading
@@ -494,7 +499,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                     fontWeight: FontWeight.w700,
                                                     letterSpacing: 0.5)),
                                             const SizedBox(width: 10),
-                                            const Icon(Icons.arrow_forward, size: 18),
+                                            const Icon(Icons.arrow_forward,
+                                                size: 18),
                                           ],
                                         ),
                                 ),
@@ -515,7 +521,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       const SizedBox(width: 4),
                                       GestureDetector(
                                         onTap: () {},
-                                        child: Text(l10n.loginScreenRegisterLink,
+                                        child: Text(
+                                            l10n.loginScreenRegisterLink,
                                             style: const TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
@@ -572,7 +579,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               borderSide: const BorderSide(color: Color(0xFFd1d5db))),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFF0f766e), width: 2)),
+              borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.primary, width: 2)),
           errorBorder: errorBorder,
           focusedErrorBorder: focusedErrorBorder,
         ),

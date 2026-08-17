@@ -30,10 +30,75 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+
+  # State management (matches frontend-flutter-pos architecture)
+  flutter_riverpod: ^2.6.1
+
+  # Local persistence (theme/main-color/language selection)
+  shared_preferences: ^2.5.3
+
+  # HTTP client for the shared Spring Boot backend (matches
+  # frontend-flutter-pos's api_service.dart — same Dio-based wrapper,
+  # same auth-token interceptor). Added Day 4.
+  dio: ^5.3.3
+
+  # Camera-based barcode scanning — same package/version
+  # frontend-flutter-pos and frontend_flutter_barcode_scanner both already
+  # depend on. Added Day 8.
+  mobile_scanner: ^7.4.0
+
+  # Pinned explicitly (matches frontend-flutter-pos) to avoid version drift
+  # with the flutter_localizations-generated code.
+  intl: ^0.20.2
+
+  # Idempotency-key generation for checkout (`PaymentScreen._clientRef`) —
+  # same version frontend-flutter-pos depends on. Added Day 11.
+  uuid: ^4.2.1
+
+  # PDF receipt generation + OS print dialog/share sheet — same versions
+  # frontend-flutter-pos depends on. Added Day 13. This pipeline is
+  # confirmed platform-portable (zero platform-conditional code needed).
+  pdf: ^3.10.4
+  printing: ^5.12.0
+
+  # Raw pixel manipulation for the Khmer receipt bitmap path
+  # (ReceiptBitmapRenderer decodes to img.Image; EscPosReceiptBuilder
+  # Floyd-Steinberg-dithers it for 1-bit thermal output). Same version
+  # frontend-flutter-pos depends on. Added Day 14.
+  image: ^4.3.0
+
+  # Raw ESC/POS byte building (Generator/CapabilityProfile) for the
+  # thermal (bluetooth/usb/network) print path. Same version
+  # frontend-flutter-pos depends on. Added Day 15.
+  esc_pos_utils_plus: ^2.0.4
+
+  # Bluetooth (classic) thermal printer transport. Same version
+  # frontend-flutter-pos depends on. Added Day 16.
+  print_bluetooth_thermal: ^1.2.1
+
+  # USB thermal printer transport (Android). Same version
+  # frontend-flutter-pos depends on. Added Day 16.
+  flutter_pos_printer_platform_image_3: ^1.2.4
+
+  # Runtime permission requests (Bluetooth) — genuinely new in this
+  # project; frontend-flutter-pos declares this dependency too but never
+  # actually imports it anywhere (confirmed by grep). Added Day 16.
+  permission_handler: ^11.2.0
+
+  # WebSocket client for the customer-display and phone-scanner relay
+  # features — same version frontend-flutter-pos and
+  # frontend_flutter_barcode_scanner both depend on.
+  web_socket_channel: ^3.0.3
+
+  # Report bar/line/pie charts — same version frontend-flutter-pos depends
+  # on (locked at 1.2.0 there).
+  fl_chart: ^1.2.0
 
 dev_dependencies:
   flutter_test:
@@ -52,6 +117,10 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
 
+  # Enables `flutter gen-l10n` (config in l10n.yaml) to regenerate
+  # lib/l10n/generated/app_localizations.dart from the ARB files below.
+  generate: true
+
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
@@ -68,22 +137,23 @@ flutter:
   # For details regarding adding assets from package dependencies, see
   # https://flutter.dev/to/asset-from-package
 
-  # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
-  # example:
-  # fonts:
-  #   - family: Schyler
-  #     fonts:
-  #       - asset: fonts/Schyler-Regular.ttf
-  #       - asset: fonts/Schyler-Italic.ttf
-  #         style: italic
-  #   - family: Trajan Pro
-  #     fonts:
-  #       - asset: fonts/TrajanPro.ttf
-  #       - asset: fonts/TrajanPro_Bold.ttf
-  #         weight: 700
-  #
+  assets:
+    - assets/fonts/
+
+  # Ported from frontend-flutter-pos/pubspec.yaml — same two font families,
+  # same fallback-only Khmer usage pattern (see Day 3 doc for why NotoSansKhmer
+  # is never used as a primary/body font).
+  fonts:
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+    - family: NotoSansKhmer
+      fonts:
+        - asset: assets/fonts/NotoSansKhmer-Regular.ttf
+        - asset: assets/fonts/NotoSansKhmer-Bold.ttf
+          weight: 700
+
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package

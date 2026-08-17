@@ -52,384 +52,393 @@ class CartTotals extends ConsumerWidget {
         ],
       ),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // ── Subtotal ──
-          _buildRow(context.l10n.cartSubtotal, formatAmount(subtotal, cur)),
-          const SizedBox(height: 4),
-          // ── Tax ──
-          _buildRow(
-              '${context.l10n.cartTax} (${(cart.taxRate * 100).toStringAsFixed(0)}%)',
-              formatAmount(tax, cur)),
-          // ── Item-level discounts (if any) ──
-          if (hasItemDiscounts) ...[
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // ── Subtotal ──
+            _buildRow(context.l10n.cartSubtotal, formatAmount(subtotal, cur)),
             const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(
-                  context.l10n.cartTotalsItemDiscounts,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: PosTheme.warningAmber,
+            // ── Tax ──
+            _buildRow(
+                '${context.l10n.cartTax} (${(cart.blendedTaxRate * 100).toStringAsFixed(0)}%)',
+                formatAmount(tax, cur)),
+            // ── Item-level discounts (if any) ──
+            if (hasItemDiscounts) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(
+                    context.l10n.cartTotalsItemDiscounts,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: PosTheme.warningAmber,
+                    ),
                   ),
-                ),
-                const Spacer(),
-                Text(
-                  '-${formatAmount(cart.total - cart.items.fold<double>(0, (s, i) => s + i.lineTotal), cur)}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: PosTheme.warningAmber,
+                  const Spacer(),
+                  Text(
+                    '-${formatAmount(cart.total - cart.items.fold<double>(0, (s, i) => s + i.lineTotal), cur)}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: PosTheme.warningAmber,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
-          // ── Cart-level discount (if any) ──
-          if (discount > 0) ...[
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(
-                  context.l10n.cartDiscount,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: PosTheme.accentBlue,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '-\$${discount.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: PosTheme.accentBlue,
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 4),
-          // ── Divider ──
-          Divider(height: 1, color: PosTheme.dividerColorOf(context)),
-          const SizedBox(height: 8),
-          // ── Total ──
-          Row(
-            children: [
-              Text(
-                context.l10n.cartTotal,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                  color: PosTheme.textSecondaryOf(context),
-                ),
+                ],
               ),
-              const Spacer(),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    formatAmount(finalTotal, cur),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 24,
-                      color: PosTheme.textPrimaryOf(context),
+            ],
+            // ── Cart-level discount (if any) ──
+            if (discount > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(
+                    context.l10n.cartDiscount,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: PosTheme.accentBlue,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '-${formatAmount(discount, cur)}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: PosTheme.accentBlue,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 4),
+            // ── Divider ──
+            Divider(height: 1, color: PosTheme.dividerColorOf(context)),
+            const SizedBox(height: 8),
+            // ── Total ──
+            Row(
+              children: [
+                Text(
+                  context.l10n.cartTotal,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    color: PosTheme.textSecondaryOf(context),
+                  ),
+                ),
+                const Spacer(),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatAmount(finalTotal, cur),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 24,
+                        color: PosTheme.textPrimaryOf(context),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // ── Action buttons row ──
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 40,
-                  child: OutlinedButton(
-                    onPressed: cart.items.isNotEmpty
-                        ? () async {
-                            final List<CartItem> itemsSnapshot =
-                                List<CartItem>.from(cart.items);
+              ],
+            ),
+            const SizedBox(height: 12),
+            // ── Action buttons row ──
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 40,
+                    child: OutlinedButton(
+                      onPressed: cart.items.isNotEmpty
+                          ? () async {
+                              final List<CartItem> itemsSnapshot =
+                                  List<CartItem>.from(cart.items);
 
-                            final OrderMode orderModeSnapshot = cart.orderMode;
+                              final OrderMode orderModeSnapshot =
+                                  cart.orderMode;
 
-                            final double totalSnapshot = cart.finalTotal;
+                              final double totalSnapshot = cart.finalTotal;
 
-                            try {
-                              final int waitingNumber =
-                                  await notifier.ensureWaitingNumber();
+                              try {
+                                final int waitingNumber =
+                                    await notifier.ensureWaitingNumber();
 
-                              final int? heldTicketId = await ref
-                                  .read(heldTicketProvider.notifier)
-                                  .holdCurrentCart(
-                                    itemsSnapshot,
-                                    ticketId: cart.heldTicketId,
+                                final int? heldTicketId = await ref
+                                    .read(heldTicketProvider.notifier)
+                                    .holdCurrentCart(
+                                      itemsSnapshot,
+                                      ticketId: cart.heldTicketId,
+                                    );
+
+                                if (heldTicketId == null) {
+                                  // holdCurrentCart() swallows its own errors
+                                  // into heldTicketProvider's state and
+                                  // returns null on failure (e.g. the
+                                  // selected table is already in use) —
+                                  // surface that here instead of silently
+                                  // reporting success and wiping the cart.
+                                  throw Exception(
+                                    ref.read(heldTicketProvider).error ??
+                                        'Failed to hold ticket',
                                   );
+                                }
 
-                              if (heldTicketId == null) {
-                                // holdCurrentCart() swallows its own errors
-                                // into heldTicketProvider's state and
-                                // returns null on failure (e.g. the
-                                // selected table is already in use) —
-                                // surface that here instead of silently
-                                // reporting success and wiping the cart.
-                                throw Exception(
-                                  ref.read(heldTicketProvider).error ??
-                                      'Failed to hold ticket',
+                                await ref
+                                    .read(
+                                      waiting.waitingNumberServiceProvider,
+                                    )
+                                    .saveWaitingTicket(
+                                      waitingNumber: waitingNumber,
+                                      items: itemsSnapshot,
+                                      orderMode: orderModeSnapshot,
+                                      status: WaitingTicketStatus.held,
+                                      total: totalSnapshot,
+                                      orderId: heldTicketId,
+                                    );
+
+                                ref.invalidate(
+                                  waiting.waitingTicketsProvider,
+                                );
+
+                                // Clear the current cart, but do not release
+                                // the held customer's waiting number.
+                                await notifier.clear(
+                                  releaseWaitingNumber: false,
+                                );
+
+                                if (!context.mounted) {
+                                  return;
+                                }
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.l10n.cartTotalsTicketHeld(
+                                        waitingNumber
+                                            .toString()
+                                            .padLeft(3, '0'),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              } catch (error) {
+                                if (!context.mounted) {
+                                  return;
+                                }
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.l10n.cartTotalsHoldFailed(
+                                        error.toString(),
+                                      ),
+                                    ),
+                                  ),
                                 );
                               }
-
-                              await ref
-                                  .read(
-                                    waiting.waitingNumberServiceProvider,
-                                  )
-                                  .saveWaitingTicket(
-                                    waitingNumber: waitingNumber,
-                                    items: itemsSnapshot,
-                                    orderMode: orderModeSnapshot,
-                                    status: WaitingTicketStatus.held,
-                                    total: totalSnapshot,
-                                    orderId: heldTicketId,
-                                  );
-
-                              ref.invalidate(
-                                waiting.waitingTicketsProvider,
-                              );
-
-                              // Clear the current cart, but do not release
-                              // the held customer's waiting number.
-                              await notifier.clear(
-                                releaseWaitingNumber: false,
-                              );
-
-                              if (!context.mounted) {
-                                return;
-                              }
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    context.l10n.cartTotalsTicketHeld(
-                                      waitingNumber.toString().padLeft(3, '0'),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            } catch (error) {
-                              if (!context.mounted) {
-                                return;
-                              }
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    context.l10n.cartTotalsHoldFailed(
-                                      error.toString(),
-                                    ),
-                                  ),
-                                ),
-                              );
                             }
-                          }
-                        : null,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: PosTheme.textSecondaryOf(context),
-                      side: BorderSide(color: PosTheme.borderColorOf(context)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(PosTheme.radiusMedium),
+                          : null,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: PosTheme.textSecondaryOf(context),
+                        side:
+                            BorderSide(color: PosTheme.borderColorOf(context)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                        padding: EdgeInsets.zero,
                       ),
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.pause, size: 16),
-                        const SizedBox(width: 4),
-                        Text(context.l10n.cartTotalsHold,
-                            style: const TextStyle(fontSize: 13)),
-                      ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.pause, size: 16),
+                          const SizedBox(width: 4),
+                          Text(context.l10n.cartTotalsHold,
+                              style: const TextStyle(fontSize: 13)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 40,
-                  child: OutlinedButton(
-                    onPressed: cart.items.isNotEmpty
-                        ? () => ref
-                            .read(heldTicketProvider.notifier)
-                            .cancelResume()
-                        : null,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: PosTheme.textSecondaryOf(context),
-                      side: BorderSide(color: PosTheme.borderColorOf(context)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(PosTheme.radiusMedium),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 40,
+                    child: OutlinedButton(
+                      onPressed: cart.items.isNotEmpty
+                          ? () => ref
+                              .read(heldTicketProvider.notifier)
+                              .cancelResume()
+                          : null,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: PosTheme.textSecondaryOf(context),
+                        side:
+                            BorderSide(color: PosTheme.borderColorOf(context)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                        padding: EdgeInsets.zero,
                       ),
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.delete_sweep, size: 16),
-                        const SizedBox(width: 4),
-                        Text(context.l10n.cartClear,
-                            style: const TextStyle(fontSize: 13)),
-                      ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.delete_sweep, size: 16),
+                          const SizedBox(width: 4),
+                          Text(context.l10n.cartClear,
+                              style: const TextStyle(fontSize: 13)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          // ── Discount row (Loyverse-style) ──
-          if (cart.items.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            SizedBox(
-              width: double.infinity,
-              height: 36,
-              child: OutlinedButton.icon(
-                icon: Icon(
-                  cart.discount > 0 ? Icons.discount : Icons.discount_outlined,
-                  size: 16,
-                  color: cart.discount > 0
-                      ? PosTheme.accentBlue
-                      : PosTheme.textSecondaryOf(context),
-                ),
-                label: Text(
-                  cart.discount > 0
-                      ? '${context.l10n.cartDiscount} ${cart.discountType == DiscountType.fixed ? '${formatAmount(cart.discount, cur)}' : '${cart.discount.toStringAsFixed(0)}%'}'
-                      : context.l10n.cartTotalsAddDiscount,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight:
-                        cart.discount > 0 ? FontWeight.w600 : FontWeight.w400,
+              ],
+            ),
+            // ── Discount row (Loyverse-style) ──
+            if (cart.items.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                height: 36,
+                child: OutlinedButton.icon(
+                  icon: Icon(
+                    cart.discount > 0
+                        ? Icons.discount
+                        : Icons.discount_outlined,
+                    size: 16,
                     color: cart.discount > 0
                         ? PosTheme.accentBlue
                         : PosTheme.textSecondaryOf(context),
                   ),
-                ),
-                onPressed: () =>
-                    _showDiscountDialog(context, ref, notifier, cart),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: PosTheme.textSecondaryOf(context),
-                  side: BorderSide(
-                    color: cart.discount > 0
-                        ? PosTheme.accentBlue.withOpacity(0.3)
-                        : PosTheme.borderColorOf(context),
+                  label: Text(
+                    cart.discount > 0
+                        ? '${context.l10n.cartDiscount} ${cart.discountType == DiscountType.fixed ? '${formatAmount(cart.discount, cur)}' : '${cart.discount.toStringAsFixed(0)}%'}'
+                        : context.l10n.cartTotalsAddDiscount,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight:
+                          cart.discount > 0 ? FontWeight.w600 : FontWeight.w400,
+                      color: cart.discount > 0
+                          ? PosTheme.accentBlue
+                          : PosTheme.textSecondaryOf(context),
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+                  onPressed: () =>
+                      _showDiscountDialog(context, ref, notifier, cart),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PosTheme.textSecondaryOf(context),
+                    side: BorderSide(
+                      color: cart.discount > 0
+                          ? PosTheme.accentBlue.withOpacity(0.3)
+                          : PosTheme.borderColorOf(context),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
+                    ),
+                    padding: EdgeInsets.zero,
                   ),
-                  padding: EdgeInsets.zero,
                 ),
               ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          // ── Quick discount preset row (Loyverse style) ──
-          if (cart.items.isNotEmpty && discount <= 0) ...[
-            SizedBox(
-              height: 34,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  _presetChip(
-                      '10%',
-                      () => notifier.applyDiscount(10,
-                          type: DiscountType.percent)),
-                  const SizedBox(width: 6),
-                  _presetChip(
-                      '15%',
-                      () => notifier.applyDiscount(15,
-                          type: DiscountType.percent)),
-                  const SizedBox(width: 6),
-                  _presetChip(
-                      '20%',
-                      () => notifier.applyDiscount(20,
-                          type: DiscountType.percent)),
-                  const SizedBox(width: 6),
-                  _presetChip(
-                      r'$1',
-                      () =>
-                          notifier.applyDiscount(1, type: DiscountType.fixed)),
-                  const SizedBox(width: 6),
-                  _presetChip(
-                      r'$5',
-                      () =>
-                          notifier.applyDiscount(5, type: DiscountType.fixed)),
-                ],
-              ),
-            ),
+            ],
             const SizedBox(height: 8),
-          ],
-          // ── Prominent Charge button (Loyverse style) ──
-          SizedBox(
-            height: 56,
-            child: ElevatedButton(
-              onPressed: finalTotal > 0
-                  ? () async {
-                      final int waitingNumber =
-                          await notifier.ensureWaitingNumber();
-                      // Build sale lines from cart items for backend integration
-                      final saleLines = cart.items.map((item) {
-                        return <String, dynamic>{
-                          'productId': item.product.id,
-                          'quantity': item.qty,
-                          if (item.note != null) 'note': item.note,
-                          if (item.discountAmount != null &&
-                              item.discountAmount! > 0)
-                            'lineDiscount': item.discountAmount! * item.qty,
-                          if (item.selectedModifiers.isNotEmpty) ...{
-                            'modifierSummary': item.modifierSummaryText,
-                            'modifierData': item.modifierDataJson,
-                          },
-                        };
-                      }).toList();
-                      Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => PaymentScreen(
-                          total: finalTotal,
-                          saleLines: saleLines,
-                          customerId: cart.customerId,
-                          tableId: cart.tableId,
-                          waitingNumber: waitingNumber,
-                          heldTicketId: cart.heldTicketId,
-                        ),
-                      ));
-                    }
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: PosTheme.primaryGreen,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                disabledBackgroundColor: PosTheme.dividerColorOf(context),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+            // ── Quick discount preset row (Loyverse style) ──
+            if (cart.items.isNotEmpty && discount <= 0) ...[
+              SizedBox(
+                height: 34,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _presetChip(
+                        '10%',
+                        () => notifier.applyDiscount(10.0,
+                            type: DiscountType.percent)),
+                    const SizedBox(width: 6),
+                    _presetChip(
+                        '15%',
+                        () => notifier.applyDiscount(15.0,
+                            type: DiscountType.percent)),
+                    const SizedBox(width: 6),
+                    _presetChip(
+                        '20%',
+                        () => notifier.applyDiscount(20.0,
+                            type: DiscountType.percent)),
+                    const SizedBox(width: 6),
+                    _presetChip(
+                        formatAmount(1, cur),
+                        () => notifier.applyDiscount(1.0,
+                            type: DiscountType.fixed)),
+                    const SizedBox(width: 6),
+                    _presetChip(
+                        formatAmount(5, cur),
+                        () => notifier.applyDiscount(5.0,
+                            type: DiscountType.fixed)),
+                  ],
                 ),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.payment, size: 22),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Charge  ${formatAmount(finalTotal, cur)}',
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w800),
+              const SizedBox(height: 8),
+            ],
+            // ── Prominent Charge button (Loyverse style) ──
+            SizedBox(
+              height: 50,
+              child: ElevatedButton(
+                onPressed: finalTotal > 0
+                    ? () async {
+                        final int waitingNumber =
+                            await notifier.ensureWaitingNumber();
+                        // Build sale lines from cart items for backend integration
+                        final saleLines = cart.items.map((item) {
+                          return <String, dynamic>{
+                            'productId': item.product.id,
+                            'quantity': item.qty,
+                            if (item.note != null) 'note': item.note,
+                            if (item.discountAmount != null &&
+                                item.discountAmount! > 0)
+                              'lineDiscount': item.discountAmount! * item.qty,
+                            if (item.selectedModifiers.isNotEmpty) ...{
+                              'modifierSummary': item.modifierSummaryText,
+                              'modifierData': item.modifierDataJson,
+                            },
+                          };
+                        }).toList();
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => PaymentScreen(
+                            total: finalTotal,
+                            saleLines: saleLines,
+                            customerId: cart.customerId,
+                            tableId: cart.tableId,
+                            waitingNumber: waitingNumber,
+                            heldTicketId: cart.heldTicketId,
+                          ),
+                        ));
+                      }
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: PosTheme.primaryGreen,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  disabledBackgroundColor: PosTheme.dividerColorOf(context),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                   ),
-                ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.payment, size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Charge  ${formatAmount(finalTotal, cur)}',
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -459,6 +468,38 @@ class CartTotals extends ConsumerWidget {
 }
 
 /// Shows a Loyverse-style discount dialog (amount or percent) with presets from settings.
+/// Fallback quick-select discount presets, used both as the dialog's
+/// initial content (before the backend fetch below resolves) and if that
+/// fetch fails outright.
+List<Map<String, dynamic>> _fallbackDiscountPresets(String currency) => [
+      {'label': '10% Off', 'percent': 10, 'amount': 0},
+      {'label': '15% Off', 'percent': 15, 'amount': 0},
+      {'label': '20% Off', 'percent': 20, 'amount': 0},
+      {
+        'label': '${formatAmount(1.0, currency)} Off',
+        'percent': 0,
+        'amount': 1.0
+      },
+      {
+        'label': '${formatAmount(5.0, currency)} Off',
+        'percent': 0,
+        'amount': 5.0
+      },
+    ];
+
+/// A preset's display label — falls back to building one from its
+/// percent/amount when the backend row didn't provide one, so a preset
+/// never renders as a blank chip.
+String _presetLabel(Map<String, dynamic> preset, String currency) {
+  final label = preset['label'] as String?;
+  if (label != null && label.isNotEmpty) return label;
+  final pct = (preset['percent'] as num?)?.toDouble() ?? 0;
+  final amt = (preset['amount'] as num?)?.toDouble() ?? 0;
+  if (pct > 0) return '${pct.toStringAsFixed(0)}% Off';
+  if (amt > 0) return '${formatAmount(amt, currency)} Off';
+  return '';
+}
+
 void _showDiscountDialog(
   BuildContext context,
   WidgetRef ref,
@@ -470,34 +511,35 @@ void _showDiscountDialog(
   );
   DiscountType type = cart.discountType;
   bool hasDiscount = cart.discount > 0;
-  List<Map<String, dynamic>> presets = [];
-
-  // Load presets from backend
-  try {
-    final service = ref.read(settingsServiceProvider);
-    service.getDiscountPresets().then((resp) {
-      if (resp['presets'] is List) {
-        presets = List<Map<String, dynamic>>.from(resp['presets'] as List);
-      }
-    });
-  } catch (_) {}
-
-  // Fallback presets if backend fails
-  if (presets.isEmpty) {
-    presets = [
-      {'label': '10% Off', 'percent': 10, 'amount': 0},
-      {'label': '15% Off', 'percent': 15, 'amount': 0},
-      {'label': '20% Off', 'percent': 20, 'amount': 0},
-      {'label': '\$1 Off', 'percent': 0, 'amount': 1.0},
-      {'label': '\$5 Off', 'percent': 0, 'amount': 5.0},
-    ];
-  }
+  final cur = readCurrency(ref);
+  List<Map<String, dynamic>> presets = _fallbackDiscountPresets(cur);
+  bool presetsFetchStarted = false;
 
   showDialog<void>(
     context: context,
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setDialogState) {
+          // Kicked off on the first build (guarded by the flag so it
+          // doesn't re-fire on every setDialogState from typing/tapping),
+          // and applied via setDialogState once it resolves — the previous
+          // version fired this same fetch but only ever wrote into a plain
+          // closure variable, which the already-built Wrap below never
+          // re-read, so a slow/successful fetch never actually reached the
+          // screen.
+          if (!presetsFetchStarted) {
+            presetsFetchStarted = true;
+            ref.read(settingsServiceProvider).getDiscountPresets().then((resp) {
+              final fetched = resp['presets'];
+              if (fetched is List && fetched.isNotEmpty && ctx.mounted) {
+                setDialogState(
+                    () => presets = List<Map<String, dynamic>>.from(fetched));
+              }
+            }).catchError((_) {
+              // Keep the fallback presets already showing.
+            });
+          }
+
           return AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(PosTheme.radiusLarge),
@@ -521,92 +563,121 @@ void _showDiscountDialog(
             ),
             content: SizedBox(
               width: 300,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Type toggle
-                  Row(
-                    children: [
-                      _typeChip(ctx.l10n.cartTotalsFixedAmount,
-                          DiscountType.fixed, type,
-                          (t) => setDialogState(() => type = t)),
-                      const SizedBox(width: 8),
-                      _typeChip(ctx.l10n.cartTotalsPercentAmount,
-                          DiscountType.percent, type,
-                          (t) => setDialogState(() => type = t)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: amountCtl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: type == DiscountType.fixed
-                          ? ctx.l10n.cartTotalsAmountLabel
-                          : ctx.l10n.cartTotalsPercentLabel,
-                      prefixIcon: Icon(
-                        type == DiscountType.fixed
-                            ? Icons.attach_money
-                            : Icons.percent,
-                        size: 20,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(PosTheme.radiusMedium),
-                      ),
-                      filled: true,
-                      fillColor: PosTheme.backgroundPageOf(ctx),
+              // Scrollable so a full preset row (or the keyboard) never
+              // overflows the dialog instead of clipping under a "BOTTOM
+              // OVERFLOWED" banner.
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Type toggle
+                    Row(
+                      children: [
+                        _typeChip(
+                            ctx.l10n.cartTotalsFixedAmount,
+                            DiscountType.fixed,
+                            type,
+                            (t) => setDialogState(() => type = t)),
+                        const SizedBox(width: 8),
+                        _typeChip(
+                            ctx.l10n.cartTotalsPercentAmount,
+                            DiscountType.percent,
+                            type,
+                            (t) => setDialogState(() => type = t)),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Quick presets row
-                  Text(ctx.l10n.cartTotalsQuickSelect,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: PosTheme.textSecondaryOf(ctx))),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: presets.map((preset) {
-                      final pct = (preset['percent'] as num?)?.toDouble() ?? 0;
-                      final amt = (preset['amount'] as num?)?.toDouble() ?? 0;
-                      final label = preset['label'] as String? ?? '';
-                      return ActionChip(
-                        label:
-                            Text(label, style: const TextStyle(fontSize: 12)),
-                        onPressed: () {
-                          if (pct > 0) {
-                            type = DiscountType.percent;
-                            amountCtl.text = pct.toStringAsFixed(0);
-                          } else if (amt > 0) {
-                            type = DiscountType.fixed;
-                            amountCtl.text = amt.toStringAsFixed(2);
-                          }
-                          setDialogState(() {});
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 8),
-                  // Percent quick picks
-                  if (type == DiscountType.percent)
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: amountCtl,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: type == DiscountType.fixed
+                            ? ctx.l10n.cartTotalsAmountLabel
+                            : ctx.l10n.cartTotalsPercentLabel,
+                        prefixIcon: Icon(
+                          type == DiscountType.fixed
+                              ? Icons.attach_money
+                              : Icons.percent,
+                          size: 20,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                        filled: true,
+                        fillColor: PosTheme.backgroundPageOf(ctx),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Quick presets row
+                    Text(ctx.l10n.cartTotalsQuickSelect,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: PosTheme.textSecondaryOf(ctx))),
+                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
-                      children: [5, 10, 15, 20, 25, 50]
-                          .map((pct) => ChoiceChip(
-                                label: Text('$pct%',
-                                    style: const TextStyle(fontSize: 12)),
-                                selected: amountCtl.text == pct.toString(),
-                                onSelected: (_) => setDialogState(
-                                    () => amountCtl.text = pct.toString()),
-                              ))
-                          .toList(),
+                      runSpacing: 6,
+                      children: presets.map((preset) {
+                        final pct =
+                            (preset['percent'] as num?)?.toDouble() ?? 0;
+                        final amt = (preset['amount'] as num?)?.toDouble() ?? 0;
+                        final label = _presetLabel(preset, cur);
+                        return ActionChip(
+                          label: Text(label,
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: PosTheme.accentBlue)),
+                          // Explicit background/border — this dialog's chips
+                          // previously relied entirely on the ambient chip
+                          // theme, which rendered the label text unreadably
+                          // low-contrast against its own background.
+                          backgroundColor:
+                              PosTheme.accentBlue.withOpacity(0.08),
+                          side: BorderSide(
+                              color: PosTheme.accentBlue.withOpacity(0.35)),
+                          onPressed: () {
+                            if (pct > 0) {
+                              type = DiscountType.percent;
+                              amountCtl.text = pct.toStringAsFixed(0);
+                            } else if (amt > 0) {
+                              type = DiscountType.fixed;
+                              amountCtl.text = amt.toStringAsFixed(2);
+                            }
+                            setDialogState(() {});
+                          },
+                        );
+                      }).toList(),
                     ),
-                ],
+                    const SizedBox(height: 8),
+                    // Percent quick picks
+                    if (type == DiscountType.percent)
+                      Wrap(
+                        spacing: 6,
+                        children: [5, 10, 15, 20, 25, 50].map((pct) {
+                          final selected = amountCtl.text == pct.toString();
+                          return ChoiceChip(
+                            label: Text('$pct%',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: selected
+                                        ? Colors.white
+                                        : PosTheme.textPrimaryOf(ctx))),
+                            selected: selected,
+                            backgroundColor: PosTheme.backgroundPageOf(ctx),
+                            selectedColor: PosTheme.accentBlue,
+                            onSelected: (_) => setDialogState(
+                                () => amountCtl.text = pct.toString()),
+                          );
+                        }).toList(),
+                      ),
+                  ],
+                ),
               ),
             ),
             actions: [

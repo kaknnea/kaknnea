@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.kaknnea.pos.controller.QrMenuControllerIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.743 s -- in com.kaknnea.pos.controller.QrMenuControllerIntegrationTest

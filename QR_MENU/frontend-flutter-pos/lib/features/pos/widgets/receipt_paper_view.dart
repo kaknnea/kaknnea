@@ -57,7 +57,19 @@ class ReceiptPaperView extends StatelessWidget {
 /// doc comment for the history of why that drift happened before.
 class ReceiptContent extends StatelessWidget {
   final ReceiptViewModel receipt;
-  const ReceiptContent({super.key, required this.receipt});
+
+  /// True only when this widget is being mounted for rasterization into a
+  /// printed bitmap ([ReceiptBitmapRenderer]), not for the on-screen
+  /// preview. The dashed/solid dividers and the bill table banner border
+  /// use a light grey ([Colors.grey]\[300\]) on screen for a subtle visual
+  /// hierarchy, but that grey is light enough to fall below
+  /// `esc_pos_utils_plus`'s fixed 1-bit threshold (127) after this widget's
+  /// own thermal gamma-darkening pass — the divider simply doesn't print at
+  /// all, not just faded. [forPrint] swaps those to solid black so every
+  /// printed line actually survives the trip to paper, without touching how
+  /// the screen preview looks.
+  final bool forPrint;
+  const ReceiptContent({super.key, required this.receipt, this.forPrint = false});
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +342,7 @@ class ReceiptContent extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: forPrint ? Colors.black : Colors.grey[300]!),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
@@ -351,7 +363,7 @@ class ReceiptContent extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        _Text(label, 8, color: _grey),
+        _Text(label, 8, bold: true, color: _grey),
         _Text(value, 8, bold: true),
       ]),
     );
@@ -363,7 +375,10 @@ class ReceiptContent extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         _Text(label, bold ? 10 : 9, bold: bold),
-        _Text(value, large ? 16 : 10, bold: bold, color: color),
+        // The amount itself is always bold, even on rows (Subtotal, Paid)
+        // that pass bold: false for the label — a thin-weight price is
+        // exactly what was breaking apart on the thermal print.
+        _Text(value, large ? 16 : 10, bold: true, color: color),
       ]),
     );
   }
@@ -377,18 +392,29 @@ class ReceiptContent extends StatelessWidget {
           children: List.generate(
             (c.maxWidth / 8).ceil(),
             (i) => SizedBox(
-                width: 4, height: 1, child: Container(color: Colors.grey[300])),
+                width: 4,
+                height: 1,
+                child: Container(
+                    color: forPrint ? Colors.black : Colors.grey[300])),
           ),
         ),
       );
 
-  Widget get _solid => Container(height: 1, color: Colors.grey[300]);
+  Widget get _solid =>
+      Container(height: 1, color: forPrint ? Colors.black : Colors.grey[300]);
 }
 
 // ── Reusable styled text widget ───────────────────
 
-const _grey = Color(0xFF999999);
-const _greyDark = Color(0xFF666666);
+// Both used to be lighter greys (0xFF999999 / 0xFF666666) for a
+// label-vs-value visual hierarchy on screen. Flattened to solid black: this
+// same widget tree is what ReceiptBitmapRenderer rasterizes for thermal/PDF
+// printing, and grey text surviving that pipeline's 1-bit conversion prints
+// faint-to-invisible on real thermal paper — the labels (invoice #, date,
+// time, item header, disclaimers) were disappearing on the printed receipt,
+// not just looking muted on screen.
+const _grey = Colors.black;
+const _greyDark = Colors.black;
 const _green = Color(0xFF4CAF50);
 
 /// Warning/pending color for a pre-payment bill's "UNPAID" status — never
@@ -418,7 +444,18 @@ class _Text extends StatelessWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
-        fontFamily: 'monospace',
+        // NotoSans, not the generic 'monospace' family this used to name:
+        // 'monospace' resolves to whatever font the OS/browser happens to
+        // ship (Courier New on many platforms), which often has no true
+        // bold face — Flutter then fakes bold by skewing/thickening the
+        // regular glyph, which reads as thin/grey instead of solid black at
+        // these small (8-10px) receipt font sizes, and draws ASCII
+        // punctuation (e.g. '$') with whatever flourish that particular
+        // system font uses. NotoSans is bundled with a real 700-weight bold
+        // file (see pubspec.yaml), so bold here is an actual bold glyph, not
+        // a synthesized one, and rendering is identical across every
+        // platform instead of depending on the local system font.
+        fontFamily: 'NotoSans',
         fontFamilyFallback: const ['NotoSansKhmer'],
         fontSize: size,
         fontWeight: bold ? FontWeight.w700 : FontWeight.w400,

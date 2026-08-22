@@ -760,6 +760,7 @@
   "itemManagementEmptyStateDescription": "បង្កើត និងគ្រប់គ្រងទំនិញដែលលក់នៅចំណុចលក់។",
   "itemManagementProductImageTitle": "រូបភាពទំនិញ",
   "itemManagementImageUrlLabel": "URL រូបភាព",
+  "itemManagementImageUploadFailed": "ការផ្ទុករូបភាពឡើងបានបរាជ័យ",
   "itemManagementUseUrl": "ប្រើ URL",
   "itemManagementOrUploadFromDevice": "ឬផ្ទុកឡើងពីឧបករណ៍",
   "itemManagementUploadImage": "ផ្ទុករូបភាពឡើង",

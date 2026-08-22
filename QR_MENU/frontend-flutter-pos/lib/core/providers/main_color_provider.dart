@@ -5,15 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _mainColorPreferenceKey = 'app_main_color';
 
 /// The selectable "main app color" palette (Settings > Main Color) — the
-/// first entry is the app's original brand green and is the default for
-/// anyone who hasn't picked a color yet.
+/// first entry is the default for anyone who hasn't picked a color yet.
 const List<Color> kMainColorOptions = [
-  Color(0xFF4CAF50), // green (default)
+  Color(0xFF009688), // teal (default)
+  Color(0xFF4CAF50), // green
   Color(0xFF2196F3), // blue
   Color(0xFF9C27B0), // purple
   Color(0xFFFF9800), // orange
   Color(0xFFE53935), // red
-  Color(0xFF009688), // teal
 ];
 
 final mainColorProvider =

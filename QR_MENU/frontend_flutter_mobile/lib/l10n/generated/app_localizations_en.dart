@@ -2381,6 +2381,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemManagementImageUrlLabel => 'Image URL';
 
   @override
+  String get itemManagementImageUploadFailed => 'Image upload failed';
+
+  @override
   String get itemManagementUseUrl => 'Use URL';
 
   @override

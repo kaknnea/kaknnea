@@ -30,6 +30,10 @@
 	     same usage string frontend_flutter_barcode_scanner already uses. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is needed to scan barcodes.</string>
+	<!-- Added for image_picker's gallery source (product photo "upload
+	     from device") — POS-side equivalent added at the same time. -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to attach a photo to a product from your photo library.</string>
 	<!-- Added Day 15 for NetworkPrinterTransport (raw TCP socket to a
 	     network thermal printer on the local Wi-Fi) — confirmed absent
 	     from frontend-flutter-pos too, genuinely new for both projects. -->

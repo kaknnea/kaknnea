@@ -2386,6 +2386,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get itemManagementImageUrlLabel => 'URL រូបភាព';
 
   @override
+  String get itemManagementImageUploadFailed => 'ការផ្ទុករូបភាពឡើងបានបរាជ័យ';
+
+  @override
   String get itemManagementUseUrl => 'ប្រើ URL';
 
   @override

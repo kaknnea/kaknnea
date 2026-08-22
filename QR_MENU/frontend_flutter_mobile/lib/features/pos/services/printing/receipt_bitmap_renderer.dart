@@ -57,7 +57,8 @@ class ReceiptBitmapRenderer {
     ReceiptViewModel receipt,
     PrinterPaperSize paperSize,
   ) {
-    return renderWidgetImage(context, ReceiptContent(receipt: receipt), paperSize);
+    return renderWidgetImage(
+        context, ReceiptContent(receipt: receipt, forPrint: true), paperSize);
   }
 
   /// [renderImage], generalized to an arbitrary [child] widget instead of a
@@ -189,10 +190,26 @@ class ReceiptBitmapRenderer {
     }
   }
 
-  /// [renderImage], dithered to 1-bit for `Generator.imageRaster()` — direct
-  /// thermal (ESC/POS) printing is strictly black/white, and Floyd-Steinberg
-  /// dithering keeps Khmer glyph strokes legible instead of just
-  /// thresholding.
+  /// [renderImage], prepared for `Generator.imageRaster()` — direct thermal
+  /// (ESC/POS) printing is strictly black/white.
+  ///
+  /// This used to run Floyd-Steinberg dithering here. That turned out to be
+  /// actively harmful for a text-only document like a receipt: `imageRaster`
+  /// (in `esc_pos_utils_plus`'s `Generator._toRasterFormat`/
+  /// `_packBitsIntoBytes`) re-grayscales *and re-thresholds every pixel at a
+  /// fixed value of 127* no matter what we hand it — so the dithered
+  /// grayscale ramp was never actually preserved, only its per-pixel
+  /// noise. For a solid-colored stroke that's fine, but for anything near
+  /// the threshold (a thin numeral stroke, a Khmer diacritic) error
+  /// diffusion scatters that pixel run into an alternating on/off pattern —
+  /// a stroke that should print as one continuous line instead prints as a
+  /// broken row of dots (this is what dithering is *for* on a photo, where
+  /// it trades resolution for tonal range — the exact wrong trade for
+  /// text). [_prepareForThermal] darkens the render before that fixed
+  /// threshold instead, so a normal-weight stroke crosses it as one solid
+  /// shape rather than a scatter, while a faint/thin anti-aliased edge
+  /// (still keeping Khmer legible, per the original concern here) is
+  /// darkened enough to survive the cut rather than dithering away to nothing.
   Future<img.Image> render(
     BuildContext context,
     ReceiptViewModel receipt,
@@ -200,13 +217,13 @@ class ReceiptBitmapRenderer {
   ) async {
     final decoded = await renderImage(context, receipt, paperSize);
     return timePrintStageSync(
-      'receiptDither',
-      () => img.ditherImage(decoded, kernel: img.DitherKernel.floydSteinberg),
+      'receiptThermalPrep',
+      () => _prepareForThermal(decoded),
     );
   }
 
-  /// [renderWidgetImage], dithered to 1-bit for `Generator.imageRaster()` —
-  /// same reasoning as [render], generalized to an arbitrary [child] widget.
+  /// [renderWidgetImage], prepared for `Generator.imageRaster()` — same
+  /// reasoning as [render], generalized to an arbitrary [child] widget.
   Future<img.Image> renderWidget(
     BuildContext context,
     Widget child,
@@ -214,8 +231,15 @@ class ReceiptBitmapRenderer {
   ) async {
     final decoded = await renderWidgetImage(context, child, paperSize);
     return timePrintStageSync(
-      'receiptDither',
-      () => img.ditherImage(decoded, kernel: img.DitherKernel.floydSteinberg),
+      'receiptThermalPrep',
+      () => _prepareForThermal(decoded),
     );
   }
+
+  /// Darkens near-threshold pixels (anti-aliased text edges, thin Khmer
+  /// strokes) so they land solidly on the black side of `imageRaster`'s
+  /// fixed 127 grayscale threshold instead of flickering pixel-by-pixel
+  /// across it — see [render]'s doc comment for why this replaced dithering.
+  static img.Image _prepareForThermal(img.Image image) =>
+      img.adjustColor(image, gamma: 1.6);
 }

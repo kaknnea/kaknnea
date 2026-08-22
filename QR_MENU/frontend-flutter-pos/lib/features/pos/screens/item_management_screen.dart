@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../providers/product_provider.dart';
@@ -784,6 +786,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final TextEditingController _lowStockCtl;
   late final TextEditingController _imageUrlCtl;
   late final TextEditingController _descriptionCtl;
+  bool _uploadingImage = false;
 
   bool _active = true;
   bool _sellable = true;
@@ -945,15 +948,12 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.upload_file, size: 18),
                   label: Text(ctx.l10n.itemManagementUploadImage),
-                  onPressed: () async {
-                    // Start upload — backend returns the URL
-                    try {
-                      Navigator.of(ctx).pop('__uploading__');
-                      // Will be handled after dialog closes
-                    } catch (e) {
-                      Navigator.of(ctx).pop(null);
-                    }
-                  },
+                  // Closes the dialog first, then the actual device picker
+                  // + upload runs against this screen's own state below —
+                  // the dialog's own BuildContext is gone the moment a
+                  // system picker sheet takes over.
+                  onPressed: () =>
+                      Navigator.of(ctx).pop('__upload_from_device__'),
                 ),
               ),
             ],
@@ -968,8 +968,45 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       },
     );
 
-    if (result != null && result != '__uploading__') {
-      setState(() => _imageUrlCtl.text = result);
+    if (result == null) return;
+    if (result == '__upload_from_device__') {
+      await _uploadImageFromDevice();
+      return;
+    }
+    setState(() => _imageUrlCtl.text = result);
+  }
+
+  /// Opens the device's photo gallery, uploads the chosen image to the
+  /// existing `POST /api/media/upload` endpoint, and fills [_imageUrlCtl]
+  /// with the URL the backend returns — same `{url, path}` response shape
+  /// `ApiService.uploadFile` was already built for.
+  Future<void> _uploadImageFromDevice() async {
+    final XFile? picked = await ImagePicker()
+        .pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (picked == null || !mounted) return;
+
+    setState(() => _uploadingImage = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final result = await ref.read(apiServiceProvider).uploadFile(
+            '/api/media/upload',
+            bytes: bytes,
+            filename: picked.name,
+          );
+      final url = result['url'] as String?;
+      if (!mounted) return;
+      if (url != null && url.isNotEmpty) {
+        setState(() => _imageUrlCtl.text = url);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content:
+                Text('${context.l10n.itemManagementImageUploadFailed}: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _uploadingImage = false);
     }
   }
 
@@ -1566,15 +1603,24 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 // Upload button
                 SizedBox(
                   height: 48,
+                  width: 48,
                   child: ElevatedButton(
-                    onPressed: () => _pickImage(context),
+                    onPressed:
+                        _uploadingImage ? null : () => _pickImage(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: PosTheme.backgroundPage,
                       foregroundColor: PosTheme.textPrimary,
                       side: BorderSide(color: PosTheme.borderColor),
                       elevation: 0,
+                      padding: EdgeInsets.zero,
                     ),
-                    child: const Icon(Icons.upload, size: 20),
+                    child: _uploadingImage
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload, size: 20),
                   ),
                 ),
               ],

@@ -4545,6 +4545,12 @@ abstract class AppLocalizations {
   /// **'Upload Image'**
   String get itemManagementUploadImage;
 
+  /// No description provided for @itemManagementImageUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Image upload failed'**
+  String get itemManagementImageUploadFailed;
+
   /// No description provided for @itemManagementSkuRequired.
   ///
   /// In en, this message translates to:

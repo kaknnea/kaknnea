@@ -34,6 +34,13 @@ import java.util.List;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    /** Files/paths produced by `flutter build web`, served from src/main/resources/static. */
+    private static final String[] STATIC_WEB_APP_PATHS = {
+            "/", "/index.html", "/main.dart.js", "/flutter.js", "/flutter_bootstrap.js",
+            "/flutter_service_worker.js", "/manifest.json", "/version.json", "/favicon.png",
+            "/assets/**", "/canvaskit/**", "/icons/**"
+    };
+
     private final JwtAuthFilter jwtAuthFilter;
 
     @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost,http://localhost:3000,http://127.0.0.1:3000}")
@@ -81,6 +88,7 @@ public class SecurityConfig {
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
                             "/actuator/health", "/media/**", "/api/settings/public/**", "/api/public/qr/**").permitAll()
                     .requestMatchers("/ws/**").permitAll()
+                    .requestMatchers(HttpMethod.GET, STATIC_WEB_APP_PATHS).permitAll()
                     .anyRequest().authenticated());
             http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         } else {
@@ -89,6 +97,10 @@ public class SecurityConfig {
                     // Permit both /auth/... and /api/auth/... since frontend may call either path
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
                             "/actuator/health", "/media/**", "/api/settings/public/**", "/api/public/qr/**", "/ws/**").permitAll()
+                    // The Flutter web POS build is served as static files from this same jar
+                    // (src/main/resources/static) — the browser must load index.html/JS/assets
+                    // before the app can even show a login screen to obtain a JWT.
+                    .requestMatchers(HttpMethod.GET, STATIC_WEB_APP_PATHS).permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**")
                     .hasAnyRole("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT", "ADMIN")
                     .anyRequest().authenticated());

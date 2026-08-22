@@ -122,6 +122,7 @@ com/kaknnea/pos/controller/PurchaseAttachmentController.class
 com/kaknnea/pos/controller/FinanceController.class
 com/kaknnea/pos/repository/SupplierCatalogItemRepository.class
 com/kaknnea/pos/service/PurchasingWorkflowService.class
+com/kaknnea/pos/dto/ReservationDtos$ReservationResponse.class
 com/kaknnea/pos/dto/CartDtos$CartItemResponse.class
 com/kaknnea/pos/websocket/CustomerDisplayWebSocketHandler.class
 com/kaknnea/pos/dto/ProductDto.class
@@ -243,6 +244,7 @@ com/kaknnea/pos/dto/DeliveryNoteDtos$DeliveryNoteLineResponse.class
 com/kaknnea/pos/dto/TableDtos$TableQrTokenResponse.class
 com/kaknnea/pos/dto/ReceiptDtos$ReceiptPayment.class
 com/kaknnea/pos/dto/ReportDtos$PayableSummary.class
+com/kaknnea/pos/service/ReservationService.class
 com/kaknnea/pos/controller/SettingsController.class
 com/kaknnea/pos/dto/PurchasingWorkflowDtos$PurchaseDocumentLineResponse.class
 com/kaknnea/pos/domain/RecurringInvoiceTemplate.class
@@ -251,8 +253,10 @@ com/kaknnea/pos/repository/PurchaseActivityRepository.class
 com/kaknnea/pos/service/CategoryService.class
 com/kaknnea/pos/service/ProductService$SeedProduct.class
 com/kaknnea/pos/dto/ExpenseDtos$ExpenseSummary.class
+com/kaknnea/pos/repository/ReservationRepository.class
 com/kaknnea/pos/dto/PurchaseDtos.class
 com/kaknnea/pos/dto/ReportDtos$PaymentMovementReportResponse.class
+com/kaknnea/pos/controller/ReservationController.class
 com/kaknnea/pos/dto/HeldTicketDtos$AssignResponse.class
 com/kaknnea/pos/dto/ReportDtos$SalesDetail.class
 com/kaknnea/pos/domain/PayrollRun.class
@@ -375,6 +379,7 @@ com/kaknnea/pos/dto/CreditCollectionDtos$AllocationInput.class
 com/kaknnea/pos/domain/BusinessSettings.class
 com/kaknnea/pos/dto/PurchasingWorkflowDtos$GoodsReceiptRequest.class
 com/kaknnea/pos/domain/PurchaseRfqLine.class
+com/kaknnea/pos/dto/ReservationDtos$CreateRequest.class
 com/kaknnea/pos/dto/CartDtos$CartResponse.class
 com/kaknnea/pos/dto/CashEventDtos.class
 com/kaknnea/pos/dto/UserDtos$UserResponse.class
@@ -422,6 +427,7 @@ com/kaknnea/pos/repository/AuditLogRepository.class
 com/kaknnea/pos/repository/CurrencySettingRepository.class
 com/kaknnea/pos/dto/CustomerDtos$CustomerSearchResponse.class
 com/kaknnea/pos/dto/TransferDtos$TransferCreateRequest.class
+com/kaknnea/pos/dto/ReservationDtos.class
 com/kaknnea/pos/security/JwtUtil$JwtUser.class
 com/kaknnea/pos/dto/PurchasingWorkflowDtos$GoodsReceiptResponse.class
 com/kaknnea/pos/domain/Unit.class
@@ -459,6 +465,7 @@ com/kaknnea/pos/dto/ReportDtos$StockCountVarianceRow.class
 com/kaknnea/pos/util/SecurityUtil.class
 com/kaknnea/pos/service/ReportService.class
 com/kaknnea/pos/dto/PurchasingWorkflowDtos$PurchaseDashboardResponse.class
+com/kaknnea/pos/domain/Reservation.class
 com/kaknnea/pos/dto/CustomerDtos.class
 com/kaknnea/pos/dto/QrPublicDtos$QrOrderStatusResponse.class
 com/kaknnea/pos/dto/ModifierDtos$ModifierGroupRequest.class

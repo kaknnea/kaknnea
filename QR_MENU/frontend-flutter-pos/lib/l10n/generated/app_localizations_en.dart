@@ -2421,6 +2421,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemManagementUploadImage => 'Upload Image';
 
   @override
+  String get itemManagementImageUploadFailed => 'Image upload failed';
+
+  @override
   String get itemManagementSkuRequired => 'SKU is required';
 
   @override

@@ -94,7 +94,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         width: 64,
                         height: 64,
                         decoration: BoxDecoration(
-                          color: primary,
                           borderRadius:
                               BorderRadius.circular(PosTheme.radiusLarge),
                           boxShadow: [
@@ -105,13 +104,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ],
                         ),
-                        alignment: Alignment.center,
-                        child: const Text(
-                          'K',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                        child: ClipRRect(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusLarge),
+                          child: Image.asset(
+                            'assets/icons/app_icon.png',
+                            fit: BoxFit.cover,
                           ),
                         ),
                       ),

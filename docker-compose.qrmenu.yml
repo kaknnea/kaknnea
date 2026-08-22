@@ -1,0 +1,36 @@
+services:
+
+  # ────────────────────────────────────────────────
+  # QR Menu Spring Boot Backend — Java 21
+  # Uses the existing kaknnea-mysql container (separate database)
+  # ────────────────────────────────────────────────
+  backend:
+    image: ghcr.io/${GHCR_OWNER:-khetsothea}/kaknnea-qrmenu-backend:latest
+    container_name: kaknnea-qrmenu-backend
+    restart: unless-stopped
+    env_file: .env.qrmenu
+    environment:
+      SERVER_PORT: 8081
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: jdbc:mysql://kaknnea-mysql:3306/${DB_NAME:-kaknnea_pos_qr_menu}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      QR_BASE_URL: ${QR_BASE_URL:-http://38.242.243.27:8090}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+    volumes:
+      - qrmenu_uploads:/app/uploads
+    ports:
+      # Temporary: direct HTTP access until qrmenu.kaknnea.com DNS is set up.
+      # Once DNS + TLS are ready, remove this and go through kaknnea-admin's nginx instead.
+      - "8090:8081"
+    networks:
+      - kaknnea
+
+volumes:
+  qrmenu_uploads:
+
+networks:
+  kaknnea:
+    external: true
+    name: kaknnea-pos_kaknnea

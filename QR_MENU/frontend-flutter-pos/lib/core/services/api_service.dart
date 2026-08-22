@@ -225,16 +225,21 @@ class ApiService {
     }
   }
 
-  /// Upload a file via multipart/form-data.
+  /// Upload a file via multipart/form-data, from raw [bytes] rather than a
+  /// filesystem path — `MultipartFile.fromFile` needs `dart:io` and throws
+  /// `Unsupported operation` on Flutter web (an `XFile` from `image_picker`
+  /// on web has no real filesystem path anyway, just a blob URL), while
+  /// `MultipartFile.fromBytes` works identically on every platform.
   /// Returns the response body as a Map (expected: {url, path}).
   Future<Map<String, dynamic>> uploadFile(
     final String path, {
-    required final String filePath,
+    required final List<int> bytes,
+    required final String filename,
     final String fieldName = 'file',
   }) async {
     try {
       final formData = FormData.fromMap(<String, dynamic>{
-        fieldName: await MultipartFile.fromFile(filePath),
+        fieldName: MultipartFile.fromBytes(bytes, filename: filename),
       });
       final response = await _dio.post(path, data: formData);
       return response.data as Map<String, dynamic>;

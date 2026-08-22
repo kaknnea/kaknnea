@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/api_service.dart';
@@ -63,6 +64,7 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
   late final TextEditingController _initialStockCtl;
   late final TextEditingController _lowStockCtl;
   late final TextEditingController _imageUrlCtl;
+  bool _uploadingImage = false;
 
   int? _categoryId;
   String _productType = _kProductTypes.first;
@@ -132,6 +134,42 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
     _lowStockCtl.dispose();
     _imageUrlCtl.dispose();
     super.dispose();
+  }
+
+  /// Opens the device's photo gallery, uploads the chosen image to the
+  /// existing `POST /api/media/upload` endpoint, and fills [_imageUrlCtl]
+  /// with the URL the backend returns — same `{url, path}` response shape
+  /// `ApiService.uploadFile` was already built for. Mirrors
+  /// `frontend-flutter-pos/lib/features/pos/screens/item_management_screen
+  /// .dart`'s `_uploadImageFromDevice`.
+  Future<void> _uploadImageFromDevice() async {
+    final XFile? picked = await ImagePicker()
+        .pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (picked == null || !mounted) return;
+
+    setState(() => _uploadingImage = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final result = await ref.read(apiServiceProvider).uploadFile(
+            '/api/media/upload',
+            bytes: bytes,
+            filename: picked.name,
+          );
+      final url = result['url'] as String?;
+      if (!mounted) return;
+      if (url != null && url.isNotEmpty) {
+        setState(() => _imageUrlCtl.text = url);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content:
+                Text('${context.l10n.itemManagementImageUploadFailed}: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _uploadingImage = false);
+    }
   }
 
   Future<void> _save() async {
@@ -575,13 +613,42 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
               }),
             const SizedBox(height: PosTheme.spacingLg),
             _SectionHeader(l10n.itemManagementSectionImage),
-            TextFormField(
-              controller: _imageUrlCtl,
-              decoration: InputDecoration(
-                labelText: l10n.itemManagementImageUrlLabel,
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) => setState(() {}),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _imageUrlCtl,
+                    decoration: InputDecoration(
+                      labelText: l10n.itemManagementImageUrlLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: PosTheme.spacingSm),
+                SizedBox(
+                  height: 56,
+                  width: 48,
+                  child: ElevatedButton(
+                    onPressed: _uploadingImage ? null : _uploadImageFromDevice,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: PosTheme.backgroundPageOf(context),
+                      foregroundColor: PosTheme.textPrimaryOf(context),
+                      side: BorderSide(color: PosTheme.borderColorOf(context)),
+                      elevation: 0,
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: _uploadingImage
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload, size: 20),
+                  ),
+                ),
+              ],
             ),
             if (_imageUrlCtl.text.trim().isNotEmpty) ...[
               const SizedBox(height: PosTheme.spacingSm),

@@ -1,0 +1,78 @@
+name: Deploy QR Menu backend
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "QR_MENU/backend-spring-boot/**"
+      - ".github/workflows/deploy-qrmenu.yml"
+  workflow_dispatch: {}
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE: ghcr.io/${{ github.repository_owner }}/kaknnea-qrmenu-backend
+
+jobs:
+  build-and-push:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./QR_MENU/backend-spring-boot
+          file: ./QR_MENU/backend-spring-boot/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy:
+    name: Deploy on VPS
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: SSH to VPS and deploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT || 22 }}
+          script: |
+            set -euo pipefail
+            cd /opt/kaknnea-qrmenu
+            docker compose -f docker-compose.qrmenu.yml --env-file .env.qrmenu pull
+            docker compose -f docker-compose.qrmenu.yml --env-file .env.qrmenu up -d --remove-orphans
+
+            for i in {1..20}; do
+              if docker exec -i kaknnea-qrmenu-backend curl -s -f -o /dev/null http://localhost:8081/actuator/health; then
+                echo "QR Menu backend healthy"
+                exit 0
+              fi
+              echo "Waiting for backend health (attempt $i/20)..."
+              sleep 5
+            done
+
+            echo "ERROR: qrmenu backend did not become healthy after deploy" >&2
+            exit 1

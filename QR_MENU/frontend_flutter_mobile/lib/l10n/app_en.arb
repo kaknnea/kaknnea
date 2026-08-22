@@ -1236,6 +1236,7 @@
   "itemManagementEmptyStateDescription": "Create and manage the items sold at the POS.",
   "itemManagementProductImageTitle": "Product Image",
   "itemManagementImageUrlLabel": "Image URL",
+  "itemManagementImageUploadFailed": "Image upload failed",
   "itemManagementUseUrl": "Use URL",
   "itemManagementOrUploadFromDevice": "Or upload from device",
   "itemManagementUploadImage": "Upload Image",

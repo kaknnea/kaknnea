@@ -779,6 +779,7 @@
   "itemManagementUseUrl": "ប្រើ URL",
   "itemManagementOrUploadFromDevice": "ឬផ្ទុកឡើងពីឧបករណ៍",
   "itemManagementUploadImage": "ផ្ទុករូបភាពឡើង",
+  "itemManagementImageUploadFailed": "ការផ្ទុករូបភាពឡើងបានបរាជ័យ",
   "itemManagementSkuRequired": "ត្រូវការ SKU",
   "itemManagementBarcodeRequired": "ត្រូវការបាកូដ",
   "itemManagementKhmerNameRequired": "ត្រូវការឈ្មោះជាភាសាខ្មែរ",

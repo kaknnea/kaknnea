@@ -95,7 +95,7 @@ class WaitingNumberTicketContent extends StatelessWidget {
           Text(
             heading!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: Color(0xFF666666)),
+            style: const TextStyle(fontSize: 13, color: Color(0xFF000000)),
           ),
           const SizedBox(height: 10),
         ],
@@ -107,7 +107,7 @@ class WaitingNumberTicketContent extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF222222), width: 2),
+            border: Border.all(color: const Color(0xFF000000), width: 2),
             borderRadius: BorderRadius.circular(8),
           ),
           child: FittedBox(
@@ -123,7 +123,7 @@ class WaitingNumberTicketContent extends StatelessWidget {
           Text(
             instruction!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF666666)),
+            style: const TextStyle(fontSize: 11, color: Color(0xFF000000)),
           ),
         ],
       ],

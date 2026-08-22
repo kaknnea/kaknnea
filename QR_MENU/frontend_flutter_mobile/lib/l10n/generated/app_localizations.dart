@@ -4476,6 +4476,12 @@ abstract class AppLocalizations {
   /// **'Image URL'**
   String get itemManagementImageUrlLabel;
 
+  /// No description provided for @itemManagementImageUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Image upload failed'**
+  String get itemManagementImageUploadFailed;
+
   /// No description provided for @itemManagementUseUrl.
   ///
   /// In en, this message translates to:

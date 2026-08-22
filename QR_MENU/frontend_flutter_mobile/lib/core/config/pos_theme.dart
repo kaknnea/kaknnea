@@ -17,8 +17,10 @@ class PosTheme {
   // call site across the app picks up a newly-selected color automatically
   // the moment applyMainColor() runs — the state owner is
   // core/providers/main_color_provider.dart; this class only holds the
-  // current *resolved* Color for widgets to read synchronously.
-  static Color _mainColor = const Color(0xFF4CAF50);
+  // current *resolved* Color for widgets to read synchronously. Defaults
+  // to teal (kMainColorOptions.first) so nothing shifts for existing
+  // users before their saved preference loads.
+  static Color _mainColor = const Color(0xFF009688);
 
   static Color get primaryGreen => _mainColor;
   static Color get primaryGreenDark => _shade(_mainColor, -0.11);

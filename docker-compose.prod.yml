@@ -67,6 +67,7 @@ services:
     # For local/dev use, comment this volume line to use the self-signed cert generated in Dockerfile.
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
     networks:
       - kaknnea
       # ⚠️ WARNING: kaknnea_uat_proxy network ALSO has a service named "backend"

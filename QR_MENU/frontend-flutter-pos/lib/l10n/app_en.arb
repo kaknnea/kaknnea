@@ -1262,6 +1262,7 @@
   "itemManagementUseUrl": "Use URL",
   "itemManagementOrUploadFromDevice": "Or upload from device",
   "itemManagementUploadImage": "Upload Image",
+  "itemManagementImageUploadFailed": "Image upload failed",
   "itemManagementSkuRequired": "SKU is required",
   "itemManagementBarcodeRequired": "Barcode is required",
   "itemManagementKhmerNameRequired": "Khmer name is required",

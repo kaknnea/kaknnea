@@ -23,8 +23,12 @@ import 'printing/receipt_view_model.dart';
 import 'printing/thermal_printer_service.dart';
 import 'printing/ticket_line_widgets.dart';
 
-const _grey = PdfColor.fromInt(0xFF999999);
-const _greyDark = PdfColor.fromInt(0xFF666666);
+// Printer output must be pure black — light greys (0xFF999999 / 0xFF666666)
+// print faint-to-invisible on real thermal/driver printers, even though
+// they read fine as a screen hierarchy. Matches the equivalent flattening
+// in receipt_paper_view.dart's `_grey`/`_greyDark`.
+const _grey = PdfColors.black;
+const _greyDark = PdfColors.black;
 const _green = PdfColor.fromInt(0xFF4CAF50);
 
 /// Warning/pending color for a pre-payment bill's "UNPAID" status — mirrors
@@ -614,7 +618,7 @@ class PrintService {
           ],
         ),
         pw.SizedBox(height: ReceiptSpacing.smallGap),
-        pw.Divider(color: PdfColors.grey300, thickness: 0.75, height: 1),
+        pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
         pw.SizedBox(height: ReceiptSpacing.dividerGap),
 
         // ── Line items ──
@@ -743,7 +747,7 @@ class PrintService {
             textAlign: pw.TextAlign.center,
           ),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
-          pw.Divider(color: PdfColors.grey300, thickness: 0.75, height: 1),
+          pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
         ],
 
@@ -783,7 +787,7 @@ class PrintService {
       width: double.infinity,
       padding: const pw.EdgeInsets.symmetric(vertical: 6),
       decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey300),
+        border: pw.Border.all(color: PdfColors.black),
         borderRadius: pw.BorderRadius.circular(4),
       ),
       child: pw.Column(
@@ -950,7 +954,7 @@ pw.Widget _clipped(String text, pw.TextStyle style, {pw.TextAlign? textAlign}) {
 /// Mirrors the on-screen preview's dashed divider (`receipt_paper_view
 /// .dart`'s `_dashed`).
 pw.Widget _dashedDivider() => pw.Divider(
-  color: PdfColors.grey300,
+  color: PdfColors.black,
   thickness: 0.75,
   height: 1,
   borderStyle: pw.BorderStyle.dashed,

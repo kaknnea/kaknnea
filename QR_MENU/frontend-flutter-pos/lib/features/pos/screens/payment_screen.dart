@@ -1367,12 +1367,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             .map((code) {
                           final selected = code == _tenderCurrency;
                           return Padding(
-                            padding: const EdgeInsets.only(left: 6),
+                            padding: const EdgeInsets.only(left: 14),
                             child: GestureDetector(
                               onTap: () => _setTenderCurrency(code),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
+                                    horizontal: 24, vertical: 10),
                                 decoration: BoxDecoration(
                                   color: selected
                                       ? PosTheme.primaryGreen
@@ -1380,6 +1380,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                                   borderRadius: BorderRadius.circular(
                                       PosTheme.radiusPill),
                                   border: Border.all(
+                                      width: selected ? 2 : 1,
                                       color: selected
                                           ? PosTheme.primaryGreen
                                           : PosTheme.borderColorOf(context)),
@@ -1387,7 +1388,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                                 child: Text(
                                   '${_rates[code]?.symbol ?? code} $code',
                                   style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 28,
                                       fontWeight: FontWeight.w700,
                                       color: selected
                                           ? Colors.white

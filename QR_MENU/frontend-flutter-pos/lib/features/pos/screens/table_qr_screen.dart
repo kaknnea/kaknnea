@@ -133,9 +133,8 @@ class _TableQrScreenState extends ConsumerState<TableQrScreen> {
     if (token == null || token.isEmpty) return null;
     final base = menuBaseUrl?.trim();
     if (base == null || base.isEmpty) return null;
-    final normalizedBase = base.endsWith('/')
-        ? base.substring(0, base.length - 1)
-        : base;
+    final normalizedBase =
+        base.endsWith('/') ? base.substring(0, base.length - 1) : base;
     return '$normalizedBase/table/$token';
   }
 
@@ -215,8 +214,7 @@ class _TableQrScreenState extends ConsumerState<TableQrScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline,
-                size: 56, color: PosTheme.errorRed),
+            const Icon(Icons.error_outline, size: 56, color: PosTheme.errorRed),
             const SizedBox(height: 16),
             Text(context.l10n.tableQrLoadFailed(error),
                 textAlign: TextAlign.center),
@@ -309,8 +307,8 @@ class _TableQrScreenState extends ConsumerState<TableQrScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.refresh),
-                  label: Text(
-                      context.l10n.tableQrRegenerateButton.toUpperCase()),
+                  label:
+                      Text(context.l10n.tableQrRegenerateButton.toUpperCase()),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: PosTheme.errorRed,
                     side: const BorderSide(color: PosTheme.errorRed),
@@ -362,8 +360,7 @@ class _TableQrCard extends StatelessWidget {
             Text(
               table.displayName,
               textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
             if (table.section != null && table.section!.isNotEmpty) ...[
               const SizedBox(height: 2),
@@ -384,22 +381,24 @@ class _TableQrCard extends StatelessWidget {
               child: QrImageView(
                 data: qrData,
                 size: 200,
-                errorCorrectionLevel: QrErrorCorrectLevel.M,
+                // Level Q (25%) so printed table cards still scan when
+                // scratched/wiped/partially covered in real use. Level M
+                // (15%) is fine for on-screen scans but risks failure on
+                // worn printed cards.
+                errorCorrectionLevel: QrErrorCorrectLevel.Q,
               ),
             ),
             const SizedBox(height: 20),
             Text(
               context.l10n.tableQrScanToOrderEn,
               textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 2),
             Text(
               context.l10n.tableQrScanToOrderKm,
               textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
           ],
         ),

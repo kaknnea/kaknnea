@@ -215,7 +215,7 @@ abstract class AppLocalizations {
   /// No description provided for @tableInvalidSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Please rescan the QR code on your table, or ask a staff member for help.'**
+  /// **'This QR may be outdated or already replaced. Please ask a staff member for the current QR code for your table.'**
   String get tableInvalidSubtitle;
 
   /// No description provided for @tableInactiveTitle.

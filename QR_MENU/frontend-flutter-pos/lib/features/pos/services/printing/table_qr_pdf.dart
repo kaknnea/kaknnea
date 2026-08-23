@@ -58,11 +58,10 @@ class TableQrPdf {
     // pw.Page's build callback is synchronous, so this can't happen inside
     // it (same reasoning as a4_report_pdf.dart).
     final qrImage = await _renderQrImage(qrData);
-    final businessNameWidget =
-        (businessName != null && businessName.isNotEmpty)
-            ? await KhmerTextRasterizer.textOrImage(businessName,
-                fontSize: 16, bold: true)
-            : null;
+    final businessNameWidget = (businessName != null && businessName.isNotEmpty)
+        ? await KhmerTextRasterizer.textOrImage(businessName,
+            fontSize: 16, bold: true)
+        : null;
     final tableNameWidget = await KhmerTextRasterizer.textOrImage(
       tableDisplayName,
       fontSize: 20,
@@ -129,7 +128,9 @@ class TableQrPdf {
     final painter = QrPainter(
       data: data,
       version: QrVersions.auto,
-      errorCorrectionLevel: QrErrorCorrectLevel.M,
+      // Level Q (25%) for printed table cards — survives scratches/dirt/
+      // partial coverage better than the on-screen default M (15%).
+      errorCorrectionLevel: QrErrorCorrectLevel.Q,
       gapless: true,
       eyeStyle: const QrEyeStyle(color: Color(0xFF000000)),
       dataModuleStyle: const QrDataModuleStyle(color: Color(0xFF000000)),

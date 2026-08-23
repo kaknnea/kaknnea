@@ -67,7 +67,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get tableInvalidSubtitle =>
-      'សូមស្កេនកូដ QR នៅលើតុរបស់អ្នកម្ដងទៀត ឬសុំជំនួយពីបុគ្គលិក។';
+      'កូដ QR នេះប្រហែលជាហួសសុពលភាព ឬត្រូវបានជំនួសរួចហើយ។ សូមសុំកូដ QR ថ្មីពីបុគ្គលិកសម្រាប់តុរបស់អ្នក។';
 
   @override
   String get tableInactiveTitle => 'តុនេះមិនអាចប្រើបានទេ';

@@ -67,7 +67,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tableInvalidSubtitle =>
-      'Please rescan the QR code on your table, or ask a staff member for help.';
+      'This QR may be outdated or already replaced. Please ask a staff member for the current QR code for your table.';
 
   @override
   String get tableInactiveTitle => 'This table isn\'t available';

@@ -54,10 +54,15 @@ class _TableGateScreenState extends ConsumerState<TableGateScreen> {
     Widget body;
     switch (session.status) {
       case TableSessionStatus.invalidToken:
+        // Use the friendly l10n subtitle rather than the raw backend error
+        // (e.g. "Table not found"), which is terse and confusing for a
+        // customer. A token not resolving almost always means the printed
+        // QR is stale — the table was re-registered or the QR regenerated
+        // since it was printed — so guide the customer to get a fresh one.
         body = StatusMessageView(
           icon: Icons.qr_code_2,
           title: l10n.tableInvalidTitle,
-          subtitle: session.errorMessage ?? l10n.tableInvalidSubtitle,
+          subtitle: l10n.tableInvalidSubtitle,
           onRetry: _resolve,
           retryLabel: l10n.commonRetry,
         );

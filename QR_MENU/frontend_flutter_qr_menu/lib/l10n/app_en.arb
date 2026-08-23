@@ -22,7 +22,7 @@
   "tableLoadingTitle": "Finding your table...",
   "tableLoadingSubtitle": "Please wait a moment.",
   "tableInvalidTitle": "This QR code isn't recognized",
-  "tableInvalidSubtitle": "Please rescan the QR code on your table, or ask a staff member for help.",
+  "tableInvalidSubtitle": "This QR may be outdated or already replaced. Please ask a staff member for the current QR code for your table.",
   "tableInactiveTitle": "This table isn't available",
   "tableInactiveSubtitle": "Please ask a staff member for assistance.",
   "tableNetworkErrorTitle": "Can't connect right now",

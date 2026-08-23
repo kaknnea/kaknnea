@@ -70,6 +70,11 @@ const _gsV0RasterHeader = [0x1D, 0x76, 0x30];
 ReceiptViewModel _receipt({required bool khmer}) => ReceiptViewModel(
       language: khmer ? AppLanguage.km : AppLanguage.en,
       businessName: khmer ? 'ហាងកាហ្វេ' : 'KAKNNEA POS',
+      // Explicit ASCII currency so the English receipts stay on the fast
+      // native-text path (a null currency resolves to riel `៛`, which native
+      // ESC/POS text can't encode and would route to the bitmap path
+      // instead). Harmless for the Khmer variants, which always use bitmap.
+      currencyCode: 'USD',
       invoiceNumber: 'INV-1',
       date: '2026-08-09',
       time: '10:00:00',

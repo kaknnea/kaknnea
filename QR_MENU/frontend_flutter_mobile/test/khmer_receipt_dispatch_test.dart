@@ -77,6 +77,10 @@ const _gsV0RasterHeader = [0x1D, 0x76, 0x30];
 ReceiptViewModel _receipt({required bool khmer}) => ReceiptViewModel(
   language: khmer ? AppLanguage.km : AppLanguage.en,
   businessName: khmer ? 'ហាងកាហ្វេ' : 'KAKNNEA POS',
+  // Explicit ASCII currency so the English receipt stays on the fast
+  // native-text path (a null currency resolves to riel `៛`, which native
+  // ESC/POS text can't encode and would route to the bitmap path instead).
+  currencyCode: 'USD',
   invoiceNumber: 'INV-1',
   date: '2026-08-09',
   time: '10:00:00',
@@ -135,6 +139,46 @@ void main() {
           latin1.decode(bytes, allowInvalid: true).contains('Thank you'),
           isTrue,
         );
+      },
+    );
+
+    testWidgets(
+      'pure-Latin receipt priced in riel (null currency → default KHR) '
+      'routes to the bitmap path instead of crashing the native encoder',
+      (tester) async {
+        final ctx = await pumpContext(tester);
+        final fake = _FakeBitmapRenderer();
+        final builder = EscPosReceiptBuilder(bitmapRenderer: fake);
+        // No currencyCode → formatAmount() resolves to KHR → `៛` (U+17DB),
+        // which native ESC/POS ASCII text cannot encode. Must fall back to
+        // the bitmap path (regression for the _buildLatinText crash).
+        final receipt = ReceiptViewModel(
+          language: AppLanguage.en,
+          businessName: 'KAKNNEA POS',
+          invoiceNumber: 'INV-1',
+          date: '2026-08-09',
+          time: '10:00:00',
+          lines: const [
+            ReceiptLineViewModel(
+              name: 'Iced Coffee',
+              qty: 1,
+              unitPrice: 1,
+              lineTotal: 1,
+            ),
+          ],
+          subtotal: 1,
+          total: 1,
+          footer: 'Thank you',
+        );
+        expect(receipt.containsKhmer, isFalse);
+
+        final bytes = await tester.runAsync(
+          () => builder.build(ctx, receipt, PrinterPaperSize.mm80),
+        );
+
+        // Bitmap path used (not native text), and no encode crash.
+        expect(fake.renderCalls, 1);
+        expect(_containsBytes(bytes!, _gsV0RasterHeader), isTrue);
       },
     );
 
@@ -251,8 +295,7 @@ void main() {
         expect(fake.renderImageCalls, 1);
         final text = String.fromCharCodes(bytes!);
         expect(
-          text.contains('/Subtype /Image') ||
-              text.contains('/Subtype/Image'),
+          text.contains('/Subtype /Image') || text.contains('/Subtype/Image'),
           isTrue,
         );
       },

@@ -29,6 +29,22 @@ class BrokenService extends TableService {
   Future<TableStats> getStats() async {
     throw Exception('fail');
   }
+
+  @override
+  Future<RestaurantTable> createTable(TableCreateRequest request) async {
+    throw Exception('fail');
+  }
+
+  @override
+  Future<RestaurantTable> updateTable(
+      int id, TableUpdateRequest request) async {
+    throw Exception('fail');
+  }
+
+  @override
+  Future<void> deleteTable(int id) async {
+    throw Exception('fail');
+  }
 }
 
 void main() {

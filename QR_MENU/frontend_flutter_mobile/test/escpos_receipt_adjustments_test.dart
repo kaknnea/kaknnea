@@ -38,11 +38,17 @@ void main() {
         items: const [],
         paidAmount: 24.35,
         invoiceNumber: 'TEST-0001',
+        // Explicit ASCII currency so this stays on the fast native-text
+        // path (see _nativeTextIsAsciiSafe in escpos_receipt_builder.dart —
+        // a null/unknown currency resolves to riel `៛`, which native ESC/POS
+        // text can't encode and would route to the bitmap path instead).
+        currency: 'USD',
       );
       expect(
         receipt.containsKhmer,
         isFalse,
-        reason: 'this must exercise the fast native-text path, not the '
+        reason:
+            'this must exercise the fast native-text path, not the '
             'Khmer bitmap fallback',
       );
 
@@ -96,7 +102,8 @@ void main() {
       expect(
         order,
         equals(order.toList()..sort()),
-        reason: 'adjustment rows must print in discount/delivery/other/tax '
+        reason:
+            'adjustment rows must print in discount/delivery/other/tax '
             'order',
       );
     },

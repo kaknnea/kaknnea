@@ -69,6 +69,40 @@
   "settingsPaymentMethods": "វិធីទូទាត់",
   "settingsPosSettings": "ការកំណត់លក់ទំនិញ",
   "settingsCurrencies": "រូបិយប័ណ្ណ",
+  "settingsSampleData": "ទិន្នន័យគំរូ",
+  "settingsSampleDataDescription": "បង្កើតប្រភេទទំនិញ និងទំនិញរួចរាល់ភ្លាមៗ ដោយប្រើតម្លៃពិតនៅកម្ពុជា (គិតជារៀល) សម្រាប់ប្រភេទអាជីវកម្មជាក់លាក់មួយ។",
+  "settingsSampleDataBusinessType": "ប្រភេទអាជីវកម្ម",
+  "settingsSampleDataResetFirst": "លុបទិន្នន័យចាស់ទាំងអស់មុននឹងបង្កើតថ្មី",
+  "settingsSampleDataResetWarning": "សកម្មភាពនេះនឹងលុបទំនិញ ប្រភេទទំនិញ ការលក់ និងស្តុកទាំងអស់ជាអចិន្ត្រៃយ៍ មុននឹងបង្កើតទិន្នន័យគំរូថ្មី។ មិនអាចត្រឡប់វិញបានទេ។",
+  "settingsSampleDataGenerate": "បង្កើតទិន្នន័យគំរូ",
+  "settingsSampleDataConfirmTitle": "បង្កើតទិន្នន័យគំរូ?",
+  "settingsSampleDataConfirmMessage": "សកម្មភាពនេះនឹងបង្កើតប្រភេទទំនិញ និងទំនិញសម្រាប់ {type}។",
+  "@settingsSampleDataConfirmMessage": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSampleDataSuccess": "បានបង្កើតប្រភេទទំនិញ {categories} និងទំនិញ {products}",
+  "@settingsSampleDataSuccess": {
+    "placeholders": {
+      "categories": {
+        "type": "int"
+      },
+      "products": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBusinessTypeCoffeeShop": "ហាងកាហ្វេ",
+  "settingsBusinessTypeRestaurant": "ភោជនីយដ្ឋាន",
+  "settingsBusinessTypeMart": "ហាងទំនិញ",
+  "settingsBusinessTypeBakery": "ហាងនំប៉័ង",
+  "settingsBusinessTypeSalon": "ហាងសម្អែង",
+  "settingsBusinessTypeMeatballRetail": "លក់ប្រហិត",
+  "settingsBusinessTypeWholesale": "លក់ដុំ",
+  "settingsBusinessTypeProduction": "ផលិតកម្ម",
   "settingsCurrencySymbol": "និមិត្តសញ្ញា",
   "settingsExchangeRatePerUsd": "អត្រាប្តូរប្រាក់ (ក្នុង ១ ដុល្លារ)",
   "settingsDarkMode": "របៀបងងឹត",
@@ -697,6 +731,8 @@
   "itemManagementUseUrl": "ប្រើ URL",
   "itemManagementOrUploadFromDevice": "ឬផ្ទុកឡើងពីឧបករណ៍",
   "itemManagementUploadImage": "ផ្ទុករូបភាពឡើង",
+  "itemManagementUploadingImage": "កំពុងផ្ទុករូបភាពឡើង…",
+  "itemManagementUploadFailed": "ការផ្ទុករូបភាពឡើងបានបរាជ័យ",
   "itemManagementSkuRequired": "ត្រូវការ SKU",
   "itemManagementBarcodeRequired": "ត្រូវការបាកូដ",
   "itemManagementKhmerNameRequired": "ត្រូវការឈ្មោះជាភាសាខ្មែរ",

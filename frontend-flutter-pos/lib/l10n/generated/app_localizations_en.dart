@@ -218,6 +218,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCurrencies => 'Currencies';
 
   @override
+  String get settingsSampleData => 'Sample Data';
+
+  @override
+  String get settingsSampleDataDescription =>
+      'Instantly generate ready-to-use categories and products with real Cambodia pricing (in KHR) for a specific business type.';
+
+  @override
+  String get settingsSampleDataBusinessType => 'Business Type';
+
+  @override
+  String get settingsSampleDataResetFirst => 'Reset all existing data first';
+
+  @override
+  String get settingsSampleDataResetWarning =>
+      'This permanently deletes all products, categories, sales and stock before generating new sample data. This cannot be undone.';
+
+  @override
+  String get settingsSampleDataGenerate => 'Generate Sample Data';
+
+  @override
+  String get settingsSampleDataConfirmTitle => 'Generate sample data?';
+
+  @override
+  String settingsSampleDataConfirmMessage(String type) {
+    return 'This will create categories and products for $type.';
+  }
+
+  @override
+  String settingsSampleDataSuccess(int categories, int products) {
+    return 'Created $categories categories and $products products';
+  }
+
+  @override
+  String get settingsBusinessTypeCoffeeShop => 'Coffee Shop';
+
+  @override
+  String get settingsBusinessTypeRestaurant => 'Restaurant';
+
+  @override
+  String get settingsBusinessTypeMart => 'Mart / Grocery';
+
+  @override
+  String get settingsBusinessTypeBakery => 'Bakery';
+
+  @override
+  String get settingsBusinessTypeSalon => 'Salon';
+
+  @override
+  String get settingsBusinessTypeMeatballRetail => 'Meatball Retail';
+
+  @override
+  String get settingsBusinessTypeWholesale => 'Wholesale';
+
+  @override
+  String get settingsBusinessTypeProduction => 'Production';
+
+  @override
   String get settingsCurrencySymbol => 'Symbol';
 
   @override
@@ -2274,6 +2331,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get itemManagementUploadImage => 'Upload Image';
+
+  @override
+  String get itemManagementUploadingImage => 'Uploading image…';
+
+  @override
+  String get itemManagementUploadFailed => 'Image upload failed';
 
   @override
   String get itemManagementSkuRequired => 'SKU is required';

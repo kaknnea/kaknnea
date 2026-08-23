@@ -6,6 +6,7 @@ import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/held_ticket_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/cart_panel.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 
@@ -60,7 +61,8 @@ void main() {
       overrides: [
         heldTicketServiceProvider.overrideWith((ref) => heldService),
         cartProvider.overrideWith((ref) {
-          cartNotifier = CartNotifier(FakeCartService(), ref);
+          cartNotifier =
+              CartNotifier(FakeCartService(), WaitingNumberService(), ref);
           return cartNotifier;
         }),
       ],
@@ -87,7 +89,8 @@ void main() {
       overrides: [
         heldTicketServiceProvider.overrideWith((ref) => heldService),
         cartProvider.overrideWith((ref) {
-          cartNotifier = CartNotifier(FakeCartService(), ref);
+          cartNotifier =
+              CartNotifier(FakeCartService(), WaitingNumberService(), ref);
           return cartNotifier;
         }),
       ],
@@ -120,7 +123,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         cartProvider.overrideWith((ref) {
-          cartNotifier = CartNotifier(FakeCartService(), ref);
+          cartNotifier =
+              CartNotifier(FakeCartService(), WaitingNumberService(), ref);
           return cartNotifier;
         }),
       ],

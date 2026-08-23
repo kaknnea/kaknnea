@@ -243,6 +243,26 @@ class ApiService {
     }
   }
 
+  /// Upload raw bytes via multipart/form-data — the only option on Flutter
+  /// Web, where picked files have no `dart:io` filesystem path, only bytes.
+  /// Returns the response body as a Map (expected: {url, path}).
+  Future<Map<String, dynamic>> uploadBytes(
+    final String path, {
+    required final Uint8List bytes,
+    required final String filename,
+    final String fieldName = 'file',
+  }) async {
+    try {
+      final formData = FormData.fromMap(<String, dynamic>{
+        fieldName: MultipartFile.fromBytes(bytes, filename: filename),
+      });
+      final response = await _dio.post(path, data: formData);
+      return response.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Exception _handleError(final DioException error) {
     var message = 'An error occurred';
 

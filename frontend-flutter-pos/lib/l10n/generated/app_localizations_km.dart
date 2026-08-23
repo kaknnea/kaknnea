@@ -218,6 +218,64 @@ class AppLocalizationsKm extends AppLocalizations {
   String get settingsCurrencies => 'រូបិយប័ណ្ណ';
 
   @override
+  String get settingsSampleData => 'ទិន្នន័យគំរូ';
+
+  @override
+  String get settingsSampleDataDescription =>
+      'បង្កើតប្រភេទទំនិញ និងទំនិញរួចរាល់ភ្លាមៗ ដោយប្រើតម្លៃពិតនៅកម្ពុជា (គិតជារៀល) សម្រាប់ប្រភេទអាជីវកម្មជាក់លាក់មួយ។';
+
+  @override
+  String get settingsSampleDataBusinessType => 'ប្រភេទអាជីវកម្ម';
+
+  @override
+  String get settingsSampleDataResetFirst =>
+      'លុបទិន្នន័យចាស់ទាំងអស់មុននឹងបង្កើតថ្មី';
+
+  @override
+  String get settingsSampleDataResetWarning =>
+      'សកម្មភាពនេះនឹងលុបទំនិញ ប្រភេទទំនិញ ការលក់ និងស្តុកទាំងអស់ជាអចិន្ត្រៃយ៍ មុននឹងបង្កើតទិន្នន័យគំរូថ្មី។ មិនអាចត្រឡប់វិញបានទេ។';
+
+  @override
+  String get settingsSampleDataGenerate => 'បង្កើតទិន្នន័យគំរូ';
+
+  @override
+  String get settingsSampleDataConfirmTitle => 'បង្កើតទិន្នន័យគំរូ?';
+
+  @override
+  String settingsSampleDataConfirmMessage(String type) {
+    return 'សកម្មភាពនេះនឹងបង្កើតប្រភេទទំនិញ និងទំនិញសម្រាប់ $type។';
+  }
+
+  @override
+  String settingsSampleDataSuccess(int categories, int products) {
+    return 'បានបង្កើតប្រភេទទំនិញ $categories និងទំនិញ $products';
+  }
+
+  @override
+  String get settingsBusinessTypeCoffeeShop => 'ហាងកាហ្វេ';
+
+  @override
+  String get settingsBusinessTypeRestaurant => 'ភោជនីយដ្ឋាន';
+
+  @override
+  String get settingsBusinessTypeMart => 'ហាងទំនិញ';
+
+  @override
+  String get settingsBusinessTypeBakery => 'ហាងនំប៉័ង';
+
+  @override
+  String get settingsBusinessTypeSalon => 'ហាងសម្អែង';
+
+  @override
+  String get settingsBusinessTypeMeatballRetail => 'លក់ប្រហិត';
+
+  @override
+  String get settingsBusinessTypeWholesale => 'លក់ដុំ';
+
+  @override
+  String get settingsBusinessTypeProduction => 'ផលិតកម្ម';
+
+  @override
   String get settingsCurrencySymbol => 'និមិត្តសញ្ញា';
 
   @override
@@ -2280,6 +2338,12 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get itemManagementUploadImage => 'ផ្ទុករូបភាពឡើង';
+
+  @override
+  String get itemManagementUploadingImage => 'កំពុងផ្ទុករូបភាពឡើង…';
+
+  @override
+  String get itemManagementUploadFailed => 'ការផ្ទុករូបភាពឡើងបានបរាជ័យ';
 
   @override
   String get itemManagementSkuRequired => 'ត្រូវការ SKU';

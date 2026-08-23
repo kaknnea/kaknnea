@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../providers/product_provider.dart';
@@ -903,72 +905,112 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     super.dispose();
   }
 
-  /// Pick an image: show dialog with URL entry or upload from file.
+  /// Pick an image: show dialog with URL entry or upload from device.
   Future<void> _pickImage(BuildContext context) async {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) {
         final urlCtl = TextEditingController();
-        return AlertDialog(
-          title: Text(ctx.l10n.itemManagementProductImageTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: urlCtl,
-                decoration: InputDecoration(
-                  labelText: ctx.l10n.itemManagementImageUrlLabel,
-                  hintText: 'https://...',
-                  border: const OutlineInputBorder(),
-                  isDense: true,
+        var isUploading = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(ctx.l10n.itemManagementProductImageTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: urlCtl,
+                  enabled: !isUploading,
+                  decoration: InputDecoration(
+                    labelText: ctx.l10n.itemManagementImageUrlLabel,
+                    hintText: 'https://...',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.link, size: 18),
-                  label: Text(ctx.l10n.itemManagementUseUrl),
-                  onPressed: () {
-                    final url = urlCtl.text.trim();
-                    if (url.isNotEmpty) Navigator.of(ctx).pop(url);
-                  },
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.link, size: 18),
+                    label: Text(ctx.l10n.itemManagementUseUrl),
+                    onPressed: isUploading
+                        ? null
+                        : () {
+                            final url = urlCtl.text.trim();
+                            if (url.isNotEmpty) Navigator.of(ctx).pop(url);
+                          },
+                  ),
                 ),
-              ),
-              const Divider(height: 24),
-              Text(ctx.l10n.itemManagementOrUploadFromDevice,
-                  style:
-                      TextStyle(fontSize: 12, color: PosTheme.textSecondary)),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.upload_file, size: 18),
-                  label: Text(ctx.l10n.itemManagementUploadImage),
-                  onPressed: () async {
-                    // Start upload — backend returns the URL
-                    try {
-                      Navigator.of(ctx).pop('__uploading__');
-                      // Will be handled after dialog closes
-                    } catch (e) {
-                      Navigator.of(ctx).pop(null);
-                    }
-                  },
+                const Divider(height: 24),
+                Text(ctx.l10n.itemManagementOrUploadFromDevice,
+                    style: TextStyle(
+                        fontSize: 12, color: PosTheme.textSecondary)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: isUploading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.upload_file, size: 18),
+                    label: Text(isUploading
+                        ? ctx.l10n.itemManagementUploadingImage
+                        : ctx.l10n.itemManagementUploadImage),
+                    onPressed: isUploading
+                        ? null
+                        : () async {
+                            final picked = await FilePicker.platform.pickFiles(
+                              type: FileType.image,
+                              withData: true,
+                            );
+                            if (picked == null || picked.files.isEmpty) {
+                              return;
+                            }
+                            final file = picked.files.first;
+                            if (file.bytes == null) return;
+
+                            setDialogState(() => isUploading = true);
+                            try {
+                              final response = await apiService.uploadBytes(
+                                '/api/media/upload',
+                                bytes: file.bytes!,
+                                filename: file.name,
+                              );
+                              final url = response['url'] as String?;
+                              if (url != null) Navigator.of(ctx).pop(url);
+                            } catch (e) {
+                              setDialogState(() => isUploading = false);
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        '${ctx.l10n.itemManagementUploadFailed}: $e'),
+                                    backgroundColor: PosTheme.errorRed,
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                  ),
                 ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed:
+                    isUploading ? null : () => Navigator.of(ctx).pop(null),
+                child: Text(ctx.l10n.commonCancel),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: Text(ctx.l10n.commonCancel),
-            ),
-          ],
         );
       },
     );
 
-    if (result != null && result != '__uploading__') {
+    if (result != null) {
       setState(() => _imageUrlCtl.text = result);
     }
   }

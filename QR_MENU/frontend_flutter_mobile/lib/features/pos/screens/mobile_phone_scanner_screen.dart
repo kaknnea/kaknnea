@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../services/scanner_relay_role.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/pairing_qr_data.dart';
 import 'pairing_qr_scan_screen.dart';
@@ -31,7 +32,7 @@ class MobilePhoneScannerScreen extends StatefulWidget {
 
 class _MobilePhoneScannerScreenState extends State<MobilePhoneScannerScreen> {
   final TextEditingController _serverController = TextEditingController(
-    text: 'http://192.168.1.101:8081',
+    text: AppConfig.baseUrl,
   );
   final TextEditingController _sessionController = TextEditingController();
   final ScannerRelayClient _relay = ScannerRelayClient();
@@ -157,8 +158,9 @@ class _MobilePhoneScannerScreenState extends State<MobilePhoneScannerScreen> {
           break;
         case 'barcode_ack':
           _lastBarcode = message.value;
-          _statusMessage =
-              context.l10n.phoneScanScreenBarcodeSent(message.value ?? '');
+          _statusMessage = context.l10n.phoneScanScreenBarcodeSent(
+            message.value ?? '',
+          );
           break;
         case 'pos_disconnected':
           _statusMessage = context.l10n.phoneScanScreenPosEndedSession;
@@ -243,19 +245,12 @@ class _MobilePhoneScannerScreenState extends State<MobilePhoneScannerScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Icon(
-            Icons.phone_android,
-            size: 64,
-            color: Colors.green,
-          ),
+          const Icon(Icons.phone_android, size: 64, color: Colors.green),
           const SizedBox(height: 16),
           Text(
             context.l10n.phoneScanScreenConnectHeadline,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
@@ -300,9 +295,7 @@ class _MobilePhoneScannerScreenState extends State<MobilePhoneScannerScreen> {
             autocorrect: false,
             maxLength: 8,
             inputFormatters: [
-              FilteringTextInputFormatter.allow(
-                RegExp(r'[A-Za-z2-9]'),
-              ),
+              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z2-9]')),
             ],
             decoration: InputDecoration(
               labelText: context.l10n.phoneScanScreenSessionCodeLabel,
@@ -343,10 +336,7 @@ class _MobilePhoneScannerScreenState extends State<MobilePhoneScannerScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        MobileScanner(
-          controller: _cameraController,
-          onDetect: _onDetect,
-        ),
+        MobileScanner(controller: _cameraController, onDetect: _onDetect),
         IgnorePointer(
           child: Center(
             child: Container(
@@ -378,8 +368,7 @@ class _MobilePhoneScannerScreenState extends State<MobilePhoneScannerScreen> {
                   if (_lastBarcode != null) ...[
                     const SizedBox(height: 8),
                     Text(
-                      context.l10n
-                          .phoneScanScreenLastBarcode(_lastBarcode!),
+                      context.l10n.phoneScanScreenLastBarcode(_lastBarcode!),
                       style: const TextStyle(
                         color: Colors.greenAccent,
                         fontWeight: FontWeight.w700,

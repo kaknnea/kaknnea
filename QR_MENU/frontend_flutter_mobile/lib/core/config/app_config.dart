@@ -8,18 +8,21 @@ import 'package:flutter/foundation.dart';
 /// the exact same backend contract. See DAY_04.md for the full mapping.
 // ignore: avoid_classes_with_only_static_members
 class AppConfig {
-  /// Same three-platform switch as `[OLD/SOURCE]` — the Android branch uses
-  /// a real LAN IP (not the `10.0.2.2` emulator alias) because that's what
-  /// the source project already relies on for its dev backend. Kept
-  /// identical here rather than "fixed", per the source-of-truth rule — see
-  /// DAY_04.md "Problems Found" for why this may need to be a per-developer
-  /// override in a real multi-machine mobile dev setup.
+  /// Same three-platform switch as `[OLD/SOURCE]` — but the API base URL is
+  /// now configurable at build time via `--dart-define=API_BASE_URL=...` and
+  /// the hardcoded developer LAN IP (`192.168.1.101`) has been removed so a
+  /// released build never points at one developer's private address.
+  ///
+  /// For local device testing, pass the dev machine's LAN address explicitly,
+  /// e.g. `flutter run --dart-define=API_BASE_URL=http://192.168.1.x:8081`.
+  static const String _apiBaseUrlOverride = String.fromEnvironment(
+    'API_BASE_URL',
+  );
+
   static String get baseUrl {
+    if (_apiBaseUrlOverride.isNotEmpty) return _apiBaseUrlOverride;
     if (kIsWeb) return 'http://localhost:8081';
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://192.168.1.101:8081';
-    }
-    return 'http://localhost:8081';
+    return 'http://localhost:8081'; // Android/desktop fallback for local dev only
   }
 
   static String get apiBaseUrl => baseUrl;

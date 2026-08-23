@@ -512,6 +512,108 @@ abstract class AppLocalizations {
   /// **'Currencies'**
   String get settingsCurrencies;
 
+  /// No description provided for @settingsSampleData.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample Data'**
+  String get settingsSampleData;
+
+  /// No description provided for @settingsSampleDataDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Instantly generate ready-to-use categories and products with real Cambodia pricing (in KHR) for a specific business type.'**
+  String get settingsSampleDataDescription;
+
+  /// No description provided for @settingsSampleDataBusinessType.
+  ///
+  /// In en, this message translates to:
+  /// **'Business Type'**
+  String get settingsSampleDataBusinessType;
+
+  /// No description provided for @settingsSampleDataResetFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all existing data first'**
+  String get settingsSampleDataResetFirst;
+
+  /// No description provided for @settingsSampleDataResetWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes all products, categories, sales and stock before generating new sample data. This cannot be undone.'**
+  String get settingsSampleDataResetWarning;
+
+  /// No description provided for @settingsSampleDataGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate Sample Data'**
+  String get settingsSampleDataGenerate;
+
+  /// No description provided for @settingsSampleDataConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate sample data?'**
+  String get settingsSampleDataConfirmTitle;
+
+  /// No description provided for @settingsSampleDataConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will create categories and products for {type}.'**
+  String settingsSampleDataConfirmMessage(String type);
+
+  /// No description provided for @settingsSampleDataSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Created {categories} categories and {products} products'**
+  String settingsSampleDataSuccess(int categories, int products);
+
+  /// No description provided for @settingsBusinessTypeCoffeeShop.
+  ///
+  /// In en, this message translates to:
+  /// **'Coffee Shop'**
+  String get settingsBusinessTypeCoffeeShop;
+
+  /// No description provided for @settingsBusinessTypeRestaurant.
+  ///
+  /// In en, this message translates to:
+  /// **'Restaurant'**
+  String get settingsBusinessTypeRestaurant;
+
+  /// No description provided for @settingsBusinessTypeMart.
+  ///
+  /// In en, this message translates to:
+  /// **'Mart / Grocery'**
+  String get settingsBusinessTypeMart;
+
+  /// No description provided for @settingsBusinessTypeBakery.
+  ///
+  /// In en, this message translates to:
+  /// **'Bakery'**
+  String get settingsBusinessTypeBakery;
+
+  /// No description provided for @settingsBusinessTypeSalon.
+  ///
+  /// In en, this message translates to:
+  /// **'Salon'**
+  String get settingsBusinessTypeSalon;
+
+  /// No description provided for @settingsBusinessTypeMeatballRetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Meatball Retail'**
+  String get settingsBusinessTypeMeatballRetail;
+
+  /// No description provided for @settingsBusinessTypeWholesale.
+  ///
+  /// In en, this message translates to:
+  /// **'Wholesale'**
+  String get settingsBusinessTypeWholesale;
+
+  /// No description provided for @settingsBusinessTypeProduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Production'**
+  String get settingsBusinessTypeProduction;
+
   /// No description provided for @settingsCurrencySymbol.
   ///
   /// In en, this message translates to:
@@ -4280,6 +4382,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Upload Image'**
   String get itemManagementUploadImage;
+
+  /// No description provided for @itemManagementUploadingImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading image…'**
+  String get itemManagementUploadingImage;
+
+  /// No description provided for @itemManagementUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Image upload failed'**
+  String get itemManagementUploadFailed;
 
   /// No description provided for @itemManagementSkuRequired.
   ///

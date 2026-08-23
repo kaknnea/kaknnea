@@ -10,9 +10,14 @@ class AppConfig {
     'API_BASE_URL',
   );
 
-  static String get apiBaseUrl => _apiBaseUrlOverride.isNotEmpty
-      ? _apiBaseUrlOverride
-      : 'http://192.168.1.101:8081';
+  static String get apiBaseUrl {
+    // Local-dev default only. Production/customer-facing builds MUST pass
+    // --dart-define=API_BASE_URL=https://your-backend.example.com — a localhost
+    // fallback will never be reachable from a phone opening a scanned QR code.
+    return _apiBaseUrlOverride.isNotEmpty
+        ? _apiBaseUrlOverride
+        : 'http://localhost:8081';
+  }
 
   static const String appName = 'QR Menu';
 

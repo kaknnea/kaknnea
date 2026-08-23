@@ -5,6 +5,7 @@ import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/product_grid.dart';
 
 // simple fake cart service for tests
@@ -45,8 +46,8 @@ void main() {
     );
 
     final container = ProviderContainer();
-    final cartNotifier =
-        CartNotifier(FakeCartService(), container as Ref<Object?>);
+    final cartNotifier = CartNotifier(
+        FakeCartService(), WaitingNumberService(), container as Ref<Object?>);
 
     await tester.pumpWidget(ProviderScope(
       overrides: [

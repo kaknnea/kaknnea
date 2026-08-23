@@ -66,6 +66,11 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   bool _savingTax = false;
   bool _savingPrinters = false;
 
+  String _sampleBusinessType = 'COFFEE_SHOP';
+  bool _sampleResetFirst = false;
+  bool _sampleGenerating = false;
+  String? _sampleResult;
+
   late final TextEditingController _languageCtl;
   String? _selectedCurrencyCode;
   late final TextEditingController _receiptFooterCtl;
@@ -435,6 +440,122 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         _currencies[index] = currency;
       });
       _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
+    }
+  }
+
+  /// Confirms, then calls `POST /api/products/seed-samples` (backend
+  /// ProductController) to generate a ready-to-use category/product catalog
+  /// — real Khmer names and Cambodia-realistic KHR pricing — for the
+  /// selected business type. The backend already ships this seed data for
+  /// every type below; this screen is just the missing front door to it.
+  Future<void> _generateSampleData() async {
+    final l10n = context.l10n;
+    final typeLabel = _businessTypeLabel(l10n, _sampleBusinessType);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.settingsSampleDataConfirmTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.settingsSampleDataConfirmMessage(typeLabel)),
+            if (_sampleResetFirst) ...[
+              const SizedBox(height: PosTheme.spacingMd),
+              Text(
+                l10n.settingsSampleDataResetWarning,
+                style: const TextStyle(
+                    color: PosTheme.errorRed, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            style: _sampleResetFirst
+                ? FilledButton.styleFrom(backgroundColor: PosTheme.errorRed)
+                : null,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.settingsSampleDataGenerate),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _sampleGenerating = true;
+      // Clear any previous result so stale feedback isn't shown during the
+      // next run.
+      _sampleResult = null;
+    });
+    try {
+      final api = ref.read(apiServiceProvider);
+      final response = await api.post<Map<String, dynamic>>(
+        '/api/products/seed-samples',
+        data: {
+          'businessType': _sampleBusinessType,
+          'resetAll': _sampleResetFirst,
+        },
+      );
+      final categoriesCreated = (response['categoriesCreated'] as num?) ?? 0;
+      final productsCreated = (response['productsCreated'] as num?) ?? 0;
+      if (!mounted) return;
+      setState(() {
+        // The backend is idempotent by SKU: on a request run (no reset) it
+        // updates existing items and only counts NEW categories/products.
+        // Reflect that so the message is accurate on re-runs.
+        _sampleResult = l10n.settingsSampleDataSuccess(
+            categoriesCreated.toInt(), productsCreated.toInt());
+      });
+      _toast(_sampleResult!, isError: false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sampleResult = e is ApiException ? e.message : l10n.errorGeneric;
+      });
+      _toast(_sampleResult!, isError: true);
+    } finally {
+      if (mounted) setState(() => _sampleGenerating = false);
+    }
+  }
+
+  static const List<String> _sampleBusinessTypes = [
+    'COFFEE_SHOP',
+    'RESTAURANT',
+    'MART',
+    'BAKERY',
+    'SALON',
+    'MEATBALL_RETAIL',
+    'WHOLESALE',
+    'PRODUCTION',
+  ];
+
+  String _businessTypeLabel(AppLocalizations l10n, String type) {
+    switch (type) {
+      case 'COFFEE_SHOP':
+        return l10n.settingsBusinessTypeCoffeeShop;
+      case 'RESTAURANT':
+        return l10n.settingsBusinessTypeRestaurant;
+      case 'MART':
+        return l10n.settingsBusinessTypeMart;
+      case 'BAKERY':
+        return l10n.settingsBusinessTypeBakery;
+      case 'SALON':
+        return l10n.settingsBusinessTypeSalon;
+      case 'MEATBALL_RETAIL':
+        return l10n.settingsBusinessTypeMeatballRetail;
+      case 'WHOLESALE':
+        return l10n.settingsBusinessTypeWholesale;
+      case 'PRODUCTION':
+        return l10n.settingsBusinessTypeProduction;
+      default:
+        return type;
     }
   }
 
@@ -854,6 +975,112 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                                   ),
                                 )
                                 .toList(),
+                      ),
+                      _SectionCard(
+                        title: l10n.settingsSampleData,
+                        icon: Icons.auto_awesome,
+                        children: [
+                          Text(
+                            l10n.settingsSampleDataDescription,
+                            style: TextStyle(
+                                fontSize: PosTheme.fontSizeSm,
+                                color: PosTheme.textSecondaryOf(context)),
+                          ),
+                          const SizedBox(height: PosTheme.spacingMd),
+                          Text(l10n.settingsSampleDataBusinessType,
+                              style: TextStyle(
+                                  fontSize: PosTheme.fontSizeSm,
+                                  fontWeight: FontWeight.w600,
+                                  color: PosTheme.textPrimaryOf(context))),
+                          const SizedBox(height: PosTheme.spacingSm),
+                          Wrap(
+                            spacing: PosTheme.spacingSm,
+                            runSpacing: PosTheme.spacingSm,
+                            children: _sampleBusinessTypes
+                                .map((type) => ChoiceChip(
+                                      label:
+                                          Text(_businessTypeLabel(l10n, type)),
+                                      selected: _sampleBusinessType == type,
+                                      onSelected: _sampleGenerating
+                                          ? null
+                                          : (selected) {
+                                              if (selected) {
+                                                setState(() {
+                                                  _sampleBusinessType = type;
+                                                  // A different profile is
+                                                  // about to be generated, so
+                                                  // drop the previous result.
+                                                  _sampleResult = null;
+                                                });
+                                              }
+                                            },
+                                    ))
+                                .toList(),
+                          ),
+                          const SizedBox(height: PosTheme.spacingMd),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _sampleResetFirst,
+                            onChanged: _sampleGenerating
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      _sampleResetFirst = value;
+                                      _sampleResult = null;
+                                    });
+                                  },
+                            title: Text(l10n.settingsSampleDataResetFirst),
+                            subtitle: _sampleResetFirst
+                                ? Text(
+                                    l10n.settingsSampleDataResetWarning,
+                                    style: const TextStyle(
+                                        color: PosTheme.errorRed, fontSize: 12),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(height: PosTheme.spacingSm),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _sampleGenerating
+                                  ? null
+                                  : _generateSampleData,
+                              icon: _sampleGenerating
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2))
+                                  : const Icon(Icons.auto_awesome, size: 18),
+                              label: Text(l10n.settingsSampleDataGenerate),
+                            ),
+                          ),
+                          if (_sampleResult != null) ...[
+                            const SizedBox(height: PosTheme.spacingMd),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  _sampleGenerating
+                                      ? Icons.hourglass_top
+                                      : Icons.info_outline,
+                                  size: 16,
+                                  color: PosTheme.textSecondaryOf(context),
+                                ),
+                                const SizedBox(width: PosTheme.spacingSm),
+                                Expanded(
+                                  child: Text(
+                                    _sampleResult!,
+                                    style: TextStyle(
+                                      fontSize: PosTheme.fontSizeSm,
+                                      color: PosTheme.textSecondaryOf(context),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),

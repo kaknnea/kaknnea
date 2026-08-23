@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/cart_footer.dart';
 
 import 'test_l10n_helper.dart';
@@ -27,7 +28,8 @@ void main() {
   testWidgets('CartFooter shows totals and handles adjustments',
       (tester) async {
     final container = ProviderContainer(overrides: [
-      cartProvider.overrideWith((ref) => CartNotifier(FakeCartService(), ref)),
+      cartProvider.overrideWith((ref) =>
+          CartNotifier(FakeCartService(), WaitingNumberService(), ref)),
     ]);
     await tester.pumpWidget(
       UncontrolledProviderScope(

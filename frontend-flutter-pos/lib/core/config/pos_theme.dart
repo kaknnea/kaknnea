@@ -20,9 +20,9 @@ class PosTheme {
   // (persistence + the Riverpod provider UI reads/writes) is
   // core/providers/main_color_provider.dart; this class only holds the
   // current *resolved* Color for widgets to read synchronously. Defaults
-  // to the original brand green so nothing shifts for existing users
-  // before their saved preference loads.
-  static Color _mainColor = const Color(0xFF4CAF50);
+  // to the app's default teal so nothing shifts before the saved
+  // preference (or the default) loads from main_color_provider.dart.
+  static Color _mainColor = const Color(0xFF009688);
 
   static Color get primaryGreen => _mainColor;
   static Color get primaryGreenDark => _shade(_mainColor, -0.11);

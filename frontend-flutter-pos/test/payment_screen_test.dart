@@ -4,7 +4,8 @@ import 'package:frontend_flutter_pos/features/pos/screens/payment_screen.dart';
 
 void main() {
   testWidgets('payment screen entry and review flow', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: PaymentScreen(total: 50.0)));
+    await tester.pumpWidget(
+        MaterialApp(home: PaymentScreen(total: 50.0, waitingNumber: 1)));
     await tester.pumpAndSettle();
 
     expect(find.text('Total due: \$50.00'), findsOneWidget);

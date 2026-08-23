@@ -5,6 +5,7 @@ import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 
@@ -74,7 +75,7 @@ void main() {
       productServiceProvider.overrideWithValue(FakeProductService(products)),
       cartProvider.overrideWith(
           (final StateNotifierProviderRef<CartNotifier, CartState> ref) =>
-              CartNotifier(FakeCartService(), ref)),
+              CartNotifier(FakeCartService(), WaitingNumberService(), ref)),
     ]);
 
     final ref = container.read;
@@ -92,7 +93,7 @@ void main() {
       productServiceProvider.overrideWithValue(FakeProductService([])),
       cartProvider.overrideWith(
           (final StateNotifierProviderRef<CartNotifier, CartState> ref) =>
-              CartNotifier(FakeCartService(), ref)),
+              CartNotifier(FakeCartService(), WaitingNumberService(), ref)),
     ]);
     final ref = container.read;
     await container.read(productsProvider.notifier).loadProducts();

@@ -76,6 +76,40 @@
   "settingsPaymentMethods": "Payment Methods",
   "settingsPosSettings": "POS Settings",
   "settingsCurrencies": "Currencies",
+  "settingsSampleData": "Sample Data",
+  "settingsSampleDataDescription": "Instantly generate ready-to-use categories and products with real Cambodia pricing (in KHR) for a specific business type.",
+  "settingsSampleDataBusinessType": "Business Type",
+  "settingsSampleDataResetFirst": "Reset all existing data first",
+  "settingsSampleDataResetWarning": "This permanently deletes all products, categories, sales and stock before generating new sample data. This cannot be undone.",
+  "settingsSampleDataGenerate": "Generate Sample Data",
+  "settingsSampleDataConfirmTitle": "Generate sample data?",
+  "settingsSampleDataConfirmMessage": "This will create categories and products for {type}.",
+  "@settingsSampleDataConfirmMessage": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSampleDataSuccess": "Created {categories} categories and {products} products",
+  "@settingsSampleDataSuccess": {
+    "placeholders": {
+      "categories": {
+        "type": "int"
+      },
+      "products": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBusinessTypeCoffeeShop": "Coffee Shop",
+  "settingsBusinessTypeRestaurant": "Restaurant",
+  "settingsBusinessTypeMart": "Mart / Grocery",
+  "settingsBusinessTypeBakery": "Bakery",
+  "settingsBusinessTypeSalon": "Salon",
+  "settingsBusinessTypeMeatballRetail": "Meatball Retail",
+  "settingsBusinessTypeWholesale": "Wholesale",
+  "settingsBusinessTypeProduction": "Production",
   "settingsCurrencySymbol": "Symbol",
   "settingsExchangeRatePerUsd": "Exchange rate (per 1 USD)",
   "settingsDarkMode": "Dark mode",
@@ -1180,6 +1214,8 @@
   "itemManagementUseUrl": "Use URL",
   "itemManagementOrUploadFromDevice": "Or upload from device",
   "itemManagementUploadImage": "Upload Image",
+  "itemManagementUploadingImage": "Uploading image…",
+  "itemManagementUploadFailed": "Image upload failed",
   "itemManagementSkuRequired": "SKU is required",
   "itemManagementBarcodeRequired": "Barcode is required",
   "itemManagementKhmerNameRequired": "Khmer name is required",

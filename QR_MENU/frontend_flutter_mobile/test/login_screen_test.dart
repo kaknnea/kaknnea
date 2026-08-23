@@ -28,8 +28,11 @@ class _FakeAuthService extends AuthService {
   Future<String?> getToken() async => null;
 
   @override
-  Future<AuthResponse> login(String email, String password,
-      {String? terminalId}) async {
+  Future<AuthResponse> login(
+    String email,
+    String password, {
+    String? terminalId,
+  }) async {
     if (shouldFail) throw Exception('Invalid credentials');
     return const AuthResponse(token: 'fake.jwt.token', user: _user);
   }
@@ -40,26 +43,27 @@ class _FakeAuthService extends AuthService {
 /// throws) — no route table needed since `Navigator.pushReplacementNamed`
 /// is never called on those paths.
 Widget _wrapFormOnly(AuthService service) => ProviderScope(
-      overrides: [authServiceProvider.overrideWithValue(service)],
-      child: MaterialApp(
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('en'), Locale('km')],
-        home: const LoginScreen(),
-      ),
-    );
+  overrides: [authServiceProvider.overrideWithValue(service)],
+  child: MaterialApp(
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: const [Locale('en'), Locale('km')],
+    home: const LoginScreen(),
+  ),
+);
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('shows validation errors for empty email/password',
-      (tester) async {
+  testWidgets('shows validation errors for empty email/password', (
+    tester,
+  ) async {
     final service = _FakeAuthService();
     await tester.pumpWidget(_wrapFormOnly(service));
     await tester.pumpAndSettle();
@@ -74,8 +78,7 @@ void main() {
     expect(find.text('Please enter your password'), findsOneWidget);
   });
 
-  testWidgets(
-      'failed login: reproduces a real [OLD/SOURCE] defect — the error '
+  testWidgets('failed login: reproduces a real [OLD/SOURCE] defect — the error '
       'SnackBar never shows, because AuthNotifier.login() swallows the '
       'exception into AsyncValue.error instead of rethrowing, so '
       '_login()\'s catch block is unreachable dead code. See DAY_04.md '
@@ -93,8 +96,7 @@ void main() {
     expect(find.textContaining('Login failed'), findsNothing);
   });
 
-  testWidgets(
-      'successful login swaps MobileApp.home from LoginScreen to the '
+  testWidgets('successful login swaps MobileApp.home from LoginScreen to the '
       'post-login screen', (tester) async {
     final service = _FakeAuthService();
 
@@ -104,13 +106,23 @@ void main() {
     // useful when `home:` is the thing deciding what "/" builds (see
     // DAY_04.md "Problems Found" for why a bespoke `routes['/']` table
     // can't reproduce this).
-    await tester.pumpWidget(ProviderScope(
-      overrides: [authServiceProvider.overrideWithValue(service)],
-      child: const MobileApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authServiceProvider.overrideWithValue(service)],
+        child: const MobileApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
 
+    // Fields start empty (no hardcoded demo creds on the screen) — enter
+    // valid credentials so the form validator passes and login actually
+    // runs. The fake service accepts any email/password.
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'owner@kaknnea.local',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Password123!');
     await tester.tap(find.widgetWithText(ElevatedButton, 'LOGIN'));
     await tester.pumpAndSettle();
 

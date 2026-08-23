@@ -365,7 +365,22 @@ public class ProductService {
         }
 
         private void resetAllCommerceData() {
-                entityManager.createNativeQuery("SET FOREIGN_KEY_CHECKS=0").executeUpdate();
+                // Safety net: if the FK checks are disabled for the reset below,
+                // ALWAYS re-enable them afterwards — even if a DELETE throws and
+                // the surrounding @Transactional rolls back. FOREIGN_KEY_CHECKS is
+                // session-scoped, so leaving it 0 on a pooled connection would leak
+                // into unrelated subsequent requests (data corruption risk).
+                // The deletes below are already ordered child-before-parent, so the
+                // FK-checks toggle is only a defensive backstop.
+                try {
+                        entityManager.createNativeQuery("SET FOREIGN_KEY_CHECKS=0").executeUpdate();
+                        deleteResetTables();
+                } finally {
+                        entityManager.createNativeQuery("SET FOREIGN_KEY_CHECKS=1").executeUpdate();
+                }
+        }
+
+        private void deleteResetTables() {
                 entityManager.createNativeQuery("DELETE FROM payment_audit_log").executeUpdate();
                 entityManager.createNativeQuery("DELETE FROM transactions").executeUpdate();
                 entityManager.createNativeQuery("DELETE FROM payments").executeUpdate();
@@ -388,7 +403,6 @@ public class ProductService {
                 entityManager.createNativeQuery("DELETE FROM categories").executeUpdate();
                 entityManager.createNativeQuery("DELETE FROM customer_credit_accounts").executeUpdate();
                 entityManager.createNativeQuery("UPDATE customers SET credit_balance = 0").executeUpdate();
-                entityManager.createNativeQuery("SET FOREIGN_KEY_CHECKS=1").executeUpdate();
         }
 
         private SeedPlan buildSeedPlan(String businessType) {
@@ -749,83 +763,134 @@ public class ProductService {
                         this.products = products;
                 }
 
+                /**
+                 * A real Phnom Penh Khmer coffee-shop menu (ហាងកាហ្វេ) — the iced
+                 * condensed-milk coffee, sugarcane juice, kuy teav and num pang here
+                 * are what an actual PP shop sells, not a generic international
+                 * cafe menu.
+                 */
                 private static SeedPlan coffeeShop() {
                         Map<String, String> categoryKm = new HashMap<>();
                         categoryKm.put("Coffee", "កាហ្វេ");
                         categoryKm.put("Tea & Coolers", "តែ និងភេសជ្ជៈត្រជាក់");
+                        categoryKm.put("Khmer Breakfast", "អាហារពេលព្រឹកខ្មែរ");
                         categoryKm.put("Pastries", "នំប៉័ង និងកុម្មង់");
                         categoryKm.put("Combos", "ឈុតកុម្ម៉ូ");
-                        List<String> categories = List.of("Coffee", "Tea & Coolers", "Pastries", "Combos");
+                        List<String> categories = List.of("Coffee", "Tea & Coolers", "Khmer Breakfast", "Pastries", "Combos");
                         List<SeedProduct> products = new ArrayList<>();
-                        products.add(new SeedProduct("CF-001", "880100001", "Americano", "អាមេរិកាណូ", "Coffee",
-                                        new BigDecimal("2800"), new BigDecimal("6500")));
-                        products.add(new SeedProduct("CF-002", "880100002", "Cafe Latte", "កាហ្វេឡាតេ", "Coffee",
+                        products.add(new SeedProduct("CF-001", "880100001", "Iced Black Coffee", "កាហ្វេទឹកកកខ្មៅ", "Coffee",
+                                        new BigDecimal("1800"), new BigDecimal("5000")));
+                        products.add(new SeedProduct("CF-002", "880100002", "Iced Coffee with Condensed Milk", "កាហ្វេទឹកដោះគោកក", "Coffee",
+                                        new BigDecimal("2200"), new BigDecimal("6000")));
+                        products.add(new SeedProduct("CF-003", "880100003", "Cafe Latte", "កាហ្វេឡាតេ", "Coffee",
                                         new BigDecimal("3400"), new BigDecimal("7500")));
-                        products.add(new SeedProduct("CF-003", "880100003", "Caramel Frappe", "ហ្វ្រាប៉េការ៉ាមែល", "Coffee",
-                                        new BigDecimal("4200"), new BigDecimal("9200")));
-                        products.add(new SeedProduct("TC-001", "880100004", "Iced Lemon Tea", "តែលេមុនត្រជាក់", "Tea & Coolers",
+                        products.add(new SeedProduct("TC-001", "880100004", "Iced Lemon Tea", "តែក្រូចឆ្មារត្រជាក់", "Tea & Coolers",
                                         new BigDecimal("1800"), new BigDecimal("4500")));
-                        products.add(new SeedProduct("TC-002", "880100005", "Lychee Soda", "សូដាលីជី", "Tea & Coolers",
-                                        new BigDecimal("2100"), new BigDecimal("5000")));
-                        products.add(new SeedProduct("PS-001", "880100006", "Butter Croissant", "ក្រូសង់ប៊ឺ", "Pastries",
+                        products.add(new SeedProduct("TC-002", "880100005", "Sugarcane Juice", "ទឹកអំពៅ", "Tea & Coolers",
+                                        new BigDecimal("1200"), new BigDecimal("3500")));
+                        products.add(new SeedProduct("TC-003", "880100006", "Thai Milk Tea", "តែទឹកដោះគោ", "Tea & Coolers",
+                                        new BigDecimal("2400"), new BigDecimal("6000")));
+                        products.add(new SeedProduct("KB-001", "880100007", "Kuy Teav Phnom Penh", "គុយទាវភ្នំពេញ", "Khmer Breakfast",
+                                        new BigDecimal("3500"), new BigDecimal("8000")));
+                        products.add(new SeedProduct("KB-002", "880100008", "Grilled Pork with Rice", "បាយសាច់ជូរ", "Khmer Breakfast",
+                                        new BigDecimal("4000"), new BigDecimal("9000")));
+                        products.add(new SeedProduct("PS-001", "880100009", "Butter Croissant", "ក្រូសង់ប៊ឺ", "Pastries",
                                         new BigDecimal("2200"), new BigDecimal("4800")));
-                        products.add(new SeedProduct("PS-002", "880100007", "Blueberry Muffin", "មហ្វិនប៊្លូប៊ឺរី", "Pastries",
-                                        new BigDecimal("2400"), new BigDecimal("5200")));
-                        products.add(new SeedProduct("CB-001", "880100008", "Latte and Croissant Set", "ឡាតេ និងក្រូសង់", "Combos",
+                        products.add(new SeedProduct("PS-002", "880100010", "Cambodian Sandwich", "នំបុ័ងសាច់", "Pastries",
+                                        new BigDecimal("2600"), new BigDecimal("6000")));
+                        products.add(new SeedProduct("CB-001", "880100011", "Latte and Croissant Set", "ឡាតេ និងក្រូសង់", "Combos",
                                         new BigDecimal("5200"), new BigDecimal("11000")));
+                        products.add(new SeedProduct("CB-002", "880100012", "Kuy Teav and Iced Coffee Set", "គុយទាវ និងកាហ្វេទឹកកក", "Combos",
+                                        new BigDecimal("5000"), new BigDecimal("12500")));
                         return new SeedPlan(categories, categoryKm, products);
                 }
 
+                /**
+                 * A real Phnom Penh Khmer restaurant menu — national/iconic dishes
+                 * (Fish Amok, Beef Lok Lak, Prahok Ktis, Kuy Teav, Nom Banh Chok) with
+                 * the sour fish soup Cambodians actually call Somlor Machu, not the
+                 * Thai Tom Yum the old placeholder menu had.
+                 */
                 private static SeedPlan restaurant() {
                         Map<String, String> categoryKm = new HashMap<>();
-                        categoryKm.put("Starters", "ម្ហូបបើកឆាក");
+                        categoryKm.put("Starters", "ម្ហូបចាប់ផ្តើម");
                         categoryKm.put("Main Dishes", "ម្ហូបចម្បង");
+                        categoryKm.put("Noodle & Rice", "មី និងបាយ");
                         categoryKm.put("Drinks", "ភេសជ្ជៈ");
                         categoryKm.put("Desserts", "បង្អែម");
-                        List<String> categories = List.of("Starters", "Main Dishes", "Drinks", "Desserts");
+                        List<String> categories = List.of("Starters", "Main Dishes", "Noodle & Rice", "Drinks", "Desserts");
                         List<SeedProduct> products = new ArrayList<>();
                         products.add(new SeedProduct("RS-ST-001", "880200001", "Fresh Spring Rolls", "ណែមស្រស់", "Starters",
                                         new BigDecimal("3500"), new BigDecimal("7000")));
-                        products.add(new SeedProduct("RS-ST-002", "880200002", "Chicken Wings", "ស្លាបមាន់", "Starters",
-                                        new BigDecimal("4200"), new BigDecimal("8500")));
+                        products.add(new SeedProduct("RS-ST-002", "880200002", "Fermented Fish Dip with Vegetables", "ប្រហុកខ្ទិះ", "Starters",
+                                        new BigDecimal("4000"), new BigDecimal("8500")));
+                        products.add(new SeedProduct("RS-ST-003", "880200013", "Papaya Salad", "បុកល្ហុង", "Starters",
+                                        new BigDecimal("3000"), new BigDecimal("6000")));
                         products.add(new SeedProduct("RS-MD-001", "880200003", "Beef Lok Lak", "ឡុកឡាក់គោ", "Main Dishes",
                                         new BigDecimal("9000"), new BigDecimal("18000")));
-                        products.add(new SeedProduct("RS-MD-002", "880200004", "Fried Rice Seafood", "បាយឆាសមុទ្រ", "Main Dishes",
-                                        new BigDecimal("8500"), new BigDecimal("17000")));
-                        products.add(new SeedProduct("RS-MD-003", "880200005", "Tom Yum Soup", "ស៊ុបទុំយាំ", "Main Dishes",
+                        products.add(new SeedProduct("RS-MD-002", "880200004", "Fish Amok", "អាម៉ុកត្រី", "Main Dishes",
+                                        new BigDecimal("9500"), new BigDecimal("19000")));
+                        products.add(new SeedProduct("RS-MD-003", "880200005", "Khmer Red Curry", "ការីខ្មែរ", "Main Dishes",
+                                        new BigDecimal("8800"), new BigDecimal("17500")));
+                        products.add(new SeedProduct("RS-MD-004", "880200006", "Sour Fish Soup", "សម្លម្ជូរត្រី", "Main Dishes",
                                         new BigDecimal("7800"), new BigDecimal("15500")));
-                        products.add(new SeedProduct("RS-DR-001", "880200006", "Fresh Orange Juice", "ទឹកក្រូចស្រស់", "Drinks",
+                        products.add(new SeedProduct("RS-NR-001", "880200007", "Kuy Teav Phnom Penh", "គុយទាវភ្នំពេញ", "Noodle & Rice",
+                                        new BigDecimal("3800"), new BigDecimal("8000")));
+                        products.add(new SeedProduct("RS-NR-002", "880200008", "Khmer Noodles", "នំបញ្ចុក", "Noodle & Rice",
+                                        new BigDecimal("3500"), new BigDecimal("7000")));
+                        products.add(new SeedProduct("RS-NR-003", "880200014", "Stir-Fried Rice Noodles", "លតឆា", "Noodle & Rice",
+                                        new BigDecimal("4000"), new BigDecimal("8000")));
+                        products.add(new SeedProduct("RS-DR-001", "880200009", "Fresh Orange Juice", "ទឹកក្រូចស្រស់", "Drinks",
                                         new BigDecimal("2800"), new BigDecimal("6000")));
-                        products.add(new SeedProduct("RS-DS-001", "880200007", "Mango Sticky Rice", "បាយដំណើបស្វាយ", "Desserts",
+                        products.add(new SeedProduct("RS-DR-002", "880200010", "Sugarcane Juice", "ទឹកអំពៅ", "Drinks",
+                                        new BigDecimal("1200"), new BigDecimal("3500")));
+                        products.add(new SeedProduct("RS-DS-001", "880200011", "Mango Sticky Rice", "បាយដំណើបស្វាយ", "Desserts",
                                         new BigDecimal("4200"), new BigDecimal("8000")));
-                        products.add(new SeedProduct("RS-DS-002", "880200008", "Coconut Jelly", "ចាហួយដូង", "Desserts",
+                        products.add(new SeedProduct("RS-DS-002", "880200012", "Coconut Jelly", "ចាហួយដូង", "Desserts",
                                         new BigDecimal("1800"), new BigDecimal("4200")));
                         return new SeedPlan(categories, categoryKm, products);
                 }
 
+                /**
+                 * A real Phnom Penh mini-mart (ហាងលក់ទំនិញ) carries the same
+                 * branded packaged goods as any convenience store, plus the Khmer
+                 * pantry staples every household buys there — prahok, fish sauce,
+                 * jasmine rice, palm sugar, kroeung. That "Pantry Staples" category
+                 * is what makes this feel like an actual Cambodian shop and not a
+                 * generic international mini-mart.
+                 */
                 private static SeedPlan mart() {
                         Map<String, String> categoryKm = new HashMap<>();
+                        categoryKm.put("Pantry Staples", "គ្រឿងទេស និងអាហារគោល");
                         categoryKm.put("Packaged Foods", "អាហារវេចខ្ចប់");
                         categoryKm.put("Drinks", "ភេសជ្ជៈ");
                         categoryKm.put("Household", "សម្ភារៈប្រើប្រាស់");
                         categoryKm.put("Personal Care", "ថែទាំផ្ទាល់ខ្លួន");
-                        List<String> categories = List.of("Packaged Foods", "Drinks", "Household", "Personal Care");
+                        List<String> categories = List.of("Pantry Staples", "Packaged Foods", "Drinks", "Household", "Personal Care");
                         List<SeedProduct> products = new ArrayList<>();
-                        products.add(new SeedProduct("MT-PF-001", "880300001", "Instant Noodles 6 Pack", "មីកញ្ចប់ ៦", "Packaged Foods",
+                        products.add(new SeedProduct("MT-PS-001", "880300001", "Fermented Fish Paste", "ប្រហុក", "Pantry Staples",
+                                        new BigDecimal("6500"), new BigDecimal("9500")));
+                        products.add(new SeedProduct("MT-PS-002", "880300002", "Fish Sauce 750ml", "ទឹកត្រី ៧៥០មល", "Pantry Staples",
+                                        new BigDecimal("3200"), new BigDecimal("4800")));
+                        products.add(new SeedProduct("MT-PS-003", "880300003", "Jasmine Rice 5kg", "អង្ករក្រអូប ៥គក", "Pantry Staples",
+                                        new BigDecimal("13000"), new BigDecimal("16500")));
+                        products.add(new SeedProduct("MT-PS-004", "880300004", "Palm Sugar", "ស្ករត្នោត", "Pantry Staples",
+                                        new BigDecimal("4500"), new BigDecimal("6500")));
+                        products.add(new SeedProduct("MT-PF-001", "880300005", "Instant Noodles 6 Pack", "មីកញ្ចប់ ៦", "Packaged Foods",
                                         new BigDecimal("2800"), new BigDecimal("4200")));
-                        products.add(new SeedProduct("MT-PF-002", "880300002", "Butter Crackers", "នំបុ័ងប្រៃ", "Packaged Foods",
+                        products.add(new SeedProduct("MT-PF-002", "880300006", "Butter Crackers", "នំបុ័ងប្រៃ", "Packaged Foods",
                                         new BigDecimal("1500"), new BigDecimal("2600")));
-                        products.add(new SeedProduct("MT-DR-001", "880300003", "Cola 1.5L", "កូកា ១.៥លីត្រ", "Drinks",
+                        products.add(new SeedProduct("MT-DR-001", "880300007", "Cola 1.5L", "កូកា ១.៥លីត្រ", "Drinks",
                                         new BigDecimal("3200"), new BigDecimal("4700")));
-                        products.add(new SeedProduct("MT-DR-002", "880300004", "Energy Drink Can", "ភេសជ្ជៈកម្លាំង", "Drinks",
+                        products.add(new SeedProduct("MT-DR-002", "880300008", "Energy Drink Can", "ភេសជ្ជៈកម្លាំង", "Drinks",
                                         new BigDecimal("1800"), new BigDecimal("2900")));
-                        products.add(new SeedProduct("MT-HH-001", "880300005", "Dishwashing Liquid", "សាប៊ូលាងចាន", "Household",
+                        products.add(new SeedProduct("MT-HH-001", "880300009", "Dishwashing Liquid", "សាប៊ូលាងចាន", "Household",
                                         new BigDecimal("4200"), new BigDecimal("6500")));
-                        products.add(new SeedProduct("MT-HH-002", "880300006", "Laundry Powder 900g", "ម្សៅបោកខោអាវ ៩០០ក្រាម", "Household",
+                        products.add(new SeedProduct("MT-HH-002", "880300010", "Laundry Powder 900g", "ម្សៅបោកខោអាវ ៩០០ក្រាម", "Household",
                                         new BigDecimal("3900"), new BigDecimal("5900")));
-                        products.add(new SeedProduct("MT-PC-001", "880300007", "Shampoo 340ml", "សាប៊ូកក់សក់ ៣៤០មល", "Personal Care",
+                        products.add(new SeedProduct("MT-PC-001", "880300011", "Shampoo 340ml", "សាប៊ូកក់សក់ ៣៤០មល", "Personal Care",
                                         new BigDecimal("4600"), new BigDecimal("7200")));
-                        products.add(new SeedProduct("MT-PC-002", "880300008", "Toothpaste Family Size", "ថ្នាំដុសធ្មេញគ្រួសារ", "Personal Care",
+                        products.add(new SeedProduct("MT-PC-002", "880300012", "Toothpaste Family Size", "ថ្នាំដុសធ្មេញគ្រួសារ", "Personal Care",
                                         new BigDecimal("2500"), new BigDecimal("3900")));
                         return new SeedPlan(categories, categoryKm, products);
                 }

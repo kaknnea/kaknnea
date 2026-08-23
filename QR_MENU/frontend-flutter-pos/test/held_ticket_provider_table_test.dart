@@ -7,6 +7,7 @@ import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/held_ticket_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/table_selection_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/held_ticket_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,7 +35,8 @@ class RecordingHeldTicketService extends HeldTicketService {
   RecordingHeldTicketService() : super(ApiService(), FakeCartService());
 
   @override
-  Future<List<Map<String, dynamic>>> fetchHeldTickets() async => <Map<String, dynamic>>[];
+  Future<List<Map<String, dynamic>>> fetchHeldTickets() async =>
+      <Map<String, dynamic>>[];
 
   @override
   Future<Map<String, dynamic>?> holdTicket(
@@ -56,21 +58,32 @@ void main() {
 
   test('holding cart includes selected table when present', () async {
     final List<Override> overrides = <Override>[
-      cartProvider.overrideWith((final StateNotifierProviderRef<CartNotifier, CartState> ref) => CartNotifier(FakeCartService(), ref)),
-      heldTicketServiceProvider.overrideWith((final ProviderRef<HeldTicketService> ref) => RecordingHeldTicketService()),
+      cartProvider.overrideWith(
+          (final StateNotifierProviderRef<CartNotifier, CartState> ref) =>
+              CartNotifier(FakeCartService(), WaitingNumberService(), ref)),
+      heldTicketServiceProvider.overrideWith(
+          (final ProviderRef<HeldTicketService> ref) =>
+              RecordingHeldTicketService()),
       // override the table selection notifier with a pre‑seeded value; use
       // `.overrideWith` since this is a StateNotifierProvider.
       tableSelectionProvider.overrideWith(
-        (final StateNotifierProviderRef<TableSelectionNotifier, RestaurantTable?> ref) => TableSelectionNotifier.withValue(RestaurantTable.sample()),
+        (final StateNotifierProviderRef<TableSelectionNotifier,
+                    RestaurantTable?>
+                ref) =>
+            TableSelectionNotifier.withValue(RestaurantTable.sample()),
       ),
     ];
-    final ProviderContainer anotherContainer = ProviderContainer(overrides: overrides);
+    final ProviderContainer anotherContainer =
+        ProviderContainer(overrides: overrides);
     addTearDown(anotherContainer.dispose);
 
     final List<CartItem> items = <CartItem>[CartItem.sample()];
-    await anotherContainer.read(heldTicketProvider.notifier).holdCurrentCart(items);
+    await anotherContainer
+        .read(heldTicketProvider.notifier)
+        .holdCurrentCart(items);
 
-    final RecordingHeldTicketService service = anotherContainer.read(heldTicketServiceProvider) as RecordingHeldTicketService;
+    final RecordingHeldTicketService service = anotherContainer
+        .read(heldTicketServiceProvider) as RecordingHeldTicketService;
     expect(service.lastData, isNotNull);
     expect(service.lastData!['tableName'], 'A1');
     expect(service.lastData!['cart'], isA<List>());
@@ -78,7 +91,8 @@ void main() {
 
   test('assignTable updates stored ticket and notifier state', () async {
     // start with a held ticket that already has a table
-    final LocalHeldTicketService service = LocalHeldTicketService(ApiService(), FakeCartService());
+    final LocalHeldTicketService service =
+        LocalHeldTicketService(ApiService(), FakeCartService());
     await service.holdTicket(ticketData: <String, dynamic>{
       'status': 'open',
       'cart': <CartItem>[],
@@ -86,8 +100,12 @@ void main() {
     });
 
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
-      heldTicketServiceProvider.overrideWith((final ProviderRef<HeldTicketService> ref) => service),
-      tableSelectionProvider.overrideWith((final StateNotifierProviderRef<TableSelectionNotifier, RestaurantTable?> ref) => TableSelectionNotifier.withValue(null)),
+      heldTicketServiceProvider
+          .overrideWith((final ProviderRef<HeldTicketService> ref) => service),
+      tableSelectionProvider.overrideWith((final StateNotifierProviderRef<
+                  TableSelectionNotifier, RestaurantTable?>
+              ref) =>
+          TableSelectionNotifier.withValue(null)),
     ]);
     addTearDown(container.dispose);
 
@@ -97,8 +115,11 @@ void main() {
     expect(ticket.table?.displayText, 'Table A1');
 
     // perform assignment
-    final RestaurantTable newTable = RestaurantTable.sample().copyWith(tableNumber: 'B2', displayName: 'Table B2');
-    await container.read(heldTicketProvider.notifier).assignTable(ticket, newTable);
+    final RestaurantTable newTable = RestaurantTable.sample()
+        .copyWith(tableNumber: 'B2', displayName: 'Table B2');
+    await container
+        .read(heldTicketProvider.notifier)
+        .assignTable(ticket, newTable);
 
     // notifier state should reflect the change
     ticket = container.read(heldTicketProvider).tickets.first;

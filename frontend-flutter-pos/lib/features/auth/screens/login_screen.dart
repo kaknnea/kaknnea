@@ -60,7 +60,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             flex: 58,
             child: Stack(
               children: [
-                // Background with gradient overlay
+                // Background photo with brand gradient overlay
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -68,8 +68,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          const Color(0xFF0f766e).withOpacity(0.92),
-                          const Color(0xFF115e59).withOpacity(0.92),
+                          Theme.of(context).colorScheme.primary.withOpacity(0.92),
+                          PosTheme.primaryGreenDark.withOpacity(0.92),
                         ],
                       ),
                       image: const DecorationImage(
@@ -135,77 +135,69 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Badge
+                        // Brand mark
                         Container(
-                          height: 46,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          width: 96,
+                          height: 96,
+                          clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Icon(Icons.point_of_sale,
-                              //     size: 16,
-                              //     color: Colors.white.withOpacity(0.9)),
-                              // const SizedBox(width: 8),
-                              // Text(l10n.loginScreenBadge,
-                              //     style: TextStyle(
-                              //         fontSize: 14,
-                              //         fontWeight: FontWeight.w600,
-                              //         color: Colors.white.withOpacity(0.9))),
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Colors.black.withOpacity(0.25),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 10)),
                             ],
                           ),
+                          child: Image.asset('assets/images/kaknnea_logo.png',
+                              fit: BoxFit.cover),
                         ),
-                        const SizedBox(height: 30),
-                        // Title
-                        // Text(l10n.loginScreenHeadline,
-                        //     textAlign: TextAlign.center,
-                        //     style: TextStyle(
-                        //         fontSize: 56,
-                        //         fontWeight: FontWeight.w800,
-                        //         color: Colors.white,
-                        //         letterSpacing: -0.5,
-                        //         height: 1.1)),
-                        const SizedBox(height: 20),
-                        // Text(l10n.loginScreenDescription,
-                        //     textAlign: TextAlign.center,
-                        //     style: TextStyle(
-                        //         fontSize: 15,
-                        //         color: Colors.white.withOpacity(0.85),
-                        //         height: 1.8)),
-                        // const SizedBox(height: 40),
+                        const SizedBox(height: 28),
+                        // Wordmark
+                        Text('KAKNNEA',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 44,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: 6,
+                                height: 1.1)),
+                        const SizedBox(height: 10),
+                        Text('CONVENIENT · ACCURATE · UP-TO-DATE',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white.withOpacity(0.85),
+                                letterSpacing: 2)),
+                        const SizedBox(height: 40),
                         // Feature pills
-                        // Wrap(
-                        //   spacing: 12,
-                        //   runSpacing: 12,
-                        //   alignment: WrapAlignment.center,
-                        //   children: [
-                        //     // _featurePill(Icons.restaurant,
-                        //     //     l10n.loginScreenFeatureRestaurant),
-                        //     _featurePill(Icons.inventory_2, l10n.navInventory),
-                        //     _featurePill(Icons.trending_up, l10n.navReports),
-                        //     _featurePill(Icons.store,
-                        //         l10n.loginScreenFeatureMultiBranch),
-                        //   ],
-                        // ),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            _featurePill(Icons.point_of_sale, l10n.navPos),
+                            _featurePill(Icons.inventory_2, l10n.navInventory),
+                            _featurePill(Icons.trending_up, l10n.navReports),
+                          ],
+                        ),
                       ],
                     ),
                   ),
                 ),
                 // Footer
-                // Positioned(
-                //   bottom: 20,
-                //   left: 0,
-                //   right: 0,
-                //   child: Center(
-                //     child: Text(l10n.loginScreenCopyright,
-                //         style: TextStyle(
-                //             fontSize: 12,
-                //             color: Colors.white.withOpacity(0.8))),
-                //   ),
-                // ),
+                Positioned(
+                  bottom: 20,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Text('© ${DateTime.now().year} KAKNNEA POS',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withOpacity(0.8))),
+                  ),
+                ),
               ],
             ),
           ),
@@ -284,31 +276,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Logo
-                              Container(
-                                width: 60,
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: [
-                                    BoxShadow(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withOpacity(0.4),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 6)),
-                                  ],
-                                ),
-                                child: const Center(
-                                    child: Text('K',
-                                        style: TextStyle(
-                                            fontSize: 26,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.white))),
+                              // Logo + wordmark
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 60,
+                                    height: 60,
+                                    clipBehavior: Clip.antiAlias,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      boxShadow: [
+                                        BoxShadow(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withOpacity(0.4),
+                                            blurRadius: 16,
+                                            offset: const Offset(0, 6)),
+                                      ],
+                                    ),
+                                    child: Image.asset(
+                                        'assets/images/kaknnea_logo.png',
+                                        fit: BoxFit.cover),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Text('KAKNNEA',
+                                      style: TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 2,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary)),
+                                ],
                               ),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 24),
                               Text(l10n.loginScreenWelcomeBack,
                                   style: const TextStyle(
                                       fontSize: 36,

@@ -8,6 +8,7 @@ import 'package:frontend_flutter_pos/features/pos/providers/held_ticket_provider
 import 'package:frontend_flutter_pos/features/pos/services/held_ticket_service.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/table_selection_provider.dart';
 
 // trivial fake cart service for tests
@@ -35,7 +36,8 @@ void main() {
 
   test('held ticket notifier can hold and restore', () async {
     final overrides = [
-      cartProvider.overrideWith((ref) => CartNotifier(FakeCartService(), ref)),
+      cartProvider.overrideWith((ref) =>
+          CartNotifier(FakeCartService(), WaitingNumberService(), ref)),
       heldTicketServiceProvider.overrideWith(
           (ref) => LocalHeldTicketService(ApiService(), FakeCartService())),
       tableSelectionProvider
@@ -85,7 +87,8 @@ void main() {
 
   test('deleteTicket removes entry from list', () async {
     final overrides = [
-      cartProvider.overrideWith((ref) => CartNotifier(FakeCartService(), ref)),
+      cartProvider.overrideWith((ref) =>
+          CartNotifier(FakeCartService(), WaitingNumberService(), ref)),
       heldTicketServiceProvider.overrideWith(
           (ref) => LocalHeldTicketService(ApiService(), FakeCartService())),
       tableSelectionProvider

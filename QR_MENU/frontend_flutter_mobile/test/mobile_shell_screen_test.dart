@@ -160,26 +160,23 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the cart FAB only shows on the Register tab',
-    (tester) async {
-      await tester.pumpWidget(_wrapShell());
-      await tester.pumpAndSettle();
+  testWidgets('the cart FAB only shows on the Register tab', (tester) async {
+    await tester.pumpWidget(_wrapShell());
+    await tester.pumpAndSettle();
 
-      // Empty cart -> CartFab renders but stays invisible either way, so
-      // just confirm it's mounted on Register (index 0)...
-      expect(find.byType(CartFab), findsOneWidget);
+    // Empty cart -> CartFab renders but stays invisible either way, so
+    // just confirm it's mounted on Register (index 0)...
+    expect(find.byType(CartFab), findsOneWidget);
 
-      await tester.tap(find.text('Tables'));
-      await tester.pumpAndSettle();
-      // ...and gone once a non-Register tab is selected.
-      expect(find.byType(CartFab), findsNothing);
+    await tester.tap(find.text('Tables'));
+    await tester.pumpAndSettle();
+    // ...and gone once a non-Register tab is selected.
+    expect(find.byType(CartFab), findsNothing);
 
-      await tester.tap(find.text('Register'));
-      await tester.pumpAndSettle();
-      expect(find.byType(CartFab), findsOneWidget);
-    },
-  );
+    await tester.tap(find.text('Register'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CartFab), findsOneWidget);
+  });
 
   testWidgets('More tab lists Customers/Shifts/Settings placeholders and '
       'a working Logout', (tester) async {
@@ -190,13 +187,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Customers'), findsOneWidget);
-    expect(find.text('Shifts'), findsOneWidget);
     expect(find.text('Cashier Person'), findsOneWidget); // currentUserProvider
 
-    // 'Settings' and 'Logout' are further down the More tab's list than
-    // the initial viewport reaches now that Inventory (Day 17) and
-    // Reports (Day 18) added two more entries above them — scroll to
-    // bring each into the widget tree before asserting on it.
+    // 'Shifts'/'Settings'/'Logout' are further down the More tab's list
+    // than the initial viewport reaches now that Inventory (Day 17) and
+    // Reports (Day 18) added entries above them — scroll to bring each
+    // into the widget tree before asserting on it.
+    await tester.scrollUntilVisible(
+      find.text('Shifts'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Shifts'), findsOneWidget);
+
     await tester.scrollUntilVisible(
       find.text('Settings'),
       200,

@@ -55,12 +55,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             .map(p -> new SimpleGrantedAuthority(p.startsWith("PERM_") ? p : "PERM_" + p))
                             .collect(Collectors.toSet()));
                 }
-                // Grant all permissions when running in dev permit-all mode OR for elevated admin roles.
-                // This ensures @PreAuthorize method-level checks are also bypassed in dev mode.
-                boolean isElevated = jwtUser.roles() != null &&
-                        jwtUser.roles().stream().anyMatch(role ->
-                                "OWNER".equals(role) || "ADMIN".equals(role) || "SYSTEM_ADMIN".equals(role));
-                if (devPermitAll || isElevated) {
+                // DEV-ONLY: when `app.security.permit-all=true`, grant every permission to every
+                // authenticated user so @PreAuthorize method-level checks are also bypassed in dev.
+                //
+                // NOTE: this must NEVER apply to elevated roles (OWNER/ADMIN/SYSTEM_ADMIN) in
+                // production. Previously OWER/ADMIN/SYSTEM_ADMIN were granted ALL PERM_* here
+                // unconditionally, silently bypassing fine-grained @PreAuthorize("hasAuthority(...)")
+                // checks for any user holding the broad ADMIN role — a privilege-escalation bug.
+                // The JWT already carries the user's real permissions (AuthService.generateToken),
+                // which are added above, so production role/permission enforcement is unchanged.
+                if (devPermitAll) {
                     authorities.addAll(permissionRepository.findAll().stream()
                             .map(Permission::getName)
                             .map(p -> new SimpleGrantedAuthority(p.startsWith("PERM_") ? p : "PERM_" + p))

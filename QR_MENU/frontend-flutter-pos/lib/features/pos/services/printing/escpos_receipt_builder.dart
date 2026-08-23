@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/widgets.dart';
 
@@ -37,7 +39,7 @@ class EscPosReceiptBuilder {
       var bytes = <int>[];
       bytes += generator.reset();
 
-      if (receipt.containsKhmer) {
+      if (receipt.containsKhmer || !_nativeTextIsAsciiSafe(receipt)) {
         final image = await timePrintStage('escposBitmapRender',
             () => bitmapRenderer.render(context, receipt, paperSize));
         bytes += timePrintStageSync('escposImageRasterEncode',
@@ -51,6 +53,32 @@ class EscPosReceiptBuilder {
       bytes += generator.cut();
       return bytes;
     });
+  }
+
+  /// Whether the fast native ESC/POS text path can safely encode this
+  /// receipt as native text commands.
+  ///
+  /// `esc_pos_utils_plus` encodes native text with an ASCII/Latin-1 codec
+  /// (`Generator._encode` → `dart:convert`'s ascii), so any non-ASCII
+  /// character in the byte stream throws an `ArgumentError` at encode time.
+  /// The Cambodian Riel symbol `៛` (U+17DB) — the store's default currency,
+  /// emitted whenever `currencyCode` is null/unknown via `formatAmount()`'s
+  /// KHR fallback — is NOT ASCII, so a "pure-Latin" receipt priced in riel
+  /// would crash the native path. The exchange-rate block (Total in riel)
+  /// adds a hardcoded `៛` too. Route all of these to the bitmap path
+  /// (Flutter text shaping → raster) instead, which handles any glyph — the
+  /// same single-rule policy as Khmer content.
+  bool _nativeTextIsAsciiSafe(ReceiptViewModel receipt) {
+    if (receipt.containsKhmer) return false;
+    // The Total-in-riel line always uses a literal `៛`, regardless of the
+    // receipt's own currency code.
+    if (receipt.showExchangeRate) return false;
+    try {
+      ascii.encode(receipt.fmt(receipt.total));
+      return true;
+    } on ArgumentError {
+      return false;
+    }
   }
 
   List<int> _buildLatinText(Generator generator, ReceiptViewModel receipt) {
@@ -137,7 +165,8 @@ class EscPosReceiptBuilder {
     if (receipt.isBill) {
       bytes += generator.hr(ch: '-');
       line(labels.paymentStatus, align: PosAlign.center, bold: true);
-      line(labels.unpaid, align: PosAlign.center, bold: true, size: PosTextSize.size2);
+      line(labels.unpaid,
+          align: PosAlign.center, bold: true, size: PosTextSize.size2);
       line(labels.billDisclaimer, align: PosAlign.center);
       line(labels.billCashierNotice, align: PosAlign.center, bold: true);
     } else {
@@ -161,7 +190,8 @@ class EscPosReceiptBuilder {
       bytes += generator.hr(ch: '-');
       row(labels.creditStatus,
           receipt.creditStatusDisplay ?? receipt.creditStatus!);
-      if (receipt.creditDueAt != null) row(labels.dueDate, receipt.creditDueAt!);
+      if (receipt.creditDueAt != null)
+        row(labels.dueDate, receipt.creditDueAt!);
       if (receipt.remainingBalance != null && receipt.remainingBalance! > 0) {
         row(labels.remaining, receipt.fmt(receipt.remainingBalance!));
       }

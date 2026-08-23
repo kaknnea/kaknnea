@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,18 +31,54 @@ class OrderStatusScreen extends ConsumerStatefulWidget {
 }
 
 class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
+  /// How often to re-check the order status while it's still in flight.
+  ///
+  /// The backend exposes no push channel for the customer QR menu (the
+  /// POS app's `qr_order_events` WebSocket is cashier-side), so this screen
+  /// light-polls instead: it re-fetches once per tick until the order
+  /// reaches a terminal state (COMPLETED/CANCELLED), then stops. 5s is a
+  /// good balance for a dining/retail order — snappy enough to notice
+  /// completion, light enough not to hammer the public API.
+  static const _pollInterval = Duration(seconds: 5);
+
   Future<OrderStatusInfo>? _future;
+  Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _startPolling();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(_pollInterval, (_) => _load());
   }
 
   void _load() {
     final api = ref.read(qrMenuApiProvider);
+    final future = api.getOrderStatus(
+      saleId: widget.saleId,
+      token: widget.token,
+    );
+    // Stop polling once the order reaches a terminal state — no point
+    // re-hitting the API for a frozen status. (On error the `.then` is
+    // skipped, so polling keeps retrying until it clears.)
+    future.then((info) {
+      if (info.status != OrderStatus.sent) {
+        _pollTimer?.cancel();
+        _pollTimer = null;
+      }
+    });
     setState(() {
-      _future = api.getOrderStatus(saleId: widget.saleId, token: widget.token);
+      _future = future;
     });
   }
 

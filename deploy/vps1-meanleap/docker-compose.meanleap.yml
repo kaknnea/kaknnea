@@ -1,0 +1,78 @@
+# ============================================================
+# KAKNNEA QR Menu — SELF-CONTAINED stack for VPS1 (207.180.245.156)
+# Domain: https://meanleap.kaknnea.com
+#
+# This is a STANDALONE deployment. Unlike docker-compose.qrmenu.yml (which
+# depends on a shared external kaknnea-mysql + kaknnea-pos_kaknnea network),
+# this file creates its own MySQL + private network so it can run on a fresh
+# VPS with no other kaknnea-pos containers.
+#
+# Networking:
+#   - Backend binds to 127.0.0.1:8090 ONLY (host nginx reverse-proxies).
+#   - Frontend is the Flutter web build served directly by host nginx from
+#     /var/www/meanleap (see /etc/nginx/sites-available/meanleap.kaknnea.com.conf).
+#
+# Deploy:
+#   docker compose -f docker-compose.meanleap.yml --env-file .env.meanleap up -d
+# ============================================================
+
+services:
+
+  # ────────────────────────────────────────────────
+  # MySQL 8.0 — dedicated DB for the QR menu app
+  # ────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: meanleap-mysql
+    restart: unless-stopped
+    env_file: .env.meanleap
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-kaknnea_pos_qr_menu}
+      MYSQL_USER: ${DB_USER:-kaknnea_qrmenu_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - meanleap_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - meanleap
+
+  # ────────────────────────────────────────────────
+  # QR Menu Spring Boot Backend — Java 21
+  # ────────────────────────────────────────────────
+  backend:
+    image: kaknnea-qrmenu-backend:latest
+    container_name: meanleap-backend
+    restart: unless-stopped
+    env_file: .env.meanleap
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-kaknnea_pos_qr_menu}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER:-kaknnea_qrmenu_app}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      QR_BASE_URL: ${QR_BASE_URL:-https://meanleap.kaknnea.com}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://meanleap.kaknnea.com}
+    ports:
+      # Host nginx proxies 127.0.0.1:8090 -> backend:8081
+      - "127.0.0.1:8090:8081"
+    volumes:
+      - meanleap_uploads:/app/uploads
+    networks:
+      - meanleap
+
+volumes:
+  meanleap_db_data:
+  meanleap_uploads:
+
+networks:
+  meanleap:
+    driver: bridge

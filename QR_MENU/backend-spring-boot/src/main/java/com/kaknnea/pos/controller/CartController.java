@@ -2,6 +2,8 @@ package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.domain.Cart;
 import com.kaknnea.pos.domain.CartItem;
+import com.kaknnea.pos.domain.Customer;
+import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.dto.CartDtos;
 import com.kaknnea.pos.service.CartService;
 import jakarta.validation.Valid;
@@ -155,15 +157,24 @@ public class CartController {
 
     /**
      * Map Cart entity to CartResponse DTO
+     *
+     * <p>Customer and store may be null on a walk-in cart (created without a
+     * customer), so map them null-safely.
      */
     private CartDtos.CartResponse mapCartToResponse(Cart cart) {
         CartDtos.CartResponse response = new CartDtos.CartResponse();
         response.setId(cart.getId());
-        response.setCustomerId(cart.getCustomer().getId());
-        response.setCustomerNameEn(cart.getCustomer().getNameEn());
-        response.setCustomerNameKm(cart.getCustomer().getNameKm());
-        response.setStoreId(cart.getStore().getId());
-        response.setStoreName(cart.getStore().getName());
+        Customer customer = cart.getCustomer();
+        if (customer != null) {
+            response.setCustomerId(customer.getId());
+            response.setCustomerNameEn(customer.getNameEn());
+            response.setCustomerNameKm(customer.getNameKm());
+        }
+        Store store = cart.getStore();
+        if (store != null) {
+            response.setStoreId(store.getId());
+            response.setStoreName(store.getName());
+        }
         response.setStatus(cart.getStatus().toString());
         response.setTotalAmount(cart.getTotalAmount());
         response.setItemCount(cart.getItemCount());

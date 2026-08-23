@@ -18,6 +18,7 @@ prompts/
 
 # Local secrets (contains production credentials)
 .env
+deploy/vps1-meanleap/.env.meanleap
 
 # Local database dumps (contain real customer data)
 backups/

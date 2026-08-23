@@ -30,15 +30,20 @@ public class CartService {
 
     /**
      * Create a new cart for a customer and store
+     *
+     * <p>{@code customerId} may be {@code null} or {@code 0}, in which case a
+     * "walk-in" cart is created with no customer (the POS app sends 0 for the
+     * default walk-in flow, and the {@code carts.customer_id} column is NULL).
      */
     public Cart createCart(Long customerId, Long storeId) {
         log.info("Creating new cart for customer: {} in store: {}", customerId, storeId);
 
-        Customer customer = customerRepository.findById(customerId)
-                .orElseThrow(() -> new ApiException("Customer not found: " + customerId));
-
         Cart cart = new Cart();
-        cart.setCustomer(customer);
+        if (customerId != null && customerId > 0) {
+            Customer customer = customerRepository.findById(customerId)
+                    .orElseThrow(() -> new ApiException("Customer not found: " + customerId));
+            cart.setCustomer(customer);
+        }
         // Store is optional for now
         if (storeId != null) {
             Store store = storeRepository.findById(storeId)
@@ -58,7 +63,9 @@ public class CartService {
     @Transactional(readOnly = true)
     public Cart getCart(Long cartId) {
         log.debug("Fetching cart: {}", cartId);
-        return cartRepository.findById(cartId)
+        // Use the entity-graph query so customer/store/items are initialized
+        // inside this transaction (open-in-view is disabled).
+        return cartRepository.findWithDetailsById(cartId)
                 .orElseThrow(() -> new ApiException("Cart not found: " + cartId));
     }
 

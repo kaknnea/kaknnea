@@ -1,1 +1,0 @@
-ALTER TABLE sale_lines ADD COLUMN round_id VARCHAR(64) NULL;

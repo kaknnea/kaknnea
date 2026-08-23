@@ -1,6 +1,7 @@
 package com.kaknnea.pos.repository;
 
 import com.kaknnea.pos.domain.Cart;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +12,20 @@ import java.util.Optional;
 
 @Repository
 public interface CartRepository extends JpaRepository<Cart, Long> {
+    /**
+     * Find cart by id with lazy associations eagerly fetched.
+     *
+     * <p>The app runs with {@code spring.jpa.open-in-view=false}, so any lazy
+     * association (customer, store, items) must be initialized inside the
+     * transaction before the entity leaves the service layer. Without this,
+     * mapping the cart to a response DTO in the controller throws
+     * {@code LazyInitializationException} ("could not initialize proxy ... no
+     * Session").
+     */
+    @EntityGraph(attributePaths = {"customer", "store", "items", "items.product"})
+    @Query("SELECT c FROM Cart c WHERE c.id = :cartId")
+    Optional<Cart> findWithDetailsById(@Param("cartId") Long cartId);
+
     /**
      * Find active cart for a specific customer
      */

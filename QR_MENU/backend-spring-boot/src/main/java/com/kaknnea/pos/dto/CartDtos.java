@@ -14,12 +14,15 @@ public class CartDtos {
 
     /**
      * Request DTO for creating a new cart
+     *
+     * <p>{@code customerId} is optional: the POS app creates a "walk-in" cart
+     * by sending {@code customerId: 0} (see ApiCartService), which must be
+     * treated as "no customer" rather than rejected.
      */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CreateCartRequest {
-        @NotNull(message = "Customer ID is required")
         private Long customerId;
 
         private Long storeId; // Optional

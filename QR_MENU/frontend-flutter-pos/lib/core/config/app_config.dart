@@ -45,7 +45,15 @@ class AppConfig {
   /// true  -> ApiTableService  (ONLINE, backend `/api/tables`)
   /// false -> LocalTableService (OFFLINE, static in-memory sample data)
   /// Read by: features/pos/services/table_service.dart (tableServiceProvider).
-  static bool useApiTableService = kDebugMode;
+  ///
+  /// MUST be `true` in production: `LocalTableService` mints table QR tokens
+  /// as local `Uuid().v4()` strings that are never stored in the backend, so
+  /// a QR printed by a release build would encode an unregistered token and
+  /// scanning it would always fail with "Table not found". Was
+  /// `kDebugMode` (false in release) — that silently broke QR ordering in
+  /// every deployed/release build. Use the backend so QR tokens are real and
+  /// resolvable.
+  static bool useApiTableService = true;
 
   // Queue key for offline held order operations
   // ignore: public_member_api_docs

@@ -373,7 +373,12 @@ class ReceiptContent extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        _Text(label, 8, bold: true, color: _grey),
+        // Expanded label so a long localized label shrinks/ellipsizes instead
+        // of pushing the value off the right edge (matches the PDF path's
+        // `_safeRow`). Mirrors the on-screen preview so the Khmer raster
+        // receipt can't clip the value on a narrow 80mm/72mm print.
+        Expanded(child: _Text(label, 8, bold: true, color: _grey)),
+        const SizedBox(width: 6),
         _Text(value, 8, bold: true),
       ]),
     );
@@ -384,7 +389,8 @@ class ReceiptContent extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        _Text(label, bold ? 10 : 9, bold: bold),
+        Expanded(child: _Text(label, bold ? 10 : 9, bold: bold)),
+        const SizedBox(width: 6),
         // The amount itself is always bold, even on rows (Subtotal, Paid)
         // that pass bold: false for the label — a thin-weight price is
         // exactly what was breaking apart on the thermal print.

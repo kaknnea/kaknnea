@@ -133,28 +133,47 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
   /// class's doc comment for what's dropped.
   Future<void> _printReceipt(ReceiptViewModel receipt) async {
     setState(() => _printing = true);
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final config = await ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!mounted) return;
-      if (config.transportType != PrinterTransportType.pdfDriver) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This printer type needs a later update.'),
+      if (config.transportType == PrinterTransportType.pdfDriver) {
+        final pdfBytes = await ref
+            .read(printServiceProvider)
+            .buildReceiptPdf(receipt, config.paperSize, context: context);
+        await Printing.layoutPdf(
+          onLayout: (_) => pdfBytes,
+          name: 'receipt_${receipt.invoiceNumber}',
+        );
+      } else {
+        // Thermal (Bluetooth/USB/Network): build the ESC/POS bytes and send
+        // them to the printer — the same pipeline the Receipts screen uses,
+        // instead of the old "This printer type needs a later update" stub.
+        await ref
+            .read(thermalPrinterServiceProvider)
+            .printReceipt(context, receipt, config);
+      }
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(l10n.printerPrintSuccess),
+            backgroundColor: Colors.green,
           ),
         );
-        return;
       }
-      final pdfBytes = await ref
-          .read(printServiceProvider)
-          .buildReceiptPdf(receipt, config.paperSize, context: context);
-      await Printing.layoutPdf(
-        onLayout: (_) => pdfBytes,
-        name: 'receipt_${receipt.invoiceNumber}',
-      );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.printerPrintFailed)),
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('${l10n.printerPrintFailed}: $e'),
+            backgroundColor: Colors.red,
+            action: SnackBarAction(
+              label: l10n.commonRetry,
+              textColor: Colors.white,
+              onPressed: () => _printReceipt(receipt),
+            ),
+          ),
         );
       }
     } finally {

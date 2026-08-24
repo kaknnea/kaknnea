@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/widgets.dart';
 
@@ -42,7 +44,7 @@ class EscPosReceiptBuilder {
       var bytes = <int>[];
       bytes += generator.reset();
 
-      if (receipt.containsKhmer) {
+      if (receipt.containsKhmer || !_nativeTextIsAsciiSafe(receipt)) {
         final image = await timePrintStage(
           'escposBitmapRender',
           () => bitmapRenderer.render(context, receipt, paperSize),
@@ -58,10 +60,40 @@ class EscPosReceiptBuilder {
         );
       }
 
-      bytes += generator.feed(2);
-      bytes += generator.cut();
+      // Advance the paper a few lines past the print head so the ticket fully
+      // ejects and the cut doesn't slice the last line, then issue a FULL cut
+      // (GS V 0). Many budget thermal printers only honor the full-cut
+      // command; the partial cut (GS V 1) is silently ignored on some models
+      // (observed on the TECNO KL5 field test). `Generator.cut()` also emits
+      // 5 blank lines internally before the cut byte, so the total feed here
+      // is generous.
+      bytes += generator.feed(8);
+      bytes += generator.cut(); // full cut (PosCutMode.full)
       return bytes;
     });
+  }
+
+  /// Whether the fast native ESC/POS text path can safely encode this
+  /// receipt as native text commands.
+  ///
+  /// `esc_pos_utils_plus` encodes native text with an ASCII/Latin-1 codec
+  /// (`Generator._encode` → `dart:convert`'s ascii), so any non-ASCII
+  /// character in the byte stream throws an `ArgumentError` at encode time —
+  /// and even when it doesn't throw, raw Khmer Unicode bytes sent as text
+  /// print as garbled gibberish on thermal firmware that has no Khmer
+  /// glyphs. The Cambodian Riel symbol `៛` (U+17DB) — emitted by
+  /// `formatAmount()` for KHR — is non-ASCII too. Route all of these to the
+  /// bitmap path (Flutter text shaping → raster), which handles any glyph:
+  /// the same single-rule policy as the web POS (`frontend-flutter-pos`).
+  bool _nativeTextIsAsciiSafe(ReceiptViewModel receipt) {
+    if (receipt.containsKhmer) return false;
+    if (receipt.showExchangeRate) return false;
+    try {
+      ascii.encode(receipt.fmt(receipt.total));
+      return true;
+    } on ArgumentError {
+      return false;
+    }
   }
 
   List<int> _buildLatinText(Generator generator, ReceiptViewModel receipt) {
@@ -74,12 +106,7 @@ class EscPosReceiptBuilder {
     }) {
       bytes += generator.text(
         text,
-        styles: PosStyles(
-          align: align,
-          bold: bold,
-          height: size,
-          width: size,
-        ),
+        styles: PosStyles(align: align, bold: bold, height: size, width: size),
       );
     }
 

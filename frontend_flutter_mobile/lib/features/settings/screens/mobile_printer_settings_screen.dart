@@ -58,6 +58,13 @@ class _MobilePrinterSettingsScreenState
   bool _saving = false;
   bool _testing = false;
 
+  // Bumped to re-query the phone's paired Bluetooth devices (e.g. after the
+  // user pairs a thermal printer in the OS Settings and taps Refresh) — the
+  // `print_bluetooth_thermal` plugin only lists *paired* devices (no live
+  // scan API), so a manual refresh is the way to pick up a newly-paired
+  // printer without leaving this screen.
+  int _btRefreshTick = 0;
+
   // ── Pairing server address override (device-local, separate from
   // everything above — see lan_address.dart's PairingServerOverride) ──
   final _pairingServerCtl = TextEditingController();
@@ -267,26 +274,63 @@ class _MobilePrinterSettingsScreenState
           const SizedBox(height: PosTheme.spacingMd),
           if (_transportType == PrinterTransportType.bluetooth)
             FutureBuilder<List<BluetoothInfo>>(
-              future: BluetoothPrinterTransport.pairedDevices(),
+              // Android 12+ gates reading paired Bluetooth devices behind
+              // the BLUETOOTH_CONNECT runtime permission. Without it the
+              // dropdown is silently empty, so request the permission first
+              // (this is the same gate the Test Print path uses) and only
+              // then list the phone's paired devices.
+              future: () async {
+                await ensurePrinterPermission(PrinterTransportType.bluetooth);
+                return BluetoothPrinterTransport.pairedDevices();
+              }(),
               builder: (context, snapshot) {
                 final devices = snapshot.data ?? const [];
-                return DropdownButtonFormField<String>(
-                  initialValue:
-                      devices.any((d) => d.macAdress == _bluetoothAddress)
-                      ? _bluetoothAddress
-                      : null,
-                  decoration: InputDecoration(
-                    labelText: l10n.printerSelectDevice,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [
-                    for (final d in devices)
-                      DropdownMenuItem(
-                        value: d.macAdress,
-                        child: Text('${d.name} (${d.macAdress})'),
+                final waiting =
+                    snapshot.connectionState == ConnectionState.waiting;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue:
+                          devices.any((d) => d.macAdress == _bluetoothAddress)
+                          ? _bluetoothAddress
+                          : null,
+                      decoration: InputDecoration(
+                        labelText: l10n.printerSelectDevice,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final d in devices)
+                          DropdownMenuItem(
+                            value: d.macAdress,
+                            child: Text('${d.name} (${d.macAdress})'),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _bluetoothAddress = v),
+                    ),
+                    // Re-queries the phone's paired Bluetooth devices (this
+                    // plugin has no live-scan API, so pairing must be done in
+                    // the OS Settings). Tap to pick up a newly-paired printer.
+                    TextButton.icon(
+                      onPressed: waiting
+                          ? null
+                          : () => setState(() => _btRefreshTick++),
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: Text(l10n.printerScanDevices),
+                    ),
+                    if (devices.isEmpty && !waiting)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.printerNoPairedDevicesHint,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                          ),
+                        ),
                       ),
                   ],
-                  onChanged: (v) => setState(() => _bluetoothAddress = v),
                 );
               },
             ),

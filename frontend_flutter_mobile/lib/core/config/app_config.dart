@@ -17,7 +17,9 @@ class AppConfig {
   static String get baseUrl {
     if (kIsWeb) return 'http://localhost:8081';
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://172.20.10.5:8081';
+      // Local dev backend on this Mac — the phone reaches it via the Mac's
+      // current LAN IP (backend binds 0.0.0.0:8081). Update per machine.
+      return 'http://192.168.1.42:8081';
     }
     return 'http://localhost:8081';
   }

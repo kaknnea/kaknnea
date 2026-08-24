@@ -794,6 +794,12 @@ abstract class AppLocalizations {
   /// **'Scan devices'**
   String get printerScanDevices;
 
+  /// No description provided for @printerNoPairedDevicesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No paired Bluetooth printer found. Pair the printer in your phone\'s Bluetooth settings, then tap Scan devices.'**
+  String get printerNoPairedDevicesHint;
+
   /// No description provided for @printerPrintSuccess.
   ///
   /// In en, this message translates to:

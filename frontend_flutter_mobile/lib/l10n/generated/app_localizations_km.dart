@@ -361,6 +361,10 @@ class AppLocalizationsKm extends AppLocalizations {
   String get printerScanDevices => 'ស្កេនរកឧបករណ៍';
 
   @override
+  String get printerNoPairedDevicesHint =>
+      'រកមិនឃើញម៉ាស៊ីនបោះពុម្ពប៊្លូធូសដែលបានភ្ជាប់ទេ។ សូមភ្ជាប់ម៉ាស៊ីនបោះពុម្ពក្នុងការកំណត់ប៊្លូធូសរបស់ទូរសព្ទ រួចប៉ះស្កេនរកឧបករណ៍។';
+
+  @override
   String get printerPrintSuccess => 'បោះពុម្ពជោគជ័យ';
 
   @override

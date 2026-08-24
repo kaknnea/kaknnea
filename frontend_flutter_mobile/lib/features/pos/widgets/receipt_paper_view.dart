@@ -439,13 +439,16 @@ class ReceiptContent extends StatelessWidget {
 
 // ── Reusable styled text widget ───────────────────
 
-const _grey = Color(0xFF999999);
-const _greyDark = Color(0xFF666666);
-const _green = Color(0xFF4CAF50);
+// Receipt text must be pure black — thermal printers are black/white, so
+// greys and colors (0xFF999999 / 0xFF666666 / green / amber) print as faint
+// or mid-gray, which reads as faded/illegible on the paper receipt.
+const _grey = Colors.black;
+const _greyDark = Colors.black;
+const _green = Colors.black;
 
 /// Warning/pending color for a pre-payment bill's "UNPAID" status — never
 /// used on a paid receipt, whose payment section stays exactly as before.
-const _amber = Color(0xFFE08900);
+const _amber = Colors.black;
 
 class _Text extends StatelessWidget {
   final String data;

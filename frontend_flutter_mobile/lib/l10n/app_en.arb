@@ -123,6 +123,7 @@
   "printerConnected": "Connected",
   "printerNotConnected": "Not connected",
   "printerScanDevices": "Scan devices",
+  "printerNoPairedDevicesHint": "No paired Bluetooth printer found. Pair the printer in your phone's Bluetooth settings, then tap Scan devices.",
   "printerPrintSuccess": "Print succeeded",
   "printerPrintFailed": "Print failed",
   "posTitle": "POS",

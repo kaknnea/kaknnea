@@ -361,6 +361,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get printerScanDevices => 'Scan devices';
 
   @override
+  String get printerNoPairedDevicesHint =>
+      'No paired Bluetooth printer found. Pair the printer in your phone\'s Bluetooth settings, then tap Scan devices.';
+
+  @override
   String get printerPrintSuccess => 'Print succeeded';
 
   @override

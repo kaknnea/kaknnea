@@ -105,16 +105,51 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final label = sale.invoiceNumber ?? '#${sale.id}';
+
+    // Clear, persistent "Printing…" feedback (thermal printing of a long or
+    // Khmer receipt is not instant — otherwise the tap looks like it did
+    // nothing).
+    void showResult(String message, Color color, {VoidCallback? retry}) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: color,
+          action: retry == null
+              ? null
+              : SnackBarAction(
+                  label: l10n.commonRetry,
+                  textColor: Colors.white,
+                  onPressed: retry,
+                ),
+        ),
+      );
+    }
+
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      const SnackBar(
+        duration: Duration(days: 1),
+        content: Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 12),
+            Text('Printing…'),
+          ],
+        ),
+      ),
+    );
+
     try {
       try {
         await ref.read(saleServiceProvider).getReceipt(sale.id);
       } catch (e) {
         if (mounted) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(l10n.receiptsScreenLoadReceiptFailed(label)),
-            ),
-          );
+          showResult(l10n.receiptsScreenLoadReceiptFailed(label), Colors.red);
         }
         return;
       }
@@ -122,11 +157,12 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       final ok = await ref
           .read(printServiceProvider)
           .printReceipt(context, sale.id);
-      if (!ok && mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)),
-        );
-      }
+      if (!mounted) return;
+      showResult(
+        ok ? l10n.printerPrintSuccess : l10n.receiptsScreenPrintReceiptFailed,
+        ok ? Colors.green : Colors.red,
+        retry: ok ? null : () => _printOne(sale),
+      );
     } finally {
       if (mounted) setState(() => _printingIds.remove(sale.id));
     }
@@ -282,7 +318,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           viewModels.length,
           l10n.receiptsScreenPrintingReceipts,
         );
-        await Printing.layoutPdf(onLayout: (_) => bytes, name: 'receipts_batch');
+        await Printing.layoutPdf(
+          onLayout: (_) => bytes,
+          name: 'receipts_batch',
+        );
       } else {
         if (!mounted) return;
         await ref
@@ -974,8 +1013,10 @@ class _ReceiptDetailScreenState extends ConsumerState<_ReceiptDetailScreen> {
           // past the edge — a fixed 380px never fit a 320-360px phone with
           // this padding, and SingleChildScrollView only scrolls vertically.
           const horizontalPadding = 20.0 * 2;
-          final receiptWidth = (constraints.maxWidth - horizontalPadding)
-              .clamp(0.0, kReceiptContentWidth);
+          final receiptWidth = (constraints.maxWidth - horizontalPadding).clamp(
+            0.0,
+            kReceiptContentWidth,
+          );
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Center(

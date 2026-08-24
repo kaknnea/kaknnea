@@ -26,8 +26,13 @@ import 'printer_profile.dart';
 /// ahead of time for USB, so it's a pass-through returning `true`.
 Future<bool> ensurePrinterPermission(PrinterTransportType type) async {
   if (type == PrinterTransportType.bluetooth) {
-    final status = await Permission.bluetoothConnect.request();
-    return status.isGranted;
+    // Android 12+ classic-Bluetooth connect needs BLUETOOTH_CONNECT, and the
+    // print_bluetooth_thermal plugin also runs discovery (cancelDiscovery)
+    // as part of connect(), which requires BLUETOOTH_SCAN — request both so
+    // a connect doesn't fail with "Need android.permission.BLUETOOTH_SCAN".
+    final connect = await Permission.bluetoothConnect.request();
+    final scan = await Permission.bluetoothScan.request();
+    return connect.isGranted && scan.isGranted;
   }
   return true;
 }

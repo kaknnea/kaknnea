@@ -128,17 +128,17 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
-      const SnackBar(
-        duration: Duration(days: 1),
+      SnackBar(
+        duration: const Duration(days: 1),
         content: Row(
           children: [
-            SizedBox(
+            const SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
-            SizedBox(width: 12),
-            Text('Printing…'),
+            const SizedBox(width: 12),
+            Text(l10n.printerPrinting),
           ],
         ),
       ),

@@ -812,6 +812,12 @@ abstract class AppLocalizations {
   /// **'Print failed'**
   String get printerPrintFailed;
 
+  /// No description provided for @printerPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing…'**
+  String get printerPrinting;
+
   /// No description provided for @posTitle.
   ///
   /// In en, this message translates to:

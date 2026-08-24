@@ -371,6 +371,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get printerPrintFailed => 'Print failed';
 
   @override
+  String get printerPrinting => 'Printing…';
+
+  @override
   String get posTitle => 'POS';
 
   @override

@@ -371,6 +371,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get printerPrintFailed => 'បោះពុម្ពមិនជោគជ័យ';
 
   @override
+  String get printerPrinting => 'កំពុងបោះពុម្ព…';
+
+  @override
   String get posTitle => 'លក់ទំនិញ';
 
   @override

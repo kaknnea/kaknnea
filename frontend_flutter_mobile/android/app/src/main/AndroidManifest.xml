@@ -12,6 +12,9 @@
          manifest overlay already grants this for `flutter run`, but that
          overlay is stripped from release builds). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Required for reliable connectivity checks (offline-sale capability,
+         network-health UI) — harmless and free, complements INTERNET. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Added Day 16 for BluetoothPrinterTransport (classic Bluetooth
          connection to a paired thermal printer) — confirmed absent from
          frontend-flutter-pos too, genuinely new for both projects.

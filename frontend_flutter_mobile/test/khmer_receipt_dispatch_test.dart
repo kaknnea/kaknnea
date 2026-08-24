@@ -90,6 +90,12 @@ ReceiptViewModel _receipt({required bool khmer}) => ReceiptViewModel(
   ],
   subtotal: 1,
   total: 1,
+  // Explicitly USD so the formatted total is ASCII (`$1.00`) and genuinely
+  // exercises the fast native-text path. With a null/default currency,
+  // `formatAmount` resolves to KHR and emits the non-ASCII riel symbol
+  // `៛`, which forces the bitmap path — see the "English receipt" test's
+  // reason. Matches the reference port.
+  currencyCode: 'USD',
   footer: khmer ? 'អរគុណ' : 'Thank you',
 );
 
@@ -251,8 +257,7 @@ void main() {
         expect(fake.renderImageCalls, 1);
         final text = String.fromCharCodes(bytes!);
         expect(
-          text.contains('/Subtype /Image') ||
-              text.contains('/Subtype/Image'),
+          text.contains('/Subtype /Image') || text.contains('/Subtype/Image'),
           isTrue,
         );
       },

@@ -8,13 +8,28 @@ import 'package:flutter/foundation.dart';
 /// the exact same backend contract. See DAY_04.md for the full mapping.
 // ignore: avoid_classes_with_only_static_members
 class AppConfig {
+  /// Build-time override for the backend base URL, supplied with
+  /// `--dart-define=API_BASE_URL=https://api.example.com`. When set it wins
+  /// for every platform, which is how a RELEASE build points at a real HTTPS
+  /// endpoint (release blocks cleartext HTTP, see
+  /// `android/app/src/main/res/xml/network_security_config.xml`). When empty
+  /// we fall back to a local dev backend.
+  static const String _apiBaseUrlOverride = String.fromEnvironment(
+    'API_BASE_URL',
+  );
+
   /// Same three-platform switch as `[OLD/SOURCE]` — the Android branch uses
   /// a real LAN IP (not the `10.0.2.2` emulator alias) because that's what
   /// the source project already relies on for its dev backend. Kept
   /// identical here rather than "fixed", per the source-of-truth rule — see
   /// DAY_04.md "Problems Found" for why this may need to be a per-developer
   /// override in a real multi-machine mobile dev setup.
+  ///
+  /// Note the fallback LAN IP should be kept in sync with the debug
+  /// network-security-config whitelist
+  /// (`android/app/src/debug/res/xml/network_security_config.xml`).
   static String get baseUrl {
+    if (_apiBaseUrlOverride.isNotEmpty) return _apiBaseUrlOverride;
     if (kIsWeb) return 'http://localhost:8081';
     if (defaultTargetPlatform == TargetPlatform.android) {
       // Local dev backend on this Mac — the phone reaches it via the Mac's

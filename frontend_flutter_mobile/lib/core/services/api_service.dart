@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
+import 'secure_token_store.dart';
 
 /// Ported from `frontend-flutter-pos/lib/core/services/api_service.dart` —
 /// COPY/ADAPT NEARLY EXACTLY. Same Dio wrapper, same auth-token interceptor,
@@ -20,64 +20,79 @@ class ApiService {
   final Dio _dio;
 
   static BaseOptions _createDioOptions() => BaseOptions(
-        baseUrl: AppConfig.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
-        headers: <String, dynamic>{
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-      );
+    baseUrl: AppConfig.apiBaseUrl,
+    connectTimeout: const Duration(seconds: 30),
+    receiveTimeout: const Duration(seconds: 30),
+    headers: <String, dynamic>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    },
+  );
 
   void _setupInterceptors() {
     _dio.interceptors.addAll(<Interceptor>[
       InterceptorsWrapper(
-        onRequest: (
-          final RequestOptions options,
-          final RequestInterceptorHandler handler,
-        ) async {
-          final token = await _getAuthToken();
-          if (token != null) {
-            options.headers['Authorization'] = 'Bearer $token';
-          }
-          handler.next(options);
-        },
-        onError: (
-          final DioException error,
-          final ErrorInterceptorHandler handler,
-        ) async {
-          if (error.response?.statusCode == 401) {
-            await _clearAuthToken();
-            onUnauthorized?.call();
-          }
-          handler.next(error);
-        },
+        onRequest:
+            (
+              final RequestOptions options,
+              final RequestInterceptorHandler handler,
+            ) async {
+              final token = await _getAuthToken();
+              if (token != null) {
+                options.headers['Authorization'] = 'Bearer $token';
+              }
+              handler.next(options);
+            },
+        onError:
+            (
+              final DioException error,
+              final ErrorInterceptorHandler handler,
+            ) async {
+              if (error.response?.statusCode == 401) {
+                await _clearAuthToken();
+                onUnauthorized?.call();
+              }
+              handler.next(error);
+            },
       ),
       if (kDebugMode)
         InterceptorsWrapper(
-          onRequest: (final RequestOptions options,
-              final RequestInterceptorHandler handler) {
-            options.extra['startTime'] = DateTime.now().millisecondsSinceEpoch;
-            handler.next(options);
-          },
-          onResponse: (final Response<dynamic> response,
-              final ResponseInterceptorHandler handler) {
-            final start = response.requestOptions.extra['startTime'] as int?;
-            final ms = start != null
-                ? DateTime.now().millisecondsSinceEpoch - start
-                : null;
-            debugPrint(
-                'API ${response.requestOptions.method} ${response.requestOptions.path}'
-                ' -> ${response.statusCode}${ms != null ? ' (${ms}ms)' : ''}');
-            handler.next(response);
-          },
-          onError: (final DioException error,
-              final ErrorInterceptorHandler handler) {
-            debugPrint(
-                'API ${error.requestOptions.method} ${error.requestOptions.path}'
-                ' -> ERR ${error.response?.statusCode ?? error.type}');
-            handler.next(error);
-          },
+          onRequest:
+              (
+                final RequestOptions options,
+                final RequestInterceptorHandler handler,
+              ) {
+                options.extra['startTime'] =
+                    DateTime.now().millisecondsSinceEpoch;
+                handler.next(options);
+              },
+          onResponse:
+              (
+                final Response<dynamic> response,
+                final ResponseInterceptorHandler handler,
+              ) {
+                final start =
+                    response.requestOptions.extra['startTime'] as int?;
+                final ms = start != null
+                    ? DateTime.now().millisecondsSinceEpoch - start
+                    : null;
+                debugPrint(
+                  'API ${response.requestOptions.method} ${response.requestOptions.path}'
+                  ' -> ${response.statusCode}${ms != null ? ' (${ms}ms)' : ''}',
+                );
+                handler.next(response);
+              },
+          onError:
+              (
+                final DioException error,
+                final ErrorInterceptorHandler handler,
+              ) {
+                debugPrint(
+                  'API ${error.requestOptions.method} ${error.requestOptions.path}'
+                  ' -> ERR ${error.response?.statusCode ?? error.type}',
+                );
+                handler.next(error);
+              },
         ),
     ]);
   }
@@ -85,15 +100,11 @@ class ApiService {
   /// Optional callback invoked when the backend rejects the session (401).
   static void Function()? onUnauthorized;
 
-  Future<void> _clearAuthToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(AppConfig.authTokenKey);
-  }
+  static const SecureTokenStore _tokenStore = SecureTokenStore();
 
-  Future<String?> _getAuthToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(AppConfig.authTokenKey);
-  }
+  Future<void> _clearAuthToken() => _tokenStore.clear();
+
+  Future<String?> _getAuthToken() => _tokenStore.readToken();
 
   Future<T> get<T>(
     final String path, {
@@ -255,5 +266,6 @@ class ApiException implements Exception {
 
 final ApiService apiService = ApiService();
 
-final Provider<ApiService> apiServiceProvider =
-    Provider<ApiService>((final Ref<ApiService> ref) => apiService);
+final Provider<ApiService> apiServiceProvider = Provider<ApiService>(
+  (final Ref<ApiService> ref) => apiService,
+);

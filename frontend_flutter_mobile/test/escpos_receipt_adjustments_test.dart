@@ -38,11 +38,19 @@ void main() {
         items: const [],
         paidAmount: 24.35,
         invoiceNumber: 'TEST-0001',
+        // Explicitly USD so the total formats as ASCII (`$24.35`) and the
+        // receipt stays on the fast native-text path this test is designed
+        // to exercise. With a null/default currency, `formatAmount` emits
+        // the non-ASCII riel `៛`, which routes to the bitmap renderer —
+        // whose real off-screen widget rendering hangs under
+        // `tester.runAsync`. Matches the reference port.
+        currency: 'USD',
       );
       expect(
         receipt.containsKhmer,
         isFalse,
-        reason: 'this must exercise the fast native-text path, not the '
+        reason:
+            'this must exercise the fast native-text path, not the '
             'Khmer bitmap fallback',
       );
 
@@ -96,7 +104,8 @@ void main() {
       expect(
         order,
         equals(order.toList()..sort()),
-        reason: 'adjustment rows must print in discount/delivery/other/tax '
+        reason:
+            'adjustment rows must print in discount/delivery/other/tax '
             'order',
       );
     },

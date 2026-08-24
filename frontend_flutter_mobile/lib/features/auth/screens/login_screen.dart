@@ -30,10 +30,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _emailController =
-      TextEditingController(text: 'owner@kaknnea.local');
-  final TextEditingController _passwordController =
-      TextEditingController(text: 'Password123!');
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
   bool _obscurePassword = true;
 
   @override
@@ -51,10 +49,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     try {
-      await ref.read(authProvider.notifier).login(
-            _emailController.text.trim(),
-            _passwordController.text.trim(),
-          );
+      await ref
+          .read(authProvider.notifier)
+          .login(_emailController.text.trim(), _passwordController.text.trim());
       if (mounted) Navigator.of(context).pushReplacementNamed('/');
     } catch (error) {
       if (mounted) {
@@ -80,7 +77,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
-                horizontal: PosTheme.spacingXl, vertical: PosTheme.spacingXxl),
+              horizontal: PosTheme.spacingXl,
+              vertical: PosTheme.spacingXxl,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -95,8 +94,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         height: 64,
                         decoration: BoxDecoration(
                           color: primary,
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusLarge),
+                          borderRadius: BorderRadius.circular(
+                            PosTheme.radiusLarge,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: primary.withValues(alpha: 0.35),
@@ -120,9 +120,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Text(
                       l10n.loginScreenWelcomeBack,
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: PosTheme.spacingSm),
                     Text(
@@ -135,9 +134,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: PosTheme.spacingXxl),
-                    Text(l10n.formEmail,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text(
+                      l10n.formEmail,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: PosTheme.spacingSm),
                     TextFormField(
                       controller: _emailController,
@@ -148,11 +151,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         hintText: l10n.loginScreenEnterUsernameHint,
                         filled: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: PosTheme.spacingLg,
-                            vertical: PosTheme.spacingLg),
+                          horizontal: PosTheme.spacingLg,
+                          vertical: PosTheme.spacingLg,
+                        ),
                         border: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusLarge),
+                          borderRadius: BorderRadius.circular(
+                            PosTheme.radiusLarge,
+                          ),
                         ),
                       ),
                       validator: (v) => (v == null || v.isEmpty)
@@ -160,9 +165,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           : null,
                     ),
                     const SizedBox(height: PosTheme.spacingLg),
-                    Text(l10n.authPassword,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text(
+                      l10n.authPassword,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: PosTheme.spacingSm),
                     TextFormField(
                       controller: _passwordController,
@@ -174,25 +183,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         hintText: l10n.loginScreenEnterPasswordHint,
                         filled: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: PosTheme.spacingLg,
-                            vertical: PosTheme.spacingLg),
+                          horizontal: PosTheme.spacingLg,
+                          vertical: PosTheme.spacingLg,
+                        ),
                         border: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusLarge),
+                          borderRadius: BorderRadius.circular(
+                            PosTheme.radiusLarge,
+                          ),
                         ),
                         suffixIcon: IconButton(
-                          icon: Icon(_obscurePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                          ),
                           onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                         ),
                       ),
                       validator: (v) => (v == null || v.isEmpty)
                           ? l10n.loginScreenPasswordRequired
                           : (v.length < 6
-                              ? l10n.loginScreenPasswordMinLength
-                              : null),
+                                ? l10n.loginScreenPasswordMinLength
+                                : null),
                     ),
                     const SizedBox(height: PosTheme.spacingXl),
                     SizedBox(
@@ -203,8 +217,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           backgroundColor: primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(PosTheme.radiusLarge),
+                            borderRadius: BorderRadius.circular(
+                              PosTheme.radiusLarge,
+                            ),
                           ),
                         ),
                         child: authState.isLoading
@@ -213,8 +228,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  valueColor:
-                                      AlwaysStoppedAnimation<Color>(Colors.white),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
                                 ),
                               )
                             : Text(

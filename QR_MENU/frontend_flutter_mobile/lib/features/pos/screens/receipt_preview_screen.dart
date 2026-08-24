@@ -5,6 +5,7 @@ import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/receipt_date_format.dart';
 import '../models/cart_models.dart';
 import '../services/print_service.dart';
 import '../services/printing/thermal_printer_service.dart';
@@ -121,8 +122,8 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
       website: widget.website,
       currency: widget.currency,
       footer: widget.footer,
-      saleDate: widget.saleDate ?? '${now.day}/${now.month}/${now.year}',
-      saleTime: widget.saleTime ?? '${now.hour}:${now.minute}',
+      saleDate: widget.saleDate ?? formatReceiptDate(now),
+      saleTime: widget.saleTime ?? formatReceiptTime(now),
       tableNumber: widget.tableNumber,
       exchangeRateKhr: widget.exchangeRateKhr,
       paymentMethodLabel: splits.isNotEmpty ? splits.first.methodLabel : null,

@@ -137,11 +137,11 @@ class _MobileTableManagementScreenState
   }
 
   Color _statusColor(String status) => switch (status) {
-        'AVAILABLE' => PosTheme.successGreen,
-        'OCCUPIED' => PosTheme.errorRed,
-        'RESERVED' => PosTheme.warningAmber,
-        _ => Colors.grey,
-      };
+    'AVAILABLE' => PosTheme.successGreen,
+    'OCCUPIED' => PosTheme.errorRed,
+    'RESERVED' => PosTheme.warningAmber,
+    _ => Colors.grey,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -205,19 +205,22 @@ class _MobileTableManagementScreenState
               error: (e, _) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(PosTheme.spacingLg),
-                  child: Text('${l10n.commonError}: $e', textAlign: TextAlign.center),
+                  child: Text(
+                    '${l10n.commonError}: $e',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
               data: (page) {
                 final tables = query.isEmpty
                     ? page.content
                     : page.content
-                        .where(
-                          (t) =>
-                              t.displayName.toLowerCase().contains(query) ||
-                              t.tableNumber.toLowerCase().contains(query),
-                        )
-                        .toList();
+                          .where(
+                            (t) =>
+                                t.displayName.toLowerCase().contains(query) ||
+                                t.tableNumber.toLowerCase().contains(query),
+                          )
+                          .toList();
 
                 if (tables.isEmpty) {
                   return Center(
@@ -330,19 +333,19 @@ class _MobileTableManagementScreenState
             ),
             const SizedBox(width: PosTheme.spacingSm),
             _StatChip(
-              label: 'AVAILABLE',
+              label: l10n.tableStatusAvailable,
               value: stats.availableTables,
               color: PosTheme.successGreen,
             ),
             const SizedBox(width: PosTheme.spacingSm),
             _StatChip(
-              label: 'OCCUPIED',
+              label: l10n.tableStatusOccupied,
               value: stats.occupiedTables,
               color: PosTheme.errorRed,
             ),
             const SizedBox(width: PosTheme.spacingSm),
             _StatChip(
-              label: 'RESERVED',
+              label: l10n.tableStatusReserved,
               value: stats.reservedTables,
               color: PosTheme.warningAmber,
             ),
@@ -354,7 +357,11 @@ class _MobileTableManagementScreenState
 }
 
 class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value, required this.color});
+  const _StatChip({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   final String label;
   final int value;

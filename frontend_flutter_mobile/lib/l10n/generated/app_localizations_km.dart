@@ -3366,6 +3366,15 @@ class AppLocalizationsKm extends AppLocalizations {
       'រៀបចំតុសម្រាប់ការបញ្ជាទិញញ៉ាំនៅហាង។';
 
   @override
+  String get tableStatusAvailable => 'ទំនេរ';
+
+  @override
+  String get tableStatusOccupied => 'កំពុងប្រើ';
+
+  @override
+  String get tableStatusReserved => 'បានកក់';
+
+  @override
   String get userAccountAllFieldsRequired => 'សូមបំពេញគ្រប់ចន្លោះទាំងអស់';
 
   @override

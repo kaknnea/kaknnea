@@ -67,7 +67,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
         BarcodeFormat.codabar,
         BarcodeFormat.ean13,
         BarcodeFormat.ean8,
-        BarcodeFormat.itf,
+        BarcodeFormat.itf14,
         BarcodeFormat.upcA,
         BarcodeFormat.upcE,
       ],
@@ -118,8 +118,9 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     if (_lookupInProgress) return;
     setState(() => _lookupInProgress = true);
 
-    final result =
-        await ref.read(cartProvider.notifier).addProductByBarcode(barcode);
+    final result = await ref
+        .read(cartProvider.notifier)
+        .addProductByBarcode(barcode);
 
     if (!mounted) return;
     setState(() {
@@ -131,8 +132,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     if (result.added) {
       _manualCtl.clear();
     } else {
-      _manualCtl.selection =
-          TextSelection(baseOffset: 0, extentOffset: _manualCtl.text.length);
+      _manualCtl.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _manualCtl.text.length,
+      );
     }
   }
 
@@ -157,7 +160,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                MobileScanner(controller: _cameraController, onDetect: _onDetect),
+                MobileScanner(
+                  controller: _cameraController,
+                  onDetect: _onDetect,
+                ),
                 IgnorePointer(
                   child: Center(
                     child: Container(
@@ -191,8 +197,9 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                             Text(
                               l10n.phoneScanScreenLastBarcode(_lastBarcode!),
                               style: const TextStyle(
-                                  color: Colors.greenAccent,
-                                  fontWeight: FontWeight.w700),
+                                color: Colors.greenAccent,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ],
                         ],

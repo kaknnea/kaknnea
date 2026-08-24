@@ -3357,6 +3357,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set up the tables available for dine-in orders.';
 
   @override
+  String get tableStatusAvailable => 'Available';
+
+  @override
+  String get tableStatusOccupied => 'Occupied';
+
+  @override
+  String get tableStatusReserved => 'Reserved';
+
+  @override
   String get userAccountAllFieldsRequired => 'All fields are required';
 
   @override

@@ -64,7 +64,7 @@ class _MobilePhoneScannerScreenState extends State<MobilePhoneScannerScreen> {
         BarcodeFormat.codabar,
         BarcodeFormat.ean13,
         BarcodeFormat.ean8,
-        BarcodeFormat.itf,
+        BarcodeFormat.itf14,
         BarcodeFormat.upcA,
         BarcodeFormat.upcE,
       ],

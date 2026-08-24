@@ -6080,6 +6080,24 @@ abstract class AppLocalizations {
   /// **'Set up the tables available for dine-in orders.'**
   String get tableManagementEmptyStateDescription;
 
+  /// No description provided for @tableStatusAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get tableStatusAvailable;
+
+  /// No description provided for @tableStatusOccupied.
+  ///
+  /// In en, this message translates to:
+  /// **'Occupied'**
+  String get tableStatusOccupied;
+
+  /// No description provided for @tableStatusReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved'**
+  String get tableStatusReserved;
+
   /// No description provided for @userAccountAllFieldsRequired.
   ///
   /// In en, this message translates to:

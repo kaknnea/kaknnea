@@ -403,9 +403,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 20),
 
                               // Remember me + Forgot password
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                              // Wrap (instead of Row) so the two items stay on
+                              // one line spaced apart at normal widths but wrap
+                              // onto a second line on very narrow windows
+                              // (e.g. macOS) instead of overflowing.
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
                                 children: [
                                   Row(
                                     mainAxisSize: MainAxisSize.min,

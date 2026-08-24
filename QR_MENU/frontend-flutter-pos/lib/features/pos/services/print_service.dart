@@ -16,6 +16,7 @@
 // measured from — so the printed PDF cannot silently drift back into a
 // different-looking document than what the cashier saw on screen.
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
@@ -55,17 +56,28 @@ class PrintService {
   PrintService(this._api, this._ref,
       {this.bitmapRenderer = const ReceiptBitmapRenderer()});
 
-  /// Opens the native OS print dialog for [bytes] but never lets it freeze
-  /// the app: if the dialog isn't completed within [timeout] (e.g. the sheet
-  /// is hidden behind the window, or there's no printer configured on this
-  /// machine), we return `false` instead of blocking forever. The caller can
-  /// then show feedback and let the cashier continue instead of being stuck
-  /// on the print step.
+  /// Prints the PDF for [bytes] in a way that can never freeze the app.
+  ///
+  /// On macOS the native print panel (`Printing.layoutPdf` → `NSPrintPanel`)
+  /// can deadlock this Flutter embedder's experimental "merged UI and
+  /// platform thread" mode and/or hide behind the app window (the run log's
+  /// recurring `Failed to foreground app; open returned 1`), leaving the POS
+  /// frozen on the print step. So on macOS we bypass the modal panel
+  /// entirely: write the PDF to a temp file and open it in the default
+  /// viewer (Preview). The user can print from there. This never blocks or
+  /// crashes the UI.
+  ///
+  /// On all other platforms we keep the normal OS print dialog but guard it
+  /// with [timeout] so a hidden/undismissable sheet still can't hang
+  /// forever. Returns `true` if the job was submitted.
   static Future<bool> showNativePrintDialog(
     Uint8List bytes, {
     required String name,
     Duration timeout = const Duration(seconds: 60),
   }) async {
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      return _openPdfWithDefaultViewer(bytes, name: name);
+    }
     try {
       await Printing.layoutPdf(
         onLayout: (_) => bytes,
@@ -75,6 +87,27 @@ class PrintService {
     } on TimeoutException {
       debugPrint('[Print] Native print dialog timed out after $timeout '
           '(sheet hidden or not completed): $name');
+      return false;
+    }
+  }
+
+  /// macOS-safe print: write [bytes] to a temp file and `open` it in the
+  /// default PDF viewer. Returns false only if the file couldn't be written
+  /// or opened.
+  static Future<bool> _openPdfWithDefaultViewer(
+    Uint8List bytes, {
+    required String name,
+  }) async {
+    try {
+      final safeName = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final file = File(
+        '${Directory.systemTemp.path}/kaknnea_$safeName.pdf',
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      await Process.run('open', [file.path]);
+      return true;
+    } catch (e) {
+      debugPrint('[Print] Failed to open PDF on macOS: $e');
       return false;
     }
   }

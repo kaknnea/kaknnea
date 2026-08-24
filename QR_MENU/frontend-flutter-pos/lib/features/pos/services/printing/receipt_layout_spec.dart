@@ -82,21 +82,21 @@ class ReceiptTypography {
   final double footerSmall;
 
   static const mm80 = ReceiptTypography(
-    businessTitle: 22,
-    businessInfo: 8,
-    metadataLabel: 8,
-    metadataValue: 8,
-    tableHeader: 8,
-    itemName: 9,
-    itemQty: 9,
-    itemPrice: 9,
-    itemNote: 7,
-    summaryLabel: 9,
-    summaryValue: 10,
-    totalLabel: 10,
-    totalValue: 16,
-    footer: 12,
-    footerSmall: 8,
+    businessTitle: 26,
+    businessInfo: 11,
+    metadataLabel: 10,
+    metadataValue: 10,
+    tableHeader: 11,
+    itemName: 12,
+    itemQty: 12,
+    itemPrice: 12,
+    itemNote: 9,
+    summaryLabel: 12,
+    summaryValue: 14,
+    totalLabel: 14,
+    totalValue: 22,
+    footer: 15,
+    footerSmall: 10,
   );
 
   static const mm58 = ReceiptTypography(
@@ -142,6 +142,7 @@ class ReceiptSpacing {
 }
 
 extension PrinterPaperSizeReceiptTypography on PrinterPaperSize {
-  ReceiptTypography get receiptTypography =>
-      this == PrinterPaperSize.mm58 ? ReceiptTypography.mm58 : ReceiptTypography.mm80;
+  ReceiptTypography get receiptTypography => this == PrinterPaperSize.mm58
+      ? ReceiptTypography.mm58
+      : ReceiptTypography.mm80;
 }

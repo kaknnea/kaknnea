@@ -703,6 +703,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// Submit the sale and all payments to the backend API.
   Future<void> _submitSaleToBackend() async {
     if (_isSubmitting) return;
+    // This can be re-invoked by the failure snackbar's "Retry" action after
+    // the screen has already been disposed (e.g. the cashier navigated away
+    // but the snackbar lingered) — guard the first setState or Flutter throws
+    // "setState() called after dispose()".
+    if (!mounted) return;
     setState(() => _isSubmitting = true);
 
     try {

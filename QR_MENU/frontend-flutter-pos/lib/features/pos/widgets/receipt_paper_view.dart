@@ -69,7 +69,8 @@ class ReceiptContent extends StatelessWidget {
   /// printed line actually survives the trip to paper, without touching how
   /// the screen preview looks.
   final bool forPrint;
-  const ReceiptContent({super.key, required this.receipt, this.forPrint = false});
+  const ReceiptContent(
+      {super.key, required this.receipt, this.forPrint = false});
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +100,8 @@ class ReceiptContent extends StatelessWidget {
         if (receipt.address != null && receipt.address!.isNotEmpty)
           Center(child: _Text(receipt.address!, 8, color: _grey)),
         if (receipt.phone != null && receipt.phone!.isNotEmpty)
-          Center(child: _Text(labels.telFormat(receipt.phone!), 8, color: _grey)),
+          Center(
+              child: _Text(labels.telFormat(receipt.phone!), 8, color: _grey)),
         const _Spacer(6),
         _dashed,
         const _Spacer(10),
@@ -140,9 +142,15 @@ class ReceiptContent extends StatelessWidget {
             _Text(labels.item, 8, bold: true, color: _greyDark),
             const Spacer(),
             _Text(labels.qty, 8,
-                bold: true, color: _greyDark, width: 32, align: TextAlign.right),
+                bold: true,
+                color: _greyDark,
+                width: 32,
+                align: TextAlign.right),
             _Text(labels.total, 8,
-                bold: true, color: _greyDark, width: 60, align: TextAlign.right),
+                bold: true,
+                color: _greyDark,
+                width: 60,
+                align: TextAlign.right),
           ],
         ),
         const _Spacer(4),
@@ -206,7 +214,8 @@ class ReceiptContent extends StatelessWidget {
           _total(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj)),
         ],
         const _Spacer(3),
-        _total(labels.total, receipt.fmt(receipt.total), bold: true, large: true),
+        _total(labels.total, receipt.fmt(receipt.total),
+            bold: true, large: true),
         const _Spacer(14),
         _dashed,
         const _Spacer(10),
@@ -216,11 +225,10 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         if (receipt.isBill) ...[
           Center(
-              child: _Text(labels.paymentStatus, 9,
-                  bold: true, color: _greyDark)),
+              child:
+                  _Text(labels.paymentStatus, 9, bold: true, color: _greyDark)),
           const _Spacer(4),
-          Center(
-              child: _Text(labels.unpaid, 15, bold: true, color: _amber)),
+          Center(child: _Text(labels.unpaid, 15, bold: true, color: _amber)),
           const _Spacer(8),
           Center(child: _Text(labels.billDisclaimer, 8, color: _grey)),
           const _Spacer(4),
@@ -257,7 +265,9 @@ class ReceiptContent extends StatelessWidget {
         if (receipt.showExchangeRate) ...[
           Center(child: _Text('─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─', 8, color: _grey)),
           const _Spacer(8),
-          Center(child: _Text(labels.exchangeRate, 8, bold: true, color: _greyDark)),
+          Center(
+              child:
+                  _Text(labels.exchangeRate, 8, bold: true, color: _greyDark)),
           const _Spacer(4),
           Center(
               child: _Text(
@@ -430,7 +440,7 @@ class _Text extends StatelessWidget {
   final TextAlign align;
   final double letterSpacing;
   const _Text(this.data, this.size,
-      {this.bold = false,
+      {this.bold = true,
       this.color,
       this.width,
       this.align = TextAlign.left,
@@ -491,7 +501,7 @@ class _ReceiptPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: width,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(2),

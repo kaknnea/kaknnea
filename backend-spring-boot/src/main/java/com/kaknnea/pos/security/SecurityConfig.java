@@ -89,7 +89,7 @@ public class SecurityConfig {
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
                             "/actuator/health", "/media/**", "/api/settings/public/**", "/ws/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**")
-                    .hasAnyRole("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT", "ADMIN")
+                    .hasAnyRole("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT", "ADMIN", "SYSTEM_ADMIN")
                     .anyRequest().authenticated());
             http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         }

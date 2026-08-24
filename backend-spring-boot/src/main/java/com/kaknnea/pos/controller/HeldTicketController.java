@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping({"/api/pos/open-tickets", "/api/pos/held-tickets"})
-@PreAuthorize("hasAnyRole('CASHIER','MANAGER','OWNER')")
+@PreAuthorize("hasAnyRole('CASHIER','MANAGER','OWNER','ADMIN','SYSTEM_ADMIN')")
 public class HeldTicketController {
     private final HeldTicketService heldTicketService;
 

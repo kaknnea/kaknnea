@@ -44,8 +44,8 @@ const PdfPageFormat _mm58Format = PdfPageFormat(
 const PdfPageFormat _mm80Format = PdfPageFormat(
   80 * PdfPageFormat.mm,
   double.infinity,
-  marginLeft: 4 * PdfPageFormat.mm,
-  marginRight: 4 * PdfPageFormat.mm,
+  marginLeft: 2 * PdfPageFormat.mm,
+  marginRight: 2 * PdfPageFormat.mm,
   marginTop: 5 * PdfPageFormat.mm,
   marginBottom: 5 * PdfPageFormat.mm,
 );

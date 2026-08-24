@@ -47,11 +47,6 @@ import 'printing/ticket_line_widgets.dart';
 // in receipt_paper_view.dart's `_grey`/`_greyDark`.
 const _grey = PdfColors.black;
 const _greyDark = PdfColors.black;
-const _green = PdfColor.fromInt(0xFF4CAF50);
-
-/// Warning/pending color for a pre-payment bill's "UNPAID" status — matches
-/// receipt_paper_view.dart's `_amber`, never used on a paid receipt.
-const _amber = PdfColor.fromInt(0xFFE08900);
 
 class PrintService {
   PrintService(this._api, this._ref,
@@ -106,8 +101,8 @@ class PrintService {
           await _ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!context.mounted) return false;
       if (config.transportType == PrinterTransportType.pdfDriver) {
-        final pdfBytes = await buildReceiptPdf(receipt, config.paperSize,
-            context: context);
+        final pdfBytes =
+            await buildReceiptPdf(receipt, config.paperSize, context: context);
         await Printing.layoutPdf(
           onLayout: (_) => pdfBytes,
           name: jobName,
@@ -250,8 +245,8 @@ class PrintService {
               // (only `mm80`'s ~204pt), so without this the number silently
               // overflowed/clipped on the small paper size specifically.
               pw.Container(
-                padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 8),
+                padding:
+                    const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: pw.BoxDecoration(
                   border: pw.Border.all(color: PdfColors.black, width: 1.5),
                   borderRadius: pw.BorderRadius.circular(6),
@@ -476,7 +471,7 @@ class PrintService {
                       fontSize: 11,
                       fontWeight:
                           bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-                      color: bold ? _green : null)),
+                      color: PdfColors.black)),
             ],
           ),
         );
@@ -800,7 +795,7 @@ class PrintService {
             pw.TextStyle(
                 fontSize: t.metadataValue + 1,
                 fontWeight: pw.FontWeight.bold,
-                color: _amber),
+                color: PdfColors.black),
             textAlign: pw.TextAlign.center,
           ),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
@@ -816,12 +811,20 @@ class PrintService {
         if (r.address != null && r.address!.isNotEmpty) ...[
           pw.SizedBox(height: ReceiptSpacing.smallGap),
           _clipped(
-              r.address!, pw.TextStyle(fontSize: t.businessInfo, color: _grey),
+              r.address!,
+              pw.TextStyle(
+                  fontSize: t.businessInfo,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _grey),
               textAlign: pw.TextAlign.center),
         ],
         if (r.phone != null && r.phone!.isNotEmpty)
-          _clipped(labels.telFormat(r.phone!),
-              pw.TextStyle(fontSize: t.businessInfo, color: _grey),
+          _clipped(
+              labels.telFormat(r.phone!),
+              pw.TextStyle(
+                  fontSize: t.businessInfo,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _grey),
               textAlign: pw.TextAlign.center),
         pw.SizedBox(height: ReceiptSpacing.smallGap),
         _dashedDivider(),
@@ -858,7 +861,7 @@ class PrintService {
                         fontWeight: pw.FontWeight.bold,
                         color: _greyDark))),
             pw.SizedBox(
-                width: 28,
+                width: 32,
                 child: _clipped(
                     labels.qty,
                     pw.TextStyle(
@@ -867,7 +870,7 @@ class PrintService {
                         color: _greyDark),
                     textAlign: pw.TextAlign.right)),
             pw.SizedBox(
-                width: 50,
+                width: 64,
                 child: _clipped(
                     labels.total,
                     pw.TextStyle(
@@ -898,7 +901,7 @@ class PrintService {
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
 
         // ── Totals ──
-        _summaryRow(labels.subtotal, r.fmt(r.subtotal), t),
+        _subtotalRow(labels.subtotal, r.fmt(r.subtotal), t),
         for (final adj in r.adjustments) ...[
           pw.SizedBox(height: ReceiptSpacing.smallGap),
           _summaryRow(adj.type.labelFrom(labels), r.fmtAdjustment(adj), t),
@@ -924,11 +927,15 @@ class PrintService {
               pw.TextStyle(
                   fontSize: t.totalValue - 2,
                   fontWeight: pw.FontWeight.bold,
-                  color: _amber),
+                  color: PdfColors.black),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.dividerGap),
-          _clipped(labels.billDisclaimer,
-              pw.TextStyle(fontSize: t.itemNote, color: _grey),
+          _clipped(
+              labels.billDisclaimer,
+              pw.TextStyle(
+                  fontSize: t.itemNote,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _grey),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.smallGap),
           _clipped(
@@ -936,7 +943,7 @@ class PrintService {
               pw.TextStyle(
                   fontSize: t.summaryLabel,
                   fontWeight: pw.FontWeight.bold,
-                  color: _amber),
+                  color: PdfColors.black),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           _dashedDivider(),
@@ -953,7 +960,7 @@ class PrintService {
                 labels.cashReceived, r.fmt(r.paidAmount + r.changeAmount), t),
             pw.SizedBox(height: ReceiptSpacing.smallGap),
             _summaryRow(labels.change, r.fmt(r.changeAmount), t,
-                color: _green),
+                color: PdfColors.black),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),
             _dashedDivider(),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),
@@ -972,7 +979,7 @@ class PrintService {
           if (r.remainingBalance != null && r.remainingBalance! > 0) ...[
             pw.SizedBox(height: ReceiptSpacing.smallGap),
             _summaryRow(labels.remaining, r.fmt(r.remainingBalance!), t,
-                bold: true, color: _green),
+                bold: true, color: PdfColors.black),
           ],
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           _dashedDivider(),
@@ -1017,13 +1024,21 @@ class PrintService {
         // placeholder, and never rendered at all when unset.
         if (r.website != null && r.website!.isNotEmpty) ...[
           pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _clipped(r.website!,
-              pw.TextStyle(fontSize: t.footerSmall, color: _grey),
+          _clipped(
+              r.website!,
+              pw.TextStyle(
+                  fontSize: t.footerSmall,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _grey),
               textAlign: pw.TextAlign.center),
         ],
         pw.SizedBox(height: 2),
-        _clipped(labels.poweredBy,
-            pw.TextStyle(fontSize: t.footerSmall, color: _grey),
+        _clipped(
+            labels.poweredBy,
+            pw.TextStyle(
+                fontSize: t.footerSmall,
+                fontWeight: pw.FontWeight.bold,
+                color: _grey),
             textAlign: pw.TextAlign.center),
       ],
     );
@@ -1045,7 +1060,8 @@ class PrintService {
           _clipped(
               r.tableNumber!.toUpperCase(),
               pw.TextStyle(
-                  fontSize: t.metadataValue + 3, fontWeight: pw.FontWeight.bold),
+                  fontSize: t.metadataValue + 3,
+                  fontWeight: pw.FontWeight.bold),
               textAlign: pw.TextAlign.center),
           if (r.isDineIn) ...[
             pw.SizedBox(height: 2),
@@ -1062,7 +1078,12 @@ class PrintService {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 1),
       child: _safeRow(
-        _clipped(label, pw.TextStyle(fontSize: t.metadataLabel, color: _grey)),
+        _clipped(
+            label,
+            pw.TextStyle(
+                fontSize: t.metadataLabel,
+                fontWeight: pw.FontWeight.bold,
+                color: _grey)),
         _clipped(
             value,
             pw.TextStyle(
@@ -1082,14 +1103,26 @@ class PrintService {
       _clipped(
           label,
           pw.TextStyle(
-              fontSize: t.summaryLabel,
-              fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+              fontSize: t.summaryLabel, fontWeight: pw.FontWeight.bold)),
       _clipped(
           value,
           pw.TextStyle(
               fontSize: t.summaryValue,
-              fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+              fontWeight: pw.FontWeight.bold,
               color: color)),
+    );
+  }
+
+  pw.Widget _subtotalRow(String label, String value, ReceiptTypography t) {
+    return _safeRow(
+      _clipped(
+          label,
+          pw.TextStyle(
+              fontSize: t.summaryLabel + 2, fontWeight: pw.FontWeight.bold)),
+      _clipped(
+          value,
+          pw.TextStyle(
+              fontSize: t.summaryValue + 4, fontWeight: pw.FontWeight.bold)),
     );
   }
 
@@ -1111,14 +1144,19 @@ class PrintService {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Expanded(
-                child: _clipped(line.name, pw.TextStyle(fontSize: t.itemName))),
+                child: _clipped(
+                    line.name,
+                    pw.TextStyle(
+                        fontSize: t.itemName, fontWeight: pw.FontWeight.bold))),
             pw.SizedBox(
-                width: 28,
-                child: _clipped(line.qty.toStringAsFixed(0),
-                    pw.TextStyle(fontSize: t.itemQty),
+                width: 32,
+                child: _clipped(
+                    line.qty.toStringAsFixed(0),
+                    pw.TextStyle(
+                        fontSize: t.itemQty, fontWeight: pw.FontWeight.bold),
                     textAlign: pw.TextAlign.right)),
             pw.SizedBox(
-                width: 50,
+                width: 64,
                 child: _clipped(
                     r.fmt(line.lineTotal),
                     pw.TextStyle(
@@ -1129,14 +1167,22 @@ class PrintService {
         if (line.modifierSummary != null && line.modifierSummary!.isNotEmpty)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 1),
-            child: _clipped(line.modifierSummary!,
-                pw.TextStyle(fontSize: t.itemNote, color: _grey)),
+            child: _clipped(
+                line.modifierSummary!,
+                pw.TextStyle(
+                    fontSize: t.itemNote,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _grey)),
           ),
         if (line.note != null && line.note!.isNotEmpty)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 1),
             child: _clipped(
-                line.note!, pw.TextStyle(fontSize: t.itemNote, color: _grey)),
+                line.note!,
+                pw.TextStyle(
+                    fontSize: t.itemNote,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _grey)),
           ),
       ],
     );
@@ -1198,8 +1244,7 @@ pw.Widget _dashedDivider() => pw.Divider(
 /// `YYYY-MM-DD`, used by the credit payment receipt's due-date row on both
 /// the PDF and ESC-POS/bitmap paths — plain digits, so it never needs
 /// localization or Khmer rendering of its own.
-String _formatDate(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
+String _formatDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
 

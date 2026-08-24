@@ -23,20 +23,20 @@ public class RoleController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER') or hasRole('SYSTEM_ADMIN')")
     public List<Role> list() {
         return roleRepository.findAll();
     }
 
     @GetMapping("/{id}/permissions")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER') or hasRole('SYSTEM_ADMIN')")
     public Set<Permission> rolePermissions(@PathVariable Long id) {
         Role role = roleRepository.findById(id).orElseThrow();
         return role.getPermissions();
     }
 
     @PutMapping("/{id}/permissions")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER') or hasRole('SYSTEM_ADMIN')")
     public Role updatePermissions(@PathVariable Long id, @RequestBody RolePermissionDtos.RolePermissionUpdate request) {
         Role role = roleRepository.findById(id).orElseThrow();
         role.getPermissions().clear();
@@ -50,7 +50,7 @@ public class RoleController {
     }
 
     @PutMapping("/{id}/permissions/grant-all")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER') or hasRole('SYSTEM_ADMIN')")
     public Role grantAllPermissionsToRole(@PathVariable Long id) {
         Role role = roleRepository.findById(id).orElseThrow();
         var allPermissions = permissionRepository.findAll();
@@ -60,7 +60,7 @@ public class RoleController {
     }
 
     @PutMapping("/permissions/grant-all")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER') or hasRole('SYSTEM_ADMIN')")
     public java.util.List<Role> grantAllPermissionsToAllRoles() {
         var allPermissions = permissionRepository.findAll();
         var roles = roleRepository.findAll();

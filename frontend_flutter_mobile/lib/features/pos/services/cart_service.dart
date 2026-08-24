@@ -65,12 +65,16 @@ class ApiCartService extends CartService {
     await prefs.remove(_prefsCartIdKey);
     _cartId = null;
     final newId = await _getOrCreateCart();
-    for (final item in items) {
-      await _api.post<void>(
-        '/api/carts/$newId/items',
-        data: item.toApiJson(),
-      );
-    }
+    // POST the items concurrently instead of one-after-another (the backend
+    // has no batch cart-items endpoint, so this turns an N-round-trip save
+    // into a single parallel batch — the M4 finding). No shared state is
+    // mutated by these calls, so parallelism is safe.
+    await Future.wait(
+      items.map(
+        (item) =>
+            _api.post<void>('/api/carts/$newId/items', data: item.toApiJson()),
+      ),
+    );
   }
 
   @override
@@ -136,8 +140,9 @@ class LocalCartService extends CartService {
 
 /// Provider for CartService — the actual ONLINE/OFFLINE switch, based on
 /// `AppConfig.useApiCartService`.
-final Provider<CartService> cartServiceProvider =
-    Provider<CartService>((final ref) {
+final Provider<CartService> cartServiceProvider = Provider<CartService>((
+  final ref,
+) {
   if (AppConfig.useApiCartService) {
     final api = ref.watch(apiServiceProvider);
     return ApiCartService(api);

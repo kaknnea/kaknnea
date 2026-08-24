@@ -10,7 +10,7 @@ import '../services/api_service.dart';
 /// them — COPY/ADAPT NEARLY EXACTLY too.
 const _cachedCurrencyCodeKey = 'cached_currency_code';
 
-final currencyCodeProvider = FutureProvider<String>((ref) async {
+final currencyCodeProvider = FutureProvider.autoDispose<String>((ref) async {
   final prefs = await SharedPreferences.getInstance();
   final cached = prefs.getString(_cachedCurrencyCodeKey);
   final api = ref.read(apiServiceProvider);

@@ -12,7 +12,8 @@ import 'cart_provider.dart';
 /// No auto-refresh/polling — the screen re-fetches manually via
 /// `ref.invalidate(waitingTicketsProvider)` after every Ready/Collected
 /// action, matching `frontend-flutter-pos`'s `waitingTicketsProvider`.
-final FutureProvider<List<WaitingTicket>> waitingTicketsProvider =
-    FutureProvider<List<WaitingTicket>>((Ref ref) {
+final waitingTicketsProvider = FutureProvider.autoDispose<List<WaitingTicket>>((
+  Ref ref,
+) {
   return ref.watch(waitingNumberServiceProvider).getWaitingTickets();
 });

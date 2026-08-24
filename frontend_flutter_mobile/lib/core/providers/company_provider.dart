@@ -19,11 +19,11 @@ import '../../features/pos/services/settings_service.dart';
 /// immediately, with no full page/browser reload. If the save fails,
 /// invalidate is never reached, so this provider (and therefore every
 /// screen watching it) keeps showing the last-known-good profile.
-final companyProfileProvider = FutureProvider<Map<String, dynamic>>((
-  ref,
-) async {
-  return ref.read(settingsServiceProvider).getCompanyProfile();
-});
+final companyProfileProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
+  (ref) async {
+    return ref.read(settingsServiceProvider).getCompanyProfile();
+  },
+);
 
 /// Convenience helper for read-only display widgets (POS AppBar, POS
 /// drawer header): the live business name, or [fallback] while the first

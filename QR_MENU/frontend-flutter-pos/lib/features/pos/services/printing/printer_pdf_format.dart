@@ -44,8 +44,11 @@ const PdfPageFormat _mm58Format = PdfPageFormat(
 const PdfPageFormat _mm80Format = PdfPageFormat(
   80 * PdfPageFormat.mm,
   double.infinity,
-  marginLeft: 2 * PdfPageFormat.mm,
-  marginRight: 2 * PdfPageFormat.mm,
+  // 4mm margin each side so availableWidth = 80 - 8 = 72mm, matching the
+  // 576-dot / 8 dots-per-mm ESC/POS printable width (was 2mm -> 76mm, which
+  // broke PDF/driver <-> direct-thermal layout parity for 80mm stock).
+  marginLeft: 4 * PdfPageFormat.mm,
+  marginRight: 4 * PdfPageFormat.mm,
   marginTop: 5 * PdfPageFormat.mm,
   marginBottom: 5 * PdfPageFormat.mm,
 );

@@ -44,14 +44,13 @@ const PdfPageFormat _mm58Format = PdfPageFormat(
 const PdfPageFormat _mm80Format = PdfPageFormat(
   80 * PdfPageFormat.mm,
   double.infinity,
-  // 2mm margin each side -> availableWidth = 80 - 4 = 76mm. This is tuned to
-  // the on-screen preview width (logicalWidth ~300px, the size the receipt
-  // layout was measured from) so the PDF/driver printout matches what the
-  // cashier saw. NOTE: do not narrow this to the 576-dot ESC/POS printable
-  // width (72mm) — the current receipt layout overflows and clips on the
-  // right at 72mm (see printer_pdf_format_test for the enforced 76mm).
-  marginLeft: 2 * PdfPageFormat.mm,
-  marginRight: 2 * PdfPageFormat.mm,
+  // 4mm margin each side -> availableWidth = 80 - 8 = 72mm, matching the
+  // 576-dot / 8 dots-per-mm ESC/POS printable width of an 80mm thermal
+  // printer (e.g. POS-80). The receipt rows use Expanded/shrinking labels
+  // (see receipt_paper_view.dart _info/_total and the PDF _safeRow) so the
+  // content fits 72mm natively without clipping or relying on print scaling.
+  marginLeft: 4 * PdfPageFormat.mm,
+  marginRight: 4 * PdfPageFormat.mm,
   marginTop: 5 * PdfPageFormat.mm,
   marginBottom: 5 * PdfPageFormat.mm,
 );

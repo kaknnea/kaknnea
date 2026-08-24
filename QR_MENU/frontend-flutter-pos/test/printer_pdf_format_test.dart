@@ -28,13 +28,12 @@ void main() {
     });
 
     test(
-        'mm80 page width is 80mm, content width is 76mm (tuned to the '
-        'on-screen preview width; NOT the 576-dot 72mm, which clips the '
-        'current receipt layout on the right)', () {
+        'mm80 page width is 80mm, content width matches the 576-dot '
+        'ESC/POS printable width (72mm)', () {
       final format = PrinterPaperSize.mm80.pdfPageFormat;
       expect(format.width / PdfPageFormat.mm, closeTo(80, 0.01));
       expect(format.height, double.infinity);
-      expect(format.availableWidth / PdfPageFormat.mm, closeTo(76, 0.01));
+      expect(format.availableWidth / PdfPageFormat.mm, closeTo(72, 0.01));
     });
 
     test(

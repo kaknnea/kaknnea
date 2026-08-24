@@ -213,10 +213,17 @@ class ReceiptContent extends StatelessWidget {
           const _Spacer(3),
           _total(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj)),
         ],
-        const _Spacer(3),
+        // A solid rule above the grand Total separates it from the Subtotal
+        // (a hallmark of polished POS receipts) so the Total clearly stands
+        // out as the final amount due.
+        const _Spacer(6),
+        _solid,
+        const _Spacer(6),
         _total(labels.total, receipt.fmt(receipt.total),
             bold: true, large: true),
-        const _Spacer(14),
+        const _Spacer(6),
+        _solid,
+        const _Spacer(6),
         _dashed,
         const _Spacer(10),
 

@@ -56,6 +56,9 @@ const PdfPageFormat _mm80Format = PdfPageFormat(
 );
 
 extension PrinterPaperSizePdfFormat on PrinterPaperSize {
+  /// The nominal roll width in mm (57 for "58mm" stock, 80 for "80mm").
+  double get pageWidthMm => this == PrinterPaperSize.mm58 ? 57 : 80;
+
   /// The PDF page format to pass as `pw.Page`/`pw.MultiPage`'s
   /// `pageFormat:` for this paper size. Do not pass an explicit `margin:`
   /// alongside it — `package:pdf` uses an explicit `margin` to *replace*
@@ -63,4 +66,24 @@ extension PrinterPaperSizePdfFormat on PrinterPaperSize {
   /// silently discard the printable-width tuning here.
   PdfPageFormat get pdfPageFormat =>
       this == PrinterPaperSize.mm58 ? _mm58Format : _mm80Format;
+
+  /// Same as [pdfPageFormat] but with configurable left/right margins (in
+  /// mm) from the store's printer settings — lets a shop tune how much of
+  /// the paper the receipt uses without a code change. Falls back to the
+  /// hardcoded per-size defaults if [marginLeft]/[marginRight] are null.
+  PdfPageFormat pdfPageFormatWithMargins({
+    double? marginLeft,
+    double? marginRight,
+  }) {
+    final defaultLeft = this == PrinterPaperSize.mm58 ? 4.5 : 4.0;
+    final defaultRight = this == PrinterPaperSize.mm58 ? 4.5 : 4.0;
+    return PdfPageFormat(
+      pageWidthMm * PdfPageFormat.mm,
+      double.infinity,
+      marginLeft: (marginLeft ?? defaultLeft) * PdfPageFormat.mm,
+      marginRight: (marginRight ?? defaultRight) * PdfPageFormat.mm,
+      marginTop: 5 * PdfPageFormat.mm,
+      marginBottom: 5 * PdfPageFormat.mm,
+    );
+  }
 }

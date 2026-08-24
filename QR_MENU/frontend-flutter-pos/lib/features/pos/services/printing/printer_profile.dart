@@ -30,6 +30,8 @@ class PrinterConfig {
   const PrinterConfig({
     required this.transportType,
     required this.paperSize,
+    this.marginLeft = 4.0,
+    this.marginRight = 4.0,
     this.bluetoothAddress,
     this.usbVendorId,
     this.usbProductId,
@@ -39,6 +41,14 @@ class PrinterConfig {
 
   final PrinterTransportType transportType;
   final PrinterPaperSize paperSize;
+
+  /// Left/right printable margin in millimetres. Applied to the PDF/driver
+  /// receipt page (and the equivalent raster content width) so a store can
+  /// tune how much of the paper the receipt uses, in-app (Settings →
+  /// Printers) instead of in code.
+  final double marginLeft;
+  final double marginRight;
+
   final String? bluetoothAddress;
   final int? usbVendorId;
   final int? usbProductId;
@@ -54,6 +64,8 @@ class PrinterConfig {
           (p) => p.name == json['paperSize'],
           orElse: () => PrinterPaperSize.mm80,
         ),
+        marginLeft: (json['marginLeft'] as num?)?.toDouble() ?? 4.0,
+        marginRight: (json['marginRight'] as num?)?.toDouble() ?? 4.0,
         bluetoothAddress: json['bluetoothAddress'] as String?,
         usbVendorId: (json['usbVendorId'] as num?)?.toInt(),
         usbProductId: (json['usbProductId'] as num?)?.toInt(),
@@ -64,6 +76,8 @@ class PrinterConfig {
   Map<String, dynamic> toJson() => {
         'transportType': transportType.name,
         'paperSize': paperSize.name,
+        'marginLeft': marginLeft,
+        'marginRight': marginRight,
         if (bluetoothAddress != null) 'bluetoothAddress': bluetoothAddress,
         if (usbVendorId != null) 'usbVendorId': usbVendorId,
         if (usbProductId != null) 'usbProductId': usbProductId,
@@ -74,6 +88,8 @@ class PrinterConfig {
   PrinterConfig copyWith({
     PrinterTransportType? transportType,
     PrinterPaperSize? paperSize,
+    double? marginLeft,
+    double? marginRight,
     String? bluetoothAddress,
     int? usbVendorId,
     int? usbProductId,
@@ -83,6 +99,8 @@ class PrinterConfig {
       PrinterConfig(
         transportType: transportType ?? this.transportType,
         paperSize: paperSize ?? this.paperSize,
+        marginLeft: marginLeft ?? this.marginLeft,
+        marginRight: marginRight ?? this.marginRight,
         bluetoothAddress: bluetoothAddress ?? this.bluetoothAddress,
         usbVendorId: usbVendorId ?? this.usbVendorId,
         usbProductId: usbProductId ?? this.usbProductId,
@@ -93,5 +111,7 @@ class PrinterConfig {
   static const defaultConfig = PrinterConfig(
     transportType: PrinterTransportType.pdfDriver,
     paperSize: PrinterPaperSize.mm80,
+    marginLeft: 4.0,
+    marginRight: 4.0,
   );
 }

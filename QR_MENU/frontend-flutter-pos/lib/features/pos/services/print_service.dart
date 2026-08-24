@@ -161,8 +161,13 @@ class PrintService {
           await _ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!context.mounted) return false;
       if (config.transportType == PrinterTransportType.pdfDriver) {
-        final pdfBytes =
-            await buildReceiptPdf(receipt, config.paperSize, context: context);
+        final pdfBytes = await buildReceiptPdf(
+          receipt,
+          config.paperSize,
+          context: context,
+          marginLeft: config.marginLeft,
+          marginRight: config.marginRight,
+        );
         await showNativePrintDialog(pdfBytes, name: jobName);
       } else {
         if (!context.mounted) return false;
@@ -692,13 +697,17 @@ class PrintService {
     ReceiptViewModel r,
     PrinterPaperSize paperSize, {
     BuildContext? context,
+    double? marginLeft,
+    double? marginRight,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
-    final content = await _pageContent(context, r, paperSize);
+    final format = paperSize.pdfPageFormatWithMargins(
+        marginLeft: marginLeft, marginRight: marginRight);
+    final content = await _pageContent(context, r, paperSize, format);
 
     doc.addPage(
       pw.Page(
-        pageFormat: paperSize.pdfPageFormat,
+        pageFormat: format,
         build: (_) => content,
       ),
     );
@@ -733,15 +742,19 @@ class PrintService {
     List<ReceiptViewModel> receipts,
     PrinterPaperSize paperSize, {
     BuildContext? context,
+    double? marginLeft,
+    double? marginRight,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
+    final format = paperSize.pdfPageFormatWithMargins(
+        marginLeft: marginLeft, marginRight: marginRight);
 
     await timePrintStage('receiptsPdfContentTotal', () async {
       for (final r in receipts) {
-        final content = await _pageContent(context, r, paperSize);
+        final content = await _pageContent(context, r, paperSize, format);
         doc.addPage(
           pw.Page(
-            pageFormat: paperSize.pdfPageFormat,
+            pageFormat: format,
             build: (_) => content,
           ),
         );
@@ -757,9 +770,10 @@ class PrintService {
     BuildContext? context,
     ReceiptViewModel r,
     PrinterPaperSize paperSize,
+    PdfPageFormat format,
   ) async {
     if (r.containsKhmer && context != null && context.mounted) {
-      return _khmerImagePageContent(context, r, paperSize);
+      return _khmerImagePageContent(context, r, paperSize, format);
     }
     return _receiptPageContent(r, paperSize);
   }
@@ -788,6 +802,7 @@ class PrintService {
     BuildContext context,
     ReceiptViewModel r,
     PrinterPaperSize paperSize,
+    PdfPageFormat format,
   ) async {
     final decoded = await timePrintStage('receiptPdfBitmapRender',
         () => bitmapRenderer.renderImage(context, r, paperSize));
@@ -796,7 +811,7 @@ class PrintService {
           '${decoded.width}x${decoded.height} '
           'rawBytes=${decoded.width * decoded.height * 4}');
     }
-    final targetWidth = paperSize.pdfPageFormat.availableWidth;
+    final targetWidth = format.availableWidth;
     final targetHeight = targetWidth * decoded.height / decoded.width;
     return pw.Image(
       pw.ImageImage(decoded),

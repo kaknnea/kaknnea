@@ -87,6 +87,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   // backend-persisted `printers` settings above — see PrinterConfig) ──
   PrinterTransportType _transportType = PrinterTransportType.pdfDriver;
   PrinterPaperSize _paperSize = PrinterPaperSize.mm80;
+  late final TextEditingController _marginLeftCtl;
+  late final TextEditingController _marginRightCtl;
   String? _bluetoothAddress;
   late final TextEditingController _networkHostCtl;
   late final TextEditingController _networkPortCtl;
@@ -114,6 +116,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _printerTypeCtl = TextEditingController();
     _printerAddressCtl = TextEditingController();
     _printerFooterCtl = TextEditingController();
+    _marginLeftCtl = TextEditingController(text: '4.0');
+    _marginRightCtl = TextEditingController(text: '4.0');
     _networkHostCtl = TextEditingController();
     _networkPortCtl = TextEditingController(text: '9100');
     _usbVendorCtl = TextEditingController();
@@ -137,6 +141,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _printerTypeCtl.dispose();
     _printerAddressCtl.dispose();
     _printerFooterCtl.dispose();
+    _marginLeftCtl.dispose();
+    _marginRightCtl.dispose();
     _networkHostCtl.dispose();
     _networkPortCtl.dispose();
     _usbVendorCtl.dispose();
@@ -151,12 +157,22 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     setState(() {
       _transportType = config.transportType;
       _paperSize = config.paperSize;
+      _marginLeftCtl.text = _fmtMargin(config.marginLeft);
+      _marginRightCtl.text = _fmtMargin(config.marginRight);
       _bluetoothAddress = config.bluetoothAddress;
       _networkHostCtl.text = config.networkHost ?? '';
       _networkPortCtl.text = '${config.networkPort}';
       _usbVendorCtl.text = config.usbVendorId?.toString() ?? '';
       _usbProductCtl.text = config.usbProductId?.toString() ?? '';
     });
+  }
+
+  String _fmtMargin(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  double _parseMargin(String text) {
+    final v = double.tryParse(text.trim());
+    return (v == null || v < 0 || v > 20) ? 4.0 : v;
   }
 
   Future<void> _saveThermalConfig() async {
@@ -166,6 +182,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       final config = PrinterConfig(
         transportType: _transportType,
         paperSize: _paperSize,
+        marginLeft: _parseMargin(_marginLeftCtl.text),
+        marginRight: _parseMargin(_marginRightCtl.text),
         bluetoothAddress: _bluetoothAddress,
         usbVendorId: int.tryParse(_usbVendorCtl.text.trim()),
         usbProductId: int.tryParse(_usbProductCtl.text.trim()),
@@ -206,6 +224,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       final config = PrinterConfig(
         transportType: _transportType,
         paperSize: _paperSize,
+        marginLeft: _parseMargin(_marginLeftCtl.text),
+        marginRight: _parseMargin(_marginRightCtl.text),
         bluetoothAddress: _bluetoothAddress,
         usbVendorId: int.tryParse(_usbVendorCtl.text.trim()),
         usbProductId: int.tryParse(_usbProductCtl.text.trim()),
@@ -953,6 +973,31 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
           ],
           onChanged: (value) =>
               setState(() => _paperSize = value ?? _paperSize),
+        ),
+        const SizedBox(height: PosTheme.spacingMd),
+        // Printable left/right margin (mm) — applied to the receipt PDF/driver
+        // page so a store can tune how much of the paper the receipt uses
+        // without a code change.
+        Row(
+          children: [
+            Expanded(
+              child: _textField(
+                _marginLeftCtl,
+                'Left margin (mm)',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+              ),
+            ),
+            const SizedBox(width: PosTheme.spacingMd),
+            Expanded(
+              child: _textField(
+                _marginRightCtl,
+                'Right margin (mm)',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: PosTheme.spacingMd),
         if (_transportType == PrinterTransportType.bluetooth)

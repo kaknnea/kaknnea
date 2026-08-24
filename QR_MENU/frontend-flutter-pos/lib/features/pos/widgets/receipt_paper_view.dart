@@ -139,17 +139,17 @@ class ReceiptContent extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _Text(labels.item, 8, bold: true, color: _greyDark),
+            _Text(labels.item, 10, bold: true, color: _greyDark),
             const Spacer(),
-            _Text(labels.qty, 8,
+            _Text(labels.qty, 10,
                 bold: true,
                 color: _greyDark,
                 width: 32,
                 align: TextAlign.right),
-            _Text(labels.total, 8,
+            _Text(labels.total, 10,
                 bold: true,
                 color: _greyDark,
-                width: 60,
+                width: 68,
                 align: TextAlign.right),
           ],
         ),
@@ -290,7 +290,7 @@ class ReceiptContent extends StatelessWidget {
         //  FOOTER
         // ═══════════════════════════════════════════
         const _Spacer(12),
-        Center(child: _Text(receipt.footer, 12, bold: true)),
+        Center(child: _Text(receipt.footer, 13, bold: true)),
         // Settings → Company Profile's "Website" field — never a hardcoded
         // placeholder, and never rendered at all when unset (see
         // ReceiptViewModel.website's doc comment).
@@ -314,11 +314,11 @@ class ReceiptContent extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _Text(line.name, 9)),
-            _Text(line.qty.toStringAsFixed(0), 9,
+            Expanded(child: _Text(line.name, 11)),
+            _Text(line.qty.toStringAsFixed(0), 11,
                 width: 32, align: TextAlign.right),
-            _Text(receipt.fmt(line.lineTotal), 9,
-                width: 60, align: TextAlign.right, bold: true),
+            _Text(receipt.fmt(line.lineTotal), 11,
+                width: 68, align: TextAlign.right, bold: true),
           ],
         ),
         if (line.modifierAmount != 0)
@@ -377,9 +377,9 @@ class ReceiptContent extends StatelessWidget {
         // of pushing the value off the right edge (matches the PDF path's
         // `_safeRow`). Mirrors the on-screen preview so the Khmer raster
         // receipt can't clip the value on a narrow 80mm/72mm print.
-        Expanded(child: _Text(label, 8, bold: true, color: _grey)),
+        Expanded(child: _Text(label, 10, bold: true, color: _grey)),
         const SizedBox(width: 6),
-        _Text(value, 8, bold: true),
+        _Text(value, 10, bold: true),
       ]),
     );
   }
@@ -389,12 +389,12 @@ class ReceiptContent extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Expanded(child: _Text(label, bold ? 10 : 9, bold: bold)),
+        Expanded(child: _Text(label, bold ? 11 : 10, bold: bold)),
         const SizedBox(width: 6),
         // The amount itself is always bold, even on rows (Subtotal, Paid)
         // that pass bold: false for the label — a thin-weight price is
         // exactly what was breaking apart on the thermal print.
-        _Text(value, large ? 16 : 10, bold: true, color: color),
+        _Text(value, large ? 18 : 12, bold: true, color: color),
       ]),
     );
   }

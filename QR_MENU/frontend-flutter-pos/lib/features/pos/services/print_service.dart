@@ -104,7 +104,9 @@ class PrintService {
         '${Directory.systemTemp.path}/kaknnea_$safeName.pdf',
       );
       await file.writeAsBytes(bytes, flush: true);
-      await Process.run('open', [file.path]);
+      // Always open in Preview (`open -a Preview`) so the receipt never ends
+      // up in Chrome or whatever the user's system PDF default happens to be.
+      await Process.run('open', ['-a', 'Preview', file.path]);
       return true;
     } catch (e) {
       debugPrint('[Print] Failed to open PDF on macOS: $e');

@@ -95,13 +95,13 @@ class ReceiptContent extends StatelessWidget {
         if (!receipt.isBill) const _Spacer(20),
         Center(
             child: _Text(receipt.businessName, 22,
-                bold: true, letterSpacing: 4.0)),
+                bold: true, letterSpacing: 1.5)),
         const _Spacer(6),
         if (receipt.address != null && receipt.address!.isNotEmpty)
-          Center(child: _Text(receipt.address!, 8, color: _grey)),
+          Center(child: _Text(receipt.address!, 10, color: _grey)),
         if (receipt.phone != null && receipt.phone!.isNotEmpty)
           Center(
-              child: _Text(labels.telFormat(receipt.phone!), 8, color: _grey)),
+              child: _Text(labels.telFormat(receipt.phone!), 10, color: _grey)),
         const _Spacer(6),
         _dashed,
         const _Spacer(10),

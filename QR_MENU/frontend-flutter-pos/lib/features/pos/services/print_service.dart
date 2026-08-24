@@ -15,6 +15,9 @@
 // — the same values receipt_preview_screen.dart's on-screen widgets were
 // measured from — so the printed PDF cannot silently drift back into a
 // different-looking document than what the cashier saw on screen.
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -51,6 +54,30 @@ const _greyDark = PdfColors.black;
 class PrintService {
   PrintService(this._api, this._ref,
       {this.bitmapRenderer = const ReceiptBitmapRenderer()});
+
+  /// Opens the native OS print dialog for [bytes] but never lets it freeze
+  /// the app: if the dialog isn't completed within [timeout] (e.g. the sheet
+  /// is hidden behind the window, or there's no printer configured on this
+  /// machine), we return `false` instead of blocking forever. The caller can
+  /// then show feedback and let the cashier continue instead of being stuck
+  /// on the print step.
+  static Future<bool> showNativePrintDialog(
+    Uint8List bytes, {
+    required String name,
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    try {
+      await Printing.layoutPdf(
+        onLayout: (_) => bytes,
+        name: name,
+      ).timeout(timeout);
+      return true;
+    } on TimeoutException {
+      debugPrint('[Print] Native print dialog timed out after $timeout '
+          '(sheet hidden or not completed): $name');
+      return false;
+    }
+  }
 
   final ApiService _api;
   final Ref _ref;
@@ -103,10 +130,7 @@ class PrintService {
       if (config.transportType == PrinterTransportType.pdfDriver) {
         final pdfBytes =
             await buildReceiptPdf(receipt, config.paperSize, context: context);
-        await Printing.layoutPdf(
-          onLayout: (_) => pdfBytes,
-          name: jobName,
-        );
+        await showNativePrintDialog(pdfBytes, name: jobName);
       } else {
         if (!context.mounted) return false;
         await _ref
@@ -173,10 +197,7 @@ class PrintService {
           heading: heading,
           instruction: instruction,
         );
-        await Printing.layoutPdf(
-          onLayout: (_) => pdfBytes,
-          name: 'ticket_$waitingNumber',
-        );
+        await showNativePrintDialog(pdfBytes, name: 'ticket_$waitingNumber');
       } else {
         if (!context.mounted) return false;
         final bytes = await _buildWaitingNumberEscPos(
@@ -409,8 +430,8 @@ class PrintService {
           cashierName: cashierName,
           currency: currency,
         );
-        await Printing.layoutPdf(
-          onLayout: (_) => pdfBytes,
+        await showNativePrintDialog(
+          pdfBytes,
           name: 'credit_payment_$creditSaleNumber',
         );
       } else {

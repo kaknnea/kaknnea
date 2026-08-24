@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:printing/printing.dart';
 
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -241,10 +240,15 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         final pdfBytes = await ref
             .read(printServiceProvider)
             .buildReceiptPdf(receipt, config.paperSize, context: context);
-        await Printing.layoutPdf(
-          onLayout: (format) async => pdfBytes,
+        final ok = await PrintService.showNativePrintDialog(
+          pdfBytes,
           name: 'receipt_${invoiceNumber ?? "preview"}',
         );
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.printerPrintFailed)),
+          );
+        }
       } else {
         await ref
             .read(thermalPrinterServiceProvider)

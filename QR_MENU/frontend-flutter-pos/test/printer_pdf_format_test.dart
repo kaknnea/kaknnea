@@ -16,8 +16,10 @@ void main() {
     });
   });
 
-  group('PrinterPaperSize.pdfPageFormat (PDF/driver receipt page geometry)', () {
-    test('mm58 page width is ~57mm, content width matches the 384-dot '
+  group('PrinterPaperSize.pdfPageFormat (PDF/driver receipt page geometry)',
+      () {
+    test(
+        'mm58 page width is ~57mm, content width matches the 384-dot '
         'ESC/POS printable width (48mm)', () {
       final format = PrinterPaperSize.mm58.pdfPageFormat;
       expect(format.width / PdfPageFormat.mm, closeTo(57, 0.01));
@@ -25,15 +27,18 @@ void main() {
       expect(format.availableWidth / PdfPageFormat.mm, closeTo(48, 0.01));
     });
 
-    test('mm80 page width is 80mm, content width matches the 576-dot '
-        'ESC/POS printable width (72mm)', () {
+    test(
+        'mm80 page width is 80mm, content width is 76mm (tuned to the '
+        'on-screen preview width; NOT the 576-dot 72mm, which clips the '
+        'current receipt layout on the right)', () {
       final format = PrinterPaperSize.mm80.pdfPageFormat;
       expect(format.width / PdfPageFormat.mm, closeTo(80, 0.01));
       expect(format.height, double.infinity);
-      expect(format.availableWidth / PdfPageFormat.mm, closeTo(72, 0.01));
+      expect(format.availableWidth / PdfPageFormat.mm, closeTo(76, 0.01));
     });
 
-    test('mm58 content width is narrower than mm80 (58mm receipts must not '
+    test(
+        'mm58 content width is narrower than mm80 (58mm receipts must not '
         'reuse the 80mm layout width)', () {
       expect(
         PrinterPaperSize.mm58.pdfPageFormat.availableWidth,
@@ -101,7 +106,8 @@ void main() {
     });
   });
 
-  group('ReceiptViewModel.adjustments (Discount/Delivery/Other Charge/Tax '
+  group(
+      'ReceiptViewModel.adjustments (Discount/Delivery/Other Charge/Tax '
       'rows between Subtotal and Total)', () {
     ReceiptViewModel fixture({
       double discountAmount = 0,
@@ -118,7 +124,8 @@ void main() {
         date: '2026-08-07',
         time: '10:00:00',
         lines: const [
-          ReceiptLineViewModel(name: 'Iced Coffee', qty: 1, unitPrice: 10, lineTotal: 10),
+          ReceiptLineViewModel(
+              name: 'Iced Coffee', qty: 1, unitPrice: 10, lineTotal: 10),
         ],
         subtotal: subtotal,
         discountAmount: discountAmount,
@@ -131,7 +138,8 @@ void main() {
       );
     }
 
-    test('no adjustments -> empty list, nothing shown between Subtotal and '
+    test(
+        'no adjustments -> empty list, nothing shown between Subtotal and '
         'Total', () {
       expect(fixture().adjustments, isEmpty);
     });
@@ -164,7 +172,8 @@ void main() {
       expect(adjustments.single.amount, 0.50);
     });
 
-    test('multiple adjustments -> all present, in Discount, Delivery, Other '
+    test(
+        'multiple adjustments -> all present, in Discount, Delivery, Other '
         'Charge, Tax order, with zero-value ones still excluded', () {
       final r = fixture(
         discountAmount: 1,
@@ -181,19 +190,28 @@ void main() {
       ]);
     });
 
-    test('negative/zero amounts never produce a row (req: zero-value rows '
+    test(
+        'negative/zero amounts never produce a row (req: zero-value rows '
         'must not appear)', () {
-      expect(fixture(discountAmount: 0, deliveryCharge: 0, otherCharge: 0, taxAmount: 0)
-          .adjustments, isEmpty);
+      expect(
+          fixture(
+                  discountAmount: 0,
+                  deliveryCharge: 0,
+                  otherCharge: 0,
+                  taxAmount: 0)
+              .adjustments,
+          isEmpty);
     });
 
-    test('fmtAdjustment: discount renders with the minus sign before the '
+    test(
+        'fmtAdjustment: discount renders with the minus sign before the '
         'currency symbol ("-\$1.00"), not after it ("\$-1.00")', () {
       final r = fixture(discountAmount: 1, total: 9);
       expect(r.fmtAdjustment(r.adjustments.single), '-\$1.00');
     });
 
-    test('fmtAdjustment: tax/delivery/other charge render as plain positive '
+    test(
+        'fmtAdjustment: tax/delivery/other charge render as plain positive '
         'amounts (no sign)', () {
       final tax = fixture(taxAmount: 0.8, total: 10.8);
       expect(tax.fmtAdjustment(tax.adjustments.single), '\$0.80');
@@ -205,10 +223,10 @@ void main() {
       expect(other.fmtAdjustment(other.adjustments.single), '\$0.50');
     });
 
-    test('Total displayed is always the model\'s authoritative r.total, '
+    test(
+        'Total displayed is always the model\'s authoritative r.total, '
         'independent of which/how many adjustments are present — this '
-        'getter only decides what to SHOW, it never recomputes the total',
-        () {
+        'getter only decides what to SHOW, it never recomputes the total', () {
       // A deliberately inconsistent fixture (adjustments don't arithmetically
       // sum to total-subtotal) still reports the exact total it was given —
       // proving nothing here derives Total from the adjustments list.

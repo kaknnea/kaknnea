@@ -103,10 +103,10 @@ class ReceiptBitmapRenderer {
               child: Container(
                 width: logicalWidth,
                 color: Colors.white,
-                // Same content padding as the on-screen `_ReceiptPaper` card
-                // (receipt_paper_view.dart) — no shadow/rounded corners here,
-                // since a printed receipt has no "card" to cast one.
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                // No horizontal padding — the receipt content uses the full
+                // printable width flush to the edges (left padding 0). This
+                // also matches the on-screen `_ReceiptPaper` card below.
+                padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     // Confirms the child actually received the explicit
@@ -203,7 +203,8 @@ class ReceiptBitmapRenderer {
     PrinterPaperSize paperSize,
   ) async {
     final decoded = await renderImage(context, receipt, paperSize);
-    return timePrintStageSync('receiptThermalPrep', () => _prepareForThermal(decoded));
+    return timePrintStageSync(
+        'receiptThermalPrep', () => _prepareForThermal(decoded));
   }
 
   /// [renderWidgetImage], prepared for `Generator.imageRaster()` — same
@@ -214,7 +215,8 @@ class ReceiptBitmapRenderer {
     PrinterPaperSize paperSize,
   ) async {
     final decoded = await renderWidgetImage(context, child, paperSize);
-    return timePrintStageSync('receiptThermalPrep', () => _prepareForThermal(decoded));
+    return timePrintStageSync(
+        'receiptThermalPrep', () => _prepareForThermal(decoded));
   }
 
   /// Darkens near-threshold pixels (anti-aliased text edges, thin Khmer
@@ -224,4 +226,3 @@ class ReceiptBitmapRenderer {
   static img.Image _prepareForThermal(img.Image image) =>
       img.adjustColor(image, gamma: 1.6);
 }
-

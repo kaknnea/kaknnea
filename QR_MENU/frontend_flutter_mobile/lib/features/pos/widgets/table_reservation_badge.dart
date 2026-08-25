@@ -26,12 +26,16 @@ class TableReservationBadge extends StatelessWidget {
         children: [
           Icon(Icons.event_seat, size: dense ? 10 : 11, color: PosTheme.warningAmber),
           const SizedBox(width: 3),
-          Text(
-            context.l10n.reservationBadgeLabel(formatReservationTime(reservation.reservationTime)),
-            style: TextStyle(
-              fontSize: dense ? 9 : 10,
-              fontWeight: FontWeight.w700,
-              color: PosTheme.warningAmber,
+          Flexible(
+            child: Text(
+              context.l10n.reservationBadgeLabel(formatReservationTime(reservation.reservationTime)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: dense ? 9 : 10,
+                fontWeight: FontWeight.w700,
+                color: PosTheme.warningAmber,
+              ),
             ),
           ),
         ],

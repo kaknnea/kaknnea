@@ -32,7 +32,7 @@ import 'printer_transport.dart';
 ///
 /// Sends raw ESC/POS bytes over USB — used for desk-mounted / larger
 /// receipt printers wired directly to the till.
-class UsbPrinterTransport implements PrinterTransport {
+class UsbPrinterTransport extends PrinterTransport {
   UsbPrinterTransport({this.vendorId, this.productId, this.name});
 
   final String? vendorId;
@@ -64,18 +64,21 @@ class UsbPrinterTransport implements PrinterTransport {
     if (!_connected) {
       throw StateError('USB printer is not connected');
     }
-    final ok = await PrinterManager.instance.send(
-      type: PrinterType.usb,
-      bytes: bytes,
-    );
-    if (!ok) {
-      throw StateError('Failed to write to USB printer');
-    }
+    await writePaced(bytes, (chunk) async {
+      final ok = await PrinterManager.instance.send(
+        type: PrinterType.usb,
+        bytes: chunk,
+      );
+      if (!ok) {
+        throw StateError('Failed to write to USB printer');
+      }
+    });
   }
 
   @override
   Future<void> disconnect() async {
     if (!_connected) return;
+    await drain();
     await PrinterManager.instance.disconnect(type: PrinterType.usb);
     _connected = false;
   }

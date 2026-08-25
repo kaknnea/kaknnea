@@ -124,6 +124,7 @@
   "printerNotConnected": "Not connected",
   "printerScanDevices": "Scan devices",
   "printerNoPairedDevicesHint": "No paired Bluetooth printer found. Pair the printer in your phone's Bluetooth settings, then tap Scan devices.",
+  "printerBluetoothPermissionsHelp": "Bluetooth permission is required to list paired printers. Tap Scan devices to allow it.",
   "printerPrintSuccess": "Print succeeded",
   "printerPrintFailed": "Print failed",
   "printerPrinting": "Printing…",

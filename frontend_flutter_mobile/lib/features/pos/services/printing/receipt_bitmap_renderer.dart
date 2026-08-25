@@ -57,11 +57,7 @@ class ReceiptBitmapRenderer {
     ReceiptViewModel receipt,
     PrinterPaperSize paperSize,
   ) {
-    return renderWidgetImage(
-      context,
-      ReceiptContent(receipt: receipt),
-      paperSize,
-    );
+    return renderWidgetImage(context, ReceiptContent(receipt: receipt), paperSize);
   }
 
   /// [renderImage], generalized to an arbitrary [child] widget instead of a
@@ -193,21 +189,10 @@ class ReceiptBitmapRenderer {
     }
   }
 
-  /// [renderImage], prepared for `Generator.imageRaster()` — direct thermal
-  /// (ESC/POS) printing is strictly black/white.
-  ///
-  /// This used to run Floyd-Steinberg dithering here. That turned out to be
-  /// actively harmful for a text-only document like a receipt: `imageRaster`
-  /// (in `esc_pos_utils_plus`) re-grayscales *and re-thresholds every pixel
-  /// at a fixed value of 127* no matter what we hand it — so the dithered
-  /// grayscale ramp was never preserved, only its per-pixel noise. For a
-  /// solid stroke that's fine, but for anything near the threshold (thin
-  /// numeral strokes, a Khmer diacritic, antialiased page edges) error
-  /// diffusion scatters that pixel into an alternating on/off pattern — and
-  /// it speckles the near-white background into a dark/gray "black
-  /// background" on paper. [_prepareForThermal] darkens the render before
-  /// that fixed threshold instead, so a normal-weight stroke crosses it as
-  /// one solid shape and the background stays cleanly white.
+  /// [renderImage], dithered to 1-bit for `Generator.imageRaster()` — direct
+  /// thermal (ESC/POS) printing is strictly black/white, and Floyd-Steinberg
+  /// dithering keeps Khmer glyph strokes legible instead of just
+  /// thresholding.
   Future<img.Image> render(
     BuildContext context,
     ReceiptViewModel receipt,
@@ -215,13 +200,13 @@ class ReceiptBitmapRenderer {
   ) async {
     final decoded = await renderImage(context, receipt, paperSize);
     return timePrintStageSync(
-      'receiptThermalPrep',
-      () => _prepareForThermal(decoded),
+      'receiptDither',
+      () => img.ditherImage(decoded, kernel: img.DitherKernel.floydSteinberg),
     );
   }
 
-  /// [renderWidgetImage], prepared for `Generator.imageRaster()` — same
-  /// reasoning as [render], generalized to an arbitrary [child] widget.
+  /// [renderWidgetImage], dithered to 1-bit for `Generator.imageRaster()` —
+  /// same reasoning as [render], generalized to an arbitrary [child] widget.
   Future<img.Image> renderWidget(
     BuildContext context,
     Widget child,
@@ -229,15 +214,8 @@ class ReceiptBitmapRenderer {
   ) async {
     final decoded = await renderWidgetImage(context, child, paperSize);
     return timePrintStageSync(
-      'receiptThermalPrep',
-      () => _prepareForThermal(decoded),
+      'receiptDither',
+      () => img.ditherImage(decoded, kernel: img.DitherKernel.floydSteinberg),
     );
   }
-
-  /// Darkens near-threshold pixels (anti-aliased text edges, thin Khmer
-  /// strokes) so they land solidly on the black side of `imageRaster`'s
-  /// fixed 127 grayscale threshold instead of dithering into speckle — see
-  /// [render]'s doc comment for why this replaced dithering.
-  static img.Image _prepareForThermal(img.Image image) =>
-      img.adjustColor(image, gamma: 1.6);
 }

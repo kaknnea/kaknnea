@@ -365,6 +365,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'រកមិនឃើញម៉ាស៊ីនបោះពុម្ពប៊្លូធូសដែលបានភ្ជាប់ទេ។ សូមភ្ជាប់ម៉ាស៊ីនបោះពុម្ពក្នុងការកំណត់ប៊្លូធូសរបស់ទូរសព្ទ រួចប៉ះស្កេនរកឧបករណ៍។';
 
   @override
+  String get printerBluetoothPermissionsHelp =>
+      'ត្រូវការការអនុញ្ញាតប៊្លូធូសដើម្បីបង្ហាញបញ្ជីម៉ាស៊ីនបោះពុម្ពដែលបានភ្ជាប់។ ប៉ះស្កេនរកឧបករណ៍ដើម្បីអនុញ្ញាត។';
+
+  @override
   String get printerPrintSuccess => 'បោះពុម្ពជោគជ័យ';
 
   @override

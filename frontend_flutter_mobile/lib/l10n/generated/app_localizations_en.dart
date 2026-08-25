@@ -365,6 +365,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No paired Bluetooth printer found. Pair the printer in your phone\'s Bluetooth settings, then tap Scan devices.';
 
   @override
+  String get printerBluetoothPermissionsHelp =>
+      'Bluetooth permission is required to list paired printers. Tap Scan devices to allow it.';
+
+  @override
   String get printerPrintSuccess => 'Print succeeded';
 
   @override

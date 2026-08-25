@@ -314,10 +314,6 @@ class PrintService {
     bytes += generator.reset();
 
     if (hasKhmer) {
-      // The off-screen widget renderer needs a live context — if the screen
-      // unmounted while CapabilityProfile.load() was awaiting, bail rather
-      // than touching a dead element tree.
-      if (!context.mounted) return <int>[];
       final image = await bitmapRenderer.renderWidget(
         context,
         WaitingNumberTicketContent(
@@ -701,7 +697,12 @@ class PrintService {
               t,
             ),
             pw.SizedBox(height: ReceiptSpacing.smallGap),
-            _summaryRow(labels.change, r.fmt(r.changeAmount), t, color: _green),
+            _summaryRow(
+              labels.change,
+              r.fmt(r.changeAmount),
+              t,
+              color: _green,
+            ),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),
             _dashedDivider(),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),

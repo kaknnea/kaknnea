@@ -11,7 +11,7 @@ import 'printer_transport.dart';
 ///
 /// Sends raw ESC/POS bytes over a paired Bluetooth (classic) connection —
 /// the common transport for handheld/mini and 58mm/80mm thermal printers.
-class BluetoothPrinterTransport implements PrinterTransport {
+class BluetoothPrinterTransport extends PrinterTransport {
   BluetoothPrinterTransport(this.macAddress);
 
   final String macAddress;
@@ -35,15 +35,20 @@ class BluetoothPrinterTransport implements PrinterTransport {
     if (!_connected) {
       throw StateError('Bluetooth printer is not connected');
     }
-    final ok = await PrintBluetoothThermal.writeBytes(bytes);
-    if (!ok) {
-      throw StateError('Failed to write to Bluetooth printer');
-    }
+    await writePaced(bytes, (chunk) async {
+      final ok = await PrintBluetoothThermal.writeBytes(chunk);
+      if (!ok) {
+        throw StateError('Failed to write to Bluetooth printer');
+      }
+    });
   }
 
   @override
   Future<void> disconnect() async {
     if (!_connected) return;
+    // Let the printer drain its (small) SPP receive buffer before dropping
+    // the link — see [PrinterTransport.drain].
+    await drain();
     await PrintBluetoothThermal.disconnect;
     _connected = false;
   }

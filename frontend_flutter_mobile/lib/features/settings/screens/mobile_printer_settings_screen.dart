@@ -65,6 +65,38 @@ class _MobilePrinterSettingsScreenState
   // printer without leaving this screen.
   int _btRefreshTick = 0;
 
+  /// Loads the phone's paired Bluetooth printers, returning a small result
+  /// object that distinguishes "no permission" from "none paired" from
+  /// "list".
+  ///
+  /// Two realism guards wrap the plugin call:
+  ///  * If the runtime `BLUETOOTH_CONNECT` permission isn't granted, we do
+  ///    NOT call `pairedBluetooths()` at all — the plugin's Android 12+
+  ///    implementation returns from `onMethodCall` WITHOUT ever calling
+  ///    `result.success(...)` when that permission is missing, so the Dart
+  ///    future would otherwise hang forever and the dropdown would stay
+  ///    stuck on its loading spinner / disabled Refresh button.
+  ///  * Even when granted, the plugin can still fail to respond, so the
+  ///    call is bounded by a timeout — the UI degrades to an actionable
+  ///    "check permission/pairing" message instead of spinning forever.
+  Future<({bool granted, List<BluetoothInfo> devices})>
+  _loadBluetoothDevices() async {
+    final granted = await ensurePrinterPermission(
+      PrinterTransportType.bluetooth,
+    );
+    if (!granted) {
+      return (granted: false, devices: const <BluetoothInfo>[]);
+    }
+    try {
+      final devices = await BluetoothPrinterTransport.pairedDevices().timeout(
+        const Duration(seconds: 8),
+      );
+      return (granted: true, devices: devices);
+    } catch (_) {
+      return (granted: true, devices: const <BluetoothInfo>[]);
+    }
+  }
+
   // ── Pairing server address override (device-local, separate from
   // everything above — see lan_address.dart's PairingServerOverride) ──
   final _pairingServerCtl = TextEditingController();
@@ -273,23 +305,42 @@ class _MobilePrinterSettingsScreenState
           ),
           const SizedBox(height: PosTheme.spacingMd),
           if (_transportType == PrinterTransportType.bluetooth)
-            FutureBuilder<List<BluetoothInfo>>(
+            FutureBuilder<({bool granted, List<BluetoothInfo> devices})>(
               // Android 12+ gates reading paired Bluetooth devices behind
               // the BLUETOOTH_CONNECT runtime permission. Without it the
-              // dropdown is silently empty, so request the permission first
-              // (this is the same gate the Test Print path uses) and only
-              // then list the phone's paired devices.
-              future: () async {
-                await ensurePrinterPermission(PrinterTransportType.bluetooth);
-                return BluetoothPrinterTransport.pairedDevices();
-              }(),
+              // plugin's `pairedBluetooths` never responds (see
+              // [_loadBluetoothDevices]). `key: ValueKey(_btRefreshTick)` makes
+              // the Refresh button re-run this future AND re-request the
+              // permission cleanly on each tap (dialog-side state only, the
+              // OS may already have it persisted).
+              key: ValueKey(_btRefreshTick),
+              future: _loadBluetoothDevices(),
               builder: (context, snapshot) {
-                final devices = snapshot.data ?? const [];
+                final result = snapshot.data;
+                final devices = result?.devices ?? const <BluetoothInfo>[];
                 final waiting =
                     snapshot.connectionState == ConnectionState.waiting;
+                final permissionDenied = !snapshot.hasData && !waiting;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (waiting) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    ] else if (permissionDenied) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          l10n.printerBluetoothPermissionsHelp,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.red,
+                          ),
+                        ),
+                      ),
+                    ],
                     DropdownButtonFormField<String>(
                       isExpanded: true,
                       initialValue:
@@ -319,11 +370,13 @@ class _MobilePrinterSettingsScreenState
                       icon: const Icon(Icons.refresh, size: 18),
                       label: Text(l10n.printerScanDevices),
                     ),
-                    if (devices.isEmpty && !waiting)
+                    if (!waiting && (permissionDenied || devices.isEmpty))
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          l10n.printerNoPairedDevicesHint,
+                          permissionDenied
+                              ? l10n.printerBluetoothPermissionsHelp
+                              : l10n.printerNoPairedDevicesHint,
                           style: const TextStyle(
                             fontSize: 12,
                             color: Colors.grey,

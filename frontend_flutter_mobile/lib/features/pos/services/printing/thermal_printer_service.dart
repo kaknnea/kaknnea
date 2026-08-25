@@ -34,6 +34,21 @@ class ThermalPrinterService {
 
   final EscPosReceiptBuilder builder;
 
+  /// Serializes print jobs so two never overlap on the physical printer.
+  /// A large Khmer raster job takes seconds to transmit and print; a second
+  /// job started mid-stream (or while the first is still draining) can
+  /// interleave bytes and garble the output. Every public print method runs
+  /// its whole connect→write→disconnect cycle through this mutex.
+  Future<void> _printQueue = Future.value();
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final run = _printQueue.then((_) => action());
+    // Keep the queue alive even when a job fails — the error still propagates
+    // to this job's caller.
+    _printQueue = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
   Future<PrinterConfig> loadConfig() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_printerConfigPrefKey);
@@ -85,7 +100,16 @@ class ThermalPrinterService {
   /// one piece of this pipeline with no `[OLD/SOURCE]` equivalent, since
   /// `frontend-flutter-pos` never gates `connect()` behind a permission
   /// check either.
+  /// Serialized — see [_printQueue].
   Future<void> printReceipt(
+    BuildContext context,
+    ReceiptViewModel receipt,
+    PrinterConfig config,
+  ) {
+    return _serialized(() => _printReceipt(context, receipt, config));
+  }
+
+  Future<void> _printReceipt(
     BuildContext context,
     ReceiptViewModel receipt,
     PrinterConfig config,
@@ -104,10 +128,7 @@ class ThermalPrinterService {
       );
       await timePrintStage('transportWrite', () => transport.write(bytes));
     } finally {
-      await timePrintStage(
-        'transportDisconnect',
-        () => transport.disconnect(),
-      );
+      await timePrintStage('transportDisconnect', () => transport.disconnect());
     }
   }
 
@@ -125,7 +146,19 @@ class ThermalPrinterService {
   /// [onProgress], if given, is called with (receipts printed so far, total)
   /// after each receipt is written. [context] must stay mounted for the
   /// whole call (used for Khmer bitmap rendering, same as [printReceipt]).
+  /// Serialized — see [_printQueue].
   Future<void> printReceipts(
+    BuildContext context,
+    List<ReceiptViewModel> receipts,
+    PrinterConfig config, {
+    void Function(int done, int total)? onProgress,
+  }) {
+    return _serialized(
+      () => _printReceipts(context, receipts, config, onProgress: onProgress),
+    );
+  }
+
+  Future<void> _printReceipts(
     BuildContext context,
     List<ReceiptViewModel> receipts,
     PrinterConfig config, {
@@ -151,10 +184,7 @@ class ThermalPrinterService {
         }
       });
     } finally {
-      await timePrintStage(
-        'transportDisconnect',
-        () => transport.disconnect(),
-      );
+      await timePrintStage('transportDisconnect', () => transport.disconnect());
     }
   }
 
@@ -162,7 +192,12 @@ class ThermalPrinterService {
   /// jobs with no [ReceiptViewModel] behind them (e.g. a bare queue-number
   /// ticket; see `PrintService.printWaitingNumberTicket`), which don't go
   /// through [EscPosReceiptBuilder]'s receipt-specific layout.
-  Future<void> printRaw(List<int> bytes, PrinterConfig config) async {
+  /// Serialized — see [_printQueue].
+  Future<void> printRaw(List<int> bytes, PrinterConfig config) {
+    return _serialized(() => _printRaw(bytes, config));
+  }
+
+  Future<void> _printRaw(List<int> bytes, PrinterConfig config) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',
@@ -173,10 +208,7 @@ class ThermalPrinterService {
     try {
       await timePrintStage('transportWrite', () => transport.write(bytes));
     } finally {
-      await timePrintStage(
-        'transportDisconnect',
-        () => transport.disconnect(),
-      );
+      await timePrintStage('transportDisconnect', () => transport.disconnect());
     }
   }
 }

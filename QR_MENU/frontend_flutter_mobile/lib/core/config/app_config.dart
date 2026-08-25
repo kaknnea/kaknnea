@@ -21,8 +21,8 @@ class AppConfig {
 
   static String get baseUrl {
     if (_apiBaseUrlOverride.isNotEmpty) return _apiBaseUrlOverride;
-    if (kIsWeb) return 'http://localhost:8081';
-    return 'http://localhost:8081'; // Android/desktop fallback for local dev only
+    if (kIsWeb) return 'https://meanleap.kaknnea.com';
+    return 'https://meanleap.kaknnea.com'; // Android/desktop fallback for local dev only
   }
 
   static String get apiBaseUrl => baseUrl;

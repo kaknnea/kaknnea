@@ -4,7 +4,24 @@ import 'printer_transport.dart';
 
 /// Sends raw ESC/POS bytes over USB — used for desk-mounted / larger
 /// receipt printers wired directly to the till (Android and Windows).
-class UsbPrinterTransport implements PrinterTransport {
+///
+/// CONFIRMED BROKEN on Android 13+ (API 33+) with the pinned plugin version
+/// (`flutter_pos_printer_platform_image_3: ^1.2.4`, resolves to the newest
+/// available `1.2.4` — no fix released) — found via real on-device testing.
+/// The plugin's own `USBPrinterService.kt` (`init()`, called from
+/// `FlutterPosPrinterPlatformPlugin.onAttachedToActivity`) calls
+/// `Context.registerReceiver()` without the `RECEIVER_EXPORTED`/
+/// `RECEIVER_NOT_EXPORTED` flag Android 13+ requires, throwing a
+/// `SecurityException` INSIDE THE PLUGIN'S OWN registration — Flutter's
+/// `GeneratedPluginRegistrant` catches it per-plugin and logs "Error
+/// registering plugin flutter_pos_printer_platform_image_3" rather than
+/// crashing the app, but the practical effect is the same: this plugin's
+/// platform channel never registers, so every method call this class makes
+/// (`connect`/`send`/`disconnect`/`discovery`) will fail at runtime on any
+/// Android 13+ device. Not fixable from this repo — the bug is in the
+/// plugin's native Kotlin. A real fix needs either an upstream plugin
+/// release or forking/patching the plugin's Android source.
+class UsbPrinterTransport extends PrinterTransport {
   UsbPrinterTransport({this.vendorId, this.productId, this.name});
 
   final String? vendorId;
@@ -36,16 +53,19 @@ class UsbPrinterTransport implements PrinterTransport {
     if (!_connected) {
       throw StateError('USB printer is not connected');
     }
-    final ok = await PrinterManager.instance
-        .send(type: PrinterType.usb, bytes: bytes);
-    if (!ok) {
-      throw StateError('Failed to write to USB printer');
-    }
+    await writePaced(bytes, (chunk) async {
+      final ok = await PrinterManager.instance
+          .send(type: PrinterType.usb, bytes: chunk);
+      if (!ok) {
+        throw StateError('Failed to write to USB printer');
+      }
+    });
   }
 
   @override
   Future<void> disconnect() async {
     if (!_connected) return;
+    await drain();
     await PrinterManager.instance.disconnect(type: PrinterType.usb);
     _connected = false;
   }

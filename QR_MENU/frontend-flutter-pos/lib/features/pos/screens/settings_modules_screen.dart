@@ -18,6 +18,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import 'print_test_screen.dart';
 import '../services/print_service.dart';
 import '../services/printing/bluetooth_printer_transport.dart';
+import '../services/printing/printer_permission.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/receipt_bitmap_renderer.dart';
 import '../services/printing/receipt_view_model.dart';
@@ -90,6 +91,13 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _marginLeftCtl;
   late final TextEditingController _marginRightCtl;
   String? _bluetoothAddress;
+
+  // Bumped to re-run [_loadBluetoothDevices] (e.g. after the user pairs a
+  // thermal printer in OS Bluetooth settings and taps refresh) — the
+  // `print_bluetooth_thermal` plugin only lists *paired* devices (no live
+  // scan API), so a manual refresh is the way to pick up a newly-paired
+  // printer without leaving this screen.
+  int _btRefreshTick = 0;
   late final TextEditingController _networkHostCtl;
   late final TextEditingController _networkPortCtl;
   late final TextEditingController _usbVendorCtl;
@@ -216,9 +224,34 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     }
   }
 
+  /// Loads the device's paired Bluetooth printers for the Settings dropdown.
+  /// Requests the `BLUETOOTH_CONNECT` runtime permission first — on Android
+  /// 12+, `print_bluetooth_thermal`'s `pairedBluetooths()` never resolves at
+  /// all without it (the plugin's Android implementation returns from
+  /// `onMethodCall` without ever calling `result.success(...)`), which would
+  /// otherwise leave this dropdown stuck empty with no explanation.
+  Future<List<BluetoothInfo>> _loadBluetoothDevices() async {
+    final granted = await ensurePrinterPermission(PrinterTransportType.bluetooth);
+    if (!granted) return const [];
+    try {
+      return await BluetoothPrinterTransport.pairedDevices()
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<void> _testPrint() async {
     final l10n = context.l10n;
     final language = ref.read(appLanguageProvider);
+    if (_transportType == PrinterTransportType.bluetooth) {
+      final granted = await ensurePrinterPermission(_transportType);
+      if (!mounted) return;
+      if (!granted) {
+        _toast(l10n.printerPrintFailed, isError: true);
+        return;
+      }
+    }
     setState(() => _testPrinting = true);
     try {
       final config = PrinterConfig(
@@ -1002,26 +1035,46 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         const SizedBox(height: PosTheme.spacingMd),
         if (_transportType == PrinterTransportType.bluetooth)
           FutureBuilder<List<BluetoothInfo>>(
-            future: BluetoothPrinterTransport.pairedDevices(),
+            key: ValueKey(_btRefreshTick),
+            future: _loadBluetoothDevices(),
             builder: (context, snapshot) {
               final devices = snapshot.data ?? const [];
+              final loading =
+                  snapshot.connectionState == ConnectionState.waiting;
               return Padding(
                 padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
-                child: DropdownButtonFormField<String>(
-                  initialValue:
-                      devices.any((d) => d.macAdress == _bluetoothAddress)
-                          ? _bluetoothAddress
-                          : null,
-                  decoration:
-                      InputDecoration(labelText: l10n.printerSelectDevice),
-                  items: devices
-                      .map((d) => DropdownMenuItem(
-                            value: d.macAdress,
-                            child: Text('${d.name} (${d.macAdress})'),
-                          ))
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _bluetoothAddress = value),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: devices
+                                .any((d) => d.macAdress == _bluetoothAddress)
+                            ? _bluetoothAddress
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: l10n.printerSelectDevice,
+                          helperText: !loading && devices.isEmpty
+                              ? 'No paired printer found — pair it in OS Bluetooth settings, then tap refresh.'
+                              : null,
+                        ),
+                        items: devices
+                            .map((d) => DropdownMenuItem(
+                                  value: d.macAdress,
+                                  child: Text('${d.name} (${d.macAdress})'),
+                                ))
+                            .toList(),
+                        onChanged: (value) =>
+                            setState(() => _bluetoothAddress = value),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Refresh paired devices',
+                      onPressed: () =>
+                          setState(() => _btRefreshTick++),
+                    ),
+                  ],
                 ),
               );
             },

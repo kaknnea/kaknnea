@@ -2,6 +2,13 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Required for BluetoothPrinterTransport (classic Bluetooth connection
+         to a paired 58mm/80mm thermal printer). BLUETOOTH_CONNECT/SCAN are
+         the Android 12+ (API 31+) runtime permissions; permission_handler's
+         Permission.bluetoothConnect (see printer_permission.dart) requests
+         this at connect time. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
 
     <uses-feature
         android:name="android.hardware.camera"

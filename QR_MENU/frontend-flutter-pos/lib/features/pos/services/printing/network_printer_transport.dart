@@ -5,7 +5,7 @@ import 'printer_transport.dart';
 /// Sends raw ESC/POS bytes over a plain TCP socket to a network printer's
 /// raw-print port (9100 is the universal default for thermal/receipt
 /// printers with an Ethernet/Wi-Fi interface — no driver needed).
-class NetworkPrinterTransport implements PrinterTransport {
+class NetworkPrinterTransport extends PrinterTransport {
   NetworkPrinterTransport(this.host, {this.port = 9100});
 
   final String host;
@@ -28,13 +28,20 @@ class NetworkPrinterTransport implements PrinterTransport {
     if (socket == null) {
       throw StateError('Network printer is not connected');
     }
-    socket.add(bytes);
-    await socket.flush();
+    await writePaced(bytes, (chunk) async {
+      socket.add(chunk);
+      await socket.flush();
+    });
   }
 
   @override
   Future<void> disconnect() async {
-    await _socket?.close();
+    final socket = _socket;
+    if (socket == null) return;
+    // Give the printer time to consume everything before the FIN — see
+    // [PrinterTransport.drain].
+    await drain();
+    await socket.close();
     _socket = null;
   }
 }

@@ -514,8 +514,13 @@ class _ReceiptPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: width,
-      // No horizontal padding — content flush to the left (and right) edge.
-      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+      // Inner margin so the on-screen preview card reads like paper with a
+      // print margin instead of text running edge-to-edge — cosmetic only,
+      // this wrapper is never reused by the raster/PDF path (see the class
+      // doc comment above), so it can't drift the actual printed margins
+      // (those are [PrinterConfig.marginLeft]/[marginRight], see
+      // printer_pdf_format.dart).
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(2),

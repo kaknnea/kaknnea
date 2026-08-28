@@ -12,7 +12,6 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
-import '../providers/product_provider.dart';
 import '../models/modifier_models.dart';
 import '../models/product_models.dart';
 import '../models/unit_models.dart';
@@ -47,15 +46,16 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   final Set<int> _selectedProductIds = {};
 
   bool _hasLoadedOnce = false;
+  bool _isLoading = false;
+  String? _error;
+  List<Product> _pageProducts = const [];
+  int _totalCount = 0;
   Timer? _searchDebounce;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() async {
-      await _loadAll();
-      if (mounted) setState(() => _hasLoadedOnce = true);
-    });
+    Future.microtask(() => _loadPage(0));
   }
 
   @override
@@ -65,28 +65,53 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     super.dispose();
   }
 
-  /// The product provider paginates from the backend in chunks (for the POS
-  /// grid's infinite scroll). The admin list needs the *full* matching set
-  /// up front so it can paginate client-side like the Employees screen.
-  Future<void> _loadAll({String? query}) async {
-    final notifier = ref.read(productsProvider.notifier);
-    await notifier.loadProducts(query: query, categoryId: _filterCategoryId);
-    while (ref.read(productsProvider).hasMore) {
-      await notifier.loadMore();
+  /// Fetches exactly one page from the server. The admin list used to load
+  /// the *entire* matching set up front (looping loadMore() until
+  /// hasMore was false) so it could paginate client-side like the Employees
+  /// screen — but that meant every open/search/refresh did N sequential
+  /// full-catalog round trips. On a slow connection that easily exceeds
+  /// Android's 5s input-response budget and trips an ANR ("Input
+  /// dispatching timed out"). True server-side pagination fetches only the
+  /// page actually being viewed.
+  Future<void> _loadPage(int page) async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(productServiceProvider).getProductsPage(
+            query:
+                _searchCtl.text.trim().isEmpty ? null : _searchCtl.text.trim(),
+            categoryId: _filterCategoryId,
+            page: page,
+            size: _pageSize,
+          );
+      if (!mounted) return;
+      setState(() {
+        _pageProducts = result.items;
+        _totalCount = result.totalCount;
+        _currentPage = page;
+        _isLoading = false;
+        _hasLoadedOnce = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+        _hasLoadedOnce = true;
+      });
     }
   }
 
-  Future<void> _refresh() async {
-    await _loadAll(
-        query: _searchCtl.text.trim().isEmpty ? null : _searchCtl.text.trim());
-  }
+  Future<void> _refresh() => _loadPage(_currentPage);
 
   void _search(String query) {
-    setState(() => _currentPage = 0);
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      _loadAll(query: query.trim().isEmpty ? null : query.trim());
+      _loadPage(0);
     });
+    setState(() {}); // rebuild now so the search box's clear icon updates
   }
 
   Future<void> _openCreateItem() async {
@@ -96,8 +121,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
       ),
     );
     if (result == true) {
-      await _refresh();
-      if (mounted) setState(() => _currentPage = 0);
+      await _loadPage(0);
     }
   }
 
@@ -165,24 +189,24 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     if (confirmed != true) return;
 
     final idsToDelete = _selectedProductIds.toList();
+    final service = ref.read(productServiceProvider);
+    var deletedCount = 0;
 
     try {
+      // deleteProduct() is called directly on the service (not through
+      // ProductNotifier, which used to swallow the exception internally and
+      // set state.error instead of rethrowing — so this catch block never
+      // actually ran, and a rejected delete, e.g. the backend's 400 "Product
+      // has stock or history. Archive it instead of deleting.", still showed
+      // the SUCCESS snackbar below).
       for (final productId in idsToDelete) {
-        await ref.read(productsProvider.notifier).deleteProduct(productId);
+        await service.deleteProduct(productId);
+        deletedCount++;
       }
 
       if (!mounted) return;
 
-      final remaining = ref.read(productsProvider).products;
-      final totalPages =
-          remaining.isEmpty ? 1 : (remaining.length / _pageSize).ceil();
-
-      setState(() {
-        _selectedProductIds.clear();
-        if (_currentPage >= totalPages) {
-          _currentPage = totalPages - 1;
-        }
-      });
+      setState(() => _selectedProductIds.clear());
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -190,7 +214,24 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
               .itemManagementItemsDeletedSuccess(idsToDelete.length)),
         ),
       );
+
+      // Reload the current page; if that was the last item(s) on a page
+      // past the first, step back a page instead of showing an empty one.
+      await _loadPage(_currentPage);
+      if (mounted && _pageProducts.isEmpty && _currentPage > 0) {
+        await _loadPage(_currentPage - 1);
+      }
     } catch (e) {
+      if (!mounted) return;
+      // Some deletes in the batch may have already succeeded before this one
+      // failed — drop the ones we know deleted from the selection and
+      // refresh so the list reflects reality.
+      setState(() {
+        for (final id in idsToDelete.take(deletedCount)) {
+          _selectedProductIds.remove(id);
+        }
+      });
+      await _loadPage(_currentPage);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -202,8 +243,6 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(productsProvider);
-
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
@@ -221,37 +260,34 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
         ),
         body: SafeArea(child: Builder(builder: (context) {
           if (!_hasLoadedOnce) {
-            if (state.isLoading) {
+            if (_isLoading) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (state.error != null) {
-              return _buildErrorState(state.error!);
+            if (_error != null) {
+              return _buildErrorState(_error!);
             }
           }
 
           final isSearching = _searchCtl.text.trim().isNotEmpty;
 
-          if (!state.isLoading && !isSearching && state.products.isEmpty) {
-            if (state.error != null) {
-              return _buildErrorState(state.error!);
+          if (!_isLoading && !isSearching && _totalCount == 0) {
+            if (_error != null) {
+              return _buildErrorState(_error!);
             }
             return _buildEmptyState();
           }
 
-          return _buildItemList(state.products, loading: state.isLoading);
+          return _buildItemList();
         })),
       ),
     );
   }
 
-  Widget _buildItemList(List<Product> allProducts, {required bool loading}) {
-    final totalItems = allProducts.length;
+  Widget _buildItemList() {
+    final totalItems = _totalCount;
     final totalPages = math.max(1, (totalItems / _pageSize).ceil());
-    final safeCurrentPage = math.min(_currentPage, totalPages - 1);
-
-    final startIndex = safeCurrentPage * _pageSize;
-    final endIndex = math.min(startIndex + _pageSize, totalItems);
-    final pageProducts = allProducts.sublist(startIndex, endIndex);
+    final safeCurrentPage = _currentPage;
+    final pageProducts = _pageProducts;
 
     final pageIds = pageProducts.map((p) => p.id).toSet();
     final allPageItemsSelected =
@@ -403,7 +439,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                 ),
                 const Divider(height: 1),
                 if (pageProducts.isEmpty)
-                  _buildNoResultsRow(loading: loading)
+                  _buildNoResultsRow(loading: _isLoading)
                 else
                   ...pageProducts.map(_buildItemRow),
                 if (pageProducts.isNotEmpty)
@@ -605,16 +641,16 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
           const SizedBox(width: 20),
           IconButton(
             tooltip: context.l10n.itemManagementFirstPage,
-            onPressed: currentPage == 0
+            onPressed: currentPage == 0 || _isLoading
                 ? null
-                : () => setState(() => _currentPage = 0),
+                : () => _loadPage(0),
             icon: const Icon(Icons.first_page),
           ),
           IconButton(
             tooltip: context.l10n.itemManagementPreviousPage,
-            onPressed: currentPage == 0
+            onPressed: currentPage == 0 || _isLoading
                 ? null
-                : () => setState(() => _currentPage = currentPage - 1),
+                : () => _loadPage(currentPage - 1),
             icon: const Icon(Icons.chevron_left),
           ),
           Container(
@@ -628,16 +664,16 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
           ),
           IconButton(
             tooltip: context.l10n.itemManagementNextPage,
-            onPressed: currentPage >= totalPages - 1
+            onPressed: currentPage >= totalPages - 1 || _isLoading
                 ? null
-                : () => setState(() => _currentPage = currentPage + 1),
+                : () => _loadPage(currentPage + 1),
             icon: const Icon(Icons.chevron_right),
           ),
           IconButton(
             tooltip: context.l10n.itemManagementLastPage,
-            onPressed: currentPage >= totalPages - 1
+            onPressed: currentPage >= totalPages - 1 || _isLoading
                 ? null
-                : () => setState(() => _currentPage = totalPages - 1),
+                : () => _loadPage(totalPages - 1),
             icon: const Icon(Icons.last_page),
           ),
         ],

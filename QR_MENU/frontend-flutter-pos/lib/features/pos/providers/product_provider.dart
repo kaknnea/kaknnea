@@ -98,7 +98,17 @@ class ProductNotifier extends StateNotifier<ProductState> {
       state = state.copyWith(
         products: List.of(list),
         isLoading: false,
-        hasMore: list.length >= _pageSize,
+        // When both query and categoryId are null, ApiProductService hits
+        // the unpaginated /api/products/pos-catalog endpoint and returns the
+        // ENTIRE catalog in one call, ignoring page/size. Treating that as
+        // "one page" and checking length >= _pageSize makes hasMore true
+        // forever once the catalog exceeds _pageSize items, so loadMore()
+        // re-fetches the whole catalog in an infinite loop (invisible on a
+        // small local dataset, but a permanent busy-loop against production
+        // data). There is no next page in that case — we already have
+        // everything.
+        hasMore: (query != null || categoryId != null) &&
+            list.length >= _pageSize,
         currentPage: 0,
         totalCount: list.length,
       );
@@ -135,7 +145,10 @@ class ProductNotifier extends StateNotifier<ProductState> {
       state = state.copyWith(
         products: updatedProducts,
         isLoadingMore: false,
-        hasMore: list.length >= _pageSize,
+        // Same reasoning as loadProducts(): the unfiltered branch returns
+        // the full catalog every call, so there is never a real "next page".
+        hasMore: (_currentQuery != null || _currentCategoryId != null) &&
+            list.length >= _pageSize,
         currentPage: nextPage,
         totalCount: updatedProducts.length,
       );

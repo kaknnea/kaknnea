@@ -2,6 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product_models.dart';
 import '../../../core/services/api_service.dart';
 
+/// One server page of products plus the total match count, so callers can
+/// build page-number UI without ever fetching more than one page at a time.
+class ProductPageResult {
+  final List<Product> items;
+  final int totalCount;
+
+  const ProductPageResult({required this.items, required this.totalCount});
+}
+
 /// Abstract service for product operations in POS.
 /// Extend this class to provide concrete implementations.
 ///
@@ -13,6 +22,27 @@ abstract class ProductService {
     int page = 0,
     int size = 100,
   });
+
+  /// Always does true server-side pagination for exactly one page — unlike
+  /// [getProducts], which for the POS grid's "no filter" case fetches the
+  /// entire catalog in one unpaginated call by design. Use this for admin
+  /// list views (e.g. item management) where the catalog can be large and
+  /// eagerly loading every page up front is too slow on a poor connection.
+  ///
+  /// Default implementation delegates to [getProducts] and reports the
+  /// returned page's length as the total (fine for small in-memory/test
+  /// implementations); override this for a real network service so the
+  /// total reflects the server's actual match count.
+  Future<ProductPageResult> getProductsPage({
+    String? query,
+    int? categoryId,
+    required int page,
+    required int size,
+  }) async {
+    final items = await getProducts(
+        query: query, categoryId: categoryId, page: page, size: size);
+    return ProductPageResult(items: items, totalCount: items.length);
+  }
 
   Future<List<Category>> getCategories();
 
@@ -93,6 +123,28 @@ class ApiProductService extends ProductService {
     return items
         .map((e) => Product.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<ProductPageResult> getProductsPage({
+    String? query,
+    int? categoryId,
+    required int page,
+    required int size,
+  }) async {
+    final params = <String, dynamic>{'page': page, 'size': size};
+    if (query != null && query.isNotEmpty) params['q'] = query;
+    if (categoryId != null) params['categoryId'] = categoryId;
+
+    final resp = await _api.get<Map<String, dynamic>>('/api/products',
+        queryParameters: params);
+    final items = (resp['content'] as List<dynamic>?) ?? [];
+    return ProductPageResult(
+      items: items
+          .map((e) => Product.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      totalCount: (resp['totalElements'] as num?)?.toInt() ?? items.length,
+    );
   }
 
   @override

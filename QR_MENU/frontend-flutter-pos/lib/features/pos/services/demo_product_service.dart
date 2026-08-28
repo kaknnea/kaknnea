@@ -176,6 +176,39 @@ class DemoProductService extends ProductService {
   }
 
   @override
+  Future<ProductPageResult> getProductsPage({
+    String? query,
+    int? categoryId,
+    required int page,
+    required int size,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    var results = _demoProducts.where((p) => p.active).toList();
+    if (categoryId != null) {
+      results = results.where((p) => p.categoryId == categoryId).toList();
+    }
+    if (query != null && query.isNotEmpty) {
+      final q = query.toLowerCase();
+      results = results
+          .where((p) =>
+              p.nameEn.toLowerCase().contains(q) ||
+              p.nameKm.toLowerCase().contains(q) ||
+              p.sku.toLowerCase().contains(q) ||
+              p.barcode.contains(q))
+          .toList();
+    }
+
+    final totalCount = results.length;
+    final start = page * size;
+    final pageItems = start < totalCount
+        ? results.sublist(start, (start + size).clamp(0, totalCount))
+        : <Product>[];
+
+    return ProductPageResult(items: pageItems, totalCount: totalCount);
+  }
+
+  @override
   Future<List<Category>> getCategories() async {
     await Future.delayed(const Duration(milliseconds: 200));
     return List.of(_demoCategories);
@@ -246,6 +279,15 @@ class _FallbackProductService extends ProductService {
   Future<T> _tryApi<T>(Future<T> Function() apiCall, Future<T> Function() demoCall) async {
     try {
       return await apiCall();
+    } on ApiException catch (e) {
+      // The backend was reachable and gave an authoritative answer (e.g. 400
+      // "Product has stock or history. Archive it instead of deleting.").
+      // Falling back to the demo service here would silently pretend the
+      // operation succeeded (DemoProductService's mutations are no-ops that
+      // never throw), hiding the real rejection from the user. Only fall
+      // back to demo data when the API is actually unreachable.
+      if (e.statusCode != null) rethrow;
+      return await demoCall();
     } catch (e) {
       return await demoCall();
     }
@@ -256,6 +298,21 @@ class _FallbackProductService extends ProductService {
     return _tryApi(
       () => _api.getProducts(query: query, categoryId: categoryId, page: page, size: size),
       () => _demo.getProducts(query: query, categoryId: categoryId, page: page, size: size),
+    );
+  }
+
+  @override
+  Future<ProductPageResult> getProductsPage({
+    String? query,
+    int? categoryId,
+    required int page,
+    required int size,
+  }) {
+    return _tryApi(
+      () => _api.getProductsPage(
+          query: query, categoryId: categoryId, page: page, size: size),
+      () => _demo.getProductsPage(
+          query: query, categoryId: categoryId, page: page, size: size),
     );
   }
 

@@ -50,6 +50,12 @@
   "productSelectOne": "Select 1",
   "productSelectMultiple": "Select any",
   "productDescriptionEmpty": "",
+  "modifierSheetApplyToAll": "Apply to all",
+  "modifierSheetCustomizeEach": "Customize each",
+  "modifierSheetUnitNumber": "Unit {number}",
+  "@modifierSheetUnitNumber": {
+    "placeholders": { "number": { "type": "num" } }
+  },
   "productCardOutOfStock": "Out of Stock",
   "cartOnlyStockAvailable": "Only {count} available",
   "@cartOnlyStockAvailable": {

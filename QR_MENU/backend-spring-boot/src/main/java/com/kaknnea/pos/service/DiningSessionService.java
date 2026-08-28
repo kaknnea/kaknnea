@@ -1,0 +1,368 @@
+package com.kaknnea.pos.service;
+
+import com.kaknnea.pos.domain.DiningSession;
+import com.kaknnea.pos.domain.RestaurantTable;
+import com.kaknnea.pos.domain.Sale;
+import com.kaknnea.pos.domain.SaleLine;
+import com.kaknnea.pos.domain.User;
+import com.kaknnea.pos.dto.DiningSessionDtos;
+import com.kaknnea.pos.dto.KitchenTicketDtos;
+import com.kaknnea.pos.exception.ApiException;
+import com.kaknnea.pos.repository.DiningSessionRepository;
+import com.kaknnea.pos.repository.KitchenTicketRepository;
+import com.kaknnea.pos.repository.SaleRepository;
+import com.kaknnea.pos.repository.TableRepository;
+import com.kaknnea.pos.util.DocumentNumberUtil;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Business logic for a table's dining session — the "one table, many
+ * orders, one open tab" grouping described in the printing/ordering design
+ * doc. This is the foundation (open, associate, read, manual close) plus
+ * one read-side aggregation on top of it: {@link #buildOpenBill}, which
+ * combines every unpaid, accepted order's items into one bill without
+ * merging or mutating the underlying Sales (see that method's doc
+ * comment). This service itself still does NOT touch payment recording —
+ * no Sale status transition here ever auto-closes a session, and paying
+ * the whole open bill in one shot lives in {@code SaleService#payDiningSessionBill}
+ * (it needs the same per-Sale payment machinery as {@code SaleService#pay},
+ * so it lives there rather than duplicating it here — this service only
+ * exposes {@link #billableSales} and {@link #requireSession} for it to
+ * reuse). A single Sale can still be paid on its own via
+ * {@code SaleService#pay}; see {@link #closeSession} doc comment for the
+ * plain manual-close path.
+ *
+ * Mirrors ReservationService's shape (constructor DI, readOnly transactions
+ * for reads, plain-string status). Unlike Reservation, this service DOES
+ * touch RestaurantTable.status — {@link #closeSession} releases a table back
+ * to AVAILABLE once its session closes (see that method's doc comment) —
+ * since a table must stay OCCUPIED for exactly as long as it has an OPEN
+ * session, and every settlement path (payment, credit, combined payment)
+ * ends by closing a session through this class. (Marking a table OCCUPIED in
+ * the first place still happens at each order-submission call site — see
+ * WaiterOrderService/QrOrderService/HeldTicketService — not here.)
+ */
+@Service
+public class DiningSessionService {
+    private static final String OPEN = "OPEN";
+    private static final String CLOSED = "CLOSED";
+
+    private final DiningSessionRepository diningSessionRepository;
+    private final SaleRepository saleRepository;
+    private final SettingsService settingsService;
+    private final TableRepository tableRepository;
+    private final KitchenTicketRepository kitchenTicketRepository;
+    private final KitchenTicketService kitchenTicketService;
+
+    public DiningSessionService(DiningSessionRepository diningSessionRepository,
+            SaleRepository saleRepository,
+            SettingsService settingsService,
+            TableRepository tableRepository,
+            KitchenTicketRepository kitchenTicketRepository,
+            KitchenTicketService kitchenTicketService) {
+        this.diningSessionRepository = diningSessionRepository;
+        this.saleRepository = saleRepository;
+        this.settingsService = settingsService;
+        this.tableRepository = tableRepository;
+        this.kitchenTicketRepository = kitchenTicketRepository;
+        this.kitchenTicketService = kitchenTicketService;
+    }
+
+    /**
+     * Returns {@code table}'s currently OPEN dining session, creating one if
+     * none exists yet. Called from every place a Sale gets attached to a
+     * table (HeldTicketService, QrOrderService, SaleService.create) so every
+     * order placed for a table while it has an open session joins that same
+     * session. Idempotent — safe to call on every save, not just the first.
+     *
+     * [openedBy] is null for a session opened by an anonymous QR order (see
+     * Sale.orderSource) — matches Sale.createdBy's own nullability for the
+     * same reason (V118__qr_self_ordering.sql).
+     *
+     * <p>Concurrency: the find-then-create below is not atomic on its own —
+     * two callers racing for the same table could both find no OPEN session
+     * and each create one. {@link TableRepository#findByIdForUpdate} closes
+     * that window by taking a pessimistic write lock on the table's row
+     * first, for the rest of the caller's transaction, so a second
+     * concurrent caller for the same table blocks here until the first
+     * commits (and then correctly finds the session the first one just
+     * opened) instead of racing it.
+     */
+    @Transactional
+    public DiningSession getOrOpenActiveSession(RestaurantTable table, User openedBy) {
+        tableRepository.findByIdForUpdate(table.getId());
+        return diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(table.getId(), OPEN)
+                .orElseGet(() -> {
+                    DiningSession session = new DiningSession();
+                    session.setTable(table);
+                    session.setStatus(OPEN);
+                    session.setOpenedAt(Instant.now());
+                    session.setOpenedBy(openedBy);
+                    return diningSessionRepository.save(session);
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DiningSession> findActiveSession(Long tableId) {
+        return diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(tableId, OPEN);
+    }
+
+    @Transactional(readOnly = true)
+    public DiningSessionDtos.DiningSessionResponse getActiveSessionResponse(Long tableId) {
+        return findActiveSession(tableId).map(this::toResponse).orElse(null);
+    }
+
+    /**
+     * Every table's open bill that's actually eligible to be paid right now
+     * — status OPEN and {@code balanceDue > 0} — the candidate pool for the
+     * POS's multi-table selection picker (see
+     * {@code SaleService#payCombinedDiningSessionBills}). A session can be
+     * OPEN with nothing left to pay (every order on it already settled
+     * individually via the single-sale flow but no one closed the session
+     * yet) — that's excluded here since there's nothing for a combined
+     * payment to do with it.
+     */
+    @Transactional(readOnly = true)
+    public List<DiningSessionDtos.DiningSessionResponse> listEligibleOpenBills() {
+        return diningSessionRepository.findByStatusOrderByIdAsc(OPEN).stream()
+                .map(this::toResponse)
+                .filter(r -> r.getOpenBill() != null
+                        && r.getOpenBill().getBalanceDue() != null
+                        && r.getOpenBill().getBalanceDue().compareTo(BigDecimal.ZERO) > 0)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public DiningSessionDtos.DiningSessionResponse getResponseById(Long id) {
+        return toResponse(requireSession(id));
+    }
+
+    /**
+     * Manually closes a session (status -> CLOSED). Deliberately does NOT
+     * validate that every linked order is paid/void first — payment/kitchen
+     * integration (when a session should auto-close) is explicitly out of
+     * scope for this foundational step; a session can be reopened for the
+     * same table simply by placing a new order once this one is closed,
+     * since {@link #getOrOpenActiveSession} only ever looks for OPEN rows.
+     *
+     * <p>Also frees the session's table back to AVAILABLE (see {@link
+     * #freeTableIfNoOtherOpenSession}) — every settlement path
+     * (payDiningSessionBill, payCombinedDiningSessionBills,
+     * creditDiningSessionBill, and SaleService#closeSessionIfFullySettled)
+     * closes its session(s) through this exact method, so this is the one
+     * place table occupancy needs to be released for all of them.
+     */
+    @Transactional
+    public DiningSessionDtos.DiningSessionResponse closeSession(Long id) {
+        DiningSession session = requireSession(id);
+        if (!OPEN.equals(session.getStatus())) {
+            throw new ApiException("Dining session is already closed");
+        }
+        session.setStatus(CLOSED);
+        session.setClosedAt(Instant.now());
+        // saveAndFlush (not save): forces the @Version optimistic-lock check
+        // to happen right here, synchronously, instead of deferring it to
+        // end-of-transaction commit — SaleService#payDiningSessionBill relies
+        // on catching the lock failure from this exact call to turn a
+        // concurrent double-payment attempt into a clean "already paid"
+        // error instead of a raw 500 at commit time.
+        DiningSession saved = diningSessionRepository.saveAndFlush(session);
+        freeTableIfNoOtherOpenSession(saved.getTable());
+        return toResponse(saved);
+    }
+
+    /**
+     * Releases {@code table} back to AVAILABLE once its session has just
+     * closed — mirrors {@code HeldTicketService#freeTableIfUnused}'s
+     * convention (only ever flips OCCUPIED -&gt; AVAILABLE, leaves
+     * RESERVED/OUT_OF_ORDER alone since those are staff-manual-only). A
+     * table can have at most one OPEN session at a time (see {@link
+     * #getOrOpenActiveSession}), so normally there is nothing else to check
+     * here — the defensive re-check below only matters if that invariant
+     * was ever violated (e.g. by data predating this guarantee).
+     */
+    private void freeTableIfNoOtherOpenSession(RestaurantTable table) {
+        if (table == null || !"OCCUPIED".equals(table.getStatus())) {
+            return;
+        }
+        boolean stillOpen = diningSessionRepository
+                .findFirstByTableIdAndStatusOrderByIdDesc(table.getId(), OPEN)
+                .isPresent();
+        if (!stillOpen) {
+            table.setStatus("AVAILABLE");
+            tableRepository.save(table);
+        }
+    }
+
+    /**
+     * Sends every currently-unsent order in this session to the kitchen —
+     * "unsent" meaning it would appear on {@link #buildOpenBill} (see
+     * {@link #billableSales}: HOLD, and acceptance-exempt or ACCEPTED) but
+     * has no {@link com.kaknnea.pos.domain.KitchenTicket} yet. Operates at
+     * the order (Sale) level, never the session level — an order that
+     * already has a kitchen ticket is never resent, so a table with e.g.
+     * Order #001 already SENT and Order #002 NOT_SENT only ever sends
+     * Order #002. Reuses {@link KitchenTicketService#create} unchanged
+     * (same duplicate-ticket guard, same snapshot, same broadcast), so this
+     * is purely "which sales qualify" orchestration on top of it.
+     *
+     * <p>Idempotent: a second call with nothing newly unsent simply returns
+     * an empty list. Each order's ticket creation is isolated in a
+     * try/catch so a race with a concurrent send (or an order that
+     * momentarily has no lines) can't fail the rest of the batch — the
+     * DB's unique constraint on kitchen_tickets.sale_id is what actually
+     * prevents a double-send.
+     */
+    @Transactional
+    public List<KitchenTicketDtos.KitchenTicketResponse> sendUnsentOrdersToKitchen(Long sessionId) {
+        DiningSession session = requireSession(sessionId);
+        List<Sale> sales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
+        List<Sale> unsent = billableSales(sales).stream()
+                .filter(sale -> !kitchenTicketRepository.existsBySaleId(sale.getId()))
+                .toList();
+
+        List<KitchenTicketDtos.KitchenTicketResponse> sent = new ArrayList<>();
+        for (Sale sale : unsent) {
+            try {
+                sent.add(kitchenTicketService.create(sale.getId()));
+            } catch (ApiException ex) {
+                // Race with a concurrent send, or an order with no lines —
+                // skip it rather than failing the whole batch.
+            }
+        }
+        return sent;
+    }
+
+    /** Package-visible for {@link SaleService#payDiningSessionBill} — same "load or 404" as every other entry point here. */
+    DiningSession requireSession(Long id) {
+        return diningSessionRepository.findById(id)
+                .orElseThrow(() -> new ApiException("Dining session not found"));
+    }
+
+    private DiningSessionDtos.DiningSessionResponse toResponse(DiningSession session) {
+        DiningSessionDtos.DiningSessionResponse resp = new DiningSessionDtos.DiningSessionResponse();
+        resp.setId(session.getId());
+        resp.setTableId(session.getTable() == null ? null : session.getTable().getId());
+        resp.setTableNumber(session.getTable() == null ? null : session.getTable().getTableNumber());
+        resp.setTicketNumber(DocumentNumberUtil.ticketNumber(session));
+        resp.setStatus(session.getStatus());
+        resp.setOpenedAt(session.getOpenedAt() == null ? null : session.getOpenedAt().toString());
+        resp.setClosedAt(session.getClosedAt() == null ? null : session.getClosedAt().toString());
+        resp.setOpenedByName(session.getOpenedBy() == null ? null : session.getOpenedBy().getFullName());
+        List<Sale> sales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
+        resp.setOrders(toOrderSummaries(sales));
+        resp.setOpenBill(buildOpenBill(sales));
+        return resp;
+    }
+
+    private List<DiningSessionDtos.OrderSummary> toOrderSummaries(List<Sale> sales) {
+        return sales.stream().map(sale -> {
+            DiningSessionDtos.OrderSummary summary = new DiningSessionDtos.OrderSummary();
+            summary.setSaleId(sale.getId());
+            summary.setSaleNumber(sale.getSaleNumber());
+            summary.setStatus(sale.getStatus());
+            summary.setOrderSource(sale.getOrderSource());
+            summary.setGrandTotal(sale.getGrandTotal());
+            summary.setCreatedAt(sale.getCreatedAt() == null ? null : sale.getCreatedAt().toString());
+            summary.setSentToKitchen(kitchenTicketRepository.existsBySaleId(sale.getId()));
+            return summary;
+        }).toList();
+    }
+
+    /**
+     * "Table 5 has orders 101/102/103 — they accumulate into one open bill"
+     * — combines every currently-unpaid, accepted order's lines in this
+     * session, while every order (Sale) stays its own untouched row (see
+     * {@link #toOrderSummaries}, called on the exact same {@code sales}
+     * list) — nothing here merges, mutates, or copies a Sale/SaleLine row;
+     * this only reads them.
+     *
+     * <p>A Sale contributes here once it is {@code HOLD} (not yet paid,
+     * voided, or refunded) AND either has no acceptance workflow
+     * ({@link Sale#getAcceptanceStatus()} null — a POS-direct order, always
+     * implicitly approved) or has been explicitly {@code ACCEPTED} (see
+     * {@link SaleService#accept}). A {@code SUBMITTED} order still awaiting
+     * review, or a {@code REJECTED} one, contributes nothing — a guest is
+     * never billed for something the kitchen was never told to make. The
+     * moment {@code accept()} flips a SUBMITTED order to ACCEPTED, the next
+     * read of this bill picks it up automatically — there is no separate
+     * "add to bill" step to call.
+     *
+     * <p>Duplicate-processing safety: this is a pure read over
+     * {@code sales} (one row per real Sale, already deduplicated by
+     * primary key — see {@link SaleRepository#findByDiningSessionIdOrderByIdAsc}),
+     * iterating each Sale's {@code lines} directly rather than via a
+     * fan-out join, so it cannot itself introduce a duplicate item.
+     * Upstream, an order's items can only ever be submitted once per
+     * idempotency key ({@code QrOrderService}/{@code WaiterOrderService}'s
+     * replay-log guard) and a Sale can only ever be accepted once
+     * ({@code SaleService#accept}'s SUBMITTED-only guard) — so re-processing
+     * the same order (a retried submission, or a rejected second accept
+     * attempt) never changes what this method sees, and computing it
+     * repeatedly always yields the same items exactly once each.
+     */
+    DiningSessionDtos.OpenBill buildOpenBill(List<Sale> sales) {
+        List<Sale> billableSales = billableSales(sales);
+
+        List<DiningSessionDtos.BillItem> items = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal taxAmount = BigDecimal.ZERO;
+        BigDecimal grandTotal = BigDecimal.ZERO;
+        BigDecimal paidAmount = BigDecimal.ZERO;
+
+        for (Sale sale : billableSales) {
+            for (SaleLine line : sale.getLines()) {
+                DiningSessionDtos.BillItem item = new DiningSessionDtos.BillItem();
+                item.setSaleId(sale.getId());
+                item.setSaleNumber(sale.getSaleNumber());
+                item.setOrderSource(sale.getOrderSource());
+                item.setProductId(line.getProduct() == null ? null : line.getProduct().getId());
+                item.setProductNameEn(line.getProduct() == null ? null : line.getProduct().getNameEn());
+                item.setQuantity(line.getQuantity());
+                item.setUnitPrice(line.getUnitPrice());
+                item.setLineTotal(line.getLineTotal());
+                item.setModifierSummary(line.getModifierSummary());
+                item.setNote(line.getLineNote());
+                items.add(item);
+            }
+            subtotal = subtotal.add(nullToZero(sale.getSubtotal()));
+            taxAmount = taxAmount.add(nullToZero(sale.getTaxAmount()));
+            grandTotal = grandTotal.add(nullToZero(sale.getGrandTotal()));
+            paidAmount = paidAmount.add(nullToZero(sale.getPaidAmount()));
+        }
+
+        DiningSessionDtos.OpenBill bill = new DiningSessionDtos.OpenBill();
+        bill.setItems(items);
+        bill.setSubtotal(subtotal);
+        bill.setTaxAmount(taxAmount);
+        bill.setGrandTotal(grandTotal);
+        bill.setPaidAmount(paidAmount);
+        bill.setBalanceDue(grandTotal.subtract(paidAmount));
+        bill.setCurrency(settingsService.get().getCurrency());
+        return bill;
+    }
+
+    /**
+     * The same "unpaid + accepted (or acceptance-exempt)" filter used by
+     * {@link #buildOpenBill} — extracted so {@link SaleService#payDiningSessionBill}
+     * can settle exactly the set of sales the open bill displays, never more
+     * and never less.
+     */
+    List<Sale> billableSales(List<Sale> sales) {
+        return sales.stream()
+                .filter(sale -> "HOLD".equals(sale.getStatus()))
+                .filter(sale -> sale.getAcceptanceStatus() == null
+                        || "ACCEPTED".equals(sale.getAcceptanceStatus()))
+                .toList();
+    }
+
+    private static BigDecimal nullToZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+}

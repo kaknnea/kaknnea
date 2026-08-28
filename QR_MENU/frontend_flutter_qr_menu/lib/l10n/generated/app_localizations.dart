@@ -332,6 +332,24 @@ abstract class AppLocalizations {
   /// **''**
   String get productDescriptionEmpty;
 
+  /// No description provided for @modifierSheetApplyToAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all'**
+  String get modifierSheetApplyToAll;
+
+  /// No description provided for @modifierSheetCustomizeEach.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize each'**
+  String get modifierSheetCustomizeEach;
+
+  /// No description provided for @modifierSheetUnitNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit {number}'**
+  String modifierSheetUnitNumber(num number);
+
   /// No description provided for @productCardOutOfStock.
   ///
   /// In en, this message translates to:

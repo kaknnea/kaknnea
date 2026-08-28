@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/services/printing/print_typography.dart';
+import '../../../core/utils/khmer_text.dart';
+import '../../../core/utils/print_khmer_boost.dart';
 import '../services/printing/receipt_labels.dart';
+import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/widgets/
@@ -30,10 +34,17 @@ const double kReceiptContentWidth = 300;
 class ReceiptPaperView extends StatelessWidget {
   final ReceiptViewModel receipt;
   final double width;
+
+  /// Forwarded to [ReceiptContent] — see its doc comment. Callers that
+  /// want the live font-scale control to affect this preview pass
+  /// `paperSize.receiptTypography(ref.watch(printFontScaleOffsetProvider))`.
+  final ReceiptTypography? typography;
+
   const ReceiptPaperView({
     super.key,
     required this.receipt,
     this.width = kReceiptContentWidth,
+    this.typography,
   });
 
   @override
@@ -43,7 +54,7 @@ class ReceiptPaperView extends StatelessWidget {
     }
     return _ReceiptPaper(
       width: width,
-      child: ReceiptContent(receipt: receipt),
+      child: ReceiptContent(receipt: receipt, typography: typography),
     );
   }
 }
@@ -68,12 +79,35 @@ class ReceiptContent extends StatelessWidget {
   /// printed line actually survives the trip to paper, without touching how
   /// the screen preview looks.
   final bool forPrint;
-  const ReceiptContent({super.key, required this.receipt, this.forPrint = false});
+
+  /// Base font sizes for this receipt. Defaults to 80mm sizing (this
+  /// widget is otherwise deliberately paper-size-agnostic); callers that
+  /// know the target paper size / current [printFontScaleOffsetProvider]
+  /// value pass `paperSize.receiptTypography(scaleOffset)` explicitly.
+  final ReceiptTypography typography;
+
+  ReceiptContent({
+    super.key,
+    required this.receipt,
+    this.forPrint = false,
+    ReceiptTypography? typography,
+  }) : typography = typography ?? ReceiptTypography.mm80;
+
+  /// [_amber]/[_green] on screen (the "UNPAID" bill status and the amber
+  /// bill-banner title, the "Change" amount) but pure black when [forPrint]
+  /// — printer output must never carry any non-black color (thermal/PDF
+  /// alike; this same widget tree is what [ReceiptBitmapRenderer] rasterizes
+  /// for both), while the on-screen preview keeps the KAKNNEA POS status
+  /// colors unchanged. Same reasoning/pattern as [_dashed]/[_solid]'s
+  /// existing `forPrint` handling below. Same as frontend-flutter-pos.
+  Color get _amberForContext => forPrint ? Colors.black : _amber;
+  Color get _greenForContext => forPrint ? Colors.black : _green;
 
   @override
   Widget build(BuildContext context) {
     final labels = receipt.labels;
-    return Column(
+    final t = typography;
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // ═══════════════════════════════════════════
@@ -84,9 +118,9 @@ class ReceiptContent extends StatelessWidget {
           Center(
             child: _Text(
               labels.billHeaderTitle,
-              13,
-              bold: true,
-              color: _amber,
+              t.businessInfo,
+              bold: PrintTextRole.body.isBold,
+              color: _amberForContext,
               letterSpacing: 2.0,
             ),
           ),
@@ -100,21 +134,25 @@ class ReceiptContent extends StatelessWidget {
         Center(
           child: _Text(
             receipt.businessName,
-            22,
-            bold: true,
+            t.businessTitle,
+            bold: PrintTextRole.brand.isBold,
             letterSpacing: 4.0,
           ),
         ),
         const _Spacer(6),
         if (receipt.address != null && receipt.address!.isNotEmpty)
-          Center(child: _Text(receipt.address!, 8, color: _grey)),
+          Center(
+            child: _Text(receipt.address!, t.businessInfo,
+                bold: PrintTextRole.address.isBold),
+          ),
         if (receipt.phone != null && receipt.phone!.isNotEmpty)
           Center(
-            child: _Text(labels.telFormat(receipt.phone!), 8, color: _grey),
+            child: _Text(labels.telFormat(receipt.phone!), t.businessInfo,
+                bold: PrintTextRole.address.isBold),
           ),
-        const _Spacer(6),
+        const _Spacer(3),
         _dashed,
-        const _Spacer(10),
+        const _Spacer(5),
 
         // ═══════════════════════════════════════════
         //  TABLE / ORDER TYPE (pre-payment bill only) — prominent, so the
@@ -122,7 +160,7 @@ class ReceiptContent extends StatelessWidget {
         //  smaller plain metadata row every receipt already has.
         // ═══════════════════════════════════════════
         if (receipt.isBill && receipt.tableNumber != null) ...[
-          _billTableBanner(receipt, labels),
+          _billTableBanner(receipt, labels, t),
           const _Spacer(10),
         ],
 
@@ -132,18 +170,23 @@ class ReceiptContent extends StatelessWidget {
         _info(
           receipt.isBill ? labels.ticket : labels.invoiceNumber,
           receipt.invoiceNumber,
+          t,
+          role: PrintTextRole.invoiceNumber,
         ),
-        _info(labels.date, receipt.date),
-        _info(labels.time, receipt.time),
+        _info(labels.date, receipt.date, t, role: PrintTextRole.date),
+        _info(labels.time, receipt.time, t, role: PrintTextRole.date),
         if (receipt.cashierName != null)
-          _info(labels.cashier, receipt.cashierName!),
+          _info(labels.cashier, receipt.cashierName!, t,
+              role: PrintTextRole.cashier),
         if (receipt.customerName != null)
-          _info(labels.customer, receipt.customerName!),
+          _info(labels.customer, receipt.customerName!, t,
+              role: PrintTextRole.cashier),
         if (receipt.tableNumber != null)
-          _info(labels.table, receipt.tableNumber!),
-        const _Spacer(10),
+          _info(labels.table, receipt.tableNumber!, t,
+              role: PrintTextRole.cashier),
+        const _Spacer(5),
         _dashed,
-        const _Spacer(10),
+        const _Spacer(5),
 
         // ═══════════════════════════════════════════
         //  ITEMS HEADER
@@ -151,21 +194,20 @@ class ReceiptContent extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _Text(labels.item, 8, bold: true, color: _greyDark),
+            _Text(labels.item, t.tableHeader,
+                bold: PrintTextRole.tableColumnHeader.isBold),
             const Spacer(),
             _Text(
               labels.qty,
-              8,
-              bold: true,
-              color: _greyDark,
+              t.tableHeader,
+              bold: PrintTextRole.tableColumnHeader.isBold,
               width: 32,
               align: TextAlign.right,
             ),
             _Text(
               labels.total,
-              8,
-              bold: true,
-              color: _greyDark,
+              t.tableHeader,
+              bold: PrintTextRole.tableColumnHeader.isBold,
               width: 60,
               align: TextAlign.right,
             ),
@@ -173,7 +215,7 @@ class ReceiptContent extends StatelessWidget {
         ),
         const _Spacer(4),
         _solid,
-        const _Spacer(8),
+        const _Spacer(6),
 
         // ═══════════════════════════════════════════
         //  ITEMS
@@ -181,67 +223,85 @@ class ReceiptContent extends StatelessWidget {
         if (receipt.lines.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Center(child: _Text(labels.emptyCart, 9, color: _grey)),
+            child: Center(
+              child: _Text(labels.emptyCart, t.itemName,
+                  bold: PrintTextRole.itemName.isBold),
+            ),
           )
         else
           ...List.generate(receipt.lines.length, (i) {
             final isLast = i == receipt.lines.length - 1;
             return Column(
               children: [
-                _buildRow(receipt.lines[i], receipt),
+                _buildRow(receipt.lines[i], receipt, t),
                 if (!isLast) const _Spacer(6),
               ],
             );
           }),
 
-        const _Spacer(10),
+        const _Spacer(5),
         _dashed,
-        const _Spacer(10),
+        const _Spacer(5),
 
         // ═══════════════════════════════════════════
         //  TOTALS
         // ═══════════════════════════════════════════
-        _total(labels.subtotal, receipt.fmt(receipt.subtotal)),
+        _total(labels.subtotal, receipt.fmt(receipt.subtotal), t,
+            role: PrintTextRole.summaryLabelValue),
         for (final adj in receipt.adjustments) ...[
           const _Spacer(3),
-          _total(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj)),
+          _total(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj), t,
+              role: PrintTextRole.body),
         ],
         const _Spacer(3),
         _total(
           labels.total,
           receipt.fmt(receipt.total),
-          bold: true,
+          t,
+          role: PrintTextRole.summaryLabelValue,
           large: true,
         ),
-        const _Spacer(14),
+        const _Spacer(7),
         _dashed,
-        const _Spacer(10),
+        const _Spacer(5),
 
         // ═══════════════════════════════════════════
         //  PAYMENT  (or UNPAID status, for a pre-payment bill)
         // ═══════════════════════════════════════════
         if (receipt.isBill) ...[
           Center(
-            child: _Text(labels.paymentStatus, 9, bold: true, color: _greyDark),
+            child: _Text(labels.paymentStatus, t.summaryLabel,
+                bold: PrintTextRole.body.isBold),
           ),
           const _Spacer(4),
-          Center(child: _Text(labels.unpaid, 15, bold: true, color: _amber)),
+          Center(
+            child: _Text(
+              labels.unpaid,
+              t.totalValue,
+              bold: PrintTextRole.body.isBold,
+              color: _amberForContext,
+            ),
+          ),
           const _Spacer(8),
-          Center(child: _Text(labels.billDisclaimer, 8, color: _grey)),
+          Center(
+            child: _Text(labels.billDisclaimer, t.itemNote,
+                bold: PrintTextRole.body.isBold),
+          ),
           const _Spacer(4),
           Center(
             child: _Text(
               labels.billCashierNotice,
-              9,
-              bold: true,
-              color: _amber,
+              t.summaryLabel,
+              bold: PrintTextRole.body.isBold,
+              color: _amberForContext,
             ),
           ),
-          const _Spacer(10),
+          const _Spacer(5),
           _dashed,
-          const _Spacer(10),
+          const _Spacer(5),
         ] else ...[
-          _total(labels.paid, receipt.fmt(receipt.paidAmount), bold: true),
+          _total(labels.paid, receipt.fmt(receipt.paidAmount), t,
+              role: PrintTextRole.body),
           const _Spacer(3),
           // Cash Received/Change only make sense together — showing Change
           // alone next to a Paid amount that already equals the Total reads
@@ -252,16 +312,20 @@ class ReceiptContent extends StatelessWidget {
             _total(
               labels.cashReceived,
               receipt.fmt(receipt.paidAmount + receipt.changeAmount),
+              t,
+              role: PrintTextRole.body,
             ),
             const _Spacer(3),
             _total(
               labels.change,
               receipt.fmt(receipt.changeAmount),
-              color: _green,
+              t,
+              role: PrintTextRole.body,
+              color: _greenForContext,
             ),
-            const _Spacer(10),
+            const _Spacer(5),
             _dashed,
-            const _Spacer(10),
+            const _Spacer(5),
           ],
         ],
 
@@ -269,10 +333,14 @@ class ReceiptContent extends StatelessWidget {
         //  EXCHANGE RATE
         // ═══════════════════════════════════════════
         if (receipt.showExchangeRate) ...[
-          Center(child: _Text('─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─', 8, color: _grey)),
+          Center(
+            child: _Text('─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─', t.metadataLabel,
+                bold: PrintTextRole.body.isBold),
+          ),
           const _Spacer(8),
           Center(
-            child: _Text(labels.exchangeRate, 8, bold: true, color: _greyDark),
+            child: _Text(labels.exchangeRate, t.metadataLabel,
+                bold: PrintTextRole.body.isBold),
           ),
           const _Spacer(4),
           Center(
@@ -280,16 +348,16 @@ class ReceiptContent extends StatelessWidget {
               labels.exchangeRateValueFormat(
                 ReceiptViewModel.khrGroup(receipt.exchangeRateKhr!),
               ),
-              9,
-              bold: true,
+              t.summaryValue,
+              bold: PrintTextRole.body.isBold,
             ),
           ),
           const _Spacer(4),
           Center(
             child: _Text(
               '${labels.totalRiel}:  ${ReceiptViewModel.khrGroup(receipt.khrTotal)} ៛',
-              9,
-              bold: true,
+              t.summaryValue,
+              bold: PrintTextRole.body.isBold,
             ),
           ),
           const _Spacer(10),
@@ -301,40 +369,59 @@ class ReceiptContent extends StatelessWidget {
         //  FOOTER
         // ═══════════════════════════════════════════
         const _Spacer(12),
-        Center(child: _Text(receipt.footer, 12, bold: true)),
+        Center(
+          child: _Text(receipt.footer, t.footer,
+              bold: PrintTextRole.footer.isBold),
+        ),
         if (receipt.website != null && receipt.website!.isNotEmpty) ...[
           const _Spacer(4),
-          Center(child: _Text(receipt.website!, 8, color: _grey)),
+          Center(
+            child: _Text(receipt.website!, t.footerSmall,
+                bold: PrintTextRole.footer.isBold),
+          ),
         ],
         const _Spacer(2),
-        Center(child: _Text(labels.poweredBy, 7, color: _grey)),
+        Center(
+          child: _Text(labels.poweredBy, t.footerSmall,
+              bold: PrintTextRole.footer.isBold),
+        ),
         const _Spacer(20),
       ],
     );
+    // Printer-only Khmer legibility boost (+kPrintKhmerSizeBoostPx per Khmer text element,
+    // never applied to English/numeric text or the on-screen preview) —
+    // see core/utils/print_khmer_boost.dart. Only wrapped when [forPrint],
+    // matching the divider/border/status-color `forPrint` handling above.
+    return forPrint ? PrintKhmerBoost(child: column) : column;
   }
 
   // ── Build helpers ────────────────────────────────
 
-  Widget _buildRow(ReceiptLineViewModel line, ReceiptViewModel receipt) {
+  Widget _buildRow(
+      ReceiptLineViewModel line, ReceiptViewModel receipt, ReceiptTypography t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _Text(line.name, 9)),
+            Expanded(
+              child: _Text(line.name, t.itemName,
+                  bold: PrintTextRole.itemName.isBold),
+            ),
             _Text(
               line.qty.toStringAsFixed(0),
-              9,
+              t.itemQty,
+              bold: PrintTextRole.itemName.isBold,
               width: 32,
               align: TextAlign.right,
             ),
             _Text(
               receipt.fmt(line.lineTotal),
-              9,
+              t.itemPrice,
               width: 60,
               align: TextAlign.right,
-              bold: true,
+              bold: PrintTextRole.itemName.isBold,
             ),
           ],
         ),
@@ -343,19 +430,21 @@ class ReceiptContent extends StatelessWidget {
             padding: const EdgeInsets.only(top: 1),
             child: _Text(
               'Base: ${receipt.fmt(line.basePrice)} + Modifiers: ${receipt.fmt(line.modifierAmount)}',
-              7,
-              color: _grey,
+              t.itemNote,
+              bold: PrintTextRole.body.isBold,
             ),
           ),
         if (line.modifierSummary != null && line.modifierSummary!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: _Text(line.modifierSummary!, 7, color: _grey),
+            child: _Text(line.modifierSummary!, t.itemNote,
+                bold: PrintTextRole.body.isBold),
           ),
         if (line.note != null && line.note!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: _Text(line.note!, 7, color: _grey),
+            child: _Text(line.note!, t.itemNote,
+                bold: PrintTextRole.body.isBold),
           ),
       ],
     );
@@ -365,7 +454,8 @@ class ReceiptContent extends StatelessWidget {
   /// and more prominent than the plain [_info] row every receipt already
   /// has for the table, so the cashier can spot which table an order
   /// belongs to at a glance.
-  Widget _billTableBanner(ReceiptViewModel receipt, ReceiptLabels labels) {
+  Widget _billTableBanner(
+      ReceiptViewModel receipt, ReceiptLabels labels, ReceiptTypography t) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -377,8 +467,8 @@ class ReceiptContent extends StatelessWidget {
         children: [
           _Text(
             receipt.tableNumber!.toUpperCase(),
-            14,
-            bold: true,
+            t.businessInfo,
+            bold: PrintTextRole.body.isBold,
             align: TextAlign.center,
             letterSpacing: 1.0,
           ),
@@ -386,8 +476,8 @@ class ReceiptContent extends StatelessWidget {
             const _Spacer(2),
             _Text(
               labels.dineIn.toUpperCase(),
-              8,
-              color: _greyDark,
+              t.metadataLabel,
+              bold: PrintTextRole.body.isBold,
               align: TextAlign.center,
               letterSpacing: 1.0,
             ),
@@ -397,14 +487,21 @@ class ReceiptContent extends StatelessWidget {
     );
   }
 
-  Widget _info(String label, String value) {
+  Widget _info(String label, String value, ReceiptTypography t,
+      {PrintTextRole role = PrintTextRole.body}) {
+    // Expanded label so a long localized label shrinks/ellipsizes instead
+    // of pushing the value off the right edge — needed now that the base
+    // font sizes are large enough for ordinary label/value pairs to
+    // overflow a fixed-width receipt (never an issue at the old, much
+    // smaller sizes). Matches frontend-flutter-pos's `_info`.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _Text(label, 8, bold: true, color: _grey),
-          _Text(value, 8, bold: true),
+          Expanded(child: _Text(label, t.metadataLabel, bold: role.isBold)),
+          const SizedBox(width: 6),
+          _Text(value, t.metadataValue, bold: role.isBold),
         ],
       ),
     );
@@ -412,21 +509,26 @@ class ReceiptContent extends StatelessWidget {
 
   Widget _total(
     String label,
-    String value, {
-    bool bold = false,
+    String value,
+    ReceiptTypography t, {
+    PrintTextRole role = PrintTextRole.body,
     bool large = false,
     Color? color,
   }) {
+    // [role] decides weight per the spec's Bold/Normal table; [large] bumps
+    // only the grand-Total row a couple of px above the rest of this block
+    // (every other row here already shares [ReceiptTypography.summaryValue]
+    // == [ReceiptTypography.totalValue], since both collapse onto the same
+    // "Totals" base size).
+    final effectiveSize = large ? t.totalValue + 2 : t.summaryValue;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _Text(label, bold ? 10 : 9, bold: bold),
-          // The amount itself is always bold, even on rows (Subtotal, Paid)
-          // that pass bold: false for the label — a thin-weight price is
-          // exactly what was breaking apart on the thermal print.
-          _Text(value, large ? 16 : 10, bold: true, color: color),
+          Expanded(child: _Text(label, effectiveSize, bold: role.isBold)),
+          const SizedBox(width: 6),
+          _Text(value, effectiveSize, bold: role.isBold, color: color),
         ],
       ),
     );
@@ -455,15 +557,13 @@ class ReceiptContent extends StatelessWidget {
 
 // ── Reusable styled text widget ───────────────────
 
-// Both used to be lighter greys (0xFF999999 / 0xFF666666) for a
-// label-vs-value visual hierarchy on screen. Flattened to solid black: this
-// same widget tree is what ReceiptBitmapRenderer rasterizes for thermal/PDF
-// printing, and grey text surviving that pipeline's 1-bit conversion prints
-// faint-to-invisible on real thermal paper — the labels (invoice #, date,
-// time, item header, disclaimers) were disappearing on the printed receipt,
-// not just looking muted on screen.
-const _grey = Colors.black;
-const _greyDark = Colors.black;
+// Grey label/value hierarchy was removed entirely (used to be lighter greys,
+// 0xFF999999/0xFF666666): this same widget tree is what ReceiptBitmapRenderer
+// rasterizes for thermal/PDF printing, and grey text surviving that
+// pipeline's 1-bit conversion prints faint-to-invisible on real thermal
+// paper. `_Text`'s `color` now defaults straight to `Colors.black`, so every
+// role that doesn't set an explicit accent color (amber/green) is black by
+// construction.
 const _green = Color(0xFF4CAF50);
 
 /// Warning/pending color for a pre-payment bill's "UNPAID" status — never
@@ -509,11 +609,15 @@ class _Text extends StatelessWidget {
         // platform instead of depending on the local system font.
         fontFamily: 'NotoSans',
         fontFamilyFallback: const ['NotoSansKhmer'],
-        fontSize: size,
+        fontSize: khmerBoostedFontSize(context, data, size),
         fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
         color: color ?? Colors.black,
         letterSpacing: letterSpacing,
-        height: 1.3,
+        // Khmer's stacked diacritics need more vertical room than Latin
+        // glyphs at the same size — a uniformly tight line-height clips
+        // them, so only non-Khmer rows tighten to shrink the receipt's
+        // overall printed length.
+        height: containsKhmerText(data) ? 1.3 : 1.25,
       ),
     );
     if (width == null) return widget;

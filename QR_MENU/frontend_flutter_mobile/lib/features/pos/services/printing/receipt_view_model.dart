@@ -152,12 +152,38 @@ class ReceiptViewModel {
   /// pipeline to decide whether to fall back to bitmap rendering.
   bool get containsKhmer => language.isKhmer || containsKhmerText(_allText);
 
+  /// Every free-text field that can end up visible on a printed receipt,
+  /// across every renderer this class feeds ([ReceiptContent] on-screen
+  /// widget, [PrintService]'s native-`pw.Text` PDF path, and
+  /// [EscPosReceiptBuilder]'s native-text thermal path) — the single
+  /// collection [containsKhmer] scans, traced directly against those three
+  /// renderers rather than guessed: every `String`/`String?` field this
+  /// class carries that shows up as visible text in at least one of them
+  /// belongs here, regardless of whether it "should" be English or Khmer.
+  /// Same field list as frontend-flutter-pos, minus the credit-sale fields
+  /// that project has and this one doesn't.
+  ///
+  /// Deliberately excludes: [invoiceNumber]/[date]/[time] (system-
+  /// generated/computed — `date`/`time` are built from `int.padLeft` with
+  /// fixed ASCII separators, see `receipt_date_format.dart`; `invoiceNumber`
+  /// is a backend-generated sequential code — none of these are free text a
+  /// user can type Khmer into), every numeric amount, [qrImageData] (a data
+  /// URI encoding a QR raster image, never rendered as visible text),
+  /// [logoUrl] (a URL, not printed text), and [currencyCode] (a fixed code
+  /// like `"USD"`, not free text). [labels]' own strings are excluded too —
+  /// they're derived purely from [language], already covered by the
+  /// `language.isKhmer` half of [containsKhmer].
   String get _allText => [
     businessName,
-    customerName,
+    address,
+    phone,
+    website,
     cashierName,
+    customerName,
+    tableNumber,
     footer,
-    ...lines.map((l) => l.name),
+    paymentMethodLabel,
+    for (final l in lines) ...[l.name, l.modifierSummary, l.note],
   ].whereType<String>().join();
 
   bool get showExchangeRate =>

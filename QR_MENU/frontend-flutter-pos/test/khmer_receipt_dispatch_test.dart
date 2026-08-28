@@ -31,8 +31,9 @@ class _FakeBitmapRenderer extends ReceiptBitmapRenderer {
   Future<img.Image> render(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterPaperSize paperSize,
-  ) async {
+    PrinterPaperSize paperSize, {
+    double scaleOffset = 0,
+  }) async {
     renderCalls++;
     return img.Image(width: paperSize.dotWidth, height: 24);
   }
@@ -41,8 +42,9 @@ class _FakeBitmapRenderer extends ReceiptBitmapRenderer {
   Future<img.Image> renderImage(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterPaperSize paperSize,
-  ) async {
+    PrinterPaperSize paperSize, {
+    double scaleOffset = 0,
+  }) async {
     renderImageCalls++;
     return img.Image(width: paperSize.dotWidth, height: 24);
   }
@@ -226,7 +228,7 @@ void main() {
           _receipt(khmer: false), PrinterPaperSize.mm80,
           context: ctx));
 
-      expect(fake.renderImageCalls, 0);
+      expect(fake.renderCalls, 0);
       final text = String.fromCharCodes(bytes!);
       expect(text.contains('/Subtype /Image'), isFalse);
       expect(text.contains('/Subtype/Image'), isFalse);
@@ -245,7 +247,11 @@ void main() {
           _receipt(khmer: true), PrinterPaperSize.mm80,
           context: ctx));
 
-      expect(fake.renderImageCalls, 1);
+      // render() (not renderImage()) — the PDF Khmer-embedding path reuses
+      // the same contrast/gamma darkening pass as thermal output (see
+      // print_service.dart's _khmerImagePageContent doc comment), so it
+      // calls bitmapRenderer.render(), not renderImage().
+      expect(fake.renderCalls, 1);
       final text = String.fromCharCodes(bytes!);
       expect(
           text.contains('/Subtype /Image') || text.contains('/Subtype/Image'),
@@ -263,7 +269,7 @@ void main() {
       final bytes = await tester.runAsync(() => service.buildReceiptPdf(
           _receipt(khmer: true), PrinterPaperSize.mm80));
 
-      expect(fake.renderImageCalls, 0);
+      expect(fake.renderCalls, 0);
       expect(String.fromCharCodes(bytes!.sublist(0, 5)), '%PDF-');
     });
 
@@ -281,7 +287,7 @@ void main() {
             _receipt(khmer: false)
           ], PrinterPaperSize.mm80, context: ctx));
 
-      expect(fake.renderImageCalls, 1);
+      expect(fake.renderCalls, 1);
       expect(String.fromCharCodes(bytes!.sublist(0, 5)), '%PDF-');
     });
   });

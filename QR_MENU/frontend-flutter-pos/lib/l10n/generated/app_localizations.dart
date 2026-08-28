@@ -524,6 +524,18 @@ abstract class AppLocalizations {
   /// **'Exchange rate (per 1 USD)'**
   String get settingsExchangeRatePerUsd;
 
+  /// No description provided for @settingsDisplayExchangeRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Display Exchange Rate (KHR)'**
+  String get settingsDisplayExchangeRate;
+
+  /// No description provided for @settingsDisplayExchangeRateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown as an informational USD amount on KHR receipts and bills. Saved on this device only — does not affect payment totals.'**
+  String get settingsDisplayExchangeRateHelp;
+
   /// No description provided for @settingsDarkMode.
   ///
   /// In en, this message translates to:
@@ -878,6 +890,96 @@ abstract class AppLocalizations {
   /// **'Notifications coming soon'**
   String get posNotificationsComingSoon;
 
+  /// No description provided for @orderNotificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No new orders yet'**
+  String get orderNotificationsEmpty;
+
+  /// No description provided for @orderNotificationsTableLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get orderNotificationsTableLabel;
+
+  /// No description provided for @orderNotificationsOrderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get orderNotificationsOrderLabel;
+
+  /// No description provided for @orderNotificationsItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} item(s)'**
+  String orderNotificationsItemsCount(Object count);
+
+  /// No description provided for @orderNotificationsSourceCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get orderNotificationsSourceCustomer;
+
+  /// No description provided for @orderNotificationsSourceWaiter.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiter'**
+  String get orderNotificationsSourceWaiter;
+
+  /// No description provided for @orderNotificationsSourcePos.
+  ///
+  /// In en, this message translates to:
+  /// **'POS'**
+  String get orderNotificationsSourcePos;
+
+  /// No description provided for @orderNotificationsClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get orderNotificationsClose;
+
+  /// No description provided for @orderNotificationsAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get orderNotificationsAccept;
+
+  /// No description provided for @orderNotificationsReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get orderNotificationsReject;
+
+  /// No description provided for @orderNotificationsRejectConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject this order?'**
+  String get orderNotificationsRejectConfirmTitle;
+
+  /// No description provided for @orderNotificationsRejectConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer\'s order will be marked as rejected. This cannot be undone.'**
+  String get orderNotificationsRejectConfirmBody;
+
+  /// No description provided for @orderNotificationsAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Order accepted'**
+  String get orderNotificationsAccepted;
+
+  /// No description provided for @orderNotificationsRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Order rejected'**
+  String get orderNotificationsRejected;
+
+  /// No description provided for @orderNotificationsActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update this order. Please try again.'**
+  String get orderNotificationsActionFailed;
+
   /// No description provided for @cartSubtotal.
   ///
   /// In en, this message translates to:
@@ -1145,7 +1247,7 @@ abstract class AppLocalizations {
   /// No description provided for @receiptBillHeaderTitle.
   ///
   /// In en, this message translates to:
-  /// **'BILL / CHECK'**
+  /// **'*** PRE-PAYMENT BILL ***'**
   String get receiptBillHeaderTitle;
 
   /// No description provided for @receiptPaymentStatus.
@@ -5111,6 +5213,24 @@ abstract class AppLocalizations {
   /// **'Restore'**
   String get openTicketPageRestore;
 
+  /// No description provided for @openTicketPageCombineTables.
+  ///
+  /// In en, this message translates to:
+  /// **'Combine Tables'**
+  String get openTicketPageCombineTables;
+
+  /// No description provided for @openTicketPageCombineTablesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select 2 or more tables to pay together'**
+  String get openTicketPageCombineTablesHint;
+
+  /// No description provided for @openTicketPagePayCombinedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Combined ({count})'**
+  String openTicketPagePayCombinedButton(Object count);
+
   /// No description provided for @paginationFirstPage.
   ///
   /// In en, this message translates to:
@@ -6053,6 +6173,12 @@ abstract class AppLocalizations {
   /// **'Walk-in'**
   String get receiptsScreenWalkIn;
 
+  /// Shown under a sale in the Receipts list when it was settled as part of a combined dining-session bill, so multiple sales sharing one bill number are visually identifiable as belonging together.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill: {billNumber}'**
+  String receiptsScreenBillNumber(String billNumber);
+
   /// No description provided for @roleManagementScreenEmpty.
   ///
   /// In en, this message translates to:
@@ -6881,6 +7007,78 @@ abstract class AppLocalizations {
   /// **'Bill Preview'**
   String get heldTicketsBillPreviewTitle;
 
+  /// No description provided for @heldTicketsSessionBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'SESSION'**
+  String get heldTicketsSessionBadge;
+
+  /// No description provided for @heldTicketsSessionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Table {table}'**
+  String heldTicketsSessionTitle(Object table);
+
+  /// No description provided for @heldTicketsSessionOrdersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} orders'**
+  String heldTicketsSessionOrdersCount(Object count);
+
+  /// No description provided for @heldTicketsSessionPayButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Bill'**
+  String get heldTicketsSessionPayButton;
+
+  /// No description provided for @heldTicketsSessionCreditButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit'**
+  String get heldTicketsSessionCreditButton;
+
+  /// No description provided for @heldTicketsSessionNewOrderTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'New order for this table'**
+  String get heldTicketsSessionNewOrderTooltip;
+
+  /// No description provided for @heldTicketsSessionNewOrderConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new order?'**
+  String get heldTicketsSessionNewOrderConfirmTitle;
+
+  /// No description provided for @heldTicketsSessionNewOrderConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current cart has items that haven\'t been held or sent yet. Starting a new order for {table} will clear them. Continue?'**
+  String heldTicketsSessionNewOrderConfirmBody(Object table);
+
+  /// No description provided for @heldTicketsSessionNewOrderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start a new order: {error}'**
+  String heldTicketsSessionNewOrderFailed(Object error);
+
+  /// No description provided for @heldTicketsSendToKitchenButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Kitchen'**
+  String get heldTicketsSendToKitchenButton;
+
+  /// No description provided for @heldTicketsSendToKitchenSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {count} order(s) to kitchen'**
+  String heldTicketsSendToKitchenSuccess(Object count);
+
+  /// No description provided for @heldTicketsUnsentOrderBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW'**
+  String get heldTicketsUnsentOrderBadge;
+
   /// No description provided for @modifierSheetQuantity.
   ///
   /// In en, this message translates to:
@@ -6910,6 +7108,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update'**
   String get modifierSheetUpdate;
+
+  /// No description provided for @modifierSheetApplyToAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all'**
+  String get modifierSheetApplyToAll;
+
+  /// No description provided for @modifierSheetCustomizeEach.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize each'**
+  String get modifierSheetCustomizeEach;
+
+  /// No description provided for @modifierSheetUnitNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit {number}'**
+  String modifierSheetUnitNumber(Object number);
 
   /// No description provided for @phoneScannerConnecting.
   ///

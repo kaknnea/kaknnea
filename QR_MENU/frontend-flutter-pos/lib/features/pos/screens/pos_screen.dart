@@ -20,6 +20,7 @@ import '../widgets/cart_panel.dart';
 import './_pos_drawer.dart';
 import '../widgets/phone_scanner_receiver_button.dart';
 import '../widgets/customer_display_status_button.dart';
+import '../widgets/order_notifications_button.dart';
 import '../providers/customer_display_provider.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/company_provider.dart';
@@ -466,18 +467,9 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
         ),
       ),
       actions: [
-        IconButton(
-          icon: const Icon(
-            Icons.notifications_none,
-            color: Colors.white,
-          ),
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.posNotificationsComingSoon),
-              duration: const Duration(seconds: 1),
-            ),
-          ),
-        ),
+        // New customer/waiter order notifications — badge + list, see
+        // order_notifications_provider.dart. Was a "coming soon" stub.
+        const OrderNotificationsButton(),
         // Phone scanner icon
         const PhoneScannerReceiverButton(),
         // Customer display pairing icon

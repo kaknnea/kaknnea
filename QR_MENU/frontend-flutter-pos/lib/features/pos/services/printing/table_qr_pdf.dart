@@ -67,9 +67,9 @@ class TableQrPdf {
       fontSize: 20,
       bold: true,
     );
+    // Printer output must be black-only — no grey section label.
     final sectionWidget = (section != null && section.isNotEmpty)
-        ? await KhmerTextRasterizer.textOrImage(section,
-            fontSize: 11, color: PdfColors.grey700)
+        ? await KhmerTextRasterizer.textOrImage(section, fontSize: 11)
         : null;
     final scanEnWidget = await KhmerTextRasterizer.textOrImage(
       scanToOrderLabelEn,

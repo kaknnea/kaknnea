@@ -45,16 +45,29 @@ class AppConfig {
   /// Read by: features/pos/services/cart_service.dart (cartServiceProvider).
   static bool useApiCartService = true;
 
-  /// SWITCH POINT for table search, added Day 9. Matches `[OLD/SOURCE]`'s
-  /// current default (`kDebugMode`) exactly.
+  /// SWITCH POINT for table search, added Day 9.
+  ///
+  /// MUST be `true` in production: `LocalTableService` mints table QR
+  /// tokens as local `Uuid().v4()` strings never stored in the backend, so
+  /// a QR printed by a release build would encode an unregistered token and
+  /// scanning it would always fail with "Table not found" — the exact bug
+  /// `[OLD/SOURCE]`'s own `kDebugMode` default caused there (see that
+  /// project's `app_config.dart`). Was matched here for parity ("Day 9")
+  /// without noticing the same bug applied.
   /// Read by: features/pos/services/table_service.dart (tableServiceProvider).
-  static bool useApiTableService = kDebugMode;
+  static bool useApiTableService = true;
 
-  /// SWITCH POINT for held tickets, added Day 9. Matches `[OLD/SOURCE]`'s
-  /// current default (`kDebugMode`) exactly.
+  /// SWITCH POINT for held tickets, added Day 9.
+  ///
+  /// MUST be `true` in production: a table's occupied/available status is
+  /// computed server-side from open tickets. Was `kDebugMode` (false in
+  /// release) — a held ticket in a release build then only ever wrote to
+  /// on-device SharedPreferences and never reached the backend, so the
+  /// table's status silently never flipped to IN USE and the same table
+  /// could be selected again for a second order.
   /// Read by: features/pos/services/held_ticket_service.dart
   /// (heldTicketServiceProvider).
-  static bool enableHeldTicketSync = kDebugMode;
+  static bool enableHeldTicketSync = true;
 
   /// Key for storing the selected table number in preferences. Added
   /// Day 9. Byte-identical to `[OLD/SOURCE]`.

@@ -1,13 +1,18 @@
+import '../../../../core/services/printing/print_typography.dart';
 import 'printer_profile.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/services/printing/
 /// receipt_layout_spec.dart` — COPY/ADAPT NEARLY EXACTLY, full file. The
 /// single source of truth for what a receipt is supposed to LOOK like,
-/// shared by `receipt_paper_view.dart`'s on-screen `_Text` sizes (Day 12,
-/// hand-matched) and `print_service.dart`'s PDF `pw.TextStyle` sizes (this
-/// day), so the printed PDF can't silently drift into a different-looking
-/// document. mm80 values ARE the on-screen sizes; mm58 is a deliberately
-/// compact ~70% scale (never below 7pt), not a blind proportional shrink.
+/// shared by `receipt_paper_view.dart`'s on-screen `_Text` sizes and
+/// `print_service.dart`'s PDF `pw.TextStyle` sizes, so the printed PDF
+/// can't silently drift into a different-looking document.
+///
+/// The actual base numbers live in [ReceiptFontSizes] (core/services/
+/// printing/print_typography.dart), shared with A4 report/inventory PDFs —
+/// this class only maps those 6 generic roles onto the 15 specific named
+/// slots every receipt renderer's call sites already depend on, so this
+/// file's shape doesn't need to change every time the base numbers do.
 class ReceiptTypography {
   const ReceiptTypography({
     required this.businessTitle,
@@ -43,41 +48,31 @@ class ReceiptTypography {
   final double footer;
   final double footerSmall;
 
-  static const mm80 = ReceiptTypography(
-    businessTitle: 22,
-    businessInfo: 8,
-    metadataLabel: 8,
-    metadataValue: 8,
-    tableHeader: 8,
-    itemName: 9,
-    itemQty: 9,
-    itemPrice: 9,
-    itemNote: 7,
-    summaryLabel: 9,
-    summaryValue: 10,
-    totalLabel: 10,
-    totalValue: 16,
-    footer: 12,
-    footerSmall: 8,
-  );
+  /// Maps the 6 generic [ReceiptFontSizes] roles onto this class's 15
+  /// specific named slots. Subtotal/summary rows and the grand Total row
+  /// intentionally resolve to the same [ReceiptFontSizes.totals] size —
+  /// see the Totals role in the printing spec: only 6 sizes are specified,
+  /// not a distinct one per row.
+  factory ReceiptTypography.from(ReceiptFontSizes f) => ReceiptTypography(
+        businessTitle: f.header,
+        businessInfo: f.subHeader,
+        metadataLabel: f.body,
+        metadataValue: f.body,
+        tableHeader: f.tableColumn,
+        itemName: f.body,
+        itemQty: f.body,
+        itemPrice: f.body,
+        itemNote: f.body,
+        summaryLabel: f.totals,
+        summaryValue: f.totals,
+        totalLabel: f.totals,
+        totalValue: f.totals,
+        footer: f.footer,
+        footerSmall: f.footer,
+      );
 
-  static const mm58 = ReceiptTypography(
-    businessTitle: 16,
-    businessInfo: 7,
-    metadataLabel: 7,
-    metadataValue: 7,
-    tableHeader: 7,
-    itemName: 8,
-    itemQty: 8,
-    itemPrice: 8,
-    itemNote: 7,
-    summaryLabel: 8,
-    summaryValue: 9,
-    totalLabel: 9,
-    totalValue: 13,
-    footer: 10,
-    footerSmall: 7,
-  );
+  static final mm80 = ReceiptTypography.from(ReceiptFontSizes.mm80);
+  static final mm58 = ReceiptTypography.from(ReceiptFontSizes.mm58);
 }
 
 /// Vertical spacing constants, shared by every receipt section regardless
@@ -85,15 +80,24 @@ class ReceiptTypography {
 class ReceiptSpacing {
   ReceiptSpacing._();
 
-  static const double sectionGap = 10;
+  // Reduced ~30% from 10, then another ~30% from 7 — 80mm receipts were
+  // still printing longer than needed.
+  static const double sectionGap = 5;
   static const double smallGap = 4;
-  static const double dividerGap = 8;
+  // Reduced ~30% from 8 alongside sectionGap.
+  static const double dividerGap = 6;
   static const double rowGap = 6;
   static const double footerGap = 12;
 }
 
 extension PrinterPaperSizeReceiptTypography on PrinterPaperSize {
-  ReceiptTypography get receiptTypography => this == PrinterPaperSize.mm58
-      ? ReceiptTypography.mm58
-      : ReceiptTypography.mm80;
+  /// [scaleOffset] is the current value of `printFontScaleOffsetProvider`
+  /// (see print_typography.dart) — added to every base font size via
+  /// [ReceiptFontSizes.scaled] before deriving the 15 named sizes.
+  ReceiptTypography receiptTypography([double scaleOffset = 0]) {
+    final base = this == PrinterPaperSize.mm58
+        ? ReceiptFontSizes.mm58
+        : ReceiptFontSizes.mm80;
+    return ReceiptTypography.from(base.scaled(scaleOffset));
+  }
 }

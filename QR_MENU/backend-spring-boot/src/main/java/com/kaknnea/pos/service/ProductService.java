@@ -17,6 +17,7 @@ import com.kaknnea.pos.dto.ProductConversionDtos;
 import com.kaknnea.pos.dto.ProductDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.mapper.ProductMapper;
+import com.kaknnea.pos.repository.CartItemRepository;
 import com.kaknnea.pos.repository.CategoryRepository;
 import com.kaknnea.pos.repository.GoodsReceiptRepository;
 import com.kaknnea.pos.repository.InventorySnapshotRepository;
@@ -72,6 +73,7 @@ public class ProductService {
         private final StockTransferRepository stockTransferRepository;
         private final InventorySnapshotRepository inventorySnapshotRepository;
         private final StoreRepository storeRepository;
+        private final CartItemRepository cartItemRepository;
 
         @PersistenceContext
         private EntityManager entityManager;
@@ -92,7 +94,8 @@ public class ProductService {
                         SupplierInvoiceRepository supplierInvoiceRepository,
                         StockTransferRepository stockTransferRepository,
                         InventorySnapshotRepository inventorySnapshotRepository,
-                        StoreRepository storeRepository) {
+                        StoreRepository storeRepository,
+                        CartItemRepository cartItemRepository) {
                 this.productRepository = productRepository;
                 this.categoryRepository = categoryRepository;
                 this.productMapper = productMapper;
@@ -112,6 +115,7 @@ public class ProductService {
                 this.stockTransferRepository = stockTransferRepository;
                 this.inventorySnapshotRepository = inventorySnapshotRepository;
                 this.storeRepository = storeRepository;
+                this.cartItemRepository = cartItemRepository;
         }
 
         @Transactional(readOnly = true)
@@ -187,7 +191,11 @@ public class ProductService {
                 boolean hasMovements = stockMovementRepository.existsByProductId(id);
                 boolean hasGoodsReceipts = goodsReceiptRepository.existsByLinesProductId(id);
                 boolean hasSupplierInvoices = supplierInvoiceRepository.existsByLinesProductId(id);
-                if (hasStock || hasMovements || hasGoodsReceipts || hasSupplierInvoices) {
+                boolean hasSales = saleRepository.existsByLinesProductId(id);
+                boolean hasCartItems = cartItemRepository.existsByProductId(id);
+                boolean hasInventorySnapshots = inventorySnapshotRepository.existsByProductId(id);
+                if (hasStock || hasMovements || hasGoodsReceipts || hasSupplierInvoices || hasSales
+                                || hasCartItems || hasInventorySnapshots) {
                         throw new ApiException("Product has stock or history. Archive it instead of deleting.");
                 }
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);

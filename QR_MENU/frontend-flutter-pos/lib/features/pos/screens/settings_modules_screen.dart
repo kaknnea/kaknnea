@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/main_color_provider.dart';
 import '../../../core/providers/theme_provider.dart';
@@ -110,6 +111,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _pairingServerCtl;
   bool _savingPairingServer = false;
 
+  // ── Display exchange rate (device-local, SharedPreferences-only — see
+  // khr_usd_exchange_rate_provider.dart. Never sent to the backend, never
+  // attached to a Sale; purely feeds the informational "Exchange rate"
+  // block on a KHR receipt/bill.) ──
+  late final TextEditingController _khrUsdRateCtl;
+  bool _savingKhrUsdRate = false;
+  bool _khrUsdRateSeeded = false;
+
   @override
   void initState() {
     super.initState();
@@ -131,6 +140,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _usbVendorCtl = TextEditingController();
     _usbProductCtl = TextEditingController();
     _pairingServerCtl = TextEditingController();
+    _khrUsdRateCtl = TextEditingController();
     Future.microtask(_load);
     Future.microtask(_loadThermalConfig);
     Future.microtask(_loadPairingServer);
@@ -156,6 +166,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _usbVendorCtl.dispose();
     _usbProductCtl.dispose();
     _pairingServerCtl.dispose();
+    _khrUsdRateCtl.dispose();
     super.dispose();
   }
 
@@ -221,6 +232,26 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       if (mounted) _toast(l10n.settingsSavePairing);
     } finally {
       if (mounted) setState(() => _savingPairingServer = false);
+    }
+  }
+
+  static String _fmtKhrUsdRate(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  Future<void> _saveKhrUsdRate() async {
+    final l10n = context.l10n;
+    final text = _khrUsdRateCtl.text.trim();
+    final rate = text.isEmpty ? null : double.tryParse(text);
+    if (text.isNotEmpty && (rate == null || rate <= 0)) {
+      _toast(l10n.errorValidation, isError: true);
+      return;
+    }
+    setState(() => _savingKhrUsdRate = true);
+    try {
+      await ref.read(khrUsdExchangeRateProvider.notifier).setRate(rate);
+      if (mounted) _toast(l10n.commonSave);
+    } finally {
+      if (mounted) setState(() => _savingKhrUsdRate = false);
     }
   }
 
@@ -601,6 +632,11 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final savedKhrUsdRate = ref.watch(khrUsdExchangeRateProvider);
+    if (!_khrUsdRateSeeded && savedKhrUsdRate != null) {
+      _khrUsdRateCtl.text = _fmtKhrUsdRate(savedKhrUsdRate);
+      _khrUsdRateSeeded = true;
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.settingsTitle),
@@ -918,6 +954,35 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                                   ),
                                 )
                                 .toList(),
+                      ),
+                      _SectionCard(
+                        title: l10n.settingsDisplayExchangeRate,
+                        icon: Icons.sync_alt,
+                        children: [
+                          Text(
+                            l10n.settingsDisplayExchangeRateHelp,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: PosTheme.textSecondaryOf(context),
+                            ),
+                          ),
+                          const SizedBox(height: PosTheme.spacingMd),
+                          _textField(
+                            _khrUsdRateCtl,
+                            l10n.settingsExchangeRatePerUsd,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                  RegExp(r'[0-9.]')),
+                            ],
+                          ),
+                          _saveButton(
+                            l10n.commonSave,
+                            _savingKhrUsdRate,
+                            _saveKhrUsdRate,
+                          ),
+                        ],
                       ),
                     ],
                   ),

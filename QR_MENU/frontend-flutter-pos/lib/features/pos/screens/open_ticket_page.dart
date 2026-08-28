@@ -10,11 +10,16 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
+import '../models/dining_session_models.dart';
 import '../providers/cart_provider.dart';
+import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
 import '../services/printing/receipt_view_model.dart';
+import '../utils/held_ticket_session_grouping.dart';
 import '../widgets/bill_preview_screen.dart';
+import '../widgets/dining_session_ticket_card.dart';
 import '../widgets/qr_order_badge.dart';
+import 'payment_screen.dart';
 
 class OpenTicketPage extends ConsumerStatefulWidget {
   const OpenTicketPage({super.key});
@@ -24,12 +29,73 @@ class OpenTicketPage extends ConsumerStatefulWidget {
 }
 
 class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
+  /// True while the user is picking which tables' open bills to settle
+  /// together (see [_toggleCombineMode]) — toggled off after a successful
+  /// combined payment, on cancel, or when leaving with fewer than 2 tables
+  /// still selected.
+  bool _combineMode = false;
+  final Set<int> _selectedSessionIds = {};
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(heldTicketProvider.notifier).loadHeldTickets(),
-    );
+    Future.microtask(() {
+      ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      // Table-associated tickets are grouped by their dining session below
+      // (see groupHeldTicketsBySession) — walk-in tickets are unaffected.
+      ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+    });
+  }
+
+  void _toggleCombineMode() {
+    setState(() {
+      _combineMode = !_combineMode;
+      _selectedSessionIds.clear();
+    });
+  }
+
+  void _toggleSessionSelected(int sessionId) {
+    setState(() {
+      if (!_selectedSessionIds.remove(sessionId)) {
+        _selectedSessionIds.add(sessionId);
+      }
+    });
+  }
+
+  /// Pushes [PaymentScreen] in combined-session mode
+  /// ([PaymentScreen.sessionIds]) for every currently-selected table, total
+  /// pre-summed from each session's own open bill — same "each table stays
+  /// its own session/orders, this just settles several at once" contract
+  /// `pay-combined` enforces server-side (see
+  /// `DiningSessionService.payCombined`'s doc comment).
+  void _startCombinedPayment(List<DiningSession> sessions) {
+    final selected =
+        sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
+    if (selected.length < 2) return;
+    final total = selected.fold<double>(
+        0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(
+      builder: (_) => PaymentScreen(
+        total: total,
+        sessionIds: selected.map((s) => s.id).toList(),
+        waitingNumber: 0,
+        sessionItems: selected
+            .expand((s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
+            .toList(),
+      ),
+    ))
+        .then((_) {
+      // Whether the payment succeeded, was cancelled, or failed, leave
+      // combine-mode — a stale selection referencing an already-closed
+      // session would otherwise linger and confuse the next attempt.
+      if (mounted) {
+        setState(() {
+          _combineMode = false;
+          _selectedSessionIds.clear();
+        });
+      }
+    });
   }
 
   /// Builds this held ticket's pre-payment bill (`isBill: true`) so the
@@ -123,6 +189,14 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(heldTicketProvider);
+    // Table-associated tickets group into one card per open dining session
+    // ("Table 1: #101/#102/#103" -> one card) — walk-in tickets (and any
+    // table ticket whose session isn't loaded yet) render exactly as
+    // before via `grouped.individual`.
+    final sessionsState = ref.watch(diningSessionsProvider);
+    final grouped =
+        groupHeldTicketsBySession(state.tickets, sessionsState.sessions);
+    final isEmpty = grouped.individual.isEmpty && grouped.sessions.isEmpty;
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -133,8 +207,8 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                 color: PosTheme.primaryGreenLight,
                 borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
               ),
-              child: Icon(Icons.history,
-                  color: PosTheme.primaryGreen, size: 18),
+              child:
+                  Icon(Icons.history, color: PosTheme.primaryGreen, size: 18),
             ),
             const SizedBox(width: 12),
             Text(context.l10n.posOpenTickets),
@@ -157,72 +231,243 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
             ],
           ],
         ),
-      ),
-      body: state.loading
-          ? const Center(child: CircularProgressIndicator())
-          : state.tickets.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.inbox_rounded,
-                          size: 64, color: PosTheme.textHint),
-                      const SizedBox(height: 16),
-                      Text(context.l10n.openTicketPageEmptyTitle,
-                          style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: PosTheme.textSecondary)),
-                      const SizedBox(height: 8),
-                      Text(
-                        context.l10n.openTicketPageEmptySubtitle,
-                        style: const TextStyle(
-                            fontSize: 14, color: PosTheme.textHint),
-                      ),
-                    ],
+        actions: [
+          if (grouped.sessions.length >= 2)
+            _combineMode
+                ? TextButton(
+                    onPressed: _toggleCombineMode,
+                    child: Text(context.l10n.commonCancel,
+                        style: const TextStyle(color: Colors.white)),
+                  )
+                : IconButton(
+                    tooltip: context.l10n.openTicketPageCombineTables,
+                    icon: const Icon(Icons.call_merge),
+                    onPressed: _toggleCombineMode,
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: state.tickets.length,
-                  itemBuilder: (context, index) {
-                    final ticket = state.tickets[index];
-                    return _TicketCard(
-                      ticket: ticket,
-                      onRestore: () async {
-                        // Captured BEFORE the await, not checked via
-                        // `context.mounted` after it: `context` here is
-                        // this specific list item's BuildContext, and
-                        // `restoreTicket` ends by calling
-                        // `loadHeldTickets()`, which removes this now-
-                        // in-progress ticket from the list and rebuilds
-                        // it — disposing this exact item's context in the
-                        // process. A `mounted` check after the await was
-                        // therefore always false, so the pop below never
-                        // ran (only the restore itself did). The
-                        // NavigatorState captured here stays valid
-                        // regardless, since it belongs to the ambient
-                        // Navigator, not to this disposable list item.
-                        final navigator = Navigator.of(context);
-                        final notifier = ref.read(heldTicketProvider.notifier);
-                        await notifier.restoreTicket(ticket);
-                        // Pop back up to the register (PosScreen, the
-                        // app's `home:` route — see main.dart) so the
-                        // resumed cart is immediately visible, no matter
-                        // how many screens deep the drawer was opened
-                        // from. `popUntil(isFirst)` reveals the *existing*
-                        // PosScreen instance already at the bottom of the
-                        // stack instead of `pushAndRemoveUntil` tearing
-                        // down the whole stack and building a brand new one.
-                        navigator.popUntil((route) => route.isFirst);
-                      },
-                      onDelete: () => ref
-                          .read(heldTicketProvider.notifier)
-                          .deleteTicket(ticket),
-                      onPrint: () => _openBillPreview(ticket),
-                    );
-                  },
-                ),
+        ],
+      ),
+      bottomNavigationBar: _combineMode
+          ? _CombinePaymentBar(
+              selectedCount: _selectedSessionIds.length,
+              total: grouped.sessions
+                  .where((s) => _selectedSessionIds.contains(s.id))
+                  .fold<double>(
+                      0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0)),
+              onPay: () => _startCombinedPayment(grouped.sessions),
+            )
+          : null,
+      body: Column(
+        children: [
+          if (_combineMode)
+            Container(
+              width: double.infinity,
+              color: PosTheme.accentBlue.withOpacity(0.08),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline,
+                      size: 16, color: PosTheme.accentBlue),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      context.l10n.openTicketPageCombineTablesHint,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: PosTheme.accentBlue),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: state.loading
+                ? const Center(child: CircularProgressIndicator())
+                : isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.inbox_rounded,
+                                size: 64, color: PosTheme.textHint),
+                            const SizedBox(height: 16),
+                            Text(context.l10n.openTicketPageEmptyTitle,
+                                style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    color: PosTheme.textSecondary)),
+                            const SizedBox(height: 8),
+                            Text(
+                              context.l10n.openTicketPageEmptySubtitle,
+                              style: const TextStyle(
+                                  fontSize: 14, color: PosTheme.textHint),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount:
+                            grouped.sessions.length + grouped.individual.length,
+                        itemBuilder: (context, index) {
+                          if (index < grouped.sessions.length) {
+                            final session = grouped.sessions[index];
+                            final card = DiningSessionTicketCard(
+                              session: session,
+                              tickets: state.tickets,
+                              onOrderTap: (order) async {
+                                final navigator = Navigator.of(context);
+                                final notifier =
+                                    ref.read(heldTicketProvider.notifier);
+                                await notifier.restoreTicket(order);
+                                navigator.popUntil((route) => route.isFirst);
+                              },
+                            );
+                            if (!_combineMode) return card;
+                            // Selection mode: the card's own Pay/Credit/order
+                            // actions are covered by an opaque tap target
+                            // that toggles selection instead — settling a
+                            // table individually while also mid-selecting it
+                            // for a combined payment would be confusing, so
+                            // only one or the other is ever reachable at a
+                            // time.
+                            final selected =
+                                _selectedSessionIds.contains(session.id);
+                            return Stack(
+                              children: [
+                                Opacity(opacity: 0.5, child: card),
+                                Positioned.fill(
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                          PosTheme.radiusMedium),
+                                      onTap: () =>
+                                          _toggleSessionSelected(session.id),
+                                      child: selected
+                                          ? Container(
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                        PosTheme.radiusMedium),
+                                                border: Border.all(
+                                                    color:
+                                                        PosTheme.primaryGreen,
+                                                    width: 2),
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: Icon(
+                                    selected
+                                        ? Icons.check_circle
+                                        : Icons.radio_button_unchecked,
+                                    color: selected
+                                        ? PosTheme.primaryGreen
+                                        : PosTheme.textHint,
+                                    size: 26,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }
+                          final ticket = grouped
+                              .individual[index - grouped.sessions.length];
+                          return _TicketCard(
+                            ticket: ticket,
+                            onRestore: () async {
+                              // Captured BEFORE the await, not checked via
+                              // `context.mounted` after it: `context` here is
+                              // this specific list item's BuildContext, and
+                              // `restoreTicket` ends by calling
+                              // `loadHeldTickets()`, which removes this now-
+                              // in-progress ticket from the list and rebuilds
+                              // it — disposing this exact item's context in the
+                              // process. A `mounted` check after the await was
+                              // therefore always false, so the pop below never
+                              // ran (only the restore itself did). The
+                              // NavigatorState captured here stays valid
+                              // regardless, since it belongs to the ambient
+                              // Navigator, not to this disposable list item.
+                              final navigator = Navigator.of(context);
+                              final notifier =
+                                  ref.read(heldTicketProvider.notifier);
+                              await notifier.restoreTicket(ticket);
+                              // Pop back up to the register (PosScreen, the
+                              // app's `home:` route — see main.dart) so the
+                              // resumed cart is immediately visible, no matter
+                              // how many screens deep the drawer was opened
+                              // from. `popUntil(isFirst)` reveals the *existing*
+                              // PosScreen instance already at the bottom of the
+                              // stack instead of `pushAndRemoveUntil` tearing
+                              // down the whole stack and building a brand new one.
+                              navigator.popUntil((route) => route.isFirst);
+                            },
+                            onDelete: () => ref
+                                .read(heldTicketProvider.notifier)
+                                .deleteTicket(ticket),
+                            onPrint: () => _openBillPreview(ticket),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bottom action bar shown while [_OpenTicketPageState._combineMode] is
+/// active — mirrors a standard multi-select "N selected" bar: running total
+/// on the left, the combined-payment action on the right, disabled until at
+/// least two tables are picked (a "combined" payment of one table is just a
+/// normal single-session payment, already available from the card itself).
+class _CombinePaymentBar extends ConsumerWidget {
+  const _CombinePaymentBar({
+    required this.selectedCount,
+    required this.total,
+    required this.onPay,
+  });
+
+  final int selectedCount;
+  final double total;
+  final VoidCallback onPay;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = watchCurrency(ref);
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
+      decoration: BoxDecoration(
+        color: PosTheme.backgroundCardOf(context),
+        border: Border(top: BorderSide(color: PosTheme.borderColorOf(context))),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              formatAmount(total, currency),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+          ),
+          FilledButton.icon(
+            onPressed: selectedCount >= 2 ? onPay : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: PosTheme.primaryGreen,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            ),
+            icon: const Icon(Icons.payments_outlined),
+            label: Text(
+                context.l10n.openTicketPagePayCombinedButton(selectedCount)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -268,8 +513,8 @@ class _TicketCard extends ConsumerWidget {
             color: PosTheme.primaryGreenLight,
             borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
           ),
-          child: Icon(Icons.receipt_long,
-              color: PosTheme.primaryGreen, size: 22),
+          child:
+              Icon(Icons.receipt_long, color: PosTheme.primaryGreen, size: 22),
         ),
         title: Row(
           children: [
@@ -356,8 +601,8 @@ class _TicketCard extends ConsumerWidget {
               ),
               child: IconButton(
                 onPressed: onRestore,
-                icon: Icon(Icons.restore,
-                    size: 20, color: PosTheme.primaryGreen),
+                icon:
+                    Icon(Icons.restore, size: 20, color: PosTheme.primaryGreen),
                 tooltip: context.l10n.openTicketPageRestore,
               ),
             ),

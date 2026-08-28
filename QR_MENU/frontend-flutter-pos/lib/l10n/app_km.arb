@@ -71,6 +71,8 @@
   "settingsCurrencies": "រូបិយប័ណ្ណ",
   "settingsCurrencySymbol": "និមិត្តសញ្ញា",
   "settingsExchangeRatePerUsd": "អត្រាប្តូរប្រាក់ (ក្នុង ១ ដុល្លារ)",
+  "settingsDisplayExchangeRate": "អត្រាប្តូរប្រាក់សម្រាប់បង្ហាញ (រៀល)",
+  "settingsDisplayExchangeRateHelp": "បង្ហាញជាចំនួនប្រាក់ដុល្លារសម្រាប់ជាព័ត៌មាន នៅលើវិក្កយបត្រ និងគណនីជារៀល។ រក្សាទុកនៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ — មិនប៉ះពាល់ដល់ចំនួនទឹកប្រាក់សរុបនៃការទូទាត់ទេ។",
   "settingsDarkMode": "របៀបងងឹត",
   "settingsLanguage": "ភាសាកម្មវិធី",
   "settingsMainColor": "ពណ៌សំខាន់",
@@ -130,6 +132,28 @@
   "posScannerReady": "ត្រៀមខ្លួនម៉ាស៊ីនស្កេន — ស្កេនកូដ ឬវាយបញ្ចូល រួចចុច Enter",
   "posConnectScanner": "ភ្ជាប់ / ផ្តោតលើម៉ាស៊ីនស្កេនបាកូដ",
   "posNotificationsComingSoon": "ការជូនដំណឹងនឹងមកដល់ឆាប់ៗនេះ",
+  "orderNotificationsEmpty": "មិនទាន់មានការកម្មង់ថ្មីទេ",
+  "orderNotificationsTableLabel": "តុ",
+  "orderNotificationsOrderLabel": "លេខកម្មង់",
+  "orderNotificationsItemsCount": "{count} មុខម្ហូប",
+  "@orderNotificationsItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "orderNotificationsSourceCustomer": "អតិថិជន",
+  "orderNotificationsSourceWaiter": "អ្នកបម្រើ",
+  "orderNotificationsSourcePos": "POS",
+  "orderNotificationsClose": "បិទ",
+  "orderNotificationsAccept": "យល់ព្រម",
+  "orderNotificationsReject": "បដិសេធ",
+  "orderNotificationsRejectConfirmTitle": "បដិសេធការកម្មង់នេះ?",
+  "orderNotificationsRejectConfirmBody": "ការកម្មង់របស់អតិថិជននឹងត្រូវបានសម្គាល់ថាបានបដិសេធ។ សកម្មភាពនេះមិនអាចមកវិញបានទេ។",
+  "orderNotificationsAccepted": "បានយល់ព្រមលើការកម្មង់",
+  "orderNotificationsRejected": "បានបដិសេធការកម្មង់",
+  "orderNotificationsActionFailed": "មិនអាចធ្វើបច្ចុប្បន្នភាពការកម្មង់នេះបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "cartSubtotal": "សរុបរង",
   "cartDiscount": "បញ្ចុះតម្លៃ",
   "cartTax": "ពន្ធ",
@@ -174,7 +198,7 @@
   "receiptReprint": "បោះពុម្ពម្ដងទៀត",
   "receiptExchangeRate": "អត្រាប្តូរប្រាក់",
   "receiptTicketNumber": "សំបុត្រ",
-  "receiptBillHeaderTitle": "វិក្កយបត្រ",
+  "receiptBillHeaderTitle": "*** វិក្កយបត្របង់ប្រាក់ / PRE-PAYMENT BILL ***",
   "receiptPaymentStatus": "ស្ថានភាពទូទាត់",
   "receiptUnpaid": "មិនទាន់បង់ប្រាក់",
   "receiptBillDisclaimer": "នេះជាវិក្កយបត្រសម្រាប់ការទូទាត់ប្រាក់។ វាមិនមែនជាបង្កាន់ដៃទូទាត់ទេ។",
@@ -873,6 +897,9 @@
   "openTicketPageHoursAgo": "{hours} ម៉ោងមុន",
   "openTicketPageDaysAgo": "{days} ថ្ងៃមុន",
   "openTicketPageRestore": "ស្តារឡើងវិញ",
+  "openTicketPageCombineTables": "រួមតុចូលគ្នា",
+  "openTicketPageCombineTablesHint": "ជ្រើសរើសតុចាប់ពី ២ ឡើងទៅ ដើម្បីបង់រួមគ្នា",
+  "openTicketPagePayCombinedButton": "បង់រួម ({count})",
   "paginationFirstPage": "ទំព័រដំបូង",
   "paginationLastPage": "ទំព័រចុងក្រោយ",
   "paginationNextPage": "ទំព័របន្ទាប់",
@@ -1030,6 +1057,7 @@
   "receiptsScreenThankYouFooter": "សូមអរគុណ ❤️",
   "receiptsScreenTotalRielLabel": "សរុប (រៀល)",
   "receiptsScreenWalkIn": "អតិថិជនទូទៅ",
+  "receiptsScreenBillNumber": "វិក្កយបត្រ៖ {billNumber}",
   "roleManagementScreenEmpty": "រកមិនឃើញតួនាទីទេ",
   "roleManagementScreenListHeader": "បញ្ជីតួនាទី",
   "roleManagementScreenNoMatch": "រកមិនឃើញតួនាទីដែលត្រូវគ្នាទេ",
@@ -1168,11 +1196,47 @@
   "heldTicketsBillPrintedBadge": "បានបោះពុម្ពវិក្កយបត្រ",
   "heldTicketsQrOrderBadge": "ការកម្មង់ QR",
   "heldTicketsBillPreviewTitle": "មើលវិក្កយបត្រជាមុន",
+  "heldTicketsSessionBadge": "វិក្កយបត្ររួម",
+  "heldTicketsSessionTitle": "តុ {table}",
+  "@heldTicketsSessionTitle": {
+    "placeholders": {
+      "table": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsSessionOrdersCount": "{count} បញ្ជាទិញ",
+  "@heldTicketsSessionOrdersCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsSessionPayButton": "បង់វិក្កយបត្រ",
+  "heldTicketsSessionCreditButton": "ឥណទាន",
+  "heldTicketsSessionNewOrderTooltip": "ការកម្មង់ថ្មីសម្រាប់តុនេះ",
+  "heldTicketsSessionNewOrderConfirmTitle": "ចាប់ផ្តើមការកម្មង់ថ្មី?",
+  "heldTicketsSessionNewOrderConfirmBody": "រទេះទំនិញបច្ចុប្បន្នមានទំនិញដែលមិនទាន់រក្សាទុក ឬបញ្ជូនទេ។ ការចាប់ផ្តើមការកម្មង់ថ្មីសម្រាប់ {table} នឹងលុបវាចោល។ បន្ត?",
+  "heldTicketsSessionNewOrderFailed": "មិនអាចចាប់ផ្តើមការកម្មង់ថ្មីបានទេ៖ {error}",
+  "heldTicketsSendToKitchenButton": "បញ្ជូនទៅផ្ទះបាយ",
+  "heldTicketsSendToKitchenSuccess": "បានបញ្ជូន {count} បញ្ជាទិញទៅផ្ទះបាយ",
+  "@heldTicketsSendToKitchenSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsUnsentOrderBadge": "ថ្មី",
   "modifierSheetQuantity": "បរិមាណ",
   "modifierSheetNoteHint": "បន្ថែមកំណត់ចំណាំ...",
   "modifierSheetValidationError": "សូមជ្រើសរើសជម្រើសសម្រាប់គ្រប់ក្រុមជម្រើសដែលទាមទារ។",
   "modifierSheetLineTotal": "សរុបបន្ទាត់",
   "modifierSheetUpdate": "ធ្វើបច្ចុប្បន្នភាព",
+  "modifierSheetApplyToAll": "អនុវត្តលើទាំងអស់",
+  "modifierSheetCustomizeEach": "កំណត់ដោយឡែកនីមួយៗ",
+  "modifierSheetUnitNumber": "ឯកតា {number}",
   "phoneScannerConnecting": "កំពុងភ្ជាប់ម៉ាស៊ីនគិតលុយទៅឧបករណ៍បញ្ជូនស្កេន...",
   "phoneScannerWaiting": "កំពុងរង់ចាំម៉ាស៊ីនស្កេនទូរស័ព្ទ",
   "phoneScannerStartFailed": "មិនអាចចាប់ផ្តើមសម័យស្កេនទូរស័ព្ទបានទេ",

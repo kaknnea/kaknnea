@@ -100,6 +100,28 @@ class CartNotifier extends StateNotifier<CartState> {
     return floored < 0 ? 0 : floored;
   }
 
+  /// Merges [item] into [items] if a line with the same
+  /// [CartItem.selectionKey] already exists (same product, same modifier
+  /// combination, same note) — incrementing that line's `quantity` by
+  /// [item.quantity] — otherwise appends [item] as a new line. Pure: returns
+  /// the updated list without touching `state`, so a batch of several units
+  /// (see [addItemsWithPerUnitModifiers]) can be folded in one at a time
+  /// before a single `state`/persist commit.
+  List<CartItem> _mergeIntoLines(List<CartItem> items, CartItem item) {
+    final existingIndex = items.indexWhere(
+      (i) => i.selectionKey == item.selectionKey,
+    );
+    if (existingIndex == -1) {
+      return [...items, item];
+    }
+    final updated = List<CartItem>.of(items);
+    final existing = updated[existingIndex];
+    updated[existingIndex] = existing.copyWith(
+      quantity: existing.quantity + item.quantity,
+    );
+    return updated;
+  }
+
   /// Adds [quantity] of [product] with the given [modifiers] selection. If
   /// an identical line (same product + same selected options + same note)
   /// already exists, its quantity is bumped instead of adding a duplicate
@@ -117,9 +139,6 @@ class CartNotifier extends StateNotifier<CartState> {
       modifiers: modifiers,
       note: note,
     );
-    final existingIndex = state.items.indexWhere(
-      (i) => i.selectionKey == candidate.selectionKey,
-    );
 
     // [quantity] is always an increment on top of whatever's already in the
     // cart for this product (merging into an existing line bumps it, per
@@ -136,16 +155,48 @@ class CartNotifier extends StateNotifier<CartState> {
       return CartMutationResult.blocked(cap);
     }
 
-    if (existingIndex != -1) {
-      final updated = List<CartItem>.of(state.items);
-      final existing = updated[existingIndex];
-      updated[existingIndex] = existing.copyWith(
-        quantity: existing.quantity + quantity,
-      );
-      state = CartState(items: updated);
-    } else {
-      state = CartState(items: [...state.items, candidate]);
+    state = CartState(items: _mergeIntoLines(state.items, candidate));
+    _persist();
+    return const CartMutationResult.ok();
+  }
+
+  /// Adds [product] with a separate modifier selection per unit —
+  /// "Customize each" — instead of one shared selection for the whole
+  /// quantity. [perUnitModifiers] has one entry per unit being added (its
+  /// length is the quantity); e.g. 3 units picked as `[Sugar 50%, Sugar
+  /// 50%, Sugar 100%]` collapse into two cart lines — quantity 2 "Sugar:
+  /// 50%" and quantity 1 "Sugar: 100%" — because the first two units share a
+  /// [CartItem.selectionKey] and the third doesn't. A line already in the
+  /// cart with a matching `selectionKey` is merged into as well, exactly
+  /// like [addItem]. Mirrors `frontend-flutter-pos`'s and
+  /// `frontend_flutter_waiter_order`'s `addItemsWithPerUnitModifiers`.
+  CartMutationResult addItemsWithPerUnitModifiers({
+    required Product product,
+    required List<List<SelectedModifier>> perUnitModifiers,
+    String? note,
+  }) {
+    if (perUnitModifiers.isEmpty) return const CartMutationResult.ok();
+
+    final cap = _stockCapIfExceeded(
+      product,
+      _cartQtyForProduct(product.id) + perUnitModifiers.length,
+    );
+    if (cap != null) {
+      return CartMutationResult.blocked(cap);
     }
+
+    var items = state.items;
+    for (final unitModifiers in perUnitModifiers) {
+      final candidate = CartItem(
+        lineId: _uuid.v4(),
+        product: product,
+        quantity: 1,
+        modifiers: unitModifiers,
+        note: note,
+      );
+      items = _mergeIntoLines(items, candidate);
+    }
+    state = CartState(items: items);
     _persist();
     return const CartMutationResult.ok();
   }

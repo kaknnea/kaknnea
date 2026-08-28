@@ -49,8 +49,9 @@ class _FakeBitmapRenderer extends ReceiptBitmapRenderer {
   Future<img.Image> renderImage(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterPaperSize paperSize,
-  ) async =>
+    PrinterPaperSize paperSize, {
+    double scaleOffset = 0,
+  }) async =>
       img.Image(width: paperSize.dotWidth, height: paperSize.dotWidth * 3);
 }
 

@@ -141,9 +141,13 @@ class ReceiptLabels {
   /// yet.
   final String ticket;
 
-  /// "BILL / CHECK" — the document-type banner shown at the very top of a
-  /// pre-payment bill, above the business name, so it can never be mistaken
-  /// for a paid receipt at a glance.
+  /// "*** PRE-PAYMENT BILL ***" (Khmer UI: the bilingual
+  /// "*** វិក្កយបត្របង់ប្រាក់ / PRE-PAYMENT BILL ***") — the document-type
+  /// banner shown at the very top of a pre-payment bill, above the business
+  /// name, so it can never be mistaken for a paid receipt at a glance. Kept
+  /// ASCII-only in the English locale so a fully-Latin bill can still take
+  /// `EscPosReceiptBuilder`'s fast native-text path instead of forcing a
+  /// Khmer bitmap render just for this banner.
   final String billHeaderTitle;
 
   /// "Payment Status" — label above [unpaid] on a pre-payment bill.
@@ -203,7 +207,7 @@ class ReceiptLabels {
     dueDate: 'Due',
     remaining: 'Remaining Balance',
     ticket: 'Ticket',
-    billHeaderTitle: 'BILL / CHECK',
+    billHeaderTitle: '*** PRE-PAYMENT BILL ***',
     paymentStatus: 'Payment Status',
     unpaid: 'UNPAID',
     billDisclaimer: 'This is a bill for payment. It is NOT a payment receipt.',

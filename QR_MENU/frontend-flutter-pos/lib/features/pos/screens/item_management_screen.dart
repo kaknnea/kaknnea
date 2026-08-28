@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -46,6 +47,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   final Set<int> _selectedProductIds = {};
 
   bool _hasLoadedOnce = false;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -58,6 +60,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchCtl.dispose();
     super.dispose();
   }
@@ -79,8 +82,11 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   }
 
   void _search(String query) {
-    _loadAll(query: query.trim().isEmpty ? null : query.trim());
     setState(() => _currentPage = 0);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      _loadAll(query: query.trim().isEmpty ? null : query.trim());
+    });
   }
 
   Future<void> _openCreateItem() async {

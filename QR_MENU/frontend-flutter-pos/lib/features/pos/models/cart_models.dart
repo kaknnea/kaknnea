@@ -380,6 +380,31 @@ class CartItem {
   String get modifierDataJson =>
       jsonEncode(selectedModifiers.map((m) => m.toJson()).toList());
 
+  /// Identity key for merging cart lines: two [CartItem]s with the same
+  /// [selectionKey] represent the exact same purchase (same product, same
+  /// modifier combination, same note, same per-unit discount) and can be
+  /// safely combined into one line with a summed [qty] instead of staying
+  /// as separate lines. Same concept as
+  /// `frontend_flutter_qr_menu`'s `CartItem.selectionKey`, adapted to this
+  /// app's field names (`selectedModifiers`/`groupId`/`optionId` here vs.
+  /// `modifiers`/`groupId`/`option.id` there) and extended with
+  /// [discountAmount] — a per-unit discount is a real price difference, so
+  /// two lines that only differ by discount must never silently merge into
+  /// one with just one of the two discounts surviving.
+  ///
+  /// Used by `CartNotifier._mergeIntoLines` (see cart_provider.dart) to
+  /// decide whether adding a unit joins an existing line or starts a new
+  /// one — in particular, this is what lets "Ice Latte × 2, Sugar 50% for
+  /// both" stay one line while "Ice Latte, cup 1 Sugar 50% / cup 2 Sugar
+  /// 100%" becomes two.
+  String get selectionKey {
+    final ids = selectedModifiers
+        .map((m) => '${m.groupId}:${m.optionId}')
+        .toList()
+      ..sort();
+    return '${product.id}|${ids.join(',')}|${note ?? ''}|${discountAmount ?? ''}';
+  }
+
   /// Creates a copy of the cart item with the given fields updated.
   CartItem copyWith({
     String? id,

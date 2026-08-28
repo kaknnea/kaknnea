@@ -56,10 +56,12 @@ class ReceiptState {
     if (query != null && query.isNotEmpty) {
       result = result.where((sale) {
         final invoice = sale.invoiceNumber?.toLowerCase() ?? '';
+        final billNumber = sale.billNumber?.toLowerCase() ?? '';
         final customer = sale.customerName?.toLowerCase() ?? '';
         final id = sale.id.toString();
 
         return invoice.contains(query) ||
+            billNumber.contains(query) ||
             customer.contains(query) ||
             id.contains(query);
       });

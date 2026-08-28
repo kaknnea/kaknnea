@@ -68,6 +68,12 @@ class TableQrPdf {
         section: section,
         qrData: qrData,
         scanLabel: scanLabel,
+        // Printer output must be black-only — see TableQrCardContent's
+        // forPrint doc comment. The on-screen preview
+        // (mobile_table_qr_screen.dart) mounts this widget directly, with
+        // forPrint left at its default false, so its grey hierarchy is
+        // unaffected.
+        forPrint: true,
       ),
       // Only used here to derive a sensible raster pixel density (dotWidth
       // / logicalWidth) — mm80's higher dot count keeps the QR modules and

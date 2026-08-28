@@ -19,6 +19,7 @@ import 'core/providers/main_color_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
 import 'core/utils/khmer_text_scaler.dart';
+import 'features/pos/providers/order_notifications_provider.dart';
 import 'features/pos/providers/qr_order_events_provider.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'features/auth/screens/login_screen.dart';
@@ -113,6 +114,12 @@ class PosApp extends ConsumerWidget {
     // torn down between screens; its connection state isn't otherwise used
     // by this widget.
     ref.watch(qrOrderEventsProvider);
+
+    // Same "never torn down between screens" reasoning as above — the
+    // order-notifications bell (Register screen AppBar) must keep
+    // accumulating unread orders even while the cashier is on a different
+    // screen, not just while the AppBar icon happens to be mounted.
+    ref.watch(orderNotificationsProvider);
 
     // Settings > Main Color: PosTheme.primaryGreen/Dark/Light are computed
     // getters (see pos_theme.dart), not consts — every existing call site

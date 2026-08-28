@@ -5,6 +5,7 @@ import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.SaleLine;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.dto.HeldTicketDtos;
+import com.kaknnea.pos.repository.CurrencySettingRepository;
 import com.kaknnea.pos.repository.PredefinedTicketRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.ProductRepository;
@@ -54,6 +55,12 @@ class HeldTicketServiceTest {
 
     @Mock
     private TicketOperationLogRepository ticketOperationLogRepository;
+
+    @Mock
+    private DiningSessionService diningSessionService;
+
+    @Mock
+    private CurrencySettingRepository currencySettingRepository;
 
     private ObjectMapper objectMapper = new ObjectMapper();
 
@@ -173,6 +180,67 @@ class HeldTicketServiceTest {
         verify(saleRepository, atLeastOnce()).save(any(Sale.class));
     }
 
+    /**
+     * Reproduces the reported bug: a ticket held/paid through the normal
+     * POS product-grid "Hold" flow (this method, POST
+     * /api/pos/open-tickets) never got Sale.exchangeRateKhr set at all —
+     * SaleService#create/#createEstimate already froze it for their own
+     * creation paths, but this one, used for the vast majority of real POS
+     * sales, was missed. Its printed/previewed receipt then silently never
+     * showed an exchange-rate line, however Settings was configured.
+     */
+    @Test
+    void upsert_freezesTheCurrentKhrRate_onlyWhenCreatingABrandNewTicket() {
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setCashierId(99L);
+        req.setShiftId(123L);
+        req.setItems(List.of());
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+
+        com.kaknnea.pos.domain.CurrencySetting khr = new com.kaknnea.pos.domain.CurrencySetting();
+        khr.setCode("KHR");
+        khr.setExchangeRate(new BigDecimal("4100"));
+        when(currencySettingRepository.findByCode("KHR")).thenReturn(Optional.of(khr));
+
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> {
+            Sale s = invocation.getArgument(0);
+            s.setId(200L);
+            return s;
+        });
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            // First save (idOverride null, brand-new ticket) — must freeze the rate.
+            heldTicketService.upsert(req, null);
+            org.mockito.ArgumentCaptor<Sale> firstSave = org.mockito.ArgumentCaptor.forClass(Sale.class);
+            verify(saleRepository, atLeastOnce()).save(firstSave.capture());
+            assertEquals(new BigDecimal("4100"), firstSave.getValue().getExchangeRateKhr());
+
+            // Second save of the SAME already-persisted ticket (idOverride set) —
+            // must NOT re-freeze it even if Settings' rate has since changed.
+            Sale existing = new Sale();
+            existing.setId(200L);
+            existing.setStatus("HOLD");
+            existing.setExchangeRateKhr(new BigDecimal("4100"));
+            when(saleRepository.findById(200L)).thenReturn(Optional.of(existing));
+            khr.setExchangeRate(new BigDecimal("4200"));
+
+            heldTicketService.upsert(req, 200L);
+            assertEquals(new BigDecimal("4100"), existing.getExchangeRateKhr(),
+                    "an update to an already-created ticket must never overwrite its frozen rate");
+        }
+    }
+
     @Test
     void upsert_acceptsLegacyCartPayload() {
         HeldTicketDtos.ProductPayload product = new HeldTicketDtos.ProductPayload();
@@ -216,6 +284,102 @@ class HeldTicketServiceTest {
             assertEquals("HOLD", resp.getStatus());
             assertNotNull(resp.getCart());
             assertEquals(1, resp.getCart().size());
+        }
+    }
+
+    /**
+     * Reproduces the reported bug: the POS "+ New Order" session-card action
+     * (see DiningSessionTicketCard on the Flutter side) attaches an
+     * already-occupied table to the cart and lets the cashier Hold a
+     * brand-new ticket for it — intentionally joining that table's existing
+     * open dining session as another order, exactly like a second
+     * waiter-submitted order would. Before the fix, this always failed with
+     * 409 "Table is already in use by another open ticket" because
+     * assertTableAvailable ran unconditionally whenever the table changed,
+     * with no awareness that an open dining session makes a second ticket
+     * expected rather than conflicting.
+     */
+    @Test
+    void upsert_joinsExistingSessionInstead_whenTableAlreadyHasOneOpen() {
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setTableName("T3");
+        req.setCashierId(99L);
+        req.setShiftId(123L);
+        req.setItems(List.of());
+
+        RestaurantTable table = new RestaurantTable();
+        table.setId(3L);
+        table.setTableNumber("T3");
+        when(tableRepository.findByTableNumber("T3")).thenReturn(Optional.of(table));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+
+        // The table already has an open dining session — countActiveByTableIdExcluding
+        // is deliberately never stubbed here: the fix means it must never be
+        // called at all in this case (verified below), so a stray call
+        // would surface as an Answer-not-found Mockito failure instead of
+        // silently returning 0.
+        com.kaknnea.pos.domain.DiningSession existingSession =
+                new com.kaknnea.pos.domain.DiningSession();
+        existingSession.setId(500L);
+        when(diningSessionService.findActiveSession(3L)).thenReturn(Optional.of(existingSession));
+        when(diningSessionService.getOrOpenActiveSession(eq(table), any()))
+                .thenReturn(existingSession);
+
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> {
+            Sale s = invocation.getArgument(0);
+            s.setId(56L);
+            return s;
+        });
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            HeldTicketDtos.HeldTicketResponse resp = heldTicketService.upsert(req, null);
+
+            assertNotNull(resp);
+            assertEquals("T3", resp.getTableName());
+            verify(saleRepository, never()).countActiveByTableIdExcluding(any(), any());
+        }
+    }
+
+    /** A table with no open dining session yet must still be protected — see the test above's doc comment for the contrast. */
+    @Test
+    void upsert_stillRejects_whenTableHasNoOpenSessionButIsOtherwiseOccupied() {
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setTableName("T4");
+        req.setCashierId(99L);
+        req.setShiftId(123L);
+        req.setItems(List.of());
+
+        RestaurantTable table = new RestaurantTable();
+        table.setId(4L);
+        table.setTableNumber("T4");
+        when(tableRepository.findByTableNumber("T4")).thenReturn(Optional.of(table));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+
+        when(saleRepository.countActiveByTableIdExcluding(eq(4L), any())).thenReturn(1L);
+        when(diningSessionService.findActiveSession(4L)).thenReturn(Optional.empty());
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+
+            var ex = assertThrows(
+                    org.springframework.web.server.ResponseStatusException.class,
+                    () -> heldTicketService.upsert(req, null));
+            assertEquals(org.springframework.http.HttpStatus.CONFLICT, ex.getStatusCode());
         }
     }
 }

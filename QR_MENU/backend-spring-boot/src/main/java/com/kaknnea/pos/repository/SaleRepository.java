@@ -22,6 +22,8 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
   List<Sale> findByCustomerId(Long customerId);
 
+  boolean existsByLinesProductId(Long productId);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select s from Sale s where s.id = :id")
   Optional<Sale> findByIdForUpdate(@Param("id") Long id);
@@ -218,14 +220,37 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       """)
   List<Sale> findLegacyConfirmedHolds();
 
+  /**
+   * The still-appendable QR order for this table, if any — HOLD and not
+   * yet reviewed (acceptanceStatus null/SUBMITTED). Deliberately excludes
+   * an already-ACCEPTED order: see {@code QrOrderService#applyOrder}'s doc
+   * comment for why appending to one of those would silently hide new
+   * items from the kitchen.
+   */
   @Query("""
       select s from Sale s
       where s.table.id = :tableId
-        and s.orderSource = 'QR_SELF_ORDER'
+        and s.orderSource = 'CUSTOMER'
         and s.status = 'HOLD'
+        and (s.acceptanceStatus is null or s.acceptanceStatus = 'SUBMITTED')
       order by s.createdAt desc, s.id desc
       """)
   List<Sale> findOpenQrSalesForTable(@Param("tableId") Long tableId);
+
+  /** Every order (Sale) placed under one dining session, oldest first — the "Order #101/#102/#103" list for a table's session. */
+  List<Sale> findByDiningSessionIdOrderByIdAsc(Long diningSessionId);
+
+  /**
+   * Every customer/waiter order still awaiting accept/reject, oldest first —
+   * the backend-side source of truth {@code GET /api/pos/sales/pending-review-notifications}
+   * replays from, so a POS terminal that was closed/disconnected when the
+   * live {@code NEW_ORDER} WebSocket event fired still finds out about the
+   * order once it (re)opens, instead of it silently sitting unreviewed
+   * until someone happens to notice it another way (e.g. the Held Tickets
+   * list). See {@link com.kaknnea.pos.service.QrOrderBroadcastService}'s
+   * class doc comment for why that live feed has no replay of its own.
+   */
+  List<Sale> findAllByAcceptanceStatusOrderByCreatedAtAsc(String acceptanceStatus);
 
   @Query("""
       select sl.product.id as productId, coalesce(sum(sl.quantity - coalesce(sl.refundedQuantity, 0)), 0) as reservedQty

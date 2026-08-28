@@ -5,7 +5,9 @@ import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../../pos/providers/user_account_provider.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
@@ -280,6 +282,7 @@ class _MobileReportListScreenState<T>
         generatedLabel: l10n.reportPdfGeneratedLabel,
         pageLabel: l10n.reportPdfPageLabel,
         landscape: pdfConfig.landscape,
+        fontScaleOffset: ref.read(printFontScaleOffsetProvider),
       );
       await Printing.layoutPdf(
         onLayout: (_) => pdfBytes,
@@ -306,6 +309,7 @@ class _MobileReportListScreenState<T>
       appBar: AppBar(
         title: Text(widget.config.title),
         actions: [
+          const PrintFontScaleControl(),
           if (widget.config.showHourFilter)
             IconButton(
               tooltip: l10n.reportFilterCustomPeriod,

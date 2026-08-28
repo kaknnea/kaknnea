@@ -96,8 +96,9 @@ class _FakeBitmapRenderer extends ReceiptBitmapRenderer {
   Future<img.Image> renderImage(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterPaperSize paperSize,
-  ) async =>
+    PrinterPaperSize paperSize, {
+    double scaleOffset = 0,
+  }) async =>
       img.Image(width: paperSize.dotWidth, height: 24);
 }
 
@@ -108,6 +109,14 @@ ReceiptViewModel _englishReceipt({String? website}) => ReceiptViewModel(
       date: '2026-08-11',
       time: '10:00:00',
       website: website,
+      // Explicit non-KHR currency: an unset currencyCode defaults to KHR
+      // (formatAmount's fallback), whose ៛ symbol is non-ASCII and would
+      // force EscPosReceiptBuilder onto the bitmap path even for this
+      // otherwise-pure-English fixture (see escpos_receipt_builder.dart's
+      // _nativeTextIsAsciiSafe) — defeating the "native (English) text
+      // path" tests below, which need to assert against literal ASCII
+      // bytes.
+      currencyCode: 'USD',
       lines: const [
         ReceiptLineViewModel(
             name: 'Iced Coffee', qty: 1, unitPrice: 1, lineTotal: 1),
@@ -154,7 +163,8 @@ void main() {
       expect(vm.website, isNull);
     });
 
-    test('fromCart carries the website param through (immediate post-'
+    test(
+        'fromCart carries the website param through (immediate post-'
         'payment preview path)', () {
       final vm = ReceiptViewModel.fromCart(
         language: AppLanguage.en,
@@ -181,7 +191,8 @@ void main() {
       expect(find.text('pos.example.com'), findsOneWidget);
     });
 
-    testWidgets('renders no website line at all when unset — not blank, '
+    testWidgets(
+        'renders no website line at all when unset — not blank, '
         'not a placeholder', (tester) async {
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: testLocalizationsDelegates,
@@ -194,7 +205,8 @@ void main() {
       expect(find.text('www.kaknnea.com'), findsNothing);
     });
 
-    testWidgets('an empty (whitespace-trimmed-empty) website also renders no '
+    testWidgets(
+        'an empty (whitespace-trimmed-empty) website also renders no '
         'line', (tester) async {
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: testLocalizationsDelegates,
@@ -239,13 +251,13 @@ void main() {
       final withWebsite = await tester.runAsync(() => service.buildReceiptPdf(
           _englishReceipt(website: 'pos.example.com'), PrinterPaperSize.mm80,
           context: ctx));
-      final withoutWebsite = await tester.runAsync(() => service
-          .buildReceiptPdf(_englishReceipt(website: null), PrinterPaperSize.mm80,
+      final withoutWebsite = await tester.runAsync(() =>
+          service.buildReceiptPdf(
+              _englishReceipt(website: null), PrinterPaperSize.mm80,
               context: ctx));
 
       expect(_decodedPdfText(withWebsite!).contains('kaknnea.com'), isFalse);
-      expect(
-          _decodedPdfText(withoutWebsite!).contains('kaknnea.com'), isFalse);
+      expect(_decodedPdfText(withoutWebsite!).contains('kaknnea.com'), isFalse);
     });
   });
 
@@ -253,10 +265,11 @@ void main() {
     testWidgets('the configured website reaches the printed bytes as text',
         (tester) async {
       final ctx = await pumpContext(tester);
-      final builder = EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer());
+      final builder =
+          EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer());
 
-      final bytes = await tester.runAsync(() => builder.build(
-          ctx, _englishReceipt(website: 'pos.example.com'), PrinterPaperSize.mm80));
+      final bytes = await tester.runAsync(() => builder.build(ctx,
+          _englishReceipt(website: 'pos.example.com'), PrinterPaperSize.mm80));
 
       expect(
           latin1.decode(bytes!, allowInvalid: true).contains('pos.example.com'),
@@ -266,10 +279,11 @@ void main() {
     testWidgets('no website line (and no hardcoded fallback) when unset',
         (tester) async {
       final ctx = await pumpContext(tester);
-      final builder = EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer());
+      final builder =
+          EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer());
 
-      final bytes = await tester.runAsync(
-          () => builder.build(ctx, _englishReceipt(website: null), PrinterPaperSize.mm80));
+      final bytes = await tester.runAsync(() => builder.build(
+          ctx, _englishReceipt(website: null), PrinterPaperSize.mm80));
 
       final text = latin1.decode(bytes!, allowInvalid: true);
       expect(text.contains('kaknnea.com'), isFalse);

@@ -7,8 +7,10 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
 
@@ -143,6 +145,7 @@ class _MobileSalesReportScreenState
         generatedAt: DateTime.now(),
         generatedLabel: l10n.reportPdfGeneratedLabel,
         pageLabel: l10n.reportPdfPageLabel,
+        fontScaleOffset: ref.read(printFontScaleOffsetProvider),
       );
       await Printing.layoutPdf(onLayout: (_) => pdfBytes, name: 'receipts.pdf');
     } catch (e) {
@@ -168,6 +171,7 @@ class _MobileSalesReportScreenState
       appBar: AppBar(
         title: Text(l10n.navReceipts),
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
             tooltip: l10n.reportsDateRange,
             icon: const Icon(Icons.date_range_outlined),

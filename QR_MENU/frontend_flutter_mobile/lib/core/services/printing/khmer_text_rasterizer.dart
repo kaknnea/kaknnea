@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../utils/khmer_text.dart';
+import '../../utils/print_khmer_boost.dart';
 import '../../utils/print_perf.dart';
 
 /// Ported from `frontend-flutter-pos/lib/core/services/printing/
@@ -101,7 +102,13 @@ class KhmerTextRasterizer {
             style: TextStyle(
               fontFamily: 'NotoSans',
               fontFamilyFallback: const ['NotoSansKhmer'],
-              fontSize: fontSize * _rasterScale,
+              // This function only ever runs on text that already passed
+              // containsKhmerText (see [textOrImage]'s branch) and only
+              // ever for print output (A4 reports — never an on-screen
+              // widget), so the printer-only Khmer boost always applies
+              // here, unconditionally — see core/utils/print_khmer_boost
+              // .dart.
+              fontSize: (fontSize + kPrintKhmerSizeBoostPx) * _rasterScale,
               fontWeight: bold ? FontWeight.bold : FontWeight.normal,
               color: Color.fromARGB(
                 (color.alpha * 255).round(),

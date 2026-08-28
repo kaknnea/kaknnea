@@ -7,13 +7,16 @@ import 'package:printing/printing.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bounded_concurrency.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/receipt_models.dart';
 import '../providers/receipt_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/receipt_bitmap_renderer.dart';
+import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
 import '../services/sale_service.dart';
@@ -119,9 +122,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         return;
       }
       if (!mounted) return;
-      final ok = await ref
-          .read(printServiceProvider)
-          .printReceipt(context, sale.id);
+      final ok = await ref.read(printServiceProvider).printReceipt(
+          context, sale.id,
+          scaleOffset: ref.read(printFontScaleOffsetProvider));
       if (!ok && mounted) {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)),
@@ -273,10 +276,11 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       final config = await ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!mounted) return;
 
+      final scaleOffset = ref.read(printFontScaleOffsetProvider);
       if (config.transportType == PrinterTransportType.pdfDriver) {
-        final bytes = await ref
-            .read(printServiceProvider)
-            .buildReceiptsPdf(viewModels, config.paperSize, context: context);
+        final bytes = await ref.read(printServiceProvider).buildReceiptsPdf(
+            viewModels, config.paperSize,
+            context: context, scaleOffset: scaleOffset);
         progress.value = _PrintAllProgress(
           viewModels.length,
           viewModels.length,
@@ -296,6 +300,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 t,
                 l10n.receiptsScreenPrintingReceipts,
               ),
+              scaleOffset: scaleOffset,
             );
       }
     } catch (e) {
@@ -373,6 +378,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       appBar: AppBar(
         title: Text(context.l10n.navReceipts),
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
             icon: _printAllRunning
                 ? const SizedBox(
@@ -884,9 +890,9 @@ class _ReceiptDetailScreenState extends ConsumerState<_ReceiptDetailScreen> {
     setState(() => _printing = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final ok = await ref
-          .read(printServiceProvider)
-          .printReceipt(context, receipt.saleId);
+      final ok = await ref.read(printServiceProvider).printReceipt(
+          context, receipt.saleId,
+          scaleOffset: ref.read(printFontScaleOffsetProvider));
       if (!ok && mounted) {
         messenger.showSnackBar(
           SnackBar(
@@ -908,9 +914,10 @@ class _ReceiptDetailScreenState extends ConsumerState<_ReceiptDetailScreen> {
     try {
       final config = await ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!mounted) return;
-      final bytes = await ref
-          .read(printServiceProvider)
-          .buildReceiptPdf(vm, config.paperSize, context: context);
+      final bytes = await ref.read(printServiceProvider).buildReceiptPdf(
+          vm, config.paperSize,
+          context: context,
+          scaleOffset: ref.read(printFontScaleOffsetProvider));
       await Printing.sharePdf(
         bytes: bytes,
         filename: '${vm.invoiceNumber}.pdf',
@@ -938,11 +945,13 @@ class _ReceiptDetailScreenState extends ConsumerState<_ReceiptDetailScreen> {
     );
     final canRefund =
         receipt.status == 'PAID' || receipt.status == 'PARTIALLY_REFUNDED';
+    final scaleOffset = ref.watch(printFontScaleOffsetProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(vm.invoiceNumber),
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
             icon: _savingPdf
                 ? const SizedBox(
@@ -984,7 +993,12 @@ class _ReceiptDetailScreenState extends ConsumerState<_ReceiptDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ReceiptPaperView(receipt: vm, width: receiptWidth),
+                    ReceiptPaperView(
+                      receipt: vm,
+                      width: receiptWidth,
+                      typography: ReceiptTypography.from(
+                          ReceiptFontSizes.mm80.scaled(scaleOffset)),
+                    ),
                     const SizedBox(height: 14),
                     if (receipt.status != null)
                       Center(

@@ -7,8 +7,10 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
@@ -179,6 +181,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
         generatedAt: DateTime.now(),
         generatedLabel: l10n.reportPdfGeneratedLabel,
         pageLabel: l10n.reportPdfPageLabel,
+        fontScaleOffset: ref.read(printFontScaleOffsetProvider),
       );
 
       await Printing.layoutPdf(
@@ -202,6 +205,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
               icon: const Icon(Icons.print_outlined),
               onPressed: _data == null ? null : _printReport,

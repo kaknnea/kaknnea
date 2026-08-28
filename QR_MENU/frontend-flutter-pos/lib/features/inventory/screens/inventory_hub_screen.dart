@@ -8,8 +8,10 @@ import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../../pos/services/demo_product_service.dart';
@@ -75,6 +77,7 @@ class _InventoryHubScreenState extends ConsumerState<InventoryHubScreen> {
       generatedAt: DateTime.now(),
       generatedLabel: l10n.reportPdfGeneratedLabel,
       pageLabel: l10n.reportPdfPageLabel,
+      fontScaleOffset: ref.read(printFontScaleOffsetProvider),
     );
   }
 
@@ -125,6 +128,7 @@ class _InventoryHubScreenState extends ConsumerState<InventoryHubScreen> {
       appBar: AppBar(
         title: Text(context.l10n.inventoryHubTitle),
         actions: [
+          const PrintFontScaleControl(),
           if (_generatingPdf)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),

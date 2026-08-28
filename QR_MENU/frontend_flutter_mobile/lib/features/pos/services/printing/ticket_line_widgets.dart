@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../core/utils/print_khmer_boost.dart';
+
 /// Ported from `frontend-flutter-pos/lib/features/pos/services/printing/
 /// ticket_line_widgets.dart` — COPY/ADAPT NEARLY EXACTLY, full file.
 ///
@@ -41,13 +43,13 @@ class TicketCenteredText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-        ),
-      );
+    text,
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      fontSize: khmerBoostedFontSize(context, text, fontSize),
+      fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+    ),
+  );
 }
 
 /// The full queue-number ticket — used by `_buildWaitingNumberEscPos` to
@@ -87,7 +89,10 @@ class WaitingNumberTicketContent extends StatelessWidget {
           Text(
             businessName!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: khmerBoostedFontSize(context, businessName!, 14),
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 8),
         ],
@@ -95,7 +100,10 @@ class WaitingNumberTicketContent extends StatelessWidget {
           Text(
             heading!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: Color(0xFF000000)),
+            style: TextStyle(
+              fontSize: khmerBoostedFontSize(context, heading!, 13),
+              color: const Color(0xFF000000),
+            ),
           ),
           const SizedBox(height: 10),
         ],
@@ -123,7 +131,10 @@ class WaitingNumberTicketContent extends StatelessWidget {
           Text(
             instruction!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF000000)),
+            style: TextStyle(
+              fontSize: khmerBoostedFontSize(context, instruction!, 11),
+              color: const Color(0xFF000000),
+            ),
           ),
         ],
       ],
@@ -148,17 +159,30 @@ class TicketLabelValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontSize: 11,
-      fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-    );
+    // Label and value are boosted independently, not from one shared style
+    // — a Khmer label next to an English/numeric value (or vice versa)
+    // must only enlarge the Khmer side.
+    final weight = bold ? FontWeight.bold : FontWeight.normal;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: style),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: khmerBoostedFontSize(context, label, 11),
+            fontWeight: weight,
+          ),
+        ),
         const SizedBox(width: 8),
         Flexible(
-          child: Text(value, textAlign: TextAlign.right, style: style),
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: khmerBoostedFontSize(context, value, 11),
+              fontWeight: weight,
+            ),
+          ),
         ),
       ],
     );

@@ -1,0 +1,593 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frontend_flutter_pos/core/providers/company_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
+import 'package:frontend_flutter_pos/core/services/api_service.dart';
+import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
+import 'package:frontend_flutter_pos/features/pos/models/dining_session_models.dart';
+import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
+import 'package:frontend_flutter_pos/features/pos/models/table_models.dart';
+import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
+import 'package:frontend_flutter_pos/features/pos/providers/table_selection_provider.dart';
+import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/dining_session_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/table_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
+import 'package:frontend_flutter_pos/features/pos/widgets/dining_session_ticket_card.dart';
+
+import 'test_l10n_helper.dart';
+
+/// Simple in-memory cart backend — same pattern cart_panel_test.dart uses,
+/// duplicated here rather than shared since this test suite keeps each
+/// file's fakes local.
+class _FakeCartService extends CartService {
+  List<CartItem> _items = [];
+
+  @override
+  Future<void> clearCart() async => _items = [];
+
+  @override
+  Future<List<CartItem>> getCartItems() async => List.unmodifiable(_items);
+
+  @override
+  Future<void> removeCartItem(String id) async =>
+      _items.removeWhere((e) => e.id == id);
+
+  @override
+  Future<void> saveCartItems(List<CartItem> items) async =>
+      _items = List.of(items);
+}
+
+/// Serves one fixed table for [DiningSessionTicketCard]'s "+ New Order"
+/// lookup — every other method is unused by that code path.
+class _FakeTableService extends TableService {
+  _FakeTableService(this.table) : super(_UnusedApiService());
+
+  final RestaurantTable table;
+  final List<String?> searchCalls = [];
+
+  @override
+  Future<TablePage> searchTables({
+    String? search,
+    String? status,
+    String? section,
+    bool? isActive,
+    int page = 0,
+    int size = 20,
+    String? sortBy,
+  }) async {
+    searchCalls.add(search);
+    return TablePage(
+        content: [table], number: 0, size: 20, totalElements: 1, totalPages: 1);
+  }
+
+  @override
+  Future<TableStats> getStats() => throw UnimplementedError();
+  @override
+  Future<RestaurantTable> createTable(TableCreateRequest request) =>
+      throw UnimplementedError();
+  @override
+  Future<RestaurantTable> updateTable(int id, TableUpdateRequest request) =>
+      throw UnimplementedError();
+  @override
+  Future<void> deleteTable(int id) => throw UnimplementedError();
+  @override
+  Future<Map<String, dynamic>> getOrCreateQrToken(int id) =>
+      throw UnimplementedError();
+  @override
+  Future<Map<String, dynamic>> regenerateQrToken(int id) =>
+      throw UnimplementedError();
+}
+
+RestaurantTable _table({required int id, required String tableNumber}) =>
+    RestaurantTable(
+      id: id,
+      tableNumber: tableNumber,
+      displayName: tableNumber,
+      status: 'OCCUPIED',
+      capacity: 4,
+      isActive: true,
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
+
+/// Never actually called by [_FakeDiningSessionService] — it overrides
+/// every abstract method — but `DiningSessionService`'s constructor still
+/// needs a non-null `ApiService` instance to hold.
+class _UnusedApiService extends ApiService {}
+
+/// Minimal fake so the "Send to Kitchen" button's onPressed handler
+/// (`sendToKitchen` + the post-send `loadOpenSessions()` refresh) can run
+/// without a real backend — mirrors dining_session_service_test.dart's
+/// FakeApiService, but at the DiningSessionService level since this widget
+/// depends on that abstraction directly.
+class _FakeDiningSessionService extends DiningSessionService {
+  _FakeDiningSessionService() : super(_UnusedApiService());
+
+  final List<int> sendToKitchenCalls = [];
+  int sendToKitchenResult = 1;
+
+  @override
+  Future<int> sendToKitchen(int sessionId) async {
+    sendToKitchenCalls.add(sessionId);
+    return sendToKitchenResult;
+  }
+
+  @override
+  Future<List<DiningSession>> listOpen() async => [];
+
+  @override
+  Future<DiningSession> getById(int id) => throw UnimplementedError();
+
+  @override
+  Future<DiningSession?> getActive(int tableId) => throw UnimplementedError();
+
+  @override
+  Future<SessionBillReceipt> payOpenBill(
+          int sessionId, List<Map<String, dynamic>> payments) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SessionCreditReceipt> creditOpenBill(int sessionId,
+          {required int customerId,
+          String? dueDate,
+          String? expiresAt,
+          String? notes}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<CombinedBillReceipt> payCombined(
+          List<int> sessionIds, List<Map<String, dynamic>> payments) =>
+      throw UnimplementedError();
+}
+
+DiningSession _sessionWithThreeOrders() => const DiningSession(
+      id: 50,
+      tableId: 1,
+      tableNumber: 'T1',
+      status: 'OPEN',
+      orders: [
+        DiningSessionOrderSummary(
+          saleId: 101,
+          saleNumber: 'TKT-101',
+          status: 'HOLD',
+          orderSource: 'WAITER',
+          grandTotal: 5.00,
+        ),
+        DiningSessionOrderSummary(
+          saleId: 102,
+          saleNumber: 'TKT-102',
+          status: 'HOLD',
+          orderSource: 'WAITER',
+          grandTotal: 4.00,
+        ),
+        DiningSessionOrderSummary(
+          saleId: 103,
+          saleNumber: 'TKT-103',
+          status: 'HOLD',
+          orderSource: 'CUSTOMER',
+          grandTotal: 2.50,
+        ),
+      ],
+      openBill: DiningSessionOpenBill(
+        items: [],
+        subtotal: 11.50,
+        taxAmount: 0,
+        grandTotal: 11.50,
+        paidAmount: 0,
+        balanceDue: 11.50,
+        currency: 'USD',
+      ),
+    );
+
+DiningSession _sessionWithMixedSentStatus() => const DiningSession(
+      id: 50,
+      tableId: 1,
+      tableNumber: 'T1',
+      status: 'OPEN',
+      orders: [
+        DiningSessionOrderSummary(
+          saleId: 101,
+          saleNumber: 'TKT-101',
+          status: 'HOLD',
+          orderSource: 'WAITER',
+          grandTotal: 5.00,
+          sentToKitchen: true,
+        ),
+        DiningSessionOrderSummary(
+          saleId: 102,
+          saleNumber: 'TKT-102',
+          status: 'HOLD',
+          orderSource: 'POS',
+          grandTotal: 4.00,
+          sentToKitchen: false,
+        ),
+      ],
+      openBill: DiningSessionOpenBill(
+        items: [],
+        subtotal: 9.00,
+        taxAmount: 0,
+        grandTotal: 9.00,
+        paidAmount: 0,
+        balanceDue: 9.00,
+        currency: 'USD',
+      ),
+    );
+
+/// Returns the [ProviderContainer] backing the pumped widget so a test can
+/// inspect provider state afterward (e.g. `cartProvider`'s tableId) — plain
+/// `ProviderScope(overrides: ...)` doesn't expose one.
+Future<ProviderContainer> _pumpCard(
+  WidgetTester tester, {
+  required DiningSession session,
+  required List<HeldOrder> tickets,
+  required void Function(HeldOrder) onOrderTap,
+  DiningSessionService? diningSessionService,
+  TableService? tableService,
+  List<Override> extraOverrides = const [],
+}) async {
+  final container = ProviderContainer(
+    // Deterministic currency formatting — without this override the real
+    // provider hits the network (which flutter_test always fails with a
+    // 400) and falls back to KHR's zero-decimal formatting, making a
+    // "$11.50" assertion flaky/wrong for reasons unrelated to this widget.
+    overrides: [
+      currencyCodeProvider.overrideWith((ref) async => 'USD'),
+      if (diningSessionService != null)
+        diningSessionServiceProvider.overrideWithValue(diningSessionService),
+      if (tableService != null)
+        tableServiceProvider.overrideWithValue(tableService),
+      cartProvider.overrideWith((ref) =>
+          CartNotifier(_FakeCartService(), WaitingNumberService(), ref)),
+      // Avoids the real notifier's async SharedPreferences load racing
+      // against test assertions — same pattern held_ticket_provider_test.dart
+      // already uses for this provider.
+      tableSelectionProvider
+          .overrideWith((ref) => TableSelectionNotifier.withValue(null)),
+      ...extraOverrides,
+    ],
+  );
+  addTearDown(container.dispose);
+  // CartNotifier's constructor kicks off its own restoreCart() fire-and-
+  // forget (reading SharedPreferences via a real async platform-channel
+  // round trip). Nothing in DiningSessionTicketCard's tree ever watches
+  // cartProvider, so that in-flight restore never schedules a frame —
+  // pumpAndSettle() below has no signal to wait for it, and it can resolve
+  // *after* a test's own cartProvider mutations, silently reverting them
+  // back to CartState.initial(). Awaiting it explicitly here first empties
+  // that race out before any test gets to interact with the widget.
+  await container.read(cartProvider.notifier).restoreCart();
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DiningSessionTicketCard(
+              session: session,
+              tickets: tickets,
+              onOrderTap: onOrderTap,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets(
+    'a table session with 3 Sales renders as one card, with every order number visible',
+    (tester) async {
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 102, status: 'open'),
+          HeldOrder(id: 103, status: 'open'),
+        ],
+        onOrderTap: (_) {},
+      );
+
+      // Exactly one combined card — not three.
+      expect(find.byType(DiningSessionTicketCard), findsOneWidget);
+
+      // Each underlying order's own number is visible on the card, so the
+      // cashier can see where the combined bill came from.
+      expect(find.textContaining('#TKT-101'), findsOneWidget);
+      expect(find.textContaining('#TKT-102'), findsOneWidget);
+      expect(find.textContaining('#TKT-103'), findsOneWidget);
+
+      // The combined total, not any single order's total.
+      expect(find.textContaining('11.50'), findsOneWidget);
+    },
+  );
+
+  testWidgets('tapping a still-open order chip resumes that single Sale', (tester) async {
+    HeldOrder? tapped;
+    await _pumpCard(
+      tester,
+      session: _sessionWithThreeOrders(),
+      tickets: [
+        HeldOrder(id: 101, status: 'open'),
+        HeldOrder(id: 102, status: 'open'),
+        HeldOrder(id: 103, status: 'open'),
+      ],
+      onOrderTap: (order) => tapped = order,
+    );
+
+    await tester.tap(find.textContaining('#TKT-102'));
+    await tester.pumpAndSettle();
+
+    expect(tapped, isNotNull);
+    expect(tapped!.id, 102);
+  });
+
+  testWidgets(
+    'an order with no matching open ticket (already settled) is not tappable',
+    (tester) async {
+      var tapCount = 0;
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        // order 102 has no matching HeldOrder — e.g. it was already paid
+        // individually while the other two are still open.
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 103, status: 'open'),
+        ],
+        onOrderTap: (_) => tapCount++,
+      );
+
+      await tester.tap(find.textContaining('#TKT-102'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(tapCount, 0);
+    },
+  );
+
+  testWidgets(
+    'shows Send to Kitchen with the unsent count, and a NEW badge only on the unsent order',
+    (tester) async {
+      await _pumpCard(
+        tester,
+        session: _sessionWithMixedSentStatus(),
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 102, status: 'open'),
+        ],
+        onOrderTap: (_) {},
+        diningSessionService: _FakeDiningSessionService(),
+      );
+
+      // Only order #102 is unsent, so the button counts exactly one.
+      expect(find.textContaining('Send to Kitchen (1)'), findsOneWidget);
+      expect(find.text('NEW'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'no Send to Kitchen button once every order already has a kitchen ticket',
+    (tester) async {
+      final allSent = DiningSession(
+        id: 50,
+        tableId: 1,
+        tableNumber: 'T1',
+        status: 'OPEN',
+        orders: _sessionWithMixedSentStatus()
+            .orders
+            .map((o) => DiningSessionOrderSummary(
+                  saleId: o.saleId,
+                  saleNumber: o.saleNumber,
+                  status: o.status,
+                  orderSource: o.orderSource,
+                  grandTotal: o.grandTotal,
+                  sentToKitchen: true,
+                ))
+            .toList(),
+        openBill: _sessionWithMixedSentStatus().openBill,
+      );
+
+      await _pumpCard(
+        tester,
+        session: allSent,
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 102, status: 'open'),
+        ],
+        onOrderTap: (_) {},
+        diningSessionService: _FakeDiningSessionService(),
+      );
+
+      expect(find.textContaining('Send to Kitchen'), findsNothing);
+      expect(find.text('NEW'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'pressing Send to Kitchen calls the service with this session\'s id',
+    (tester) async {
+      final fakeService = _FakeDiningSessionService();
+      await _pumpCard(
+        tester,
+        session: _sessionWithMixedSentStatus(),
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 102, status: 'open'),
+        ],
+        onOrderTap: (_) {},
+        diningSessionService: fakeService,
+      );
+
+      await tester.tap(find.textContaining('Send to Kitchen'));
+      await tester.pumpAndSettle();
+
+      expect(fakeService.sendToKitchenCalls, [50]);
+      // Confirmation feedback, not silence.
+      expect(find.textContaining('Sent'), findsOneWidget);
+    },
+  );
+
+  group('+ New Order', () {
+    testWidgets(
+        'with an empty cart, attaches this table to the cart immediately '
+        '(no confirmation needed)', (tester) async {
+      final fakeTableService =
+          _FakeTableService(_table(id: 1, tableNumber: 'T3'));
+      final container = await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 102, status: 'open'),
+          HeldOrder(id: 103, status: 'open'),
+        ],
+        onOrderTap: (_) {},
+        tableService: fakeTableService,
+      );
+
+      await tester.tap(find.byIcon(Icons.add_circle_outline));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing,
+          reason: 'an empty cart has nothing to confirm discarding');
+      expect(fakeTableService.searchCalls, ['T1']);
+      expect(container.read(cartProvider).tableId, 1);
+      expect(container.read(tableSelectionProvider)?.id, 1);
+    });
+
+    testWidgets(
+        'with items already in the cart, asks for confirmation naming this '
+        'table before touching anything', (tester) async {
+      final fakeTableService =
+          _FakeTableService(_table(id: 1, tableNumber: 'T1'));
+      final container = await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: const [],
+        onOrderTap: (_) {},
+        tableService: fakeTableService,
+      );
+      container.read(cartProvider.notifier).addItem(CartItem(
+            id: 'walkin-item',
+            product: Product.sample(),
+            qty: 1,
+            addedAt: DateTime.now().millisecondsSinceEpoch,
+          ));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.add_circle_outline));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Start a new order?'), findsOneWidget);
+      expect(find.textContaining('T1'), findsWidgets);
+      // Nothing touched yet — the cashier hasn't confirmed.
+      expect(container.read(cartProvider).items, isNotEmpty);
+      expect(container.read(cartProvider).tableId, isNull);
+      expect(fakeTableService.searchCalls, isEmpty);
+    });
+
+    testWidgets('Cancel on the confirmation leaves the cart untouched',
+        (tester) async {
+      final fakeTableService =
+          _FakeTableService(_table(id: 1, tableNumber: 'T1'));
+      final container = await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: const [],
+        onOrderTap: (_) {},
+        tableService: fakeTableService,
+      );
+      container.read(cartProvider.notifier).addItem(CartItem(
+            id: 'walkin-item',
+            product: Product.sample(),
+            qty: 1,
+            addedAt: DateTime.now().millisecondsSinceEpoch,
+          ));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.add_circle_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(cartProvider).items, isNotEmpty);
+      expect(container.read(cartProvider).tableId, isNull);
+      expect(fakeTableService.searchCalls, isEmpty);
+    });
+
+    testWidgets(
+        'Confirm on the confirmation clears the cart and attaches this table',
+        (tester) async {
+      final fakeTableService =
+          _FakeTableService(_table(id: 1, tableNumber: 'T1'));
+      final container = await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: const [],
+        onOrderTap: (_) {},
+        tableService: fakeTableService,
+      );
+      container.read(cartProvider.notifier).addItem(CartItem(
+            id: 'walkin-item',
+            product: Product.sample(),
+            qty: 1,
+            addedAt: DateTime.now().millisecondsSinceEpoch,
+          ));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.add_circle_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(cartProvider).items, isEmpty);
+      expect(container.read(cartProvider).tableId, 1);
+      expect(container.read(tableSelectionProvider)?.id, 1);
+    });
+  });
+
+  group('Print Bill exchange rate', () {
+    testWidgets(
+        'a USD table bill preview shows the live KHR exchange rate and '
+        'riel total', (tester) async {
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(), // $11.50 combined total
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 102, status: 'open'),
+          HeldOrder(id: 103, status: 'open'),
+        ],
+        onOrderTap: (_) {},
+        extraOverrides: [
+          companyProfileProvider.overrideWith((ref) async => <String, dynamic>{}),
+          tenderCurrenciesProvider.overrideWith((ref) async => {
+                'USD': const TenderCurrency(code: 'USD', symbol: r'$', ratePerUsd: 1),
+                'KHR': const TenderCurrency(code: 'KHR', symbol: '៛', ratePerUsd: 4100),
+              }),
+        ],
+      );
+
+      await tester.tap(find.text('Print Bill'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Exchange rate'), findsOneWidget);
+      expect(find.text('1 USD = 4,100 KHR'), findsOneWidget);
+      // $11.50 * 4,100 = 47,150 riel.
+      expect(find.textContaining('47,150'), findsOneWidget);
+    });
+  });
+}

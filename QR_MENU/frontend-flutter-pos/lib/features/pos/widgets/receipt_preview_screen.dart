@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
+import '../models/dining_session_models.dart';
 import '../services/print_service.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/receipt_bitmap_renderer.dart';
+import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
 import 'receipt_paper_view.dart';
@@ -33,6 +38,13 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   final String? invoiceNumber;
   final String cashierName;
   final List<CartItem>? saleItems;
+
+  /// Table-session combined bill items — when non-null, used INSTEAD of
+  /// [saleItems] to build the view model (see [_buildViewModel]), via
+  /// [ReceiptViewModel.fromSessionBill]. Set by the table-session Pay/
+  /// Credit flow (`payment_screen.dart`'s session branch) so the printed
+  /// receipt shows every order's items, not just one Sale's.
+  final List<DiningSessionBillItem>? sessionItems;
   final String? businessName;
   final String? businessAddress;
   final String? businessPhone;
@@ -69,6 +81,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     this.invoiceNumber,
     this.cashierName = '',
     this.saleItems,
+    this.sessionItems,
     this.businessName,
     this.businessAddress,
     this.businessPhone,
@@ -84,7 +97,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   });
 
   ReceiptViewModel _buildViewModel(
-      AppLanguage language, AppLocalizations l10n) {
+      AppLanguage language, AppLocalizations l10n, double? localKhrUsdRate) {
     final items = saleItems ?? [];
     final splitsPaid = splits.fold(0.0, (sum, s) => sum + s.amount);
     final totalPaid = paidAmountOverride ?? splitsPaid;
@@ -93,6 +106,32 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     final now = DateTime.now();
     final dispDate = saleDate ?? formatReceiptDate(now);
     final dispTime = saleTime ?? formatReceiptTime(now);
+
+    final sessionBillItems = sessionItems;
+    if (sessionBillItems != null) {
+      return ReceiptViewModel.fromSessionBill(
+        language: language,
+        l10n: l10n,
+        items: sessionBillItems,
+        total: total,
+        subtotal: subtotal,
+        taxAmount: taxAmount,
+        paidAmount: totalPaid,
+        changeAmount: change,
+        invoiceNumber: invoiceNumber,
+        cashierName: cashierName,
+        businessName: businessName,
+        businessAddress: businessAddress,
+        businessPhone: businessPhone,
+        website: website,
+        currency: currency,
+        saleDate: dispDate,
+        saleTime: dispTime,
+        tableNumber: tableNumber,
+        exchangeRateKhr: exchangeRateKhr,
+        localKhrUsdRate: localKhrUsdRate,
+      );
+    }
 
     return ReceiptViewModel.fromCart(
       language: language,
@@ -118,6 +157,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       saleTime: dispTime,
       tableNumber: tableNumber,
       exchangeRateKhr: exchangeRateKhr,
+      localKhrUsdRate: localKhrUsdRate,
     );
   }
 
@@ -125,7 +165,9 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final language = ref.watch(appLanguageProvider);
-    final receipt = _buildViewModel(language, l10n);
+    final localKhrUsdRate = ref.watch(khrUsdExchangeRateProvider);
+    final receipt = _buildViewModel(language, l10n, localKhrUsdRate);
+    final scaleOffset = ref.watch(printFontScaleOffsetProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F6),
@@ -135,15 +177,16 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         // foregroundColor: Colors.black87,
         elevation: 0.5,
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
             icon: const Icon(Icons.content_copy, size: 20),
             tooltip: l10n.commonClose,
-            onPressed: () => _printReceipt(context, ref, receipt),
+            onPressed: () => _printReceipt(context, ref, receipt, scaleOffset),
           ),
           IconButton(
             icon: const Icon(Icons.print, size: 22),
             tooltip: l10n.receiptPrint,
-            onPressed: () => _printReceipt(context, ref, receipt),
+            onPressed: () => _printReceipt(context, ref, receipt, scaleOffset),
           ),
           IconButton(
             icon: const Icon(Icons.close, size: 22),
@@ -154,7 +197,12 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-          child: ReceiptPaperView(receipt: receipt, width: 300),
+          child: ReceiptPaperView(
+            receipt: receipt,
+            width: 300,
+            typography: ReceiptTypography.from(
+                ReceiptFontSizes.mm80.scaled(scaleOffset)),
+          ),
         ),
       ),
     );
@@ -171,10 +219,11 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ReceiptViewModel receipt,
+    double scaleOffset,
   ) {
     HapticFeedback.mediumImpact();
     Clipboard.setData(ClipboardData(text: _plainTextReceipt(receipt)));
-    _printPdfOrThermal(context, ref, receipt);
+    _printPdfOrThermal(context, ref, receipt, scaleOffset);
   }
 
   String _plainTextReceipt(ReceiptViewModel r) {
@@ -228,6 +277,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ReceiptViewModel receipt,
+    double scaleOffset,
   ) async {
     try {
       final config = await ref.read(thermalPrinterServiceProvider).loadConfig();
@@ -237,9 +287,9 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         // Same PrintService.buildReceiptPdf a reprint from receipts_screen.dart
         // uses — one PDF receipt design in the app, not a second "lightweight"
         // one that visually disagrees with what's on screen.
-        final pdfBytes = await ref
-            .read(printServiceProvider)
-            .buildReceiptPdf(receipt, config.paperSize, context: context);
+        final pdfBytes = await ref.read(printServiceProvider).buildReceiptPdf(
+            receipt, config.paperSize,
+            context: context, scaleOffset: scaleOffset);
         final ok = await PrintService.showNativePrintDialog(
           pdfBytes,
           name: 'receipt_${invoiceNumber ?? "preview"}',
@@ -250,9 +300,9 @@ class ReceiptPreviewScreen extends ConsumerWidget {
           );
         }
       } else {
-        await ref
-            .read(thermalPrinterServiceProvider)
-            .printReceipt(context, receipt, config);
+        await ref.read(thermalPrinterServiceProvider).printReceipt(
+            context, receipt, config,
+            scaleOffset: scaleOffset);
       }
     } catch (e) {
       debugPrint('Print failed: $e');

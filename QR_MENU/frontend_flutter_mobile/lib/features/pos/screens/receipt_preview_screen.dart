@@ -4,13 +4,16 @@ import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/cart_models.dart';
 import '../services/print_service.dart';
-import '../services/printing/thermal_printer_service.dart';
 import '../services/printing/printer_profile.dart';
+import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
+import '../services/printing/thermal_printer_service.dart';
 import '../widgets/receipt_paper_view.dart';
 
 /// One authorized payment split, for the receipt's payment breakdown —
@@ -145,9 +148,10 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         );
         return;
       }
-      final pdfBytes = await ref
-          .read(printServiceProvider)
-          .buildReceiptPdf(receipt, config.paperSize, context: context);
+      final pdfBytes = await ref.read(printServiceProvider).buildReceiptPdf(
+          receipt, config.paperSize,
+          context: context,
+          scaleOffset: ref.read(printFontScaleOffsetProvider));
       await Printing.layoutPdf(
         onLayout: (_) => pdfBytes,
         name: 'receipt_${receipt.invoiceNumber}',
@@ -166,12 +170,14 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     final receipt = _buildViewModel(context, ref);
+    final scaleOffset = ref.watch(printFontScaleOffsetProvider);
     return Scaffold(
       backgroundColor: PosTheme.backgroundPageOf(context),
       appBar: AppBar(
         title: Text(context.l10n.receiptsScreenPrintReceipt),
         elevation: 0.5,
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
             icon: _printing
                 ? const SizedBox(
@@ -191,7 +197,13 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: PosTheme.spacingLg),
-        child: Center(child: ReceiptPaperView(receipt: receipt)),
+        child: Center(
+          child: ReceiptPaperView(
+            receipt: receipt,
+            typography: ReceiptTypography.from(
+                ReceiptFontSizes.mm80.scaled(scaleOffset)),
+          ),
+        ),
       ),
     );
   }

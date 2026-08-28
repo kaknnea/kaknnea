@@ -78,6 +78,8 @@
   "settingsCurrencies": "Currencies",
   "settingsCurrencySymbol": "Symbol",
   "settingsExchangeRatePerUsd": "Exchange rate (per 1 USD)",
+  "settingsDisplayExchangeRate": "Display Exchange Rate (KHR)",
+  "settingsDisplayExchangeRateHelp": "Shown as an informational USD amount on KHR receipts and bills. Saved on this device only — does not affect payment totals.",
   "settingsDarkMode": "Dark mode",
   "settingsLanguage": "App language",
   "settingsMainColor": "Main Color",
@@ -137,6 +139,28 @@
   "posScannerReady": "Scanner ready — scan a code or type it and press Enter",
   "posConnectScanner": "Connect / focus barcode scanner",
   "posNotificationsComingSoon": "Notifications coming soon",
+  "orderNotificationsEmpty": "No new orders yet",
+  "orderNotificationsTableLabel": "Table",
+  "orderNotificationsOrderLabel": "Order",
+  "orderNotificationsItemsCount": "{count} item(s)",
+  "@orderNotificationsItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "orderNotificationsSourceCustomer": "Customer",
+  "orderNotificationsSourceWaiter": "Waiter",
+  "orderNotificationsSourcePos": "POS",
+  "orderNotificationsClose": "Close",
+  "orderNotificationsAccept": "Accept",
+  "orderNotificationsReject": "Reject",
+  "orderNotificationsRejectConfirmTitle": "Reject this order?",
+  "orderNotificationsRejectConfirmBody": "The customer's order will be marked as rejected. This cannot be undone.",
+  "orderNotificationsAccepted": "Order accepted",
+  "orderNotificationsRejected": "Order rejected",
+  "orderNotificationsActionFailed": "Couldn't update this order. Please try again.",
   "cartSubtotal": "Subtotal",
   "cartDiscount": "Discount",
   "cartTax": "Tax",
@@ -181,7 +205,7 @@
   "receiptReprint": "Reprint",
   "receiptExchangeRate": "Exchange rate",
   "receiptTicketNumber": "Ticket",
-  "receiptBillHeaderTitle": "BILL / CHECK",
+  "receiptBillHeaderTitle": "*** PRE-PAYMENT BILL ***",
   "receiptPaymentStatus": "Payment Status",
   "receiptUnpaid": "UNPAID",
   "receiptBillDisclaimer": "This is a bill for payment. It is NOT a payment receipt.",
@@ -1562,6 +1586,16 @@
     }
   },
   "openTicketPageRestore": "Restore",
+  "openTicketPageCombineTables": "Combine Tables",
+  "openTicketPageCombineTablesHint": "Select 2 or more tables to pay together",
+  "openTicketPagePayCombinedButton": "Pay Combined ({count})",
+  "@openTicketPagePayCombinedButton": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
   "paginationFirstPage": "First page",
   "paginationLastPage": "Last page",
   "paginationNextPage": "Next page",
@@ -1939,6 +1973,13 @@
   "receiptsScreenThankYouFooter": "Thank you ❤️",
   "receiptsScreenTotalRielLabel": "Total (Riel)",
   "receiptsScreenWalkIn": "Walk-in",
+  "receiptsScreenBillNumber": "Bill: {billNumber}",
+  "@receiptsScreenBillNumber": {
+    "description": "Shown under a sale in the Receipts list when it was settled as part of a combined dining-session bill, so multiple sales sharing one bill number are visually identifiable as belonging together.",
+    "placeholders": {
+      "billNumber": {"type": "String"}
+    }
+  },
   "roleManagementScreenEmpty": "No roles found",
   "roleManagementScreenListHeader": "Role List",
   "roleManagementScreenNoMatch": "No matching roles found",
@@ -2405,11 +2446,68 @@
   "heldTicketsBillPrintedBadge": "BILL PRINTED",
   "heldTicketsQrOrderBadge": "QR ORDER",
   "heldTicketsBillPreviewTitle": "Bill Preview",
+  "heldTicketsSessionBadge": "SESSION",
+  "heldTicketsSessionTitle": "Table {table}",
+  "@heldTicketsSessionTitle": {
+    "placeholders": {
+      "table": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsSessionOrdersCount": "{count} orders",
+  "@heldTicketsSessionOrdersCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsSessionPayButton": "Pay Bill",
+  "heldTicketsSessionCreditButton": "Credit",
+  "heldTicketsSessionNewOrderTooltip": "New order for this table",
+  "heldTicketsSessionNewOrderConfirmTitle": "Start a new order?",
+  "heldTicketsSessionNewOrderConfirmBody": "Your current cart has items that haven't been held or sent yet. Starting a new order for {table} will clear them. Continue?",
+  "@heldTicketsSessionNewOrderConfirmBody": {
+    "placeholders": {
+      "table": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsSessionNewOrderFailed": "Couldn't start a new order: {error}",
+  "@heldTicketsSessionNewOrderFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsSendToKitchenButton": "Send to Kitchen",
+  "heldTicketsSendToKitchenSuccess": "Sent {count} order(s) to kitchen",
+  "@heldTicketsSendToKitchenSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsUnsentOrderBadge": "NEW",
   "modifierSheetQuantity": "Quantity",
   "modifierSheetNoteHint": "Add a note...",
   "modifierSheetValidationError": "Please select an option for all required modifiers.",
   "modifierSheetLineTotal": "Line Total",
   "modifierSheetUpdate": "Update",
+  "modifierSheetApplyToAll": "Apply to all",
+  "modifierSheetCustomizeEach": "Customize each",
+  "modifierSheetUnitNumber": "Unit {number}",
+  "@modifierSheetUnitNumber": {
+    "placeholders": {
+      "number": {
+        "type": "Object"
+      }
+    }
+  },
   "phoneScannerConnecting": "Connecting POS to scanner relay...",
   "phoneScannerWaiting": "Waiting for phone scanner",
   "phoneScannerStartFailed": "Could not start phone scanner session",

@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../models/dining_session_models.dart';
 import '../models/reservation_models.dart';
 import '../models/table_models.dart';
 import '../providers/cart_provider.dart';
+import '../providers/held_ticket_provider.dart';
 import '../providers/reservation_provider.dart';
 import '../providers/table_provider.dart';
 import '../providers/table_selection_provider.dart';
+import '../services/dining_session_service.dart';
+import '../widgets/dining_session_ticket_card.dart';
 import '../widgets/table_reservation_badge.dart';
 
 /// Full-screen table picker pushed from the cart's Table chip (replaces the
@@ -41,7 +45,78 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
     // tableProvider is a shared singleton, so a stale cached page would
     // otherwise show tables as AVAILABLE after another till occupied them.
     Future.microtask(() => ref.read(tableProvider.notifier).search());
-    Future.microtask(() => ref.read(reservationProvider.notifier).load(scope: 'today'));
+    Future.microtask(
+        () => ref.read(reservationProvider.notifier).load(scope: 'today'));
+  }
+
+  /// Tapping an OCCUPIED table shows what's actually holding it — its
+  /// active dining session ("the ticket"), with the same combined-orders
+  /// card, Pay/Credit actions, and bill preview the Open Tickets dialog
+  /// already renders for it (see [DiningSessionTicketCard]) — instead of
+  /// just an "in use" toast that gave staff no way to act on it. Tapping an
+  /// order chip inside resumes that specific order into the cart, exactly
+  /// like the Open Tickets dialog's own onOrderTap, then leaves this picker
+  /// entirely so the cart underneath shows the resumed order right away.
+  Future<void> _showActiveTicket(RestaurantTable table) async {
+    final l10n = context.l10n;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    DiningSession? session;
+    try {
+      session =
+          await ref.read(diningSessionServiceProvider).getActive(table.id);
+    } catch (_) {
+      session = null;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(); // close the loading spinner
+
+    if (session == null) {
+      // Occupied by something other than an open session (e.g. stale
+      // status, or a table held directly through the older ticket flow) —
+      // fall back to the plain notice rather than showing an empty sheet.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.tableSelectorInUse(table.displayText)),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
+    await ref.read(heldTicketProvider.notifier).loadHeldTickets();
+    if (!mounted) return;
+    final tickets = ref.read(heldTicketProvider).tickets;
+    final activeSession = session;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(
+          left: PosTheme.spacingLg,
+          right: PosTheme.spacingLg,
+          top: PosTheme.spacingLg,
+          bottom: MediaQuery.of(sheetContext).viewInsets.bottom +
+              PosTheme.spacingLg,
+        ),
+        child: SingleChildScrollView(
+          child: DiningSessionTicketCard(
+            session: activeSession,
+            tickets: tickets,
+            onOrderTap: (order) {
+              ref.read(heldTicketProvider.notifier).restoreTicket(order);
+              Navigator.of(sheetContext).pop(); // close the sheet
+              Navigator.of(context).pop(); // leave the table picker
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   void _confirm() {
@@ -204,6 +279,7 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
           selected: _pending?.id == table.id,
           reservation: findActiveReservationForTable(reservations, table.id),
           onTap: () => setState(() => _pending = table),
+          onOccupiedTap: () => _showActiveTicket(table),
         );
       },
     );
@@ -260,15 +336,23 @@ class _TableGridTile extends StatelessWidget {
     required this.table,
     required this.selected,
     required this.onTap,
+    required this.onOccupiedTap,
     this.reservation,
   });
 
   final RestaurantTable table;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Tapping an OCCUPIED table opens its active ticket instead of the plain
+  /// "in use" notice — see [_TableSelectionScreenState._showActiveTicket].
+  /// RESERVED/OUT_OF_ORDER tables (occupied by something other than an open
+  /// order) still fall back to the notice below.
+  final VoidCallback onOccupiedTap;
   final Reservation? reservation;
 
   bool get _isAvailable => table.status.toUpperCase() == 'AVAILABLE';
+  bool get _isOccupied => table.status.toUpperCase() == 'OCCUPIED';
 
   @override
   Widget build(BuildContext context) {
@@ -285,12 +369,15 @@ class _TableGridTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(PosTheme.radiusLarge),
         onTap: _isAvailable
             ? onTap
-            : () => ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.tableSelectorInUse(table.displayText)),
-                    backgroundColor: PosTheme.errorRed,
-                  ),
-                ),
+            : _isOccupied
+                ? onOccupiedTap
+                : () => ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content:
+                            Text(l10n.tableSelectorInUse(table.displayText)),
+                        backgroundColor: PosTheme.errorRed,
+                      ),
+                    ),
         child: Container(
           padding: const EdgeInsets.all(PosTheme.spacingMd),
           decoration: BoxDecoration(

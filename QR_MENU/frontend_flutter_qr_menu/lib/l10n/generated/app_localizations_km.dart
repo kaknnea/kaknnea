@@ -141,6 +141,17 @@ class AppLocalizationsKm extends AppLocalizations {
   String get productDescriptionEmpty => '';
 
   @override
+  String get modifierSheetApplyToAll => 'អនុវត្តលើទាំងអស់';
+
+  @override
+  String get modifierSheetCustomizeEach => 'កំណត់ដោយឡែកនីមួយៗ';
+
+  @override
+  String modifierSheetUnitNumber(num number) {
+    return 'ឯកតា $number';
+  }
+
+  @override
   String get productCardOutOfStock => 'អស់ពីស្តុក';
 
   @override

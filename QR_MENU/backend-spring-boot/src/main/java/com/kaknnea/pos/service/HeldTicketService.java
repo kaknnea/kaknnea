@@ -11,6 +11,7 @@ import com.kaknnea.pos.domain.TicketOperationLog;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.HeldTicketDtos;
 import com.kaknnea.pos.exception.ApiException;
+import com.kaknnea.pos.repository.CurrencySettingRepository;
 import com.kaknnea.pos.repository.PredefinedTicketRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.ProductRepository;
@@ -52,6 +53,8 @@ public class HeldTicketService {
     private final UserRepository userRepository;
     private final PredefinedTicketRepository predefinedTicketRepository;
     private final TicketOperationLogRepository ticketOperationLogRepository;
+    private final DiningSessionService diningSessionService;
+    private final CurrencySettingRepository currencySettingRepository;
     private ObjectMapper objectMapper;
 
     public HeldTicketService(SaleRepository saleRepository,
@@ -62,6 +65,8 @@ public class HeldTicketService {
             UserRepository userRepository,
             PredefinedTicketRepository predefinedTicketRepository,
             TicketOperationLogRepository ticketOperationLogRepository,
+            DiningSessionService diningSessionService,
+            CurrencySettingRepository currencySettingRepository,
             ObjectMapper objectMapper) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
@@ -71,6 +76,8 @@ public class HeldTicketService {
         this.userRepository = userRepository;
         this.predefinedTicketRepository = predefinedTicketRepository;
         this.ticketOperationLogRepository = ticketOperationLogRepository;
+        this.diningSessionService = diningSessionService;
+        this.currencySettingRepository = currencySettingRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -96,10 +103,32 @@ public class HeldTicketService {
         Sale sale = idOverride == null
                 ? resolveSaleForUpsert(request)
                 : saleRepository.findById(idOverride).orElseThrow(() -> new ApiException("Ticket not found"));
+        // Frozen once, only on the very first save of a brand-new ticket —
+        // never on a later update to the same one (a ticket held, edited,
+        // and re-held must keep showing the rate that was actually in
+        // effect when it was first created, not whatever's in Settings by
+        // the time it's finally paid). This is the POS product-grid "Hold"
+        // path (POST /api/pos/open-tickets) — SaleService#create/
+        // #createEstimate already do the equivalent for their own creation
+        // paths; before this, a ticket created here never got a rate at
+        // all, so its printed receipt/bill silently never showed one.
+        if (sale.getId() == null) {
+            sale.setExchangeRateKhr(
+                    com.kaknnea.pos.util.ExchangeRateUtil.currentKhrRate(currencySettingRepository));
+        }
         User currentActor = getCurrentActor();
 
         if (!OPEN_STATUSES.contains(sale.getStatus()) && sale.getId() != null) {
             throw new ApiException("Only open tickets can be updated");
+        }
+        // A rejected order stays status HOLD (see SaleService#reject) even
+        // though it's excluded from the session's billable total, so the
+        // OPEN_STATUSES check above alone doesn't catch it once its table's
+        // session has since been paid/credited and closed — check the
+        // session directly so a closed tab can never receive another edit.
+        if (sale.getId() != null && sale.getDiningSession() != null
+                && "CLOSED".equals(sale.getDiningSession().getStatus())) {
+            throw new ApiException("Cannot update this ticket — its dining session has already been closed");
         }
 
         sale.setStatus(normalizeOpenStatus(request.getStatus()));
@@ -137,11 +166,28 @@ public class HeldTicketService {
                     newTable == null ? null : newTable.getId(),
                     previousTable == null ? null : previousTable.getId());
 
-            if (tableChanged && newTable != null) {
+            // Skipped when the table already has an OPEN dining session —
+            // that's not a conflict, it's this ticket joining that session
+            // as another order (see the "Idempotent per table" comment on
+            // getOrOpenActiveSession just below), exactly what the POS
+            // "+ New Order" action on an occupied table's session card
+            // relies on. Still enforced for a table with no open session,
+            // which is the actual race this guards against: two terminals
+            // both trying to seat a first order at the same table at once.
+            if (tableChanged && newTable != null
+                    && diningSessionService.findActiveSession(newTable.getId()).isEmpty()) {
                 assertTableAvailable(newTable, sale.getId());
             }
 
             sale.setTable(newTable);
+
+            if (newTable != null) {
+                // Idempotent per table — joins the table's already-open
+                // session if one exists, opens a new one otherwise. Runs on
+                // every save (not only tableChanged) so a ticket saved
+                // again against the same table stays correctly linked.
+                sale.setDiningSession(diningSessionService.getOrOpenActiveSession(newTable, currentActor));
+            }
 
             if (tableChanged) {
                 markTableOccupied(newTable);
@@ -213,6 +259,7 @@ public class HeldTicketService {
             target.setShift(source.getShift());
             target.setCustomer(source.getCustomer());
             target.setTable(source.getTable());
+            target.setDiningSession(source.getDiningSession());
             target.setTaxRate(source.getTaxRate());
             target.setCreditTermDays(source.getCreditTermDays());
             target.setDisplayName(targetRequest.getNewTicketName());
@@ -708,9 +755,16 @@ public class HeldTicketService {
     }
 
     /**
-     * Guards against two open tickets holding the same table at once. This
-     * backs up the client-side check in the table picker (which already
-     * hides non-AVAILABLE tables) for races between terminals.
+     * Guards against two open tickets holding the same table at once — only
+     * called (see the call site above) when the table has no open dining
+     * session yet, i.e. this would be its *first* order. Backs up the
+     * client-side check in the table picker (which already hides
+     * non-AVAILABLE tables) for races between terminals both trying to seat
+     * a first order at the same table simultaneously. Once a table has an
+     * open session, adding further orders to it is expected (multiple
+     * orders per table/session is the whole point of dining sessions — see
+     * WaiterOrderService, and the POS "+ New Order" session-card action),
+     * so this is deliberately not called for that case.
      */
     private void assertTableAvailable(RestaurantTable table, Long excludeSaleId) {
         long occupied = saleRepository.countActiveByTableIdExcluding(table.getId(), excludeSaleId);

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.util;
 
 import com.kaknnea.pos.domain.CustomerAdjustment;
+import com.kaknnea.pos.domain.DiningSession;
 import com.kaknnea.pos.domain.GoodsReceipt;
 import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.PurchaseOrder;
@@ -67,6 +68,41 @@ public final class DocumentNumberUtil {
             return format("PAY", payment.getId());
         }
         return raw;
+    }
+
+    /** One receipt number per dining-session bill payment, keyed off the session's own id — same convention as every other document here. */
+    public static String billNumber(DiningSession session) {
+        if (session == null) {
+            return null;
+        }
+        return format("BILL", session.getId());
+    }
+
+    /**
+     * The stable ticket number for a table's whole dining session — keyed
+     * off the session's own id, so it stays the same across every order
+     * (Sale) placed under it, from the first order until the session
+     * closes. This is the number staff should see as "the ticket" (e.g.
+     * TK-2026-00007), distinct from each individual order's own {@link
+     * #heldTicketNumber(Sale)} (e.g. TKT-2026-00012) — a table with three
+     * orders open has one ticketNumber and three held-ticket numbers.
+     */
+    public static String ticketNumber(DiningSession session) {
+        if (session == null) {
+            return null;
+        }
+        return format("TK", session.getId());
+    }
+
+    /**
+     * One receipt number for a combined multi-table payment — keyed off the
+     * lowest id among the settled sessions. Safe to reuse as a stable
+     * identifier: once a session is paid it's CLOSED forever (see
+     * DiningSessionService), so that session's id can anchor at most one
+     * combined bill number, ever.
+     */
+    public static String combinedBillNumber(Long anchorSessionId) {
+        return format("CBILL", anchorSessionId);
     }
 
     public static String purchaseOrderNumber(PurchaseOrder order) {

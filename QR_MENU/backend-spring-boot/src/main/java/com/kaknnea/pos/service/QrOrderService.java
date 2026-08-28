@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
  * mirrors HeldTicketService's shape (find-or-create an open Sale, sync
  * lines, recalc via TaxCalculator, log the operation) rather than
  * introducing a parallel order model — a submitted QR order IS a normal
- * held ticket (status HOLD, orderSource QR_SELF_ORDER) so the existing POS
+ * held ticket (status HOLD, orderSource CUSTOMER) so the existing POS
  * open-ticket screen shows it with zero changes to that pipeline.
  */
 @Service
@@ -57,6 +57,7 @@ public class QrOrderService {
     private final QrOrderBroadcastService broadcastService;
     private final ProductService productService;
     private final SaleService saleService;
+    private final DiningSessionService diningSessionService;
     private final ObjectMapper objectMapper;
 
     public QrOrderService(TableRepository tableRepository,
@@ -68,6 +69,7 @@ public class QrOrderService {
             QrOrderBroadcastService broadcastService,
             ProductService productService,
             SaleService saleService,
+            DiningSessionService diningSessionService,
             ObjectMapper objectMapper) {
         this.tableRepository = tableRepository;
         this.saleRepository = saleRepository;
@@ -78,6 +80,7 @@ public class QrOrderService {
         this.broadcastService = broadcastService;
         this.productService = productService;
         this.saleService = saleService;
+        this.diningSessionService = diningSessionService;
         this.objectMapper = objectMapper;
     }
 
@@ -153,6 +156,41 @@ public class QrOrderService {
         return response;
     }
 
+    /**
+     * Finds-or-creates the Sale this submission belongs to, appends its
+     * lines, and saves — see {@link SaleRepository#findOpenQrSalesForTable}
+     * for exactly which existing Sale (if any) counts as still appendable.
+     *
+     * <p>The boundary matters: a Sale only stays appendable while it's
+     * still {@code SUBMITTED} (or has no acceptance workflow at all).
+     * Once {@link SaleService#accept} turns it {@code ACCEPTED}, {@link
+     * KitchenTicketService#create} has already snapshotted its lines into
+     * a {@link com.kaknnea.pos.domain.KitchenTicket} — see that class's doc
+     * comment: there is no line-resync mechanism, so silently appending
+     * more items to an already-accepted Sale would mean the kitchen never
+     * learns about them. Once that line is crossed, a further QR
+     * submission always starts a brand-new Sale instead ({@code created =
+     * true} here, which the customer app surfaces as "New" rather than
+     * "Updated" — see {@code order_sent_screen.dart}'s doc comment on the
+     * QR menu app) — still attached to the table's same open {@link
+     * com.kaknnea.pos.domain.DiningSession} via {@link
+     * DiningSessionService#getOrOpenActiveSession} below, so the table's
+     * ticket identity never changes, only which Sale a given order lives
+     * on. This exactly mirrors {@link WaiterOrderService}'s own
+     * new-Sale-per-submission behavior once review has started; the two
+     * only differ in that a QR order additionally merges consecutive
+     * still-pending rounds from what the customer app treats as one
+     * ongoing "my order" (see {@code confirm_screen.dart}'s doc comment on
+     * that app), rather than starting a new Sale on every tap.
+     *
+     * <p>Known limitation: because an anonymous QR order carries no
+     * per-customer/device identity (see {@link Sale#getCreatedBy()}
+     * staying null here), two different guests at the same table who both
+     * submit before either order has been reviewed will merge into one
+     * Sale — there is no way for the backend to tell them apart at that
+     * point. Once any order is reviewed, later submissions correctly
+     * separate again as described above.
+     */
     private QrPublicDtos.QrOrderResponse applyOrder(RestaurantTable table, QrPublicDtos.QrOrderSubmitRequest request) {
         List<Sale> openQrSales = saleRepository.findOpenQrSalesForTable(table.getId());
         Sale sale = openQrSales.isEmpty() ? null : openQrSales.get(0);
@@ -160,9 +198,15 @@ public class QrOrderService {
         if (sale == null) {
             sale = new Sale();
             sale.setStatus("HOLD");
-            sale.setOrderSource("QR_SELF_ORDER");
+            sale.setOrderSource("CUSTOMER");
             sale.setOrderMode("DINE_IN");
             sale.setTable(table);
+            // No staff actor for an anonymous customer order — mirrors
+            // Sale.createdBy staying null for QR self-orders (V118).
+            sale.setDiningSession(diningSessionService.getOrOpenActiveSession(table, null));
+            // Starts the accept/reject workflow — see Sale.acceptanceStatus
+            // and SaleService#accept/#reject.
+            sale.setAcceptanceStatus("SUBMITTED");
             sale.setSubtotal(BigDecimal.ZERO);
             sale.setDiscountAmount(BigDecimal.ZERO);
             sale.setTaxAmount(BigDecimal.ZERO);
@@ -194,11 +238,27 @@ public class QrOrderService {
 
         logOperation(saved, request.getRoundId());
         broadcastService.broadcast(created ? "NEW_QR_ORDER" : "QR_ORDER_UPDATED", saved, addedItemCount);
+        if (created) {
+            // General "a new order arrived" event, alongside the QR-
+            // specific one above (kept for backward compat with the
+            // already-shipped Flutter POS client) — see
+            // QrOrderBroadcastService's doc comment.
+            broadcastService.broadcast("NEW_ORDER", saved, addedItemCount);
+        }
 
         return toOrderResponse(saved, created, addedItemCount);
     }
 
-    private int appendLines(Sale sale, List<QrPublicDtos.OrderItemRequest> items, String roundId) {
+    /**
+     * Package-private (not {@code private}) so {@link WaiterOrderService}
+     * can reuse this exact product/modifier resolution and pricing logic
+     * for staff-submitted orders, rather than duplicating it — a waiter's
+     * device sends the same "productId + quantity + modifier selections"
+     * shape a customer's QR menu does (see {@code WaiterOrderDtos}), and
+     * these rules must not be able to drift between the two submission
+     * paths.
+     */
+    int appendLines(Sale sale, List<QrPublicDtos.OrderItemRequest> items, String roundId) {
         int totalQty = 0;
         for (QrPublicDtos.OrderItemRequest item : items) {
             if (item.getQuantity() == null || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
@@ -282,8 +342,13 @@ public class QrOrderService {
         return new ModifierResolution(resolved, priceDelta);
     }
 
-    /** Mirrors HeldTicketService.recalculateTotals — same convention (lineTotal already net, TaxCalculator per line). */
-    private void recalculateTotals(Sale sale) {
+    /**
+     * Mirrors HeldTicketService.recalculateTotals — same convention
+     * (lineTotal already net, TaxCalculator per line). Package-private —
+     * see {@link #appendLines}'s doc comment; also reused by
+     * {@link WaiterOrderService}.
+     */
+    void recalculateTotals(Sale sale) {
         BigDecimal subtotal = sale.getLines().stream()
                 .map(SaleLine::getLineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
@@ -16,10 +17,13 @@ import '../services/sale_service.dart';
 import '../services/settings_service.dart';
 import '../services/print_service.dart';
 import '../providers/cart_provider.dart';
+import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
 import '../providers/waiting_ticket_provider.dart' as waiting;
 import '../models/cart_models.dart';
+import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
+import '../services/printing/receipt_view_model.dart';
 import '../utils/credit_status.dart';
 import '../widgets/receipt_preview_screen.dart';
 import '../providers/customer_display_provider.dart';
@@ -207,8 +211,52 @@ class PaymentScreen extends ConsumerStatefulWidget {
   /// Backend id of the held ticket this cart was resumed from, if any —
   /// once payment succeeds, that ticket is released (see
   /// `_submitSaleToBackend`) so it doesn't linger as a phantom
-  /// in-progress entry that can never be resumed again.
+  /// in-progress entry that can never be resumed again. Always null
+  /// alongside [sessionId] — a session settlement never goes through the
+  /// per-Sale held-ticket release path (see [sessionId]'s doc comment).
   final int? heldTicketId;
+
+  /// When set, this screen settles a table's whole open dining-session bill
+  /// instead of a single Sale: [_submitSaleToBackend]/[_submitCreditSale]
+  /// route to [DiningSessionsNotifier.payOpenBill]/`.creditOpenBill`
+  /// (`POST /api/pos/dining-sessions/{id}/pay|credit`) rather than the
+  /// normal create-Sale -> pay/credit -> release-held-ticket flow — see
+  /// `dining_session_ticket_card.dart`, the only place that sets this.
+  /// [total]/[customerId] still mean the same thing (the session's combined
+  /// `openBill.grandTotal`, and the customer to credit the whole bill to),
+  /// so every existing cash/split/credit UI on this screen is reused
+  /// unchanged; only the backend submission and completed-screen receipt
+  /// differ. [waitingNumber]/[heldTicketId] are not meaningful for a
+  /// session (there is no single local cart/ticket this settles) and are
+  /// ignored — see the `sessionId != null` guards around their usage below.
+  final int? sessionId;
+
+  /// When set (instead of [sessionId]), this screen settles SEVERAL tables'
+  /// open dining-session bills together as one combined payment —
+  /// [_submitSaleToBackend] routes to
+  /// [DiningSessionsNotifier.payCombined] (`POST
+  /// /api/pos/dining-sessions/pay-combined`) rather than the single-session
+  /// [DiningSessionsNotifier.payOpenBill]. Always at least two ids; never
+  /// set alongside [sessionId] (single vs. combined are mutually
+  /// exclusive — see `open_ticket_page.dart`'s combine-mode picker, the
+  /// only place that sets this). There is no combined-credit backend
+  /// endpoint, so the "Pay Later" action is hidden whenever this is set —
+  /// every other session-mode UI path ([_isSessionMode]) is otherwise
+  /// shared unchanged with the single-session case.
+  final List<int>? sessionIds;
+
+  /// The combined bill's actual line items, for the on-screen Cart panel —
+  /// session/combined-session mode has no live local cart (a table's whole
+  /// session, potentially several separate Sales, is what's being settled,
+  /// not whatever happens to be in `cartProvider`), so without this the
+  /// panel fell back to `ref.watch(cartProvider)` and showed "Cart is
+  /// empty" even though [total] was correctly the bill's real total. Always
+  /// set alongside [sessionId]/[sessionIds] — see
+  /// `dining_session_ticket_card.dart`, the only place that sets any of
+  /// these three together. Purely a display concern: what's actually
+  /// charged still comes from [total] and the backend's own session-bill
+  /// lookup, never from this list.
+  final List<DiningSessionBillItem>? sessionItems;
 
   const PaymentScreen({
     super.key,
@@ -216,8 +264,11 @@ class PaymentScreen extends ConsumerStatefulWidget {
     this.saleLines,
     this.customerId,
     this.tableId,
-    required this.waitingNumber,
+    this.waitingNumber = 0,
     this.heldTicketId,
+    this.sessionId,
+    this.sessionIds,
+    this.sessionItems,
   });
 
   @override
@@ -242,6 +293,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   // Holds the completed sale response from backend
   SaleResponse? _completedSale;
   ReceiptResponse? _completedReceipt;
+
+  /// Set only for a session-level payment/credit (`widget.sessionId !=
+  /// null`) — the combined bill's line items/subtotal/tax from the
+  /// settlement response, used to build the printed receipt (see the Print
+  /// button and [_autoPrintSessionIfEnabled] below) without ever fetching
+  /// `GET /sales/{id}/receipt` for a single Sale, since a session
+  /// settlement has no single Sale to fetch that for.
+  List<DiningSessionBillItem>? _completedSessionItems;
+  double _completedSessionSubtotal = 0;
+  double _completedSessionTaxAmount = 0;
 
   /// True only while the Print button is waiting on [_ensureCompletedReceipt]
   /// — normally near-instant since the background fetch usually already
@@ -382,6 +443,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           raw == null ? null : _convert(raw, _tenderCurrency, _currency);
     });
   }
+
+  /// True for either a single-session or a combined-session settlement —
+  /// every UI branch that only cares "is this a session settlement, not a
+  /// walk-in Sale" (receipt/print source, waiting-number badge, credit
+  /// eligibility) should check this rather than [PaymentScreen.sessionId]
+  /// alone, so combined payments reuse that UI unchanged. Submission itself
+  /// still branches on which specific field is set — see
+  /// [_submitSessionPayment].
+  bool get _isSessionMode =>
+      widget.sessionId != null || widget.sessionIds != null;
 
   double get _totalPaid => _splits
       .where((s) => s.status == SplitStatus.authorized)
@@ -708,6 +779,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // but the snackbar lingered) — guard the first setState or Flutter throws
     // "setState() called after dispose()".
     if (!mounted) return;
+    // A table-session settlement never creates a new Sale / pays a single
+    // Sale / releases a held ticket — see [_submitSessionPayment] and
+    // [PaymentScreen.sessionId]'s doc comment.
+    if (_isSessionMode) {
+      return _submitSessionPayment();
+    }
     setState(() => _isSubmitting = true);
 
     try {
@@ -867,6 +944,147 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
+  /// Settles a whole table session's open bill in one shot — `POST
+  /// /api/pos/dining-sessions/{id}/pay` — instead of the normal create-
+  /// Sale -> pay -> release-held-ticket dance [_submitSaleToBackend] runs
+  /// for a single Sale. No held ticket to release (the underlying Sales
+  /// are updated/closed in place by the backend), no local waiting-number
+  /// ticket to save (a table session isn't tied to this app's local
+  /// walk-in queue), and no separate receipt fetch needed afterward — the
+  /// session-level response already carries the combined items/totals
+  /// (see [_completedSessionItems]).
+  Future<void> _submitSessionPayment() async {
+    setState(() => _isSubmitting = true);
+    try {
+      final payments = _splits
+          .where((s) => s.status == SplitStatus.authorized)
+          .map((s) => paymentRequestEntry(s, _cashReceived))
+          .toList();
+
+      final sessionIds = widget.sessionIds;
+      if (sessionIds != null) {
+        await _submitCombinedPayment(sessionIds, payments);
+        return;
+      }
+
+      final sessionId = widget.sessionId!;
+      final receipt = await ref
+          .read(diningSessionsProvider.notifier)
+          .payOpenBill(sessionId, payments);
+
+      if (!mounted) return;
+
+      setState(() {
+        _completedSale = SaleResponse(
+          id: sessionId,
+          invoiceNumber: receipt.billNumber,
+          status: 'PAID',
+          grandTotal: receipt.grandTotal,
+          paidAmount: receipt.amountPaid,
+          currency: receipt.currency,
+          createdAt: receipt.paidAt,
+        );
+        _completedSessionItems = receipt.items;
+        _completedSessionSubtotal = receipt.subtotal;
+        _completedSessionTaxAmount = receipt.taxAmount;
+        _paymentState = PaymentState.completed;
+        _isSubmitting = false;
+      });
+
+      ref.read(customerDisplayProvider.notifier).broadcastPaymentCompleted(
+            receiptNumber: receipt.billNumber ?? 'Session #$sessionId',
+            total: receipt.grandTotal,
+            amountPaid: receipt.amountPaid,
+            change: receipt.changeAmount,
+            currencySymbol: currencySymbol(_currency),
+          );
+
+      if (mounted) {
+        unawaited(_autoPrintSessionIfEnabled(context));
+      }
+    } catch (e) {
+      debugPrint('Session payment failed: $e');
+      _handleSessionPaymentFailure(e);
+    }
+  }
+
+  /// The combined-table counterpart of the single-session block above —
+  /// `POST /api/pos/dining-sessions/pay-combined` via
+  /// [DiningSessionsNotifier.payCombined]. Exceptions are left to propagate
+  /// to [_submitSessionPayment]'s own catch block (this is only ever called
+  /// from inside that method's try), so failure handling — snackbar, retry,
+  /// resetting [_isSubmitting] — stays in exactly one place for both the
+  /// single- and combined-session paths.
+  ///
+  /// [CombinedBillReceipt.allItems] flattens every included table's items
+  /// into one list for the existing session-receipt UI/print path — each
+  /// item still carries its own `saleId`/`saleNumber` (see
+  /// [DiningSessionBillItem]), so which table/order an item came from is
+  /// never lost, just not visually grouped by table on this simple receipt
+  /// view.
+  Future<void> _submitCombinedPayment(
+      List<int> sessionIds, List<Map<String, dynamic>> payments) async {
+    final receipt = await ref
+        .read(diningSessionsProvider.notifier)
+        .payCombined(sessionIds, payments);
+
+    if (!mounted) return;
+
+    setState(() {
+      _completedSale = SaleResponse(
+        id: sessionIds.first,
+        invoiceNumber: receipt.combinedBillNumber,
+        status: 'PAID',
+        grandTotal: receipt.grandTotal,
+        paidAmount: receipt.amountPaid,
+        currency: receipt.currency,
+        createdAt: receipt.paidAt,
+      );
+      _completedSessionItems = receipt.allItems;
+      _completedSessionSubtotal = receipt.subtotal;
+      _completedSessionTaxAmount = receipt.taxAmount;
+      _paymentState = PaymentState.completed;
+      _isSubmitting = false;
+    });
+
+    ref.read(customerDisplayProvider.notifier).broadcastPaymentCompleted(
+          receiptNumber:
+              receipt.combinedBillNumber ?? 'Combined #${sessionIds.join('+')}',
+          total: receipt.grandTotal,
+          amountPaid: receipt.amountPaid,
+          change: receipt.changeAmount,
+          currencySymbol: currencySymbol(_currency),
+        );
+
+    if (mounted) {
+      unawaited(_autoPrintSessionIfEnabled(context));
+    }
+  }
+
+  /// Shared failure handling for both [_submitSessionPayment]'s single- and
+  /// combined-session branches — same snackbar/retry/state-reset shape
+  /// [_submitSessionPayment] always had, just extracted so
+  /// [_submitCombinedPayment] doesn't need its own copy.
+  void _handleSessionPaymentFailure(Object e) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.paymentScreenSaleFailed('$e')),
+          backgroundColor: PosTheme.errorRed,
+          action: SnackBarAction(
+            label: context.l10n.commonRetry,
+            textColor: Colors.white,
+            onPressed: _submitSessionPayment,
+          ),
+        ),
+      );
+      setState(() {
+        _paymentState = PaymentState.failed;
+        _isSubmitting = false;
+      });
+    }
+  }
+
   /// Creates the sale (unpaid, same request shape [_submitSaleToBackend]
   /// uses) and immediately converts it to a credit/"pay later" sale via
   /// [SaleService.creditSale] instead of charging it. Kept as its own method
@@ -882,6 +1100,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     String? notes,
   }) async {
     if (_isSubmitting) return;
+    // A table-session credit conversion never creates a new Sale / credits a
+    // single Sale / releases a held ticket — see [_submitSessionCredit] and
+    // [PaymentScreen.sessionId]'s doc comment. [_startCreditSale]'s
+    // customerId-required check above already applies unchanged here.
+    if (widget.sessionId != null) {
+      return _submitSessionCredit(
+        dueDate: dueDate,
+        expiresAt: expiresAt,
+        notes: notes,
+      );
+    }
     setState(() => _isSubmitting = true);
 
     try {
@@ -989,6 +1218,84 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
+  /// Converts a whole table session's open bill to customer debt in one
+  /// shot — `POST /api/pos/dining-sessions/{id}/credit` — instead of the
+  /// normal create-Sale -> credit -> release-held-ticket dance
+  /// [_submitCreditSale] runs for a single Sale. Mirrors
+  /// [_submitSessionPayment]'s shape exactly; see that method's doc comment
+  /// for why no held-ticket release or waiting-number save happens here.
+  Future<void> _submitSessionCredit({
+    required DateTime dueDate,
+    DateTime? expiresAt,
+    String? notes,
+  }) async {
+    setState(() => _isSubmitting = true);
+    try {
+      final sessionId = widget.sessionId!;
+      final receipt =
+          await ref.read(diningSessionsProvider.notifier).creditOpenBill(
+                sessionId,
+                customerId: widget.customerId!,
+                dueDate: _isoDate(dueDate),
+                expiresAt: expiresAt != null ? _isoDate(expiresAt) : null,
+                notes: (notes != null && notes.isNotEmpty) ? notes : null,
+              );
+
+      if (!mounted) return;
+
+      setState(() {
+        _completedSale = SaleResponse(
+          id: sessionId,
+          invoiceNumber: receipt.billNumber,
+          status: 'CREDIT',
+          grandTotal: receipt.grandTotal,
+          paidAmount: 0,
+          customerId: receipt.customerId,
+          customerName: receipt.customerName,
+          currency: receipt.currency,
+          createdAt: receipt.creditedAt,
+          creditDueAt: receipt.dueAt,
+          // A session credit conversion always starts fresh (nothing paid
+          // yet, only just issued) — the backend's `CreditReceiptResponse`
+          // has no computed `creditStatus` of its own (unlike a single
+          // Sale's receipt/detail), so this is the one status a brand-new
+          // credit bill can honestly be.
+          creditStatus: 'OPEN',
+        );
+        _completedSessionItems = receipt.items;
+        _completedSessionSubtotal = receipt.subtotal;
+        _completedSessionTaxAmount = receipt.taxAmount;
+        _paymentState = PaymentState.completed;
+        _isSubmitting = false;
+      });
+
+      ref.read(customerDisplayProvider.notifier).broadcastIdle();
+
+      if (mounted) {
+        unawaited(_autoPrintSessionIfEnabled(context));
+      }
+    } catch (e) {
+      debugPrint('Session credit submission failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.paymentScreenCreditSaleFailed('$e')),
+            backgroundColor: PosTheme.errorRed,
+          ),
+        );
+        setState(() {
+          _paymentState = PaymentState.failed;
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  /// Same `YYYY-MM-DD` formatting [SaleService.creditSale] uses — a local
+  /// calendar date, not a UTC-shifted instant.
+  String _isoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   void _done() {
     // The cart was already cleared after the sale was submitted successfully.
     ref.read(customerDisplayProvider.notifier).broadcastIdle();
@@ -1025,6 +1332,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// fresh rather than letting the receipt print with cart-derived
   /// placeholder values.
   Future<ReceiptResponse?> _ensureCompletedReceipt() async {
+    // A session settlement's `_completedSale.id` is the *session* id (or,
+    // for a combined payment, just the first selected session's id), not a
+    // Sale id (see _submitSessionPayment/_submitSessionCredit/
+    // _submitCombinedPayment) — there is no `GET /sales/{id}/receipt` to
+    // fetch, and the combined items are already in
+    // [_completedSessionItems]. The Print button branches on
+    // [_isSessionMode] directly instead of calling this method at all in
+    // that case; this guard is a backstop against calling it by mistake.
+    if (_isSessionMode) return null;
     final existing = _completedReceipt;
     if (existing != null) return existing;
     final saleId = _completedSale?.id;
@@ -1047,6 +1363,55 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
     if (!enabled || !mounted) return;
     await ref.read(printServiceProvider).printReceipt(context, saleId);
+  }
+
+  /// Session-settlement counterpart to [_autoPrintIfEnabled] — same
+  /// Settings gate, but prints straight from [_completedSessionItems] via
+  /// [ReceiptViewModel.fromSessionBill]/`printReceiptViewModel` instead of
+  /// [PrintService.printReceipt]'s `GET /sales/{id}/receipt` fetch, since a
+  /// session settlement has no single Sale id to fetch that for — the
+  /// combined items are already fully known from the settlement response.
+  Future<void> _autoPrintSessionIfEnabled(BuildContext context) async {
+    bool enabled;
+    try {
+      final pos = await ref.read(settingsServiceProvider).getPosSettings();
+      enabled = pos['autoPrintReceipt'] as bool? ?? false;
+    } catch (e) {
+      debugPrint('Auto-print setting check failed (non-fatal): $e');
+      return;
+    }
+    if (!enabled || !mounted) return;
+    final items = _completedSessionItems;
+    final sale = _completedSale;
+    if (items == null || sale == null) return;
+    final language = ref.read(appLanguageProvider);
+    final l10n = AppLocalizations.of(context);
+    final viewModel = ReceiptViewModel.fromSessionBill(
+      language: language,
+      l10n: l10n,
+      items: items,
+      total: sale.grandTotal,
+      subtotal: _completedSessionSubtotal,
+      taxAmount: _completedSessionTaxAmount,
+      paidAmount: sale.paidAmount,
+      invoiceNumber: sale.invoiceNumber,
+      cashierName: ref.read(currentUserProvider)?.fullName ?? '',
+      currency: sale.currency ?? _currency,
+      tableNumber: null,
+      saleDate: formatReceiptDate(DateTime.now()),
+      saleTime: formatReceiptTime(DateTime.now()),
+      // Same live rate the on-screen session receipt uses (see the
+      // ReceiptPreviewScreen push above in _buildCompleted) — a session
+      // settlement has no single Sale to have frozen a rate onto.
+      exchangeRateKhr: _rates['KHR']?.ratePerUsd,
+    );
+    final jobSuffix =
+        widget.sessionId?.toString() ?? widget.sessionIds?.join('_') ?? '';
+    await ref.read(printServiceProvider).printReceiptViewModel(
+          context,
+          viewModel,
+          jobName: 'session_$jobSuffix',
+        );
   }
 
   /// Show dialog to edit a split's amount.
@@ -1163,6 +1528,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Widget _buildTwoColumn() {
     final cart = ref.watch(cartProvider);
     final isIdle = _paymentState == PaymentState.idle;
+    // See [PaymentScreen.sessionItems]'s doc comment — session/combined
+    // mode settles a table's whole bill, not the live local cart, so the
+    // panel below must source its item count/list/empty-check from there
+    // instead of `cart` whenever it's set.
+    final sessionItems = widget.sessionItems;
+    final displayItemCount = sessionItems?.length ?? cart.items.length;
+    final displayIsEmpty = sessionItems?.isEmpty ?? cart.items.isEmpty;
 
     return Row(
       children: [
@@ -1186,13 +1558,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     const SizedBox(width: 8),
                     Text(
                         context.l10n.paymentScreenCartCount(
-                            cart.items.length.toString()),
+                            displayItemCount.toString()),
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),
                   ]),
                 ),
                 Expanded(
-                  child: cart.items.isEmpty
+                  child: displayIsEmpty
                       ? Center(
                           child: Text(context.l10n.posEmptyCart,
                               style: TextStyle(
@@ -1200,8 +1572,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       : ListView.builder(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 8),
-                          itemCount: cart.items.length,
-                          itemBuilder: (ctx, i) => _cartItemRow(cart.items[i]),
+                          itemCount: displayItemCount,
+                          itemBuilder: (ctx, i) => sessionItems != null
+                              ? _sessionItemRow(sessionItems[i])
+                              : _cartItemRow(cart.items[i]),
                         ),
                 ),
                 Container(
@@ -1283,6 +1657,62 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 if (item.modifierSummaryText.isNotEmpty)
                   Text(
                     item.modifierSummaryText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: PosTheme.textHintOf(context),
+                        fontStyle: FontStyle.italic),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(formatAmount(item.lineTotal, _currency),
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        ]),
+      );
+
+  /// Session/combined-mode counterpart to [_cartItemRow] — same layout
+  /// (qty badge, name, optional modifier line, trailing line total), but
+  /// reading straight from the bill's own [DiningSessionBillItem] instead
+  /// of a [CartItem]/[Product], since a session settlement has no local
+  /// cart to read those from. See [PaymentScreen.sessionItems].
+  Widget _sessionItemRow(DiningSessionBillItem item) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: PosTheme.primaryGreen.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(6)),
+            child: Text(
+                item.quantity == item.quantity.roundToDouble()
+                    ? item.quantity.toInt().toString()
+                    : item.quantity.toString(),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    color: PosTheme.primaryGreen)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.productNameEn ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+                if ((item.modifierSummary ?? '').isNotEmpty)
+                  Text(
+                    item.modifierSummary!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1583,27 +2013,34 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.schedule, size: 22),
-                  label: Text(context.l10n.paymentScreenPayLater,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w700)),
-                  onPressed: _startCreditSale,
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: PosTheme.textPrimaryOf(context),
-                      side: BorderSide(color: PosTheme.borderColorOf(context)),
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusMedium))),
+            // No backend endpoint exists to convert several tables' combined
+            // bill to credit in one shot (only a single session or a single
+            // Sale) — hide the option entirely in combined mode rather than
+            // offering an action that would submit against the wrong Sale.
+            if (widget.sessionIds == null) ...[
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.schedule, size: 22),
+                    label: Text(context.l10n.paymentScreenPayLater,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700)),
+                    onPressed: _startCreditSale,
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: PosTheme.textPrimaryOf(context),
+                        side:
+                            BorderSide(color: PosTheme.borderColorOf(context)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(PosTheme.radiusMedium))),
+                  ),
                 ),
               ),
-            ),
+            ],
             const SizedBox(height: 24),
           ]),
         ),
@@ -1888,29 +2325,34 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   fontWeight: FontWeight.w500),
             ),
           ],
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 18,
-              vertical: 8,
-            ),
-            decoration: BoxDecoration(
-              color: PosTheme.primaryGreen.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: PosTheme.primaryGreen.withOpacity(0.3),
+          // A table-session settlement (single or combined) has no local
+          // waiting-number ticket — this badge only makes sense for the
+          // walk-in cart flow.
+          if (!_isSessionMode) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: PosTheme.primaryGreen.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: PosTheme.primaryGreen.withOpacity(0.3),
+                ),
+              ),
+              child: Text(
+                context.l10n.paymentScreenWaitingNumber(
+                    widget.waitingNumber.toString().padLeft(3, '0')),
+                style: TextStyle(
+                  color: PosTheme.primaryGreen,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
-            child: Text(
-              context.l10n.paymentScreenWaitingNumber(
-                  widget.waitingNumber.toString().padLeft(3, '0')),
-              style: TextStyle(
-                color: PosTheme.primaryGreen,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
+          ],
           const SizedBox(height: 24),
 
           // Receipt card — single receipt with multiple payment types
@@ -2043,6 +2485,40 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 onPressed: _preparingPrint
                     ? null
                     : () async {
+                        // A session settlement has no `GET /sales/{id}/
+                        // receipt` to fetch — the combined items/subtotal/
+                        // tax are already fully known from the settlement
+                        // response (see _submitSessionPayment/
+                        // _submitSessionCredit), so build straight from
+                        // those instead of going through
+                        // _ensureCompletedReceipt (which would otherwise
+                        // misread `_completedSale.id` as a Sale id — see
+                        // that method's doc comment).
+                        if (_isSessionMode) {
+                          final sale = _completedSale;
+                          Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => ReceiptPreviewScreen(
+                              total: sale?.grandTotal ?? widget.total,
+                              subtotal: _completedSessionSubtotal,
+                              taxAmount: _completedSessionTaxAmount,
+                              sessionItems: _completedSessionItems ?? const [],
+                              splits: _splits
+                                  .where(
+                                      (s) => s.status == SplitStatus.authorized)
+                                  .map((s) => SplitRowReceipt(
+                                      methodLabel: s.method.label(context.l10n),
+                                      amount: s.amount))
+                                  .toList(),
+                              paidAmountOverride: sale?.paidAmount,
+                              invoiceNumber: sale?.invoiceNumber,
+                              cashierName:
+                                  ref.read(currentUserProvider)?.fullName ?? '',
+                              currency: sale?.currency ?? _currency,
+                              exchangeRateKhr: _rates['KHR']?.ratePerUsd,
+                            ),
+                          ));
+                          return;
+                        }
                         setState(() => _preparingPrint = true);
                         // Block on the authoritative receipt rather than
                         // printing from cart-derived guesses — this is

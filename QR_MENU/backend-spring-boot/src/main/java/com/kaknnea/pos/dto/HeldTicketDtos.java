@@ -102,7 +102,7 @@ public class HeldTicketDtos {
         private Long predefinedTicketId;
         private String closedReason;
 
-        /** "POS" (staff-entered) or "QR_SELF_ORDER" (customer-submitted) — see Sale.orderSource. */
+        /** "POS" (staff-entered), "CUSTOMER" (QR self-order), or "WAITER" — see Sale.orderSource. */
         private String orderSource;
     }
 

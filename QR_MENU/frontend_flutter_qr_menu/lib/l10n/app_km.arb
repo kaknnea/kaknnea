@@ -50,6 +50,9 @@
   "productSelectOne": "ជ្រើសរើស ១",
   "productSelectMultiple": "ជ្រើសរើសបានច្រើន",
   "productDescriptionEmpty": "",
+  "modifierSheetApplyToAll": "អនុវត្តលើទាំងអស់",
+  "modifierSheetCustomizeEach": "កំណត់ដោយឡែកនីមួយៗ",
+  "modifierSheetUnitNumber": "ឯកតា {number}",
   "productCardOutOfStock": "អស់ពីស្តុក",
   "cartOnlyStockAvailable": "នៅសល់តែ {count} ប៉ុណ្ណោះ",
 

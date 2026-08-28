@@ -284,6 +284,109 @@ void main() {
       },
     );
 
+    test(
+      'addItemsWithPerUnitModifiers creates a separate line per distinct combination',
+      () {
+        final notifier = CartNotifier();
+        final product = _product(price: 2000);
+
+        notifier.addItemsWithPerUnitModifiers(
+          product: product,
+          perUnitModifiers: [
+            [_sizeModifier(optionId: 90)],
+            [_sizeModifier(optionId: 91, priceDelta: 500)],
+          ],
+        );
+
+        expect(notifier.state.items.length, 2);
+        expect(notifier.state.itemCount, 2);
+        expect(
+          notifier.state.items.map((i) => i.quantity).toSet(),
+          {1},
+        );
+      },
+    );
+
+    test(
+      'addItemsWithPerUnitModifiers merges identical combinations via selectionKey',
+      () {
+        final notifier = CartNotifier();
+        final product = _product(price: 2000);
+
+        // 3 units: 50%, 50%, 100% -> qty-2 line + qty-1 line.
+        notifier.addItemsWithPerUnitModifiers(
+          product: product,
+          perUnitModifiers: [
+            [_sizeModifier(optionId: 90)],
+            [_sizeModifier(optionId: 90)],
+            [_sizeModifier(optionId: 91, priceDelta: 500)],
+          ],
+        );
+
+        expect(notifier.state.items.length, 2);
+        expect(notifier.state.itemCount, 3);
+        final quantities = notifier.state.items
+            .map((i) => i.quantity)
+            .toList()
+          ..sort();
+        expect(quantities, [1, 2]);
+      },
+    );
+
+    test(
+      'addItemsWithPerUnitModifiers merges into an already-existing line',
+      () {
+        final notifier = CartNotifier();
+        final product = _product(price: 2000);
+        notifier.addItem(
+          product: product,
+          quantity: 1,
+          modifiers: [_sizeModifier(optionId: 90)],
+        );
+
+        notifier.addItemsWithPerUnitModifiers(
+          product: product,
+          perUnitModifiers: [
+            [_sizeModifier(optionId: 90)],
+          ],
+        );
+
+        expect(notifier.state.items.length, 1);
+        expect(notifier.state.items.single.quantity, 2);
+      },
+    );
+
+    test('addItemsWithPerUnitModifiers is a no-op for an empty list', () {
+      final notifier = CartNotifier();
+      final result = notifier.addItemsWithPerUnitModifiers(
+        product: _product(),
+        perUnitModifiers: const [],
+      );
+
+      expect(result.ok, isTrue);
+      expect(notifier.state.isEmpty, isTrue);
+    });
+
+    test(
+      'addItemsWithPerUnitModifiers is blocked once a tracked product hits its stock cap',
+      () {
+        final notifier = CartNotifier();
+        final product = _product(trackInventory: true, availableSaleQty: 1);
+
+        final result = notifier.addItemsWithPerUnitModifiers(
+          product: product,
+          perUnitModifiers: [
+            [_sizeModifier(optionId: 90)],
+            [_sizeModifier(optionId: 91, priceDelta: 500)],
+          ],
+        );
+
+        expect(result.ok, isFalse);
+        expect(result.stockCapAvailableQty, 1);
+        expect(notifier.state.isEmpty, isTrue);
+      },
+    );
+
     test('bindTable for a different token starts with an empty cart', () async {
       final first = CartNotifier();
       await first.bindTable('table-token-a');

@@ -28,7 +28,16 @@ class AppConfig {
   ///          'held_tickets_local')
   /// Read by: features/pos/services/held_ticket_service.dart
   /// (heldTicketServiceProvider).
-  static bool enableHeldTicketSync = kDebugMode;
+  ///
+  /// MUST be `true` in production: a table's occupied/available status
+  /// (`RestaurantTable.status`, shown on `table_selection_screen.dart`) is
+  /// computed server-side from open tickets. Was `kDebugMode` (false in
+  /// release) — a held ticket in a release build then only ever wrote to
+  /// on-device SharedPreferences and never reached the backend, so the
+  /// table's status silently never flipped to IN USE and the same table
+  /// could be selected again for a second order. Same root cause, same fix,
+  /// as `useApiTableService` below.
+  static bool enableHeldTicketSync = true;
 
   /// SWITCH POINT for the shopping cart backend.
   /// true  -> ApiCartService  (ONLINE, backend `/api/carts`)
@@ -82,11 +91,11 @@ class AppConfig {
   static String get baseUrl {
     if (_apiBaseUrlOverride.isNotEmpty) return _apiBaseUrlOverride;
     // ignore: always_put_control_body_on_new_line
-    if (kIsWeb) return 'http://192.168.1.101:8081';
+    if (kIsWeb) return 'http://192.168.18.234:8081';
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://192.168.1.101:8081'; // Android Emulator host access
+      return 'http://192.168.18.234:8081'; // Android Emulator host access
     }
-    return 'http://192.168.1.101:8081'; // iOS Simulator / Desktop
+    return 'http://192.168.18.234:8081'; // iOS Simulator / Desktop
   }
 
   // ignore: public_member_api_docs

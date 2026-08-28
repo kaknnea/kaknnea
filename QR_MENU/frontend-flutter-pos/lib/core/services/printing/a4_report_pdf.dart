@@ -19,6 +19,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../features/pos/services/printing/khmer_pdf_font.dart';
 import '../../utils/print_perf.dart';
 import 'khmer_text_rasterizer.dart';
+import 'print_typography.dart';
 
 class A4ReportPdf {
   A4ReportPdf._();
@@ -54,64 +55,82 @@ class A4ReportPdf {
     required String generatedLabel,
     required String pageLabel,
     bool landscape = false,
+    double fontScaleOffset = 0,
   }) async {
     final theme =
         await timePrintStage('a4FontLoad', () => KhmerPdfFont.loadTheme());
     final doc = pw.Document(theme: theme);
+    final f = ReceiptFontSizes.a4.scaled(fontScaleOffset);
 
     // Every piece of text that might be Khmer is rasterized up front —
     // pw.MultiPage's header/footer/build callbacks are synchronous (called
     // during layout/pagination), so this can't happen inside them.
     final rasterized = await timePrintStage('a4RasterizationTotal', () async {
+      // businessName is the brand name (bold, Sub-header size — the report
+      // Title below is the document's actual Header). businessAddress/Phone
+      // and the report subtitle are plain Body-role text (Normal weight).
       final businessNameWidget =
           (businessName != null && businessName.isNotEmpty)
               ? await KhmerTextRasterizer.textOrImage(businessName,
-                  fontSize: 18, bold: true)
+                  fontSize: f.subHeader, bold: PrintTextRole.brand.isBold)
               : null;
       final businessAddressWidget = (businessAddress != null &&
               businessAddress.isNotEmpty)
-          ? await KhmerTextRasterizer.textOrImage(businessAddress, fontSize: 10)
+          ? await KhmerTextRasterizer.textOrImage(businessAddress,
+              fontSize: f.body, bold: PrintTextRole.address.isBold)
           : null;
       final businessPhoneWidget =
           (businessPhone != null && businessPhone.isNotEmpty)
               ? await KhmerTextRasterizer.textOrImage('Tel: $businessPhone',
-                  fontSize: 10)
+                  fontSize: f.body, bold: PrintTextRole.address.isBold)
               : null;
+      // The report's own title — the document's Header (Bold, brand role).
       final titleWidget = await KhmerTextRasterizer.textOrImage(title,
-          fontSize: 15, bold: true);
+          fontSize: f.header, bold: PrintTextRole.brand.isBold);
       final subtitleWidget = (subtitle != null && subtitle.isNotEmpty)
           ? await KhmerTextRasterizer.textOrImage(subtitle,
-              fontSize: 10, color: PdfColors.grey700)
+              fontSize: f.body, bold: PrintTextRole.body.isBold)
           : null;
       final generatedWidget = await KhmerTextRasterizer.textOrImage(
           '$generatedLabel ${_fmtDateTime(generatedAt)}',
-          fontSize: 8,
-          color: PdfColors.grey600);
+          fontSize: f.footer,
+          bold: PrintTextRole.footer.isBold);
       // pageLabel itself is static (same on every page), but the trailing
       // "N / M" is only known once pw.MultiPage paginates — so only the
       // label word is pre-rasterized; the page-number suffix stays a fresh
       // native pw.Text built inside the footer callback below (always
       // numeric/Latin, never Khmer, so it never needs rasterizing).
       final pageLabelWidget = await KhmerTextRasterizer.textOrImage(pageLabel,
-          fontSize: 8, color: PdfColors.grey600);
+          fontSize: f.footer, bold: PrintTextRole.footer.isBold);
 
+      // Printer output must be black-only (no colored/tinted header fill,
+      // no white-on-color text) — see headerDecoration below, which now
+      // separates the header with a plain black rule instead of a filled
+      // background, so the header text stays the same black as every other
+      // cell instead of needing white-on-color contrast.
       final headerCells = await Future.wait(columns.map((c) =>
           KhmerTextRasterizer.textOrImage(c,
-              fontSize: 9.5, bold: true, color: PdfColors.white)));
-      final rowCells = await Future.wait(rows.map((row) => Future.wait(
-          row.map((c) => KhmerTextRasterizer.textOrImage(c, fontSize: 9)))));
+              fontSize: f.tableColumn,
+              bold: PrintTextRole.tableColumnHeader.isBold)));
+      final rowCells = await Future.wait(rows.map((row) => Future.wait(row
+          .map((c) => KhmerTextRasterizer.textOrImage(c,
+              fontSize: f.body, bold: PrintTextRole.body.isBold)))));
+      // Summary rows (e.g. grand totals) — Bold, per the spec's "Summary
+      // Labels/Values" rule.
       final summaryWidgets = await Future.wait(summary.map((e) async {
-        final key =
-            await KhmerTextRasterizer.textOrImage('${e.key}: ', fontSize: 11);
+        final key = await KhmerTextRasterizer.textOrImage('${e.key}: ',
+            fontSize: f.totals, bold: PrintTextRole.summaryLabelValue.isBold);
         final value = await KhmerTextRasterizer.textOrImage(e.value,
-            fontSize: 11, bold: true);
+            fontSize: f.totals, bold: PrintTextRole.summaryLabelValue.isBold);
         return MapEntry(key, value);
       }));
+      // Detail rows (e.g. a purchase order's supplier/status/dates) — plain
+      // Body-role metadata, Normal weight.
       final detailWidgets = await Future.wait(details.map((e) async {
-        final key =
-            await KhmerTextRasterizer.textOrImage('${e.key}: ', fontSize: 10);
+        final key = await KhmerTextRasterizer.textOrImage('${e.key}: ',
+            fontSize: f.body, bold: PrintTextRole.body.isBold);
         final value = await KhmerTextRasterizer.textOrImage(e.value,
-            fontSize: 10, bold: true);
+            fontSize: f.body, bold: PrintTextRole.body.isBold);
         return MapEntry(key, value);
       }));
 
@@ -173,8 +192,7 @@ class A4ReportPdf {
                 pageLabelWidget,
                 pw.Text(
                   ' ${context.pageNumber} / ${context.pagesCount}',
-                  style:
-                      const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+                  style: pw.TextStyle(fontSize: f.footer, color: PdfColors.black),
                 ),
               ],
             ),
@@ -198,15 +216,22 @@ class A4ReportPdf {
           pw.TableHelper.fromTextArray(
             headers: headerCells,
             data: rowCells,
-            headerDecoration:
-                const pw.BoxDecoration(color: PdfColor.fromInt(0xFF2E7D32)),
+            // Printer output must be black-only: no colored/tinted header
+            // fill (was a green background needing white text for
+            // contrast — see headerCells above), no grey zebra-striping
+            // (was oddRowDecoration), no grey borders. A plain black rule
+            // under the header row is enough to separate it from data
+            // without any color or fill at all.
+            headerDecoration: const pw.BoxDecoration(
+              border: pw.Border(
+                bottom: pw.BorderSide(color: PdfColors.black, width: 1),
+              ),
+            ),
             cellAlignments: columnAlignments,
             headerAlignments: columnAlignments,
-            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.4),
+            border: pw.TableBorder.all(color: PdfColors.black, width: 0.4),
             cellPadding:
                 const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            oddRowDecoration:
-                const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF5F5F5)),
           ),
           if (summaryWidgets.isNotEmpty) ...[
             pw.SizedBox(height: 16),

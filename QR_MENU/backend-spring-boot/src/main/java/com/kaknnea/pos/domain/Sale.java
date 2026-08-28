@@ -37,6 +37,16 @@ public class Sale extends BaseEntity {
     @Column(name = "sale_number", length = 50, unique = true)
     private String saleNumber;
 
+    /**
+     * Set only when this Sale was settled as part of a dining-session
+     * "Pay Bill" (single or combined-table) — the printed bill number
+     * (e.g. "BILL-2026-00001") shared by every Sale that bill covered, so
+     * searching Receipts for it finds all of them together. Null for a
+     * Sale paid on its own.
+     */
+    @Column(name = "bill_number", length = 50)
+    private String billNumber;
+
     @Column(name = "status", nullable = false, length = 20)
     private String status;
 
@@ -63,10 +73,14 @@ public class Sale extends BaseEntity {
     private String orderMode;
 
     /**
-     * Distinguishes staff-entered orders from customer QR self-orders
-     * ("POS" / "QR_SELF_ORDER"). Existing rows are backfilled to "POS" by
-     * V100 — nothing else about the sale/held-ticket pipeline changes based
-     * on this field, it's purely a badge/notification signal for the POS.
+     * Where this order came from: "POS" (staff-entered), "CUSTOMER"
+     * (customer QR self-order), or "WAITER" (reserved for the future
+     * waiter-order app — nothing sets this yet). Existing rows are
+     * backfilled to "POS" by V100; rows previously written as the old
+     * "QR_SELF_ORDER" literal are renamed to "CUSTOMER" by V125 — nothing
+     * else about the sale/held-ticket pipeline changes based on this field,
+     * it's purely a badge/notification/acceptance-workflow signal for the
+     * POS (see Sale.acceptanceStatus).
      */
     @Column(name = "order_source", nullable = false, length = 20)
     private String orderSource = "POS";
@@ -174,9 +188,45 @@ public class Sale extends BaseEntity {
     @JoinColumn(name = "table_id")
     private RestaurantTable table;
 
+    /**
+     * The open dining session this order belongs to, if it was placed for a
+     * table with an active session (see DiningSessionService). Null for
+     * sales never attached to a table's session — e.g. retail/delivery/
+     * takeaway, or a table sale created before this field existed. Multiple
+     * Sales can share one dining session (Table 5's Order #101/#102/#103).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "dining_session_id")
+    private DiningSession diningSession;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "voided_by_id")
     private User voidedBy;
+
+    /**
+     * Staff review of a customer/waiter-submitted order — orthogonal to
+     * {@link #status} (still HOLD/etc. throughout), so accepting/rejecting
+     * an order never affects table occupancy, the open-ticket list, or the
+     * QR-round-append mechanism. SUBMITTED, ACCEPTED, or REJECTED; null for
+     * a sale never submitted through that flow (e.g. a POS-created ticket).
+     * See SaleService#accept/#reject.
+     */
+    @Column(name = "acceptance_status", length = 20)
+    private String acceptanceStatus;
+
+    @Column(name = "accepted_at")
+    private Instant acceptedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "accepted_by_id")
+    private User acceptedBy;
+
+    @Column(name = "rejected_at")
+    private Instant rejectedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rejected_by_id")
+    private User rejectedBy;
 
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SaleLine> lines = new ArrayList<>();

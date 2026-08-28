@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../../core/utils/khmer_text.dart';
+import '../../../../core/utils/print_khmer_boost.dart';
+
 /// The printable/shareable table-QR card — business name, table name +
 /// section, the QR image itself, and a "Scan to Order" line. Used in two
 /// places for exactly the same content: `mobile_table_qr_screen.dart`
@@ -29,6 +32,7 @@ class TableQrCardContent extends StatelessWidget {
     required this.section,
     required this.qrData,
     required this.scanLabel,
+    this.forPrint = false,
   });
 
   /// The store's business name, or `null`/blank to omit that line.
@@ -46,9 +50,34 @@ class TableQrCardContent extends StatelessWidget {
   /// e.g. "Scan to Order" / "ស្កេនដើម្បីកម្មង់", localized by the caller.
   final String scanLabel;
 
+  /// True only when this widget is being mounted for rasterization into the
+  /// printable card (`TableQrPdf`), not for `mobile_table_qr_screen.dart`'s
+  /// on-screen preview. Printer output must never carry any non-black
+  /// color, so [forPrint] forces [_darkText]/[_greyText]/[_borderGrey] to
+  /// pure black — the on-screen preview keeps its dark-grey/mid-grey/
+  /// light-grey hierarchy unchanged. Same pattern as `receipt_paper_view
+  /// .dart`'s `ReceiptContent.forPrint`.
+  final bool forPrint;
+
   static const _darkText = Color(0xFF212121);
   static const _greyText = Color(0xFF757575);
   static const _borderGrey = Color(0xFFE0E0E0);
+
+  Color get _darkTextForContext => forPrint ? Colors.black : _darkText;
+  Color get _greyTextForContext => forPrint ? Colors.black : _greyText;
+  Color get _borderGreyForContext => forPrint ? Colors.black : _borderGrey;
+
+  /// [baseSize], boosted by the printer-only Khmer legibility amount when
+  /// (a) [forPrint] and (b) [text] itself actually contains Khmer — used
+  /// directly (not via the ambient `PrintKhmerBoost.of(context)` other
+  /// files use) because this widget already knows [forPrint] as its own
+  /// field, and computes this inline while building its own subtree, before
+  /// any `PrintKhmerBoost` wrapper around it would be visible as an
+  /// ancestor to `context.dependOnInheritedWidgetOfExactType`.
+  double _size(String text, double baseSize) =>
+      forPrint && containsKhmerText(text)
+      ? baseSize + kPrintKhmerSizeBoostPx
+      : baseSize;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +89,7 @@ class TableQrCardContent extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderGrey),
+        border: Border.all(color: _borderGreyForContext),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -70,10 +99,10 @@ class TableQrCardContent extends StatelessWidget {
             Text(
               businessName!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
+              style: TextStyle(
+                fontSize: _size(businessName!, 18),
                 fontWeight: FontWeight.bold,
-                color: _darkText,
+                color: _darkTextForContext,
               ),
             ),
             const SizedBox(height: 6),
@@ -81,10 +110,10 @@ class TableQrCardContent extends StatelessWidget {
           Text(
             tableName,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 24,
+            style: TextStyle(
+              fontSize: _size(tableName, 24),
               fontWeight: FontWeight.bold,
-              color: _darkText,
+              color: _darkTextForContext,
             ),
           ),
           if (hasSection) ...[
@@ -92,7 +121,10 @@ class TableQrCardContent extends StatelessWidget {
             Text(
               section!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: _greyText),
+              style: TextStyle(
+                fontSize: _size(section!, 13),
+                color: _greyTextForContext,
+              ),
             ),
           ],
           const SizedBox(height: 18),
@@ -100,7 +132,7 @@ class TableQrCardContent extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: _borderGrey),
+              border: Border.all(color: _borderGreyForContext),
               borderRadius: BorderRadius.circular(8),
             ),
             child: QrImageView(
@@ -114,10 +146,10 @@ class TableQrCardContent extends StatelessWidget {
           Text(
             scanLabel,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 16,
+            style: TextStyle(
+              fontSize: _size(scanLabel, 16),
               fontWeight: FontWeight.w600,
-              color: _darkText,
+              color: _darkTextForContext,
             ),
           ),
         ],

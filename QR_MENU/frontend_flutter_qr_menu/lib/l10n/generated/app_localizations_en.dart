@@ -141,6 +141,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productDescriptionEmpty => '';
 
   @override
+  String get modifierSheetApplyToAll => 'Apply to all';
+
+  @override
+  String get modifierSheetCustomizeEach => 'Customize each';
+
+  @override
+  String modifierSheetUnitNumber(num number) {
+    return 'Unit $number';
+  }
+
+  @override
   String get productCardOutOfStock => 'Out of Stock';
 
   @override

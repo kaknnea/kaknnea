@@ -52,6 +52,8 @@ class QrOrderServiceTest {
     private ProductService productService;
     @Mock
     private SaleService saleService;
+    @Mock
+    private DiningSessionService diningSessionService;
 
     private QrOrderService qrOrderService;
 
@@ -59,7 +61,7 @@ class QrOrderServiceTest {
     void setUp() {
         qrOrderService = new QrOrderService(tableRepository, saleRepository, productRepository, categoryRepository,
                 ticketOperationLogRepository, settingsService, broadcastService, productService, saleService,
-                new ObjectMapper());
+                diningSessionService, new ObjectMapper());
 
         SettingsDtos.SettingsResponse settings = new SettingsDtos.SettingsResponse();
         settings.setCurrency("KHR");
@@ -158,7 +160,13 @@ class QrOrderServiceTest {
         assertEquals(0, BigDecimal.valueOf(14000).compareTo(response.getGrandTotal()));
         assertEquals("OCCUPIED", table.getStatus());
         verify(broadcastService).broadcast(eq("NEW_QR_ORDER"), any(Sale.class), eq(2));
+        // New event infrastructure: NEW_ORDER fires alongside the legacy
+        // NEW_QR_ORDER event, only when a new Sale was actually created.
+        verify(broadcastService).broadcast(eq("NEW_ORDER"), any(Sale.class), eq(2));
         verify(ticketOperationLogRepository).save(any(TicketOperationLog.class));
+        // A fresh QR order joins (or opens) the table's dining session —
+        // no staff actor for an anonymous customer order.
+        verify(diningSessionService).getOrOpenActiveSession(eq(table), isNull());
     }
 
     @Test
@@ -167,7 +175,7 @@ class QrOrderServiceTest {
         Sale existing = new Sale();
         existing.setId(900L);
         existing.setStatus("HOLD");
-        existing.setOrderSource("QR_SELF_ORDER");
+        existing.setOrderSource("CUSTOMER");
         existing.setSaleNumber("TKT-2026-00900");
         existing.setTable(table);
         SaleLine existingLine = new SaleLine();
@@ -193,7 +201,12 @@ class QrOrderServiceTest {
         assertEquals(2, response.getItemCount());
         assertEquals(0, BigDecimal.valueOf(12000).compareTo(response.getGrandTotal()));
         verify(broadcastService).broadcast(eq("QR_ORDER_UPDATED"), any(Sale.class), eq(1));
+        // Appending to an already-open sale is not a NEW order.
+        verify(broadcastService, never()).broadcast(eq("NEW_ORDER"), any(Sale.class), anyInt());
         verify(tableRepository, never()).save(any());
+        // Reusing an already-open QR sale must not re-open/re-fetch a
+        // session — it keeps whatever session that sale was already on.
+        verify(diningSessionService, never()).getOrOpenActiveSession(any(), any());
     }
 
     @Test

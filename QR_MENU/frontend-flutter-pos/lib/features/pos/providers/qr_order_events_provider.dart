@@ -44,6 +44,14 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
   StreamSubscription<QrOrderEventsConnectionState>? _stateSubscription;
   StreamSubscription<QrOrderEvent>? _eventsSubscription;
 
+  /// Exposes this notifier's single `/ws/qr-orders` connection to other
+  /// providers that need to react to specific event types without
+  /// duplicating (or interfering with) this notifier's own banner/chime/
+  /// refresh reaction below — e.g. order_notifications_provider.dart, which
+  /// listens here for [QrOrderEventType.orderNotification] events only,
+  /// reusing this same connection rather than opening a second WebSocket.
+  Stream<QrOrderEvent> get events => _client.events;
+
   /// Defensive replay guard: the server never intentionally sends the same
   /// logical event twice, but a dropped/reconnected socket could in theory
   /// replay one. A small bounded queue of recently-seen `(saleId,
@@ -94,6 +102,19 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
       case QrOrderEventType.orderUpdated:
         message = l10n.qrOrderUpdatedBanner(
             event.tableNumber, '${event.deltaItemCount}');
+      case QrOrderEventType.orderNotification:
+        // Handled by order_notifications_provider.dart's bell/badge
+        // instead — today this always arrives alongside a [newOrder]
+        // event for the same real order (see QrOrderService), which
+        // already produced a banner above; showing a second one here
+        // would double up for one real-world order.
+        message = null;
+      case QrOrderEventType.kitchenTicketCreated:
+      case QrOrderEventType.kitchenStatusChanged:
+        // Handled by kitchen_ticket_status_provider.dart's status chip on
+        // Held Tickets instead — a snackbar/chime per kitchen status change
+        // (which can happen several times per order) would be noisy.
+        message = null;
       case QrOrderEventType.unknown:
         message = null;
     }

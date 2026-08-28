@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../providers/bill_print_status_provider.dart';
 import '../services/print_service.dart';
+import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../widgets/receipt_paper_view.dart';
 
@@ -35,12 +38,14 @@ class BillPreviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final scaleOffset = ref.watch(printFontScaleOffsetProvider);
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F6),
       appBar: AppBar(
         title: Text(l10n.heldTicketsBillPreviewTitle),
         elevation: 0.5,
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
             icon: const Icon(Icons.print, size: 22),
             tooltip: l10n.receiptPrint,
@@ -55,7 +60,12 @@ class BillPreviewScreen extends ConsumerWidget {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-          child: ReceiptPaperView(receipt: receipt, width: 300),
+          child: ReceiptPaperView(
+            receipt: receipt,
+            width: 300,
+            typography: ReceiptTypography.from(
+                ReceiptFontSizes.mm80.scaled(scaleOffset)),
+          ),
         ),
       ),
     );
@@ -63,9 +73,10 @@ class BillPreviewScreen extends ConsumerWidget {
 
   Future<void> _print(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
-    final ok = await ref
-        .read(printServiceProvider)
-        .printReceiptViewModel(context, receipt, jobName: 'bill_$ticketId');
+    final scaleOffset = ref.read(printFontScaleOffsetProvider);
+    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+        context, receipt,
+        jobName: 'bill_$ticketId', scaleOffset: scaleOffset);
     if (!context.mounted) return;
     if (ok) {
       await ref.read(billPrintStatusProvider.notifier).markPrinted(ticketId);

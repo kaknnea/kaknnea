@@ -32,4 +32,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
      * Count items in a cart
      */
     long countByCartId(Long cartId);
+
+    boolean existsByProductId(Long productId);
 }

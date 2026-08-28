@@ -2,6 +2,7 @@ package com.kaknnea.pos.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kaknnea.pos.domain.KitchenTicket;
 import com.kaknnea.pos.domain.Sale;
 import java.io.IOException;
 import java.time.Instant;
@@ -15,11 +16,22 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
- * Broadcast room for the /ws/qr-orders feed: every authenticated POS
- * terminal that is connected gets every QR-order event. Unlike the existing
- * CustomerDisplayWebSocketHandler/ScannerRelayWebSocketHandler (strict 1:1
- * session-code pairing), this is deliberately many-listeners since any
- * terminal might need to know a new QR order arrived.
+ * Broadcast room for the /ws/qr-orders feed: every authenticated staff
+ * terminal that is connected gets every event, fanned out unfiltered (no
+ * per-client subscriptions/rooms) — a client filters by its own {@code
+ * type} field client-side. Unlike CustomerDisplayWebSocketHandler/
+ * ScannerRelayWebSocketHandler (strict 1:1 session-code pairing), this is
+ * deliberately many-listeners since any terminal might need to know.
+ *
+ * Originally QR-order-only (hence the class/endpoint name — kept as-is so
+ * the already-shipped Flutter POS client, which connects to this exact
+ * URL, keeps working with zero changes); now the general order/kitchen
+ * event channel too. {@link #broadcast(String, Sale, int)} is the original
+ * QR-order-shaped method, untouched, still used by QrOrderService for
+ * NEW_QR_ORDER/QR_ORDER_UPDATED. The broadcastXxx methods below are the new
+ * ones added for NEW_ORDER/ORDER_ACCEPTED/KITCHEN_TICKET_CREATED/
+ * KITCHEN_STATUS_CHANGED — see each method's own doc comment for who
+ * publishes it and its payload shape.
  */
 @Slf4j
 @Service
@@ -41,7 +53,31 @@ public class QrOrderBroadcastService {
         sessions.remove(session);
     }
 
+    /**
+     * Original QR-order broadcast shape — see QrOrderService's
+     * NEW_QR_ORDER/QR_ORDER_UPDATED calls (unchanged) and, more recently,
+     * NEW_ORDER (added alongside NEW_QR_ORDER — see that call site's doc
+     * comment). {@code orderSource} was added to the payload specifically
+     * for NEW_ORDER's consumer (the POS AppBar's order-notifications
+     * button, which needs to label an order CUSTOMER/WAITER/POS) — additive
+     * field, no existing consumer reads or is affected by it.
+     */
     public void broadcast(String type, Sale sale, int deltaItemCount) {
+        Map<String, Object> payload = orderPayload(type, sale, deltaItemCount, Instant.now());
+        send(payload, sale.getId());
+    }
+
+    /**
+     * Same wire shape {@link #broadcast} sends live, built without actually
+     * sending it — used by {@code SaleController#pendingReviewNotifications}
+     * to replay still-SUBMITTED orders to a POS terminal that just
+     * (re)connected, so the Flutter {@code QrOrderEvent.fromJson} parser
+     * that already handles the live feed can parse these identically. Takes
+     * an explicit {@code timestamp} (the Sale's own {@code createdAt}, not
+     * "now") so a replayed order shows when it actually happened, not when
+     * the cashier happened to open the app.
+     */
+    public Map<String, Object> orderPayload(String type, Sale sale, int deltaItemCount, Instant timestamp) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", type);
         payload.put("saleId", sale.getId());
@@ -49,19 +85,70 @@ public class QrOrderBroadcastService {
         payload.put("tableId", sale.getTable() == null ? null : sale.getTable().getId());
         payload.put("tableNumber", sale.getTable() == null ? null : sale.getTable().getTableNumber());
         payload.put("section", sale.getTable() == null ? null : sale.getTable().getSection());
+        payload.put("orderSource", sale.getOrderSource());
         payload.put("itemCount", sale.getLines().stream()
                 .mapToInt(line -> line.getQuantity().intValue())
                 .sum());
         payload.put("deltaItemCount", deltaItemCount);
         payload.put("grandTotal", sale.getGrandTotal());
         payload.put("currency", settingsService.get().getCurrency());
-        payload.put("timestamp", Instant.now().toString());
+        payload.put("timestamp", timestamp.toString());
+        return payload;
+    }
 
+    /**
+     * Published by SaleService#accept, right after a SUBMITTED order
+     * (customer/waiter) transitions to ACCEPTED. Intended recipients: every
+     * other connected POS terminal today (multi-terminal awareness — the
+     * accepting terminal already knows via its own response); a future
+     * Waiter app, once built, would use this to show "your order was
+     * accepted" without polling.
+     */
+    public void broadcastOrderAccepted(Sale sale) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "ORDER_ACCEPTED");
+        payload.put("saleId", sale.getId());
+        payload.put("saleNumber", sale.getSaleNumber());
+        payload.put("tableId", sale.getTable() == null ? null : sale.getTable().getId());
+        payload.put("tableNumber", sale.getTable() == null ? null : sale.getTable().getTableNumber());
+        payload.put("orderSource", sale.getOrderSource());
+        payload.put("timestamp", Instant.now().toString());
+        send(payload, sale.getId());
+    }
+
+    /**
+     * Published by KitchenTicketService for KITCHEN_TICKET_CREATED
+     * (ticket.status is WAITING at that point) and KITCHEN_STATUS_CHANGED
+     * (ticket.status is whatever it just transitioned to — COOKING/
+     * FINISHED/CANCELLED). Intended recipients: today, every connected POS
+     * terminal (via the existing generic refresh-on-any-event reaction in
+     * the Flutter POS's qr_order_events_provider.dart — see this task's
+     * final report for why that reaction isn't yet tailored per event
+     * type); once built, a Kitchen Display app (to see new/updated
+     * tickets) and a Waiter app (to see live prep status for orders they
+     * placed) would connect to this same feed.
+     */
+    public void broadcastKitchenEvent(String type, KitchenTicket ticket) {
+        Sale sale = ticket.getSale();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", type);
+        payload.put("kitchenTicketId", ticket.getId());
+        payload.put("saleId", sale.getId());
+        payload.put("saleNumber", sale.getSaleNumber());
+        payload.put("tableId", sale.getTable() == null ? null : sale.getTable().getId());
+        payload.put("tableNumber", sale.getTable() == null ? null : sale.getTable().getTableNumber());
+        payload.put("orderSource", sale.getOrderSource());
+        payload.put("status", ticket.getStatus());
+        payload.put("timestamp", Instant.now().toString());
+        send(payload, sale.getId());
+    }
+
+    private void send(Map<String, Object> payload, Long saleIdForLogging) {
         String json;
         try {
             json = objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
-            log.warn("Failed to serialize QR order broadcast for sale {}: {}", sale.getId(), e.getMessage());
+            log.warn("Failed to serialize broadcast for sale {}: {}", saleIdForLogging, e.getMessage());
             return;
         }
 
@@ -72,7 +159,7 @@ public class QrOrderBroadcastService {
                     session.sendMessage(message);
                 }
             } catch (IOException e) {
-                log.debug("Failed to deliver QR order broadcast to session {}: {}", session.getId(), e.getMessage());
+                log.debug("Failed to deliver broadcast to session {}: {}", session.getId(), e.getMessage());
             }
         }
     }

@@ -28,7 +28,47 @@ void main() {
       expect(event.deltaItemCount, 4);
       expect(event.grandTotal, 26000.0);
       expect(event.currency, 'KHR');
-      expect(event.timestamp, DateTime.parse('2026-08-20T10:15:30Z'));
+      // .toLocal(): the wire value is always UTC (see fromJson's doc
+      // comment) — parsed events carry local wall-clock time so display
+      // code never needs to convert (or forget to).
+      expect(event.timestamp, DateTime.parse('2026-08-20T10:15:30Z').toLocal());
+      expect(event.timestamp.isUtc, isFalse);
+    });
+
+    test('parses a NEW_ORDER event (order-notifications bell) with orderSource', () {
+      final event = QrOrderEvent.fromJson(const {
+        'type': 'NEW_ORDER',
+        'saleId': 2048,
+        'saleNumber': 'TKT-2026-02048',
+        'tableId': 7,
+        'tableNumber': 'T07',
+        'orderSource': 'CUSTOMER',
+        'itemCount': 3,
+        'deltaItemCount': 3,
+        'grandTotal': 18000.00,
+        'currency': 'KHR',
+        'timestamp': '2026-08-20T10:30:00Z',
+      });
+
+      expect(event.type, QrOrderEventType.orderNotification);
+      expect(event.orderSource, 'CUSTOMER');
+    });
+
+    test('orderSource is null when the wire payload omits it (older backend)', () {
+      final event = QrOrderEvent.fromJson(const {
+        'type': 'NEW_QR_ORDER',
+        'saleId': 1,
+        'saleNumber': 'A',
+        'tableId': 1,
+        'tableNumber': 'T1',
+        'itemCount': 1,
+        'deltaItemCount': 1,
+        'grandTotal': 1.0,
+        'currency': 'KHR',
+        'timestamp': '2026-08-20T10:00:00Z',
+      });
+
+      expect(event.orderSource, isNull);
     });
 
     test('parses a QR_ORDER_UPDATED event', () {

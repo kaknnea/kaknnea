@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../../core/utils/print_khmer_boost.dart';
 import '../../../../core/utils/print_perf.dart';
 import '../../widgets/receipt_paper_view.dart';
 import 'printer_profile.dart';
+import 'receipt_layout_spec.dart';
 import 'receipt_view_model.dart';
 
 /// Thrown when [ReceiptBitmapRenderer] fails to rasterize a receipt.
@@ -36,6 +38,17 @@ class ReceiptRenderException implements Exception {
 /// subtree, Flutter's own text shaping engine does the hard part (Khmer
 /// glyph selection, reordering, stacking) — this never has to reimplement
 /// font rendering.
+///
+/// Every mount through this renderer is inherently "for print" — nothing
+/// else calls it — so [renderWidgetImage] always wraps [child] in
+/// `PrintKhmerBoost` (see `core/utils/print_khmer_boost.dart`), letting any
+/// Khmer-containing text inside decide on its own to render at the
+/// printer-only kPrintKhmerSizeBoostPx size. [ReceiptContent]'s own `forPrint: true` (set by
+/// [renderImage] below) separately forces its status colors (amber/green)
+/// to pure black for the same "printer output must be black-only" reason —
+/// two different signals for two different printer-only concerns, both
+/// already false/absent for the on-screen preview, which never mounts
+/// through this renderer at all.
 class ReceiptBitmapRenderer {
   const ReceiptBitmapRenderer();
 
@@ -52,10 +65,18 @@ class ReceiptBitmapRenderer {
   Future<img.Image> renderImage(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterPaperSize paperSize,
-  ) {
+    PrinterPaperSize paperSize, {
+    double scaleOffset = 0,
+  }) {
     return renderWidgetImage(
-        context, ReceiptContent(receipt: receipt, forPrint: true), paperSize);
+        context,
+        ReceiptContent(
+          receipt: receipt,
+          forPrint: true,
+          typography: paperSize.receiptTypography(
+              scaleOffset: scaleOffset, forPrint: true),
+        ),
+        paperSize);
   }
 
   /// [renderImage], generalized to an arbitrary [child] widget instead of a
@@ -113,7 +134,7 @@ class ReceiptBitmapRenderer {
                     // width above, not a loose/full-screen constraint from
                     // the Overlay — see [ReceiptBitmapRenderer] doc comment.
                     measuredMaxWidth = constraints.maxWidth;
-                    return child;
+                    return PrintKhmerBoost(child: child);
                   },
                 ),
               ),
@@ -192,19 +213,21 @@ class ReceiptBitmapRenderer {
   /// a stroke that should print as one continuous line instead prints as a
   /// broken row of dots (this is what dithering is *for* on a photo, where
   /// it trades resolution for tonal range — the exact wrong trade for
-  /// text). [_prepareForThermal] darkens the render before that fixed
-  /// threshold instead, so a normal-weight stroke crosses it as one solid
-  /// shape rather than a scatter, while a faint/thin anti-aliased edge
-  /// (still keeping Khmer legible, per the original concern here) is
-  /// darkened enough to survive the cut rather than dithering away to nothing.
+  /// text). [quantizeForPrint] hard-thresholds the render to pure black/
+  /// white before that fixed cut instead, so a normal-weight stroke prints
+  /// as one solid shape rather than a scatter, and a faint/thin anti-
+  /// aliased edge (still keeping Khmer legible, per the original concern
+  /// here) resolves to solid ink instead of dithering away to nothing.
   Future<img.Image> render(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterPaperSize paperSize,
-  ) async {
-    final decoded = await renderImage(context, receipt, paperSize);
+    PrinterPaperSize paperSize, {
+    double scaleOffset = 0,
+  }) async {
+    final decoded = await renderImage(context, receipt, paperSize,
+        scaleOffset: scaleOffset);
     return timePrintStageSync(
-        'receiptThermalPrep', () => _prepareForThermal(decoded));
+        'receiptThermalPrep', () => quantizeForPrint(decoded));
   }
 
   /// [renderWidgetImage], prepared for `Generator.imageRaster()` — same
@@ -216,13 +239,46 @@ class ReceiptBitmapRenderer {
   ) async {
     final decoded = await renderWidgetImage(context, child, paperSize);
     return timePrintStageSync(
-        'receiptThermalPrep', () => _prepareForThermal(decoded));
+        'receiptThermalPrep', () => quantizeForPrint(decoded));
   }
 
-  /// Darkens near-threshold pixels (anti-aliased text edges, thin Khmer
-  /// strokes) so they land solidly on the black side of `imageRaster`'s
-  /// fixed 127 grayscale threshold instead of flickering pixel-by-pixel
-  /// across it — see [render]'s doc comment for why this replaced dithering.
-  static img.Image _prepareForThermal(img.Image image) =>
-      img.adjustColor(image, gamma: 1.6);
+  /// Quantizes every pixel to pure black ink or pure white paper — no
+  /// partial-alpha/gray pixel survives. Used both to prepare a receipt for
+  /// `imageRaster`'s fixed 127 grayscale threshold (thermal/ESC-POS) and,
+  /// via [render] being reused for [print_service.dart]'s PDF Khmer
+  /// embedding, to guarantee the print-preview/PDF shows the exact same
+  /// solid-black text as thermal output — see [render]'s doc comment for
+  /// why dithering was already ruled out here.
+  ///
+  /// This replaced `img.adjustColor(image, contrast: 1.3, gamma: 2.2)`,
+  /// which measured as actively destructive rather than protective: that
+  /// call's contrast step computes `avgLum*(1-contrast) + r*contrast` per
+  /// channel *before* gamma, and for contrast=1.3 that is negative for any
+  /// r at or below ~0.115 normalized (raw 8-bit 0-29) — i.e. exactly the
+  /// solid, fully-opaque interior of an ordinary glyph stroke. Raising that
+  /// negative value to the fractional gamma exponent (2.2) produces `NaN`,
+  /// which this `image` package version writes back as pure white (255).
+  /// Verified directly: `adjustColor(contrast: 1.3, gamma: 2.2)` maps every
+  /// raw channel value 0-29 to 255, turning the darkest, most legible ink
+  /// pixels invisible while only lighter anti-aliased edge pixels (which
+  /// happen to land above that threshold) survived, darkened — the exact
+  /// inverse of "protect thin/faint strokes". Small/thin text (address,
+  /// phone, footer) has proportionally more of its ink concentrated near
+  /// pure black relative to its size, so it lost the most and read as
+  /// faded/gray; a large bold title had enough surviving edge structure to
+  /// still look mostly solid. A hard threshold has no such failure mode —
+  /// it is monotonic, can never invert dark to light, and by construction
+  /// leaves nothing but pure black (0,0,0 @ 100% alpha) or pure white.
+  static img.Image quantizeForPrint(img.Image image) {
+    const threshold = 200; // luminance 0-255; below = ink, else = paper
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        final p = image.getPixel(x, y);
+        final lum = (p.r + p.g + p.b) / 3;
+        final v = lum < threshold ? 0 : 255;
+        image.setPixelRgba(x, y, v, v, v, 255);
+      }
+    }
+    return image;
+  }
 }

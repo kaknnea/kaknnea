@@ -17,6 +17,8 @@ import 'package:printing/printing.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
+import '../../../core/services/printing/print_typography.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../services/print_service.dart';
 import '../services/printing/khmer_pdf_font.dart';
 import '../services/printing/printer_pdf_format.dart';
@@ -146,9 +148,10 @@ class _PrintTestScreenState extends ConsumerState<PrintTestScreen> {
       itemCount: itemCount,
       includeLongName: longName,
     );
-    final bytes = await ref
-        .read(printServiceProvider)
-        .buildReceiptPdf(receipt, paperSize, context: context);
+    final bytes = await ref.read(printServiceProvider).buildReceiptPdf(
+        receipt, paperSize,
+        context: context,
+        scaleOffset: ref.read(printFontScaleOffsetProvider));
     _appendLog('  page: ${paperSize.name}, PDF bytes: ${bytes.length}, '
         'width: ${(paperSize.pdfPageFormat.width / PdfPageFormat.mm).toStringAsFixed(1)}mm, '
         'content width: ${(paperSize.pdfPageFormat.availableWidth / PdfPageFormat.mm).toStringAsFixed(1)}mm, '
@@ -239,9 +242,9 @@ class _PrintTestScreenState extends ConsumerState<PrintTestScreen> {
         content: _ReceiptContent.mixed,
         itemCount: 5,
       );
-      await ref
-          .read(thermalPrinterServiceProvider)
-          .printReceipt(context, receipt, config);
+      await ref.read(thermalPrinterServiceProvider).printReceipt(
+          context, receipt, config,
+          scaleOffset: ref.read(printFontScaleOffsetProvider));
     });
   }
 
@@ -267,6 +270,7 @@ class _PrintTestScreenState extends ConsumerState<PrintTestScreen> {
       generatedLabel: 'Generated',
       pageLabel: 'Page',
       landscape: landscape,
+      fontScaleOffset: ref.read(printFontScaleOffsetProvider),
     );
     _appendLog('  PDF bytes: ${bytes.length}, landscape: $landscape');
     return bytes;
@@ -326,7 +330,10 @@ class _PrintTestScreenState extends ConsumerState<PrintTestScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Print Test Suite')),
+      appBar: AppBar(
+        title: const Text('Print Test Suite'),
+        actions: const [PrintFontScaleControl(), SizedBox(width: 8)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

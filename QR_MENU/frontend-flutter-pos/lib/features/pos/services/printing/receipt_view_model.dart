@@ -5,6 +5,7 @@ import '../../../../core/utils/khmer_text.dart';
 import '../../../../core/utils/receipt_date_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../models/cart_models.dart';
+import '../../models/dining_session_models.dart';
 import '../../models/receipt_models.dart';
 import '../../utils/credit_status.dart';
 import 'receipt_labels.dart';
@@ -88,6 +89,64 @@ class ReceiptAdjustment {
   bool get isSubtraction => type == ReceiptAdjustmentType.discount;
 }
 
+/// Informational KHR→USD conversion shown after the Paid/Total section on a
+/// bill whose own currency is KHR — see [ReceiptViewModel.khrToUsdDisplay].
+///
+/// Deliberately separate from [ReceiptViewModel.showExchangeRate]/
+/// [ReceiptViewModel.khrTotal] (which convert the other direction, USD→KHR,
+/// for a USD sale, using the backend-driven/historically-frozen
+/// [ReceiptViewModel.exchangeRateKhr]). This one always uses the *live*
+/// rate currently saved on-device in Settings
+/// (`khrUsdExchangeRateProvider`/[ReceiptViewModel.localKhrUsdRate]), never
+/// a historical one, never touches the backend, and never affects
+/// [ReceiptViewModel.total]/paidAmount/change/tax/discount — display only.
+class KhrUsdExchangeDisplay {
+  const KhrUsdExchangeDisplay({
+    required this.rateKhrPerUsd,
+    required this.usdAmount,
+  });
+
+  /// KHR per 1 USD, exactly as entered in Settings.
+  final double rateKhrPerUsd;
+
+  /// khrAmount / [rateKhrPerUsd] — informational only, never fed back into
+  /// any payment/balance/total calculation.
+  final double usdAmount;
+
+  /// "1$ = 4000៛" — no thousands grouping, matching how the rate is typed
+  /// into Settings.
+  String get rateLine => '1\$ = ${_fmtRate(rateKhrPerUsd)}៛';
+
+  /// "Total $ = 10.00$"
+  String get totalLine => 'Total \$ = ${usdAmount.toStringAsFixed(2)}\$';
+
+  static String _fmtRate(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  /// Builds the display info, or `null` when nothing should render: no rate
+  /// saved yet, a non-positive rate, or [currencyCode] isn't KHR (already a
+  /// USD bill — dividing that by a KHR rate would be nonsensical, and
+  /// doubles up with [ReceiptViewModel.showExchangeRate]'s own USD→KHR
+  /// line).
+  static KhrUsdExchangeDisplay? build({
+    required String? currencyCode,
+    required double khrAmount,
+    required double? rateKhrPerUsd,
+  }) {
+    if (rateKhrPerUsd == null || rateKhrPerUsd <= 0) return null;
+    // KHR is the store's default currency (see currency_utils.dart) — an
+    // unset/empty code means KHR, same convention [showExchangeRate] uses.
+    final code = (currencyCode == null || currencyCode.isEmpty)
+        ? 'KHR'
+        : currencyCode.toUpperCase();
+    if (code != 'KHR') return null;
+    return KhrUsdExchangeDisplay(
+      rateKhrPerUsd: rateKhrPerUsd,
+      usdAmount: khrAmount / rateKhrPerUsd,
+    );
+  }
+}
+
 /// A fully localized, formatted, print-ready receipt.
 ///
 /// This is the single source of truth for receipt content — the on-screen
@@ -119,6 +178,7 @@ class ReceiptViewModel {
     this.changeAmount = 0,
     this.currencyCode,
     this.exchangeRateKhr,
+    this.localKhrUsdRate,
     this.qrImageData,
     this.logoUrl,
     required this.footer,
@@ -158,6 +218,11 @@ class ReceiptViewModel {
   final double changeAmount;
   final String? currencyCode;
   final double? exchangeRateKhr;
+
+  /// The live KHR-per-USD rate currently saved on-device in Settings (see
+  /// `khrUsdExchangeRateProvider`) — feeds [khrToUsdDisplay] only. Never
+  /// backend-sourced, never frozen/historical, never persisted on a Sale.
+  final double? localKhrUsdRate;
   final String? qrImageData;
   final String? logoUrl;
   final String footer;
@@ -210,12 +275,39 @@ class ReceiptViewModel {
   /// [EscPosReceiptBuilder]).
   bool get containsKhmer => language.isKhmer || containsKhmerText(_allText);
 
+  /// Every free-text field that can end up visible on a printed receipt,
+  /// across every renderer this class feeds ([ReceiptContent] on-screen
+  /// widget, [PrintService]'s native-`pw.Text` PDF path, and
+  /// [EscPosReceiptBuilder]'s native-text thermal path) — the single
+  /// collection [containsKhmer] scans, traced directly against those three
+  /// renderers rather than guessed: every `String`/`String?` field this
+  /// class carries that shows up as visible text in at least one of them
+  /// belongs here, regardless of whether it "should" be English or Khmer.
+  ///
+  /// Deliberately excludes: [invoiceNumber]/[date]/[time] (system-
+  /// generated/computed — `date`/`time` are built from `int.padLeft` with
+  /// fixed ASCII separators, see `receipt_date_format.dart`; `invoiceNumber`
+  /// is a backend-generated sequential code — none of these are free text
+  /// a user can type Khmer into), every numeric amount, [qrImageData] (a
+  /// data URI encoding a QR raster image, never rendered as visible text),
+  /// [logoUrl] (a URL, not printed text), [currencyCode] (a fixed code like
+  /// `"USD"`, not free text), and [creditStatus] (the raw enum code —
+  /// [creditStatusDisplay], its localized form, is what actually prints and
+  /// IS included below). [labels]' own strings are excluded too — they're
+  /// derived purely from [language], already covered by the `language
+  /// .isKhmer` half of [containsKhmer].
   String get _allText => [
         businessName,
-        customerName,
+        address,
+        phone,
+        website,
         cashierName,
+        customerName,
+        tableNumber,
         footer,
-        ...lines.map((l) => l.name),
+        paymentMethodLabel,
+        creditStatusDisplay,
+        for (final l in lines) ...[l.name, l.modifierSummary, l.note],
       ].whereType<String>().join();
 
   /// Groups [lines] by [ReceiptLineViewModel.roundId] (preserving order of
@@ -252,6 +344,15 @@ class ReceiptViewModel {
       (exchangeRateKhr ?? 0) > 0 && currencyCode?.toUpperCase() != 'KHR';
 
   double get khrTotal => total * (exchangeRateKhr ?? 0);
+
+  /// Informational KHR→USD conversion for this bill's [total] — see
+  /// [KhrUsdExchangeDisplay]. `null` when nothing should render (no local
+  /// rate saved, or this bill isn't priced in KHR).
+  KhrUsdExchangeDisplay? get khrToUsdDisplay => KhrUsdExchangeDisplay.build(
+        currencyCode: currencyCode,
+        khrAmount: total,
+        rateKhrPerUsd: localKhrUsdRate,
+      );
 
   String fmt(double amount) => formatAmount(amount, currencyCode);
 
@@ -297,11 +398,21 @@ class ReceiptViewModel {
   /// Builds a [ReceiptViewModel] from the backend's persisted receipt
   /// (`GET /api/pos/sales/{id}/receipt`), used for reprints from
   /// [ReceiptsScreen] and [PrintService].
+  ///
+  /// [exchangeRateKhrFallback] is used only when `r.exchangeRateKhr` is
+  /// null — a sale made before that field existed, or one created through a
+  /// path that (at the time) never froze it. Prefer the frozen historical
+  /// rate whenever it's present, since that's the rate actually in effect
+  /// when the sale happened; only fall back to today's live Settings rate
+  /// so an old receipt doesn't permanently show no conversion at all. See
+  /// `print_service.dart#printReceipt`, the only caller that supplies this.
   factory ReceiptViewModel.fromReceiptResponse(
     ReceiptResponse r,
     AppLanguage language,
-    AppLocalizations l10n,
-  ) {
+    AppLocalizations l10n, {
+    double? exchangeRateKhrFallback,
+    double? localKhrUsdRate,
+  }) {
     // r.createdAt is Sale.createdAt (java.time.Instant) serialized via
     // Instant.toString() — always UTC with a trailing 'Z'. Slicing that raw
     // string's characters (the old code here) displays UTC calendar/clock
@@ -345,7 +456,8 @@ class ReceiptViewModel {
       paidAmount: r.paidAmount,
       changeAmount: r.changeAmount,
       currencyCode: r.currency,
-      exchangeRateKhr: r.exchangeRateKhr,
+      exchangeRateKhr: r.exchangeRateKhr ?? exchangeRateKhrFallback,
+      localKhrUsdRate: localKhrUsdRate,
       qrImageData: r.qrImageData,
       logoUrl: r.logoUrl,
       footer: (r.footer != null && r.footer!.isNotEmpty)
@@ -359,8 +471,9 @@ class ReceiptViewModel {
         return dt != null ? formatReceiptDate(dt) : null;
       }(),
       creditStatus: r.creditStatus,
-      creditStatusDisplay:
-          r.creditStatus != null ? creditStatusLabel(l10n, r.creditStatus) : null,
+      creditStatusDisplay: r.creditStatus != null
+          ? creditStatusLabel(l10n, r.creditStatus)
+          : null,
       remainingBalance: r.remainingBalance,
     );
   }
@@ -393,6 +506,7 @@ class ReceiptViewModel {
     String? tableNumber,
     String? qrImageData,
     double? exchangeRateKhr,
+    double? localKhrUsdRate,
     String? paymentMethodLabel,
     bool isBill = false,
     bool isDineIn = false,
@@ -437,9 +551,96 @@ class ReceiptViewModel {
       changeAmount: changeAmount,
       currencyCode: currency,
       exchangeRateKhr: exchangeRateKhr,
+      localKhrUsdRate: localKhrUsdRate,
       qrImageData: qrImageData,
       footer:
           (footer != null && footer.isNotEmpty) ? footer : l10n.receiptThankYou,
+      paymentMethodLabel: paymentMethodLabel,
+      labels: ReceiptLabels.fromL10n(l10n),
+    );
+  }
+
+  /// Builds a [ReceiptViewModel] from a table dining session's combined
+  /// open bill — every billable item from every order (Sale) in the
+  /// session, already aggregated server-side (see
+  /// `DiningSessionDtos.OpenBill`/`BillReceiptResponse`/
+  /// `CreditReceiptResponse`, all of which carry this same [items] shape).
+  ///
+  /// Used for both: a pre-payment "Bill Before Payment" preview of a table
+  /// session (pass the session's own `openBill.items`, `isBill: true`,
+  /// `paidAmount: 0`), and the final receipt after a session-level payment
+  /// or credit conversion (pass the settlement response's own `items`,
+  /// which is the authoritative combined document — never re-derived from
+  /// only the first Sale, and never requiring a follow-up
+  /// `GET /sales/{id}/receipt` fetch, since there is no longer one single
+  /// Sale this payment was "for").
+  ///
+  /// Reuses [ReceiptLineViewModel] exactly like [fromCart]/
+  /// [fromReceiptResponse] do — every renderer (on-screen preview, PDF,
+  /// ESC/POS, Khmer bitmap, black-only ink) is unaffected by which factory
+  /// built the view model.
+  factory ReceiptViewModel.fromSessionBill({
+    required AppLanguage language,
+    required AppLocalizations l10n,
+    required List<DiningSessionBillItem> items,
+    required double subtotal,
+    double taxAmount = 0,
+    required double total,
+    double paidAmount = 0,
+    double changeAmount = 0,
+    String? invoiceNumber,
+    String cashierName = '',
+    String? businessName,
+    String? businessAddress,
+    String? businessPhone,
+    String? website,
+    String? currency,
+    String? saleDate,
+    String? saleTime,
+    String? tableNumber,
+    double? exchangeRateKhr,
+    double? localKhrUsdRate,
+    String? paymentMethodLabel,
+    bool isBill = false,
+    bool isDineIn = false,
+  }) {
+    return ReceiptViewModel(
+      language: language,
+      businessName: businessName ?? l10n.appName,
+      address: businessAddress,
+      phone: businessPhone,
+      website: website,
+      invoiceNumber: invoiceNumber ?? 'N/A',
+      isBill: isBill,
+      isDineIn: isDineIn,
+      date: saleDate ?? '',
+      time: saleTime ?? '',
+      cashierName: cashierName.isNotEmpty ? cashierName : null,
+      tableNumber: tableNumber,
+      lines: items
+          .map((item) => ReceiptLineViewModel(
+                // Only the English name is available here — the backend's
+                // combined-bill DTO (`DiningSessionDtos.BillItem`) carries
+                // `productNameEn` only, unlike a single Sale's receipt line,
+                // which resolves the active UI language. Not something this
+                // read model can fix without a backend change.
+                name: item.productNameEn ?? '',
+                qty: item.quantity,
+                unitPrice: item.unitPrice,
+                lineTotal: item.lineTotal,
+                modifierSummary: item.modifierSummary,
+                note: item.note,
+              ))
+          .toList(),
+      subtotal: subtotal,
+      taxAmount: taxAmount,
+      total: total,
+      paidAmount: paidAmount,
+      changeAmount: changeAmount,
+      currencyCode: currency,
+      exchangeRateKhr: exchangeRateKhr,
+      localKhrUsdRate: localKhrUsdRate,
+      footer: l10n.receiptThankYou,
       paymentMethodLabel: paymentMethodLabel,
       labels: ReceiptLabels.fromL10n(l10n),
     );

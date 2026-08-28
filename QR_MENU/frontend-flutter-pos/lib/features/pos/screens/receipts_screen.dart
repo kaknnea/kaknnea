@@ -4,13 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bounded_concurrency.dart';
 import '../../../core/config/currency_utils.dart';
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
+import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/receipt_models.dart';
 import '../providers/receipt_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/receipt_bitmap_renderer.dart';
+import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
 import '../services/sale_service.dart';
@@ -94,6 +98,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         automaticallyImplyLeading: true,
         title: Text(context.l10n.navReceipts),
         actions: [
+          const PrintFontScaleControl(),
           IconButton(
             icon: _printAllRunning
                 ? const SizedBox(
@@ -162,8 +167,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         return;
       }
       if (!mounted) return;
-      final ok =
-          await ref.read(printServiceProvider).printReceipt(context, sale.id);
+      final ok = await ref.read(printServiceProvider).printReceipt(
+          context, sale.id,
+          scaleOffset: ref.read(printFontScaleOffsetProvider));
       if (!ok && mounted) {
         messenger.showSnackBar(
             SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)));
@@ -181,12 +187,14 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final language = ref.read(appLanguageProvider);
-      final viewModel =
-          ReceiptViewModel.fromReceiptResponse(receipt, language, l10n);
+      final viewModel = ReceiptViewModel.fromReceiptResponse(
+          receipt, language, l10n,
+          localKhrUsdRate: ref.read(khrUsdExchangeRateProvider));
       final config = await ref.read(thermalPrinterServiceProvider).loadConfig();
-      final bytes = await ref
-          .read(printServiceProvider)
-          .buildReceiptPdf(viewModel, config.paperSize, context: context);
+      final bytes = await ref.read(printServiceProvider).buildReceiptPdf(
+          viewModel, config.paperSize,
+          context: context,
+          scaleOffset: ref.read(printFontScaleOffsetProvider));
       await Printing.sharePdf(
           bytes: bytes, filename: '${viewModel.invoiceNumber}.pdf');
     } catch (e) {
@@ -295,6 +303,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     String? printJobFailureMessage;
     final language = ref.read(appLanguageProvider);
     final saleService = ref.read(saleServiceProvider);
+    final localKhrUsdRate = ref.read(khrUsdExchangeRateProvider);
 
     try {
       // ── Prepare: full detail per sale, bounded concurrency (Step 14) ──
@@ -303,7 +312,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         (id) async {
           final raw = await saleService.getReceipt(id);
           final receipt = ReceiptResponse.fromJson(raw);
-          return ReceiptViewModel.fromReceiptResponse(receipt, language, l10n);
+          return ReceiptViewModel.fromReceiptResponse(receipt, language, l10n,
+              localKhrUsdRate: localKhrUsdRate);
         },
         isCancelled: () => cancelled,
         onProgress: (done, total) => progress.value = _PrintAllProgress(
@@ -328,10 +338,11 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       final config = await ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!mounted) return;
 
+      final scaleOffset = ref.read(printFontScaleOffsetProvider);
       if (config.transportType == PrinterTransportType.pdfDriver) {
-        final bytes = await ref
-            .read(printServiceProvider)
-            .buildReceiptsPdf(viewModels, config.paperSize, context: context);
+        final bytes = await ref.read(printServiceProvider).buildReceiptsPdf(
+            viewModels, config.paperSize,
+            context: context, scaleOffset: scaleOffset);
         progress.value = _PrintAllProgress(viewModels.length, viewModels.length,
             l10n.receiptsScreenPrintingReceipts);
         await Printing.layoutPdf(
@@ -344,6 +355,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               config,
               onProgress: (d, t) => progress.value =
                   _PrintAllProgress(d, t, l10n.receiptsScreenPrintingReceipts),
+              scaleOffset: scaleOffset,
             );
       }
     } catch (e) {
@@ -776,6 +788,17 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                             ],
                           ],
                         ),
+                        if (sale.billNumber != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            context.l10n
+                                .receiptsScreenBillNumber(sale.billNumber!),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: PosTheme.accentBlue),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -868,8 +891,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
   Widget _buildReceiptView(ReceiptResponse receipt) {
     final language = ref.watch(appLanguageProvider);
-    final vm =
-        ReceiptViewModel.fromReceiptResponse(receipt, language, context.l10n);
+    final vm = ReceiptViewModel.fromReceiptResponse(
+        receipt, language, context.l10n,
+        localKhrUsdRate: ref.watch(khrUsdExchangeRateProvider));
+    final scaleOffset = ref.watch(printFontScaleOffsetProvider);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Center(
@@ -879,7 +904,12 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ═══ RECEIPT — same design as the printed/on-screen preview ═══
-              ReceiptPaperView(receipt: vm, width: 380),
+              ReceiptPaperView(
+                receipt: vm,
+                width: 380,
+                typography: ReceiptTypography.from(
+                    ReceiptFontSizes.mm80.scaled(scaleOffset)),
+              ),
               const SizedBox(height: 14),
 
               // ═══ STATUS ═══

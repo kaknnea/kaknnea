@@ -88,8 +88,9 @@ class ThermalPrinterService {
   Future<void> printReceipt(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterConfig config,
-  ) async {
+    PrinterConfig config, {
+    double scaleOffset = 0,
+  }) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',
@@ -100,7 +101,8 @@ class ThermalPrinterService {
     try {
       final bytes = await timePrintStage(
         'builderBuild',
-        () => builder.build(context, receipt, config.paperSize),
+        () => builder.build(context, receipt, config.paperSize,
+            scaleOffset: scaleOffset),
       );
       await timePrintStage('transportWrite', () => transport.write(bytes));
     } finally {
@@ -130,6 +132,7 @@ class ThermalPrinterService {
     List<ReceiptViewModel> receipts,
     PrinterConfig config, {
     void Function(int done, int total)? onProgress,
+    double scaleOffset = 0,
   }) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
@@ -144,7 +147,8 @@ class ThermalPrinterService {
           if (!context.mounted) return;
           final bytes = await timePrintStage(
             'builderBuild',
-            () => builder.build(context, receipts[i], config.paperSize),
+            () => builder.build(context, receipts[i], config.paperSize,
+                scaleOffset: scaleOffset),
           );
           await timePrintStage('transportWrite', () => transport.write(bytes));
           onProgress?.call(i + 1, receipts.length);

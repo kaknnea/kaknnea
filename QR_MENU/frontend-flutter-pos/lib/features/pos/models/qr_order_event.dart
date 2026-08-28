@@ -8,6 +8,27 @@ enum QrOrderEventType {
   /// An already-open QR order had items added to it.
   orderUpdated,
 
+  /// The general "a new customer/waiter order arrived" event — backend
+  /// wire type `NEW_ORDER`. Broadcast by QrOrderService alongside [newOrder]
+  /// (never alone, today — a future Waiter-app order would fire only this
+  /// one, no paired [newOrder]), so it's handled as a genuinely distinct
+  /// case: it feeds `order_notifications_provider.dart`'s bell/badge
+  /// instead of [QrOrderEventsNotifier]'s existing banner, to avoid two
+  /// banners firing for one real order. See that provider's doc comment.
+  orderNotification,
+
+  /// A kitchen ticket was just created for an accepted order — backend wire
+  /// type `KITCHEN_TICKET_CREATED`. [kitchenStatus] is `WAITING` on this
+  /// event. Feeds `kitchen_ticket_status_provider.dart`.
+  kitchenTicketCreated,
+
+  /// A kitchen ticket's status changed (WAITING/COOKING/FINISHED/
+  /// CANCELLED) — backend wire type `KITCHEN_STATUS_CHANGED`, published by
+  /// the Kitchen Display app (or another POS terminal) via
+  /// `KitchenTicketController`. [kitchenStatus] carries the new status.
+  /// Feeds `kitchen_ticket_status_provider.dart`.
+  kitchenStatusChanged,
+
   /// Unrecognized `type` — kept instead of throwing so a future server-side
   /// event type doesn't crash older POS builds; callers should just ignore
   /// events of this type.
@@ -20,6 +41,12 @@ QrOrderEventType _typeFromWire(String? raw) {
       return QrOrderEventType.newOrder;
     case 'QR_ORDER_UPDATED':
       return QrOrderEventType.orderUpdated;
+    case 'NEW_ORDER':
+      return QrOrderEventType.orderNotification;
+    case 'KITCHEN_TICKET_CREATED':
+      return QrOrderEventType.kitchenTicketCreated;
+    case 'KITCHEN_STATUS_CHANGED':
+      return QrOrderEventType.kitchenStatusChanged;
     default:
       return QrOrderEventType.unknown;
   }
@@ -36,9 +63,12 @@ class QrOrderEvent {
     required this.tableId,
     required this.tableNumber,
     this.section,
+    this.orderSource,
     required this.itemCount,
     required this.deltaItemCount,
     required this.grandTotal,
+    this.kitchenTicketId,
+    this.kitchenStatus,
     required this.currency,
     required this.timestamp,
   });
@@ -50,6 +80,11 @@ class QrOrderEvent {
   final String tableNumber;
   final String? section;
 
+  /// "CUSTOMER", "WAITER", or "POS" — see Sale.orderSource on the backend.
+  /// Null on older wire payloads that predate this field (harmless — every
+  /// consumer treats a null/unrecognized source as a generic fallback).
+  final String? orderSource;
+
   /// Total items currently on the order (after this event).
   final int itemCount;
 
@@ -60,6 +95,19 @@ class QrOrderEvent {
   final double grandTotal;
   final String currency;
   final DateTime timestamp;
+
+  /// Only present on [QrOrderEventType.kitchenTicketCreated]/
+  /// [QrOrderEventType.kitchenStatusChanged] — the KitchenTicket's own id
+  /// (distinct from [saleId]). Null on every other event type.
+  final int? kitchenTicketId;
+
+  /// Only present on [QrOrderEventType.kitchenTicketCreated]/
+  /// [QrOrderEventType.kitchenStatusChanged] — the exact status string the
+  /// backend's KitchenTicket entity stores: `WAITING`, `COOKING`,
+  /// `FINISHED`, or `CANCELLED` (see `KitchenTicketController` on the
+  /// backend). Passed through verbatim, never translated to a POS-only
+  /// status. Null on every other event type.
+  final String? kitchenStatus;
 
   /// A stable-enough identity for defensive dedupe of a replayed event
   /// after a dropped/reconnected socket (the server itself never sends the
@@ -74,13 +122,23 @@ class QrOrderEvent {
       tableId: (json['tableId'] as num?)?.toInt() ?? 0,
       tableNumber: json['tableNumber'] as String? ?? '',
       section: json['section'] as String?,
+      orderSource: json['orderSource'] as String?,
       itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
       deltaItemCount: (json['deltaItemCount'] as num?)?.toInt() ?? 0,
       grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0.0,
       currency: json['currency'] as String? ?? 'KHR',
+      kitchenTicketId: (json['kitchenTicketId'] as num?)?.toInt(),
+      kitchenStatus: json['status'] as String?,
+      // .toLocal(): the wire value is UTC (Instant.toString(), always
+      // trailing 'Z' — see receipt_date_format.dart's parseBackendTimestamp
+      // doc comment for the same conversion, done once there for the same
+      // reason). DateTime.tryParse alone marks the result isUtc == true but
+      // does NOT convert .hour/.minute — this field was never actually
+      // rendered to a user before order_notifications_provider.dart, so the
+      // missing conversion was latent until now.
       timestamp:
-          DateTime.tryParse(json['timestamp'] as String? ?? '') ??
-              DateTime.now().toUtc(),
+          DateTime.tryParse(json['timestamp'] as String? ?? '')?.toLocal() ??
+              DateTime.now(),
     );
   }
 }

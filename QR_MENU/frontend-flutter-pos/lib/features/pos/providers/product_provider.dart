@@ -60,12 +60,23 @@ class ProductNotifier extends StateNotifier<ProductState> {
   String? _currentQuery;
   int? _currentCategoryId;
 
+  // Bumped on every loadProducts() call. loadProducts and loadMore capture
+  // it before their network await and discard their result if it no longer
+  // matches by the time the response comes back — otherwise overlapping
+  // calls (e.g. one per keystroke while searching, with no debounce/
+  // cancellation upstream) race on this shared state: a stale loadMore can
+  // append pages onto a list a newer loadProducts already reset, and the
+  // two keep leapfrogging hasMore/currentPage, so products never converges
+  // and instead grows without bound across a session.
+  int _requestId = 0;
+
   ProductNotifier(this._service) : super(const ProductState(isLoading: true));
 
   List<Product> get currentProducts => state.products;
 
   /// Initial full load (page 0). Resets pagination.
   Future<void> loadProducts({String? query, int? categoryId}) async {
+    final requestId = ++_requestId;
     _currentQuery = query;
     _currentCategoryId = categoryId;
 
@@ -83,6 +94,7 @@ class ProductNotifier extends StateNotifier<ProductState> {
         page: 0,
         size: _pageSize,
       );
+      if (requestId != _requestId) return;
       state = state.copyWith(
         products: List.of(list),
         isLoading: false,
@@ -91,6 +103,7 @@ class ProductNotifier extends StateNotifier<ProductState> {
         totalCount: list.length,
       );
     } catch (e, st) {
+      if (requestId != _requestId) return;
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),
@@ -102,6 +115,7 @@ class ProductNotifier extends StateNotifier<ProductState> {
   Future<void> loadMore() async {
     if (state.isLoadingMore || !state.hasMore) return;
 
+    final requestId = _requestId;
     state = state.copyWith(isLoadingMore: true);
     final nextPage = state.currentPage + 1;
 
@@ -112,7 +126,12 @@ class ProductNotifier extends StateNotifier<ProductState> {
         page: nextPage,
         size: _pageSize,
       );
-      final updatedProducts = [...state.products, ...list];
+      if (requestId != _requestId) return;
+      final existingIds = state.products.map((p) => p.id).toSet();
+      final updatedProducts = [
+        ...state.products,
+        ...list.where((p) => !existingIds.contains(p.id)),
+      ];
       state = state.copyWith(
         products: updatedProducts,
         isLoadingMore: false,

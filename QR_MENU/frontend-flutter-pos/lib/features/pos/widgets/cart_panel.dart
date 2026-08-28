@@ -9,7 +9,6 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
-import '../models/customer_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/customer_provider.dart';
 import '../providers/held_ticket_provider.dart';
@@ -18,6 +17,7 @@ import '../providers/waiting_ticket_provider.dart' as waiting;
 import '../screens/table_selection_screen.dart';
 import 'cart_items_list.dart';
 import 'cart_totals.dart';
+import 'customer_picker_dialog.dart';
 import 'waiting_tickets_dialog.dart';
 
 /// Main cart panel with a horizontally scrollable header section.
@@ -506,9 +506,9 @@ class _WaitingNumberChip extends StatelessWidget {
 }
 
 /// Tappable chip showing the customer attached to the cart (or "Walk-in" if
-/// none). Tapping opens [_CustomerPickerDialog] to search/select a customer
-/// via the ONLINE-only CustomerService (customer_service.dart) — there is no
-/// offline customer list.
+/// none). Tapping opens [CustomerPickerDialog] (`customer_picker_dialog.dart`)
+/// to search/select a customer via the ONLINE-only CustomerService
+/// (customer_service.dart) — there is no offline customer list.
 class _CustomerChip extends ConsumerWidget {
   const _CustomerChip({
     required this.customerId,
@@ -533,12 +533,14 @@ class _CustomerChip extends ConsumerWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(PosTheme.radiusPill),
-        onTap: () {
-          ref.read(customerProvider.notifier).load();
-          showDialog<void>(
-            context: context,
-            builder: (_) => const _CustomerPickerDialog(),
-          );
+        onTap: () async {
+          final result = await showCustomerPickerDialog(context, ref);
+          if (result == null) return; // cancelled — leave selection as-is
+          if (result.cleared) {
+            ref.read(cartProvider.notifier).clearCustomer();
+          } else {
+            ref.read(cartProvider.notifier).setCustomer(result.customerId!);
+          }
         },
         child: Container(
           constraints: const BoxConstraints(minHeight: 25),
@@ -631,117 +633,6 @@ class _TableChip extends ConsumerWidget {
   }
 }
 
-/// Search + select dialog for attaching a customer to the current cart.
-/// Loads its list from `customerProvider` (ONLINE — see customer_service.dart,
-/// `/api/customers`) and calls `cartProvider.notifier.setCustomer(id)` /
-/// `clearCustomer()` on selection.
-class _CustomerPickerDialog extends ConsumerStatefulWidget {
-  const _CustomerPickerDialog();
-
-  @override
-  ConsumerState<_CustomerPickerDialog> createState() =>
-      _CustomerPickerDialogState();
-}
-
-class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
-  final TextEditingController _searchCtl = TextEditingController();
-  Timer? _debounce;
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _searchCtl.dispose();
-    super.dispose();
-  }
-
-  void _onSearchChanged(String query) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref.read(customerProvider.notifier).load(query: query);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final CustomerState state = ref.watch(customerProvider);
-
-    return AlertDialog(
-      title: Text(context.l10n.cartSelectCustomer),
-      contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-      content: SizedBox(
-        width: 360,
-        height: 420,
-        child: Column(
-          children: [
-            TextField(
-              controller: _searchCtl,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: context.l10n.cartPanelSearchCustomerHint,
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-              ),
-              onChanged: _onSearchChanged,
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: _buildBody(state),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            ref.read(cartProvider.notifier).clearCustomer();
-            Navigator.of(context).pop();
-          },
-          child: Text(context.l10n.cartPanelWalkInNoCustomerButton),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.commonCancel),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBody(CustomerState state) {
-    if (state.loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (state.error != null) {
-      return Center(
-          child: Text(
-              context.l10n.cartPanelLoadCustomersFailed('${state.error}')));
-    }
-    if (state.customers.isEmpty) {
-      return Center(child: Text(context.l10n.cartPanelNoCustomersFound));
-    }
-    final lang = ref.watch(appLanguageProvider);
-    return ListView.separated(
-      itemCount: state.customers.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final Customer customer = state.customers[index];
-        final displayName = customer.localizedName(lang);
-        return ListTile(
-          leading: CircleAvatar(
-            child: Text(
-              displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-            ),
-          ),
-          title: Text(displayName),
-          subtitle: customer.phone != null ? Text(customer.phone!) : null,
-          onTap: () {
-            ref.read(cartProvider.notifier).setCustomer(customer.id);
-            Navigator.of(context).pop();
-          },
-        );
-      },
-    );
-  }
-}
 
 /// Horizontally scrollable row of header chips.
 ///

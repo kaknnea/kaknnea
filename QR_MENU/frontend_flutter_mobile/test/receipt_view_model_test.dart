@@ -272,5 +272,183 @@ void main() {
       );
       expect(vm.containsKhmer, isTrue);
     });
+
+    // Fields beyond business/item name — same rule must hold for every
+    // free-text field a customer/cashier can type into, regardless of which
+    // one it is (see [ReceiptViewModel._allText]'s doc comment). Same
+    // coverage as frontend-flutter-pos's printer_pdf_format_test.dart.
+    test('containsKhmer is true when the business address has Khmer text, '
+        'even in English UI language', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        address: 'ភ្នំពេញ',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isTrue);
+    });
+
+    test('containsKhmer is true when the customer name has Khmer text, '
+        'even in English UI language', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        customerName: 'សុខា',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isTrue);
+    });
+
+    test('containsKhmer is true when the table name has Khmer text, even '
+        'in English UI language', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        tableNumber: 'តុ ១',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isTrue);
+    });
+
+    test('containsKhmer is true when a line modifier summary has Khmer '
+        'text, even in English UI language', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [
+          ReceiptLineViewModel(
+            name: 'Coffee',
+            qty: 1,
+            unitPrice: 1,
+            lineTotal: 1,
+            modifierSummary: 'ទឹកដោះគោ',
+          ),
+        ],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isTrue);
+    });
+
+    test('containsKhmer is true when a line note has Khmer text, even in '
+        'English UI language', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [
+          ReceiptLineViewModel(
+            name: 'Coffee',
+            qty: 1,
+            unitPrice: 1,
+            lineTotal: 1,
+            note: 'ដុតបន្តិច',
+          ),
+        ],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isTrue);
+    });
+
+    test('containsKhmer is true when the payment method label has Khmer '
+        'text, even in English UI language', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        paymentMethodLabel: 'សាច់ប្រាក់',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isTrue);
+    });
+
+    test('containsKhmer is true when Khmer appears in multiple fields at '
+        'once, even in English UI language', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        customerName: 'សុខា',
+        address: 'ភ្នំពេញ',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [
+          ReceiptLineViewModel(
+            name: 'Coffee',
+            qty: 1,
+            unitPrice: 1,
+            lineTotal: 1,
+            modifierSummary: 'ទឹកដោះគោ',
+          ),
+        ],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isTrue);
+    });
+
+    test('containsKhmer is false when no free-text field has Khmer text, '
+        'in English UI language (guards against accidentally matching a '
+        'non-Khmer field)', () {
+      const vm = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'Acme',
+        address: '123 Main St',
+        phone: '012345678',
+        website: 'example.com',
+        customerName: 'John',
+        tableNumber: 'Table 5',
+        paymentMethodLabel: 'Cash',
+        invoiceNumber: '#1',
+        date: '',
+        time: '',
+        lines: [
+          ReceiptLineViewModel(
+            name: 'Coffee',
+            qty: 1,
+            unitPrice: 1,
+            lineTotal: 1,
+            modifierSummary: 'Extra shot',
+            note: 'No sugar',
+          ),
+        ],
+        subtotal: 1,
+        total: 1,
+        footer: 'Thanks',
+      );
+      expect(vm.containsKhmer, isFalse);
+    });
   });
 }

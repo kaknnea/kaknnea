@@ -5,13 +5,15 @@
 // print_service.dart (pw widgets, PDF/driver transport) cannot literally
 // share UI widgets — Flutter's widget system and package:pdf's are
 // unrelated tree types — so instead they share this: the same named
-// typography scale and the same spacing constants, both measured directly
-// from the on-screen design (receipt_preview_screen.dart's `_Text`/
-// `_Spacer` call sites), so the printed PDF can't silently drift back into
-// a different-looking document again. mm80 values ARE the on-screen sizes;
-// mm58 is a deliberately-chosen compact scale (~70%, never below 7pt —
-// Khmer's stacked marks need more room than Latin at the same size, see
-// khmer_pdf_font.dart), not a blind proportional shrink of the whole page.
+// typography scale and the same spacing constants, so the printed PDF
+// can't silently drift back into a different-looking document again.
+//
+// The actual base numbers live in [ReceiptFontSizes] (core/services/
+// printing/print_typography.dart), shared with A4 report/inventory PDFs —
+// this class only maps those 6 generic roles onto the 15 specific named
+// slots every receipt renderer's call sites already depend on, so this
+// file's shape doesn't need to change every time the base numbers do.
+import '../../../../core/services/printing/print_typography.dart';
 import 'printer_profile.dart';
 
 class ReceiptTypography {
@@ -81,41 +83,116 @@ class ReceiptTypography {
   /// Website / "Powered by" footer lines (smallest text on the receipt).
   final double footerSmall;
 
-  static const mm80 = ReceiptTypography(
-    businessTitle: 26,
-    businessInfo: 11,
-    metadataLabel: 10,
-    metadataValue: 10,
-    tableHeader: 11,
-    itemName: 12,
-    itemQty: 12,
-    itemPrice: 12,
-    itemNote: 9,
-    summaryLabel: 12,
-    summaryValue: 14,
-    totalLabel: 14,
-    totalValue: 22,
-    footer: 15,
-    footerSmall: 10,
-  );
+  /// Maps the 6 generic [ReceiptFontSizes] roles onto this class's 15
+  /// specific named slots. Subtotal/summary rows and the grand Total row
+  /// intentionally resolve to the same [ReceiptFontSizes.totals] size —
+  /// see the Totals role in the printing spec: only 6 sizes are specified,
+  /// not a distinct one per row.
+  ///
+  /// Used for the on-screen preview only ([ReceiptPaperView]/[ReceiptContent]
+  /// with `forPrint: false`) — see [forPrint] for the printed document's
+  /// (deliberately different) sizing.
+  factory ReceiptTypography.from(ReceiptFontSizes f) => ReceiptTypography(
+        businessTitle: f.header,
+        businessInfo: f.subHeader,
+        metadataLabel: f.body,
+        metadataValue: f.body,
+        tableHeader: f.tableColumn,
+        itemName: f.body,
+        itemQty: f.body,
+        itemPrice: f.body,
+        itemNote: f.body,
+        summaryLabel: f.totals,
+        summaryValue: f.totals,
+        totalLabel: f.totals,
+        totalValue: f.totals,
+        footer: f.footer,
+        footerSmall: f.footer,
+      );
 
-  static const mm58 = ReceiptTypography(
-    businessTitle: 16,
-    businessInfo: 7,
-    metadataLabel: 7,
-    metadataValue: 7,
-    tableHeader: 7,
-    itemName: 8,
-    itemQty: 8,
-    itemPrice: 8,
-    itemNote: 7,
-    summaryLabel: 8,
-    summaryValue: 9,
-    totalLabel: 9,
-    totalValue: 13,
-    footer: 10,
-    footerSmall: 7,
-  );
+  /// Print-only variant of [from] — the actual printed document (the PDF
+  /// handed to the OS print dialog, and the Khmer bitmap embedded into it or
+  /// sent straight to a direct thermal printer) legibility-tunes a handful
+  /// of roles smaller than what [from] gives the on-screen preview, per the
+  /// printing spec:
+  ///  - Sub-header (address/phone/bill-banner text), table column headers,
+  ///    the summary/total LABEL side (Subtotal/Total/Paid/Change/...), the
+  ///    metadata row (Invoice No./Date/Time/Cashier — both label AND value),
+  ///    and the "Powered by" footer sub-line print at
+  ///    [ReceiptPrintScale.subHeader]/[tableColumn]/[summaryLabel]/
+  ///    [metadataLabel] (30% smaller).
+  ///  - The Subtotal ("សរុបរង") and grand Total ("សរុប") row VALUES — but
+  ///    not their labels' other summary rows (Paid/Change/Cash Received/
+  ///    adjustments/credit), which stay on [summaryValue], unscaled — print
+  ///    at [ReceiptPrintScale.totalValue] (20% smaller).
+  ///  - The item name column prints at [ReceiptPrintScale.itemName] (10%
+  ///    smaller).
+  ///  - Everything else — business title, item qty/total, non-Subtotal/
+  ///    Total summary VALUES, the main "Thank you" footer line — is
+  ///    unchanged from [from].
+  /// Never used for the on-screen preview itself; only opted into by the
+  /// print pipeline via [PrinterPaperSizeReceiptTypography.receiptTypography]
+  /// `forPrint: true`.
+  factory ReceiptTypography.forPrint(ReceiptFontSizes f) => ReceiptTypography(
+        businessTitle: f.header,
+        businessInfo: f.subHeader * ReceiptPrintScale.subHeader,
+        metadataLabel: f.body * ReceiptPrintScale.metadataLabel,
+        metadataValue: f.body * ReceiptPrintScale.metadataLabel,
+        tableHeader: f.tableColumn * ReceiptPrintScale.tableColumn,
+        itemName: f.body * ReceiptPrintScale.itemName,
+        itemQty: f.body,
+        itemPrice: f.body,
+        itemNote: f.body,
+        summaryLabel: f.totals * ReceiptPrintScale.summaryLabel,
+        summaryValue: f.totals,
+        totalLabel: f.totals * ReceiptPrintScale.summaryLabel,
+        totalValue: f.totals * ReceiptPrintScale.totalValue,
+        footer: f.footer,
+        footerSmall: f.footer * ReceiptPrintScale.footerSmall,
+      );
+
+  static final mm80 = ReceiptTypography.from(ReceiptFontSizes.mm80);
+  static final mm58 = ReceiptTypography.from(ReceiptFontSizes.mm58);
+}
+
+/// Print-only legibility multipliers applied on top of the already
+/// offset-scaled [ReceiptFontSizes] — see [ReceiptTypography.forPrint].
+/// Values match the printing spec's "Red-circled" (30% reduction) and
+/// "Green-circled" (10% reduction) element groups exactly.
+class ReceiptPrintScale {
+  ReceiptPrintScale._();
+
+  /// Sub-header: address/phone lines, bill-banner text. 70% of base (a 30%
+  /// reduction).
+  static const double subHeader = 0.7;
+
+  /// "Item / Qty / Total" table column headers. 70% of base.
+  static const double tableColumn = 0.7;
+
+  /// Summary/total row LABEL side (Subtotal/Total/Paid/Change/...). 70% of
+  /// base. Note this is *not* the same as [totalValue] — a non-Subtotal/
+  /// Total summary row's VALUE ([ReceiptTypography.summaryValue], e.g.
+  /// Paid/Change) stays deliberately unscaled.
+  static const double summaryLabel = 0.7;
+
+  /// Line-item name column. 90% of base (a 10% reduction).
+  static const double itemName = 0.9;
+
+  /// Metadata row — both LABEL and VALUE sides (Invoice No./Date/Time/
+  /// Cashier). 70% of base.
+  static const double metadataLabel = 0.7;
+
+  /// The "Powered by ..." footer sub-line ([ReceiptTypography.footerSmall])
+  /// — the main "Thank you" footer line ([ReceiptTypography.footer]) is
+  /// deliberately unscaled. 70% of base.
+  static const double footerSmall = 0.7;
+
+  /// Subtotal ("សរុបរង") and grand Total ("សរុប") row VALUE only
+  /// ([ReceiptTypography.totalValue]) — every other summary row's value
+  /// ([ReceiptTypography.summaryValue]: Paid/Change/Cash Received/
+  /// adjustments/credit) is deliberately unscaled. 80% of base (a 20%
+  /// reduction).
+  static const double totalValue = 0.8;
 }
 
 /// Vertical spacing constants, shared by every receipt section regardless
@@ -125,14 +202,16 @@ class ReceiptSpacing {
   ReceiptSpacing._();
 
   /// Around a major section divider (header→metadata, metadata→items,
-  /// items→totals, totals→payment).
-  static const double sectionGap = 10;
+  /// items→totals, totals→payment). Reduced ~30% from 10, then another
+  /// ~30% from 7 — 80mm receipts were still printing longer than needed.
+  static const double sectionGap = 5;
 
   /// Small internal gaps within a section (title→address, subtotal→total).
   static const double smallGap = 4;
 
   /// Around the solid divider directly above/below the line-item table.
-  static const double dividerGap = 8;
+  /// Reduced ~30% from 8 alongside [sectionGap].
+  static const double dividerGap = 6;
 
   /// Between individual line-item rows.
   static const double rowGap = 6;
@@ -142,7 +221,24 @@ class ReceiptSpacing {
 }
 
 extension PrinterPaperSizeReceiptTypography on PrinterPaperSize {
-  ReceiptTypography get receiptTypography => this == PrinterPaperSize.mm58
-      ? ReceiptTypography.mm58
-      : ReceiptTypography.mm80;
+  /// [scaleOffset] is the current value of `printFontScaleOffsetProvider`
+  /// (see print_typography.dart) — added to every base font size via
+  /// [ReceiptFontSizes.scaled] before deriving the 15 named sizes.
+  ///
+  /// [forPrint] selects [ReceiptTypography.forPrint] instead of
+  /// [ReceiptTypography.from] — pass `true` only from the actual print
+  /// pipeline (`print_service.dart`'s PDF builder and
+  /// `receipt_bitmap_renderer.dart`'s Khmer bitmap, the latter also feeding
+  /// direct ESC/POS thermal output). Never `true` from an on-screen preview
+  /// widget, which builds its own [ReceiptTypography.from] directly instead
+  /// of going through this extension at all.
+  ReceiptTypography receiptTypography(
+      {double scaleOffset = 0, bool forPrint = false}) {
+    final base =
+        this == PrinterPaperSize.mm58 ? ReceiptFontSizes.mm58 : ReceiptFontSizes.mm80;
+    final scaled = base.scaled(scaleOffset);
+    return forPrint
+        ? ReceiptTypography.forPrint(scaled)
+        : ReceiptTypography.from(scaled);
+  }
 }

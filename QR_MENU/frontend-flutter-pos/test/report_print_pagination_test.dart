@@ -135,8 +135,13 @@ void main() {
       expect(pdfPageCount(bytes), 1);
     });
 
-    test('20 rows -> fits on 1 page', () async {
-      final bytes = await buildPdf(20);
+    // Row capacity per page shrank once the printing spec's much larger A4
+    // base font sizes (Header 28/Body 16/Totals 18, up from the old ad hoc
+    // ~9-15pt scale) landed in a4_report_pdf.dart — 20 rows now genuinely
+    // needs a second page, so this uses a smaller row count that still
+    // reliably fits on one page at the new sizes.
+    test('15 rows -> fits on 1 page', () async {
+      final bytes = await buildPdf(15);
       expect(pdfPageCount(bytes), 1);
     });
 

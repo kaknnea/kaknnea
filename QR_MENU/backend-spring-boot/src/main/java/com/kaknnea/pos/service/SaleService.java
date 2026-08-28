@@ -8,10 +8,12 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -23,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kaknnea.pos.domain.*;
+import com.kaknnea.pos.dto.DiningSessionDtos;
 import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
@@ -61,6 +64,9 @@ public class SaleService {
     private final CustomerCreditAllocationRepository creditAllocationRepository;
     private final EmailService emailService;
     private final CurrencySettingRepository currencySettingRepository;
+    private final DiningSessionService diningSessionService;
+    private final QrOrderBroadcastService broadcastService;
+    private final KitchenTicketService kitchenTicketService;
 
     public SaleService(SaleRepository saleRepository,
             ProductRepository productRepository,
@@ -83,7 +89,10 @@ public class SaleService {
             CreditCollectionService creditCollectionService,
             CustomerCreditAllocationRepository creditAllocationRepository,
             EmailService emailService,
-            CurrencySettingRepository currencySettingRepository) {
+            CurrencySettingRepository currencySettingRepository,
+            DiningSessionService diningSessionService,
+            QrOrderBroadcastService broadcastService,
+            KitchenTicketService kitchenTicketService) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.stockItemRepository = stockItemRepository;
@@ -106,13 +115,14 @@ public class SaleService {
         this.creditAllocationRepository = creditAllocationRepository;
         this.emailService = emailService;
         this.currencySettingRepository = currencySettingRepository;
+        this.diningSessionService = diningSessionService;
+        this.broadcastService = broadcastService;
+        this.kitchenTicketService = kitchenTicketService;
     }
 
     /** The KHR-per-USD rate currently configured in Settings, or null if KHR isn't set up. */
     private BigDecimal currentKhrExchangeRate() {
-        return currencySettingRepository.findByCode("KHR")
-                .map(CurrencySetting::getExchangeRate)
-                .orElse(null);
+        return com.kaknnea.pos.util.ExchangeRateUtil.currentKhrRate(currencySettingRepository);
     }
 
     // All methods (create, update, hold, resume, voidSale, pay, credit, refund,
@@ -158,7 +168,15 @@ public class SaleService {
         sale.setDepositAmount(safeAmount(request.getDepositAmount()));
 
         if (request.getTableId() != null) {
-            sale.setTable(tableRepository.findById(request.getTableId()).orElse(null));
+            RestaurantTable saleTable = tableRepository.findById(request.getTableId()).orElse(null);
+            sale.setTable(saleTable);
+            if (saleTable != null) {
+                // Joins the table's already-open dining session if one
+                // exists (e.g. this direct sale is what finalizes a table
+                // that already has held-ticket/QR orders on it), opens a
+                // new one otherwise.
+                sale.setDiningSession(diningSessionService.getOrOpenActiveSession(saleTable, actor));
+            }
         }
 
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
@@ -235,6 +253,82 @@ public class SaleService {
         return toResponse(saleRepository.save(sale));
     }
 
+    /**
+     * Accepts a customer/waiter-submitted order (SUBMITTED -&gt; ACCEPTED) and
+     * creates exactly one kitchen ticket for it. Never touches
+     * {@link Sale#getStatus()} — see {@link Sale#getAcceptanceStatus()}'s
+     * doc comment for why this is intentionally orthogonal to the
+     * sale/ticket lifecycle.
+     *
+     * <p>Kitchen-ticket creation ({@link KitchenTicketService#create}) runs
+     * inside this same {@code @Transactional} method (default {@code
+     * REQUIRED} propagation, so it joins this transaction rather than
+     * opening its own) and, deliberately, <em>before</em> {@link
+     * QrOrderBroadcastService#broadcastOrderAccepted}: if ticket creation
+     * fails for any reason (including its own duplicate-ticket guard), the
+     * whole transaction — the sale's acceptance included — rolls back
+     * together, and no {@code ORDER_ACCEPTED} broadcast is sent for an
+     * acceptance that didn't actually persist. {@code create} already
+     * source-agnostically preserves the sale's table, order number, items,
+     * quantities and modifiers, and publishes the existing {@code
+     * KITCHEN_TICKET_CREATED} event itself.
+     */
+    @Transactional
+    public SaleDtos.SaleResponse accept(Long id) {
+        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSubmittedForReview(sale, "accept");
+        sale.setAcceptanceStatus("ACCEPTED");
+        sale.setAcceptedAt(Instant.now());
+        sale.setAcceptedBy(currentActorOrNull());
+        Sale saved = saleRepository.save(sale);
+        kitchenTicketService.create(saved.getId());
+        broadcastService.broadcastOrderAccepted(saved);
+        return toResponse(saved);
+    }
+
+    /** Rejects a customer/waiter-submitted order (SUBMITTED -&gt; REJECTED). See {@link #accept}'s doc comment. */
+    @Transactional
+    public SaleDtos.SaleResponse reject(Long id) {
+        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSubmittedForReview(sale, "reject");
+        sale.setAcceptanceStatus("REJECTED");
+        sale.setRejectedAt(Instant.now());
+        sale.setRejectedBy(currentActorOrNull());
+        return toResponse(saleRepository.save(sale));
+    }
+
+    /**
+     * Every still-SUBMITTED order, in the exact wire shape the live
+     * {@code /ws/qr-orders} NEW_ORDER event uses — the catch-up counterpart
+     * to that feed for a POS terminal that was closed or disconnected when
+     * an order actually came in. The live broadcast has no queue/replay of
+     * its own (see {@link QrOrderBroadcastService}'s class doc comment), so
+     * without this, an order submitted while every terminal was offline
+     * would never surface a notification at all, even after a terminal
+     * opens later — the order itself is still safely sitting there
+     * (visible on Held Tickets), just never flagged. Called once when the
+     * POS's WebSocket connection (re)establishes — see
+     * {@code order_notifications_provider.dart}.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> pendingOrderNotifications() {
+        return saleRepository.findAllByAcceptanceStatusOrderByCreatedAtAsc("SUBMITTED").stream()
+                .map(sale -> broadcastService.orderPayload("NEW_ORDER", sale, 0, sale.getCreatedAt()))
+                .toList();
+    }
+
+    /** Only a SUBMITTED order can be accepted or rejected — also blocks doing either twice. */
+    private void requireSubmittedForReview(Sale sale, String action) {
+        if (!"SUBMITTED".equals(sale.getAcceptanceStatus())) {
+            throw new ApiException("Cannot " + action + " an order with acceptance status "
+                    + (sale.getAcceptanceStatus() == null ? "NONE" : sale.getAcceptanceStatus()));
+        }
+    }
+
+    private User currentActorOrNull() {
+        return userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+    }
+
     @Transactional
     public SaleDtos.SaleResponse update(Long id, SaleDtos.SaleCreateRequest request) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
@@ -244,6 +338,13 @@ public class SaleService {
         if ("PAID".equals(sale.getStatus()) || "VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())
                 || "PARTIALLY_REFUNDED".equals(sale.getStatus()) || "CREDIT".equals(sale.getStatus())) {
             throw new ApiException("Sale cannot be edited after payment has started");
+        }
+        // A rejected order stays status HOLD (see #reject) even though it's
+        // excluded from its session's billable total, so it can outlive the
+        // session's close — block edits to it directly so a closed tab can
+        // never receive another order.
+        if (sale.getDiningSession() != null && "CLOSED".equals(sale.getDiningSession().getStatus())) {
+            throw new ApiException("Cannot edit this order — its dining session has already been closed");
         }
         sale.setDisplayName(trimToNull(request.getDisplayName()));
         if (request.getCustomerId() != null) {
@@ -379,6 +480,24 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse pay(Long id, SaleDtos.PayRequest request) {
+        return pay(id, request, true);
+    }
+
+    /**
+     * @param closeSessionIfSettled whether to auto-close this Sale's dining
+     * session once nothing billable is left on it (see
+     * {@link #closeSessionIfFullySettled}) — {@code true} for the public
+     * per-Sale entry point above, {@code false} when called from
+     * {@link #settleBillableSales} (itself driven by {@link #payDiningSessionBill}/
+     * {@link #payCombinedDiningSessionBills}), which already closes the
+     * session itself exactly once after settling every billable Sale on it.
+     * Without this flag, the last Sale settled inside that loop would close
+     * the session from in here, and the bulk method's own subsequent
+     * {@link DiningSessionService#closeSession} call would then fail with a
+     * plain "already closed" {@link ApiException} instead of succeeding —
+     * this keeps that already-working bulk flow completely unchanged.
+     */
+    private SaleDtos.SaleResponse pay(Long id, SaleDtos.PayRequest request, boolean closeSessionIfSettled) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
         Shift paymentShift = resolveShiftForSaleProcessing(sale);
         if ("VOID".equals(sale.getStatus())) {
@@ -459,11 +578,479 @@ public class SaleService {
                     saved,
                     actor);
         }
+        if (closeSessionIfSettled && "PAID".equals(saved.getStatus())) {
+            closeSessionIfFullySettled(saved);
+        }
         return toResponse(saved);
+    }
+
+    /**
+     * After a per-Sale settlement ({@link #pay}/{@link #credit}) leaves
+     * {@code sale} no longer billable, closes its dining session if no
+     * other billable Sale remains on it — mirrors what
+     * {@link #payDiningSessionBill}/{@link #creditDiningSessionBill} already
+     * do when a whole bill is settled in one shot, so paying/crediting a
+     * table's orders one Sale at a time (via {@code POST /api/pos/sales/{id}/pay}
+     * or {@code /credit}) still closes the session once nothing billable is
+     * left on it — the next order for that table then correctly opens a NEW
+     * session (see {@link DiningSessionService#getOrOpenActiveSession})
+     * instead of silently rejoining an already-settled tab.
+     *
+     * <p>No-op if {@code sale} has no dining session, its session is
+     * already CLOSED, or another billable Sale is still open on it — reuses
+     * {@link DiningSessionService#billableSales} for that check, the exact
+     * same rule {@link #loadPayableSessionBill} uses, so a session only
+     * ever closes here under the identical condition the session-level
+     * endpoints already require. Reuses {@link DiningSessionService#closeSession}
+     * for the actual close — same saveAndFlush-forced optimistic-lock check
+     * that path already relies on — so a concurrent session-level payment/
+     * credit closing the same session at the same instant is caught here as
+     * a no-op rather than a duplicate/failed close.
+     */
+    private void closeSessionIfFullySettled(Sale sale) {
+        DiningSession session = sale.getDiningSession();
+        if (session == null || !"OPEN".equals(session.getStatus())) {
+            return;
+        }
+        List<Sale> sessionSales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
+        if (!diningSessionService.billableSales(sessionSales).isEmpty()) {
+            return;
+        }
+        try {
+            diningSessionService.closeSession(session.getId());
+        } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
+            // Already closed by a concurrent session-level pay/credit (or another
+            // per-Sale settlement racing this one) — nothing left to do.
+        }
+    }
+
+    /** One session's still-open bill, validated as payable and gathered once — shared by the single- and combined-table payment flows below. */
+    private static final class SessionBillContext {
+        private final DiningSession session;
+        private final List<Sale> billableSales;
+        private final DiningSessionDtos.OpenBill bill;
+
+        private SessionBillContext(DiningSession session, List<Sale> billableSales, DiningSessionDtos.OpenBill bill) {
+            this.session = session;
+            this.billableSales = billableSales;
+            this.bill = bill;
+        }
+
+        private String tableLabel() {
+            return tableLabelOf(session);
+        }
+    }
+
+    private static String tableLabelOf(DiningSession session) {
+        return session.getTable() == null ? ("session " + session.getId()) : session.getTable().getTableNumber();
+    }
+
+    /** The tendered payment lines for a bill payment, validated against one combined {@code balanceDue} and reduced to a per-line running balance {@link #settleBillableSales} can draw from. */
+    private static final class PaymentAllocation {
+        private final BigDecimal requestTotal;
+        private final List<BigDecimal> remainingByLine;
+
+        private PaymentAllocation(BigDecimal requestTotal, List<BigDecimal> remainingByLine) {
+            this.requestTotal = requestTotal;
+            this.remainingByLine = remainingByLine;
+        }
+    }
+
+    /**
+     * Loads session {@code sessionId} and validates it's actually settleable
+     * right now — OPEN, no order still awaiting kitchen review, and a
+     * positive balance due ("only unpaid/open bills can be selected"). Shared
+     * by {@link #payDiningSessionBill}/{@link #payCombinedDiningSessionBills}
+     * (cash/card payment) and {@link #creditDiningSessionBill} (debt/credit
+     * conversion) so every way of closing a session's bill enforces exactly
+     * the same eligibility rule — in particular, whichever one runs first
+     * closes the session, and the other is rejected here rather than
+     * double-settling it.
+     */
+    private SessionBillContext loadPayableSessionBill(Long sessionId) {
+        DiningSession session = diningSessionService.requireSession(sessionId);
+        String tableLabel = tableLabelOf(session);
+        if (!"OPEN".equals(session.getStatus())) {
+            throw new ApiException("Table " + tableLabel + "'s bill has already been settled and closed");
+        }
+        List<Sale> sessionSales = saleRepository.findByDiningSessionIdOrderByIdAsc(sessionId);
+        boolean pendingReview = sessionSales.stream()
+                .anyMatch(sale -> "SUBMITTED".equals(sale.getAcceptanceStatus()));
+        if (pendingReview) {
+            throw new ApiException("Table " + tableLabel + " has a pending order — accept or reject it before settling the bill");
+        }
+        List<Sale> billableSales = diningSessionService.billableSales(sessionSales);
+        DiningSessionDtos.OpenBill bill = diningSessionService.buildOpenBill(sessionSales);
+        if (billableSales.isEmpty() || bill.getBalanceDue().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException("Table " + tableLabel + "'s bill has already been settled");
+        }
+        return new SessionBillContext(session, billableSales, bill);
+    }
+
+    /** Validates the tendered lines cover {@code balanceDue} exactly-or-more with non-cash never exceeding it — same rule {@link #pay} enforces per Sale, applied here to a whole bill's (or several bills' combined) total. */
+    private PaymentAllocation validateBillPayment(List<SaleDtos.PaymentRequest> paymentLines, BigDecimal balanceDue) {
+        BigDecimal requestTotal = BigDecimal.ZERO;
+        BigDecimal nonCashTotal = BigDecimal.ZERO;
+        List<BigDecimal> remainingByLine = new java.util.ArrayList<>();
+        for (SaleDtos.PaymentRequest pr : paymentLines) {
+            BigDecimal amount = pr.getAmount() == null ? BigDecimal.ZERO : pr.getAmount();
+            if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Payment amount must be greater than zero");
+            }
+            requestTotal = requestTotal.add(amount);
+            if (!"CASH".equals(normalizePaymentMethod(pr.getMethod()))) {
+                nonCashTotal = nonCashTotal.add(amount);
+            }
+            remainingByLine.add(amount);
+        }
+        if (requestTotal.compareTo(balanceDue) < 0) {
+            throw new ApiException("Payment does not cover the full balance due of " + balanceDue);
+        }
+        if (nonCashTotal.compareTo(balanceDue) > 0) {
+            throw new ApiException("Non-cash payment cannot exceed the balance due");
+        }
+        return new PaymentAllocation(requestTotal, remainingByLine);
+    }
+
+    /**
+     * Settles every Sale in {@code billableSales} via {@link #pay} — same
+     * shift resolution, stock deduction, audit log, cash-drawer event, and
+     * payment-method handling as a normal single-sale payment; nothing
+     * about how a payment is recorded changes. Each Sale draws from
+     * {@code remainingByLine} (a shared, mutated-in-place running balance
+     * per tendered line) up to its own remaining balance and no further —
+     * so no single Sale ever records a change amount — which is what lets
+     * this same method serve one table's bill or several tables' combined
+     * bill identically: the caller just decides what's in
+     * {@code billableSales} and what pool of lines to draw from.
+     */
+    private List<Long> settleBillableSales(List<Sale> billableSales, List<SaleDtos.PaymentRequest> paymentLines,
+            List<BigDecimal> remainingByLine) {
+        List<Long> paidSaleIds = new java.util.ArrayList<>();
+        for (Sale sale : billableSales) {
+            BigDecimal saleBalance = sale.getGrandTotal().subtract(sale.getPaidAmount());
+            if (saleBalance.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            List<SaleDtos.PaymentRequest> saleLines = new java.util.ArrayList<>();
+            BigDecimal need = saleBalance;
+            for (int i = 0; i < paymentLines.size() && need.compareTo(BigDecimal.ZERO) > 0; i++) {
+                BigDecimal available = remainingByLine.get(i);
+                if (available.compareTo(BigDecimal.ZERO) <= 0) {
+                    continue;
+                }
+                BigDecimal take = need.min(available);
+                SaleDtos.PaymentRequest saleLine = new SaleDtos.PaymentRequest();
+                saleLine.setMethod(paymentLines.get(i).getMethod());
+                saleLine.setAmount(take);
+                saleLines.add(saleLine);
+                remainingByLine.set(i, available.subtract(take));
+                need = need.subtract(take);
+            }
+            SaleDtos.PayRequest saleRequest = new SaleDtos.PayRequest();
+            saleRequest.setPayments(saleLines);
+            // closeSessionIfSettled=false — the caller (payDiningSessionBill/
+            // payCombinedDiningSessionBills) closes the session itself exactly
+            // once after this whole loop finishes; see that flag's doc comment.
+            pay(sale.getId(), saleRequest, false);
+            paidSaleIds.add(sale.getId());
+        }
+        return paidSaleIds;
+    }
+
+    /**
+     * Persists {@code billNumber} onto every Sale in {@code saleIds} — called
+     * right after {@link #settleBillableSales} pays them, so a session bill's
+     * printed number (otherwise only ever computed on the fly for that one
+     * response — see {@link #payDiningSessionBill}/{@link #payCombinedDiningSessionBills})
+     * stays look-up-able afterward: searching Receipts for e.g.
+     * "BILL-2026-00001" finds every Sale it covered, not just whichever one
+     * a cashier happens to remember the id of. Re-fetches each Sale rather
+     * than reusing the in-memory instance from {@code billableSales} because
+     * {@link #pay} already saved a fresher copy (paidAmount/status/etc.) by
+     * this point.
+     */
+    private void stampBillNumber(List<Long> saleIds, String billNumber) {
+        if (billNumber == null) {
+            return;
+        }
+        for (Long saleId : saleIds) {
+            saleRepository.findById(saleId).ifPresent(sale -> {
+                sale.setBillNumber(billNumber);
+                saleRepository.save(sale);
+            });
+        }
+    }
+
+    private List<DiningSessionDtos.BillPaymentLine> toBillPaymentLines(List<SaleDtos.PaymentRequest> paymentLines) {
+        return paymentLines.stream().map(pr -> {
+            DiningSessionDtos.BillPaymentLine line = new DiningSessionDtos.BillPaymentLine();
+            line.setMethod(normalizePaymentMethod(pr.getMethod()));
+            line.setAmount(pr.getAmount());
+            return line;
+        }).toList();
+    }
+
+    /**
+     * Pays a table's whole open dining-session bill in one shot — "Table 5
+     * has Order 101/102/103, one payment settles all of them and closes the
+     * tab." The whole settlement is one atomic unit: either every billable
+     * Sale on the session ends up PAID and the session CLOSED, or nothing
+     * does. See {@link #settleBillableSales} for exactly how tendered
+     * amounts are applied per Sale, and {@link #payCombinedDiningSessionBills}
+     * for the same flow across several tables at once.
+     *
+     * <p>Requires the tendered total to cover the bill's entire
+     * {@code balanceDue} — this endpoint is deliberately all-or-nothing
+     * ("one completed payment closes the bill"); a partial payment against
+     * a single order still goes through {@link #pay} directly. Any excess
+     * (e.g. cash tendered above the bill total) is reported as the
+     * bill-level {@code changeAmount} on the receipt instead.
+     *
+     * <p>Double-payment safety: the session must be OPEN when this starts
+     * (a CLOSED session — already paid — is rejected outright), and the
+     * final {@link DiningSessionService#closeSession} write is guarded by
+     * {@link DiningSession#getVersion()} optimistic locking, so two
+     * concurrent attempts to pay the same bill can't both succeed — the
+     * loser gets a clean "already paid" error instead of double-charging.
+     */
+    @Transactional
+    public DiningSessionDtos.BillReceiptResponse payDiningSessionBill(Long sessionId, SaleDtos.PayRequest request) {
+        if (request == null || request.getPayments() == null || request.getPayments().isEmpty()) {
+            throw new ApiException("At least one payment is required");
+        }
+
+        SessionBillContext ctx = loadPayableSessionBill(sessionId);
+        BigDecimal balanceDue = ctx.bill.getBalanceDue();
+        PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
+        List<Long> paidSaleIds = settleBillableSales(ctx.billableSales, request.getPayments(), allocation.remainingByLine);
+        String billNumber = DocumentNumberUtil.billNumber(ctx.session);
+        stampBillNumber(paidSaleIds, billNumber);
+
+        try {
+            diningSessionService.closeSession(sessionId);
+        } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
+            throw new ApiException("This bill was already paid");
+        }
+
+        DiningSessionDtos.BillReceiptResponse receipt = new DiningSessionDtos.BillReceiptResponse();
+        receipt.setBillNumber(billNumber);
+        receipt.setSessionId(ctx.session.getId());
+        receipt.setTableId(ctx.session.getTable() == null ? null : ctx.session.getTable().getId());
+        receipt.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
+        receipt.setSaleIds(paidSaleIds);
+        receipt.setItems(ctx.bill.getItems());
+        receipt.setSubtotal(ctx.bill.getSubtotal());
+        receipt.setTaxAmount(ctx.bill.getTaxAmount());
+        receipt.setGrandTotal(ctx.bill.getGrandTotal());
+        receipt.setAmountPaid(balanceDue);
+        receipt.setChangeAmount(allocation.requestTotal.subtract(balanceDue));
+        receipt.setCurrency(ctx.bill.getCurrency());
+        receipt.setPaidAt(Instant.now().toString());
+        receipt.setPayments(toBillPaymentLines(request.getPayments()));
+        return receipt;
+    }
+
+    /**
+     * Pays several tables' open bills together — "Table 5, 6, 8, and 10 all
+     * settle under one combined payment." Never merges the underlying
+     * tables: every {@link DiningSession}/Sale stays its own row — this
+     * just applies {@link #settleBillableSales} across every selected
+     * table's billable Sales at once, drawing from one shared pool of
+     * tendered payment lines instead of one pool per table, so "one
+     * combined total, one payment" is literally one allocation pass, not N
+     * separate ones. Each table's own items/subtotal/order ids stay broken
+     * out in the returned receipt's {@link DiningSessionDtos.TableBillSection}
+     * list so it always clearly identifies which tables were included and
+     * what each one owed — the receipt never flattens them into one
+     * anonymous line list.
+     *
+     * <p>Same all-or-nothing contract as {@link #payDiningSessionBill}, just
+     * spanning every selected session: every table must be OPEN with
+     * something owed and no order still awaiting kitchen review (a table
+     * that fails this — including one whose bill someone already paid —
+     * fails the *whole* request before anything is charged; see
+     * {@link #loadPayableSessionBill}), the tendered total must cover the
+     * combined balance due across every table, and either every selected
+     * session ends up CLOSED with every one of its Sales PAID, or — on any
+     * failure, including a concurrent double-payment race on any single
+     * table — none of them do: this is one {@code @Transactional} boundary,
+     * so a failure closing table 8's session rolls back tables 5 and 6's
+     * payments too.
+     */
+    @Transactional
+    public DiningSessionDtos.CombinedBillReceiptResponse payCombinedDiningSessionBills(
+            DiningSessionDtos.CombinedBillPayRequest request) {
+        if (request == null || request.getSessionIds() == null || request.getSessionIds().isEmpty()) {
+            throw new ApiException("Select at least one table's bill to pay");
+        }
+        if (request.getPayments() == null || request.getPayments().isEmpty()) {
+            throw new ApiException("At least one payment is required");
+        }
+        List<Long> sessionIds = request.getSessionIds();
+        if (sessionIds.stream().distinct().count() != sessionIds.size()) {
+            throw new ApiException("The same table was selected more than once");
+        }
+
+        List<SessionBillContext> contexts = sessionIds.stream().map(this::loadPayableSessionBill).toList();
+
+        BigDecimal balanceDue = contexts.stream()
+                .map(ctx -> ctx.bill.getBalanceDue())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
+
+        List<Sale> allBillableSales = contexts.stream().flatMap(ctx -> ctx.billableSales.stream()).toList();
+        List<Long> paidSaleIds = settleBillableSales(allBillableSales, request.getPayments(), allocation.remainingByLine);
+        java.util.Set<Long> paidSaleIdSet = new java.util.HashSet<>(paidSaleIds);
+
+        for (SessionBillContext ctx : contexts) {
+            try {
+                diningSessionService.closeSession(ctx.session.getId());
+            } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
+                throw new ApiException("Table " + ctx.tableLabel() + "'s bill was already paid");
+            }
+        }
+
+        List<DiningSessionDtos.TableBillSection> tableSections = contexts.stream().map(ctx -> {
+            String tableBillNumber = DocumentNumberUtil.billNumber(ctx.session);
+            List<Long> tableSaleIds = ctx.billableSales.stream().map(Sale::getId).filter(paidSaleIdSet::contains).toList();
+            stampBillNumber(tableSaleIds, tableBillNumber);
+
+            DiningSessionDtos.TableBillSection section = new DiningSessionDtos.TableBillSection();
+            section.setSessionId(ctx.session.getId());
+            section.setTableId(ctx.session.getTable() == null ? null : ctx.session.getTable().getId());
+            section.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
+            section.setBillNumber(tableBillNumber);
+            section.setSaleIds(tableSaleIds);
+            section.setItems(ctx.bill.getItems());
+            section.setSubtotal(ctx.bill.getSubtotal());
+            section.setTaxAmount(ctx.bill.getTaxAmount());
+            section.setGrandTotal(ctx.bill.getGrandTotal());
+            return section;
+        }).toList();
+
+        DiningSessionDtos.CombinedBillReceiptResponse receipt = new DiningSessionDtos.CombinedBillReceiptResponse();
+        receipt.setCombinedBillNumber(DocumentNumberUtil.combinedBillNumber(
+                contexts.stream().map(ctx -> ctx.session.getId()).min(Long::compareTo).orElseThrow()));
+        receipt.setTables(tableSections);
+        receipt.setSubtotal(contexts.stream().map(ctx -> ctx.bill.getSubtotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        receipt.setTaxAmount(contexts.stream().map(ctx -> ctx.bill.getTaxAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        receipt.setGrandTotal(contexts.stream().map(ctx -> ctx.bill.getGrandTotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        receipt.setAmountPaid(balanceDue);
+        receipt.setChangeAmount(allocation.requestTotal.subtract(balanceDue));
+        receipt.setCurrency(contexts.get(0).bill.getCurrency());
+        receipt.setPaidAt(Instant.now().toString());
+        receipt.setPayments(toBillPaymentLines(request.getPayments()));
+        return receipt;
+    }
+
+    /**
+     * Converts a table's whole open dining-session bill to customer
+     * debt/credit in one shot and closes the session — the debt-path
+     * counterpart to {@link #payDiningSessionBill}: "Table 5 has Order
+     * 101/102/103, the guest leaves without paying, the whole tab becomes
+     * one customer's debt instead of a cash settlement." Reuses
+     * {@link #credit} per underlying Sale exactly the way
+     * {@link #settleBillableSales} reuses {@link #pay} per Sale — same
+     * credit-limit enforcement, stock deduction, customer balance/ledger
+     * update, and audit log as crediting a single sale, just applied to
+     * every billable order on the session's tab.
+     *
+     * <p>Eligibility is exactly {@link #loadPayableSessionBill}'s rule
+     * (OPEN, no order still awaiting kitchen review, positive balance due) —
+     * the same gate {@link #payDiningSessionBill} uses — so a session
+     * already closed by either a payment or an earlier credit conversion is
+     * rejected here rather than being settled twice.
+     *
+     * <p>Every billable Sale must end up linked to the same customer the
+     * debt is recorded against: a Sale with no customer yet is assigned
+     * {@code request.getCustomerId()}; one already linked to a different
+     * customer fails the whole request before anything is credited, so debt
+     * is never silently reassigned away from whoever actually ordered it.
+     *
+     * <p>Double-conversion safety mirrors {@link #payDiningSessionBill}: the
+     * final {@link DiningSessionService#closeSession} write is guarded by
+     * {@link DiningSession#getVersion()} optimistic locking, so a concurrent
+     * second attempt (credit or payment) to close the same session can't
+     * both succeed.
+     */
+    @Transactional
+    public DiningSessionDtos.CreditReceiptResponse creditDiningSessionBill(Long sessionId,
+            DiningSessionDtos.SessionCreditRequest request) {
+        if (request == null || request.getCustomerId() == null) {
+            throw new ApiException("A customer is required to convert a bill to credit");
+        }
+        Customer customer = customerRepository.findById(request.getCustomerId())
+                .orElseThrow(() -> new ApiException("Customer not found"));
+
+        SessionBillContext ctx = loadPayableSessionBill(sessionId);
+
+        for (Sale sale : ctx.billableSales) {
+            if (sale.getCustomer() == null) {
+                sale.setCustomer(customer);
+                saleRepository.save(sale);
+            } else if (!Objects.equals(sale.getCustomer().getId(), customer.getId())) {
+                throw new ApiException("Order " + sale.getSaleNumber()
+                        + " is already linked to a different customer — cannot convert this bill to "
+                        + customer.getNameEn() + "'s credit");
+            }
+        }
+
+        SaleDtos.CreditRequest creditRequest = new SaleDtos.CreditRequest();
+        creditRequest.setDueDate(request.getDueDate());
+        creditRequest.setExpiresAt(request.getExpiresAt());
+        creditRequest.setNotes(request.getNotes());
+
+        List<Long> creditedSaleIds = new ArrayList<>();
+        String dueAt = null;
+        for (Sale sale : ctx.billableSales) {
+            // closeSessionIfSettled=false — this method closes the session itself
+            // exactly once after crediting every billable Sale on it, below.
+            SaleDtos.SaleResponse credited = credit(sale.getId(), creditRequest, false);
+            creditedSaleIds.add(sale.getId());
+            if (dueAt == null) {
+                dueAt = credited.getCreditDueAt();
+            }
+        }
+
+        try {
+            diningSessionService.closeSession(sessionId);
+        } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
+            throw new ApiException("This bill was already settled");
+        }
+
+        DiningSessionDtos.CreditReceiptResponse receipt = new DiningSessionDtos.CreditReceiptResponse();
+        receipt.setBillNumber(DocumentNumberUtil.billNumber(ctx.session));
+        receipt.setSessionId(ctx.session.getId());
+        receipt.setTableId(ctx.session.getTable() == null ? null : ctx.session.getTable().getId());
+        receipt.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
+        receipt.setSaleIds(creditedSaleIds);
+        receipt.setItems(ctx.bill.getItems());
+        receipt.setSubtotal(ctx.bill.getSubtotal());
+        receipt.setTaxAmount(ctx.bill.getTaxAmount());
+        receipt.setGrandTotal(ctx.bill.getGrandTotal());
+        receipt.setCustomerId(customer.getId());
+        receipt.setCustomerName(customer.getNameEn());
+        receipt.setCreditAmount(ctx.bill.getBalanceDue());
+        receipt.setDueAt(dueAt);
+        receipt.setCurrency(ctx.bill.getCurrency());
+        receipt.setCreditedAt(Instant.now().toString());
+        return receipt;
     }
 
     @Transactional
     public SaleDtos.SaleResponse credit(Long id, SaleDtos.CreditRequest request) {
+        return credit(id, request, true);
+    }
+
+    /**
+     * @param closeSessionIfSettled mirrors {@link #pay(Long, SaleDtos.PayRequest, boolean)}'s
+     * flag of the same name — {@code true} for the public per-Sale entry
+     * point above, {@code false} when called from {@link #creditDiningSessionBill}'s
+     * own per-Sale loop, which already closes the session itself exactly
+     * once after crediting every billable Sale on it.
+     */
+    private SaleDtos.SaleResponse credit(Long id, SaleDtos.CreditRequest request, boolean closeSessionIfSettled) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
         Shift processingShift = resolveShiftForSaleProcessing(sale);
         if ("VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())) {
@@ -560,6 +1147,9 @@ public class SaleService {
         Sale saved = saleRepository.save(sale);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SALE_CREDIT", "Sale", String.valueOf(saved.getId()), null, saved);
+        if (closeSessionIfSettled) {
+            closeSessionIfFullySettled(saved);
+        }
         return toResponse(saved);
     }
 
@@ -1524,6 +2114,7 @@ public class SaleService {
         SaleDtos.SaleResponse resp = new SaleDtos.SaleResponse();
         resp.setId(sale.getId());
         resp.setInvoiceNumber(displaySaleNumber(sale));
+        resp.setBillNumber(sale.getBillNumber());
         resp.setStatus(sale.getStatus());
         // Set currency from business settings
         try {
@@ -1559,6 +2150,11 @@ public class SaleService {
         resp.setEndDate(sale.getUpdatedAt() != null ? sale.getUpdatedAt().toString() : null);
         resp.setOrderMode(sale.getOrderMode());
         resp.setOrderSource(sale.getOrderSource());
+        resp.setAcceptanceStatus(sale.getAcceptanceStatus());
+        resp.setAcceptedAt(sale.getAcceptedAt() != null ? sale.getAcceptedAt().toString() : null);
+        resp.setAcceptedByName(sale.getAcceptedBy() != null ? sale.getAcceptedBy().getFullName() : null);
+        resp.setRejectedAt(sale.getRejectedAt() != null ? sale.getRejectedAt().toString() : null);
+        resp.setRejectedByName(sale.getRejectedBy() != null ? sale.getRejectedBy().getFullName() : null);
         resp.setDeliveryRecipientName(sale.getDeliveryRecipientName());
         resp.setDeliveryPhone(sale.getDeliveryPhone());
         resp.setDeliveryAddress(sale.getDeliveryAddress());
@@ -2201,6 +2797,7 @@ public class SaleService {
         }
         html.append("<tr><td class='balance-label'>BALANCE DUE</td><td class='balance-amount amount'>").append(symbol).append(formatMoney(balance, currency)).append("</td></tr>")
                 .append("</table></td></tr></table>");
+        appendExchangeRateLine(html, receipt.getExchangeRateKhr(), currency, total);
         appendStandardPaymentSummary(html, receipt, symbol, currency, saleReceipt, invoiceDate);
         if (receipt.getTaxAmount() != null && receipt.getTaxAmount().compareTo(BigDecimal.ZERO) > 0) {
             html.append("<section class='tax-summary'><div class='tax-title'>Tax summary</div>")
@@ -2347,6 +2944,8 @@ public class SaleService {
                 .append("  <span>សរុប / TOTAL:</span>")
                 .append("  <span>").append(symbol).append(formatMoney(receipt.getTotal(), currency)).append("</span>")
                 .append("</div>");
+
+        appendThermalExchangeRateLines(html, receipt.getExchangeRateKhr(), currency, receipt.getTotal());
 
         appendPaymentSummary(html, receipt, symbol, currency);
 
@@ -2515,6 +3114,57 @@ public class SaleService {
 
     private String formatMoney(BigDecimal amount, String currency) {
         return com.kaknnea.pos.util.MoneyFormatter.format(amount, currency);
+    }
+
+    /**
+     * Appends a small "1 USD = X KHR" + "Total (Riel): Y" note right under
+     * the totals — same rate/wording convention the Flutter app's own
+     * receipt printing already uses (ReceiptViewModel.showExchangeRate/
+     * khrTotal), just rendered as HTML here. A sale's exchangeRateKhr is
+     * frozen at creation time (see #create/#createEstimate), so this always
+     * shows the rate that was actually in effect when the sale was made,
+     * not whatever Settings has now. No-ops for a KHR-denominated sale
+     * (nothing to convert) or one made before this field existed (null).
+     */
+    private void appendExchangeRateLine(StringBuilder html, BigDecimal exchangeRateKhr, String currency, BigDecimal total) {
+        if (exchangeRateKhr == null || exchangeRateKhr.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        if (currency != null && "KHR".equalsIgnoreCase(currency)) {
+            return;
+        }
+        BigDecimal safeTotal = total == null ? BigDecimal.ZERO : total;
+        BigDecimal khrTotal = safeTotal.multiply(exchangeRateKhr);
+        html.append("<div style='width:78mm;margin:3mm 0 0 auto;text-align:right;font-size:10px;line-height:1.5;color:#000;'>")
+                .append("Exchange rate: 1 USD = ").append(formatMoney(exchangeRateKhr, "KHR")).append(" KHR<br/>")
+                .append("Total (Riel): ").append(formatMoney(khrTotal, "KHR")).append(" ៛")
+                .append("</div>");
+    }
+
+    /**
+     * Bilingual (Khmer/English) counterpart to {@link #appendExchangeRateLine}
+     * for the thermal receipt template — same `.row` line style every other
+     * total on this template uses, rather than the standard invoice's plain
+     * right-aligned block. Same no-op conditions (no rate, or a
+     * KHR-denominated sale).
+     */
+    private void appendThermalExchangeRateLines(StringBuilder html, BigDecimal exchangeRateKhr, String currency, BigDecimal total) {
+        if (exchangeRateKhr == null || exchangeRateKhr.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        if (currency != null && "KHR".equalsIgnoreCase(currency)) {
+            return;
+        }
+        BigDecimal safeTotal = total == null ? BigDecimal.ZERO : total;
+        BigDecimal khrTotal = safeTotal.multiply(exchangeRateKhr);
+        html.append("<div class='row'>")
+                .append("  <span>អត្រាប្តូរប្រាក់ / Exchange rate:</span>")
+                .append("  <span>1$ = ").append(formatMoney(exchangeRateKhr, "KHR")).append(" ៛</span>")
+                .append("</div>")
+                .append("<div class='row'>")
+                .append("  <span>សរុប (រៀល) / Total (Riel):</span>")
+                .append("  <span>").append(formatMoney(khrTotal, "KHR")).append(" ៛</span>")
+                .append("</div>");
     }
 
     private String buildQrImageData(Long saleId, int size) {

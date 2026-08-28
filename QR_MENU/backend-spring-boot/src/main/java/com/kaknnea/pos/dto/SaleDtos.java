@@ -55,6 +55,8 @@ public class SaleDtos {
     public static class SaleResponse {
         private Long id;
         private String invoiceNumber;
+        /** The shared dining-session "Pay Bill" number this Sale was settled under, if any — see {@link com.kaknnea.pos.domain.Sale#getBillNumber()}. */
+        private String billNumber;
         private String status;
         private String currency;
         private String displayName;
@@ -84,6 +86,13 @@ public class SaleDtos {
         private String endDate;
         private String orderMode;
         private String orderSource;
+        // ── Order acceptance (customer/waiter order review) ──
+        /** SUBMITTED, ACCEPTED, REJECTED, or null (never went through this flow). */
+        private String acceptanceStatus;
+        private String acceptedAt;
+        private String acceptedByName;
+        private String rejectedAt;
+        private String rejectedByName;
         private String deliveryRecipientName;
         private String deliveryPhone;
         private String deliveryAddress;

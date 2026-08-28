@@ -224,6 +224,14 @@ class AppLocalizationsKm extends AppLocalizations {
   String get settingsExchangeRatePerUsd => 'អត្រាប្តូរប្រាក់ (ក្នុង ១ ដុល្លារ)';
 
   @override
+  String get settingsDisplayExchangeRate =>
+      'អត្រាប្តូរប្រាក់សម្រាប់បង្ហាញ (រៀល)';
+
+  @override
+  String get settingsDisplayExchangeRateHelp =>
+      'បង្ហាញជាចំនួនប្រាក់ដុល្លារសម្រាប់ជាព័ត៌មាន នៅលើវិក្កយបត្រ និងគណនីជារៀល។ រក្សាទុកនៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ — មិនប៉ះពាល់ដល់ចំនួនទឹកប្រាក់សរុបនៃការទូទាត់ទេ។';
+
+  @override
   String get settingsDarkMode => 'របៀបងងឹត';
 
   @override
@@ -404,6 +412,55 @@ class AppLocalizationsKm extends AppLocalizations {
   String get posNotificationsComingSoon => 'ការជូនដំណឹងនឹងមកដល់ឆាប់ៗនេះ';
 
   @override
+  String get orderNotificationsEmpty => 'មិនទាន់មានការកម្មង់ថ្មីទេ';
+
+  @override
+  String get orderNotificationsTableLabel => 'តុ';
+
+  @override
+  String get orderNotificationsOrderLabel => 'លេខកម្មង់';
+
+  @override
+  String orderNotificationsItemsCount(Object count) {
+    return '$count មុខម្ហូប';
+  }
+
+  @override
+  String get orderNotificationsSourceCustomer => 'អតិថិជន';
+
+  @override
+  String get orderNotificationsSourceWaiter => 'អ្នកបម្រើ';
+
+  @override
+  String get orderNotificationsSourcePos => 'POS';
+
+  @override
+  String get orderNotificationsClose => 'បិទ';
+
+  @override
+  String get orderNotificationsAccept => 'យល់ព្រម';
+
+  @override
+  String get orderNotificationsReject => 'បដិសេធ';
+
+  @override
+  String get orderNotificationsRejectConfirmTitle => 'បដិសេធការកម្មង់នេះ?';
+
+  @override
+  String get orderNotificationsRejectConfirmBody =>
+      'ការកម្មង់របស់អតិថិជននឹងត្រូវបានសម្គាល់ថាបានបដិសេធ។ សកម្មភាពនេះមិនអាចមកវិញបានទេ។';
+
+  @override
+  String get orderNotificationsAccepted => 'បានយល់ព្រមលើការកម្មង់';
+
+  @override
+  String get orderNotificationsRejected => 'បានបដិសេធការកម្មង់';
+
+  @override
+  String get orderNotificationsActionFailed =>
+      'មិនអាចធ្វើបច្ចុប្បន្នភាពការកម្មង់នេះបានទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
   String get cartSubtotal => 'សរុបរង';
 
   @override
@@ -536,7 +593,8 @@ class AppLocalizationsKm extends AppLocalizations {
   String get receiptTicketNumber => 'សំបុត្រ';
 
   @override
-  String get receiptBillHeaderTitle => 'វិក្កយបត្រ';
+  String get receiptBillHeaderTitle =>
+      '*** វិក្កយបត្របង់ប្រាក់ / PRE-PAYMENT BILL ***';
 
   @override
   String get receiptPaymentStatus => 'ស្ថានភាពទូទាត់';
@@ -2774,6 +2832,18 @@ class AppLocalizationsKm extends AppLocalizations {
   String get openTicketPageRestore => 'ស្តារឡើងវិញ';
 
   @override
+  String get openTicketPageCombineTables => 'រួមតុចូលគ្នា';
+
+  @override
+  String get openTicketPageCombineTablesHint =>
+      'ជ្រើសរើសតុចាប់ពី ២ ឡើងទៅ ដើម្បីបង់រួមគ្នា';
+
+  @override
+  String openTicketPagePayCombinedButton(Object count) {
+    return 'បង់រួម ($count)';
+  }
+
+  @override
   String get paginationFirstPage => 'ទំព័រដំបូង';
 
   @override
@@ -3316,6 +3386,11 @@ class AppLocalizationsKm extends AppLocalizations {
   String get receiptsScreenWalkIn => 'អតិថិជនទូទៅ';
 
   @override
+  String receiptsScreenBillNumber(String billNumber) {
+    return 'វិក្កយបត្រ៖ $billNumber';
+  }
+
+  @override
   String get roleManagementScreenEmpty => 'រកមិនឃើញតួនាទីទេ';
 
   @override
@@ -3824,6 +3899,53 @@ class AppLocalizationsKm extends AppLocalizations {
   String get heldTicketsBillPreviewTitle => 'មើលវិក្កយបត្រជាមុន';
 
   @override
+  String get heldTicketsSessionBadge => 'វិក្កយបត្ររួម';
+
+  @override
+  String heldTicketsSessionTitle(Object table) {
+    return 'តុ $table';
+  }
+
+  @override
+  String heldTicketsSessionOrdersCount(Object count) {
+    return '$count បញ្ជាទិញ';
+  }
+
+  @override
+  String get heldTicketsSessionPayButton => 'បង់វិក្កយបត្រ';
+
+  @override
+  String get heldTicketsSessionCreditButton => 'ឥណទាន';
+
+  @override
+  String get heldTicketsSessionNewOrderTooltip => 'ការកម្មង់ថ្មីសម្រាប់តុនេះ';
+
+  @override
+  String get heldTicketsSessionNewOrderConfirmTitle =>
+      'ចាប់ផ្តើមការកម្មង់ថ្មី?';
+
+  @override
+  String heldTicketsSessionNewOrderConfirmBody(Object table) {
+    return 'រទេះទំនិញបច្ចុប្បន្នមានទំនិញដែលមិនទាន់រក្សាទុក ឬបញ្ជូនទេ។ ការចាប់ផ្តើមការកម្មង់ថ្មីសម្រាប់ $table នឹងលុបវាចោល។ បន្ត?';
+  }
+
+  @override
+  String heldTicketsSessionNewOrderFailed(Object error) {
+    return 'មិនអាចចាប់ផ្តើមការកម្មង់ថ្មីបានទេ៖ $error';
+  }
+
+  @override
+  String get heldTicketsSendToKitchenButton => 'បញ្ជូនទៅផ្ទះបាយ';
+
+  @override
+  String heldTicketsSendToKitchenSuccess(Object count) {
+    return 'បានបញ្ជូន $count បញ្ជាទិញទៅផ្ទះបាយ';
+  }
+
+  @override
+  String get heldTicketsUnsentOrderBadge => 'ថ្មី';
+
+  @override
   String get modifierSheetQuantity => 'បរិមាណ';
 
   @override
@@ -3838,6 +3960,17 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get modifierSheetUpdate => 'ធ្វើបច្ចុប្បន្នភាព';
+
+  @override
+  String get modifierSheetApplyToAll => 'អនុវត្តលើទាំងអស់';
+
+  @override
+  String get modifierSheetCustomizeEach => 'កំណត់ដោយឡែកនីមួយៗ';
+
+  @override
+  String modifierSheetUnitNumber(Object number) {
+    return 'ឯកតា $number';
+  }
 
   @override
   String get phoneScannerConnecting =>

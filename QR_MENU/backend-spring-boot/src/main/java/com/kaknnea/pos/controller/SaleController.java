@@ -1,7 +1,9 @@
 package com.kaknnea.pos.controller;
 
+import com.kaknnea.pos.dto.KitchenTicketDtos;
 import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.service.EmailService;
+import com.kaknnea.pos.service.KitchenTicketService;
 import com.kaknnea.pos.service.SaleService;
 import com.kaknnea.pos.service.ShiftService;
 import jakarta.validation.Valid;
@@ -18,12 +20,14 @@ public class SaleController {
     private final SaleService saleService;
     private final ShiftService shiftService;
     private final EmailService emailService;
+    private final KitchenTicketService kitchenTicketService;
 
     public SaleController(SaleService saleService, ShiftService shiftService,
-                          EmailService emailService) {
+                          EmailService emailService, KitchenTicketService kitchenTicketService) {
         this.saleService = saleService;
         this.shiftService = shiftService;
         this.emailService = emailService;
+        this.kitchenTicketService = kitchenTicketService;
     }
 
     @PostMapping
@@ -60,6 +64,46 @@ public class SaleController {
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public SaleDtos.SaleResponse resume(@PathVariable Long id) {
         return saleService.resume(id);
+    }
+
+    /** Accepts a customer/waiter-submitted order (SUBMITTED -> ACCEPTED). */
+    @PostMapping("/{id}/accept")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public SaleDtos.SaleResponse accept(@PathVariable Long id) {
+        return saleService.accept(id);
+    }
+
+    /** Rejects a customer/waiter-submitted order (SUBMITTED -> REJECTED). */
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public SaleDtos.SaleResponse reject(@PathVariable Long id) {
+        return saleService.reject(id);
+    }
+
+    /**
+     * Every still-SUBMITTED order, replayed in the same shape the live
+     * NEW_ORDER WebSocket event uses — lets a POS terminal that just
+     * (re)connected catch up on anything it missed while closed or
+     * offline. See {@link com.kaknnea.pos.service.SaleService#pendingOrderNotifications}.
+     */
+    @GetMapping("/pending-review-notifications")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public java.util.List<java.util.Map<String, Object>> pendingReviewNotifications() {
+        return saleService.pendingOrderNotifications();
+    }
+
+    /** Creates the kitchen's copy of this (already-ACCEPTED) order. One per sale — a second call is rejected. */
+    @PostMapping("/{id}/kitchen-ticket")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public KitchenTicketDtos.KitchenTicketResponse createKitchenTicket(@PathVariable Long id) {
+        return kitchenTicketService.create(id);
+    }
+
+    /** The kitchen ticket for this sale, or null if none has been created yet. */
+    @GetMapping("/{id}/kitchen-ticket")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public KitchenTicketDtos.KitchenTicketResponse getKitchenTicket(@PathVariable Long id) {
+        return kitchenTicketService.getBySaleId(id);
     }
 
     @PutMapping("/{id}/void")

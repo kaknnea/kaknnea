@@ -63,19 +63,35 @@ void main() {
       AppLanguage language = AppLanguage.en,
       String businessName = 'KAKNNEA POS',
       String itemName = 'Iced Coffee',
+      String? address,
+      String? phone,
+      String? website,
+      String? customerName,
+      String? tableNumber,
+      String? paymentMethodLabel,
+      String? modifierSummary,
+      String? note,
     }) {
       return ReceiptViewModel(
         language: language,
         businessName: businessName,
+        address: address,
+        phone: phone,
+        website: website,
         invoiceNumber: 'INV-1',
         date: '2026-08-07',
         time: '10:00:00',
+        customerName: customerName,
+        tableNumber: tableNumber,
+        paymentMethodLabel: paymentMethodLabel,
         lines: [
           ReceiptLineViewModel(
             name: itemName,
             qty: 1,
             unitPrice: 1,
             lineTotal: 1,
+            modifierSummary: modifierSummary,
+            note: note,
           ),
         ],
         subtotal: 1,
@@ -92,6 +108,13 @@ void main() {
       expect(fixture(language: AppLanguage.km).containsKhmer, isTrue);
     });
 
+    test('Khmer UI language + Khmer item name -> true (both triggers agree)',
+        () {
+      expect(
+          fixture(language: AppLanguage.km, itemName: 'កាហ្វេ').containsKhmer,
+          isTrue);
+    });
+
     test('Khmer item name under English UI language -> true', () {
       expect(fixture(itemName: 'ទឹកក្រឡុក').containsKhmer, isTrue);
     });
@@ -102,6 +125,81 @@ void main() {
 
     test('mixed English/Khmer item name -> true', () {
       expect(fixture(itemName: 'Smoothie ទឹកក្រឡុក').containsKhmer, isTrue);
+    });
+
+    // Fields beyond business/item name — same rule must hold for every
+    // free-text field a customer/cashier can type into, regardless of
+    // which one it is (see [ReceiptViewModel._allText]'s doc comment).
+    test('Khmer business address under English UI language -> true', () {
+      expect(fixture(address: 'ភ្នំពេញ').containsKhmer, isTrue);
+    });
+
+    test('Khmer customer name under English UI language -> true', () {
+      expect(fixture(customerName: 'សុខា').containsKhmer, isTrue);
+    });
+
+    test('Khmer table name under English UI language -> true', () {
+      expect(fixture(tableNumber: 'តុ ១').containsKhmer, isTrue);
+    });
+
+    test('Khmer item modifier summary under English UI language -> true', () {
+      expect(fixture(modifierSummary: 'ទឹកដោះគោ').containsKhmer, isTrue);
+    });
+
+    test('Khmer item note under English UI language -> true', () {
+      expect(fixture(note: 'ដុតបន្តិច').containsKhmer, isTrue);
+    });
+
+    test('Khmer payment method label under English UI language -> true', () {
+      expect(fixture(paymentMethodLabel: 'សាច់ប្រាក់').containsKhmer, isTrue);
+    });
+
+    test(
+        'Khmer in multiple fields simultaneously under English UI language '
+        '-> true', () {
+      expect(
+        fixture(
+          customerName: 'សុខា',
+          address: 'ភ្នំពេញ',
+          itemName: 'Coffee',
+          modifierSummary: 'ទឹកដោះគោ',
+        ).containsKhmer,
+        isTrue,
+      );
+    });
+
+    test(
+        'Khmer UI language + purely English data in every field -> true '
+        '(labels themselves are Khmer even though no field is)', () {
+      expect(
+        fixture(
+          language: AppLanguage.km,
+          businessName: 'KAKNNEA POS',
+          itemName: 'Coffee',
+          address: 'Phnom Penh',
+          customerName: 'John',
+        ).containsKhmer,
+        isTrue,
+      );
+    });
+
+    test(
+        'no Khmer anywhere across every free-text field -> false (guards '
+        'against a change here accidentally matching on a non-Khmer field, '
+        'e.g. currency symbols or plain punctuation)', () {
+      expect(
+        fixture(
+          address: '123 Main St',
+          phone: '012345678',
+          website: 'example.com',
+          customerName: 'John',
+          tableNumber: 'Table 5',
+          paymentMethodLabel: 'Cash',
+          modifierSummary: 'Extra shot',
+          note: 'No sugar',
+        ).containsKhmer,
+        isFalse,
+      );
     });
   });
 

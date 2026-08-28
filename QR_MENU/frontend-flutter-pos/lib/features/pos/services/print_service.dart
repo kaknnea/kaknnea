@@ -28,8 +28,11 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/currency_utils.dart';
+import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/khmer_text.dart';
 import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -51,6 +54,12 @@ import 'printing/ticket_line_widgets.dart';
 // in receipt_paper_view.dart's `_grey`/`_greyDark`.
 const _grey = PdfColors.black;
 const _greyDark = PdfColors.black;
+
+/// Bold-vs-normal weight for a given [PrintTextRole], per the shared role
+/// table in `print_typography.dart` — the single source of truth every
+/// receipt PDF text call in this file resolves its `fontWeight` from.
+pw.FontWeight _weightFor(PrintTextRole role) =>
+    role.isBold ? pw.FontWeight.bold : pw.FontWeight.normal;
 
 class PrintService {
   PrintService(this._api, this._ref,
@@ -128,7 +137,8 @@ class PrintService {
   /// since it may need to rasterize a Khmer bitmap (see
   /// [ThermalPrinterService.printReceipt]).
   /// Returns true if the print job was submitted successfully.
-  Future<bool> printReceipt(BuildContext context, int saleId) async {
+  Future<bool> printReceipt(BuildContext context, int saleId,
+      {double scaleOffset = 0}) async {
     try {
       final receiptJson = await _api
           .get<Map<String, dynamic>>('/api/pos/sales/$saleId/receipt');
@@ -136,10 +146,27 @@ class PrintService {
       final receipt = ReceiptResponse.fromJson(receiptJson);
       final language = _ref.read(appLanguageProvider);
       final l10n = AppLocalizations.of(context);
-      final viewModel =
-          ReceiptViewModel.fromReceiptResponse(receipt, language, l10n);
+      // Fallback for a sale with no frozen exchangeRateKhr (created before
+      // HeldTicketService started freezing one, or before that field
+      // existed at all) — without this, reprinting it would permanently
+      // show no exchange-rate line no matter what Settings says today. Only
+      // used when the sale's own value is null — see
+      // ReceiptViewModel.fromReceiptResponse's doc comment.
+      double? liveKhrRate;
+      try {
+        final rates = await _ref.read(tenderCurrenciesProvider.future);
+        liveKhrRate = rates['KHR']?.ratePerUsd;
+      } catch (_) {
+        // No live rate available either — stays null, exchange rate line
+        // is simply omitted, same as today.
+      }
+      if (!context.mounted) return false;
+      final viewModel = ReceiptViewModel.fromReceiptResponse(
+          receipt, language, l10n,
+          exchangeRateKhrFallback: liveKhrRate,
+          localKhrUsdRate: _ref.read(khrUsdExchangeRateProvider));
       return printReceiptViewModel(context, viewModel,
-          jobName: 'receipt_$saleId');
+          jobName: 'receipt_$saleId', scaleOffset: scaleOffset);
     } catch (e) {
       debugPrint('Print failed: $e');
       return false;
@@ -157,6 +184,7 @@ class PrintService {
     BuildContext context,
     ReceiptViewModel receipt, {
     required String jobName,
+    double scaleOffset = 0,
   }) async {
     try {
       final config =
@@ -169,13 +197,14 @@ class PrintService {
           context: context,
           marginLeft: config.marginLeft,
           marginRight: config.marginRight,
+          scaleOffset: scaleOffset,
         );
         await showNativePrintDialog(pdfBytes, name: jobName);
       } else {
         if (!context.mounted) return false;
-        await _ref
-            .read(thermalPrinterServiceProvider)
-            .printReceipt(context, receipt, config);
+        await _ref.read(thermalPrinterServiceProvider).printReceipt(
+            context, receipt, config,
+            scaleOffset: scaleOffset);
       }
       return true;
     } catch (e) {
@@ -516,6 +545,9 @@ class PrintService {
     required String currency,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
+    // Every row on this thermal receipt is bold (700) — regular-weight
+    // strokes render too faintly on thermal paper — so [bold] no longer
+    // toggles weight.
     pw.Widget row(String label, String value, {bool bold = false}) =>
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(vertical: 3),
@@ -524,14 +556,11 @@ class PrintService {
             children: [
               pw.Text(label,
                   style: pw.TextStyle(
-                      fontSize: 11,
-                      fontWeight:
-                          bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                      fontSize: 11, fontWeight: pw.FontWeight.bold)),
               pw.Text(value,
                   style: pw.TextStyle(
                       fontSize: 11,
-                      fontWeight:
-                          bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                      fontWeight: pw.FontWeight.bold,
                       color: PdfColors.black)),
             ],
           ),
@@ -701,11 +730,13 @@ class PrintService {
     BuildContext? context,
     double? marginLeft,
     double? marginRight,
+    double scaleOffset = 0,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
     final format = paperSize.pdfPageFormatWithMargins(
         marginLeft: marginLeft, marginRight: marginRight);
-    final content = await _pageContent(context, r, paperSize, format);
+    final content =
+        await _pageContent(context, r, paperSize, format, scaleOffset);
 
     doc.addPage(
       pw.Page(
@@ -746,6 +777,7 @@ class PrintService {
     BuildContext? context,
     double? marginLeft,
     double? marginRight,
+    double scaleOffset = 0,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
     final format = paperSize.pdfPageFormatWithMargins(
@@ -753,7 +785,8 @@ class PrintService {
 
     await timePrintStage('receiptsPdfContentTotal', () async {
       for (final r in receipts) {
-        final content = await _pageContent(context, r, paperSize, format);
+        final content =
+            await _pageContent(context, r, paperSize, format, scaleOffset);
         doc.addPage(
           pw.Page(
             pageFormat: format,
@@ -773,11 +806,13 @@ class PrintService {
     ReceiptViewModel r,
     PrinterPaperSize paperSize,
     PdfPageFormat format,
+    double scaleOffset,
   ) async {
     if (r.containsKhmer && context != null && context.mounted) {
-      return _khmerImagePageContent(context, r, paperSize, format);
+      return _khmerImagePageContent(context, r, paperSize, format,
+          scaleOffset: scaleOffset);
     }
-    return _receiptPageContent(r, paperSize);
+    return _receiptPageContent(r, paperSize, scaleOffset: scaleOffset);
   }
 
   /// Renders [r] via [ReceiptBitmapRenderer] (the same renderer the ESC/POS
@@ -804,10 +839,23 @@ class PrintService {
     BuildContext context,
     ReceiptViewModel r,
     PrinterPaperSize paperSize,
-    PdfPageFormat format,
-  ) async {
-    final decoded = await timePrintStage('receiptPdfBitmapRender',
-        () => bitmapRenderer.renderImage(context, r, paperSize));
+    PdfPageFormat format, {
+    double scaleOffset = 0,
+  }) async {
+    // render() (not renderImage()) — same contrast/gamma darkening pass
+    // the thermal path already gets (see ReceiptBitmapRenderer
+    // .prepareForThermal's doc comment). Anti-aliased edges on a
+    // multi-diacritic Khmer word (e.g. "សរុបរង") are semi-transparent
+    // blends with the white background by construction — without this
+    // pass a real printer renders those edges as visibly faint/grey
+    // rather than solid black, even though the source color is opaque
+    // black. This still embeds as a continuous-tone image (not 1-bit —
+    // that thresholding is thermal-only, inside escpos_receipt_builder
+    // .dart's generator.imageRaster(), never called here), just darkened.
+    final decoded = await timePrintStage(
+        'receiptPdfBitmapRender',
+        () => bitmapRenderer.render(context, r, paperSize,
+            scaleOffset: scaleOffset));
     if (kDebugMode) {
       debugPrint('[PrintPerf] receiptPdfBitmapDimensions='
           '${decoded.width}x${decoded.height} '
@@ -835,8 +883,11 @@ class PrintService {
     Widget child,
     PrinterPaperSize paperSize,
   ) async {
+    // renderWidget() (not renderWidgetImage()) — see _khmerImagePageContent's
+    // doc comment: same darkening pass as thermal, so anti-aliased Khmer
+    // edges print solid black instead of visibly grey/faint.
     final decoded = await timePrintStage('receiptPdfBitmapRender',
-        () => bitmapRenderer.renderWidgetImage(context, child, paperSize));
+        () => bitmapRenderer.renderWidget(context, child, paperSize));
     if (kDebugMode) {
       debugPrint('[PrintPerf] receiptPdfBitmapDimensions='
           '${decoded.width}x${decoded.height} '
@@ -852,9 +903,10 @@ class PrintService {
     );
   }
 
-  pw.Widget _receiptPageContent(
-      ReceiptViewModel r, PrinterPaperSize paperSize) {
-    final t = paperSize.receiptTypography;
+  pw.Widget _receiptPageContent(ReceiptViewModel r, PrinterPaperSize paperSize,
+      {double scaleOffset = 0}) {
+    final t =
+        paperSize.receiptTypography(scaleOffset: scaleOffset, forPrint: true);
     final labels = r.labels;
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -864,8 +916,8 @@ class PrintService {
           _clipped(
             labels.billHeaderTitle,
             pw.TextStyle(
-                fontSize: t.metadataValue + 1,
-                fontWeight: pw.FontWeight.bold,
+                fontSize: t.businessInfo,
+                fontWeight: _weightFor(PrintTextRole.body),
                 color: PdfColors.black),
             textAlign: pw.TextAlign.center,
           ),
@@ -876,7 +928,8 @@ class PrintService {
         _clipped(
           r.businessName,
           pw.TextStyle(
-              fontSize: t.businessTitle, fontWeight: pw.FontWeight.bold),
+              fontSize: t.businessTitle,
+              fontWeight: _weightFor(PrintTextRole.brand)),
           textAlign: pw.TextAlign.center,
         ),
         if (r.address != null && r.address!.isNotEmpty) ...[
@@ -885,7 +938,7 @@ class PrintService {
               r.address!,
               pw.TextStyle(
                   fontSize: t.businessInfo,
-                  fontWeight: pw.FontWeight.bold,
+                  fontWeight: _weightFor(PrintTextRole.address),
                   color: _grey),
               textAlign: pw.TextAlign.center),
         ],
@@ -894,7 +947,7 @@ class PrintService {
               labels.telFormat(r.phone!),
               pw.TextStyle(
                   fontSize: t.businessInfo,
-                  fontWeight: pw.FontWeight.bold,
+                  fontWeight: _weightFor(PrintTextRole.address),
                   color: _grey),
               textAlign: pw.TextAlign.center),
         pw.SizedBox(height: ReceiptSpacing.smallGap),
@@ -909,13 +962,16 @@ class PrintService {
 
         // ── Invoice metadata ──
         _metadataRow(r.isBill ? labels.ticket : labels.invoiceNumber,
-            r.invoiceNumber, t),
-        _metadataRow(labels.date, r.date, t),
-        _metadataRow(labels.time, r.time, t),
+            r.invoiceNumber, t,
+            role: PrintTextRole.invoiceNumber),
+        _metadataRow(labels.date, r.date, t, role: PrintTextRole.date),
+        _metadataRow(labels.time, r.time, t, role: PrintTextRole.date),
         if (r.cashierName != null)
-          _metadataRow(labels.cashier, r.cashierName!, t),
+          _metadataRow(labels.cashier, r.cashierName!, t,
+              role: PrintTextRole.cashier),
         if (r.tableNumber != null)
-          _metadataRow(labels.table, r.tableNumber!, t),
+          _metadataRow(labels.table, r.tableNumber!, t,
+              role: PrintTextRole.cashier),
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
         _dashedDivider(),
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
@@ -929,7 +985,7 @@ class PrintService {
                     labels.item,
                     pw.TextStyle(
                         fontSize: t.tableHeader,
-                        fontWeight: pw.FontWeight.bold,
+                        fontWeight: _weightFor(PrintTextRole.tableColumnHeader),
                         color: _greyDark))),
             pw.SizedBox(
                 width: 32,
@@ -937,7 +993,7 @@ class PrintService {
                     labels.qty,
                     pw.TextStyle(
                         fontSize: t.tableHeader,
-                        fontWeight: pw.FontWeight.bold,
+                        fontWeight: _weightFor(PrintTextRole.tableColumnHeader),
                         color: _greyDark),
                     textAlign: pw.TextAlign.right)),
             pw.SizedBox(
@@ -946,7 +1002,7 @@ class PrintService {
                     labels.total,
                     pw.TextStyle(
                         fontSize: t.tableHeader,
-                        fontWeight: pw.FontWeight.bold,
+                        fontWeight: _weightFor(PrintTextRole.tableColumnHeader),
                         color: _greyDark),
                     textAlign: pw.TextAlign.right)),
           ],
@@ -957,7 +1013,12 @@ class PrintService {
 
         // ── Line items ──
         if (r.lines.isEmpty)
-          _clipped('—', pw.TextStyle(fontSize: t.itemName, color: _grey),
+          _clipped(
+              '—',
+              pw.TextStyle(
+                  fontSize: t.itemName,
+                  fontWeight: _weightFor(PrintTextRole.itemName),
+                  color: _grey),
               textAlign: pw.TextAlign.center)
         else
           ...r.lines.expand((line) sync* {
@@ -975,7 +1036,8 @@ class PrintService {
         _subtotalRow(labels.subtotal, r.fmt(r.subtotal), t),
         for (final adj in r.adjustments) ...[
           pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _summaryRow(adj.type.labelFrom(labels), r.fmtAdjustment(adj), t),
+          _summaryRow(adj.type.labelFrom(labels), r.fmtAdjustment(adj), t,
+              role: PrintTextRole.body),
         ],
         pw.SizedBox(height: ReceiptSpacing.smallGap),
         _totalRow(labels.total, r.fmt(r.total), t),
@@ -989,15 +1051,15 @@ class PrintService {
               labels.paymentStatus,
               pw.TextStyle(
                   fontSize: t.summaryLabel,
-                  fontWeight: pw.FontWeight.bold,
+                  fontWeight: _weightFor(PrintTextRole.body),
                   color: _greyDark),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.smallGap),
           _clipped(
               labels.unpaid,
               pw.TextStyle(
-                  fontSize: t.totalValue - 2,
-                  fontWeight: pw.FontWeight.bold,
+                  fontSize: t.totalValue,
+                  fontWeight: _weightFor(PrintTextRole.body),
                   color: PdfColors.black),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.dividerGap),
@@ -1005,7 +1067,7 @@ class PrintService {
               labels.billDisclaimer,
               pw.TextStyle(
                   fontSize: t.itemNote,
-                  fontWeight: pw.FontWeight.bold,
+                  fontWeight: _weightFor(PrintTextRole.body),
                   color: _grey),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.smallGap),
@@ -1013,14 +1075,15 @@ class PrintService {
               labels.billCashierNotice,
               pw.TextStyle(
                   fontSize: t.summaryLabel,
-                  fontWeight: pw.FontWeight.bold,
+                  fontWeight: _weightFor(PrintTextRole.body),
                   color: PdfColors.black),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           _dashedDivider(),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
         ] else ...[
-          _summaryRow(labels.paid, r.fmt(r.paidAmount), t, bold: true),
+          _summaryRow(labels.paid, r.fmt(r.paidAmount), t,
+              role: PrintTextRole.body),
           if (r.changeAmount > 0) ...[
             // Cash Received (= paidAmount + changeAmount, what the customer
             // actually handed over) makes Change legible — Paid alone is the
@@ -1028,10 +1091,11 @@ class PrintService {
             // Change would otherwise look like it appeared from nowhere.
             pw.SizedBox(height: ReceiptSpacing.smallGap),
             _summaryRow(
-                labels.cashReceived, r.fmt(r.paidAmount + r.changeAmount), t),
+                labels.cashReceived, r.fmt(r.paidAmount + r.changeAmount), t,
+                role: PrintTextRole.body),
             pw.SizedBox(height: ReceiptSpacing.smallGap),
             _summaryRow(labels.change, r.fmt(r.changeAmount), t,
-                color: PdfColors.black),
+                role: PrintTextRole.body, color: PdfColors.black),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),
             _dashedDivider(),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),
@@ -1042,18 +1106,51 @@ class PrintService {
         if (r.creditStatus != null) ...[
           _summaryRow(
               labels.creditStatus, r.creditStatusDisplay ?? r.creditStatus!, t,
-              bold: true),
+              role: PrintTextRole.body),
           if (r.creditDueAt != null) ...[
             pw.SizedBox(height: ReceiptSpacing.smallGap),
-            _summaryRow(labels.dueDate, r.creditDueAt!, t),
+            _summaryRow(labels.dueDate, r.creditDueAt!, t,
+                role: PrintTextRole.body),
           ],
           if (r.remainingBalance != null && r.remainingBalance! > 0) ...[
             pw.SizedBox(height: ReceiptSpacing.smallGap),
             _summaryRow(labels.remaining, r.fmt(r.remainingBalance!), t,
-                bold: true, color: PdfColors.black),
+                role: PrintTextRole.body, color: PdfColors.black),
           ],
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           _dashedDivider(),
+          pw.SizedBox(height: ReceiptSpacing.sectionGap),
+        ],
+
+        // ── Exchange rate (KHR bill → informational USD equivalent, from
+        // the live rate saved in Settings — see
+        // ReceiptViewModel.khrToUsdDisplay) ──
+        if (r.khrToUsdDisplay != null) ...[
+          _dashedDivider(),
+          pw.SizedBox(height: ReceiptSpacing.dividerGap),
+          _clipped(
+              labels.exchangeRate,
+              pw.TextStyle(
+                  fontSize: t.metadataLabel,
+                  fontWeight: _weightFor(PrintTextRole.body),
+                  color: _greyDark),
+              textAlign: pw.TextAlign.center),
+          pw.SizedBox(height: ReceiptSpacing.smallGap),
+          _clipped(
+              r.khrToUsdDisplay!.rateLine,
+              pw.TextStyle(
+                  fontSize: t.summaryValue,
+                  fontWeight: _weightFor(PrintTextRole.body)),
+              textAlign: pw.TextAlign.center),
+          pw.SizedBox(height: ReceiptSpacing.smallGap),
+          _clipped(
+              r.khrToUsdDisplay!.totalLine,
+              pw.TextStyle(
+                  fontSize: t.summaryValue,
+                  fontWeight: _weightFor(PrintTextRole.body)),
+              textAlign: pw.TextAlign.center),
+          pw.SizedBox(height: ReceiptSpacing.sectionGap),
+          pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
         ],
 
@@ -1065,7 +1162,7 @@ class PrintService {
               labels.exchangeRate,
               pw.TextStyle(
                   fontSize: t.metadataLabel,
-                  fontWeight: pw.FontWeight.bold,
+                  fontWeight: _weightFor(PrintTextRole.body),
                   color: _greyDark),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.smallGap),
@@ -1073,13 +1170,15 @@ class PrintService {
               labels.exchangeRateValueFormat(
                   ReceiptViewModel.khrGroup(r.exchangeRateKhr!)),
               pw.TextStyle(
-                  fontSize: t.summaryValue, fontWeight: pw.FontWeight.bold),
+                  fontSize: t.summaryValue,
+                  fontWeight: _weightFor(PrintTextRole.body)),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.smallGap),
           _clipped(
               '${labels.totalRiel}:  ${ReceiptViewModel.khrGroup(r.khrTotal)} ៛',
               pw.TextStyle(
-                  fontSize: t.summaryValue, fontWeight: pw.FontWeight.bold),
+                  fontSize: t.summaryValue,
+                  fontWeight: _weightFor(PrintTextRole.body)),
               textAlign: pw.TextAlign.center),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
@@ -1088,8 +1187,10 @@ class PrintService {
 
         // ── Footer ──
         pw.SizedBox(height: ReceiptSpacing.footerGap),
-        _clipped(r.footer,
-            pw.TextStyle(fontSize: t.footer, fontWeight: pw.FontWeight.bold),
+        _clipped(
+            r.footer,
+            pw.TextStyle(
+                fontSize: t.footer, fontWeight: _weightFor(PrintTextRole.footer)),
             textAlign: pw.TextAlign.center),
         // Settings → Company Profile's "Website" field — never a hardcoded
         // placeholder, and never rendered at all when unset.
@@ -1099,7 +1200,7 @@ class PrintService {
               r.website!,
               pw.TextStyle(
                   fontSize: t.footerSmall,
-                  fontWeight: pw.FontWeight.bold,
+                  fontWeight: _weightFor(PrintTextRole.footer),
                   color: _grey),
               textAlign: pw.TextAlign.center),
         ],
@@ -1108,7 +1209,7 @@ class PrintService {
             labels.poweredBy,
             pw.TextStyle(
                 fontSize: t.footerSmall,
-                fontWeight: pw.FontWeight.bold,
+                fontWeight: _weightFor(PrintTextRole.footer),
                 color: _grey),
             textAlign: pw.TextAlign.center),
       ],
@@ -1131,13 +1232,17 @@ class PrintService {
           _clipped(
               r.tableNumber!.toUpperCase(),
               pw.TextStyle(
-                  fontSize: t.metadataValue + 3,
-                  fontWeight: pw.FontWeight.bold),
+                  fontSize: t.businessInfo,
+                  fontWeight: _weightFor(PrintTextRole.body)),
               textAlign: pw.TextAlign.center),
           if (r.isDineIn) ...[
             pw.SizedBox(height: 2),
-            _clipped(labels.dineIn.toUpperCase(),
-                pw.TextStyle(fontSize: t.metadataLabel, color: _greyDark),
+            _clipped(
+                labels.dineIn.toUpperCase(),
+                pw.TextStyle(
+                    fontSize: t.metadataLabel,
+                    fontWeight: _weightFor(PrintTextRole.body),
+                    color: _greyDark),
                 textAlign: pw.TextAlign.center),
           ],
         ],
@@ -1145,7 +1250,8 @@ class PrintService {
     );
   }
 
-  pw.Widget _metadataRow(String label, String value, ReceiptTypography t) {
+  pw.Widget _metadataRow(String label, String value, ReceiptTypography t,
+      {PrintTextRole role = PrintTextRole.body}) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 1),
       child: _safeRow(
@@ -1153,12 +1259,12 @@ class PrintService {
             label,
             pw.TextStyle(
                 fontSize: t.metadataLabel,
-                fontWeight: pw.FontWeight.bold,
+                fontWeight: _weightFor(role),
                 color: _grey)),
         _clipped(
             value,
             pw.TextStyle(
-                fontSize: t.metadataValue, fontWeight: pw.FontWeight.bold)),
+                fontSize: t.metadataValue, fontWeight: _weightFor(role))),
       ),
     );
   }
@@ -1167,42 +1273,54 @@ class PrintService {
     String label,
     String value,
     ReceiptTypography t, {
-    bool bold = false,
+    PrintTextRole role = PrintTextRole.body,
     PdfColor? color,
   }) {
     return _safeRow(
       _clipped(
           label,
-          pw.TextStyle(
-              fontSize: t.summaryLabel, fontWeight: pw.FontWeight.bold)),
+          pw.TextStyle(fontSize: t.summaryLabel, fontWeight: _weightFor(role))),
       _clipped(
           value,
           pw.TextStyle(
               fontSize: t.summaryValue,
-              fontWeight: pw.FontWeight.bold,
+              fontWeight: _weightFor(role),
               color: color)),
     );
   }
 
+  // Subtotal is always Bold per the spec's "Summary Labels/Values (Subtotal,
+  // Grand Total)" rule — the one summary row that's never passed a role.
+  // Value reads [ReceiptTypography.totalValue] (the same field the grand
+  // Total row's value uses), not [summaryValue] — on print, Subtotal/Total
+  // values are intentionally smaller than every other summary row's
+  // (Paid/Change/Cash Received/adjustments/credit), which stay on
+  // [summaryValue] unscaled.
   pw.Widget _subtotalRow(String label, String value, ReceiptTypography t) {
     return _safeRow(
-      _clipped(
-          label,
+      _clipped(label,
           pw.TextStyle(
-              fontSize: t.summaryLabel + 2, fontWeight: pw.FontWeight.bold)),
-      _clipped(
-          value,
+              fontSize: t.summaryLabel,
+              fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
+      _clipped(value,
           pw.TextStyle(
-              fontSize: t.summaryValue + 4, fontWeight: pw.FontWeight.bold)),
+              fontSize: t.totalValue,
+              fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
     );
   }
 
   pw.Widget _totalRow(String label, String value, ReceiptTypography t) {
     return _safeRow(
-      _clipped(label,
-          pw.TextStyle(fontSize: t.totalLabel, fontWeight: pw.FontWeight.bold)),
-      _clipped(value,
-          pw.TextStyle(fontSize: t.totalValue, fontWeight: pw.FontWeight.bold)),
+      _clipped(
+          label,
+          pw.TextStyle(
+              fontSize: t.totalLabel,
+              fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
+      _clipped(
+          value,
+          pw.TextStyle(
+              fontSize: t.totalValue,
+              fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
     );
   }
 
@@ -1218,20 +1336,23 @@ class PrintService {
                 child: _clipped(
                     line.name,
                     pw.TextStyle(
-                        fontSize: t.itemName, fontWeight: pw.FontWeight.bold))),
+                        fontSize: t.itemName,
+                        fontWeight: _weightFor(PrintTextRole.itemName)))),
             pw.SizedBox(
                 width: 32,
                 child: _clipped(
                     line.qty.toStringAsFixed(0),
                     pw.TextStyle(
-                        fontSize: t.itemQty, fontWeight: pw.FontWeight.bold),
+                        fontSize: t.itemQty,
+                        fontWeight: _weightFor(PrintTextRole.itemName)),
                     textAlign: pw.TextAlign.right)),
             pw.SizedBox(
                 width: 64,
                 child: _clipped(
                     r.fmt(line.lineTotal),
                     pw.TextStyle(
-                        fontSize: t.itemPrice, fontWeight: pw.FontWeight.bold),
+                        fontSize: t.itemPrice,
+                        fontWeight: _weightFor(PrintTextRole.itemName)),
                     textAlign: pw.TextAlign.right)),
           ],
         ),
@@ -1242,7 +1363,7 @@ class PrintService {
                 line.modifierSummary!,
                 pw.TextStyle(
                     fontSize: t.itemNote,
-                    fontWeight: pw.FontWeight.bold,
+                    fontWeight: _weightFor(PrintTextRole.body),
                     color: _grey)),
           ),
         if (line.note != null && line.note!.isNotEmpty)

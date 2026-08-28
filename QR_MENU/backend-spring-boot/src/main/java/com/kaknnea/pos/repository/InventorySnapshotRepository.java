@@ -32,4 +32,6 @@ public interface InventorySnapshotRepository extends JpaRepository<InventorySnap
     List<Object[]> findProductHistoryRows(Long productId);
 
     boolean existsBySnapshotDateAndStoreId(LocalDate snapshotDate, Long storeId);
+
+    boolean existsByProductId(Long productId);
 }

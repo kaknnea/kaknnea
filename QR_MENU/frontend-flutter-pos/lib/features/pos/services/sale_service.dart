@@ -35,6 +35,13 @@ class PaymentMethodDto {
 class SaleResponse {
   final int id;
   final String? invoiceNumber;
+
+  /// The shared dining-session "Pay Bill" number this Sale was settled
+  /// under (e.g. "BILL-2026-00001"), if any — null for a sale paid on its
+  /// own. Several sales can share one billNumber when a table's multiple
+  /// held tickets were settled together in one "Pay Bill" tap; see
+  /// SaleService.stampBillNumber (backend).
+  final String? billNumber;
   final String status;
   final double grandTotal;
   final double paidAmount;
@@ -56,9 +63,17 @@ class SaleResponse {
   /// SaleService.computeCreditStatus (backend) for the exact rules.
   final String? creditStatus;
 
+  /// Staff review status of a customer/waiter-submitted order —
+  /// SUBMITTED|ACCEPTED|REJECTED, null for a sale never submitted through
+  /// that flow (e.g. a POS-created ticket). Orthogonal to [status], which
+  /// stays HOLD throughout. See Sale.acceptanceStatus (backend) and
+  /// SaleService.accept/reject.
+  final String? acceptanceStatus;
+
   SaleResponse({
     required this.id,
     this.invoiceNumber,
+    this.billNumber,
     required this.status,
     required this.grandTotal,
     required this.paidAmount,
@@ -71,6 +86,7 @@ class SaleResponse {
     this.creditDueAt,
     this.creditExpiresAt,
     this.creditStatus,
+    this.acceptanceStatus,
   });
 
   /// Remaining balance on this sale (never negative).
@@ -89,6 +105,7 @@ class SaleResponse {
     return SaleResponse(
       id: json['id'] as int,
       invoiceNumber: json['invoiceNumber'] as String?,
+      billNumber: json['billNumber'] as String?,
       status: json['status'] as String? ?? '',
       grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
       paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
@@ -104,6 +121,7 @@ class SaleResponse {
       creditDueAt: json['creditDueAt'] as String?,
       creditExpiresAt: json['creditExpiresAt'] as String?,
       creditStatus: json['creditStatus'] as String?,
+      acceptanceStatus: json['acceptanceStatus'] as String?,
     );
   }
 }
@@ -170,9 +188,61 @@ class SaleService {
     return SaleResponse.fromJson(data);
   }
 
+  /// Accepts a customer/waiter-submitted order — `POST
+  /// /api/pos/sales/{id}/accept`. SUBMITTED -> ACCEPTED; the sale's
+  /// `status` (HOLD), table, and dining session are untouched — this is a
+  /// pure review step on top of the existing held-ticket. Backend rejects
+  /// (400) an order that isn't currently SUBMITTED, e.g. a second attempt
+  /// to accept the same order.
+  Future<SaleResponse> acceptOrder(int saleId) async {
+    final data = await _api.post('/api/pos/sales/$saleId/accept')
+        as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
+  /// Rejects a customer/waiter-submitted order — `POST
+  /// /api/pos/sales/{id}/reject`. SUBMITTED -> REJECTED. Same
+  /// not-currently-SUBMITTED guard as [acceptOrder].
+  Future<SaleResponse> rejectOrder(int saleId) async {
+    final data = await _api.post('/api/pos/sales/$saleId/reject')
+        as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
+  /// The kitchen ticket status for [saleId] — `WAITING`, `COOKING`,
+  /// `FINISHED`, `CANCELLED`, or null if no kitchen ticket has been created
+  /// for this sale yet (not yet accepted, or a walk-in POS sale that was
+  /// never sent to the kitchen). `GET /api/pos/sales/{id}/kitchen-ticket`
+  /// (see `SaleController` on the backend) — same call any Waiter app would
+  /// make to show the same status. Returns the backend's own status string
+  /// verbatim; this app defines no separate status of its own.
+  Future<String?> getKitchenTicketStatus(int saleId) async {
+    // A sale with no kitchen ticket yet comes back as an empty body
+    // (`Content-Length: 0`, no body at all) rather than a JSON `null` —
+    // Dio's transformer then hands back an empty string, not `null`, so
+    // this checks the runtime type instead of casting straight to
+    // `Map<String, dynamic>?` (which throws on that empty-string case;
+    // found via frontend_flutter_waiter_order's live kitchen-status test).
+    final data =
+        await _api.get<dynamic>('/api/pos/sales/$saleId/kitchen-ticket');
+    if (data is! Map<String, dynamic>) return null;
+    return data['status'] as String?;
+  }
+
   Future<Map<String, dynamic>> getReceipt(int saleId) async {
     return await _api.get('/api/pos/sales/$saleId/receipt')
         as Map<String, dynamic>;
+  }
+
+  /// Every still-SUBMITTED order, in the same wire shape as a live
+  /// `/ws/qr-orders` NEW_ORDER event — the catch-up counterpart to that feed
+  /// for a POS terminal that was closed or offline when an order actually
+  /// came in. See `order_notifications_provider.dart`, which calls this
+  /// once the socket (re)connects.
+  Future<List<Map<String, dynamic>>> getPendingReviewNotifications() async {
+    final data = await _api
+        .get<List<dynamic>>('/api/pos/sales/pending-review-notifications');
+    return data.cast<Map<String, dynamic>>();
   }
 
   Future<List<SaleResponse>> getActiveShiftSales({

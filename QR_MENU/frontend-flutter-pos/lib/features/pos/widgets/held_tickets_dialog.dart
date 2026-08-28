@@ -5,17 +5,25 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
+import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
+import '../models/dining_session_models.dart';
 import '../providers/bill_print_status_provider.dart';
 import '../providers/cart_provider.dart';
+import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
+import '../providers/kitchen_ticket_status_provider.dart';
+import '../screens/payment_screen.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../utils/held_order_totals.dart';
+import '../utils/held_ticket_session_grouping.dart';
 import 'bill_preview_screen.dart';
+import 'dining_session_ticket_card.dart';
 import 'qr_order_badge.dart';
 
 /// Loyverse-inspired dialog for viewing and restoring held/saved tickets.
@@ -30,11 +38,24 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
   String _search = '';
   final TextEditingController _searchCtl = TextEditingController();
 
+  /// True while the user is picking which tables' open bills to settle
+  /// together — same "combine mode" as `open_ticket_page.dart`'s, ported
+  /// here so the same multi-table combined payment (`PaymentScreen
+  /// .sessionIds` -> `POST /api/pos/dining-sessions/pay-combined`) is
+  /// reachable from this dialog too, not just the full Open Tickets page.
+  bool _combineMode = false;
+  final Set<int> _selectedSessionIds = {};
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-        () => ref.read(heldTicketProvider.notifier).loadHeldTickets());
+    Future.microtask(() {
+      ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      // Table-associated tickets are grouped by their dining session below
+      // (see groupHeldTicketsBySession) — walk-in tickets are unaffected
+      // and keep rendering exactly as before.
+      ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+    });
   }
 
   @override
@@ -123,6 +144,20 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         // omits address/phone/website.
       }
 
+      // Live Settings rate — a held ticket has no finalized sale to freeze a
+      // rate onto yet (unlike ReceiptResponse.exchangeRateKhr for a paid
+      // receipt), so the pre-payment bill always shows today's rate. Same
+      // source payment_screen.dart uses for the equivalent paid-receipt
+      // fallback.
+      double? exchangeRateKhr;
+      try {
+        final rates = await ref.read(tenderCurrenciesProvider.future);
+        exchangeRateKhr = rates['KHR']?.ratePerUsd;
+      } catch (_) {
+        // Falls back to null — ReceiptViewModel.showExchangeRate simply
+        // omits the block rather than showing a stale/wrong rate.
+      }
+
       final waitingNumber = await ref
           .read(waitingNumberServiceProvider)
           .getNumberForOrder(ticket.id);
@@ -149,6 +184,8 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         businessPhone: company?['phone'] as String?,
         website: company?['website'] as String?,
         currency: readCurrency(ref),
+        exchangeRateKhr: exchangeRateKhr,
+        localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
         saleDate: formatReceiptDate(now),
         saleTime: formatReceiptTime(now),
         tableNumber: ticket.table?.displayText,
@@ -188,17 +225,85 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
     );
   }
 
+  void _toggleCombineMode() {
+    setState(() {
+      _combineMode = !_combineMode;
+      _selectedSessionIds.clear();
+    });
+  }
+
+  void _toggleSessionSelected(int sessionId) {
+    setState(() {
+      if (!_selectedSessionIds.remove(sessionId)) {
+        _selectedSessionIds.add(sessionId);
+      }
+    });
+  }
+
+  double _combinedSelectedTotal(List<DiningSession> sessions) => sessions
+      .where((s) => _selectedSessionIds.contains(s.id))
+      .fold<double>(0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0));
+
+  /// Pushes [PaymentScreen] in combined-session mode
+  /// ([PaymentScreen.sessionIds]) for every currently-selected table, total
+  /// pre-summed from each session's own open bill — mirrors
+  /// `open_ticket_page.dart`'s `_startCombinedPayment` exactly (same
+  /// backend endpoint, same "each table stays its own session/orders, this
+  /// just settles several at once" contract).
+  void _startCombinedPayment(List<DiningSession> sessions) {
+    final selected =
+        sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
+    if (selected.length < 2) return;
+    final total = selected.fold<double>(
+        0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(
+      builder: (_) => PaymentScreen(
+        total: total,
+        sessionIds: selected.map((s) => s.id).toList(),
+        waitingNumber: 0,
+        sessionItems: selected
+            .expand((s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
+            .toList(),
+      ),
+    ))
+        .then((_) {
+      if (mounted) {
+        setState(() {
+          _combineMode = false;
+          _selectedSessionIds.clear();
+        });
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(heldTicketProvider);
     final printedIds = ref.watch(billPrintStatusProvider);
+    final kitchenStatuses = ref.watch(kitchenTicketStatusProvider);
     final currency = readCurrency(ref);
-    final tickets = state.tickets.where((t) {
+    // Table-associated tickets group into one card per open dining session
+    // ("Table 1: #101/#102/#103" -> one card) — walk-in tickets (and any
+    // table ticket whose session isn't in `sessionsState.sessions` yet)
+    // fall through to `grouped.individual` and render exactly as before.
+    final sessionsState = ref.watch(diningSessionsProvider);
+    final grouped =
+        groupHeldTicketsBySession(state.tickets, sessionsState.sessions);
+    final tickets = grouped.individual.where((t) {
       if (_search.isEmpty) return true;
       final lower = _search.toLowerCase();
       if (t.id.toString().contains(_search)) return true;
       if (t.status.toLowerCase().contains(lower)) return true;
       return false;
+    }).toList();
+    final sessions = grouped.sessions.where((s) {
+      if (_search.isEmpty) return true;
+      final lower = _search.toLowerCase();
+      if ((s.tableNumber ?? '').toLowerCase().contains(lower)) return true;
+      return s.orders.any((o) =>
+          o.saleId.toString().contains(_search) ||
+          (o.saleNumber ?? '').toLowerCase().contains(lower));
     }).toList();
 
     return AlertDialog(
@@ -216,18 +321,26 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
               color: PosTheme.primaryGreenLight,
               borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
             ),
-            child: Icon(Icons.history,
-                color: PosTheme.primaryGreen, size: 20),
+            child: Icon(Icons.history, color: PosTheme.primaryGreen, size: 20),
           ),
           const SizedBox(width: 12),
-          Text(
-            context.l10n.heldTicketsTitle,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-              color: PosTheme.textPrimaryOf(context),
+          Expanded(
+            child: Text(
+              context.l10n.heldTicketsTitle,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                color: PosTheme.textPrimaryOf(context),
+              ),
             ),
           ),
+          if (!_combineMode && grouped.sessions.length >= 2)
+            IconButton(
+              tooltip: context.l10n.openTicketPageCombineTables,
+              icon: const Icon(Icons.call_merge),
+              visualDensity: VisualDensity.compact,
+              onPressed: _toggleCombineMode,
+            ),
         ],
       ),
       content: SizedBox(
@@ -253,9 +366,37 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
               onChanged: (v) => setState(() => _search = v),
             ),
             const SizedBox(height: 16),
+            if (_combineMode)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: PosTheme.accentBlue.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline,
+                        size: 16, color: PosTheme.accentBlue),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.l10n.openTicketPageCombineTablesHint,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: PosTheme.accentBlue,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (state.loading)
               const Center(child: CircularProgressIndicator())
-            else if (tickets.isEmpty)
+            else if (tickets.isEmpty && sessions.isEmpty)
               Container(
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
@@ -287,217 +428,350 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                 ),
               )
             else
-              SizedBox(
-                width: double.maxFinite,
-                height: 380,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: tickets.length,
-                  itemBuilder: (ctx, i) {
-                    final ticket = tickets[i];
-                    final billPrinted = printedIds.contains(ticket.id);
-                    return Card(
-                      elevation: 0,
-                      margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(PosTheme.radiusMedium),
-                        side: BorderSide(color: PosTheme.borderColorOf(ctx)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+              Flexible(
+                child: SizedBox(
+                  width: double.maxFinite,
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: sessions.length + tickets.length,
+                    itemBuilder: (ctx, i) {
+                      if (i < sessions.length) {
+                        final session = sessions[i];
+                        final card = DiningSessionTicketCard(
+                          session: session,
+                          tickets: state.tickets,
+                          onOrderTap: (order) {
+                            ref
+                                .read(heldTicketProvider.notifier)
+                                .restoreTicket(order);
+                            Navigator.of(context).pop();
+                          },
+                        );
+                        if (!_combineMode) return card;
+                        // Selection mode: the card's own Pay/Credit/order
+                        // actions are covered by an opaque tap target that
+                        // toggles selection instead — same pattern
+                        // `open_ticket_page.dart` uses, so settling a table
+                        // individually while also mid-selecting it for a
+                        // combined payment is never possible.
+                        final selected =
+                            _selectedSessionIds.contains(session.id);
+                        return Stack(
                           children: [
-                            // ── Ticket # / table / item count ──
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: PosTheme.backgroundPageOf(ctx),
-                                    borderRadius: BorderRadius.circular(
-                                        PosTheme.radiusSmall),
-                                  ),
-                                  child: Icon(Icons.receipt_long,
-                                      color: PosTheme.primaryGreen, size: 20),
+                            Opacity(opacity: 0.5, child: card),
+                            Positioned.fill(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                      PosTheme.radiusMedium),
+                                  onTap: () =>
+                                      _toggleSessionSelected(session.id),
+                                  child: selected
+                                      ? Container(
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                                PosTheme.radiusMedium),
+                                            border: Border.all(
+                                                color: PosTheme.primaryGreen,
+                                                width: 2),
+                                          ),
+                                        )
+                                      : null,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      FutureBuilder<int?>(
-                                        // Prefer the stable local waiting
-                                        // number bound to this ticket
-                                        // (survives resume/re-hold) over the
-                                        // backend row id, which changes
-                                        // every time a ticket is resumed and
-                                        // held again.
-                                        future: ref
-                                            .read(waitingNumberServiceProvider)
-                                            .getNumberForOrder(ticket.id),
-                                        builder: (context, snapshot) {
-                                          final label = snapshot.data != null
-                                              ? context.l10n
-                                                  .heldTicketsTicketLabel(
-                                                      snapshot.data
-                                                          .toString()
-                                                          .padLeft(3, '0'))
-                                              : context.l10n
-                                                  .heldTicketsTicketLabel(
-                                                      ticket.id.toString());
-                                          return Text(label,
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 15));
-                                        },
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        [
-                                          if (ticket.table != null)
-                                            ticket.table!.displayText,
-                                          context.l10n.heldTicketsItemsCount(
-                                              heldOrderItemCount(ticket)
-                                                  .toString()),
-                                        ].join(' • '),
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            color:
-                                                PosTheme.textSecondaryOf(ctx)),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: ctx.l10n.heldTicketsCancelTitle,
-                                  icon: const Icon(Icons.delete_outline,
-                                      size: 20, color: PosTheme.errorRed),
-                                  onPressed: () =>
-                                      _confirmDelete(context, ref, ticket),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ],
+                              ),
                             ),
-                            const SizedBox(height: 10),
-
-                            // ── Total ──
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(context.l10n.receiptTotal,
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: PosTheme.textSecondaryOf(ctx))),
-                                Text(
-                                  formatAmount(heldOrderTotal(ticket), currency),
-                                  style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-
-                            // ── Status badges — a bill printed once is
-                            // still fully unpaid; never imply otherwise. ──
-                            Row(
-                              children: [
-                                _StatusChip(
-                                  label: context.l10n.heldTicketsUnpaidBadge,
-                                  color: PosTheme.warningAmber,
-                                ),
-                                if (billPrinted) ...[
-                                  const SizedBox(width: 6),
-                                  _StatusChip(
-                                    label: context
-                                        .l10n.heldTicketsBillPrintedBadge,
-                                    color: Colors.amber.shade700,
-                                  ),
-                                ],
-                                if (ticket.isQrSelfOrder) ...[
-                                  const SizedBox(width: 6),
-                                  const QrOrderBadge(),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-
-                            // ── Actions ──
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: FilledButton.icon(
-                                    onPressed: () {
-                                      ref
-                                          .read(heldTicketProvider.notifier)
-                                          .restoreTicket(ticket);
-                                      Navigator.of(context).pop();
-                                    },
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: PosTheme.primaryGreen,
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 10),
-                                    ),
-                                    icon: const Icon(Icons.restore, size: 18),
-                                    label: Text(
-                                        context.l10n.heldTicketsResumeOrder,
-                                        style: const TextStyle(fontSize: 13)),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => _openBillPreview(
-                                        context, ref, ticket),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: PosTheme.accentBlue,
-                                      side: const BorderSide(
-                                          color: PosTheme.accentBlue),
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 10),
-                                    ),
-                                    icon: const Icon(Icons.print_outlined,
-                                        size: 18),
-                                    label: Text(
-                                        billPrinted
-                                            ? context.l10n
-                                                .heldTicketsPrintBillAgain
-                                            : context
-                                                .l10n.heldTicketsPrintBill,
-                                        style: const TextStyle(fontSize: 13)),
-                                  ),
-                                ),
-                              ],
+                            Positioned(
+                              top: 10,
+                              right: 10,
+                              child: Icon(
+                                selected
+                                    ? Icons.check_circle
+                                    : Icons.radio_button_unchecked,
+                                color: selected
+                                    ? PosTheme.primaryGreen
+                                    : PosTheme.textHint,
+                                size: 26,
+                              ),
                             ),
                           ],
+                        );
+                      }
+                      final ticket = tickets[i - sessions.length];
+                      final billPrinted = printedIds.contains(ticket.id);
+                      final kitchenStatus = kitchenStatuses[ticket.id];
+                      // Bootstraps this ticket's kitchen status from the
+                      // backend if it wasn't already known from a live
+                      // /ws/qr-orders event (e.g. this dialog was opened
+                      // after the ticket's kitchen status was last set,
+                      // before this POS session connected). No-ops after the
+                      // first successful/failed check — see
+                      // KitchenTicketStatusNotifier.ensureLoaded.
+                      ref
+                          .read(kitchenTicketStatusProvider.notifier)
+                          .ensureLoaded(ticket.id);
+                      return Card(
+                        elevation: 0,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                          side: BorderSide(color: PosTheme.borderColorOf(ctx)),
                         ),
-                      ),
-                    );
-                  },
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // ── Ticket # / table / item count ──
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: PosTheme.backgroundPageOf(ctx),
+                                      borderRadius: BorderRadius.circular(
+                                          PosTheme.radiusSmall),
+                                    ),
+                                    child: Icon(Icons.receipt_long,
+                                        color: PosTheme.primaryGreen, size: 20),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        FutureBuilder<int?>(
+                                          // Prefer the stable local waiting
+                                          // number bound to this ticket
+                                          // (survives resume/re-hold) over the
+                                          // backend row id, which changes
+                                          // every time a ticket is resumed and
+                                          // held again.
+                                          future: ref
+                                              .read(
+                                                  waitingNumberServiceProvider)
+                                              .getNumberForOrder(ticket.id),
+                                          builder: (context, snapshot) {
+                                            final label = snapshot.data != null
+                                                ? context.l10n
+                                                    .heldTicketsTicketLabel(
+                                                        snapshot.data
+                                                            .toString()
+                                                            .padLeft(3, '0'))
+                                                : context.l10n
+                                                    .heldTicketsTicketLabel(
+                                                        ticket.id.toString());
+                                            return Text(label,
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 15));
+                                          },
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          [
+                                            if (ticket.table != null)
+                                              ticket.table!.displayText,
+                                            context.l10n.heldTicketsItemsCount(
+                                                heldOrderItemCount(ticket)
+                                                    .toString()),
+                                          ].join(' • '),
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              color: PosTheme.textSecondaryOf(
+                                                  ctx)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: ctx.l10n.heldTicketsCancelTitle,
+                                    icon: const Icon(Icons.delete_outline,
+                                        size: 20, color: PosTheme.errorRed),
+                                    onPressed: () =>
+                                        _confirmDelete(context, ref, ticket),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+
+                              // ── Total ──
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(context.l10n.receiptTotal,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color:
+                                              PosTheme.textSecondaryOf(ctx))),
+                                  Text(
+                                    formatAmount(
+                                        heldOrderTotal(ticket), currency),
+                                    style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+
+                              // ── Status badges — a bill printed once is
+                              // still fully unpaid; never imply otherwise. ──
+                              Row(
+                                children: [
+                                  _StatusChip(
+                                    label: context.l10n.heldTicketsUnpaidBadge,
+                                    color: PosTheme.warningAmber,
+                                  ),
+                                  if (billPrinted) ...[
+                                    const SizedBox(width: 6),
+                                    _StatusChip(
+                                      label: context
+                                          .l10n.heldTicketsBillPrintedBadge,
+                                      color: Colors.amber.shade700,
+                                    ),
+                                  ],
+                                  if (ticket.isQrSelfOrder) ...[
+                                    const SizedBox(width: 6),
+                                    const QrOrderBadge(),
+                                  ],
+                                  if (kitchenStatus != null) ...[
+                                    const SizedBox(width: 6),
+                                    _StatusChip(
+                                      label: kitchenStatus,
+                                      color: _kitchenStatusColor(kitchenStatus),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+
+                              // ── Actions ──
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: FilledButton.icon(
+                                      onPressed: () {
+                                        ref
+                                            .read(heldTicketProvider.notifier)
+                                            .restoreTicket(ticket);
+                                        Navigator.of(context).pop();
+                                      },
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: PosTheme.primaryGreen,
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 10),
+                                      ),
+                                      icon: const Icon(Icons.restore, size: 18),
+                                      label: Text(
+                                          context.l10n.heldTicketsResumeOrder,
+                                          style: const TextStyle(fontSize: 13)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _openBillPreview(
+                                          context, ref, ticket),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: PosTheme.accentBlue,
+                                        side: const BorderSide(
+                                            color: PosTheme.accentBlue),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 10),
+                                      ),
+                                      icon: const Icon(Icons.print_outlined,
+                                          size: 18),
+                                      label: Text(
+                                          billPrinted
+                                              ? context.l10n
+                                                  .heldTicketsPrintBillAgain
+                                              : context
+                                                  .l10n.heldTicketsPrintBill,
+                                          style: const TextStyle(fontSize: 13)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          style: TextButton.styleFrom(
-            foregroundColor: PosTheme.textSecondaryOf(context),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-            ),
-          ),
-          child: Text(context.l10n.commonClose),
-        ),
-      ],
+      actions: _combineMode
+          ? [
+              TextButton(
+                onPressed: _toggleCombineMode,
+                style: TextButton.styleFrom(
+                  foregroundColor: PosTheme.textSecondaryOf(context),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                  ),
+                ),
+                child: Text(context.l10n.commonCancel),
+              ),
+              FilledButton.icon(
+                onPressed: _selectedSessionIds.length >= 2
+                    ? () => _startCombinedPayment(sessions)
+                    : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: PosTheme.primaryGreen,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                ),
+                icon: const Icon(Icons.payments_outlined, size: 18),
+                label: Text(
+                  '${context.l10n.openTicketPagePayCombinedButton(_selectedSessionIds.length)} '
+                  '· ${formatAmount(_combinedSelectedTotal(sessions), currency)}',
+                ),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: PosTheme.textSecondaryOf(context),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                  ),
+                ),
+                child: Text(context.l10n.commonClose),
+              ),
+            ],
     );
+  }
+}
+
+/// Color for a kitchen-ticket status chip — same statuses the Kitchen
+/// Display app renders (WAITING/COOKING/FINISHED), plus CANCELLED. Colors
+/// only; the label itself is the backend's own status string, unmodified.
+Color _kitchenStatusColor(String status) {
+  switch (status) {
+    case 'WAITING':
+      return Colors.orange;
+    case 'COOKING':
+      return PosTheme.accentBlue;
+    case 'FINISHED':
+      return PosTheme.successGreen;
+    case 'CANCELLED':
+    default:
+      return Colors.grey;
   }
 }
 

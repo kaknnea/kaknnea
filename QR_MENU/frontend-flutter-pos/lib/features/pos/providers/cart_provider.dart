@@ -558,8 +558,38 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
+  /// Merges [item] into [items] if a line with the same
+  /// [CartItem.selectionKey] already exists (same product, same modifier
+  /// combination, same note, same discount) — incrementing that line's
+  /// `qty` by [item.qty] — otherwise appends [item] as a new line. Pure:
+  /// returns the updated list without touching `state`, so a batch of
+  /// several units (see [addItemsWithPerUnitModifiers]) can be folded in
+  /// one at a time before a single `state`/persist/sync commit, the same
+  /// way `frontend_flutter_qr_menu`'s cart provider merges by
+  /// `selectionKey` on every add.
+  List<CartItem> _mergeIntoLines(List<CartItem> items, CartItem item) {
+    final idx =
+        items.indexWhere((existing) => existing.selectionKey == item.selectionKey);
+    if (idx < 0) {
+      return <CartItem>[...items, item];
+    }
+    final merged = items[idx].copyWith(qty: items[idx].qty + item.qty);
+    final updated = <CartItem>[...items];
+    updated[idx] = merged;
+    return updated;
+  }
+
   // ── SWITCH POINT (via `service`) + OFFLINE (via `persistCart`) ────────
   /// Adds an item and assigns a waiting number to the cart.
+  ///
+  /// Merges into an existing line with the same [CartItem.selectionKey]
+  /// (same product, same modifier combination, same note, same discount)
+  /// by summing quantities, rather than always appending a new line — so
+  /// re-adding "Iced Latte, Sugar 50%" through the modifier sheet when the
+  /// cart already has that exact combination increments the existing line
+  /// instead of creating a duplicate; adding it with a *different*
+  /// modifier combination still starts its own line, since the keys don't
+  /// match. See [CartItem.selectionKey]'s doc comment.
   ///
   /// The waiting number is created only once for the whole cart,
   /// not once for every product. Note the persistence order at the end:
@@ -585,10 +615,7 @@ class CartNotifier extends StateNotifier<CartState> {
       }
 
       state = state.copyWith(
-        items: <CartItem>[
-          ...state.items,
-          item,
-        ],
+        items: _mergeIntoLines(state.items, item),
         waitingNumber: waitingNumber,
       );
 
@@ -596,6 +623,66 @@ class CartNotifier extends StateNotifier<CartState> {
       await _syncService(() => service.saveCartItems(state.items), 'add');
     } catch (e) {
       debugPrint('Cart add failed: $e');
+    } finally {
+      state = state.copyWith(loading: false);
+    }
+  }
+
+  /// Adds [product] with a separate modifier selection per unit — "Customize
+  /// each" — instead of one shared selection for the whole quantity.
+  /// [perUnitModifiers] has one entry per unit being added (its length is
+  /// the quantity); e.g. 3 units picked as `[Sugar 50%, Sugar 50%, Sugar
+  /// 100%]` collapse into two cart lines — qty 2 "Sugar: 50%" and qty 1
+  /// "Sugar: 100%" — because the first two units share a
+  /// [CartItem.selectionKey] and the third doesn't. A line already in the
+  /// cart with a matching `selectionKey` is merged into as well, exactly
+  /// like [addItem].
+  ///
+  /// This is the cart/model layer only for the "Customize each" flow — no
+  /// UI calls this yet (see `ProductModifierSheet`, which still only ever
+  /// builds one shared-modifier [CartItem] via [addItem]/`addItemFromProduct`;
+  /// wiring a per-unit selection UI into this method is a follow-up task).
+  ///
+  /// The plain "same modifiers for the whole quantity" default is
+  /// unaffected: passing every unit the same selections here (or just
+  /// using [addItem] with `qty` set directly, as today) still produces one
+  /// line with that quantity, since every unit's [CartItem.selectionKey]
+  /// is identical and all of them merge into the same line.
+  Future<void> addItemsWithPerUnitModifiers({
+    required Product product,
+    required List<List<SelectedModifier>> perUnitModifiers,
+    String? note,
+  }) async {
+    if (perUnitModifiers.isEmpty) return;
+
+    state = state.copyWith(loading: true);
+    try {
+      int? waitingNumber = state.waitingNumber;
+      if (waitingNumber == null) {
+        waitingNumber = await waitingNumberService.issueNumber();
+      }
+
+      var items = state.items;
+      final baseId = DateTime.now().microsecondsSinceEpoch;
+      var unitIndex = 0;
+      for (final unitModifiers in perUnitModifiers) {
+        final candidate = CartItem(
+          id: '${baseId}_${product.id}_${unitIndex++}',
+          product: product,
+          qty: 1,
+          addedAt: DateTime.now().millisecondsSinceEpoch,
+          note: note,
+          selectedModifiers: unitModifiers,
+        );
+        items = _mergeIntoLines(items, candidate);
+      }
+
+      state = state.copyWith(items: items, waitingNumber: waitingNumber);
+      await persistCart();
+      await _syncService(
+          () => service.saveCartItems(state.items), 'add per-unit modifiers');
+    } catch (e) {
+      debugPrint('Cart add (per-unit modifiers) failed: $e');
     } finally {
       state = state.copyWith(loading: false);
     }

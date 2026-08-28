@@ -94,15 +94,18 @@ class ThermalPrinterService {
   Future<void> printReceipt(
     BuildContext context,
     ReceiptViewModel receipt,
-    PrinterConfig config,
-  ) {
-    return _serialized(() => _printReceipt(context, receipt, config));
+    PrinterConfig config, {
+    double scaleOffset = 0,
+  }) {
+    return _serialized(
+        () => _printReceipt(context, receipt, config, scaleOffset));
   }
 
   Future<void> _printReceipt(
     BuildContext context,
     ReceiptViewModel receipt,
     PrinterConfig config,
+    double scaleOffset,
   ) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
@@ -112,8 +115,10 @@ class ThermalPrinterService {
     final transport = _transportFor(config);
     await timePrintStage('transportConnect', () => transport.connect());
     try {
-      final bytes = await timePrintStage('builderBuild',
-          () => builder.build(context, receipt, config.paperSize));
+      final bytes = await timePrintStage(
+          'builderBuild',
+          () => builder.build(context, receipt, config.paperSize,
+              scaleOffset: scaleOffset));
       await timePrintStage('transportWrite', () => transport.write(bytes));
     } finally {
       await timePrintStage('transportDisconnect', () => transport.disconnect());
@@ -140,9 +145,11 @@ class ThermalPrinterService {
     List<ReceiptViewModel> receipts,
     PrinterConfig config, {
     void Function(int done, int total)? onProgress,
+    double scaleOffset = 0,
   }) {
     return _serialized(
-      () => _printReceipts(context, receipts, config, onProgress: onProgress),
+      () => _printReceipts(context, receipts, config,
+          onProgress: onProgress, scaleOffset: scaleOffset),
     );
   }
 
@@ -151,6 +158,7 @@ class ThermalPrinterService {
     List<ReceiptViewModel> receipts,
     PrinterConfig config, {
     void Function(int done, int total)? onProgress,
+    double scaleOffset = 0,
   }) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
@@ -163,8 +171,10 @@ class ThermalPrinterService {
       await timePrintStage('printReceiptsBatchTotal', () async {
         for (var i = 0; i < receipts.length; i++) {
           if (!context.mounted) return;
-          final bytes = await timePrintStage('builderBuild',
-              () => builder.build(context, receipts[i], config.paperSize));
+          final bytes = await timePrintStage(
+              'builderBuild',
+              () => builder.build(context, receipts[i], config.paperSize,
+                  scaleOffset: scaleOffset));
           await timePrintStage('transportWrite', () => transport.write(bytes));
           onProgress?.call(i + 1, receipts.length);
         }

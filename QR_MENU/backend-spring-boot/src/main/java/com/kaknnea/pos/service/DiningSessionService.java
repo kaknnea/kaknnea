@@ -181,20 +181,32 @@ public class DiningSessionService {
      * Releases {@code table} back to AVAILABLE once its session has just
      * closed — mirrors {@code HeldTicketService#freeTableIfUnused}'s
      * convention (only ever flips OCCUPIED -&gt; AVAILABLE, leaves
-     * RESERVED/OUT_OF_ORDER alone since those are staff-manual-only). A
-     * table can have at most one OPEN session at a time (see {@link
-     * #getOrOpenActiveSession}), so normally there is nothing else to check
-     * here — the defensive re-check below only matters if that invariant
-     * was ever violated (e.g. by data predating this guarantee).
+     * RESERVED/OUT_OF_ORDER alone since those are staff-manual-only).
+     *
+     * <p>Checks the same live truth {@code HeldTicketService
+     * #freeTableIfUnused}/{@code #assertTableAvailable} already trust —
+     * {@link SaleRepository#countActiveByTableIdExcluding}, i.e. any Sale
+     * still in HOLD/IN_PROGRESS/DRAFT on this table — rather than just "is
+     * there another OPEN DiningSession row." Those aren't the same
+     * question: a Sale can be IN_PROGRESS (checked out into a cashier's
+     * cart mid-resume, see {@code HeldTicketNotifier.restoreTicket} on the
+     * frontend) with no OPEN session of its own at all, e.g. if the
+     * session it belonged to was closed out from under it by every OTHER
+     * sale on the table getting settled ({@code
+     * DiningSessionService#billableSales} only counts HOLD sales as
+     * "still owed," so an IN_PROGRESS one is invisible to that check too).
+     * Freeing the table on the old, narrower "another open session?" test
+     * let exactly that orphaned Sale keep silently claiming a table the
+     * picker now shows as available — the fix reported as "table shows
+     * available, then Hold fails with 'already in use by another open
+     * ticket'."
      */
     private void freeTableIfNoOtherOpenSession(RestaurantTable table) {
         if (table == null || !"OCCUPIED".equals(table.getStatus())) {
             return;
         }
-        boolean stillOpen = diningSessionRepository
-                .findFirstByTableIdAndStatusOrderByIdDesc(table.getId(), OPEN)
-                .isPresent();
-        if (!stillOpen) {
+        long stillClaimed = saleRepository.countActiveByTableIdExcluding(table.getId(), null);
+        if (stillClaimed == 0) {
             table.setStatus("AVAILABLE");
             tableRepository.save(table);
         }
@@ -271,6 +283,7 @@ public class DiningSessionService {
             summary.setGrandTotal(sale.getGrandTotal());
             summary.setCreatedAt(sale.getCreatedAt() == null ? null : sale.getCreatedAt().toString());
             summary.setSentToKitchen(kitchenTicketRepository.existsBySaleId(sale.getId()));
+            summary.setAcceptanceStatus(sale.getAcceptanceStatus());
             return summary;
         }).toList();
     }
@@ -311,12 +324,14 @@ public class DiningSessionService {
         List<Sale> billableSales = billableSales(sales);
 
         List<DiningSessionDtos.BillItem> items = new ArrayList<>();
+        List<DiningSessionDtos.BillTicketSummary> tickets = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
         BigDecimal taxAmount = BigDecimal.ZERO;
         BigDecimal grandTotal = BigDecimal.ZERO;
         BigDecimal paidAmount = BigDecimal.ZERO;
 
         for (Sale sale : billableSales) {
+            List<DiningSessionDtos.BillItem> ticketItems = new ArrayList<>();
             for (SaleLine line : sale.getLines()) {
                 DiningSessionDtos.BillItem item = new DiningSessionDtos.BillItem();
                 item.setSaleId(sale.getId());
@@ -330,15 +345,27 @@ public class DiningSessionService {
                 item.setModifierSummary(line.getModifierSummary());
                 item.setNote(line.getLineNote());
                 items.add(item);
+                ticketItems.add(item);
             }
             subtotal = subtotal.add(nullToZero(sale.getSubtotal()));
             taxAmount = taxAmount.add(nullToZero(sale.getTaxAmount()));
             grandTotal = grandTotal.add(nullToZero(sale.getGrandTotal()));
             paidAmount = paidAmount.add(nullToZero(sale.getPaidAmount()));
+
+            DiningSessionDtos.BillTicketSummary ticket = new DiningSessionDtos.BillTicketSummary();
+            ticket.setSaleId(sale.getId());
+            ticket.setSaleNumber(sale.getSaleNumber());
+            ticket.setItems(ticketItems);
+            ticket.setSubtotal(nullToZero(sale.getSubtotal()));
+            ticket.setDiscountAmount(totalDiscountFor(sale));
+            ticket.setTaxAmount(nullToZero(sale.getTaxAmount()));
+            ticket.setGrandTotal(nullToZero(sale.getGrandTotal()));
+            tickets.add(ticket);
         }
 
         DiningSessionDtos.OpenBill bill = new DiningSessionDtos.OpenBill();
         bill.setItems(items);
+        bill.setTickets(tickets);
         bill.setSubtotal(subtotal);
         bill.setTaxAmount(taxAmount);
         bill.setGrandTotal(grandTotal);
@@ -364,5 +391,20 @@ public class DiningSessionService {
 
     private static BigDecimal nullToZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * Total discount to DISPLAY for [sale] on a bill/receipt line — {@link
+     * Sale#getDiscountAmount()} alone is now sufficient, on a held ticket
+     * as well as any other sale: {@code HeldTicketService#recalculateTotals}
+     * sets it equal to {@link Sale#getInvoiceDiscount()} (see that method's
+     * doc comment). Do NOT add {@link Sale#getInvoiceDiscount()} on top of
+     * this — it's already folded into {@code discountAmount}, so doing so
+     * would double-count. Mirrors {@code SaleService#totalDiscountFor} —
+     * kept as its own copy here rather than shared, since the two services
+     * don't otherwise depend on each other.
+     */
+    private static BigDecimal totalDiscountFor(Sale sale) {
+        return nullToZero(sale.getDiscountAmount());
     }
 }

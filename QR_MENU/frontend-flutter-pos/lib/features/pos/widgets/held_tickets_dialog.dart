@@ -641,6 +641,14 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                                     const SizedBox(width: 6),
                                     const QrOrderBadge(),
                                   ],
+                                  if (ticket.isRejected) ...[
+                                    const SizedBox(width: 6),
+                                    _StatusChip(
+                                      label: context
+                                          .l10n.heldTicketsRejectedOrderBadge,
+                                      color: PosTheme.errorRed,
+                                    ),
+                                  ],
                                   if (kitchenStatus != null) ...[
                                     const SizedBox(width: 6),
                                     _StatusChip(

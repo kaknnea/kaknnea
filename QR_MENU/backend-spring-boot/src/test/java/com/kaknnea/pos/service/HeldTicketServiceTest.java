@@ -5,6 +5,7 @@ import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.SaleLine;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.dto.HeldTicketDtos;
+import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.CurrencySettingRepository;
 import com.kaknnea.pos.repository.PredefinedTicketRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
@@ -61,6 +62,9 @@ class HeldTicketServiceTest {
 
     @Mock
     private CurrencySettingRepository currencySettingRepository;
+
+    @Mock
+    private SaleService saleService;
 
     private ObjectMapper objectMapper = new ObjectMapper();
 
@@ -285,6 +289,155 @@ class HeldTicketServiceTest {
             assertNotNull(resp.getCart());
             assertEquals(1, resp.getCart().size());
         }
+    }
+
+    /**
+     * Reproduces the reported bug: applying a cart-level "10% off" discount
+     * to a held ticket, then holding it (POST /api/pos/open-tickets), lost
+     * the discount entirely — upsert() never read or persisted anything
+     * about it, only per-line discounts survived. Verifies the resolved
+     * discount amount round-trips through the response (so a re-fetch —
+     * the actual Resume flow — can restore it into the cart) and is
+     * correctly subtracted from the grand total, the same way
+     * SaleService#create/update already do for a regular (non-held) sale.
+     */
+    @Test
+    void upsert_persistsInvoiceDiscount_andFoldsItIntoGrandTotal() {
+        HeldTicketDtos.ProductPayload product = new HeldTicketDtos.ProductPayload();
+        product.setId(5L);
+        product.setPrice(BigDecimal.valueOf(2.25));
+
+        HeldTicketDtos.LineRequest line = new HeldTicketDtos.LineRequest();
+        line.setQty(BigDecimal.ONE);
+        line.setProduct(product);
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("open");
+        req.setCashierId(99L);
+        req.setShiftId(123L);
+        req.setCart(List.of(line));
+        req.setInvoiceDiscount(BigDecimal.valueOf(0.25));
+
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        when(saleRepository.save(any(Sale.class)))
+                .thenAnswer(invocation -> {
+                    Sale s = invocation.getArgument(0);
+                    s.setId(78L);
+                    return s;
+                });
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any()))
+                    .thenAnswer(invocation -> {
+                        com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                        log.setId(1L);
+                        return log;
+                    });
+
+            HeldTicketDtos.HeldTicketResponse resp = heldTicketService.upsert(req, null);
+
+            assertNotNull(resp);
+            assertEquals(0, BigDecimal.valueOf(0.25).compareTo(resp.getInvoiceDiscount()),
+                    "the resolved discount amount must round-trip in the response");
+            assertEquals(0, BigDecimal.valueOf(2.00).compareTo(resp.getTotal()),
+                    "grand total must be subtotal (2.25) minus the invoice discount (0.25)");
+        }
+    }
+
+    /**
+     * Reproduces the reported bug: a table could order more of a tracked
+     * product than was actually available, the kitchen would prepare and
+     * serve it, and only then — at final payment/credit — would the
+     * register discover the stock shortfall and refuse to let the bill be
+     * closed at all. The fix moves the check to hold/edit time: upsert()
+     * now asks SaleService whether the ticket's lines are actually coverable
+     * (see SaleService#validateStockAvailableConsideringOpenOrders) and
+     * must reject the whole request — nothing saved — the same way a
+     * genuinely insufficient-stock walk-in sale already gets rejected.
+     */
+    @Test
+    void upsert_rejectsTicket_whenStockCannotCoverIt() {
+        HeldTicketDtos.ProductPayload product = new HeldTicketDtos.ProductPayload();
+        product.setId(5L);
+        product.setPrice(BigDecimal.valueOf(2.25));
+
+        HeldTicketDtos.LineRequest line = new HeldTicketDtos.LineRequest();
+        line.setQty(BigDecimal.valueOf(2));
+        line.setProduct(product);
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setCashierId(99L);
+        req.setShiftId(123L);
+        req.setItems(List.of(line));
+
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        doThrow(new ApiException("Insufficient stock for Grilled Meat. Available: 1, requested: 2"))
+                .when(saleService).validateStockAvailableConsideringOpenOrders(any(Sale.class));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+
+            ApiException ex = assertThrows(ApiException.class, () -> heldTicketService.upsert(req, null));
+            assertTrue(ex.getMessage().contains("Insufficient stock"));
+        }
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    /** Happy-path counterpart to {@link #upsert_rejectsTicket_whenStockCannotCoverIt} — confirms the stock check actually runs (not just that a rejection propagates) and a coverable ticket still saves normally. */
+    @Test
+    void upsert_checksStockThenSaves_whenStockCoversIt() {
+        HeldTicketDtos.ProductPayload product = new HeldTicketDtos.ProductPayload();
+        product.setId(5L);
+        product.setPrice(BigDecimal.valueOf(2.25));
+
+        HeldTicketDtos.LineRequest line = new HeldTicketDtos.LineRequest();
+        line.setQty(BigDecimal.ONE);
+        line.setProduct(product);
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setCashierId(99L);
+        req.setShiftId(123L);
+        req.setItems(List.of(line));
+
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> {
+            Sale s = invocation.getArgument(0);
+            s.setId(88L);
+            return s;
+        });
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            HeldTicketDtos.HeldTicketResponse resp = heldTicketService.upsert(req, null);
+            assertNotNull(resp);
+        }
+
+        org.mockito.ArgumentCaptor<Sale> checked = org.mockito.ArgumentCaptor.forClass(Sale.class);
+        verify(saleService).validateStockAvailableConsideringOpenOrders(checked.capture());
+        assertEquals(1, checked.getValue().getLines().size(),
+                "the check must run against the ticket's synced lines, not an empty/stale set");
+        verify(saleRepository, atLeastOnce()).save(any(Sale.class));
     }
 
     /**

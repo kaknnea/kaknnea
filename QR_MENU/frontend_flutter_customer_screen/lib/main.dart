@@ -14,7 +14,7 @@ class CustomerDisplayApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
-      title: 'CUSTOMER DISPLAY',
+      title: 'K.Order Display',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: ref.watch(mainColorProvider)),

@@ -13,6 +13,10 @@ import java.util.Optional;
 public interface ProductRepository extends JpaRepository<Product, Long> {
         java.util.Optional<Product> findFirstBySku(String sku);
 
+        boolean existsBySku(String sku);
+
+        boolean existsByBarcode(String barcode);
+
         @Query("""
                         select p from Product p
                         where (

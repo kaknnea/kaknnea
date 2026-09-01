@@ -83,6 +83,8 @@ class HeldOrder {
     this.createdAt,
     this.waitingNumber,
     this.orderSource,
+    this.invoiceDiscount,
+    this.acceptanceStatus,
   });
 
   /// The unique identifier of the held order.
@@ -100,15 +102,36 @@ class HeldOrder {
   /// Sequentail waiting/ queue number given to customer
   final int? waitingNumber;
 
+  /// Cart-level discount, already resolved to an absolute amount — see
+  /// `Sale.invoiceDiscount`'s doc comment (backend). Restoring this ticket
+  /// into the cart applies it as a fixed-amount discount (see
+  /// `HeldTicketNotifier.restoreTicket`), same as how it's redisplayed
+  /// after a regular sale is paid — the original percent entry (if any) is
+  /// resolved to this amount once persisted and isn't remembered as a
+  /// percent past that point.
+  final double? invoiceDiscount;
+
   /// ISO-8601 timestamp when the ticket was created/held.
   final String? createdAt;
 
   /// Who created this ticket — `"POS"` (a cashier, the default/normal
-  /// case) or `"QR_SELF_ORDER"` (a customer via the table QR ordering
-  /// flow). Used purely for display (the "QR ORDER" badge in
-  /// `open_ticket_page.dart`/`held_tickets_dialog.dart`) — never affects
-  /// totals/calculation logic.
+  /// case), `"CUSTOMER"` (a customer via the table QR ordering flow), or
+  /// `"WAITER"` (staff via the waiter-order app). Used purely for display
+  /// (the "QR ORDER" badge in `open_ticket_page.dart`/
+  /// `held_tickets_dialog.dart`) — never affects totals/calculation logic.
   final String? orderSource;
+
+  /// Staff review of a customer/waiter-submitted order — `"SUBMITTED"`,
+  /// `"ACCEPTED"`, `"REJECTED"`, or null for a ticket never submitted
+  /// through that flow (e.g. a normal cashier-entered ticket). Orthogonal
+  /// to [status] — a rejected ticket's `status` stays whatever it already
+  /// was (typically `"HOLD"`), so this is the only field that tells a
+  /// rejected held ticket apart in `held_tickets_dialog.dart`'s badge.
+  final String? acceptanceStatus;
+
+  /// Whether this ticket was declined by a cashier after a customer/waiter
+  /// submitted it — see [acceptanceStatus].
+  bool get isRejected => acceptanceStatus == 'REJECTED';
 
   /// Creates HeldOrder from JSON.
   factory HeldOrder.fromJson(Map<String, dynamic> json) {
@@ -134,6 +157,8 @@ class HeldOrder {
       createdAt: json['createdAt'] as String?,
       waitingNumber: json['waitingNumber'] as int?,
       orderSource: json['orderSource'] as String?,
+      invoiceDiscount: (json['invoiceDiscount'] as num?)?.toDouble(),
+      acceptanceStatus: json['acceptanceStatus'] as String?,
     );
   }
 
@@ -147,11 +172,15 @@ class HeldOrder {
         if (createdAt != null) 'createdAt': createdAt,
         if (waitingNumber != null) 'waitingNumber': waitingNumber,
         if (orderSource != null) 'orderSource': orderSource,
+        if (acceptanceStatus != null) 'acceptanceStatus': acceptanceStatus,
       };
 
   /// Whether this ticket was created by a customer via the table QR
   /// self-order flow, rather than entered by a cashier at the register.
-  bool get isQrSelfOrder => orderSource == 'QR_SELF_ORDER';
+  /// `Sale.orderSource` was renamed from `"QR_SELF_ORDER"` to `"CUSTOMER"`
+  /// (see backend migration V125__rename_qr_self_order_source_to_customer)
+  /// — matching that here, not the pre-rename literal.
+  bool get isQrSelfOrder => orderSource == 'CUSTOMER';
 
   /// Creates a copy with optional updated values
   HeldOrder copyWith({
@@ -162,6 +191,7 @@ class HeldOrder {
     String? createdAt,
     int? waitingNumber,
     String? orderSource,
+    String? acceptanceStatus,
   }) {
     return HeldOrder(
       id: id ?? this.id,
@@ -171,6 +201,7 @@ class HeldOrder {
       createdAt: createdAt ?? this.createdAt,
       waitingNumber: waitingNumber ?? this.waitingNumber,
       orderSource: orderSource ?? this.orderSource,
+      acceptanceStatus: acceptanceStatus ?? this.acceptanceStatus,
     );
   }
 

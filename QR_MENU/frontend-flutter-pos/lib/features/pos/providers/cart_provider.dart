@@ -7,6 +7,7 @@ import '../../../core/utils/money.dart';
 import '../models/cart_models.dart';
 import '../models/product_models.dart';
 import '../services/cart_service.dart';
+import 'held_ticket_provider.dart';
 import 'product_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -395,6 +396,8 @@ class CartNotifier extends StateNotifier<CartState> {
     int? waitingNumber,
     int? heldTicketId,
     int? tableId,
+    double? discount,
+    DiscountType? discountType,
   }) async {
     state = state.copyWith(loading: true);
     try {
@@ -403,6 +406,8 @@ class CartNotifier extends StateNotifier<CartState> {
         waitingNumber: waitingNumber,
         heldTicketId: heldTicketId,
         tableId: tableId,
+        discount: discount,
+        discountType: discountType,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');
@@ -688,7 +693,10 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
-  /// Removes an item from the cart.
+  /// Removes an item from the cart. Also the common funnel [decrementItem]/
+  /// [setItemQuantity] fall through to once a line's quantity reaches zero,
+  /// so this is the one place that needs to notice when the LAST line of a
+  /// resumed ticket's cart is removed.
   Future<void> removeItem(final String id) async {
     state = state.copyWith(loading: true);
     try {
@@ -696,6 +704,18 @@ class CartNotifier extends StateNotifier<CartState> {
           items: state.items.where((element) => element.id != id).toList());
       await persistCart();
       await _syncService(() => service.saveCartItems(state.items), 'remove');
+      if (state.items.isEmpty && state.heldTicketId != null) {
+        // Deleting every line of a resumed ticket one-by-one (unlike
+        // hitting "Clear") never used to touch the ticket at all, leaving
+        // it stuck `in_progress` forever — invisible in the Held Tickets
+        // list and unreachable from anywhere in the app (see
+        // HeldTicketNotifier's doc comment on that status). Put it back on
+        // hold with its now-empty line list instead, same as "Clear"
+        // already does. cancelResume() resets state via its own clear()
+        // call, so the `finally` below is then a harmless no-op on top of
+        // that already-reset state.
+        await _ref.read(heldTicketProvider.notifier).cancelResume();
+      }
     } catch (e) {
       debugPrint('Cart remove failed: $e');
     } finally {

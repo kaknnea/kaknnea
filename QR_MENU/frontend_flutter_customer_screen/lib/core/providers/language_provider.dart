@@ -21,14 +21,14 @@ extension AppLanguageX on AppLanguage {
 /// just swaps which strings `AppStrings` returns rather than changing
 /// `MaterialApp.locale`.
 class AppLanguageNotifier extends StateNotifier<AppLanguage> {
-  AppLanguageNotifier() : super(AppLanguage.en) {
+  AppLanguageNotifier() : super(AppLanguage.km) {
     _loadPreference();
   }
 
   Future<void> _loadPreference() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String? saved = prefs.getString(_languagePreferenceKey);
-    state = saved == AppLanguage.km.name ? AppLanguage.km : AppLanguage.en;
+    state = saved == AppLanguage.en.name ? AppLanguage.en : AppLanguage.km;
   }
 
   Future<void> setLanguage(final AppLanguage language) async {

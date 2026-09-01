@@ -29,6 +29,13 @@ enum QrOrderEventType {
   /// Feeds `kitchen_ticket_status_provider.dart`.
   kitchenStatusChanged,
 
+  /// A modifier or product was created/updated/deleted/archived — backend
+  /// wire type `CATALOG_UPDATED`, published by ModifierService/
+  /// ProductService. Carries no sale/table fields (see
+  /// `QrOrderEvent.fromJson`'s defaults for this event). Feeds
+  /// `catalog_refresh_provider.dart`.
+  catalogUpdated,
+
   /// Unrecognized `type` — kept instead of throwing so a future server-side
   /// event type doesn't crash older POS builds; callers should just ignore
   /// events of this type.
@@ -47,6 +54,8 @@ QrOrderEventType _typeFromWire(String? raw) {
       return QrOrderEventType.kitchenTicketCreated;
     case 'KITCHEN_STATUS_CHANGED':
       return QrOrderEventType.kitchenStatusChanged;
+    case 'CATALOG_UPDATED':
+      return QrOrderEventType.catalogUpdated;
     default:
       return QrOrderEventType.unknown;
   }

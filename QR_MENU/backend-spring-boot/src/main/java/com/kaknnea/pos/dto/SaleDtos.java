@@ -57,6 +57,8 @@ public class SaleDtos {
         private String invoiceNumber;
         /** The shared dining-session "Pay Bill" number this Sale was settled under, if any — see {@link com.kaknnea.pos.domain.Sale#getBillNumber()}. */
         private String billNumber;
+        /** The shared combined multi-table "Pay Bill" number this Sale was settled under, if any — see {@link com.kaknnea.pos.domain.Sale#getCombinedBillNumber()}. */
+        private String combinedBillNumber;
         private String status;
         private String currency;
         private String displayName;
@@ -163,6 +165,21 @@ public class SaleDtos {
         private Boolean forceApproval = Boolean.FALSE;
         @Valid
         private List<RefundLineRequest> lines;
+    }
+
+    /**
+     * Reverses a mistaken cancellation of a held ticket — see {@code
+     * SaleService#restore}. Requires a manager's own credentials (not the
+     * logged-in cashier's), same step-up-approval shape as {@link
+     * RefundRequest#managerEmail}/{@link RefundRequest#managerPassword} —
+     * un-cancelling an order is sensitive the same way refunding one is.
+     */
+    @Data
+    public static class RestoreRequest {
+        @NotNull
+        private String managerEmail;
+        @NotNull
+        private String managerPassword;
     }
 
     @Data

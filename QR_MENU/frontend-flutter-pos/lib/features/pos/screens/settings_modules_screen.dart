@@ -6,6 +6,7 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
@@ -25,6 +26,7 @@ import '../services/printing/receipt_bitmap_renderer.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
 import '../services/settings_service.dart';
+import '../widgets/change_password_dialog.dart';
 
 /// Accessibility label for a main-color swatch — kMainColorOptions is a
 /// fixed, ordered palette (see main_color_provider.dart), so matching by
@@ -657,6 +659,48 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(PosTheme.spacingLg),
                     children: [
+                      _SectionCard(
+                        title: l10n.settingsMyAccount,
+                        icon: Icons.account_circle_outlined,
+                        children: [
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading:
+                                const Icon(Icons.badge_outlined, size: 20),
+                            title: Text(l10n.myAccountNameLabel),
+                            subtitle: Text(
+                                ref.watch(currentUserProvider)?.fullName ??
+                                    '—'),
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading:
+                                const Icon(Icons.email_outlined, size: 20),
+                            title: Text(l10n.myAccountEmailLabel),
+                            subtitle: Text(
+                                ref.watch(currentUserProvider)?.email ?? '—'),
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading:
+                                const Icon(Icons.shield_outlined, size: 20),
+                            title: Text(l10n.myAccountRoleLabel),
+                            subtitle: Text(
+                                ref
+                                    .watch(currentUserProvider)
+                                    ?.roles
+                                    .join(', ') ??
+                                    '—'),
+                          ),
+                          const SizedBox(height: PosTheme.spacingSm),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                showChangePasswordDialog(context, ref),
+                            icon: const Icon(Icons.lock_outline, size: 18),
+                            label: Text(l10n.myAccountChangePasswordButton),
+                          ),
+                        ],
+                      ),
                       _SectionCard(
                         title: l10n.settingsGeneral,
                         icon: Icons.tune,

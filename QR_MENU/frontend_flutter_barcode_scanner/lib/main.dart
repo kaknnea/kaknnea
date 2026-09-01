@@ -15,7 +15,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'KAKNNEA SCANNER',
+      title: 'K.BarcodeScanner',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: ref.watch(mainColorProvider)),
         useMaterial3: true,

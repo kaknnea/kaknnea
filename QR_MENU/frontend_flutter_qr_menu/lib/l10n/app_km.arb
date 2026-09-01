@@ -95,6 +95,8 @@
   "orderStatusCompletedDesc": "ការកម្មង់នេះបានបញ្ចប់ហើយ។ សូមអរគុណ!",
   "orderStatusCancelled": "បានលុបចោល",
   "orderStatusCancelledDesc": "ការកម្មង់នេះត្រូវបានលុបចោល។",
+  "orderStatusRejected": "ការកម្មង់ត្រូវបានបដិសេធ",
+  "orderStatusRejectedDesc": "ភោជនីយដ្ឋានមិនអាចទទួលយកការកម្មង់នេះបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "orderStatusRefresh": "ធ្វើបច្ចុប្បន្នភាពស្ថានភាព",
   "orderStatusBackToMenu": "ត្រឡប់ទៅម៉ឺនុយ",
 

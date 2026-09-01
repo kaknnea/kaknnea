@@ -1,6 +1,6 @@
 {
-    "name": "KAKNNEA SCANNER",
-    "short_name": "KAKNNEA SCANNER",
+    "name": "K.BarcodeScanner",
+    "short_name": "K.BarcodeScanner",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#009CBD",

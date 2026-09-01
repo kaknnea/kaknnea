@@ -14,6 +14,7 @@ import com.kaknnea.pos.util.SecurityUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -46,15 +47,47 @@ public class CashEventService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Manual cash-drawer event types a cashier can record directly (see
+     * {@link #create}) — SALE_CASH/REFUND_CASH/OPEN_SHIFT/CLOSE_SHIFT are
+     * recorded only internally ({@link #recordInternal}, from the sale/
+     * shift flows themselves), never through this public endpoint.
+     * OPEN_DRAWER (a no-sale hardware drawer-open, always amount 0) is
+     * manual too but never affects the expected-cash sum either way.
+     */
+    private static final java.util.Set<String> MANUAL_EVENT_TYPES =
+            java.util.Set.of("CASH_IN", "CASH_OUT", "PAID_IN", "PAID_OUT", "OPEN_DRAWER");
+
+    /** CASH_OUT/PAID_OUT represent money LEAVING the drawer, so they must be negative for {@link ShiftService#close}'s expected-cash sum to subtract them — same convention REFUND_CASH already uses (see SaleService#refund). */
+    private static final java.util.Set<String> OUTFLOW_EVENT_TYPES = java.util.Set.of("CASH_OUT", "PAID_OUT");
+
     @Transactional
     public CashEventDtos.CashEventResponse create(Long shiftId, CashEventDtos.CashEventRequest request) {
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
+        if (!"OPEN".equals(shift.getStatus())) {
+            throw new ApiException("Cannot record a cash event on a shift that isn't open");
+        }
+        String type = request.getType().trim().toUpperCase();
+        if (!MANUAL_EVENT_TYPES.contains(type)) {
+            throw new ApiException("Unsupported cash event type: " + type);
+        }
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+
+        // Normalize the sign server-side regardless of what the client sent
+        // (a cashier always types a plain positive number for either
+        // direction — see shift_screen.dart's single amount field) so a
+        // future caller can't reintroduce the sign bug this class fixed:
+        // CASH_OUT/PAID_OUT silently inflating expected cash instead of
+        // reducing it.
+        BigDecimal amount = request.getAmount().abs();
+        if (OUTFLOW_EVENT_TYPES.contains(type)) {
+            amount = amount.negate();
+        }
 
         CashEvent event = new CashEvent();
         event.setShift(shift);
-        event.setType(request.getType().trim().toUpperCase());
-        event.setAmount(request.getAmount());
+        event.setType(type);
+        event.setAmount(amount);
         event.setReason(request.getReason());
         event.setCreatedAt(Instant.now());
         event.setUser(actor);

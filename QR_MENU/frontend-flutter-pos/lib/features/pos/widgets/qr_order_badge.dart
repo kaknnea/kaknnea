@@ -4,7 +4,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 
 /// Small "QR ORDER" pill shown on a held-ticket row/card whenever
-/// `HeldOrder.isQrSelfOrder` is true (i.e. `orderSource == "QR_SELF_ORDER"`)
+/// `HeldOrder.isQrSelfOrder` is true (i.e. `orderSource == "CUSTOMER"`)
 /// — used by both `open_ticket_page.dart`'s ticket cards and
 /// `held_tickets_dialog.dart`'s status-chip row, so the two ticket lists
 /// stay visually consistent instead of each rolling its own badge.

@@ -724,6 +724,72 @@ class ShiftCashEventIntegrationTest {
         org.junit.jupiter.api.Assertions.assertEquals(new BigDecimal("40.00"), refreshedCustomer.getCreditBalance());
     }
 
+    /**
+     * Reproduces the reported bug: a Cash Out (or Paid Out) entry was
+     * stored with the same positive sign the cashier typed, then summed
+     * straight into ShiftService#close's expected-cash total — inflating
+     * it instead of reducing it, unlike REFUND_CASH which already stores
+     * negative for the same "money leaving the drawer" reason. A shift
+     * that took cash out and closed with a drawer count matching that
+     * withdrawal would previously show a false variance (roughly double
+     * the cash-out amount) instead of reconciling cleanly.
+     */
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE"})
+    void cashOut_reducesExpectedCash_soADrawerCountMatchingItReconcilesWithNoVariance() throws Exception {
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":100.00}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long shiftId = asLong(openShiftResult.getResponse().getContentAsString(), "id");
+
+        // Cashier takes $30 out of the drawer (e.g. a bank drop) — typed as
+        // a plain positive number, same as the shift screen's single
+        // amount field always sends.
+        mockMvc.perform(post("/api/shifts/" + shiftId + "/cash-events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"CASH_OUT\",\"amount\":30.00,\"reason\":\"Bank drop\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("CASH_OUT"))
+                .andExpect(jsonPath("$.amount").value(-30.00));
+
+        // And puts $10 back in later — also typed positive.
+        mockMvc.perform(post("/api/shifts/" + shiftId + "/cash-events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"CASH_IN\",\"amount\":10.00,\"reason\":\"Change fund top-up\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value(10.00));
+
+        // Expected cash: 100.00 opening - 30.00 out + 10.00 in = 80.00 —
+        // counting exactly that in the drawer must reconcile with zero
+        // variance and auto-close, not land in PENDING_APPROVAL.
+        mockMvc.perform(post("/api/shifts/" + shiftId + "/close")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"closingCash\":80.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expectedCash").value(80.00))
+                .andExpect(jsonPath("$.variance").value(0.00))
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
+    /** An unrecognized cash event type must be rejected outright rather than silently stored and never counted toward the expected-cash total (see CashEventService#MANUAL_EVENT_TYPES). */
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE"})
+    void cashEvent_rejectsAnUnrecognizedType() throws Exception {
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":50.00}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long shiftId = asLong(openShiftResult.getResponse().getContentAsString(), "id");
+
+        mockMvc.perform(post("/api/shifts/" + shiftId + "/cash-events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"CASH_OTU\",\"amount\":5.00}"))
+                .andExpect(status().isBadRequest());
+    }
+
     private Long asLong(String json, String key) throws Exception {
         JsonNode root = objectMapper.readTree(json);
         return root.get(key).asLong();

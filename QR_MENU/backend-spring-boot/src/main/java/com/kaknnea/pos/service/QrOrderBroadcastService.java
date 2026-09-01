@@ -12,6 +12,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -117,6 +119,29 @@ public class QrOrderBroadcastService {
     }
 
     /**
+     * Published by SaleService#reject, right after a SUBMITTED order
+     * (customer/waiter) transitions to REJECTED — same shape/rationale as
+     * {@link #broadcastOrderAccepted}, the counterpart that was missing
+     * until now. Intended recipients: every other connected POS terminal,
+     * the Waiter app ("order rejected, please try again"), and — since it
+     * also reaches every open /ws/qr-orders connection — is the trigger a
+     * future customer QR-menu live channel could use instead of polling;
+     * today the QR menu app still polls GET .../order-status, which reads
+     * this same acceptanceStatus via QrOrderService#mapCustomerStatus.
+     */
+    public void broadcastOrderRejected(Sale sale) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "ORDER_REJECTED");
+        payload.put("saleId", sale.getId());
+        payload.put("saleNumber", sale.getSaleNumber());
+        payload.put("tableId", sale.getTable() == null ? null : sale.getTable().getId());
+        payload.put("tableNumber", sale.getTable() == null ? null : sale.getTable().getTableNumber());
+        payload.put("orderSource", sale.getOrderSource());
+        payload.put("timestamp", Instant.now().toString());
+        send(payload, sale.getId());
+    }
+
+    /**
      * Published by KitchenTicketService for KITCHEN_TICKET_CREATED
      * (ticket.status is WAITING at that point) and KITCHEN_STATUS_CHANGED
      * (ticket.status is whatever it just transitioned to — COOKING/
@@ -143,7 +168,55 @@ public class QrOrderBroadcastService {
         send(payload, sale.getId());
     }
 
+    /**
+     * Published by ModifierService/ProductService right after any
+     * modifier or product edit (create/update/delete/archive) — see each
+     * call site's own comment. No sale/table involved, so the payload is
+     * just the type + timestamp; every connected staff terminal (POS,
+     * Waiter app) reacts by refetching its own cached catalog rather than
+     * trying to patch it in place from this event.
+     */
+    public void broadcastCatalogUpdated() {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "CATALOG_UPDATED");
+        payload.put("timestamp", Instant.now().toString());
+        send(payload, null);
+    }
+
+    /**
+     * Every {@code broadcastXxx} method above funnels through here — and
+     * every one of them is called from inside a still-open
+     * {@code @Transactional} method (e.g. {@code SaleService#accept},
+     * {@code KitchenTicketService#create}), synchronously, well before that
+     * transaction actually commits. Sending the WebSocket message
+     * immediately let a fast client (this app's own Kitchen Display —
+     * see {@code KitchenTicketsNotifier#_handleCreated}) receive
+     * KITCHEN_TICKET_CREATED and issue its `GET
+     * /api/pos/kitchen-tickets/{id}` follow-up fetch before the row was
+     * actually visible to that separate connection/transaction — the fetch
+     * would silently fail (caught, logged, never retried) and the ticket
+     * would only ever show up via the next reconnect's catch-up fetch, i.e.
+     * exactly the "need to refresh to see the order" symptom this fixes.
+     * Deferring to {@link TransactionSynchronization#afterCommit()} — when a
+     * transaction is actually active — guarantees the row is durably
+     * visible before anyone hears about it; a rolled-back transaction
+     * correctly sends nothing, matching what {@code SaleService#accept}'s
+     * own doc comment already assumed happened.
+     */
     private void send(Map<String, Object> payload, Long saleIdForLogging) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    doSend(payload, saleIdForLogging);
+                }
+            });
+        } else {
+            doSend(payload, saleIdForLogging);
+        }
+    }
+
+    private void doSend(Map<String, Object> payload, Long saleIdForLogging) {
         String json;
         try {
             json = objectMapper.writeValueAsString(payload);

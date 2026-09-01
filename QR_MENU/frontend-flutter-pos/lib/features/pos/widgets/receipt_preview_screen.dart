@@ -45,6 +45,17 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   /// Credit flow (`payment_screen.dart`'s session branch) so the printed
   /// receipt shows every order's items, not just one Sale's.
   final List<DiningSessionBillItem>? sessionItems;
+
+  /// [sessionItems] grouped by underlying ticket (see
+  /// [ReceiptViewModel.ticketGroups]) — set for a single-table session
+  /// settlement. Null for a combined multi-table settlement, which sets
+  /// [sessionTableSections] instead.
+  final List<BillTicketSummary>? sessionTickets;
+
+  /// Set only for a combined multi-table settlement — each table's own
+  /// tickets (see [ReceiptViewModel.tableGroups]). Takes precedence over
+  /// [sessionTickets] when non-null.
+  final List<TableBillSection>? sessionTableSections;
   final String? businessName;
   final String? businessAddress;
   final String? businessPhone;
@@ -82,6 +93,8 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     this.cashierName = '',
     this.saleItems,
     this.sessionItems,
+    this.sessionTickets,
+    this.sessionTableSections,
     this.businessName,
     this.businessAddress,
     this.businessPhone,
@@ -113,6 +126,8 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         language: language,
         l10n: l10n,
         items: sessionBillItems,
+        tickets: sessionTickets,
+        tableSections: sessionTableSections,
         total: total,
         subtotal: subtotal,
         taxAmount: taxAmount,

@@ -66,7 +66,7 @@ class CartSnapshot {
       taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
       discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
       total: (json['total'] as num?)?.toDouble() ?? 0,
-      currencySymbol: json['currencySymbol'] as String? ?? r'$',
+      currencySymbol: json['currencySymbol'] as String? ?? '៛',
     );
   }
 
@@ -85,7 +85,7 @@ class PaymentPendingSnapshot {
   factory PaymentPendingSnapshot.fromJson(Map<String, dynamic> json) {
     return PaymentPendingSnapshot(
       amountDue: (json['amountDue'] as num?)?.toDouble() ?? 0,
-      currencySymbol: json['currencySymbol'] as String? ?? r'$',
+      currencySymbol: json['currencySymbol'] as String? ?? '៛',
     );
   }
 }
@@ -125,7 +125,7 @@ class PaymentSplitUpdateSnapshot {
               PaymentSplitSnapshot.fromJson(e as Map<String, dynamic>))
           .toList(),
       remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
-      currencySymbol: json['currencySymbol'] as String? ?? r'$',
+      currencySymbol: json['currencySymbol'] as String? ?? '៛',
     );
   }
 }
@@ -151,7 +151,7 @@ class PaymentCompletedSnapshot {
       total: (json['total'] as num?)?.toDouble() ?? 0,
       amountPaid: (json['amountPaid'] as num?)?.toDouble() ?? 0,
       change: (json['change'] as num?)?.toDouble() ?? 0,
-      currencySymbol: json['currencySymbol'] as String? ?? r'$',
+      currencySymbol: json['currencySymbol'] as String? ?? '៛',
     );
   }
 }

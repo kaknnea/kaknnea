@@ -173,6 +173,7 @@ DiningSession _sessionWithThreeOrders() => const DiningSession(
       ],
       openBill: DiningSessionOpenBill(
         items: [],
+        tickets: [],
         subtotal: 11.50,
         taxAmount: 0,
         grandTotal: 11.50,
@@ -207,6 +208,7 @@ DiningSession _sessionWithMixedSentStatus() => const DiningSession(
       ],
       openBill: DiningSessionOpenBill(
         items: [],
+        tickets: [],
         subtotal: 9.00,
         taxAmount: 0,
         grandTotal: 9.00,

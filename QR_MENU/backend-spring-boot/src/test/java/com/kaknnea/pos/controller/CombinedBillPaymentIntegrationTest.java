@@ -399,4 +399,71 @@ class CombinedBillPaymentIntegrationTest {
             mockMvc.perform(get("/api/pos/sales/{id}", saleId)).andExpect(jsonPath("$.status", is("PAID")));
         }
     }
+
+    /**
+     * Regression test for the bug where a combined payment's printed
+     * `combinedBillNumber` (e.g. "CBILL-2026-00048") was never actually
+     * saved anywhere: staff could never look it up again, and the Receipts
+     * screen showed the two tables as two unrelated "BILL-..." rows instead
+     * of the one bill the guest actually paid together. Verifies both that
+     * every underlying sale now carries the SAME combinedBillNumber the
+     * receipt printed, and that `GET /sales/combined-bill/{number}` can
+     * reconstruct the exact combined view (grouped back out by table) from
+     * it afterward — while each table's own `billNumber` (used by `GET
+     * /sales/bill/{billNumber}`) still works independently, unchanged.
+     */
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void combinedPayment_combinedBillNumberIsPersisted_andLookupReconstructsBothTables() throws Exception {
+        long t5order = submitWaiterOrder(table5, coffee, 2, "r21"); // 5.00
+        long t6order = submitWaiterOrder(table6, cake, 1, "r22"); // 4.00
+        accept(t5order);
+        accept(t6order);
+        long s5 = activeSessionId(table5);
+        long s6 = activeSessionId(table6);
+
+        String payBody = combinedPayBody(List.of(s5, s6), "{ \"method\": \"CASH\", \"amount\": 9.00 }");
+        String payResponse = mockMvc.perform(post("/api/pos/dining-sessions/pay-combined")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String combinedBillNumber = JsonPath.read(payResponse, "$.combinedBillNumber");
+        String table5BillNumber = JsonPath.read(payResponse, "$.tables[0].billNumber");
+        String table6BillNumber = JsonPath.read(payResponse, "$.tables[1].billNumber");
+        assertNotEquals(table5BillNumber, table6BillNumber,
+                "each table must keep its own distinct billNumber even under one combined payment");
+
+        // Every sale from BOTH tables was stamped with the one shared combinedBillNumber.
+        for (long saleId : List.of(t5order, t6order)) {
+            mockMvc.perform(get("/api/pos/sales/{id}", saleId))
+                    .andExpect(jsonPath("$.combinedBillNumber", is(combinedBillNumber)));
+        }
+        mockMvc.perform(get("/api/pos/sales/{id}", t5order))
+                .andExpect(jsonPath("$.billNumber", is(table5BillNumber)));
+        mockMvc.perform(get("/api/pos/sales/{id}", t6order))
+                .andExpect(jsonPath("$.billNumber", is(table6BillNumber)));
+
+        // The printed combinedBillNumber is now actually searchable/re-viewable.
+        mockMvc.perform(get("/api/pos/sales/combined-bill/{combinedBillNumber}", combinedBillNumber))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.billNumber", is(combinedBillNumber)))
+                .andExpect(jsonPath("$.paymentType", is("PAID")))
+                .andExpect(jsonPath("$.grandTotal", is(9.00)))
+                .andExpect(jsonPath("$.saleIds", containsInAnyOrder((int) t5order, (int) t6order)))
+                .andExpect(jsonPath("$.tableSections", hasSize(2)))
+                .andExpect(jsonPath("$.tableSections[0].tableNumber", is(table5.getTableNumber())))
+                .andExpect(jsonPath("$.tableSections[0].billNumber", is(table5BillNumber)))
+                .andExpect(jsonPath("$.tableSections[0].grandTotal", is(5.00)))
+                .andExpect(jsonPath("$.tableSections[1].tableNumber", is(table6.getTableNumber())))
+                .andExpect(jsonPath("$.tableSections[1].billNumber", is(table6BillNumber)))
+                .andExpect(jsonPath("$.tableSections[1].grandTotal", is(4.00)));
+
+        // Each table's own billNumber lookup still works independently, unaffected —
+        // and its BillDetailResponse has no tableSections (a single-table bill).
+        mockMvc.perform(get("/api/pos/sales/bill/{billNumber}", table5BillNumber))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grandTotal", is(5.00)))
+                .andExpect(jsonPath("$.tableSections").doesNotExist());
+    }
 }

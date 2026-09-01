@@ -12,6 +12,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../providers/product_provider.dart';
 import '../models/modifier_models.dart';
 import '../models/product_models.dart';
 import '../models/unit_models.dart';
@@ -46,16 +47,15 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   final Set<int> _selectedProductIds = {};
 
   bool _hasLoadedOnce = false;
-  bool _isLoading = false;
-  String? _error;
-  List<Product> _pageProducts = const [];
-  int _totalCount = 0;
   Timer? _searchDebounce;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => _loadPage(0));
+    Future.microtask(() async {
+      await _loadAll();
+      if (mounted) setState(() => _hasLoadedOnce = true);
+    });
   }
 
   @override
@@ -65,53 +65,28 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     super.dispose();
   }
 
-  /// Fetches exactly one page from the server. The admin list used to load
-  /// the *entire* matching set up front (looping loadMore() until
-  /// hasMore was false) so it could paginate client-side like the Employees
-  /// screen — but that meant every open/search/refresh did N sequential
-  /// full-catalog round trips. On a slow connection that easily exceeds
-  /// Android's 5s input-response budget and trips an ANR ("Input
-  /// dispatching timed out"). True server-side pagination fetches only the
-  /// page actually being viewed.
-  Future<void> _loadPage(int page) async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-    try {
-      final result = await ref.read(productServiceProvider).getProductsPage(
-            query:
-                _searchCtl.text.trim().isEmpty ? null : _searchCtl.text.trim(),
-            categoryId: _filterCategoryId,
-            page: page,
-            size: _pageSize,
-          );
-      if (!mounted) return;
-      setState(() {
-        _pageProducts = result.items;
-        _totalCount = result.totalCount;
-        _currentPage = page;
-        _isLoading = false;
-        _hasLoadedOnce = true;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _isLoading = false;
-        _hasLoadedOnce = true;
-      });
+  /// The product provider paginates from the backend in chunks (for the POS
+  /// grid's infinite scroll). The admin list needs the *full* matching set
+  /// up front so it can paginate client-side like the Employees screen.
+  Future<void> _loadAll({String? query}) async {
+    final notifier = ref.read(productsProvider.notifier);
+    await notifier.loadProducts(query: query, categoryId: _filterCategoryId);
+    while (ref.read(productsProvider).hasMore) {
+      await notifier.loadMore();
     }
   }
 
-  Future<void> _refresh() => _loadPage(_currentPage);
+  Future<void> _refresh() async {
+    await _loadAll(
+        query: _searchCtl.text.trim().isEmpty ? null : _searchCtl.text.trim());
+  }
 
   void _search(String query) {
+    setState(() => _currentPage = 0);
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      _loadPage(0);
+      _loadAll(query: query.trim().isEmpty ? null : query.trim());
     });
-    setState(() {}); // rebuild now so the search box's clear icon updates
   }
 
   Future<void> _openCreateItem() async {
@@ -121,7 +96,8 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
       ),
     );
     if (result == true) {
-      await _loadPage(0);
+      await _refresh();
+      if (mounted) setState(() => _currentPage = 0);
     }
   }
 
@@ -189,24 +165,24 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     if (confirmed != true) return;
 
     final idsToDelete = _selectedProductIds.toList();
-    final service = ref.read(productServiceProvider);
-    var deletedCount = 0;
 
     try {
-      // deleteProduct() is called directly on the service (not through
-      // ProductNotifier, which used to swallow the exception internally and
-      // set state.error instead of rethrowing — so this catch block never
-      // actually ran, and a rejected delete, e.g. the backend's 400 "Product
-      // has stock or history. Archive it instead of deleting.", still showed
-      // the SUCCESS snackbar below).
       for (final productId in idsToDelete) {
-        await service.deleteProduct(productId);
-        deletedCount++;
+        await ref.read(productsProvider.notifier).deleteProduct(productId);
       }
 
       if (!mounted) return;
 
-      setState(() => _selectedProductIds.clear());
+      final remaining = ref.read(productsProvider).products;
+      final totalPages =
+          remaining.isEmpty ? 1 : (remaining.length / _pageSize).ceil();
+
+      setState(() {
+        _selectedProductIds.clear();
+        if (_currentPage >= totalPages) {
+          _currentPage = totalPages - 1;
+        }
+      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -214,24 +190,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
               .itemManagementItemsDeletedSuccess(idsToDelete.length)),
         ),
       );
-
-      // Reload the current page; if that was the last item(s) on a page
-      // past the first, step back a page instead of showing an empty one.
-      await _loadPage(_currentPage);
-      if (mounted && _pageProducts.isEmpty && _currentPage > 0) {
-        await _loadPage(_currentPage - 1);
-      }
     } catch (e) {
-      if (!mounted) return;
-      // Some deletes in the batch may have already succeeded before this one
-      // failed — drop the ones we know deleted from the selection and
-      // refresh so the list reflects reality.
-      setState(() {
-        for (final id in idsToDelete.take(deletedCount)) {
-          _selectedProductIds.remove(id);
-        }
-      });
-      await _loadPage(_currentPage);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -243,6 +202,8 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final state = ref.watch(productsProvider);
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
@@ -260,34 +221,37 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
         ),
         body: SafeArea(child: Builder(builder: (context) {
           if (!_hasLoadedOnce) {
-            if (_isLoading) {
+            if (state.isLoading) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (_error != null) {
-              return _buildErrorState(_error!);
+            if (state.error != null) {
+              return _buildErrorState(state.error!);
             }
           }
 
           final isSearching = _searchCtl.text.trim().isNotEmpty;
 
-          if (!_isLoading && !isSearching && _totalCount == 0) {
-            if (_error != null) {
-              return _buildErrorState(_error!);
+          if (!state.isLoading && !isSearching && state.products.isEmpty) {
+            if (state.error != null) {
+              return _buildErrorState(state.error!);
             }
             return _buildEmptyState();
           }
 
-          return _buildItemList();
+          return _buildItemList(state.products, loading: state.isLoading);
         })),
       ),
     );
   }
 
-  Widget _buildItemList() {
-    final totalItems = _totalCount;
+  Widget _buildItemList(List<Product> allProducts, {required bool loading}) {
+    final totalItems = allProducts.length;
     final totalPages = math.max(1, (totalItems / _pageSize).ceil());
-    final safeCurrentPage = _currentPage;
-    final pageProducts = _pageProducts;
+    final safeCurrentPage = math.min(_currentPage, totalPages - 1);
+
+    final startIndex = safeCurrentPage * _pageSize;
+    final endIndex = math.min(startIndex + _pageSize, totalItems);
+    final pageProducts = allProducts.sublist(startIndex, endIndex);
 
     final pageIds = pageProducts.map((p) => p.id).toSet();
     final allPageItemsSelected =
@@ -439,7 +403,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                 ),
                 const Divider(height: 1),
                 if (pageProducts.isEmpty)
-                  _buildNoResultsRow(loading: _isLoading)
+                  _buildNoResultsRow(loading: loading)
                 else
                   ...pageProducts.map(_buildItemRow),
                 if (pageProducts.isNotEmpty)
@@ -641,16 +605,16 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
           const SizedBox(width: 20),
           IconButton(
             tooltip: context.l10n.itemManagementFirstPage,
-            onPressed: currentPage == 0 || _isLoading
+            onPressed: currentPage == 0
                 ? null
-                : () => _loadPage(0),
+                : () => setState(() => _currentPage = 0),
             icon: const Icon(Icons.first_page),
           ),
           IconButton(
             tooltip: context.l10n.itemManagementPreviousPage,
-            onPressed: currentPage == 0 || _isLoading
+            onPressed: currentPage == 0
                 ? null
-                : () => _loadPage(currentPage - 1),
+                : () => setState(() => _currentPage = currentPage - 1),
             icon: const Icon(Icons.chevron_left),
           ),
           Container(
@@ -664,16 +628,16 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
           ),
           IconButton(
             tooltip: context.l10n.itemManagementNextPage,
-            onPressed: currentPage >= totalPages - 1 || _isLoading
+            onPressed: currentPage >= totalPages - 1
                 ? null
-                : () => _loadPage(currentPage + 1),
+                : () => setState(() => _currentPage = currentPage + 1),
             icon: const Icon(Icons.chevron_right),
           ),
           IconButton(
             tooltip: context.l10n.itemManagementLastPage,
-            onPressed: currentPage >= totalPages - 1 || _isLoading
+            onPressed: currentPage >= totalPages - 1
                 ? null
-                : () => _loadPage(totalPages - 1),
+                : () => setState(() => _currentPage = totalPages - 1),
             icon: const Icon(Icons.last_page),
           ),
         ],
@@ -829,6 +793,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final TextEditingController _imageUrlCtl;
   late final TextEditingController _descriptionCtl;
   bool _uploadingImage = false;
+  bool _generatingSku = false;
+  bool _generatingBarcode = false;
 
   bool _active = true;
   bool _sellable = true;
@@ -1052,6 +1018,43 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
+  /// Fills [_skuCtl] with a fresh, backend-verified-unique SKU — see the
+  /// Generate icon next to the SKU field. Overwrites whatever was already
+  /// typed, same as tapping "Generate QR code" replaces a table's existing
+  /// token (the established pattern this mirrors) rather than appending.
+  Future<void> _generateSku() async {
+    setState(() => _generatingSku = true);
+    try {
+      final sku = await ref.read(productServiceProvider).generateSku();
+      if (!mounted) return;
+      setState(() => _skuCtl.text = sku);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _generatingSku = false);
+    }
+  }
+
+  /// Barcode counterpart to [_generateSku].
+  Future<void> _generateBarcode() async {
+    setState(() => _generatingBarcode = true);
+    try {
+      final barcode = await ref.read(productServiceProvider).generateBarcode();
+      if (!mounted) return;
+      setState(() => _barcodeCtl.text = barcode);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _generatingBarcode = false);
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -1267,6 +1270,21 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     decoration: InputDecoration(
                       labelText: '${context.l10n.formSku} *',
                       border: const OutlineInputBorder(),
+                      suffixIcon: _generatingSku
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : IconButton(
+                              icon: const Icon(Icons.auto_awesome, size: 20),
+                              tooltip:
+                                  context.l10n.itemManagementGenerateSkuTooltip,
+                              onPressed: _generateSku,
+                            ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? context.l10n.commonRequired
@@ -1280,6 +1298,21 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     decoration: InputDecoration(
                       labelText: '${context.l10n.formBarcode} *',
                       border: const OutlineInputBorder(),
+                      suffixIcon: _generatingBarcode
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : IconButton(
+                              icon: const Icon(Icons.auto_awesome, size: 20),
+                              tooltip: context
+                                  .l10n.itemManagementGenerateBarcodeTooltip,
+                              onPressed: _generateBarcode,
+                            ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? context.l10n.commonRequired

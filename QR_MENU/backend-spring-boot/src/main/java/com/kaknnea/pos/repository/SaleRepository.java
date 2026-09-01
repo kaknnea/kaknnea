@@ -22,6 +22,12 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
   List<Sale> findByCustomerId(Long customerId);
 
+  /** Every Sale a "Pay Bill"/credit settlement stamped with this billNumber (see Sale.billNumber's doc comment) — used to rebuild the combined bill view after the fact, since billNumber itself carries no relationship, just a shared string. */
+  List<Sale> findByBillNumberOrderByIdAsc(String billNumber);
+
+  /** Every Sale a combined multi-table "Pay Bill" stamped with this combinedBillNumber (see Sale.combinedBillNumber's doc comment) — used to rebuild the combined bill view, grouped back out by table, after the fact. */
+  List<Sale> findByCombinedBillNumberOrderByIdAsc(String combinedBillNumber);
+
   boolean existsByLinesProductId(Long productId);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -220,23 +226,6 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       """)
   List<Sale> findLegacyConfirmedHolds();
 
-  /**
-   * The still-appendable QR order for this table, if any — HOLD and not
-   * yet reviewed (acceptanceStatus null/SUBMITTED). Deliberately excludes
-   * an already-ACCEPTED order: see {@code QrOrderService#applyOrder}'s doc
-   * comment for why appending to one of those would silently hide new
-   * items from the kitchen.
-   */
-  @Query("""
-      select s from Sale s
-      where s.table.id = :tableId
-        and s.orderSource = 'CUSTOMER'
-        and s.status = 'HOLD'
-        and (s.acceptanceStatus is null or s.acceptanceStatus = 'SUBMITTED')
-      order by s.createdAt desc, s.id desc
-      """)
-  List<Sale> findOpenQrSalesForTable(@Param("tableId") Long tableId);
-
   /** Every order (Sale) placed under one dining session, oldest first — the "Order #101/#102/#103" list for a table's session. */
   List<Sale> findByDiningSessionIdOrderByIdAsc(Long diningSessionId);
 
@@ -252,18 +241,48 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
    */
   List<Sale> findAllByAcceptanceStatusOrderByCreatedAtAsc(String acceptanceStatus);
 
+  /**
+   * How much of each product is currently claimed by still-open Sales
+   * (held tickets, submitted/accepted QR and waiter orders) rather than
+   * actually deducted from stock yet — used both to show a corrected
+   * "available to order" figure in the catalog (see
+   * {@code ProductService.reservedSaleQtyMap}) and, with an
+   * {@code excludeSaleId}, to enforce it: reject placing/editing an order
+   * that would claim more than what's actually left once every OTHER open
+   * Sale's claim is accounted for (see {@code SaleService
+   * .validateStockAvailableConsideringOpenOrders}).
+   *
+   * <p>{@code left join s.shift sh}, not an inner join: a QR or waiter
+   * order (see {@code QrOrderService}/{@code WaiterOrderService}) never
+   * gets a shift until it's actually paid — an inner join here would make
+   * every still-open QR/waiter order invisible to this query, silently
+   * undercounting what's reserved. A shift-less Sale's store can't be
+   * determined from its shift, so — mirroring {@code SaleService
+   * .resolveSaleStore}'s own "fall back to the store being asked about"
+   * behavior for shift-less sales — it's counted against whichever store
+   * is passed in, rather than excluded just because its store is unknown.
+   *
+   * <p>Excludes REJECTED orders: {@code Sale.acceptanceStatus} turning
+   * REJECTED never changes {@code status} away from HOLD (see
+   * {@code DiningSessionService#billableSales}'s identical exclusion for
+   * billing), so without this filter a rejected order's claim would never
+   * free up.
+   */
   @Query("""
       select sl.product.id as productId, coalesce(sum(sl.quantity - coalesce(sl.refundedQuantity, 0)), 0) as reservedQty
       from SaleLine sl
       join sl.sale s
-      join s.shift sh
+      left join s.shift sh
       where sl.product.id in :productIds
         and s.stockApplied = false
         and s.status in ('DRAFT', 'HOLD', 'IN_PROGRESS')
-        and (:storeId is null or sh.store.id = :storeId)
+        and (s.acceptanceStatus is null or s.acceptanceStatus <> 'REJECTED')
+        and (:excludeSaleId is null or s.id <> :excludeSaleId)
+        and (:storeId is null or sh is null or sh.store.id = :storeId)
       group by sl.product.id
       """)
   List<ReservedProductQuantityView> findReservedQuantitiesByProductIds(
       @Param("productIds") List<Long> productIds,
-      @Param("storeId") Long storeId);
+      @Param("storeId") Long storeId,
+      @Param("excludeSaleId") Long excludeSaleId);
 }

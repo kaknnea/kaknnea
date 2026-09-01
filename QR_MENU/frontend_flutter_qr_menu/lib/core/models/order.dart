@@ -30,8 +30,8 @@ class OrderConfirmation {
   final bool created;
 }
 
-/// The only three honest customer-facing statuses the backend ever returns.
-enum OrderStatus { sent, completed, cancelled }
+/// The only four honest customer-facing statuses the backend ever returns.
+enum OrderStatus { sent, completed, cancelled, rejected }
 
 OrderStatus orderStatusFromString(String value) {
   switch (value.toUpperCase()) {
@@ -39,6 +39,8 @@ OrderStatus orderStatusFromString(String value) {
       return OrderStatus.completed;
     case 'CANCELLED':
       return OrderStatus.cancelled;
+    case 'REJECTED':
+      return OrderStatus.rejected;
     case 'SENT':
     default:
       return OrderStatus.sent;

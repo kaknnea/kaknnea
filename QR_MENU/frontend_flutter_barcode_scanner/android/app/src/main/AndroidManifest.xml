@@ -8,7 +8,7 @@
         android:required="true" />
 
     <application
-        android:label="KAKNNEA SCANNER"
+        android:label="K.BarcodeScanner"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

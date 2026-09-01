@@ -304,6 +304,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   double _completedSessionSubtotal = 0;
   double _completedSessionTaxAmount = 0;
 
+  /// [_completedSessionItems] grouped by underlying ticket — set for a
+  /// single-table settlement (session pay/credit). Null for a combined
+  /// multi-table settlement, which sets [_completedTableSections] instead.
+  /// See `ReceiptViewModel.ticketGroups`/`.tableGroups`.
+  List<BillTicketSummary>? _completedTickets;
+
+  /// Set only for a combined multi-table settlement — each table's own
+  /// tickets, kept distinct. Takes precedence over [_completedTickets] when
+  /// building the receipt.
+  List<TableBillSection>? _completedTableSections;
+
   /// True only while the Print button is waiting on [_ensureCompletedReceipt]
   /// — normally near-instant since the background fetch usually already
   /// finished by the time the cashier taps Print.
@@ -817,8 +828,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           'invoiceDiscount': cartSnapshot.discountAmount,
       };
 
-      // Create sale
-      final saleResponse = await saleService.createSale(request);
+      // A cart resumed from a held ticket is paid directly on its own
+      // existing Sale row (PUT then pay) rather than creating a second Sale
+      // and voiding the original — otherwise the paid receipt loses its
+      // TKT- ticket number and shows as a brand-new SR- sale instead. See
+      // SaleService.updateSale's doc comment (frontend) and
+      // SaleService.update (backend) — both leave table/dining-session
+      // untouched, so this never disturbs the ticket's session.
+      final SaleResponse saleResponse = widget.heldTicketId != null
+          ? await saleService.updateSale(widget.heldTicketId!, request)
+          : await saleService.createSale(request);
       final saleId = saleResponse.id;
 
       // Save cart items before clearing (for receipt preview).
@@ -835,27 +854,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
       if (!mounted) return;
 
-      // This cart came from a held ticket and just became a real sale —
-      // release the original ticket so it doesn't linger as a phantom
-      // in-progress entry that can never be resumed again. Awaited (not
-      // fire-and-forget) and checked: this used to be `unawaited` with the
-      // failure silently swallowed inside releaseTicketById itself, so a
-      // failed release (network hiccup, etc.) left a fully-paid ticket
-      // sitting in the Held Tickets list forever with zero indication to
-      // staff or in logs of why.
+      // The ticket's own Sale row is now PAID in place (see above), so it
+      // already drops out of the Held Tickets list on the backend side —
+      // this just clears local bill-print tracking and refreshes the list
+      // so it disappears from the UI immediately.
       if (widget.heldTicketId != null) {
-        final released = await ref
+        await ref
             .read(heldTicketProvider.notifier)
-            .releaseTicketById(widget.heldTicketId!);
-        if (!released && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(context.l10n.paymentScreenHeldTicketReleaseFailed(
-                  widget.heldTicketId.toString())),
-              backgroundColor: PosTheme.warningAmber,
-            ),
-          );
-        }
+            .markTicketPaid(widget.heldTicketId!);
       }
 
       // Add the paid order to the local waiting-number list.
@@ -985,6 +991,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           createdAt: receipt.paidAt,
         );
         _completedSessionItems = receipt.items;
+        _completedTickets = receipt.tickets;
+        _completedTableSections = null;
         _completedSessionSubtotal = receipt.subtotal;
         _completedSessionTaxAmount = receipt.taxAmount;
         _paymentState = PaymentState.completed;
@@ -1016,12 +1024,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// resetting [_isSubmitting] — stays in exactly one place for both the
   /// single- and combined-session paths.
   ///
-  /// [CombinedBillReceipt.allItems] flattens every included table's items
-  /// into one list for the existing session-receipt UI/print path — each
-  /// item still carries its own `saleId`/`saleNumber` (see
-  /// [DiningSessionBillItem]), so which table/order an item came from is
-  /// never lost, just not visually grouped by table on this simple receipt
-  /// view.
+  /// [CombinedBillReceipt.allItems] still feeds [_completedSessionItems]
+  /// (used for Khmer-text detection and as the flat fallback if grouped
+  /// rendering isn't applicable) — but [_completedTableSections] carries
+  /// [CombinedBillReceipt.tables] itself, so the printed receipt shows each
+  /// table's own tickets under its own heading (see
+  /// `ReceiptViewModel.tableGroups`) instead of one anonymous flat list.
   Future<void> _submitCombinedPayment(
       List<int> sessionIds, List<Map<String, dynamic>> payments) async {
     final receipt = await ref
@@ -1041,6 +1049,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         createdAt: receipt.paidAt,
       );
       _completedSessionItems = receipt.allItems;
+      _completedTickets = null;
+      _completedTableSections = receipt.tables;
       _completedSessionSubtotal = receipt.subtotal;
       _completedSessionTaxAmount = receipt.taxAmount;
       _paymentState = PaymentState.completed;
@@ -1132,7 +1142,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           'invoiceDiscount': cartSnapshot.discountAmount,
       };
 
-      final saleResponse = await saleService.createSale(request);
+      // See the matching block in `_submitSaleToBackend` above for why a
+      // resumed held ticket is updated-then-credited on its own existing
+      // Sale row instead of creating a second Sale and voiding the first.
+      final SaleResponse saleResponse = widget.heldTicketId != null
+          ? await saleService.updateSale(widget.heldTicketId!, request)
+          : await saleService.createSale(request);
       final saleId = saleResponse.id;
       _savedSaleItems = saleItems;
 
@@ -1145,21 +1160,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
       if (!mounted) return;
 
-      // See the matching block in `_submitSaleToBackend` above for why
-      // this is awaited-and-checked rather than fire-and-forget.
+      // The ticket's own Sale row is now CREDIT in place (see above), so it
+      // already drops out of the Held Tickets list on the backend side —
+      // this just clears local bill-print tracking and refreshes the list.
       if (widget.heldTicketId != null) {
-        final released = await ref
+        await ref
             .read(heldTicketProvider.notifier)
-            .releaseTicketById(widget.heldTicketId!);
-        if (!released && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(context.l10n.paymentScreenHeldTicketReleaseFailed(
-                  widget.heldTicketId.toString())),
-              backgroundColor: PosTheme.warningAmber,
-            ),
-          );
-        }
+            .markTicketPaid(widget.heldTicketId!);
       }
 
       try {
@@ -1263,6 +1270,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           creditStatus: 'OPEN',
         );
         _completedSessionItems = receipt.items;
+        _completedTickets = receipt.tickets;
+        _completedTableSections = null;
         _completedSessionSubtotal = receipt.subtotal;
         _completedSessionTaxAmount = receipt.taxAmount;
         _paymentState = PaymentState.completed;
@@ -1390,6 +1399,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       language: language,
       l10n: l10n,
       items: items,
+      tickets: _completedTickets,
+      tableSections: _completedTableSections,
       total: sale.grandTotal,
       subtotal: _completedSessionSubtotal,
       taxAmount: _completedSessionTaxAmount,
@@ -2502,6 +2513,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                               subtotal: _completedSessionSubtotal,
                               taxAmount: _completedSessionTaxAmount,
                               sessionItems: _completedSessionItems ?? const [],
+                              sessionTickets: _completedTickets,
+                              sessionTableSections: _completedTableSections,
                               splits: _splits
                                   .where(
                                       (s) => s.status == SplitStatus.authorized)

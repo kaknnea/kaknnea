@@ -1020,6 +1020,21 @@ class PrintService {
                   fontWeight: _weightFor(PrintTextRole.itemName),
                   color: _grey),
               textAlign: pw.TextAlign.center)
+        else if (r.tableGroups != null)
+          ...r.tableGroups!.expand((table) sync* {
+            if (table != r.tableGroups!.first) {
+              yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
+              yield pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1);
+              yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
+            }
+            yield _clipped(
+                '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim(),
+                pw.TextStyle(fontSize: t.itemName, fontWeight: pw.FontWeight.bold));
+            yield pw.SizedBox(height: ReceiptSpacing.smallGap);
+            yield* _ticketGroupsPdf(table.tickets, labels, r, t);
+          })
+        else if (r.ticketGroups != null)
+          ..._ticketGroupsPdf(r.ticketGroups!, labels, r, t)
         else
           ...r.lines.expand((line) sync* {
             yield _itemRow(line, r, t);
@@ -1378,6 +1393,55 @@ class PrintService {
           ),
       ],
     );
+  }
+
+  /// PDF counterpart of `ReceiptContent._buildTicketGroups` (on-screen
+  /// widget) — one block per [ReceiptTicketGroup]: a black-fill ticket-
+  /// number tag, its lines, then its own Subtotal/Discount/Total, dashed
+  /// divider between tickets. See [ReceiptViewModel.ticketGroups]/
+  /// [ReceiptViewModel.tableGroups]. Pure black ink throughout (a
+  /// black-background tag with white text, never a grey fill) so the
+  /// hierarchy survives an actual black-and-white thermal print.
+  List<pw.Widget> _ticketGroupsPdf(
+      List<ReceiptTicketGroup> groups, ReceiptLabels labels, ReceiptViewModel r, ReceiptTypography t) {
+    final widgets = <pw.Widget>[];
+    for (var i = 0; i < groups.length; i++) {
+      final group = groups[i];
+      widgets.add(pw.Container(
+        color: PdfColors.black,
+        padding:
+            const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+        child: _clipped(
+            group.ticketNumber ?? '${labels.ticket} ${i + 1}',
+            pw.TextStyle(
+                fontSize: t.itemName,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white)),
+      ));
+      widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
+      for (final line in group.lines) {
+        widgets.add(_itemRow(line, r, t));
+        if (line != group.lines.last) {
+          widgets.add(pw.SizedBox(height: ReceiptSpacing.rowGap));
+        }
+      }
+      widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
+      widgets.add(_subtotalRow(labels.subtotal, r.fmt(group.subtotal), t));
+      if (group.discountAmount > 0) {
+        widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
+        widgets.add(_summaryRow(
+            labels.discount, '-${r.fmt(group.discountAmount)}', t,
+            role: PrintTextRole.body));
+      }
+      widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
+      widgets.add(_subtotalRow(labels.total, r.fmt(group.total), t));
+      if (i < groups.length - 1) {
+        widgets.add(pw.SizedBox(height: ReceiptSpacing.sectionGap));
+        widgets.add(_dashedDivider());
+        widgets.add(pw.SizedBox(height: ReceiptSpacing.sectionGap));
+      }
+    }
+    return widgets;
   }
 }
 

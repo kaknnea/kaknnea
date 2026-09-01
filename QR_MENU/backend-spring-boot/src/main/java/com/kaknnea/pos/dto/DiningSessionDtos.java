@@ -45,6 +45,12 @@ public class DiningSessionDtos {
         private String createdAt;
         /** True once a KitchenTicket exists for this order — see KitchenTicketRepository#existsBySaleId. */
         private boolean sentToKitchen;
+        /**
+         * Staff review of a customer/waiter-submitted order — SUBMITTED,
+         * ACCEPTED, REJECTED, or null. See Sale.acceptanceStatus's doc
+         * comment for why this is orthogonal to {@link #status}.
+         */
+        private String acceptanceStatus;
     }
 
     /**
@@ -64,6 +70,38 @@ public class DiningSessionDtos {
         private BigDecimal paidAmount;
         private BigDecimal balanceDue;
         private String currency;
+
+        /**
+         * The same {@link #items} broken out per underlying order instead of
+         * flattened into one list — every printed bill groups its items by
+         * ticket (see {@code DiningSessionService#buildOpenBill}'s per-Sale
+         * loop, which builds both in lock-step), so the receipt can show
+         * "TKT-2026-00073 — its items — its own Subtotal/Discount/Total"
+         * as its own block rather than one anonymous line list under one
+         * bill-wide total.
+         */
+        private List<BillTicketSummary> tickets;
+    }
+
+    /**
+     * One order's own slice of a bill/receipt — its items plus its own
+     * subtotal/discount/tax/total, exactly as that Sale itself carries them.
+     * {@code discountAmount} in particular can't be reconstructed from
+     * {@link BillItem#getLineTotal()} sums (an invoice-level discount is
+     * subtracted after the lines, not baked into any one line — see {@code
+     * Sale.discountAmount}'s doc comment), so this is populated straight
+     * from the underlying {@code Sale} wherever a ticket-grouped bill is
+     * built, never derived after the fact.
+     */
+    @Data
+    public static class BillTicketSummary {
+        private Long saleId;
+        private String saleNumber;
+        private List<BillItem> items;
+        private BigDecimal subtotal;
+        private BigDecimal discountAmount;
+        private BigDecimal taxAmount;
+        private BigDecimal grandTotal;
     }
 
     /** One line item on the open bill, tagged with the order it came from. */
@@ -105,6 +143,7 @@ public class DiningSessionDtos {
         private String tableNumber;
         private List<Long> saleIds;
         private List<BillItem> items;
+        private List<BillTicketSummary> tickets;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
         private BigDecimal grandTotal;
@@ -171,6 +210,7 @@ public class DiningSessionDtos {
         private String billNumber;
         private List<Long> saleIds;
         private List<BillItem> items;
+        private List<BillTicketSummary> tickets;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
         private BigDecimal grandTotal;
@@ -208,6 +248,7 @@ public class DiningSessionDtos {
         private String tableNumber;
         private List<Long> saleIds;
         private List<BillItem> items;
+        private List<BillTicketSummary> tickets;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
         private BigDecimal grandTotal;
@@ -217,5 +258,58 @@ public class DiningSessionDtos {
         private String dueAt;
         private String currency;
         private String creditedAt;
+    }
+
+    /**
+     * Looked-up-after-the-fact counterpart to {@link BillReceiptResponse}/
+     * {@link CreditReceiptResponse} — {@code GET /api/pos/sales/bill/{billNumber}}
+     * rebuilds this from every Sale still carrying that {@code billNumber}
+     * (see {@code SaleService#getBillByNumber}), so a bill already settled
+     * (and its session already CLOSED) can still be found and shown as one
+     * combined view — the Receipts screen otherwise only ever showed the
+     * individual TKT rows that happened to share the number, never the
+     * bill as a whole. A superset of both settlement-time shapes rather
+     * than two separate response types, since a stamped bill is
+     * homogeneous in practice (settled via one {@code pay} or one
+     * {@code credit} call, never both) — {@code paymentType} says which
+     * half of the fields is meaningful; the other half stays null.
+     */
+    @Data
+    public static class BillDetailResponse {
+        private String billNumber;
+        private Long tableId;
+        private String tableNumber;
+        private List<Long> saleIds;
+        private List<BillItem> items;
+        private List<BillTicketSummary> tickets;
+        private BigDecimal subtotal;
+        private BigDecimal taxAmount;
+        private BigDecimal grandTotal;
+        private BigDecimal paidAmount;
+        private String currency;
+
+        /** "PAID" or "CREDIT" — which of the two field groups below is populated. */
+        private String paymentType;
+
+        // Populated when paymentType == "PAID" (cash/card settlement).
+        private String paidAt;
+        private List<BillPaymentLine> payments;
+
+        // Populated when paymentType == "CREDIT".
+        private Long customerId;
+        private String customerName;
+        private String dueAt;
+        private String creditedAt;
+
+        /**
+         * Set only when this is a combined multi-table bill (looked up via
+         * {@code combinedBillNumber} — see SaleService#getCombinedBillByNumber)
+         * — each table's own section, same shape as {@link
+         * CombinedBillReceiptResponse#tables} so a combined bill re-viewed
+         * later renders with the same per-table grouping it originally
+         * printed with. Null for a single-table bill, where {@link #items}/
+         * {@link #tickets} above are already the complete flat list.
+         */
+        private List<TableBillSection> tableSections;
     }
 }

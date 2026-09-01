@@ -712,18 +712,9 @@ class PosDrawer extends ConsumerWidget {
 
                 const SizedBox(height: 4),
 
-                _navTile(
-                  icon: Icons.receipt_long_rounded,
-                  title: context.l10n.navReceipts,
-                  route: 'receipts',
-                  context: context,
-                  // trailingAction: IconButton(
-                  //   icon: const Icon(Icons.print_outlined, size: 20),
-                  //   tooltip: context.l10n.commonPrint,
-                  //   color: PosTheme.textHintOf(context),
-                  //   onPressed: () => _quickPrintReceipts(context, ref),
-                  // ),
-                ),
+                // Clicking Receipts expands its child menu (Order Audit
+                // Log is owner/manager-only — see _receiptsExpansionMenu).
+                _receiptsExpansionMenu(context, ref),
 
                 // Clicking Reports expands its child menu.
                 _reportsExpansionMenu(context),
@@ -1179,6 +1170,70 @@ class PosDrawer extends ConsumerWidget {
           title: context.l10n.posDrawerAddTable,
           route: 'add-table',
         ),
+      ],
+    );
+  }
+
+  //  ───────────────── Receipts expandable menu ─────────────────
+
+  /// The "Order Audit Log" sub-item (who placed each order — see
+  /// OrderAuditLogScreen) is only shown to OWNER/MANAGER, matching the
+  /// backend's own `hasRole('OWNER') or hasRole('MANAGER')` guard on
+  /// GET /api/pos/order-audit-log — staff without that role would otherwise
+  /// see a tile that 403s.
+  Widget _receiptsExpansionMenu(BuildContext context, WidgetRef ref) {
+    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
+    final canViewOrderAuditLog =
+        roles.contains('OWNER') || roles.contains('MANAGER');
+
+    return ExpansionTile(
+      key: const PageStorageKey<String>('receipts-expansion-menu'),
+      initiallyExpanded: false,
+      leading: Icon(
+        Icons.receipt_long_rounded,
+        color: PosTheme.textPrimaryOf(context),
+        size: 24,
+      ),
+      title: Text(
+        context.l10n.navReceipts,
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w500,
+          color: PosTheme.textPrimaryOf(context),
+        ),
+      ),
+
+      iconColor: PosTheme.primaryGreen,
+      collapsedIconColor: PosTheme.textHintOf(context),
+
+      tilePadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ),
+
+      childrenPadding: const EdgeInsets.only(
+        left: 20,
+        right: 4,
+        bottom: 8,
+      ),
+
+      // Removes the default borders.
+      shape: const Border(),
+      collapsedShape: const Border(),
+
+      children: [
+        _subNavTile(
+          context: context,
+          icon: Icons.receipt_long_rounded,
+          title: context.l10n.navReceipts,
+          route: 'receipts',
+        ),
+        if (canViewOrderAuditLog)
+          _subNavTile(
+            context: context,
+            icon: Icons.fact_check_outlined,
+            title: context.l10n.posDrawerOrderAuditLog,
+            route: 'order-audit-log',
+          ),
       ],
     );
   }

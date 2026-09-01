@@ -149,7 +149,7 @@ public class QrOrderService {
         response.setSaleId(sale.getId());
         response.setSaleNumber(defaultCode(sale));
         response.setTableNumber(table.getTableNumber());
-        response.setStatus(mapCustomerStatus(sale.getStatus()));
+        response.setStatus(mapCustomerStatus(sale));
         response.setItemCount(totalItemCount(sale));
         response.setGrandTotal(sale.getGrandTotal());
         response.setCurrency(settingsService.get().getCurrency());
@@ -157,71 +157,53 @@ public class QrOrderService {
     }
 
     /**
-     * Finds-or-creates the Sale this submission belongs to, appends its
-     * lines, and saves — see {@link SaleRepository#findOpenQrSalesForTable}
-     * for exactly which existing Sale (if any) counts as still appendable.
-     *
-     * <p>The boundary matters: a Sale only stays appendable while it's
-     * still {@code SUBMITTED} (or has no acceptance workflow at all).
-     * Once {@link SaleService#accept} turns it {@code ACCEPTED}, {@link
-     * KitchenTicketService#create} has already snapshotted its lines into
-     * a {@link com.kaknnea.pos.domain.KitchenTicket} — see that class's doc
-     * comment: there is no line-resync mechanism, so silently appending
-     * more items to an already-accepted Sale would mean the kitchen never
-     * learns about them. Once that line is crossed, a further QR
-     * submission always starts a brand-new Sale instead ({@code created =
-     * true} here, which the customer app surfaces as "New" rather than
-     * "Updated" — see {@code order_sent_screen.dart}'s doc comment on the
-     * QR menu app) — still attached to the table's same open {@link
-     * com.kaknnea.pos.domain.DiningSession} via {@link
+     * Creates a brand-new Sale for this submission, appends its lines, and
+     * saves — every QR submission gets its own Sale/ticket number, exactly
+     * mirroring {@link WaiterOrderService#submitOrder}'s own
+     * new-Sale-per-submission behavior. Still attached to the table's
+     * shared open {@link com.kaknnea.pos.domain.DiningSession} via {@link
      * DiningSessionService#getOrOpenActiveSession} below, so the table's
-     * ticket identity never changes, only which Sale a given order lives
-     * on. This exactly mirrors {@link WaiterOrderService}'s own
-     * new-Sale-per-submission behavior once review has started; the two
-     * only differ in that a QR order additionally merges consecutive
-     * still-pending rounds from what the customer app treats as one
-     * ongoing "my order" (see {@code confirm_screen.dart}'s doc comment on
-     * that app), rather than starting a new Sale on every tap.
+     * session-level ticket identity never changes — only which Sale/TKT
+     * each individual order lives on.
      *
-     * <p>Known limitation: because an anonymous QR order carries no
-     * per-customer/device identity (see {@link Sale#getCreatedBy()}
-     * staying null here), two different guests at the same table who both
-     * submit before either order has been reviewed will merge into one
-     * Sale — there is no way for the backend to tell them apart at that
-     * point. Once any order is reviewed, later submissions correctly
-     * separate again as described above.
+     * <p>Previously this found-or-created one Sale per table, merging
+     * consecutive still-pending rounds together until staff reviewed one
+     * (see git history / {@link WaiterOrderService}'s doc comment, which
+     * used to note the difference) — that also meant two different guests
+     * at the same table who both submitted before either order was
+     * reviewed would silently merge into one Sale, since an anonymous QR
+     * order carries no per-customer/device identity (see {@link
+     * Sale#getCreatedBy()} staying null here). Always starting a new Sale
+     * removes that limitation along with the merge behavior.
      */
     private QrPublicDtos.QrOrderResponse applyOrder(RestaurantTable table, QrPublicDtos.QrOrderSubmitRequest request) {
-        List<Sale> openQrSales = saleRepository.findOpenQrSalesForTable(table.getId());
-        Sale sale = openQrSales.isEmpty() ? null : openQrSales.get(0);
-        boolean created = sale == null;
-        if (sale == null) {
-            sale = new Sale();
-            sale.setStatus("HOLD");
-            sale.setOrderSource("CUSTOMER");
-            sale.setOrderMode("DINE_IN");
-            sale.setTable(table);
-            // No staff actor for an anonymous customer order — mirrors
-            // Sale.createdBy staying null for QR self-orders (V118).
-            sale.setDiningSession(diningSessionService.getOrOpenActiveSession(table, null));
-            // Starts the accept/reject workflow — see Sale.acceptanceStatus
-            // and SaleService#accept/#reject.
-            sale.setAcceptanceStatus("SUBMITTED");
-            sale.setSubtotal(BigDecimal.ZERO);
-            sale.setDiscountAmount(BigDecimal.ZERO);
-            sale.setTaxAmount(BigDecimal.ZERO);
-            sale.setGrandTotal(BigDecimal.ZERO);
-            sale.setTotalAmount(BigDecimal.ZERO);
-            sale.setPaidAmount(BigDecimal.ZERO);
-            sale.setChangeAmount(BigDecimal.ZERO);
-        }
+        Sale sale = new Sale();
+        sale.setStatus("HOLD");
+        sale.setOrderSource("CUSTOMER");
+        sale.setOrderMode("DINE_IN");
+        sale.setTable(table);
+        // No staff actor for an anonymous customer order — mirrors
+        // Sale.createdBy staying null for QR self-orders (V118).
+        sale.setDiningSession(diningSessionService.getOrOpenActiveSession(table, null));
+        // Starts the accept/reject workflow — see Sale.acceptanceStatus
+        // and SaleService#accept/#reject.
+        sale.setAcceptanceStatus("SUBMITTED");
+        sale.setSubtotal(BigDecimal.ZERO);
+        sale.setDiscountAmount(BigDecimal.ZERO);
+        sale.setTaxAmount(BigDecimal.ZERO);
+        sale.setGrandTotal(BigDecimal.ZERO);
+        sale.setTotalAmount(BigDecimal.ZERO);
+        sale.setPaidAmount(BigDecimal.ZERO);
+        sale.setChangeAmount(BigDecimal.ZERO);
 
         int addedItemCount = appendLines(sale, request.getItems(), request.getRoundId());
 
-        // Same check every POS create/hold/pay path already runs before
-        // persisting — rejects the whole submission (nothing saved yet) if
-        // a tracked product's stock can't cover this sale's total lines.
-        saleService.validateStockAvailable(sale);
+        // Rejects the whole submission (nothing saved yet) if a tracked
+        // product's stock — after subtracting what every OTHER open Sale
+        // already claims on it — can't cover this sale's total lines. This
+        // is what stops two customers/terminals from both being allowed to
+        // order the last unit of something at the same time.
+        saleService.validateStockAvailableConsideringOpenOrders(sale);
 
         recalculateTotals(sale);
 
@@ -231,22 +213,19 @@ public class QrOrderService {
             saved = saleRepository.save(saved);
         }
 
-        if (created && "AVAILABLE".equalsIgnoreCase(table.getStatus())) {
+        if ("AVAILABLE".equalsIgnoreCase(table.getStatus())) {
             table.setStatus("OCCUPIED");
             tableRepository.save(table);
         }
 
         logOperation(saved, request.getRoundId());
-        broadcastService.broadcast(created ? "NEW_QR_ORDER" : "QR_ORDER_UPDATED", saved, addedItemCount);
-        if (created) {
-            // General "a new order arrived" event, alongside the QR-
-            // specific one above (kept for backward compat with the
-            // already-shipped Flutter POS client) — see
-            // QrOrderBroadcastService's doc comment.
-            broadcastService.broadcast("NEW_ORDER", saved, addedItemCount);
-        }
+        broadcastService.broadcast("NEW_QR_ORDER", saved, addedItemCount);
+        // General "a new order arrived" event, alongside the QR-specific
+        // one above (kept for backward compat with the already-shipped
+        // Flutter POS client) — see QrOrderBroadcastService's doc comment.
+        broadcastService.broadcast("NEW_ORDER", saved, addedItemCount);
 
-        return toOrderResponse(saved, created, addedItemCount);
+        return toOrderResponse(saved, true, addedItemCount);
     }
 
     /**
@@ -517,7 +496,19 @@ public class QrOrderService {
         ticketOperationLogRepository.save(op);
     }
 
-    private String mapCustomerStatus(String saleStatus) {
+    /**
+     * REJECTED takes priority over {@code sale.status}-based mapping: a
+     * rejected order's status stays whatever it already was (e.g. HOLD —
+     * see Sale.acceptanceStatus's doc comment), so without this check it
+     * would otherwise fall through to "SENT" and poll forever from the
+     * customer's side. See QrOrderBroadcastService#broadcastOrderRejected
+     * for the live-side (POS/Waiter) counterpart of this same signal.
+     */
+    private String mapCustomerStatus(Sale sale) {
+        if ("REJECTED".equalsIgnoreCase(sale.getAcceptanceStatus())) {
+            return "REJECTED";
+        }
+        String saleStatus = sale.getStatus();
         if (saleStatus == null) {
             return "SENT";
         }

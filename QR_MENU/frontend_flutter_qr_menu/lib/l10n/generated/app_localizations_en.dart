@@ -273,6 +273,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orderStatusCancelledDesc => 'This order was cancelled.';
 
   @override
+  String get orderStatusRejected => 'Order Rejected';
+
+  @override
+  String get orderStatusRejectedDesc =>
+      'The restaurant was unable to accept this order. Please try again.';
+
+  @override
   String get orderStatusRefresh => 'Refresh Status';
 
   @override

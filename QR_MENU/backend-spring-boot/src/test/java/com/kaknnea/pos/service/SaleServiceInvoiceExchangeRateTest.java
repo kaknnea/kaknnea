@@ -68,6 +68,7 @@ class SaleServiceInvoiceExchangeRateTest {
     @Mock private DiningSessionService diningSessionService;
     @Mock private QrOrderBroadcastService broadcastService;
     @Mock private KitchenTicketService kitchenTicketService;
+    @Mock private OrderAuditLogService orderAuditLogService;
 
     private SaleService service;
 
@@ -80,7 +81,7 @@ class SaleServiceInvoiceExchangeRateTest {
                 cashEventService, userRepository, storeRepository, passwordEncoder,
                 priceListService, creditCollectionService, creditAllocationRepository,
                 emailService, currencySettingRepository, diningSessionService, broadcastService,
-                kitchenTicketService);
+                kitchenTicketService, orderAuditLogService);
     }
 
     private ReceiptDtos.ReceiptResponse usdReceipt(BigDecimal exchangeRateKhr) {

@@ -560,6 +560,18 @@ abstract class AppLocalizations {
   /// **'This order was cancelled.'**
   String get orderStatusCancelledDesc;
 
+  /// No description provided for @orderStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Rejected'**
+  String get orderStatusRejected;
+
+  /// No description provided for @orderStatusRejectedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The restaurant was unable to accept this order. Please try again.'**
+  String get orderStatusRejectedDesc;
+
   /// No description provided for @orderStatusRefresh.
   ///
   /// In en, this message translates to:

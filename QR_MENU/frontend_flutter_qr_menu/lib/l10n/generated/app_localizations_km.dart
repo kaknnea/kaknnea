@@ -272,6 +272,13 @@ class AppLocalizationsKm extends AppLocalizations {
   String get orderStatusCancelledDesc => 'ការកម្មង់នេះត្រូវបានលុបចោល។';
 
   @override
+  String get orderStatusRejected => 'ការកម្មង់ត្រូវបានបដិសេធ';
+
+  @override
+  String get orderStatusRejectedDesc =>
+      'ភោជនីយដ្ឋានមិនអាចទទួលយកការកម្មង់នេះបានទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
   String get orderStatusRefresh => 'ធ្វើបច្ចុប្បន្នភាពស្ថានភាព';
 
   @override

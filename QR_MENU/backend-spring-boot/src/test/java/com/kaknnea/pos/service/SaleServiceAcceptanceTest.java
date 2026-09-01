@@ -85,6 +85,7 @@ class SaleServiceAcceptanceTest {
     @Mock private DiningSessionService diningSessionService;
     @Mock private QrOrderBroadcastService broadcastService;
     @Mock private KitchenTicketService kitchenTicketService;
+    @Mock private OrderAuditLogService orderAuditLogService;
 
     private SaleService service;
 
@@ -97,7 +98,7 @@ class SaleServiceAcceptanceTest {
                 cashEventService, userRepository, storeRepository, passwordEncoder,
                 priceListService, creditCollectionService, creditAllocationRepository,
                 emailService, currencySettingRepository, diningSessionService, broadcastService,
-                kitchenTicketService);
+                kitchenTicketService, orderAuditLogService);
 
         lenient().when(saleRepository.save(any(Sale.class))).thenAnswer(inv -> inv.getArgument(0));
     }

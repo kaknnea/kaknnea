@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/cart_provider.dart';
+import '../../../core/providers/catalog_events_provider.dart';
 import '../../../core/providers/catalog_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/table_session_provider.dart';
@@ -60,6 +61,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     );
     final catalogAsync = ref.watch(catalogProvider);
     final cart = ref.watch(cartProvider);
+    // Keeps the /ws/catalog connection alive for as long as this screen is
+    // mounted — connect/disconnect itself is driven by table-session
+    // status inside the provider (see catalog_events_provider.dart), not
+    // by this watch.
+    ref.watch(catalogEventsProvider);
     final isKhmer = ref.watch(appLanguageProvider).isKhmer;
 
     return Scaffold(

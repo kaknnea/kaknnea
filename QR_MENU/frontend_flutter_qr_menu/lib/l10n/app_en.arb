@@ -101,6 +101,8 @@
   "orderStatusCompletedDesc": "This order has been completed. Thank you!",
   "orderStatusCancelled": "Cancelled",
   "orderStatusCancelledDesc": "This order was cancelled.",
+  "orderStatusRejected": "Order Rejected",
+  "orderStatusRejectedDesc": "The restaurant was unable to accept this order. Please try again.",
   "orderStatusRefresh": "Refresh Status",
   "orderStatusBackToMenu": "Back to Menu",
 

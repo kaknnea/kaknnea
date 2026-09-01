@@ -116,7 +116,11 @@ public class QrPublicDtos {
         private int itemCount;
         private BigDecimal grandTotal;
         private String currency;
-        /** True if this call started a new order; false if it appended to an already-open one. */
+        /**
+         * True unless this call replayed an already-processed idempotent
+         * submission (see {@code roundId}) — every fresh QR order always
+         * starts its own new Sale, mirroring WaiterOrderService.
+         */
         private boolean created;
     }
 

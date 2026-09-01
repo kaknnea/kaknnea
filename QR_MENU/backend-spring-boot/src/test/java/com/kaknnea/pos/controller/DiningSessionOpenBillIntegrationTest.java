@@ -174,6 +174,53 @@ class DiningSessionOpenBillIntegrationTest {
                 .andExpect(jsonPath("$.openBill.grandTotal", is(11.50)));
     }
 
+    /**
+     * Reproduces the reported bug: a cashier applies a whole-cart discount
+     * to a ticket (POST /api/pos/open-tickets, e.g. the POS "Hold" button
+     * after tapping a discount preset), and the table's bill — both before
+     * and after payment — never showed it: the ticket's total was already
+     * correctly reduced (see HeldTicketServiceTest's discount test), but
+     * DiningSessionService#buildOpenBill built each ticket's displayed
+     * discountAmount from Sale#getDiscountAmount() alone, which for a held
+     * ticket is only the sum of per-line discounts and excludes the
+     * separate invoiceDiscount entirely — so the receipt's Subtotal/Total
+     * pair looked like it didn't add up, with nothing explaining why.
+     */
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local",
+            authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void heldTicketWithInvoiceDiscount_showsTheDiscountOnTheOpenBill_andOnThePaidReceipt() throws Exception {
+        String holdBody = """
+                { "status": "open", "tableName": "%s",
+                  "cart": [ { "qty": 2, "unitPrice": 2.50, "product": { "id": %d, "price": 2.50 } } ],
+                  "invoiceDiscount": 0.50 }
+                """.formatted(table.getTableNumber(), coffee.getId()); // subtotal 5.00, discount 0.50 -> 4.50
+
+        mockMvc.perform(post("/api/pos/open-tickets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(holdBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invoiceDiscount", is(0.50)))
+                .andExpect(jsonPath("$.total", is(4.50)));
+
+        mockMvc.perform(get("/api/pos/dining-sessions/active").param("tableId", String.valueOf(table.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openBill.tickets", hasSize(1)))
+                .andExpect(jsonPath("$.openBill.tickets[0].subtotal", is(5.00)))
+                .andExpect(jsonPath("$.openBill.tickets[0].discountAmount", is(0.50)))
+                .andExpect(jsonPath("$.openBill.tickets[0].grandTotal", is(4.50)))
+                .andExpect(jsonPath("$.openBill.grandTotal", is(4.50)));
+
+        long sessionId = activeSessionId();
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"payments\": [ { \"method\": \"CASH\", \"amount\": 4.50 } ] }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grandTotal", is(4.50)))
+                .andExpect(jsonPath("$.tickets", hasSize(1)))
+                .andExpect(jsonPath("$.tickets[0].discountAmount", is(0.50)));
+    }
+
     @Test
     @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
     void resubmittingTheSameOrder_neverDuplicatesItsItemsOnTheBill() throws Exception {

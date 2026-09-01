@@ -9,6 +9,7 @@ import 'package:frontend_flutter_qr_menu/core/models/modifier_group.dart';
 import 'package:frontend_flutter_qr_menu/core/models/modifier_option.dart';
 import 'package:frontend_flutter_qr_menu/core/models/product.dart';
 import 'package:frontend_flutter_qr_menu/core/models/table_info.dart';
+import 'package:frontend_flutter_qr_menu/core/providers/catalog_events_provider.dart';
 import 'package:frontend_flutter_qr_menu/core/providers/catalog_provider.dart';
 import 'package:frontend_flutter_qr_menu/core/providers/table_session_provider.dart';
 import 'package:frontend_flutter_qr_menu/core/services/api_service.dart';
@@ -21,6 +22,15 @@ class _FixedTableSessionNotifier extends TableSessionNotifier {
     : super(QrMenuApi(ApiService())) {
     state = initial;
   }
+}
+
+/// Overriding `catalogEventsProvider` with this replaces its whole builder
+/// function — including the `ref.listen(tableSessionProvider, ...)` wiring
+/// that triggers a real `/ws/catalog` connection attempt — so `connect()`
+/// simply never gets called here, avoiding a pending Timer left behind in
+/// this widget test (no real backend to connect to).
+class _NoopCatalogEventsNotifier extends CatalogEventsNotifier {
+  _NoopCatalogEventsNotifier(super.ref);
 }
 
 List<Category> _categories() => const [
@@ -134,6 +144,9 @@ void main() {
           catalogProvider.overrideWith(
             (ref) async =>
                 CatalogData(categories: _categories(), products: _products()),
+          ),
+          catalogEventsProvider.overrideWith(
+            (ref) => _NoopCatalogEventsNotifier(ref),
           ),
         ],
       );

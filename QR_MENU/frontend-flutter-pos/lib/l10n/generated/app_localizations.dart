@@ -2681,7 +2681,7 @@ abstract class AppLocalizations {
   /// No description provided for @customerManagementCreditLimitLabel.
   ///
   /// In en, this message translates to:
-  /// **'Credit Limit (\$)'**
+  /// **'Credit Limit (៛)'**
   String get customerManagementCreditLimitLabel;
 
   /// No description provided for @customerManagementNotesLabel.
@@ -4653,6 +4653,24 @@ abstract class AppLocalizations {
   /// **'Image upload failed'**
   String get itemManagementImageUploadFailed;
 
+  /// No description provided for @itemManagementGenerateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t generate a value'**
+  String get itemManagementGenerateFailed;
+
+  /// No description provided for @itemManagementGenerateSkuTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate SKU'**
+  String get itemManagementGenerateSkuTooltip;
+
+  /// No description provided for @itemManagementGenerateBarcodeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate barcode'**
+  String get itemManagementGenerateBarcodeTooltip;
+
   /// No description provided for @itemManagementSkuRequired.
   ///
   /// In en, this message translates to:
@@ -6059,6 +6077,30 @@ abstract class AppLocalizations {
   /// **'Refund'**
   String get receiptsScreenRefund;
 
+  /// No description provided for @receiptsScreenRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get receiptsScreenRestoreAction;
+
+  /// No description provided for @receiptsScreenConfirmRestoreButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Restore'**
+  String get receiptsScreenConfirmRestoreButton;
+
+  /// No description provided for @receiptsScreenRestoreConfirmPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore {reference} back to an active ticket?'**
+  String receiptsScreenRestoreConfirmPrefix(Object reference);
+
+  /// No description provided for @receiptsScreenRestoreSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket restored'**
+  String get receiptsScreenRestoreSubmitted;
+
   /// No description provided for @receiptsScreenStatusVoid.
   ///
   /// In en, this message translates to:
@@ -6178,6 +6220,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bill: {billNumber}'**
   String receiptsScreenBillNumber(String billNumber);
+
+  /// No description provided for @receiptsScreenViewModeTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket'**
+  String get receiptsScreenViewModeTicket;
+
+  /// No description provided for @receiptsScreenViewModeBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill'**
+  String get receiptsScreenViewModeBill;
+
+  /// No description provided for @receiptsScreenViewModeCombinedBill.
+  ///
+  /// In en, this message translates to:
+  /// **'CBill'**
+  String get receiptsScreenViewModeCombinedBill;
+
+  /// No description provided for @receiptsScreenCombinedBillTableCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tables'**
+  String receiptsScreenCombinedBillTableCount(Object count);
+
+  /// No description provided for @receiptsScreenBillTicketCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tickets'**
+  String receiptsScreenBillTicketCount(Object count);
+
+  /// No description provided for @receiptsScreenBillTableLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Table {tableNumber}'**
+  String receiptsScreenBillTableLabel(Object tableNumber);
 
   /// No description provided for @roleManagementScreenEmpty.
   ///
@@ -6376,6 +6454,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shift History'**
   String get posDrawerShiftHistory;
+
+  /// No description provided for @posDrawerOrderAuditLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Audit Log'**
+  String get posDrawerOrderAuditLog;
+
+  /// No description provided for @orderAuditLogScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Audit Log'**
+  String get orderAuditLogScreenTitle;
+
+  /// No description provided for @orderAuditLogSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by employee, email, or ticket #'**
+  String get orderAuditLogSearchHint;
+
+  /// No description provided for @orderAuditLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No orders logged yet'**
+  String get orderAuditLogEmpty;
+
+  /// No description provided for @orderAuditLogColumnTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket #'**
+  String get orderAuditLogColumnTicket;
+
+  /// No description provided for @orderAuditLogColumnEmployee.
+  ///
+  /// In en, this message translates to:
+  /// **'Employee'**
+  String get orderAuditLogColumnEmployee;
+
+  /// No description provided for @orderAuditLogColumnSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get orderAuditLogColumnSource;
+
+  /// No description provided for @orderAuditLogColumnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get orderAuditLogColumnTime;
+
+  /// No description provided for @orderAuditLogSourceWaiterApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiter App'**
+  String get orderAuditLogSourceWaiterApp;
+
+  /// No description provided for @orderAuditLogSourcePosApp.
+  ///
+  /// In en, this message translates to:
+  /// **'POS'**
+  String get orderAuditLogSourcePosApp;
 
   /// No description provided for @shiftHistoryScreenTitle.
   ///
@@ -7078,6 +7216,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NEW'**
   String get heldTicketsUnsentOrderBadge;
+
+  /// No description provided for @heldTicketsRejectedOrderBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'REJECTED'**
+  String get heldTicketsRejectedOrderBadge;
 
   /// No description provided for @modifierSheetQuantity.
   ///
@@ -8675,23 +8819,77 @@ abstract class AppLocalizations {
   /// **'Failed to print the QR code: {error}'**
   String tableQrPrintFailed(Object error);
 
-  /// No description provided for @qrOrderNewBanner.
+  /// No description provided for @settingsMyAccount.
   ///
   /// In en, this message translates to:
-  /// **'🔔 New QR Order — Table {tableNumber} — {saleNumber}'**
-  String qrOrderNewBanner(Object tableNumber, Object saleNumber);
+  /// **'My Account'**
+  String get settingsMyAccount;
 
-  /// No description provided for @qrOrderUpdatedBanner.
+  /// No description provided for @myAccountNameLabel.
   ///
   /// In en, this message translates to:
-  /// **'🔔 QR Order Updated — Table {tableNumber} — +{deltaItemCount} items'**
-  String qrOrderUpdatedBanner(Object tableNumber, Object deltaItemCount);
+  /// **'Name'**
+  String get myAccountNameLabel;
 
-  /// No description provided for @qrOrderBannerViewAction.
+  /// No description provided for @myAccountEmailLabel.
   ///
   /// In en, this message translates to:
-  /// **'View'**
-  String get qrOrderBannerViewAction;
+  /// **'Email'**
+  String get myAccountEmailLabel;
+
+  /// No description provided for @myAccountRoleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get myAccountRoleLabel;
+
+  /// No description provided for @myAccountChangePasswordButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get myAccountChangePasswordButton;
+
+  /// No description provided for @changePasswordDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get changePasswordDialogTitle;
+
+  /// No description provided for @changePasswordCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get changePasswordCurrentLabel;
+
+  /// No description provided for @changePasswordNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get changePasswordNewLabel;
+
+  /// No description provided for @changePasswordConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm New Password'**
+  String get changePasswordConfirmLabel;
+
+  /// No description provided for @changePasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'New passwords do not match'**
+  String get changePasswordMismatch;
+
+  /// No description provided for @changePasswordSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed successfully'**
+  String get changePasswordSuccess;
+
+  /// No description provided for @changePasswordSubmitButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Password'**
+  String get changePasswordSubmitButton;
 }
 
 class _AppLocalizationsDelegate

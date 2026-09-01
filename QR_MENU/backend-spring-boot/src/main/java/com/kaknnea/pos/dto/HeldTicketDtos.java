@@ -25,6 +25,9 @@ public class HeldTicketDtos {
         private Long predefinedTicketId;
         private Integer version;
 
+        /** Cart-level discount, already resolved to an absolute amount — see {@link com.kaknnea.pos.domain.Sale#getInvoiceDiscount()}. */
+        private BigDecimal invoiceDiscount;
+
         @Valid
         private List<LineRequest> items;
 
@@ -83,6 +86,8 @@ public class HeldTicketDtos {
         private String code;
         private String status;
         private BigDecimal total;
+        /** Cart-level discount, already resolved to an absolute amount — see {@link com.kaknnea.pos.domain.Sale#getInvoiceDiscount()}. */
+        private BigDecimal invoiceDiscount;
         private String createdAt;
         private String updatedAt;
         private List<LineResponse> items;
@@ -104,6 +109,19 @@ public class HeldTicketDtos {
 
         /** "POS" (staff-entered), "CUSTOMER" (QR self-order), or "WAITER" — see Sale.orderSource. */
         private String orderSource;
+
+        /**
+         * Staff review of a customer/waiter-submitted order — SUBMITTED,
+         * ACCEPTED, REJECTED, or null for a sale never submitted through
+         * that flow. Orthogonal to {@link #status} (a rejected ticket stays
+         * whatever status it already had, e.g. HOLD — see
+         * Sale.acceptanceStatus's doc comment), so the POS UI needs this
+         * field to tell a rejected held ticket apart from a normal one.
+         */
+        private String acceptanceStatus;
+
+        /** When {@link #acceptanceStatus} is REJECTED, when that happened; null otherwise. */
+        private String rejectedAt;
     }
 
     @Data

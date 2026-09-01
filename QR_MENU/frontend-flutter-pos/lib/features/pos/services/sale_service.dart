@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
+import '../models/dining_session_models.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // DTOs
@@ -42,6 +43,16 @@ class SaleResponse {
   /// held tickets were settled together in one "Pay Bill" tap; see
   /// SaleService.stampBillNumber (backend).
   final String? billNumber;
+
+  /// The shared combined multi-table "Pay Bill" number this Sale was
+  /// settled under (e.g. "CBILL-2026-00048"), if any — null for a sale paid
+  /// alone or as part of a single-table bill. Several sales across
+  /// DIFFERENT tables share one combinedBillNumber when their tables were
+  /// paid together in one "Pay Bill" tap; see
+  /// SaleService.stampCombinedBillNumber (backend). Distinct from
+  /// [billNumber], which each table still keeps its own value of even when
+  /// paid combined.
+  final String? combinedBillNumber;
   final String status;
   final double grandTotal;
   final double paidAmount;
@@ -51,6 +62,12 @@ class SaleResponse {
   final String? createdAt;
   final String? currency;
   final List<PaymentSummary> payments;
+
+  /// The table this order was placed for — null for a walk-in/takeaway
+  /// sale with no table. Mirrors `Sale.table`/`SaleDtos.SaleResponse
+  /// .tableId`/`.tableNumber` (backend).
+  final int? tableId;
+  final String? tableNumber;
 
   /// ISO-8601 instant this credit sale is due — null for a non-credit sale.
   final String? creditDueAt;
@@ -74,6 +91,7 @@ class SaleResponse {
     required this.id,
     this.invoiceNumber,
     this.billNumber,
+    this.combinedBillNumber,
     required this.status,
     required this.grandTotal,
     required this.paidAmount,
@@ -87,6 +105,8 @@ class SaleResponse {
     this.creditExpiresAt,
     this.creditStatus,
     this.acceptanceStatus,
+    this.tableId,
+    this.tableNumber,
   });
 
   /// Remaining balance on this sale (never negative).
@@ -106,6 +126,7 @@ class SaleResponse {
       id: json['id'] as int,
       invoiceNumber: json['invoiceNumber'] as String?,
       billNumber: json['billNumber'] as String?,
+      combinedBillNumber: json['combinedBillNumber'] as String?,
       status: json['status'] as String? ?? '',
       grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
       paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
@@ -122,6 +143,8 @@ class SaleResponse {
       creditExpiresAt: json['creditExpiresAt'] as String?,
       creditStatus: json['creditStatus'] as String?,
       acceptanceStatus: json['acceptanceStatus'] as String?,
+      tableId: json['tableId'] as int?,
+      tableNumber: json['tableNumber'] as String?,
     );
   }
 }
@@ -175,11 +198,47 @@ class SaleService {
     return SaleResponse.fromJson(data);
   }
 
+  /// Updates an existing (unpaid) sale's lines/discount/etc. in place —
+  /// `PUT /api/pos/sales/{saleId}`. Used to sync a resumed held ticket's
+  /// cart back onto its own Sale row before paying it directly, instead of
+  /// creating a second Sale for the same order (see payment_screen.dart's
+  /// `_submitSaleToBackend`/`_submitCreditSale`).
+  Future<SaleResponse> updateSale(
+      int saleId, Map<String, dynamic> request) async {
+    final data = await _api.put('/api/pos/sales/$saleId', data: request)
+        as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
   Future<SaleResponse> paySale(
       int saleId, List<Map<String, dynamic>> payments) async {
     final data = await _api.post('/api/pos/sales/$saleId/pay',
         data: {'payments': payments}) as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
+  }
+
+  /// Combined bill view for [billNumber] (e.g. "BILL-2026-00039") — `GET
+  /// /api/pos/sales/bill/{billNumber}`. Unlike [getSale]/[getReceipt] (one
+  /// Sale each), this aggregates every Sale a "Pay Bill"/credit settlement
+  /// stamped with that number back into the one combined view it was shown
+  /// as right after paying — see SaleService#getBillByNumber (backend).
+  Future<BillDetailResponse> getBillByNumber(String billNumber) async {
+    final data = await _api.get('/api/pos/sales/bill/$billNumber')
+        as Map<String, dynamic>;
+    return BillDetailResponse.fromJson(data);
+  }
+
+  /// Combined multi-table bill view for [combinedBillNumber] (e.g.
+  /// "CBILL-2026-00048") — `GET /api/pos/sales/combined-bill/
+  /// $combinedBillNumber`. [getBillByNumber]'s counterpart for a bill that
+  /// covered more than one table; the response's `tableSections` keeps each
+  /// table's items distinct instead of flattening them together.
+  Future<BillDetailResponse> getCombinedBillByNumber(
+      String combinedBillNumber) async {
+    final data =
+        await _api.get('/api/pos/sales/combined-bill/$combinedBillNumber')
+            as Map<String, dynamic>;
+    return BillDetailResponse.fromJson(data);
   }
 
   Future<SaleResponse> getSale(int saleId) async {
@@ -274,6 +333,22 @@ class SaleService {
         'managerEmail': managerEmail,
       if (managerPassword != null && managerPassword.isNotEmpty)
         'managerPassword': managerPassword,
+    }) as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
+  /// Reverses a mistaken void/delete — `POST /api/pos/sales/{id}/restore`.
+  /// Requires a manager's own credentials, same step-up-approval shape as
+  /// [refundSale]'s `managerEmail`/`managerPassword` — see
+  /// `SaleService#restore`'s doc comment (backend) for why.
+  Future<SaleResponse> restoreSale(
+    int saleId, {
+    required String managerEmail,
+    required String managerPassword,
+  }) async {
+    final data = await _api.post('/api/pos/sales/$saleId/restore', data: {
+      'managerEmail': managerEmail,
+      'managerPassword': managerPassword,
     }) as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
   }

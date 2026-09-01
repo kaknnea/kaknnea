@@ -41,6 +41,12 @@ dependencies:
   # frontend-flutter-pos already depends on.
   uuid: ^4.2.1
 
+  # Live "menu changed, please refetch" push over the public /ws/catalog
+  # feed — same package/pinned version frontend-flutter-pos and
+  # frontend_flutter_waiter_order already use for their own (staff-only)
+  # WebSocket connections; confirmed WASM-compatible for `flutter build web`.
+  web_socket_channel: ^3.0.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

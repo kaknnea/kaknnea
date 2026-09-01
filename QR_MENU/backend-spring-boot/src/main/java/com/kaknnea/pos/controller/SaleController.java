@@ -114,6 +114,14 @@ public class SaleController {
         return saleService.voidSale(id, reason);
     }
 
+    /** Reverses a mistaken void/delete — see SaleService#restore's doc comment. */
+    @PostMapping("/{id}/restore")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public SaleDtos.SaleResponse restore(@PathVariable Long id,
+            @Valid @RequestBody SaleDtos.RestoreRequest request) {
+        return saleService.restore(id, request);
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public SaleDtos.SaleResponse deleteSale(@PathVariable Long id,
@@ -159,6 +167,20 @@ public class SaleController {
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt(@PathVariable Long id) {
         return saleService.receipt(id);
+    }
+
+    /** Combined bill view by billNumber (e.g. "BILL-2026-00039") — see SaleService#getBillByNumber's doc comment. Never collides with GET /{id} above: that pattern only ever matches a single path segment, this one always has two ("bill" + the number). */
+    @GetMapping("/bill/{billNumber}")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public com.kaknnea.pos.dto.DiningSessionDtos.BillDetailResponse billByNumber(@PathVariable String billNumber) {
+        return saleService.getBillByNumber(billNumber);
+    }
+
+    /** Combined multi-table bill view by combinedBillNumber (e.g. "CBILL-2026-00048") — see SaleService#getCombinedBillByNumber's doc comment. */
+    @GetMapping("/combined-bill/{combinedBillNumber}")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public com.kaknnea.pos.dto.DiningSessionDtos.BillDetailResponse combinedBillByNumber(@PathVariable String combinedBillNumber) {
+        return saleService.getCombinedBillByNumber(combinedBillNumber);
     }
 
     @GetMapping(value = "/{id}/invoice.pdf", produces = "application/pdf")

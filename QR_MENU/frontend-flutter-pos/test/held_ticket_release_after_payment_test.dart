@@ -1,18 +1,23 @@
 // Regression coverage for a reported bug: after successfully paying for a
 // held ticket, the ticket kept showing up in the Held Tickets list as if
 // nothing had happened. Root cause: `HeldTicketNotifier.releaseTicketById`
-// (called from payment_screen.dart on payment success) was fire-and-forget
-// (`unawaited`) and its own try/catch swallowed any failure completely
-// silently — no log, no return value, nothing surfaced to the cashier or
-// to logs. A failed DELETE request (network hiccup, etc.) therefore left a
-// fully-paid ticket sitting in the held list forever with zero indication
-// of why.
+// was fire-and-forget (`unawaited`) and its own try/catch swallowed any
+// failure completely silently — no log, no return value, nothing surfaced
+// to the cashier or to logs. A failed DELETE request (network hiccup, etc.)
+// therefore left a fully-paid ticket sitting in the held list forever with
+// zero indication of why.
 //
-// The fix: `releaseTicketById` now returns `bool` (true = actually
-// released) and logs on failure, and payment_screen.dart awaits it and
-// warns the cashier instead of firing-and-forgetting. These tests lock in
-// both halves: the happy path actually removes the ticket, and a backend
-// failure is reported as `false` instead of being swallowed.
+// The fix (at the time): `releaseTicketById` now returns `bool` (true =
+// actually released) and logs on failure. These tests lock in both halves:
+// the happy path actually removes the ticket, and a backend failure is
+// reported as `false` instead of being swallowed. `releaseTicketById`
+// itself is exercised directly here as a standalone unit, so both cases
+// still hold — it's kept as a general "void this ticket" primitive even
+// though payment_screen.dart no longer calls it on the paid-ticket path
+// (paying a resumed held ticket now updates-then-pays its own existing
+// Sale row in place via `HeldTicketNotifier.markTicketPaid`, so the
+// ticket's TKT- number survives instead of the paid receipt becoming a
+// brand-new SR- sale — see payment_screen.dart's `_submitSaleToBackend`).
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

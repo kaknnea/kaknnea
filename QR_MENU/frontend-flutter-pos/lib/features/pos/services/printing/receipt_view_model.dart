@@ -53,6 +53,46 @@ class ReceiptRoundGroup {
   double get subtotal => lines.fold(0.0, (sum, l) => sum + l.lineTotal);
 }
 
+/// One ticket's (order's) worth of lines on a combined "Pay Bill" receipt,
+/// with its own Subtotal/Discount/Total — see [ReceiptViewModel.ticketGroups]
+/// and [ReceiptTableGroup]. Unlike [ReceiptRoundGroup] (order-ROUNDS within
+/// ONE sale's own receipt), this groups lines from SEVERAL underlying Sales
+/// settled together under one bill number, each keeping its own totals so
+/// the source of every line stays traceable. [discountAmount] can't be
+/// derived from [lines] (an invoice-level discount isn't baked into any one
+/// line's [ReceiptLineViewModel.lineTotal]) — always comes from the backend.
+class ReceiptTicketGroup {
+  const ReceiptTicketGroup({
+    required this.ticketNumber,
+    required this.lines,
+    required this.subtotal,
+    required this.discountAmount,
+    required this.total,
+  });
+
+  /// The order's own invoice number (e.g. "TKT-2026-00073") — renderers
+  /// fall back to a generic "Ticket N" label when null.
+  final String? ticketNumber;
+  final List<ReceiptLineViewModel> lines;
+  final double subtotal;
+  final double discountAmount;
+  final double total;
+}
+
+/// One table's worth of ticket groups on a combined MULTI-table bill — see
+/// [ReceiptViewModel.tableGroups]. Only set when a bill spans more than one
+/// table; a single-table bill uses [ReceiptViewModel.ticketGroups] directly
+/// with no table heading.
+class ReceiptTableGroup {
+  const ReceiptTableGroup({
+    required this.tableNumber,
+    required this.tickets,
+  });
+
+  final String? tableNumber;
+  final List<ReceiptTicketGroup> tickets;
+}
+
 /// Which financial adjustment a [ReceiptAdjustment] row represents. Kept
 /// separate from display text — [ReceiptAdjustmentTypeLabel.labelFrom] below
 /// is the one place that maps a type to its localized word, shared by every
@@ -168,6 +208,8 @@ class ReceiptViewModel {
     this.customerName,
     this.tableNumber,
     required this.lines,
+    this.ticketGroups,
+    this.tableGroups,
     required this.subtotal,
     this.discountAmount = 0,
     this.taxAmount = 0,
@@ -208,6 +250,20 @@ class ReceiptViewModel {
   final String? customerName;
   final String? tableNumber;
   final List<ReceiptLineViewModel> lines;
+
+  /// Set only on a combined "Pay Bill" receipt for a SINGLE table — [lines]
+  /// grouped by underlying order, each with its own Subtotal/Discount/Total
+  /// (see [ReceiptTicketGroup]). Null renders [lines] flat (or via
+  /// [roundGroups]), same as before this existed. Mutually exclusive with
+  /// [tableGroups] — a multi-table bill sets that instead, nesting ticket
+  /// groups one level deeper under each table.
+  final List<ReceiptTicketGroup>? ticketGroups;
+
+  /// Set only on a combined MULTI-table "Pay Bill" receipt — each table's
+  /// own [ReceiptTicketGroup]s under a table heading. Takes precedence over
+  /// [ticketGroups]/[roundGroups] in every renderer when non-null.
+  final List<ReceiptTableGroup>? tableGroups;
+
   final double subtotal;
   final double discountAmount;
   final double taxAmount;
@@ -583,6 +639,14 @@ class ReceiptViewModel {
     required AppLanguage language,
     required AppLocalizations l10n,
     required List<DiningSessionBillItem> items,
+    /// This bill's items grouped by underlying order — see
+    /// [ReceiptTicketGroup]. Ignored when [tableSections] is given (a
+    /// multi-table bill nests ticket groups under each table instead).
+    List<BillTicketSummary>? tickets,
+    /// Set only for a combined MULTI-table bill — each table's own tickets,
+    /// kept distinct under its own heading. Takes precedence over [tickets]
+    /// when non-null.
+    List<TableBillSection>? tableSections,
     required double subtotal,
     double taxAmount = 0,
     required double total,
@@ -617,21 +681,18 @@ class ReceiptViewModel {
       time: saleTime ?? '',
       cashierName: cashierName.isNotEmpty ? cashierName : null,
       tableNumber: tableNumber,
-      lines: items
-          .map((item) => ReceiptLineViewModel(
-                // Only the English name is available here — the backend's
-                // combined-bill DTO (`DiningSessionDtos.BillItem`) carries
-                // `productNameEn` only, unlike a single Sale's receipt line,
-                // which resolves the active UI language. Not something this
-                // read model can fix without a backend change.
-                name: item.productNameEn ?? '',
-                qty: item.quantity,
-                unitPrice: item.unitPrice,
-                lineTotal: item.lineTotal,
-                modifierSummary: item.modifierSummary,
-                note: item.note,
-              ))
-          .toList(),
+      lines: items.map(_sessionBillLine).toList(),
+      ticketGroups: tableSections == null && tickets != null && tickets.isNotEmpty
+          ? tickets.map(_sessionBillTicketGroup).toList()
+          : null,
+      tableGroups: tableSections != null && tableSections.isNotEmpty
+          ? tableSections
+              .map((section) => ReceiptTableGroup(
+                    tableNumber: section.tableNumber,
+                    tickets: section.tickets.map(_sessionBillTicketGroup).toList(),
+                  ))
+              .toList()
+          : null,
       subtotal: subtotal,
       taxAmount: taxAmount,
       total: total,
@@ -646,3 +707,30 @@ class ReceiptViewModel {
     );
   }
 }
+
+/// Shared by [ReceiptViewModel.fromSessionBill] for both the flat [lines]
+/// list and every [ReceiptTicketGroup]'s own lines, so a line built once
+/// for the flat fallback and once for its ticket group can never drift.
+ReceiptLineViewModel _sessionBillLine(DiningSessionBillItem item) =>
+    ReceiptLineViewModel(
+      // Only the English name is available here — the backend's
+      // combined-bill DTO (`DiningSessionDtos.BillItem`) carries
+      // `productNameEn` only, unlike a single Sale's receipt line, which
+      // resolves the active UI language. Not something this read model
+      // can fix without a backend change.
+      name: item.productNameEn ?? '',
+      qty: item.quantity,
+      unitPrice: item.unitPrice,
+      lineTotal: item.lineTotal,
+      modifierSummary: item.modifierSummary,
+      note: item.note,
+    );
+
+ReceiptTicketGroup _sessionBillTicketGroup(BillTicketSummary ticket) =>
+    ReceiptTicketGroup(
+      ticketNumber: ticket.saleNumber,
+      lines: ticket.items.map(_sessionBillLine).toList(),
+      subtotal: ticket.subtotal,
+      discountAmount: ticket.discountAmount,
+      total: ticket.grandTotal,
+    );

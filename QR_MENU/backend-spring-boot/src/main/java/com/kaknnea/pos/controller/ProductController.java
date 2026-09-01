@@ -61,6 +61,23 @@ public class ProductController {
         return productService.create(request);
     }
 
+    /**
+     * Literal segments, never collides with GET /{id} below — Spring's path
+     * matching ranks a literal segment as more specific than a {variable}
+     * one, so "generate-sku"/"generate-barcode" never get parsed as an id.
+     */
+    @GetMapping("/generate-sku")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    public java.util.Map<String, String> generateSku() {
+        return java.util.Map.of("sku", productService.generateSku());
+    }
+
+    @GetMapping("/generate-barcode")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    public java.util.Map<String, String> generateBarcode() {
+        return java.util.Map.of("barcode", productService.generateBarcode());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
     public ProductDtos.ProductResponse getById(@PathVariable Long id) {

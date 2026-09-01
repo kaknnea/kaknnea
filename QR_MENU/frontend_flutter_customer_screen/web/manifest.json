@@ -1,6 +1,6 @@
 {
-    "name": "CUSTOMER DISPLAY",
-    "short_name": "CUSTOMER DISPLAY",
+    "name": "K.Order Display",
+    "short_name": "K.Order Display",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#009CBD",

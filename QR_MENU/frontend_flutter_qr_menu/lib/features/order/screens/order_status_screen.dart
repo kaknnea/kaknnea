@@ -14,8 +14,8 @@ import '../../table/widgets/status_message_view.dart';
 import '../../table/widgets/table_header.dart';
 
 /// `/table/:token/order/:saleId` — optional simple status view. Only ever
-/// shows the 3 honest customer-facing statuses the backend returns: SENT,
-/// COMPLETED, CANCELLED — no invented "preparing"/"ready" states.
+/// shows the 4 honest customer-facing statuses the backend returns: SENT,
+/// COMPLETED, CANCELLED, REJECTED — no invented "preparing"/"ready" states.
 class OrderStatusScreen extends ConsumerStatefulWidget {
   const OrderStatusScreen({
     super.key,
@@ -136,6 +136,12 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
                 l10n.orderStatusCancelled,
                 l10n.orderStatusCancelledDesc,
                 Icons.cancel,
+                theme.colorScheme.error,
+              ),
+              OrderStatus.rejected => (
+                l10n.orderStatusRejected,
+                l10n.orderStatusRejectedDesc,
+                Icons.report_gmailerrorred,
                 theme.colorScheme.error,
               ),
             };

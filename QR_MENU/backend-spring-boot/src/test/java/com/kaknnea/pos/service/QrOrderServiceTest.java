@@ -6,7 +6,6 @@ import com.kaknnea.pos.domain.ModifierOption;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.RestaurantTable;
 import com.kaknnea.pos.domain.Sale;
-import com.kaknnea.pos.domain.SaleLine;
 import com.kaknnea.pos.domain.TicketOperationLog;
 import com.kaknnea.pos.dto.ProductDtos;
 import com.kaknnea.pos.dto.QrPublicDtos;
@@ -150,7 +149,6 @@ class QrOrderServiceTest {
         when(tableRepository.findByQrToken("tok")).thenReturn(Optional.of(table));
         when(ticketOperationLogRepository.findFirstByActionAndIdempotencyKeyOrderByIdDesc(any(), any()))
                 .thenReturn(Optional.empty());
-        when(saleRepository.findOpenQrSalesForTable(15L)).thenReturn(List.of());
         when(productRepository.findById(1L)).thenReturn(Optional.of(product(1L, BigDecimal.valueOf(7000), true, true)));
 
         QrPublicDtos.QrOrderResponse response = qrOrderService.submitOrder(request("tok", "round-1", item(1L, 2)));
@@ -170,43 +168,30 @@ class QrOrderServiceTest {
     }
 
     @Test
-    void submitOrder_appendsToExistingOpenSale_ratherThanCreatingNew() {
+    void submitOrder_secondSubmissionForSameTable_alwaysCreatesItsOwnSale() {
         RestaurantTable table = table("tok", "OCCUPIED", true);
-        Sale existing = new Sale();
-        existing.setId(900L);
-        existing.setStatus("HOLD");
-        existing.setOrderSource("CUSTOMER");
-        existing.setSaleNumber("TKT-2026-00900");
-        existing.setTable(table);
-        SaleLine existingLine = new SaleLine();
-        existingLine.setProduct(product(1L, BigDecimal.valueOf(7000), true, true));
-        existingLine.setQuantity(BigDecimal.ONE);
-        existingLine.setUnitPrice(BigDecimal.valueOf(7000));
-        existingLine.setTaxRate(0);
-        existingLine.setLineDiscount(BigDecimal.ZERO);
-        existingLine.setLineTotal(BigDecimal.valueOf(7000));
-        existing.setLines(new ArrayList<>(List.of(existingLine)));
-        existing.setSubtotal(BigDecimal.valueOf(7000));
-        existing.setGrandTotal(BigDecimal.valueOf(7000));
 
         when(tableRepository.findByQrToken("tok")).thenReturn(Optional.of(table));
         when(ticketOperationLogRepository.findFirstByActionAndIdempotencyKeyOrderByIdDesc(any(), any()))
                 .thenReturn(Optional.empty());
-        when(saleRepository.findOpenQrSalesForTable(15L)).thenReturn(List.of(existing));
         when(productRepository.findById(2L)).thenReturn(Optional.of(product(2L, BigDecimal.valueOf(5000), true, true)));
 
         QrPublicDtos.QrOrderResponse response = qrOrderService.submitOrder(request("tok", "round-2", item(2L, 1)));
 
-        assertFalse(response.isCreated());
-        assertEquals(2, response.getItemCount());
-        assertEquals(0, BigDecimal.valueOf(12000).compareTo(response.getGrandTotal()));
-        verify(broadcastService).broadcast(eq("QR_ORDER_UPDATED"), any(Sale.class), eq(1));
-        // Appending to an already-open sale is not a NEW order.
-        verify(broadcastService, never()).broadcast(eq("NEW_ORDER"), any(Sale.class), anyInt());
+        // Every submission is its own new order now — never appended onto
+        // a still-pending prior one (see QrOrderService#applyOrder's doc
+        // comment).
+        assertTrue(response.isCreated());
+        assertEquals(1, response.getItemCount());
+        assertEquals(0, BigDecimal.valueOf(5000).compareTo(response.getGrandTotal()));
+        verify(broadcastService).broadcast(eq("NEW_QR_ORDER"), any(Sale.class), eq(1));
+        verify(broadcastService).broadcast(eq("NEW_ORDER"), any(Sale.class), eq(1));
+        // Table already OCCUPIED — status save only happens on the
+        // AVAILABLE -> OCCUPIED transition.
         verify(tableRepository, never()).save(any());
-        // Reusing an already-open QR sale must not re-open/re-fetch a
-        // session — it keeps whatever session that sale was already on.
-        verify(diningSessionService, never()).getOrOpenActiveSession(any(), any());
+        // Every submission joins (or opens) the table's session fresh —
+        // it never skips this to reuse a previous Sale's session.
+        verify(diningSessionService).getOrOpenActiveSession(eq(table), isNull());
     }
 
     @Test
@@ -237,7 +222,6 @@ class QrOrderServiceTest {
         when(tableRepository.findByQrToken("tok")).thenReturn(Optional.of(table("tok", "AVAILABLE", true)));
         when(ticketOperationLogRepository.findFirstByActionAndIdempotencyKeyOrderByIdDesc(any(), any()))
                 .thenReturn(Optional.empty());
-        when(saleRepository.findOpenQrSalesForTable(15L)).thenReturn(List.of());
         when(productRepository.findById(1L)).thenReturn(Optional.of(product(1L, BigDecimal.TEN, false, true)));
 
         assertThrows(ApiException.class, () -> qrOrderService.submitOrder(request("tok", "round-3", item(1L, 1))));
@@ -265,7 +249,6 @@ class QrOrderServiceTest {
         when(tableRepository.findByQrToken("tok")).thenReturn(Optional.of(table("tok", "AVAILABLE", true)));
         when(ticketOperationLogRepository.findFirstByActionAndIdempotencyKeyOrderByIdDesc(any(), any()))
                 .thenReturn(Optional.empty());
-        when(saleRepository.findOpenQrSalesForTable(15L)).thenReturn(List.of());
         when(productRepository.findById(1L)).thenReturn(Optional.of(productWithModifier));
 
         ApiException ex = assertThrows(ApiException.class,
@@ -299,7 +282,6 @@ class QrOrderServiceTest {
         when(tableRepository.findByQrToken("tok")).thenReturn(Optional.of(table("tok", "AVAILABLE", true)));
         when(ticketOperationLogRepository.findFirstByActionAndIdempotencyKeyOrderByIdDesc(any(), any()))
                 .thenReturn(Optional.empty());
-        when(saleRepository.findOpenQrSalesForTable(15L)).thenReturn(List.of());
         when(productRepository.findById(1L)).thenReturn(Optional.of(productWithModifier));
 
         QrPublicDtos.OrderItemRequest badItem = item(1L, 1);
@@ -325,10 +307,9 @@ class QrOrderServiceTest {
         when(tableRepository.findByQrToken("tok")).thenReturn(Optional.of(table("tok", "AVAILABLE", true)));
         when(ticketOperationLogRepository.findFirstByActionAndIdempotencyKeyOrderByIdDesc(any(), any()))
                 .thenReturn(Optional.empty());
-        when(saleRepository.findOpenQrSalesForTable(15L)).thenReturn(List.of());
         when(productRepository.findById(1L)).thenReturn(Optional.of(product(1L, BigDecimal.valueOf(7000), true, true)));
         doThrow(new ApiException("Insufficient stock for Iced Coffee. Available: 0, requested: 5"))
-                .when(saleService).validateStockAvailable(any(Sale.class));
+                .when(saleService).validateStockAvailableConsideringOpenOrders(any(Sale.class));
 
         ApiException ex = assertThrows(ApiException.class,
                 () -> qrOrderService.submitOrder(request("tok", "round-7", item(1L, 5))));
@@ -343,13 +324,12 @@ class QrOrderServiceTest {
         when(tableRepository.findByQrToken("tok")).thenReturn(Optional.of(table));
         when(ticketOperationLogRepository.findFirstByActionAndIdempotencyKeyOrderByIdDesc(any(), any()))
                 .thenReturn(Optional.empty());
-        when(saleRepository.findOpenQrSalesForTable(15L)).thenReturn(List.of());
         when(productRepository.findById(1L)).thenReturn(Optional.of(product(1L, BigDecimal.valueOf(7000), true, true)));
 
         QrPublicDtos.QrOrderResponse response = qrOrderService.submitOrder(request("tok", "round-8", item(1L, 1)));
 
         assertTrue(response.isCreated());
-        verify(saleService).validateStockAvailable(any(Sale.class));
+        verify(saleService).validateStockAvailableConsideringOpenOrders(any(Sale.class));
         verify(saleRepository, atLeastOnce()).save(any(Sale.class));
     }
 

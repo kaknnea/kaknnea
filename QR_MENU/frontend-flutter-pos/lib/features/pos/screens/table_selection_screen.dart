@@ -119,10 +119,25 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
     );
   }
 
-  void _confirm() {
+  Future<void> _confirm() async {
+    final cartState = ref.read(cartProvider);
+    final table = _pending;
+
+    // The cart may already be mid-resume of a ticket from a DIFFERENT
+    // table (the cashier tapped this picker without first hitting Hold or
+    // Clear on that ticket). Applying the new table selection below would
+    // otherwise silently strand that ticket `in_progress` forever — put it
+    // back on hold first, same as [restoreTicket] does when resuming a
+    // second ticket over a first. Not needed when the pending table is the
+    // same one the resumed ticket already belongs to (nothing being
+    // abandoned).
+    if (cartState.heldTicketId != null && cartState.tableId != table?.id) {
+      await ref.read(heldTicketProvider.notifier).cancelResume();
+    }
+    if (!mounted) return;
+
     final selectionNotifier = ref.read(tableSelectionProvider.notifier);
     final cartNotifier = ref.read(cartProvider.notifier);
-    final table = _pending;
     if (table == null) {
       selectionNotifier.select(null);
       cartNotifier.clearTable();

@@ -67,6 +67,7 @@ public class SaleService {
     private final DiningSessionService diningSessionService;
     private final QrOrderBroadcastService broadcastService;
     private final KitchenTicketService kitchenTicketService;
+    private final OrderAuditLogService orderAuditLogService;
 
     public SaleService(SaleRepository saleRepository,
             ProductRepository productRepository,
@@ -92,7 +93,8 @@ public class SaleService {
             CurrencySettingRepository currencySettingRepository,
             DiningSessionService diningSessionService,
             QrOrderBroadcastService broadcastService,
-            KitchenTicketService kitchenTicketService) {
+            KitchenTicketService kitchenTicketService,
+            OrderAuditLogService orderAuditLogService) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.stockItemRepository = stockItemRepository;
@@ -118,6 +120,7 @@ public class SaleService {
         this.diningSessionService = diningSessionService;
         this.broadcastService = broadcastService;
         this.kitchenTicketService = kitchenTicketService;
+        this.orderAuditLogService = orderAuditLogService;
     }
 
     /** The KHR-per-USD rate currently configured in Settings, or null if KHR isn't set up. */
@@ -229,6 +232,7 @@ public class SaleService {
 
         Sale saved = saleRepository.save(sale);
         persistInvoiceDiscount(saved, discount);
+        orderAuditLogService.record(saved, saved.getDiningSession(), actor, OrderAuditLogService.SOURCE_POS_APP);
         return toResponse(saved);
     }
 
@@ -286,7 +290,15 @@ public class SaleService {
         return toResponse(saved);
     }
 
-    /** Rejects a customer/waiter-submitted order (SUBMITTED -&gt; REJECTED). See {@link #accept}'s doc comment. */
+    /**
+     * Rejects a customer/waiter-submitted order (SUBMITTED -&gt; REJECTED).
+     * See {@link #accept}'s doc comment. Broadcasts {@code ORDER_REJECTED}
+     * (see {@link QrOrderBroadcastService#broadcastOrderRejected}) so the
+     * Waiter app and other POS terminals learn the order was rejected
+     * instead of it silently sitting there — the same "broadcast after
+     * save, inside this transaction" placement {@link #accept} uses for
+     * {@code ORDER_ACCEPTED}.
+     */
     @Transactional
     public SaleDtos.SaleResponse reject(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
@@ -294,7 +306,9 @@ public class SaleService {
         sale.setAcceptanceStatus("REJECTED");
         sale.setRejectedAt(Instant.now());
         sale.setRejectedBy(currentActorOrNull());
-        return toResponse(saleRepository.save(sale));
+        Sale saved = saleRepository.save(sale);
+        broadcastService.broadcastOrderRejected(saved);
+        return toResponse(saved);
     }
 
     /**
@@ -464,6 +478,82 @@ public class SaleService {
             auditService.log(actor, "SALE_CREDIT_CANCELLED", "Sale", String.valueOf(saved.getId()), null, saved);
         }
         return toResponse(saved);
+    }
+
+    /**
+     * Reverses a mistaken cancellation — the inverse of {@link #voidSale}/
+     * {@link HeldTicketService#softDelete}, for a cashier who voided/deleted
+     * a ticket by accident and wants to bring it back editable exactly as
+     * it was.
+     *
+     * <p>Deliberately limited to a ticket that was never actually paid
+     * (({@code !sale.isStockApplied()}): the app's real void path —
+     * "Delete ticket" in the Held Tickets dialog, {@link
+     * HeldTicketService#softDelete} — only ever acts on a still-HOLD/
+     * IN_PROGRESS/DRAFT ticket, so every voided ticket a cashier will
+     * actually encounter here has never had stock deducted or a payment
+     * recorded. A sale voided via {@link #voidSale} AFTER reaching PAID —
+     * which this app's UI never actually does, but the endpoint allows —
+     * would need stock reversal and payment-record handling this method
+     * doesn't attempt, so it's refused rather than silently mishandled.
+     *
+     * <p>Requires manager approval ({@link #verifyRestoreApproval}), same
+     * step-up-credentials shape {@link #verifyRefundApproval} uses —
+     * un-cancelling an order is sensitive the same way refunding one is.
+     *
+     * <p>Re-resolves the table's dining session via {@link
+     * DiningSessionService#getOrOpenActiveSession} rather than reusing
+     * {@code sale.getDiningSession()} as-is — that session may have since
+     * closed (the table was freed and reseated) — joining whatever session
+     * is open for the table *now* (or opening a new one) is the same rule
+     * every other "attach this ticket to its table" path already follows
+     * (see {@code HeldTicketService.upsert}'s identical call).
+     */
+    @Transactional
+    public SaleDtos.SaleResponse restore(Long id, SaleDtos.RestoreRequest request) {
+        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        if (!"VOID".equals(sale.getStatus())) {
+            throw new ApiException("Only a voided ticket can be restored");
+        }
+        if (sale.isStockApplied()) {
+            throw new ApiException("This order was already paid before being cancelled — it can't be restored");
+        }
+        verifyRestoreApproval(request);
+
+        sale.setStatus("HOLD");
+        sale.setClosedReason(null);
+        RestaurantTable table = sale.getTable();
+        if (table != null) {
+            var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+            sale.setDiningSession(diningSessionService.getOrOpenActiveSession(table, actor));
+            if ("AVAILABLE".equals(table.getStatus())) {
+                table.setStatus("OCCUPIED");
+                tableRepository.save(table);
+            }
+        }
+        Sale saved = saleRepository.save(sale);
+        var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        auditService.log(actor, "SALE_RESTORE", "Sale", String.valueOf(saved.getId()), null, saved);
+        return toResponse(saved);
+    }
+
+    private void verifyRestoreApproval(SaleDtos.RestoreRequest request) {
+        if (request == null || request.getManagerEmail() == null || request.getManagerEmail().isBlank()) {
+            throw new ApiException("Manager email is required to restore a voided order");
+        }
+        if (request.getManagerPassword() == null || request.getManagerPassword().isBlank()) {
+            throw new ApiException("Manager password is required to restore a voided order");
+        }
+        User manager = userRepository.findByEmail(request.getManagerEmail())
+                .orElseThrow(() -> new ApiException("Manager not found"));
+        boolean isManager = manager.getRoles().stream()
+                .anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()) || "ADMIN".equals(r.getName()));
+        if (!isManager) {
+            throw new ApiException("User does not have manager privileges");
+        }
+        if (!passwordEncoder.matches(request.getManagerPassword(), manager.getPasswordHash())) {
+            throw new ApiException("Invalid manager credentials");
+        }
     }
 
     @Transactional
@@ -782,6 +872,18 @@ public class SaleService {
         }
     }
 
+    private void stampCombinedBillNumber(List<Long> saleIds, String combinedBillNumber) {
+        if (combinedBillNumber == null) {
+            return;
+        }
+        for (Long saleId : saleIds) {
+            saleRepository.findById(saleId).ifPresent(sale -> {
+                sale.setCombinedBillNumber(combinedBillNumber);
+                saleRepository.save(sale);
+            });
+        }
+    }
+
     private List<DiningSessionDtos.BillPaymentLine> toBillPaymentLines(List<SaleDtos.PaymentRequest> paymentLines) {
         return paymentLines.stream().map(pr -> {
             DiningSessionDtos.BillPaymentLine line = new DiningSessionDtos.BillPaymentLine();
@@ -840,6 +942,7 @@ public class SaleService {
         receipt.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
         receipt.setSaleIds(paidSaleIds);
         receipt.setItems(ctx.bill.getItems());
+        receipt.setTickets(ctx.bill.getTickets());
         receipt.setSubtotal(ctx.bill.getSubtotal());
         receipt.setTaxAmount(ctx.bill.getTaxAmount());
         receipt.setGrandTotal(ctx.bill.getGrandTotal());
@@ -911,6 +1014,15 @@ public class SaleService {
             }
         }
 
+        String combinedBillNumber = DocumentNumberUtil.combinedBillNumber(
+                contexts.stream().map(ctx -> ctx.session.getId()).min(Long::compareTo).orElseThrow());
+        // Every Sale across every table this combined payment covers shares
+        // this one number, distinct from each table's own billNumber below
+        // — see Sale.combinedBillNumber's doc comment. Without this, the
+        // number printed on the guest's receipt was never actually saved
+        // anywhere, so it could never be found or reprinted afterward.
+        stampCombinedBillNumber(paidSaleIds, combinedBillNumber);
+
         List<DiningSessionDtos.TableBillSection> tableSections = contexts.stream().map(ctx -> {
             String tableBillNumber = DocumentNumberUtil.billNumber(ctx.session);
             List<Long> tableSaleIds = ctx.billableSales.stream().map(Sale::getId).filter(paidSaleIdSet::contains).toList();
@@ -923,6 +1035,7 @@ public class SaleService {
             section.setBillNumber(tableBillNumber);
             section.setSaleIds(tableSaleIds);
             section.setItems(ctx.bill.getItems());
+            section.setTickets(ctx.bill.getTickets());
             section.setSubtotal(ctx.bill.getSubtotal());
             section.setTaxAmount(ctx.bill.getTaxAmount());
             section.setGrandTotal(ctx.bill.getGrandTotal());
@@ -930,8 +1043,7 @@ public class SaleService {
         }).toList();
 
         DiningSessionDtos.CombinedBillReceiptResponse receipt = new DiningSessionDtos.CombinedBillReceiptResponse();
-        receipt.setCombinedBillNumber(DocumentNumberUtil.combinedBillNumber(
-                contexts.stream().map(ctx -> ctx.session.getId()).min(Long::compareTo).orElseThrow()));
+        receipt.setCombinedBillNumber(combinedBillNumber);
         receipt.setTables(tableSections);
         receipt.setSubtotal(contexts.stream().map(ctx -> ctx.bill.getSubtotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
         receipt.setTaxAmount(contexts.stream().map(ctx -> ctx.bill.getTaxAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -1026,6 +1138,7 @@ public class SaleService {
         receipt.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
         receipt.setSaleIds(creditedSaleIds);
         receipt.setItems(ctx.bill.getItems());
+        receipt.setTickets(ctx.bill.getTickets());
         receipt.setSubtotal(ctx.bill.getSubtotal());
         receipt.setTaxAmount(ctx.bill.getTaxAmount());
         receipt.setGrandTotal(ctx.bill.getGrandTotal());
@@ -1448,18 +1561,68 @@ public class SaleService {
     }
 
     /**
-     * Exposes {@link #validateSaleStockAvailable} to QrOrderService, so a QR
-     * self-order runs through exactly the same stock check every POS
-     * create/hold/pay path already does — a tracked, depleted product
-     * cannot be submitted here even though nothing is actually deducted yet
-     * (stock deduction still only happens at payment time).
+     * Exposes {@link #validateSaleStockAvailable}'s per-line/bundle-expanded
+     * check, but against stock minus what every OTHER currently open Sale
+     * (held ticket, submitted/accepted QR or waiter order — see {@code
+     * SaleRepository.findReservedQuantitiesByProductIds}'s doc comment for
+     * the exact "open" definition) already claims on the same product, not
+     * just the raw store total. Called at order-placement time — {@code
+     * HeldTicketService.upsert}, {@code QrOrderService.applyOrder}, {@code
+     * WaiterOrderService.submitOrder} — so overselling is caught before the
+     * kitchen ever prepares it, instead of only surfacing at payment/credit
+     * time when the food may already be served and the bill can no longer
+     * be closed at all. No persistent reservation ledger: this is a live
+     * query, so cancelling/rejecting/editing an order frees its claim
+     * automatically the next time this runs.
+     *
+     * <p>{@code sale.getId()} is passed as the exclusion — null for a
+     * brand-new Sale (nothing to exclude), or the sale's own id when
+     * re-validating an existing held ticket/QR order being edited, so its
+     * own current claim is never counted against itself.
      */
-    public void validateStockAvailable(Sale sale) {
-        validateSaleStockAvailable(sale);
+    public void validateStockAvailableConsideringOpenOrders(Sale sale) {
+        Store store = resolveSaleStore(sale);
+        Map<Long, RequiredStock> requiredByProduct = computeRequiredStockByProduct(sale);
+        if (requiredByProduct.isEmpty()) {
+            return;
+        }
+        List<Long> productIds = requiredByProduct.keySet().stream().toList();
+        Map<Long, BigDecimal> reservedByOthers = new java.util.HashMap<>();
+        saleRepository.findReservedQuantitiesByProductIds(productIds, store.getId(), sale.getId())
+                .forEach(view -> reservedByOthers.put(view.getProductId(),
+                        view.getReservedQty() == null ? BigDecimal.ZERO : view.getReservedQty()));
+        for (RequiredStock required : requiredByProduct.values()) {
+            BigDecimal requiredStockQty = toStockUnitQuantity(required.product(), required.quantity());
+            StockItem stockItem = stockItemRepository
+                    .findByProductIdAndStoreId(required.product().getId(), store.getId())
+                    .orElseThrow(() -> new ApiException(insufficientStockMessage(required.product(), BigDecimal.ZERO, required.quantity())));
+            BigDecimal onHandStockQty = stockItem.getQuantity() == null ? BigDecimal.ZERO : stockItem.getQuantity();
+            BigDecimal reservedSaleQty = reservedByOthers.getOrDefault(required.product().getId(), BigDecimal.ZERO);
+            BigDecimal reservedStockQty = toStockUnitQuantity(required.product(), reservedSaleQty);
+            BigDecimal availableStockQty = onHandStockQty.subtract(reservedStockQty).max(BigDecimal.ZERO);
+            if (availableStockQty.compareTo(requiredStockQty) < 0) {
+                throw new ApiException(insufficientStockMessage(required.product(), availableStockQty, required.quantity()));
+            }
+        }
     }
 
     private void validateSaleStockAvailable(Sale sale) {
         Store store = resolveSaleStore(sale);
+        Map<Long, RequiredStock> requiredByProduct = computeRequiredStockByProduct(sale);
+        for (RequiredStock required : requiredByProduct.values()) {
+            BigDecimal requiredStockQty = toStockUnitQuantity(required.product(), required.quantity());
+            StockItem stockItem = stockItemRepository
+                    .findByProductIdAndStoreIdForUpdate(required.product().getId(), store.getId())
+                    .orElseThrow(() -> new ApiException(insufficientStockMessage(required.product(), BigDecimal.ZERO, required.quantity())));
+            BigDecimal available = stockItem.getQuantity() == null ? BigDecimal.ZERO : stockItem.getQuantity();
+            if (available.compareTo(requiredStockQty) < 0) {
+                throw new ApiException(insufficientStockMessage(required.product(), available, required.quantity()));
+            }
+        }
+    }
+
+    /** Per-line/bundle-expanded required quantity (in each product's own sale unit) for {@code sale} — shared by {@link #validateSaleStockAvailable} and {@link #validateStockAvailableConsideringOpenOrders}. */
+    private Map<Long, RequiredStock> computeRequiredStockByProduct(Sale sale) {
         Map<Long, RequiredStock> requiredByProduct = new LinkedHashMap<>();
         for (SaleLine line : sale.getLines()) {
             BigDecimal remainingToDeduct = remainingStockToDeduct(line);
@@ -1482,16 +1645,7 @@ public class SaleService {
             }
             addRequiredStock(requiredByProduct, line.getProduct(), remainingToDeduct);
         }
-        for (RequiredStock required : requiredByProduct.values()) {
-            BigDecimal requiredStockQty = toStockUnitQuantity(required.product(), required.quantity());
-            StockItem stockItem = stockItemRepository
-                    .findByProductIdAndStoreIdForUpdate(required.product().getId(), store.getId())
-                    .orElseThrow(() -> new ApiException(insufficientStockMessage(required.product(), BigDecimal.ZERO, required.quantity())));
-            BigDecimal available = stockItem.getQuantity() == null ? BigDecimal.ZERO : stockItem.getQuantity();
-            if (available.compareTo(requiredStockQty) < 0) {
-                throw new ApiException(insufficientStockMessage(required.product(), available, required.quantity()));
-            }
-        }
+        return requiredByProduct;
     }
 
     private void addRequiredStock(Map<Long, RequiredStock> requiredByProduct, Product product, BigDecimal quantity) {
@@ -2115,6 +2269,7 @@ public class SaleService {
         resp.setId(sale.getId());
         resp.setInvoiceNumber(displaySaleNumber(sale));
         resp.setBillNumber(sale.getBillNumber());
+        resp.setCombinedBillNumber(sale.getCombinedBillNumber());
         resp.setStatus(sale.getStatus());
         // Set currency from business settings
         try {
@@ -2125,7 +2280,7 @@ public class SaleService {
         }
         resp.setDisplayName(sale.getDisplayName());
         resp.setSubtotal(sale.getSubtotal());
-        resp.setDiscountAmount(sale.getDiscountAmount());
+        resp.setDiscountAmount(totalDiscountFor(sale));
         resp.setTaxRate(sale.getTaxRate());
         resp.setTaxAmount(sale.getTaxAmount());
         resp.setGrandTotal(sale.getGrandTotal());
@@ -2471,7 +2626,14 @@ public class SaleService {
                 .orElseThrow(() -> new ApiException("No store configured"));
     }
 
-    private void persistInvoiceDiscount(Sale sale, BigDecimal discount) {
+    /**
+     * Package-private (not private) so {@link HeldTicketService#upsert} can
+     * call this too — a held ticket's discount is entered/edited through
+     * that method, not through {@link #create}/{@link #update}, but still
+     * needs the same {@code SaleDiscount} audit row (read by the Discount
+     * report) that those two already create.
+     */
+    void persistInvoiceDiscount(Sale sale, BigDecimal discount) {
         sale.getDiscounts().clear();
         if (discount == null || discount.compareTo(BigDecimal.ZERO) <= 0)
             return;
@@ -2524,6 +2686,221 @@ public class SaleService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /**
+     * Rebuilds the combined bill view for a "Pay Bill"/credit settlement,
+     * looked up by the {@code billNumber} every Sale it covered was stamped
+     * with (see {@link #stampBillNumber}) — the Receipts screen otherwise
+     * only ever showed those Sales as separate TKT rows sharing a label,
+     * never the bill as a whole the way it was shown right after paying.
+     *
+     * <p>Deliberately does NOT reuse {@link DiningSessionService#buildOpenBill}/
+     * {@code billableSales} — those hard-filter to {@code status == "HOLD"}
+     * (i.e. still-unpaid), so calling them here on already-PAID/CREDIT
+     * Sales would silently return an empty bill instead of erroring. This
+     * aggregates every non-VOID Sale sharing the number instead, whatever
+     * its settled status.
+     *
+     * <p>A stamped bill is homogeneous in practice — settled via one
+     * {@link #settleBillableSales} (cash/card) or one credit loop
+     * ({@link #creditDiningSessionBill}) call, never a mix of both — so
+     * {@code paymentType} is derived from whichever status the underlying
+     * Sales actually carry, and only that half of {@link
+     * DiningSessionDtos.BillDetailResponse}'s fields gets populated.
+     */
+    @Transactional(readOnly = true)
+    public DiningSessionDtos.BillDetailResponse getBillByNumber(String billNumber) {
+        List<Sale> sales = saleRepository.findByBillNumberOrderByIdAsc(billNumber).stream()
+                .filter(sale -> !"VOID".equals(sale.getStatus()))
+                .toList();
+        if (sales.isEmpty()) {
+            throw new ApiException("Bill not found: " + billNumber);
+        }
+
+        BillAggregate agg = aggregateSales(sales);
+        Sale first = sales.get(0);
+        var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
+
+        DiningSessionDtos.BillDetailResponse resp = new DiningSessionDtos.BillDetailResponse();
+        resp.setBillNumber(billNumber);
+        resp.setTableId(first.getTable() == null ? null : first.getTable().getId());
+        resp.setTableNumber(first.getTable() == null ? null : first.getTable().getTableNumber());
+        resp.setSaleIds(agg.saleIds);
+        resp.setItems(agg.items);
+        resp.setTickets(agg.tickets);
+        resp.setSubtotal(agg.subtotal);
+        resp.setTaxAmount(agg.taxAmount);
+        resp.setGrandTotal(agg.grandTotal);
+        resp.setPaidAmount(agg.paidAmount);
+        resp.setCurrency(settings != null ? settings.getCurrency() : null);
+        applyBillSettlementFields(resp, first, agg);
+        return resp;
+    }
+
+    /**
+     * Combined-multi-table counterpart to {@link #getBillByNumber} — looked
+     * up by {@code combinedBillNumber} instead (see {@link
+     * #stampCombinedBillNumber}), and additionally groups the sales back out
+     * by table into {@link DiningSessionDtos.BillDetailResponse#getTableSections()}
+     * so a combined bill re-viewed later renders with the same per-table
+     * "TABLE V2 / TABLE V1" grouping it originally printed with, not a flat
+     * list that loses which items came from which table.
+     */
+    @Transactional(readOnly = true)
+    public DiningSessionDtos.BillDetailResponse getCombinedBillByNumber(String combinedBillNumber) {
+        List<Sale> sales = saleRepository.findByCombinedBillNumberOrderByIdAsc(combinedBillNumber).stream()
+                .filter(sale -> !"VOID".equals(sale.getStatus()))
+                .toList();
+        if (sales.isEmpty()) {
+            throw new ApiException("Bill not found: " + combinedBillNumber);
+        }
+
+        BillAggregate agg = aggregateSales(sales);
+        Sale first = sales.get(0);
+        var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
+
+        DiningSessionDtos.BillDetailResponse resp = new DiningSessionDtos.BillDetailResponse();
+        resp.setBillNumber(combinedBillNumber);
+        resp.setTableId(first.getTable() == null ? null : first.getTable().getId());
+        resp.setTableNumber(first.getTable() == null ? null : first.getTable().getTableNumber());
+        resp.setSaleIds(agg.saleIds);
+        resp.setItems(agg.items);
+        resp.setTickets(agg.tickets);
+        resp.setSubtotal(agg.subtotal);
+        resp.setTaxAmount(agg.taxAmount);
+        resp.setGrandTotal(agg.grandTotal);
+        resp.setPaidAmount(agg.paidAmount);
+        resp.setCurrency(settings != null ? settings.getCurrency() : null);
+        resp.setTableSections(buildTableSections(sales));
+        applyBillSettlementFields(resp, first, agg);
+        return resp;
+    }
+
+    /** Per-Sale accumulation shared by {@link #getBillByNumber}/{@link #getCombinedBillByNumber}/{@link #buildTableSections} — sums every Sale in [sales] into one aggregate (items/tickets/totals/credit-vs-paid), whatever its table. */
+    private static final class BillAggregate {
+        final List<DiningSessionDtos.BillItem> items = new ArrayList<>();
+        final List<DiningSessionDtos.BillTicketSummary> tickets = new ArrayList<>();
+        final List<Long> saleIds = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal taxAmount = BigDecimal.ZERO;
+        BigDecimal grandTotal = BigDecimal.ZERO;
+        BigDecimal paidAmount = BigDecimal.ZERO;
+        boolean isCredit = false;
+        Instant latestSettledAt = null;
+    }
+
+    private BillAggregate aggregateSales(List<Sale> sales) {
+        BillAggregate agg = new BillAggregate();
+        for (Sale sale : sales) {
+            agg.saleIds.add(sale.getId());
+            List<DiningSessionDtos.BillItem> ticketItems = new ArrayList<>();
+            for (SaleLine line : sale.getLines()) {
+                DiningSessionDtos.BillItem item = new DiningSessionDtos.BillItem();
+                item.setSaleId(sale.getId());
+                item.setSaleNumber(sale.getSaleNumber());
+                item.setOrderSource(sale.getOrderSource());
+                item.setProductId(line.getProduct() == null ? null : line.getProduct().getId());
+                item.setProductNameEn(line.getProduct() == null ? null : line.getProduct().getNameEn());
+                item.setQuantity(line.getQuantity());
+                item.setUnitPrice(line.getUnitPrice());
+                item.setLineTotal(line.getLineTotal());
+                item.setModifierSummary(line.getModifierSummary());
+                item.setNote(line.getLineNote());
+                agg.items.add(item);
+                ticketItems.add(item);
+            }
+            agg.subtotal = agg.subtotal.add(nullToZeroBigDecimal(sale.getSubtotal()));
+            agg.taxAmount = agg.taxAmount.add(nullToZeroBigDecimal(sale.getTaxAmount()));
+            agg.grandTotal = agg.grandTotal.add(nullToZeroBigDecimal(sale.getGrandTotal()));
+            agg.paidAmount = agg.paidAmount.add(nullToZeroBigDecimal(sale.getPaidAmount()));
+            boolean saleIsCredit = "CREDIT".equals(sale.getStatus());
+            agg.isCredit = agg.isCredit || saleIsCredit;
+            Instant settledAt = saleIsCredit ? sale.getCreditIssuedAt() : sale.getPaidAt();
+            if (settledAt != null && (agg.latestSettledAt == null || settledAt.isAfter(agg.latestSettledAt))) {
+                agg.latestSettledAt = settledAt;
+            }
+
+            DiningSessionDtos.BillTicketSummary ticket = new DiningSessionDtos.BillTicketSummary();
+            ticket.setSaleId(sale.getId());
+            ticket.setSaleNumber(sale.getSaleNumber());
+            ticket.setItems(ticketItems);
+            ticket.setSubtotal(nullToZeroBigDecimal(sale.getSubtotal()));
+            ticket.setDiscountAmount(totalDiscountFor(sale));
+            ticket.setTaxAmount(nullToZeroBigDecimal(sale.getTaxAmount()));
+            ticket.setGrandTotal(nullToZeroBigDecimal(sale.getGrandTotal()));
+            agg.tickets.add(ticket);
+        }
+        return agg;
+    }
+
+    /** Groups [sales] back out by the dining session (table) each was placed under, one {@link DiningSessionDtos.TableBillSection} per table, in order of first appearance — see {@link #getCombinedBillByNumber}. */
+    private List<DiningSessionDtos.TableBillSection> buildTableSections(List<Sale> sales) {
+        java.util.LinkedHashMap<Long, List<Sale>> bySession = new java.util.LinkedHashMap<>();
+        for (Sale sale : sales) {
+            Long key = sale.getDiningSession() != null ? sale.getDiningSession().getId() : -sale.getId();
+            bySession.computeIfAbsent(key, k -> new ArrayList<>()).add(sale);
+        }
+        List<DiningSessionDtos.TableBillSection> sections = new ArrayList<>();
+        for (List<Sale> tableSales : bySession.values()) {
+            BillAggregate agg = aggregateSales(tableSales);
+            Sale first = tableSales.get(0);
+            DiningSessionDtos.TableBillSection section = new DiningSessionDtos.TableBillSection();
+            section.setSessionId(first.getDiningSession() == null ? null : first.getDiningSession().getId());
+            section.setTableId(first.getTable() == null ? null : first.getTable().getId());
+            section.setTableNumber(first.getTable() == null ? null : first.getTable().getTableNumber());
+            section.setBillNumber(first.getBillNumber());
+            section.setSaleIds(agg.saleIds);
+            section.setItems(agg.items);
+            section.setTickets(agg.tickets);
+            section.setSubtotal(agg.subtotal);
+            section.setTaxAmount(agg.taxAmount);
+            section.setGrandTotal(agg.grandTotal);
+            sections.add(section);
+        }
+        return sections;
+    }
+
+    private void applyBillSettlementFields(DiningSessionDtos.BillDetailResponse resp, Sale first, BillAggregate agg) {
+        if (agg.isCredit) {
+            resp.setPaymentType("CREDIT");
+            Customer customer = first.getCustomer();
+            resp.setCustomerId(customer == null ? null : customer.getId());
+            resp.setCustomerName(customer == null ? null : customer.getNameEn());
+            resp.setDueAt(first.getCreditDueAt() == null ? null : first.getCreditDueAt().toString());
+            resp.setCreditedAt(agg.latestSettledAt == null ? null : agg.latestSettledAt.toString());
+        } else {
+            resp.setPaymentType("PAID");
+            resp.setPaidAt(agg.latestSettledAt == null ? null : agg.latestSettledAt.toString());
+            List<DiningSessionDtos.BillPaymentLine> payments = new ArrayList<>();
+            for (Long saleId : agg.saleIds) {
+                for (Payment payment : paymentRepository.findBySaleIdOrderByCreatedAtAscIdAsc(saleId)) {
+                    DiningSessionDtos.BillPaymentLine line = new DiningSessionDtos.BillPaymentLine();
+                    line.setMethod(payment.getMethod());
+                    line.setAmount(payment.getAmount());
+                    payments.add(line);
+                }
+            }
+            resp.setPayments(payments);
+        }
+    }
+
+    private static BigDecimal nullToZeroBigDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * Total discount to DISPLAY for [sale]. {@link Sale#getDiscountAmount()}
+     * alone is now sufficient on both a regular (non-held) sale and a held
+     * ticket (HeldTicketService#upsert) — {@code recalculateTotals} sets it
+     * equal to {@link Sale#getInvoiceDiscount()} there too (see that
+     * method's doc comment), the same convention {@code create}/{@code
+     * update} already use. Do NOT add {@link Sale#getInvoiceDiscount()} on
+     * top of this — it's already folded into {@code discountAmount} for
+     * every sale, so doing so would double-count a held ticket's discount.
+     */
+    private static BigDecimal totalDiscountFor(Sale sale) {
+        return nullToZeroBigDecimal(sale.getDiscountAmount());
+    }
+
     @Transactional(readOnly = true)
     public com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
@@ -2561,7 +2938,7 @@ public class SaleService {
         resp.setDeliveryNote(sale.getDeliveryNote());
         resp.setSubtotal(sale.getSubtotal());
         resp.setTaxAmount(sale.getTaxAmount());
-        resp.setDiscountAmount(sale.getDiscountAmount());
+        resp.setDiscountAmount(totalDiscountFor(sale));
         resp.setDeliveryCharge(sale.getDeliveryCharge());
         resp.setOtherCharge(sale.getOtherCharge());
         resp.setTotal(sale.getGrandTotal());

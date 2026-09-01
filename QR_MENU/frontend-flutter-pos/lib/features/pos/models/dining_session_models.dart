@@ -80,6 +80,52 @@ class DiningSessionBillItem {
       );
 }
 
+/// One order's own slice of a bill/receipt — its items plus its own
+/// subtotal/discount/tax/total, exactly as that Sale itself carries them.
+/// Mirrors `DiningSessionDtos.BillTicketSummary`. [discountAmount] can't be
+/// reconstructed from [DiningSessionBillItem.lineTotal] sums (an
+/// invoice-level discount is subtracted after the lines, not baked into any
+/// one line), so this always comes from the backend, never derived here.
+class BillTicketSummary {
+  const BillTicketSummary({
+    this.saleId,
+    this.saleNumber,
+    required this.items,
+    required this.subtotal,
+    required this.discountAmount,
+    required this.taxAmount,
+    required this.grandTotal,
+  });
+
+  final int? saleId;
+  final String? saleNumber;
+  final List<DiningSessionBillItem> items;
+  final double subtotal;
+  final double discountAmount;
+  final double taxAmount;
+  final double grandTotal;
+
+  factory BillTicketSummary.fromJson(Map<String, dynamic> json) =>
+      BillTicketSummary(
+        saleId: (json['saleId'] as num?)?.toInt(),
+        saleNumber: json['saleNumber'] as String?,
+        items: (json['items'] as List<dynamic>? ?? const <dynamic>[])
+            .map((dynamic e) =>
+                DiningSessionBillItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
+        taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
+        grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+List<BillTicketSummary> _ticketsFromJson(Map<String, dynamic> json) =>
+    (json['tickets'] as List<dynamic>? ?? const <dynamic>[])
+        .map((dynamic e) =>
+            BillTicketSummary.fromJson(e as Map<String, dynamic>))
+        .toList();
+
 /// "Table 5 has orders 101/102/103, and they all owe one combined bill" —
 /// every unpaid+accepted order (Sale) in the session, combined into one
 /// aggregate. Mirrors `DiningSessionDtos.OpenBill`. This is a read-side
@@ -88,6 +134,7 @@ class DiningSessionBillItem {
 class DiningSessionOpenBill {
   const DiningSessionOpenBill({
     required this.items,
+    required this.tickets,
     required this.subtotal,
     required this.taxAmount,
     required this.grandTotal,
@@ -97,6 +144,10 @@ class DiningSessionOpenBill {
   });
 
   final List<DiningSessionBillItem> items;
+
+  /// The same [items], grouped one entry per order — see
+  /// [BillTicketSummary]. Empty (not null) when the backend omitted it.
+  final List<BillTicketSummary> tickets;
   final double subtotal;
   final double taxAmount;
   final double grandTotal;
@@ -110,6 +161,7 @@ class DiningSessionOpenBill {
             .map((dynamic e) =>
                 DiningSessionBillItem.fromJson(e as Map<String, dynamic>))
             .toList(),
+        tickets: _ticketsFromJson(json),
         subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
         taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
         grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
@@ -133,6 +185,7 @@ class DiningSessionOrderSummary {
     required this.grandTotal,
     this.createdAt,
     this.sentToKitchen = false,
+    this.acceptanceStatus,
   });
 
   final int saleId;
@@ -153,6 +206,15 @@ class DiningSessionOrderSummary {
   /// "Send to Kitchen" action.
   final bool sentToKitchen;
 
+  /// Staff review of a customer/waiter-submitted order — `"SUBMITTED"`,
+  /// `"ACCEPTED"`, `"REJECTED"`, or null. Orthogonal to [status] — see
+  /// backend `Sale.acceptanceStatus`'s doc comment.
+  final String? acceptanceStatus;
+
+  /// Whether a cashier declined this order after a customer/waiter
+  /// submitted it — see [acceptanceStatus].
+  bool get isRejected => acceptanceStatus == 'REJECTED';
+
   factory DiningSessionOrderSummary.fromJson(Map<String, dynamic> json) =>
       DiningSessionOrderSummary(
         saleId: (json['saleId'] as num).toInt(),
@@ -162,6 +224,7 @@ class DiningSessionOrderSummary {
         grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
         createdAt: json['createdAt'] as String?,
         sentToKitchen: json['sentToKitchen'] as bool? ?? false,
+        acceptanceStatus: json['acceptanceStatus'] as String?,
       );
 }
 
@@ -246,6 +309,7 @@ class SessionBillReceipt {
     this.tableNumber,
     required this.saleIds,
     required this.items,
+    required this.tickets,
     required this.subtotal,
     required this.taxAmount,
     required this.grandTotal,
@@ -261,6 +325,7 @@ class SessionBillReceipt {
   final String? tableNumber;
   final List<int> saleIds;
   final List<DiningSessionBillItem> items;
+  final List<BillTicketSummary> tickets;
   final double subtotal;
   final double taxAmount;
   final double grandTotal;
@@ -282,6 +347,7 @@ class SessionBillReceipt {
             .map((dynamic e) =>
                 DiningSessionBillItem.fromJson(e as Map<String, dynamic>))
             .toList(),
+        tickets: _ticketsFromJson(json),
         subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
         taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
         grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
@@ -305,6 +371,7 @@ class TableBillSection {
     this.billNumber,
     required this.saleIds,
     required this.items,
+    required this.tickets,
     required this.subtotal,
     required this.taxAmount,
     required this.grandTotal,
@@ -316,6 +383,7 @@ class TableBillSection {
   final String? billNumber;
   final List<int> saleIds;
   final List<DiningSessionBillItem> items;
+  final List<BillTicketSummary> tickets;
   final double subtotal;
   final double taxAmount;
   final double grandTotal;
@@ -333,6 +401,7 @@ class TableBillSection {
             .map((dynamic e) =>
                 DiningSessionBillItem.fromJson(e as Map<String, dynamic>))
             .toList(),
+        tickets: _ticketsFromJson(json),
         subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
         taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
         grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
@@ -406,6 +475,7 @@ class SessionCreditReceipt {
     this.tableNumber,
     required this.saleIds,
     required this.items,
+    required this.tickets,
     required this.subtotal,
     required this.taxAmount,
     required this.grandTotal,
@@ -423,6 +493,7 @@ class SessionCreditReceipt {
   final String? tableNumber;
   final List<int> saleIds;
   final List<DiningSessionBillItem> items;
+  final List<BillTicketSummary> tickets;
   final double subtotal;
   final double taxAmount;
   final double grandTotal;
@@ -446,6 +517,7 @@ class SessionCreditReceipt {
             .map((dynamic e) =>
                 DiningSessionBillItem.fromJson(e as Map<String, dynamic>))
             .toList(),
+        tickets: _ticketsFromJson(json),
         subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
         taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
         grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
@@ -455,5 +527,97 @@ class SessionCreditReceipt {
         dueAt: json['dueAt'] as String?,
         currency: json['currency'] as String?,
         creditedAt: json['creditedAt'] as String?,
+      );
+}
+
+/// Looked-up-after-the-fact counterpart to [SessionBillReceipt]/
+/// [SessionCreditReceipt] — mirrors the backend's
+/// `DiningSessionDtos.BillDetailResponse`, returned by `GET
+/// /api/pos/sales/bill/{billNumber}`. Unlike those two (each returned once,
+/// fresh, right after a settlement call), this is fetched on demand from
+/// the Receipts screen so an already-settled bill can be found and shown
+/// as one combined view again, instead of only ever appearing as the
+/// separate TKT rows that share its number. [paymentType] ("PAID" or
+/// "CREDIT") says which of [paidAt] or [customerId]/[customerName]/[dueAt]/
+/// [creditedAt] is meaningful — the other side stays null, mirroring the
+/// backend DTO's own doc comment on why this is one shared shape rather
+/// than two.
+class BillDetailResponse {
+  const BillDetailResponse({
+    required this.billNumber,
+    this.tableId,
+    this.tableNumber,
+    required this.saleIds,
+    required this.items,
+    required this.tickets,
+    required this.subtotal,
+    required this.taxAmount,
+    required this.grandTotal,
+    required this.paidAmount,
+    this.currency,
+    required this.paymentType,
+    this.paidAt,
+    this.customerId,
+    this.customerName,
+    this.dueAt,
+    this.creditedAt,
+    this.tableSections,
+  });
+
+  final String billNumber;
+  final int? tableId;
+  final String? tableNumber;
+  final List<int> saleIds;
+  final List<DiningSessionBillItem> items;
+  final List<BillTicketSummary> tickets;
+  final double subtotal;
+  final double taxAmount;
+  final double grandTotal;
+  final double paidAmount;
+  final String? currency;
+  final String paymentType;
+  final String? paidAt;
+  final int? customerId;
+  final String? customerName;
+  final String? dueAt;
+  final String? creditedAt;
+
+  /// Set only when this is a combined multi-table bill (fetched via
+  /// [SaleService.getCombinedBillByNumber]) — each table's own section, so
+  /// it can be rendered grouped by table the same way it originally
+  /// printed. Null for a single-table bill, where [items]/[tickets] above
+  /// are already the complete flat list.
+  final List<TableBillSection>? tableSections;
+
+  bool get isCredit => paymentType == 'CREDIT';
+
+  factory BillDetailResponse.fromJson(Map<String, dynamic> json) =>
+      BillDetailResponse(
+        billNumber: json['billNumber'] as String,
+        tableId: (json['tableId'] as num?)?.toInt(),
+        tableNumber: json['tableNumber'] as String?,
+        saleIds: (json['saleIds'] as List<dynamic>? ?? const <dynamic>[])
+            .map((dynamic e) => (e as num).toInt())
+            .toList(),
+        items: (json['items'] as List<dynamic>? ?? const <dynamic>[])
+            .map((dynamic e) =>
+                DiningSessionBillItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        tickets: _ticketsFromJson(json),
+        subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
+        grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
+        paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
+        currency: json['currency'] as String?,
+        paymentType: json['paymentType'] as String? ?? 'PAID',
+        paidAt: json['paidAt'] as String?,
+        customerId: (json['customerId'] as num?)?.toInt(),
+        customerName: json['customerName'] as String?,
+        dueAt: json['dueAt'] as String?,
+        creditedAt: json['creditedAt'] as String?,
+        tableSections: (json['tableSections'] as List<dynamic>?)
+            ?.map((dynamic e) =>
+                TableBillSection.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }

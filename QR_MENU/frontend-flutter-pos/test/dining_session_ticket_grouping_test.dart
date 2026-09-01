@@ -22,6 +22,7 @@ DiningSession _session(int id, List<int> saleIds) => DiningSession(
       orders: saleIds.map(_order).toList(),
       openBill: DiningSessionOpenBill(
         items: const [],
+        tickets: const [],
         subtotal: 0,
         taxAmount: 0,
         grandTotal: 0,

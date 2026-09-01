@@ -19,11 +19,16 @@ import '../providers/cart_provider.dart';
 /// the sheet in "edit" mode instead: fields are pre-filled from it, the
 /// returned [CartItem] carries over its `id`/`addedAt`, and the caller should
 /// apply the result back onto that same line instead of adding a new one.
+/// Exception: switching on "Customize each" (see [_canCustomizeEachUnit])
+/// while editing replaces that one line with several per-unit lines
+/// directly, bypassing the pop-a-value contract — see the per-unit branch
+/// in the Add/Update button's `onPressed`.
 class ProductModifierSheet extends ConsumerStatefulWidget {
   final Product product;
   final CartItem? initialItem;
 
-  const ProductModifierSheet({super.key, required this.product, this.initialItem});
+  const ProductModifierSheet(
+      {super.key, required this.product, this.initialItem});
 
   @override
   ConsumerState<ProductModifierSheet> createState() =>
@@ -54,19 +59,23 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
   final List<Map<int, Set<int>>> _perUnitSelections = [];
   int _activeUnitIndex = 0;
 
-  /// "Customize each" only makes sense adding a fresh line (not editing an
-  /// existing one — see [ProductModifierSheet.initialItem]), for more than
-  /// one unit, of a product that actually has modifier groups to vary.
+  /// "Customize each" makes sense for more than one unit of a product that
+  /// actually has modifier groups to vary — whether adding a fresh line or
+  /// editing an existing one (see [ProductModifierSheet.initialItem]).
+  /// Editing works the same way underneath: the original shared-modifier
+  /// line is replaced with the new per-unit lines (see the per-unit branch
+  /// in the Add/Update button's `onPressed`), rather than updated in place
+  /// — a single [CartItem] has one modifier selection, so once units
+  /// differ it can no longer be that one line.
   bool get _canCustomizeEachUnit =>
-      widget.initialItem == null &&
-      _qty > 1 &&
-      widget.product.modifierGroups.isNotEmpty;
+      _qty > 1 && widget.product.modifierGroups.isNotEmpty;
 
   /// The effective mode: the toggle's own flag, gated by whether it's
   /// currently applicable at all — see [_canCustomizeEachUnit]'s doc
   /// comment for why this can be false even while [_customizeEachUnit] is
   /// still `true` underneath (quantity dropped to 1).
-  bool get _isCustomizingEachUnit => _customizeEachUnit && _canCustomizeEachUnit;
+  bool get _isCustomizingEachUnit =>
+      _customizeEachUnit && _canCustomizeEachUnit;
 
   /// Grows/shrinks [_perUnitSelections] to match [_qty]. New units are
   /// seeded with a copy of the current "apply to all" [_selections] (not a
@@ -94,8 +103,9 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
   /// mode, or the active unit's own map in "Customize each" mode. Returns
   /// the actual mutable map (not a copy), so toggling an option through
   /// this reference updates the right place either way.
-  Map<int, Set<int>> get _activeSelectionsForEditing =>
-      _isCustomizingEachUnit ? _perUnitSelections[_activeUnitIndex] : _selections;
+  Map<int, Set<int>> get _activeSelectionsForEditing => _isCustomizingEachUnit
+      ? _perUnitSelections[_activeUnitIndex]
+      : _selections;
 
   @override
   void initState() {
@@ -213,7 +223,8 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
 
   void _toggleMultiSelect(int groupId, int optionId, bool selected) {
     setState(() {
-      final set = _activeSelectionsForEditing.putIfAbsent(groupId, () => <int>{});
+      final set =
+          _activeSelectionsForEditing.putIfAbsent(groupId, () => <int>{});
       if (selected) {
         set.add(optionId);
       } else {
@@ -365,7 +376,8 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                       _qtyButton(Icons.add, true, () {
                         setState(() {
                           _qty++;
-                          if (_customizeEachUnit) _ensurePerUnitSelectionsSize();
+                          if (_customizeEachUnit)
+                            _ensurePerUnitSelectionsSize();
                         });
                       }),
                     ],
@@ -441,7 +453,7 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                               : '${context.l10n.commonAdd} $_qty',
                           style: const TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 16)),
-                      onPressed: () {
+                      onPressed: () async {
                         if (!_isValid) {
                           setState(() => _showValidation = true);
                           return;
@@ -458,14 +470,23 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                           final perUnitModifiers = _perUnitSelections
                               .map(_resolveSelectedModifiers)
                               .toList();
-                          ref.read(cartProvider.notifier).addItemsWithPerUnitModifiers(
-                                product: product,
-                                perUnitModifiers: perUnitModifiers,
-                                note: _noteCtl.text.trim().isEmpty
-                                    ? null
-                                    : _noteCtl.text.trim(),
-                              );
-                          Navigator.of(context).pop();
+                          final cartNotifier = ref.read(cartProvider.notifier);
+                          final editingId = widget.initialItem?.id;
+                          if (editingId != null) {
+                            // Editing an existing shared-modifier line:
+                            // remove it first (and wait for it to land) so
+                            // it doesn't stick around — or get clobbered by
+                            // — the new per-unit lines replacing it.
+                            await cartNotifier.removeItem(editingId);
+                          }
+                          await cartNotifier.addItemsWithPerUnitModifiers(
+                            product: product,
+                            perUnitModifiers: perUnitModifiers,
+                            note: _noteCtl.text.trim().isEmpty
+                                ? null
+                                : _noteCtl.text.trim(),
+                          );
+                          if (context.mounted) Navigator.of(context).pop();
                           return;
                         }
                         final initial = widget.initialItem;
@@ -570,8 +591,7 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                     value: selectedIds.contains(option.id),
                     onChanged: (checked) => _toggleMultiSelect(
                         group.id, option.id, checked ?? false),
-                    title: Text(label,
-                        style: const TextStyle(fontSize: 14)),
+                    title: Text(label, style: const TextStyle(fontSize: 14)),
                     secondary: priceLabel.isEmpty
                         ? null
                         : Text(priceLabel,
@@ -585,8 +605,7 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                   dense: true,
                   activeColor: PosTheme.primaryGreen,
                   value: option.id,
-                  groupValue:
-                      selectedIds.isEmpty ? null : selectedIds.first,
+                  groupValue: selectedIds.isEmpty ? null : selectedIds.first,
                   onChanged: (value) {
                     if (value != null) {
                       _toggleSingleSelect(group.id, value);
@@ -653,7 +672,7 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
         return ChoiceChip(
           label: Text(
             summary.isEmpty ? unitLabel : '$unitLabel · $summary',
-            style: const TextStyle(fontSize: 13),
+            style: const TextStyle(fontSize: 13, color: Colors.black),
           ),
           selected: _activeUnitIndex == index,
           selectedColor: PosTheme.primaryGreenLight,
@@ -665,7 +684,7 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
 
   Widget _qtyButton(IconData icon, bool enabled, VoidCallback onTap) {
     return Material(
-      color: enabled ? PosTheme.primaryGreenLight : Colors.grey.shade100,
+      color: enabled ? PosTheme.primaryGreenLight : Colors.black,
       borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
       child: InkWell(
         onTap: enabled ? onTap : null,

@@ -113,12 +113,17 @@ class EscPosReceiptBuilder {
     void line(String text,
         {PosAlign align = PosAlign.left,
         PrintTextRole role = PrintTextRole.body,
-        double? roleSize}) {
+        double? roleSize,
+        bool reverse = false}) {
       final size = sizeFor(roleSize ?? base.body);
       bytes += generator.text(
         text,
         styles: PosStyles(
-            align: align, bold: role.isBold, height: size, width: size),
+            align: align,
+            bold: role.isBold,
+            height: size,
+            width: size,
+            reverse: reverse),
       );
     }
 
@@ -189,7 +194,9 @@ class EscPosReceiptBuilder {
     }
     bytes += generator.hr();
 
-    for (final l in receipt.lines) {
+    // One ESC/POS `line`/`row` per item, shared by the flat list below and
+    // every [ReceiptTicketGroup]'s own lines.
+    void printLine(ReceiptLineViewModel l) {
       line(l.name, role: PrintTextRole.itemName);
       row('  ${l.qty.toStringAsFixed(0)} x ${receipt.fmt(l.unitPrice)}',
           receipt.fmt(l.lineTotal),
@@ -198,6 +205,47 @@ class EscPosReceiptBuilder {
         line('  ${l.modifierSummary}', role: PrintTextRole.body);
       }
       if (l.note != null) line('  ${l.note}', role: PrintTextRole.body);
+    }
+
+    // One block per [ReceiptTicketGroup] — a reverse-video (white-on-black)
+    // ticket-number tag, its lines, then its own Subtotal/Discount/Total,
+    // dashed rule between tickets. See
+    // `ReceiptContent._buildTicketGroups` (on-screen widget) for the
+    // matching layout this mirrors. `reverse: true` is the actual thermal-
+    // printer equivalent of a black-fill tag — a real inverted print, not
+    // a simulated grey box — so it stays pure black-and-white ink.
+    void printTicketGroups(List<ReceiptTicketGroup> groups) {
+      for (var i = 0; i < groups.length; i++) {
+        final group = groups[i];
+        line(' ${group.ticketNumber ?? '${labels.ticket} ${i + 1}'} ',
+            reverse: true);
+        for (final l in group.lines) {
+          printLine(l);
+        }
+        row(labels.subtotal, receipt.fmt(group.subtotal),
+            role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
+        if (group.discountAmount > 0) {
+          row(labels.discount, '-${receipt.fmt(group.discountAmount)}',
+              roleSize: base.totals);
+        }
+        row(labels.total, receipt.fmt(group.total),
+            role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
+        if (i < groups.length - 1) bytes += generator.hr(ch: '-');
+      }
+    }
+
+    if (receipt.tableGroups != null) {
+      for (final table in receipt.tableGroups!) {
+        if (table != receipt.tableGroups!.first) bytes += generator.hr();
+        line('${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim());
+        printTicketGroups(table.tickets);
+      }
+    } else if (receipt.ticketGroups != null) {
+      printTicketGroups(receipt.ticketGroups!);
+    } else {
+      for (final l in receipt.lines) {
+        printLine(l);
+      }
     }
     bytes += generator.hr(ch: '-');
 

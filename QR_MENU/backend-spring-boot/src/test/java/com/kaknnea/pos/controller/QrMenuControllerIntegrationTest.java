@@ -184,7 +184,7 @@ class QrMenuControllerIntegrationTest {
     }
 
     @Test
-    void submitOrder_secondRound_appendsToSameHeldTicket() throws Exception {
+    void submitOrder_secondRound_createsSeparateNewSale() throws Exception {
         String firstBody = """
                 {
                   "tableToken": "%s",
@@ -195,7 +195,8 @@ class QrMenuControllerIntegrationTest {
         mockMvc.perform(post("/api/public/qr/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(firstBody))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created", is(true)));
 
         String secondBody = """
                 {
@@ -205,12 +206,14 @@ class QrMenuControllerIntegrationTest {
                 }
                 """.formatted(table.getQrToken(), product.getId());
 
+        // Every submission is now its own new Sale (mirrors the waiter-app
+        // flow) — never merged onto a still-pending prior round.
         mockMvc.perform(post("/api/public/qr/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(secondBody))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.created", is(false)))
-                .andExpect(jsonPath("$.itemCount", is(2)));
+                .andExpect(jsonPath("$.created", is(true)))
+                .andExpect(jsonPath("$.itemCount", is(1)));
     }
 
     @Test

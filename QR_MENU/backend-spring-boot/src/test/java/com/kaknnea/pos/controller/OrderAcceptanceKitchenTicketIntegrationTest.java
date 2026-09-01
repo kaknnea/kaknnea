@@ -263,10 +263,10 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
         assertFalse(kitchenTicketRepository.existsBySaleId(saleId));
     }
 
-    // ── A second QR order arriving after the first was already accepted
-    // must not silently vanish from the kitchen — see
-    // QrOrderService#applyOrder's doc comment and
-    // SaleRepository#findOpenQrSalesForTable. ──
+    // ── Every QR order is always its own Sale now — see
+    // QrOrderService#applyOrder's doc comment. These tests confirm that
+    // holds regardless of whether the prior order for the table has been
+    // reviewed yet. ──
 
     @Test
     @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
@@ -312,15 +312,14 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
 
     @Test
     @WithMockUser(authorities = "PERM_POS_SALE")
-    void secondQrOrder_beforeFirstReviewed_stillMergesIntoTheSamePendingSale() throws Exception {
-        // The customer app's own "Add More Items" flow (see
-        // order_sent_screen.dart's doc comment): a second round submitted
-        // before POS has reviewed the first must still land on the SAME
-        // Sale — only crossing the accept boundary should start a new one.
+    void secondQrOrder_beforeFirstReviewed_stillCreatesItsOwnSale() throws Exception {
+        // Every QR submission gets its own Sale now, mirroring
+        // WaiterOrderService — a second round submitted before POS has
+        // reviewed the first no longer merges onto it.
         long firstSaleId = submitSimpleQrOrder("round-kt-pending-1", product.getId(), 1);
         long secondSaleId = submitSimpleQrOrder("round-kt-pending-2", secondProduct.getId(), 1);
 
-        assertEquals(firstSaleId, secondSaleId,
-                "a second round before either order was reviewed must still merge into the same pending order");
+        assertNotEquals(firstSaleId, secondSaleId,
+                "every QR submission must create its own Sale, even before the previous one is reviewed");
     }
 }

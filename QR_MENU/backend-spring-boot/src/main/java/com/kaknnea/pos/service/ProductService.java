@@ -54,6 +54,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 public class ProductService {
+        // Same alphabet/collision-retry shape as TableService's QR-token
+        // generator — unambiguous characters only (no 0/O/1/I/l), unique
+        // checked against the DB (existsBySku/existsByBarcode) since this
+        // app has no clean 400 path for a raw unique-constraint violation
+        // (see GlobalExceptionHandler — no DataIntegrityViolationException
+        // handler), so a collision must never be allowed to reach save().
+        private static final String SKU_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        private static final int SKU_RANDOM_LENGTH = 6;
+        private static final java.security.SecureRandom GENERATOR_RANDOM = new java.security.SecureRandom();
+
         private final ProductRepository productRepository;
         private final CategoryRepository categoryRepository;
         private final ProductMapper productMapper;
@@ -74,6 +84,8 @@ public class ProductService {
         private final InventorySnapshotRepository inventorySnapshotRepository;
         private final StoreRepository storeRepository;
         private final CartItemRepository cartItemRepository;
+        private final QrOrderBroadcastService staffBroadcastService;
+        private final CatalogBroadcastService catalogBroadcastService;
 
         @PersistenceContext
         private EntityManager entityManager;
@@ -95,7 +107,9 @@ public class ProductService {
                         StockTransferRepository stockTransferRepository,
                         InventorySnapshotRepository inventorySnapshotRepository,
                         StoreRepository storeRepository,
-                        CartItemRepository cartItemRepository) {
+                        CartItemRepository cartItemRepository,
+                        QrOrderBroadcastService staffBroadcastService,
+                        CatalogBroadcastService catalogBroadcastService) {
                 this.productRepository = productRepository;
                 this.categoryRepository = categoryRepository;
                 this.productMapper = productMapper;
@@ -116,6 +130,21 @@ public class ProductService {
                 this.inventorySnapshotRepository = inventorySnapshotRepository;
                 this.storeRepository = storeRepository;
                 this.cartItemRepository = cartItemRepository;
+                this.staffBroadcastService = staffBroadcastService;
+                this.catalogBroadcastService = catalogBroadcastService;
+        }
+
+        /**
+         * Tells every connected staff terminal (POS, Waiter app) and every
+         * connected QR-menu customer tab to refetch their cached catalog —
+         * called at the end of create/update/delete/archive below, right
+         * after each one's audit-log call. Not called from
+         * seedSampleProducts (dev/demo bulk utility, not a live staff-edit
+         * flow).
+         */
+        private void broadcastCatalogUpdated() {
+                staffBroadcastService.broadcastCatalogUpdated();
+                catalogBroadcastService.broadcastCatalogUpdated();
         }
 
         @Transactional(readOnly = true)
@@ -138,6 +167,65 @@ public class ProductService {
                                 reservedQtyByProductId.getOrDefault(product.getId(), BigDecimal.ZERO)));
         }
 
+        /**
+         * "SKU-XXXXXX" — 6 random unambiguous alphanumeric characters,
+         * retried until unique against the DB (sku is a genuine UNIQUE
+         * column — see V1__init.sql — so a collision here would otherwise
+         * fail save() with a raw 500, not a clean validation error; see
+         * GlobalExceptionHandler, which has no DataIntegrityViolationException
+         * handler). Read-only — just returns a free value; the caller still
+         * has to actually create/update the product with it.
+         */
+        @Transactional(readOnly = true)
+        public String generateSku() {
+                String candidate;
+                do {
+                        candidate = "SKU-" + randomCode(SKU_RANDOM_LENGTH);
+                } while (productRepository.existsBySku(candidate));
+                return candidate;
+        }
+
+        /**
+         * A random, check-digit-valid EAN-13 barcode, retried until unique.
+         * `barcode` has no real DB uniqueness constraint today (the JPA
+         * entity annotation claims {@code unique = true}, but no Flyway
+         * migration ever added that constraint — schema drift), but a
+         * generator should never knowingly hand out a duplicate regardless
+         * of whether the DB would catch it.
+         */
+        @Transactional(readOnly = true)
+        public String generateBarcode() {
+                String candidate;
+                do {
+                        candidate = randomEan13();
+                } while (productRepository.existsByBarcode(candidate));
+                return candidate;
+        }
+
+        private String randomCode(int length) {
+                StringBuilder sb = new StringBuilder(length);
+                for (int i = 0; i < length; i++) {
+                        sb.append(SKU_ALPHABET.charAt(GENERATOR_RANDOM.nextInt(SKU_ALPHABET.length())));
+                }
+                return sb.toString();
+        }
+
+        /** 12 random digits + the standard EAN-13 check digit (mod 10, alternating 1x/3x weights). */
+        private String randomEan13() {
+                StringBuilder sb = new StringBuilder(12);
+                for (int i = 0; i < 12; i++) {
+                        sb.append(GENERATOR_RANDOM.nextInt(10));
+                }
+                int sum = 0;
+                for (int i = 0; i < 12; i++) {
+                        int digit = sb.charAt(i) - '0';
+                        sum += (i % 2 == 0) ? digit : digit * 3;
+                }
+                int checkDigit = (10 - (sum % 10)) % 10;
+                sb.append(checkDigit);
+                return sb.toString();
+        }
+
         @Transactional
         public ProductDtos.ProductResponse create(ProductDtos.ProductRequest request) {
                 Product product = new Product();
@@ -150,6 +238,7 @@ public class ProductService {
                 }
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_CREATE", "Product", String.valueOf(saved.getId()), null, saved);
+                broadcastCatalogUpdated();
                 return toProductResponse(saved);
         }
 
@@ -179,6 +268,7 @@ public class ProductService {
                 Product saved = productRepository.save(product);
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_UPDATE", "Product", String.valueOf(saved.getId()), before, saved);
+                broadcastCatalogUpdated();
                 return toProductResponse(saved);
         }
 
@@ -201,6 +291,7 @@ public class ProductService {
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_DELETE", "Product", String.valueOf(product.getId()), product, null);
                 productRepository.delete(product);
+                broadcastCatalogUpdated();
         }
 
         @Transactional
@@ -212,6 +303,7 @@ public class ProductService {
                 Product saved = productRepository.save(product);
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_ARCHIVE", "Product", String.valueOf(saved.getId()), null, saved);
+                broadcastCatalogUpdated();
                 return toProductResponse(saved);
         }
 
@@ -734,7 +826,7 @@ public class ProductService {
                         return Map.of();
                 }
                 Map<Long, BigDecimal> reservedQtyByProductId = new HashMap<>();
-                saleRepository.findReservedQuantitiesByProductIds(productIds, storeId).forEach(view ->
+                saleRepository.findReservedQuantitiesByProductIds(productIds, storeId, null).forEach(view ->
                                 reservedQtyByProductId.put(
                                                 view.getProductId(),
                                                 view.getReservedQty() == null ? BigDecimal.ZERO : view.getReservedQty()));

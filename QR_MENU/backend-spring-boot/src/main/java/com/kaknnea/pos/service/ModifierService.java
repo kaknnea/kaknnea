@@ -25,19 +25,36 @@ public class ModifierService {
     private final ModifierMapper mapper;
     private final AuditService auditService;
     private final UserRepository userRepository;
+    private final QrOrderBroadcastService staffBroadcastService;
+    private final CatalogBroadcastService catalogBroadcastService;
 
     public ModifierService(ModifierGroupRepository groupRepository,
             ModifierOptionRepository optionRepository,
             ProductRepository productRepository,
             ModifierMapper mapper,
             AuditService auditService,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            QrOrderBroadcastService staffBroadcastService,
+            CatalogBroadcastService catalogBroadcastService) {
         this.groupRepository = groupRepository;
         this.optionRepository = optionRepository;
         this.productRepository = productRepository;
         this.mapper = mapper;
         this.auditService = auditService;
         this.userRepository = userRepository;
+        this.staffBroadcastService = staffBroadcastService;
+        this.catalogBroadcastService = catalogBroadcastService;
+    }
+
+    /**
+     * Tells every connected staff terminal (POS, Waiter app) and every
+     * connected QR-menu customer tab to refetch their cached catalog —
+     * called at the end of every modifier-mutating method below, right
+     * after its audit-log call.
+     */
+    private void broadcastCatalogUpdated() {
+        staffBroadcastService.broadcastCatalogUpdated();
+        catalogBroadcastService.broadcastCatalogUpdated();
     }
 
     public List<ModifierDtos.ModifierGroupResponse> listGroups() {
@@ -55,6 +72,7 @@ public class ModifierService {
         ModifierGroup saved = groupRepository.save(group);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "MODIFIER_GROUP_CREATE", "ModifierGroup", String.valueOf(saved.getId()), null, saved);
+        broadcastCatalogUpdated();
         return mapper.toGroupResponse(saved);
     }
 
@@ -74,6 +92,7 @@ public class ModifierService {
         ModifierGroup saved = groupRepository.save(group);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "MODIFIER_GROUP_UPDATE", "ModifierGroup", String.valueOf(saved.getId()), before, saved);
+        broadcastCatalogUpdated();
         return mapper.toGroupResponse(saved);
     }
 
@@ -84,6 +103,7 @@ public class ModifierService {
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "MODIFIER_GROUP_DELETE", "ModifierGroup", String.valueOf(group.getId()), group, null);
         groupRepository.delete(group);
+        broadcastCatalogUpdated();
     }
 
     @Transactional
@@ -96,6 +116,7 @@ public class ModifierService {
         ModifierOption saved = optionRepository.save(option);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "MODIFIER_OPTION_CREATE", "ModifierOption", String.valueOf(saved.getId()), null, saved);
+        broadcastCatalogUpdated();
         return mapper.toOptionResponse(saved);
     }
 
@@ -115,6 +136,7 @@ public class ModifierService {
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "MODIFIER_OPTION_UPDATE", "ModifierOption", String.valueOf(saved.getId()), before,
                 saved);
+        broadcastCatalogUpdated();
         return mapper.toOptionResponse(saved);
     }
 
@@ -126,6 +148,7 @@ public class ModifierService {
         auditService.log(actor, "MODIFIER_OPTION_DELETE", "ModifierOption", String.valueOf(option.getId()), option,
                 null);
         optionRepository.delete(option);
+        broadcastCatalogUpdated();
     }
 
     public List<Long> getGroupProductIds(Long groupId) {
@@ -146,6 +169,7 @@ public class ModifierService {
         productRepository.saveAll(current);
 
         if (productIds == null || productIds.isEmpty()) {
+            broadcastCatalogUpdated();
             return;
         }
         List<Product> selected = productRepository.findAllById(productIds);
@@ -155,6 +179,7 @@ public class ModifierService {
             }
         }
         productRepository.saveAll(selected);
+        broadcastCatalogUpdated();
     }
 
     @Transactional(readOnly = true)

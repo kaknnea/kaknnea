@@ -180,7 +180,7 @@ class DiningSessionServiceTest {
     }
 
     @Test
-    void closeSession_freesOccupiedTable_whenNoOtherOpenSessionRemains() {
+    void closeSession_freesOccupiedTable_whenNoActiveSaleClaimsItAnymore() {
         stubCurrency();
         RestaurantTable table = table(5L);
         table.setStatus("OCCUPIED");
@@ -191,22 +191,26 @@ class DiningSessionServiceTest {
         when(diningSessionRepository.findById(7L)).thenReturn(Optional.of(session));
         when(diningSessionRepository.saveAndFlush(any(DiningSession.class))).thenAnswer(inv -> inv.getArgument(0));
         when(saleRepository.findByDiningSessionIdOrderByIdAsc(7L)).thenReturn(List.of());
-        // No other OPEN session left for table 5 once this one closes.
-        when(diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(5L, "OPEN"))
-                .thenReturn(Optional.empty());
+        // No Sale (HOLD/IN_PROGRESS/DRAFT) still claims table 5 once this session closes.
+        when(saleRepository.countActiveByTableIdExcluding(5L, null)).thenReturn(0L);
 
         service.closeSession(7L);
 
         assertEquals("AVAILABLE", table.getStatus());
-        verify(diningSessionRepository).findFirstByTableIdAndStatusOrderByIdDesc(5L, "OPEN");
+        verify(saleRepository).countActiveByTableIdExcluding(5L, null);
     }
 
     @Test
-    void closeSession_leavesTableAlone_whenAnotherOpenSessionStillClaimsIt() {
-        // Defensive case only — a table should never actually have two OPEN
-        // sessions (see getOrOpenActiveSession's locking), but if it ever
-        // did, closing one of them must not free a table another session is
-        // still actively using.
+    void closeSession_leavesTableAlone_whenAnActiveSaleStillClaimsIt() {
+        // The exact bug this guards against: a Sale left IN_PROGRESS (e.g. a
+        // held ticket resumed into a cashier's cart and then abandoned — see
+        // HeldTicketNotifier.restoreTicket, frontend) has no OPEN session of
+        // its own once every OTHER sale on the table gets settled and this
+        // session closes (billableSales() only counts HOLD as "still owed",
+        // so the orphaned IN_PROGRESS sale never blocks that). The table
+        // must stay OCCUPIED as long as ANY Sale (not just an open session)
+        // still references it — otherwise the table picker shows it as free
+        // while the Held Ticket create path still rejects it as in-use.
         stubCurrency();
         RestaurantTable table = table(5L);
         table.setStatus("OCCUPIED");
@@ -214,13 +218,10 @@ class DiningSessionServiceTest {
         session.setId(7L);
         session.setTable(table);
         session.setStatus("OPEN");
-        DiningSession otherOpenSession = new DiningSession();
-        otherOpenSession.setId(8L);
         when(diningSessionRepository.findById(7L)).thenReturn(Optional.of(session));
         when(diningSessionRepository.saveAndFlush(any(DiningSession.class))).thenAnswer(inv -> inv.getArgument(0));
         when(saleRepository.findByDiningSessionIdOrderByIdAsc(7L)).thenReturn(List.of());
-        when(diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(5L, "OPEN"))
-                .thenReturn(Optional.of(otherOpenSession));
+        when(saleRepository.countActiveByTableIdExcluding(5L, null)).thenReturn(1L);
 
         service.closeSession(7L);
 

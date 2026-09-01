@@ -389,4 +389,104 @@ void main() {
     expect(items.length, 1);
     expect(items.single.qty, 1);
   });
+
+  testWidgets(
+      '8. Editing an existing qty-2 shared-modifier line: switching to '
+      'Customize each replaces it with separate per-unit lines',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final product = icedLatte();
+    final container = ProviderContainer(
+      overrides: <Override>[
+        cartServiceProvider.overrideWithValue(_NoopCartService()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Seed the cart with an existing "2x Iced Latte, Sugar 50%" line —
+    // the same shape as tapping a product tile with qty 2 and Sugar 50%
+    // for both, i.e. the pre-existing line this bug report started from.
+    final existing = CartItem(
+      id: 'existing-line',
+      product: product,
+      qty: 2,
+      addedAt: 0,
+      selectedModifiers: const [
+        SelectedModifier(
+            groupId: 1, groupName: 'Sugar Level', optionId: 10, optionName: '50%', priceDelta: 0),
+      ],
+    );
+    await container.read(cartProvider.notifier).addItem(existing);
+    expect(container.read(cartProvider).items, hasLength(1));
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  // Mirrors cart_items_list.dart's real `_editModifiers`:
+                  // apply a non-null result onto the same line; a null
+                  // result (the per-unit path) is a no-op here too, since
+                  // that path already mutated the cart itself.
+                  final result = await showModalBottomSheet<CartItem>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => ProductModifierSheet(
+                      product: product,
+                      initialItem: existing,
+                    ),
+                  );
+                  if (result != null) {
+                    container.read(cartProvider.notifier).setItemModifiers(
+                          existing.id,
+                          selectedModifiers: result.selectedModifiers,
+                          qty: result.qty,
+                          note: result.note,
+                        );
+                  }
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // The toggle is now available while editing, unlike before this fix.
+    expect(find.text('Customize each'), findsOneWidget);
+    await tester.tap(find.text('Customize each'));
+    await tester.pumpAndSettle();
+
+    // Unit 1 keeps 50% (pre-filled from the existing line); switch unit 2 to 100%.
+    await tester.tap(find.textContaining('Unit 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('100%'));
+    await tester.pumpAndSettle();
+
+    // Editing shows "Update", not "Add 2" — same finder logic as
+    // addButtonFinder() above, generalized to either label.
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    final items = container.read(cartProvider).items;
+    expect(items.length, 2,
+        reason: 'the original shared line must be replaced by two distinct per-unit lines');
+    expect(items.any((i) => i.id == 'existing-line'), isFalse,
+        reason: 'the original line must be removed, not left behind alongside the new ones');
+    final byOption = {for (final i in items) i.selectedModifiers.single.optionName: i.qty};
+    expect(byOption['50%'], 1);
+    expect(byOption['100%'], 1);
+  });
 }

@@ -8,7 +8,9 @@ import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bounded_concurrency.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
+import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
+import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
 import '../providers/receipt_provider.dart';
 import '../services/print_service.dart';
@@ -20,6 +22,7 @@ import '../services/printing/thermal_printer_service.dart';
 import '../services/sale_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../utils/credit_status.dart';
 import '../widgets/credit_repayment_dialog.dart';
 import '../widgets/receipt_paper_view.dart';
@@ -62,6 +65,16 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   /// Sale ids with an in-flight "Print One" — disables that row's button
   /// and prevents a repeated tap from firing a second print job.
   final Set<int> _printingIds = {};
+
+  /// Bill numbers with an in-flight "Print One" (see [_printOneBill]) —
+  /// same purpose as [_printingIds], keyed by billNumber since a
+  /// [BillSummary] row has no single sale id.
+  final Set<String> _printingBillNumbers = {};
+
+  /// Combined bill numbers with an in-flight "Print One" (see
+  /// [_printOneCombinedBill]) — same purpose as [_printingBillNumbers],
+  /// keyed by combinedBillNumber.
+  final Set<String> _printingCombinedBillNumbers = {};
 
   /// True while "Print All" is running (fetching details, building the
   /// batch job, or printing) — disables the Print All button itself.
@@ -121,6 +134,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       body: Column(
         children: [
           _buildSearchAndToggle(state),
+          _buildViewModeToggle(state),
           _buildStatusFilterChips(state),
           _buildErrorAndCount(state, displaySales),
           Expanded(child: _buildReceiptListOrDetail(state, displaySales)),
@@ -177,6 +191,140 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     } finally {
       if (mounted) setState(() => _printingIds.remove(sale.id));
     }
+  }
+
+  /// [ReceiptViewMode.bill] counterpart to [_printOne] — a [BillSummary]
+  /// row only carries totals/counts (see its doc comment), so printing it
+  /// needs the same `getBillByNumber` fetch [_buildBillView] uses before a
+  /// [ReceiptViewModel] can be built and handed to
+  /// [PrintService.printReceiptViewModel].
+  Future<void> _printOneBill(BillSummary bill) async {
+    if (_printingBillNumbers.contains(bill.billNumber)) return;
+    setState(() => _printingBillNumbers.add(bill.billNumber));
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final BillDetailResponse detail;
+      try {
+        detail =
+            await ref.read(saleServiceProvider).getBillByNumber(bill.billNumber);
+      } catch (e) {
+        debugPrint('Print One Bill: failed to load bill ${bill.billNumber}: $e');
+        if (mounted) {
+          messenger.showSnackBar(SnackBar(
+              content:
+                  Text(l10n.receiptsScreenLoadReceiptFailed(bill.billNumber))));
+        }
+        return;
+      }
+      if (!mounted) return;
+      final vm = _billViewModel(
+        detail,
+        language: ref.read(appLanguageProvider),
+        l10n: l10n,
+        khrRate: ref.read(khrUsdExchangeRateProvider),
+      );
+      final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+            context,
+            vm,
+            jobName: detail.billNumber,
+            scaleOffset: ref.read(printFontScaleOffsetProvider),
+          );
+      if (!ok && mounted) {
+        messenger.showSnackBar(
+            SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _printingBillNumbers.remove(bill.billNumber));
+    }
+  }
+
+  /// [ReceiptViewMode.combinedBill] counterpart to [_printOneBill] — same
+  /// shape, fetching via `getCombinedBillByNumber` instead so the printed
+  /// receipt keeps its per-table [BillDetailResponse.tableSections]
+  /// grouping (see [_billViewModel]).
+  Future<void> _printOneCombinedBill(CombinedBillSummary bill) async {
+    if (_printingCombinedBillNumbers.contains(bill.combinedBillNumber)) return;
+    setState(() => _printingCombinedBillNumbers.add(bill.combinedBillNumber));
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final BillDetailResponse detail;
+      try {
+        detail = await ref
+            .read(saleServiceProvider)
+            .getCombinedBillByNumber(bill.combinedBillNumber);
+      } catch (e) {
+        debugPrint(
+            'Print One Combined Bill: failed to load bill ${bill.combinedBillNumber}: $e');
+        if (mounted) {
+          messenger.showSnackBar(SnackBar(
+              content: Text(l10n
+                  .receiptsScreenLoadReceiptFailed(bill.combinedBillNumber))));
+        }
+        return;
+      }
+      if (!mounted) return;
+      final vm = _billViewModel(
+        detail,
+        language: ref.read(appLanguageProvider),
+        l10n: l10n,
+        khrRate: ref.read(khrUsdExchangeRateProvider),
+      );
+      final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+            context,
+            vm,
+            jobName: detail.billNumber,
+            scaleOffset: ref.read(printFontScaleOffsetProvider),
+          );
+      if (!ok && mounted) {
+        messenger.showSnackBar(
+            SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)));
+      }
+    } finally {
+      if (mounted) {
+        setState(
+            () => _printingCombinedBillNumbers.remove(bill.combinedBillNumber));
+      }
+    }
+  }
+
+  /// Shared [ReceiptViewModel] construction for a settled/paid
+  /// [BillDetailResponse] — used by both [_buildBillView] (on-screen
+  /// preview) and [_printOneBill]/[_printOneCombinedBill] (per-row print
+  /// from the list), so they never drift apart. Deliberately omits
+  /// `isBill`/`isDineIn`: those only apply to a pre-payment bill printed
+  /// before any payment exists (see [ReceiptViewModel.isBill]'s doc
+  /// comment) — this bill is already paid/credited, so it must render with
+  /// the normal Paid/Cash Received/Change section, not the "UNPAID" notice.
+  /// Passes [BillDetailResponse.tableSections] straight through when
+  /// present (a combined multi-table bill), so it renders grouped by table
+  /// exactly like it originally printed — see [ReceiptViewModel.tableGroups].
+  ReceiptViewModel _billViewModel(
+    BillDetailResponse bill, {
+    required AppLanguage language,
+    required AppLocalizations l10n,
+    required double? khrRate,
+  }) {
+    final settledAt =
+        parseBackendTimestamp(bill.isCredit ? bill.creditedAt : bill.paidAt);
+    return ReceiptViewModel.fromSessionBill(
+      language: language,
+      l10n: l10n,
+      items: bill.items,
+      tickets: bill.tickets,
+      tableSections: bill.tableSections,
+      subtotal: bill.subtotal,
+      taxAmount: bill.taxAmount,
+      total: bill.grandTotal,
+      paidAmount: bill.paidAmount,
+      invoiceNumber: bill.billNumber,
+      tableNumber: bill.tableNumber,
+      currency: bill.currency,
+      saleDate: settledAt != null ? formatReceiptDate(settledAt) : '',
+      saleTime: settledAt != null ? formatReceiptTime(settledAt) : '',
+      localKhrUsdRate: khrRate,
+    );
   }
 
   /// Exports a single receipt to a shareable PDF file, via the exact same
@@ -475,6 +623,46 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   // STATUS FILTER CHIPS
   // ─────────────────────────────────────────────
 
+  /// Ticket/Bill segmented toggle — switches [ReceiptState.filteredSales]
+  /// (every order, unchanged) for [ReceiptState.bills] (the same sales
+  /// grouped by shared `billNumber`), so a table's whole "Pay Bill"
+  /// settlement can be found and viewed as the one combined receipt it was
+  /// shown as at payment time, not just as separate TKT rows that happen
+  /// to reference it.
+  Widget _buildViewModeToggle(ReceiptState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SegmentedButton<ReceiptViewMode>(
+          segments: [
+            ButtonSegment(
+              value: ReceiptViewMode.ticket,
+              label: Text(context.l10n.receiptsScreenViewModeTicket),
+              icon: const Icon(Icons.receipt_outlined, size: 16),
+            ),
+            ButtonSegment(
+              value: ReceiptViewMode.bill,
+              label: Text(context.l10n.receiptsScreenViewModeBill),
+              icon: const Icon(Icons.receipt_long_outlined, size: 16),
+            ),
+            ButtonSegment(
+              value: ReceiptViewMode.combinedBill,
+              label: Text(context.l10n.receiptsScreenViewModeCombinedBill),
+              icon: const Icon(Icons.table_restaurant_outlined, size: 16),
+            ),
+          ],
+          selected: {state.viewMode},
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          onSelectionChanged: (selection) => ref
+              .read(receiptProvider.notifier)
+              .setViewMode(selection.first),
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatusFilterChips(ReceiptState state) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -633,29 +821,68 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     if (state.loading && state.sales.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
+    final bills = state.bills;
+    final combinedBills = state.combinedBills;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final listPane = RefreshIndicator(
-          onRefresh: () async {
-            if (_showAllSales) {
-              await ref.read(receiptProvider.notifier).loadAllSales(
-                  status: backendStatusQueryFor(state.statusFilter));
-            } else {
-              await ref.read(receiptProvider.notifier).loadActiveShiftSales();
-            }
-          },
-          child: displaySales.isEmpty
-              ? ListView(children: [_buildEmptyState()])
-              : ListView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  controller: _listScrollCtl,
-                  itemCount: displaySales.length,
-                  itemBuilder: (_, i) => _buildSaleCard(displaySales[i]),
-                ),
-        );
-        final detailPane = state.selectedReceipt == null
-            ? _buildSelectHint()
-            : _buildReceiptView(state.selectedReceipt!);
+        Future<void> refresh() async {
+          if (_showAllSales) {
+            await ref.read(receiptProvider.notifier).loadAllSales(
+                status: backendStatusQueryFor(state.statusFilter));
+          } else {
+            await ref.read(receiptProvider.notifier).loadActiveShiftSales();
+          }
+        }
+        final Widget listPane;
+        switch (state.viewMode) {
+          case ReceiptViewMode.bill:
+            listPane = RefreshIndicator(
+              onRefresh: refresh,
+              child: bills.isEmpty
+                  ? ListView(children: [_buildEmptyState()])
+                  : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: bills.length,
+                      itemBuilder: (_, i) => _buildBillCard(bills[i]),
+                    ),
+            );
+          case ReceiptViewMode.combinedBill:
+            listPane = RefreshIndicator(
+              onRefresh: refresh,
+              child: combinedBills.isEmpty
+                  ? ListView(children: [_buildEmptyState()])
+                  : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: combinedBills.length,
+                      itemBuilder: (_, i) =>
+                          _buildCombinedBillCard(combinedBills[i]),
+                    ),
+            );
+          case ReceiptViewMode.ticket:
+            listPane = RefreshIndicator(
+              onRefresh: refresh,
+              child: displaySales.isEmpty
+                  ? ListView(children: [_buildEmptyState()])
+                  : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      controller: _listScrollCtl,
+                      itemCount: displaySales.length,
+                      itemBuilder: (_, i) => _buildSaleCard(displaySales[i]),
+                    ),
+            );
+        }
+        final Widget detailPane;
+        switch (state.viewMode) {
+          case ReceiptViewMode.bill:
+          case ReceiptViewMode.combinedBill:
+            detailPane = state.selectedBill == null
+                ? _buildSelectHint()
+                : _buildBillView(state.selectedBill!);
+          case ReceiptViewMode.ticket:
+            detailPane = state.selectedReceipt == null
+                ? _buildSelectHint()
+                : _buildReceiptView(state.selectedReceipt!);
+        }
         if (constraints.maxWidth < 900) {
           return Column(
             children: [
@@ -857,6 +1084,262 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     );
   }
 
+  /// One row in [ReceiptViewMode.bill] — see [BillSummary]'s doc comment.
+  /// Same visual shape as [_buildSaleCard] (status color, icon, total,
+  /// chevron) so switching modes doesn't feel like a different screen, but
+  /// keyed on `billNumber`/ticket count instead of a single sale.
+  Widget _buildBillCard(BillSummary bill) {
+    final statusColor = _statusColor(bill.status ?? '');
+    final fmt = (double v) => formatAmount(v, bill.currency);
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      elevation: 0.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: PosTheme.dividerColor.withOpacity(0.8)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () =>
+            ref.read(receiptProvider.notifier).loadBill(bill.billNumber),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(Icons.receipt_long_outlined,
+                          size: 18, color: statusColor),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          bill.billNumber,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            if (bill.tableNumber != null) ...[
+                              Text(
+                                context.l10n.receiptsScreenBillTableLabel(
+                                    bill.tableNumber!),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: PosTheme.textSecondary),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              context.l10n.receiptsScreenBillTicketCount(
+                                  bill.ticketCount.toString()),
+                              style: TextStyle(
+                                  fontSize: 12, color: PosTheme.textSecondary),
+                            ),
+                            if (bill.latestCreatedAt != null) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                _formatDate(bill.latestCreatedAt!),
+                                style: TextStyle(
+                                    fontSize: 11, color: PosTheme.textHint),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    fmt(bill.grandTotal),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      _statusBadgeLabel(context, bill.status ?? ''),
+                      style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: statusColor),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 4),
+              _printingBillNumbers.contains(bill.billNumber)
+                  ? const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.print_outlined, size: 18),
+                      tooltip: context.l10n.receiptsScreenPrintReceipt,
+                      color: Colors.grey[500],
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _printOneBill(bill),
+                    ),
+              Icon(Icons.chevron_right, size: 18, color: Colors.grey[400]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// One row in [ReceiptViewMode.combinedBill] — see [CombinedBillSummary]'s
+  /// doc comment. Same visual shape as [_buildBillCard], keyed on
+  /// `combinedBillNumber`/table count instead of a single table's own
+  /// billNumber.
+  Widget _buildCombinedBillCard(CombinedBillSummary bill) {
+    final statusColor = _statusColor(bill.status ?? '');
+    final fmt = (double v) => formatAmount(v, bill.currency);
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      elevation: 0.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: PosTheme.dividerColor.withOpacity(0.8)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => ref
+            .read(receiptProvider.notifier)
+            .loadCombinedBill(bill.combinedBillNumber),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(Icons.table_restaurant_outlined,
+                          size: 18, color: statusColor),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          bill.combinedBillNumber,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Text(
+                              context.l10n.receiptsScreenCombinedBillTableCount(
+                                  bill.tableCount.toString()),
+                              style: TextStyle(
+                                  fontSize: 12, color: PosTheme.textSecondary),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              context.l10n.receiptsScreenBillTicketCount(
+                                  bill.ticketCount.toString()),
+                              style: TextStyle(
+                                  fontSize: 12, color: PosTheme.textSecondary),
+                            ),
+                            if (bill.latestCreatedAt != null) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                _formatDate(bill.latestCreatedAt!),
+                                style: TextStyle(
+                                    fontSize: 11, color: PosTheme.textHint),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    fmt(bill.grandTotal),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      _statusBadgeLabel(context, bill.status ?? ''),
+                      style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: statusColor),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 4),
+              _printingCombinedBillNumbers.contains(bill.combinedBillNumber)
+                  ? const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.print_outlined, size: 18),
+                      tooltip: context.l10n.receiptsScreenPrintReceipt,
+                      color: Colors.grey[500],
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _printOneCombinedBill(bill),
+                    ),
+              Icon(Icons.chevron_right, size: 18, color: Colors.grey[400]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String _formatDate(String iso) {
     try {
       // .difference() below is correct either way (it subtracts absolute
@@ -959,6 +1442,20 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       style: TextButton.styleFrom(
                           foregroundColor: PosTheme.primaryGreen),
                     ),
+                  // Reverses a mistaken cancellation — see
+                  // SaleService#restore's doc comment (backend) for why
+                  // this is limited to a ticket that was never actually
+                  // paid; the backend rejects (with a clear message shown
+                  // in the dialog) the one theoretical case that isn't.
+                  if (receipt.status == 'VOID')
+                    TextButton.icon(
+                      onPressed: () => _showRestoreDialog(context, receipt),
+                      icon: const Icon(Icons.restore, size: 16),
+                      label: Text(context.l10n.receiptsScreenRestoreAction,
+                          style: const TextStyle(fontSize: 13)),
+                      style: TextButton.styleFrom(
+                          foregroundColor: PosTheme.primaryGreen),
+                    ),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_horiz, color: Colors.grey),
                     onSelected: (value) async {
@@ -1006,6 +1503,98 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     ],
                   ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [ReceiptViewMode.bill] counterpart to [_buildReceiptView] — renders the
+  /// combined view a "Pay Bill"/credit settlement was originally shown as
+  /// right after paying, fetched again by billNumber (see
+  /// [ReceiptNotifier.loadBill]). Reuses the exact same [ReceiptPaperView]
+  /// print layout via [ReceiptViewModel.fromSessionBill] — the same factory
+  /// `payment_screen.dart` feeds from a fresh settlement response — so a
+  /// bill looked back up later prints/previews identically to how it looked
+  /// the moment it was paid. No refund/void/credit-repayment actions here:
+  /// those apply to one Sale at a time (see [_buildReceiptView]) — find the
+  /// individual TKT row in Ticket mode for that.
+  Widget _buildBillView(BillDetailResponse bill) {
+    final language = ref.watch(appLanguageProvider);
+    final l10n = context.l10n;
+    final vm = _billViewModel(
+      bill,
+      language: language,
+      l10n: l10n,
+      khrRate: ref.watch(khrUsdExchangeRateProvider),
+    );
+    final scaleOffset = ref.watch(printFontScaleOffsetProvider);
+    final status = bill.isCredit ? 'CREDIT' : 'PAID';
+    final statusColor = _statusColor(status);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ReceiptPaperView(
+                receipt: vm,
+                width: 380,
+                typography: ReceiptTypography.from(
+                    ReceiptFontSizes.mm80.scaled(scaleOffset)),
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: Text(
+                  _statusBadgeLabel(context, status),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  l10n.receiptsScreenBillTicketCount(
+                      bill.saleIds.length.toString()),
+                  style: TextStyle(fontSize: 12, color: PosTheme.textSecondary),
+                ),
+              ),
+              if (bill.isCredit && bill.customerName != null) ...[
+                const SizedBox(height: 2),
+                Center(
+                  child: Text(
+                    bill.customerName!,
+                    style: TextStyle(fontSize: 12, color: PosTheme.textSecondary),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+                          context,
+                          vm,
+                          jobName: bill.billNumber,
+                          scaleOffset: scaleOffset,
+                        );
+                    if (!ok && mounted) {
+                      messenger.showSnackBar(SnackBar(
+                          content: Text(l10n.receiptsScreenPrintReceiptFailed)));
+                    }
+                  },
+                  icon: const Icon(Icons.print_outlined, size: 16),
+                  label: Text(l10n.receiptsScreenPrintReceipt),
+                ),
               ),
             ],
           ),
@@ -1205,6 +1794,121 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                             strokeWidth: 2, color: Colors.white),
                       )
                     : Text(context.l10n.receiptsScreenConfirmRefundButton),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Same manager-approval shape as [_showRefundDialog] — reversing a
+  /// cancellation is sensitive the same way refunding one is (see
+  /// SaleService#restore's doc comment, backend).
+  void _showRestoreDialog(BuildContext context, ReceiptResponse receipt) {
+    final managerEmailCtl = TextEditingController();
+    final managerPasswordCtl = TextEditingController();
+    bool submitting = false;
+    String? error;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> submit() async {
+            setDialogState(() {
+              submitting = true;
+              error = null;
+            });
+            try {
+              await ref.read(saleServiceProvider).restoreSale(
+                    receipt.saleId,
+                    managerEmail: managerEmailCtl.text.trim(),
+                    managerPassword: managerPasswordCtl.text,
+                  );
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              await ref
+                  .read(receiptProvider.notifier)
+                  .loadReceipt(receipt.saleId);
+              _refresh();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.l10n.receiptsScreenRestoreSubmitted),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            } catch (e) {
+              setDialogState(() {
+                submitting = false;
+                error = e.toString();
+              });
+            }
+          }
+
+          return AlertDialog(
+            title: Text(context.l10n.receiptsScreenRestoreAction),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.receiptsScreenRestoreConfirmPrefix(
+                        receipt.saleNumber ??
+                            context.l10n.receiptsScreenRefundReceiptFallback(
+                                receipt.saleId.toString())),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: managerEmailCtl,
+                    enabled: !submitting,
+                    decoration: InputDecoration(
+                        labelText: context.l10n.receiptsScreenManagerEmailLabel,
+                        isDense: true),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: managerPasswordCtl,
+                    enabled: !submitting,
+                    decoration: InputDecoration(
+                        labelText:
+                            context.l10n.receiptsScreenManagerPasswordLabel,
+                        isDense: true),
+                    obscureText: true,
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(error!,
+                        style:
+                            const TextStyle(color: Colors.red, fontSize: 12)),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: submitting ? null : () => Navigator.pop(ctx),
+                child: Text(context.l10n.commonCancel),
+              ),
+              ElevatedButton(
+                onPressed: submitting ? null : submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: PosTheme.primaryGreen,
+                  foregroundColor: Colors.white,
+                ),
+                child: submitting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : Text(context.l10n.receiptsScreenConfirmRestoreButton),
               ),
             ],
           );

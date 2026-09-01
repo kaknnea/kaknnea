@@ -57,6 +57,7 @@ public class WaiterOrderService {
     private final SaleService saleService;
     private final DiningSessionService diningSessionService;
     private final QrOrderService qrOrderService;
+    private final OrderAuditLogService orderAuditLogService;
 
     public WaiterOrderService(TableRepository tableRepository,
             SaleRepository saleRepository,
@@ -66,7 +67,8 @@ public class WaiterOrderService {
             QrOrderBroadcastService broadcastService,
             SaleService saleService,
             DiningSessionService diningSessionService,
-            QrOrderService qrOrderService) {
+            QrOrderService qrOrderService,
+            OrderAuditLogService orderAuditLogService) {
         this.tableRepository = tableRepository;
         this.saleRepository = saleRepository;
         this.userRepository = userRepository;
@@ -76,6 +78,7 @@ public class WaiterOrderService {
         this.saleService = saleService;
         this.diningSessionService = diningSessionService;
         this.qrOrderService = qrOrderService;
+        this.orderAuditLogService = orderAuditLogService;
     }
 
     @Transactional
@@ -127,9 +130,11 @@ public class WaiterOrderService {
 
         int itemCount = qrOrderService.appendLines(sale, request.getItems(), request.getRoundId());
 
-        // Same check every POS create/hold/pay path already runs before
-        // persisting.
-        saleService.validateStockAvailable(sale);
+        // Rejects the whole submission if a tracked product's stock — after
+        // subtracting what every OTHER open Sale already claims on it —
+        // can't cover this order. See QrOrderService.applyOrder's matching
+        // call.
+        saleService.validateStockAvailableConsideringOpenOrders(sale);
 
         qrOrderService.recalculateTotals(sale);
 
@@ -145,6 +150,7 @@ public class WaiterOrderService {
         }
 
         logOperation(saved, waiter, request.getRoundId());
+        orderAuditLogService.record(saved, saved.getDiningSession(), waiter, OrderAuditLogService.SOURCE_WAITER_APP);
 
         // POS notification — the same generic "a new order arrived" event
         // NEW_ORDER already used for customer QR orders (see

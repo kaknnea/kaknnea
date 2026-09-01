@@ -12,8 +12,8 @@ import '../../table/widgets/table_header.dart';
 /// "Add More Items" returns to the menu WITHOUT losing table/order context;
 /// the cart was already cleared by [ConfirmScreen] on success, so this is a
 /// pure navigation back into the same table session. A second Confirm tap
-/// later appends to the SAME backend order — the customer never needs to
-/// know or care that it isn't a new one.
+/// now always creates its own new backend order (its own ticket number),
+/// same as the waiter-app flow — it no longer merges onto this one.
 class OrderSentScreen extends ConsumerWidget {
   const OrderSentScreen({
     super.key,

@@ -65,6 +65,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
       session.openBill ??
       const DiningSessionOpenBill(
         items: [],
+        tickets: [],
         subtotal: 0,
         taxAmount: 0,
         grandTotal: 0,
@@ -74,9 +75,14 @@ class DiningSessionTicketCard extends ConsumerWidget {
 
   /// Orders in this session with no kitchen ticket yet — see
   /// [DiningSessionOrderSummary.sentToKitchen]. Pressing "Send to Kitchen"
-  /// sends exactly these, never the whole session.
-  int get _unsentCount =>
-      session.orders.where((order) => !order.sentToKitchen).length;
+  /// sends exactly these, never the whole session. Excludes rejected
+  /// orders — the backend's own `DiningSessionService#billableSales` never
+  /// sends a REJECTED order to the kitchen either (see that method), so
+  /// counting one here would show a number larger than what actually gets
+  /// sent.
+  int get _unsentCount => session.orders
+      .where((order) => !order.sentToKitchen && !order.isRejected)
+      .length;
 
   String get _tableLabel =>
       session.tableNumber ?? '#${session.tableId ?? session.id}';
@@ -162,7 +168,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
                   label: label,
                   status: order.status,
                   enabled: match != null,
-                  unsent: !order.sentToKitchen,
+                  unsent: !order.sentToKitchen && !order.isRejected,
+                  rejected: order.isRejected,
                   onTap: match == null ? null : () => onOrderTap(match),
                 );
               }).toList(),
@@ -435,6 +442,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
       language: ref.read(appLanguageProvider),
       l10n: l10n,
       items: bill.items,
+      tickets: bill.tickets,
       total: bill.grandTotal,
       subtotal: bill.subtotal,
       taxAmount: bill.taxAmount,
@@ -500,6 +508,7 @@ class _OrderChip extends StatelessWidget {
     required this.enabled,
     required this.onTap,
     this.unsent = false,
+    this.rejected = false,
   });
 
   final String label;
@@ -510,12 +519,25 @@ class _OrderChip extends StatelessWidget {
   /// True when this order has no kitchen ticket yet — renders a small
   /// "NEW" badge so the operator can see at a glance which order(s) the
   /// Send to Kitchen button will act on. See
-  /// [DiningSessionOrderSummary.sentToKitchen].
+  /// [DiningSessionOrderSummary.sentToKitchen]. Never true together with
+  /// [rejected] — a rejected order is excluded from "unsent" (see
+  /// [DiningSessionTicketCard._unsentCount]).
   final bool unsent;
+
+  /// True when a cashier declined this customer/waiter-submitted order —
+  /// see [DiningSessionOrderSummary.isRejected]. Renders a red "REJECTED"
+  /// badge instead of the blue "NEW" one, and tints the whole chip red, so
+  /// it's visually distinct from a normal held order even though its
+  /// underlying `status` (e.g. HOLD) never changes.
+  final bool rejected;
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled ? PosTheme.primaryGreen : PosTheme.textHintOf(context);
+    final color = rejected
+        ? PosTheme.errorRed
+        : enabled
+            ? PosTheme.primaryGreen
+            : PosTheme.textHintOf(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(PosTheme.radiusPill),
@@ -547,6 +569,25 @@ class _OrderChip extends StatelessWidget {
                 ),
                 child: Text(
                   context.l10n.heldTicketsUnsentOrderBadge,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ),
+            ],
+            if (rejected) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: PosTheme.errorRed,
+                  borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+                ),
+                child: Text(
+                  context.l10n.heldTicketsRejectedOrderBadge,
                   style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,

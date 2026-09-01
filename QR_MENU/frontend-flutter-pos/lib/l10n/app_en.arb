@@ -489,7 +489,7 @@
   "customerManagementEditTitle": "Edit Customer",
   "customerManagementNewTitle": "New Customer",
   "customerManagementNameLabel": "Customer Name *",
-  "customerManagementCreditLimitLabel": "Credit Limit ($)",
+  "customerManagementCreditLimitLabel": "Credit Limit (៛)",
   "customerManagementNotesLabel": "Notes",
   "customerManagementSavingLabel": "Saving...",
   "customerManagementUpdateButtonLabel": "Update Customer",
@@ -1287,6 +1287,9 @@
   "itemManagementOrUploadFromDevice": "Or upload from device",
   "itemManagementUploadImage": "Upload Image",
   "itemManagementImageUploadFailed": "Image upload failed",
+  "itemManagementGenerateFailed": "Couldn't generate a value",
+  "itemManagementGenerateSkuTooltip": "Generate SKU",
+  "itemManagementGenerateBarcodeTooltip": "Generate barcode",
   "itemManagementSkuRequired": "SKU is required",
   "itemManagementBarcodeRequired": "Barcode is required",
   "itemManagementKhmerNameRequired": "Khmer name is required",
@@ -1926,6 +1929,17 @@
     }
   },
   "receiptsScreenRefund": "Refund",
+  "receiptsScreenRestoreAction": "Restore",
+  "receiptsScreenConfirmRestoreButton": "Confirm Restore",
+  "receiptsScreenRestoreConfirmPrefix": "Restore {reference} back to an active ticket?",
+  "@receiptsScreenRestoreConfirmPrefix": {
+    "placeholders": {
+      "reference": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiptsScreenRestoreSubmitted": "Ticket restored",
   "receiptsScreenStatusVoid": "Void",
   "receiptsScreenStatusRefunded": "Refunded",
   "receiptsScreenStatusPartiallyRefunded": "Partially Refunded",
@@ -1978,6 +1992,27 @@
     "description": "Shown under a sale in the Receipts list when it was settled as part of a combined dining-session bill, so multiple sales sharing one bill number are visually identifiable as belonging together.",
     "placeholders": {
       "billNumber": {"type": "String"}
+    }
+  },
+  "receiptsScreenViewModeTicket": "Ticket",
+  "receiptsScreenViewModeBill": "Bill",
+  "receiptsScreenViewModeCombinedBill": "CBill",
+  "receiptsScreenCombinedBillTableCount": "{count} tables",
+  "@receiptsScreenCombinedBillTableCount": {
+    "placeholders": {
+      "count": {"type": "Object"}
+    }
+  },
+  "receiptsScreenBillTicketCount": "{count} tickets",
+  "@receiptsScreenBillTicketCount": {
+    "placeholders": {
+      "count": {"type": "Object"}
+    }
+  },
+  "receiptsScreenBillTableLabel": "Table {tableNumber}",
+  "@receiptsScreenBillTableLabel": {
+    "placeholders": {
+      "tableNumber": {"type": "Object"}
     }
   },
   "roleManagementScreenEmpty": "No roles found",
@@ -2104,6 +2139,16 @@
   },
   "posDrawerManageShift": "Manage Shift",
   "posDrawerShiftHistory": "Shift History",
+  "posDrawerOrderAuditLog": "Order Audit Log",
+  "orderAuditLogScreenTitle": "Order Audit Log",
+  "orderAuditLogSearchHint": "Search by employee, email, or ticket #",
+  "orderAuditLogEmpty": "No orders logged yet",
+  "orderAuditLogColumnTicket": "Ticket #",
+  "orderAuditLogColumnEmployee": "Employee",
+  "orderAuditLogColumnSource": "Source",
+  "orderAuditLogColumnTime": "Time",
+  "orderAuditLogSourceWaiterApp": "Waiter App",
+  "orderAuditLogSourcePosApp": "POS",
   "shiftHistoryScreenTitle": "Shift History",
   "shiftHistoryEmpty": "No shifts yet",
   "shiftHistoryLoadFailed": "Failed to load shift history: {error}",
@@ -2493,6 +2538,7 @@
     }
   },
   "heldTicketsUnsentOrderBadge": "NEW",
+  "heldTicketsRejectedOrderBadge": "REJECTED",
   "modifierSheetQuantity": "Quantity",
   "modifierSheetNoteHint": "Add a note...",
   "modifierSheetValidationError": "Please select an option for all required modifiers.",
@@ -2936,27 +2982,16 @@
       }
     }
   },
-  "qrOrderNewBanner": "🔔 New QR Order — Table {tableNumber} — {saleNumber}",
-  "@qrOrderNewBanner": {
-    "placeholders": {
-      "tableNumber": {
-        "type": "Object"
-      },
-      "saleNumber": {
-        "type": "Object"
-      }
-    }
-  },
-  "qrOrderUpdatedBanner": "🔔 QR Order Updated — Table {tableNumber} — +{deltaItemCount} items",
-  "@qrOrderUpdatedBanner": {
-    "placeholders": {
-      "tableNumber": {
-        "type": "Object"
-      },
-      "deltaItemCount": {
-        "type": "Object"
-      }
-    }
-  },
-  "qrOrderBannerViewAction": "View"
+  "settingsMyAccount": "My Account",
+  "myAccountNameLabel": "Name",
+  "myAccountEmailLabel": "Email",
+  "myAccountRoleLabel": "Role",
+  "myAccountChangePasswordButton": "Change Password",
+  "changePasswordDialogTitle": "Change Password",
+  "changePasswordCurrentLabel": "Current Password",
+  "changePasswordNewLabel": "New Password",
+  "changePasswordConfirmLabel": "Confirm New Password",
+  "changePasswordMismatch": "New passwords do not match",
+  "changePasswordSuccess": "Password changed successfully",
+  "changePasswordSubmitButton": "Update Password"
 }

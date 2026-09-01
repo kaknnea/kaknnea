@@ -844,7 +844,10 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(context.l10n.commonSave),
+                : Text(
+                    context.l10n.commonSave,
+                    style: const TextStyle(color: Colors.black),
+                  ),
           ),
         ],
       ),
@@ -1212,13 +1215,13 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(context.l10n.customerManagementCreditSalesTitle,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w700, fontSize: 16)),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             const SizedBox(height: 12),
             if (entries.isEmpty)
               Text(context.l10n.customerManagementNoCreditSales,
-                  style: const TextStyle(
-                      fontSize: 13, color: PosTheme.textHint))
+                  style:
+                      const TextStyle(fontSize: 13, color: PosTheme.textHint))
             else
               ...entries.map((e) => _creditSaleRow(e, cur)),
           ],
@@ -1259,15 +1262,14 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                     remaining > 0
                         ? '${context.l10n.creditRepaymentRemainingLabel}: ${formatAmount(remaining, cur)}'
                         : formatAmount(entry.amount, cur),
-                    style: const TextStyle(
-                        fontSize: 12, color: PosTheme.textHint),
+                    style:
+                        const TextStyle(fontSize: 12, color: PosTheme.textHint),
                   ),
                 ],
               ),
             ),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: creditStatusColor(status).withOpacity(0.12),
                 borderRadius: BorderRadius.circular(PosTheme.radiusPill),
@@ -1292,8 +1294,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
       sale = await ref.read(saleServiceProvider).getSale(saleId);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       return;
     }
     if (!mounted) return;
@@ -1320,13 +1321,12 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                       style: const TextStyle(
                           fontWeight: FontWeight.w800, fontSize: 18)),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: creditStatusColor(sale.creditStatus)
                           .withOpacity(0.12),
-                      borderRadius:
-                          BorderRadius.circular(PosTheme.radiusPill),
+                      borderRadius: BorderRadius.circular(PosTheme.radiusPill),
                     ),
                     child: Text(
                       creditStatusLabel(dialogCtx.l10n, sale.creditStatus),
@@ -1343,8 +1343,8 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                 Text(
                   '${dialogCtx.l10n.paymentScreenCreditDueLabel}: '
                   '${formatReceiptDate(parseBackendTimestamp(sale.creditDueAt) ?? DateTime.now())}',
-                  style: const TextStyle(
-                      fontSize: 12, color: PosTheme.textHint),
+                  style:
+                      const TextStyle(fontSize: 12, color: PosTheme.textHint),
                 ),
               ],
               const SizedBox(height: 16),
@@ -1354,8 +1354,8 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
               const SizedBox(height: 8),
               if (history.isEmpty)
                 Text(dialogCtx.l10n.customerManagementNoPaymentHistory,
-                    style: const TextStyle(
-                        fontSize: 13, color: PosTheme.textHint))
+                    style:
+                        const TextStyle(fontSize: 13, color: PosTheme.textHint))
               else
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 200),

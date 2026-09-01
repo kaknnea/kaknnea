@@ -7,16 +7,21 @@ import 'test_l10n_helper.dart';
 
 void main() {
   group('HeldOrder.orderSource', () {
-    test('isQrSelfOrder is true only for QR_SELF_ORDER', () {
+    test('isQrSelfOrder is true only for CUSTOMER', () {
       final qrOrder = HeldOrder.fromJson(const {
         'id': 1,
         'status': 'open',
-        'orderSource': 'QR_SELF_ORDER',
+        'orderSource': 'CUSTOMER',
       });
       final posOrder = HeldOrder.fromJson(const {
         'id': 2,
         'status': 'open',
         'orderSource': 'POS',
+      });
+      final waiterOrder = HeldOrder.fromJson(const {
+        'id': 4,
+        'status': 'open',
+        'orderSource': 'WAITER',
       });
       final legacyOrder = HeldOrder.fromJson(const {
         'id': 3,
@@ -25,6 +30,7 @@ void main() {
 
       expect(qrOrder.isQrSelfOrder, isTrue);
       expect(posOrder.isQrSelfOrder, isFalse);
+      expect(waiterOrder.isQrSelfOrder, isFalse);
       // Tickets created before this field existed (or held offline) must
       // not be mistaken for QR orders.
       expect(legacyOrder.isQrSelfOrder, isFalse);
@@ -34,9 +40,9 @@ void main() {
       final order = HeldOrder.fromJson(const {
         'id': 1,
         'status': 'open',
-        'orderSource': 'QR_SELF_ORDER',
+        'orderSource': 'CUSTOMER',
       });
-      expect(order.toJson()['orderSource'], 'QR_SELF_ORDER');
+      expect(order.toJson()['orderSource'], 'CUSTOMER');
     });
   });
 

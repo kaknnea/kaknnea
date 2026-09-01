@@ -1353,7 +1353,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customerManagementNameLabel => 'Customer Name *';
 
   @override
-  String get customerManagementCreditLimitLabel => 'Credit Limit (\$)';
+  String get customerManagementCreditLimitLabel => 'Credit Limit (៛)';
 
   @override
   String get customerManagementNotesLabel => 'Notes';
@@ -2480,6 +2480,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemManagementImageUploadFailed => 'Image upload failed';
 
   @override
+  String get itemManagementGenerateFailed => 'Couldn\'t generate a value';
+
+  @override
+  String get itemManagementGenerateSkuTooltip => 'Generate SKU';
+
+  @override
+  String get itemManagementGenerateBarcodeTooltip => 'Generate barcode';
+
+  @override
   String get itemManagementSkuRequired => 'SKU is required';
 
   @override
@@ -3310,6 +3319,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptsScreenRefund => 'Refund';
 
   @override
+  String get receiptsScreenRestoreAction => 'Restore';
+
+  @override
+  String get receiptsScreenConfirmRestoreButton => 'Confirm Restore';
+
+  @override
+  String receiptsScreenRestoreConfirmPrefix(Object reference) {
+    return 'Restore $reference back to an active ticket?';
+  }
+
+  @override
+  String get receiptsScreenRestoreSubmitted => 'Ticket restored';
+
+  @override
   String get receiptsScreenStatusVoid => 'Void';
 
   @override
@@ -3377,6 +3400,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String receiptsScreenBillNumber(String billNumber) {
     return 'Bill: $billNumber';
+  }
+
+  @override
+  String get receiptsScreenViewModeTicket => 'Ticket';
+
+  @override
+  String get receiptsScreenViewModeBill => 'Bill';
+
+  @override
+  String get receiptsScreenViewModeCombinedBill => 'CBill';
+
+  @override
+  String receiptsScreenCombinedBillTableCount(Object count) {
+    return '$count tables';
+  }
+
+  @override
+  String receiptsScreenBillTicketCount(Object count) {
+    return '$count tickets';
+  }
+
+  @override
+  String receiptsScreenBillTableLabel(Object tableNumber) {
+    return 'Table $tableNumber';
   }
 
   @override
@@ -3504,6 +3551,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get posDrawerShiftHistory => 'Shift History';
+
+  @override
+  String get posDrawerOrderAuditLog => 'Order Audit Log';
+
+  @override
+  String get orderAuditLogScreenTitle => 'Order Audit Log';
+
+  @override
+  String get orderAuditLogSearchHint =>
+      'Search by employee, email, or ticket #';
+
+  @override
+  String get orderAuditLogEmpty => 'No orders logged yet';
+
+  @override
+  String get orderAuditLogColumnTicket => 'Ticket #';
+
+  @override
+  String get orderAuditLogColumnEmployee => 'Employee';
+
+  @override
+  String get orderAuditLogColumnSource => 'Source';
+
+  @override
+  String get orderAuditLogColumnTime => 'Time';
+
+  @override
+  String get orderAuditLogSourceWaiterApp => 'Waiter App';
+
+  @override
+  String get orderAuditLogSourcePosApp => 'POS';
 
   @override
   String get shiftHistoryScreenTitle => 'Shift History';
@@ -3932,6 +4010,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get heldTicketsUnsentOrderBadge => 'NEW';
+
+  @override
+  String get heldTicketsRejectedOrderBadge => 'REJECTED';
 
   @override
   String get modifierSheetQuantity => 'Quantity';
@@ -4807,15 +4888,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String qrOrderNewBanner(Object tableNumber, Object saleNumber) {
-    return '🔔 New QR Order — Table $tableNumber — $saleNumber';
-  }
+  String get settingsMyAccount => 'My Account';
 
   @override
-  String qrOrderUpdatedBanner(Object tableNumber, Object deltaItemCount) {
-    return '🔔 QR Order Updated — Table $tableNumber — +$deltaItemCount items';
-  }
+  String get myAccountNameLabel => 'Name';
 
   @override
-  String get qrOrderBannerViewAction => 'View';
+  String get myAccountEmailLabel => 'Email';
+
+  @override
+  String get myAccountRoleLabel => 'Role';
+
+  @override
+  String get myAccountChangePasswordButton => 'Change Password';
+
+  @override
+  String get changePasswordDialogTitle => 'Change Password';
+
+  @override
+  String get changePasswordCurrentLabel => 'Current Password';
+
+  @override
+  String get changePasswordNewLabel => 'New Password';
+
+  @override
+  String get changePasswordConfirmLabel => 'Confirm New Password';
+
+  @override
+  String get changePasswordMismatch => 'New passwords do not match';
+
+  @override
+  String get changePasswordSuccess => 'Password changed successfully';
+
+  @override
+  String get changePasswordSubmitButton => 'Update Password';
 }

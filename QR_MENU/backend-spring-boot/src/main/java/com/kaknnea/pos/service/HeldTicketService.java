@@ -55,6 +55,7 @@ public class HeldTicketService {
     private final TicketOperationLogRepository ticketOperationLogRepository;
     private final DiningSessionService diningSessionService;
     private final CurrencySettingRepository currencySettingRepository;
+    private final SaleService saleService;
     private ObjectMapper objectMapper;
 
     public HeldTicketService(SaleRepository saleRepository,
@@ -67,6 +68,7 @@ public class HeldTicketService {
             TicketOperationLogRepository ticketOperationLogRepository,
             DiningSessionService diningSessionService,
             CurrencySettingRepository currencySettingRepository,
+            SaleService saleService,
             ObjectMapper objectMapper) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
@@ -78,6 +80,7 @@ public class HeldTicketService {
         this.ticketOperationLogRepository = ticketOperationLogRepository;
         this.diningSessionService = diningSessionService;
         this.currencySettingRepository = currencySettingRepository;
+        this.saleService = saleService;
         this.objectMapper = objectMapper;
     }
 
@@ -211,7 +214,22 @@ public class HeldTicketService {
             sale.setPredefinedTicket(null);
         }
 
+        sale.setInvoiceDiscount(request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount());
+
         syncLinesFromRequest(sale, resolveRequestItems(request));
+
+        // Rejects the whole hold/edit (nothing saved yet) if a tracked
+        // product's stock — after subtracting what every OTHER open Sale
+        // already claims on it — can't cover this ticket's current lines.
+        // This is the one order-entry path (unlike QrOrderService/
+        // WaiterOrderService) that previously had no stock check at all, so
+        // a table could be served food the register would then refuse to
+        // ever let anyone pay for. sale.getId() is null for a brand-new
+        // ticket and non-null when editing one already held — either way it
+        // excludes this ticket's own claim from the "claimed by others"
+        // total instead of counting it against itself.
+        saleService.validateStockAvailableConsideringOpenOrders(sale);
+
         recalculateTotals(sale);
 
         Sale saved = saleRepository.save(sale);
@@ -219,6 +237,11 @@ public class HeldTicketService {
             saved.setSaleNumber(defaultCode(saved));
             saved = saleRepository.save(saved);
         }
+        // Same SaleDiscount audit-row bookkeeping SaleService.create/update
+        // already do — see recalculateTotals's doc comment for why this was
+        // previously skipped for held/table tickets entirely.
+        saleService.persistInvoiceDiscount(saved,
+                saved.getInvoiceDiscount() == null ? BigDecimal.ZERO : saved.getInvoiceDiscount());
         logOperation(saved, "UPSERT", null, Map.of("ticketId", saved.getId()));
         return toHeldTicketResponse(saved);
     }
@@ -638,23 +661,32 @@ public class HeldTicketService {
         // lineTotal (set at construction time in syncLinesFromRequest/
         // split/merge above) — same convention SaleService.create/update
         // use, so TaxCalculator's per-line proration behaves identically
-        // here. discount is tracked separately only for display (it's
-        // already baked into subtotal via lineTotal, not subtracted again).
+        // here. invoiceDiscount (a separate, whole-cart discount; see
+        // Sale.invoiceDiscount's doc comment) is what actually still needs
+        // subtracting here, same as SaleService.create/update already do —
+        // and, as of the fix below, discountAmount is set to this same
+        // invoiceDiscount value, matching create/update's own convention
+        // (previously this set discountAmount to the line-discount sum
+        // instead, which is already baked into subtotal and not what
+        // create/update mean by "discountAmount" — every report that reads
+        // Sale.discountAmount, e.g. Sales Summary/Discount/Profit & Loss,
+        // was reading the wrong number for any ticket that went through a
+        // combined-table "Pay Bill" settlement instead of an individual
+        // create/update, since that settlement path never recomputes this
+        // field itself — it pays the Sale exactly as already held).
         BigDecimal subtotal = sale.getLines().stream()
                 .map(SaleLine::getLineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal discount = sale.getLines().stream()
-                .map(line -> line.getLineDiscount() == null ? BigDecimal.ZERO : line.getLineDiscount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal tax = TaxCalculator.computeLineTaxes(sale.getLines(), subtotal, BigDecimal.ZERO);
-        BigDecimal grandTotal = subtotal.add(tax).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal invoiceDiscount = sale.getInvoiceDiscount() == null ? BigDecimal.ZERO : sale.getInvoiceDiscount();
+        BigDecimal taxable = subtotal.subtract(invoiceDiscount);
+        BigDecimal tax = TaxCalculator.computeLineTaxes(sale.getLines(), subtotal, invoiceDiscount);
+        BigDecimal grandTotal = taxable.add(tax).setScale(2, RoundingMode.HALF_UP);
 
         sale.setSubtotal(subtotal);
-        sale.setDiscountAmount(discount);
+        sale.setDiscountAmount(invoiceDiscount);
         sale.setTaxAmount(tax);
-        sale.setTaxRate(TaxCalculator.blendedTaxRate(subtotal, tax));
+        sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, tax));
         sale.setGrandTotal(grandTotal);
         sale.setTotalAmount(grandTotal);
         if (sale.getPaidAmount() == null) {
@@ -674,6 +706,7 @@ public class HeldTicketService {
         response.setCode(defaultCode(sale));
         response.setStatus(sale.getStatus());
         response.setTotal(sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal());
+        response.setInvoiceDiscount(sale.getInvoiceDiscount() == null ? BigDecimal.ZERO : sale.getInvoiceDiscount());
         response.setCreatedAt(sale.getCreatedAt() == null ? Instant.now().toString() : sale.getCreatedAt().toString());
         response.setUpdatedAt(sale.getUpdatedAt() == null
                 ? response.getCreatedAt()
@@ -698,6 +731,8 @@ public class HeldTicketService {
         response.setPredefinedTicketId(sale.getPredefinedTicket() == null ? null : sale.getPredefinedTicket().getId());
         response.setClosedReason(sale.getClosedReason());
         response.setOrderSource(sale.getOrderSource());
+        response.setAcceptanceStatus(sale.getAcceptanceStatus());
+        response.setRejectedAt(sale.getRejectedAt() == null ? null : sale.getRejectedAt().toString());
         return response;
     }
 

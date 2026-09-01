@@ -7,9 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/navigation/app_navigation_keys.dart';
 import '../../../core/providers/auth_provider.dart';
-import '../../../l10n/generated/app_localizations.dart';
 import '../models/qr_order_event.dart';
 import '../services/qr_order_events_client.dart';
 import 'held_ticket_provider.dart';
@@ -18,9 +16,12 @@ import 'held_ticket_provider.dart';
 /// session: connects once the staff member is logged in, disconnects on
 /// logout (see the `ref.listen(isAuthenticatedProvider, ...)` wiring on
 /// [qrOrderEventsProvider] below), and turns every event into:
-///  - an Open Tickets refresh (`heldTicketProvider.loadHeldTickets()`),
-///  - an in-app banner (tap navigates to `/open-tickets`), and
+///  - an Open Tickets refresh (`heldTicketProvider.loadHeldTickets()`), and
 ///  - a short notification chime.
+///
+/// No in-app banner/snackbar is shown for these events (deliberately
+/// removed) — the chime plus the Open Tickets list updating live is enough;
+/// a cashier mid-sale doesn't need a popup interrupting the current ticket.
 ///
 /// Kept alive for the app's lifetime by [PosApp] watching
 /// [qrOrderEventsProvider] once at the root (main.dart) — the same
@@ -46,8 +47,8 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
 
   /// Exposes this notifier's single `/ws/qr-orders` connection to other
   /// providers that need to react to specific event types without
-  /// duplicating (or interfering with) this notifier's own banner/chime/
-  /// refresh reaction below — e.g. order_notifications_provider.dart, which
+  /// duplicating (or interfering with) this notifier's own chime/refresh
+  /// reaction below — e.g. order_notifications_provider.dart, which
   /// listens here for [QrOrderEventType.orderNotification] events only,
   /// reusing this same connection rather than opening a second WebSocket.
   Stream<QrOrderEvent> get events => _client.events;
@@ -85,53 +86,7 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
     // the cashier needing to manually pull-to-refresh.
     _ref.read(heldTicketProvider.notifier).loadHeldTickets();
 
-    _showBanner(event);
     unawaited(_playChime());
-  }
-
-  void _showBanner(QrOrderEvent event) {
-    final messengerState = appScaffoldMessengerKey.currentState;
-    final context = appNavigatorKey.currentContext;
-    if (messengerState == null || context == null) return;
-    final l10n = AppLocalizations.of(context);
-
-    String? message;
-    switch (event.type) {
-      case QrOrderEventType.newOrder:
-        message = l10n.qrOrderNewBanner(event.tableNumber, event.saleNumber);
-      case QrOrderEventType.orderUpdated:
-        message = l10n.qrOrderUpdatedBanner(
-            event.tableNumber, '${event.deltaItemCount}');
-      case QrOrderEventType.orderNotification:
-        // Handled by order_notifications_provider.dart's bell/badge
-        // instead — today this always arrives alongside a [newOrder]
-        // event for the same real order (see QrOrderService), which
-        // already produced a banner above; showing a second one here
-        // would double up for one real-world order.
-        message = null;
-      case QrOrderEventType.kitchenTicketCreated:
-      case QrOrderEventType.kitchenStatusChanged:
-        // Handled by kitchen_ticket_status_provider.dart's status chip on
-        // Held Tickets instead — a snackbar/chime per kitchen status change
-        // (which can happen several times per order) would be noisy.
-        message = null;
-      case QrOrderEventType.unknown:
-        message = null;
-    }
-    if (message == null) return;
-
-    messengerState.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 6),
-        action: SnackBarAction(
-          label: l10n.qrOrderBannerViewAction,
-          onPressed: () {
-            appNavigatorKey.currentState?.pushNamed('/open-tickets');
-          },
-        ),
-      ),
-    );
   }
 
   Future<void> _playChime() async {

@@ -38,6 +38,26 @@ class AuthService {
     return authResponse;
   }
 
+  // ── ONLINE ────────────────────────────────────────────────────────────
+  // Changes the logged-in user's own password. Backend verifies
+  // `currentPassword` against the stored hash and rejects a `newPassword`
+  // identical to the old one — surfaced to the caller as an ApiException
+  // with the backend's message (see ApiService._handleError). The cached
+  // token stays valid (the backend doesn't rotate it on password change),
+  // so no re-login/`_saveAuthData` is needed here.
+  Future<void> changePassword({
+    required final String currentPassword,
+    required final String newPassword,
+  }) async {
+    await _apiService.post<Map<String, dynamic>>(
+      '/api/auth/change-password',
+      data: <String, String>{
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
   // ── OFFLINE ───────────────────────────────────────────────────────────
   // Everything below reads/writes the locally cached session
   // (SharedPreferences keys AppConfig.authTokenKey / AppConfig.userKey) and

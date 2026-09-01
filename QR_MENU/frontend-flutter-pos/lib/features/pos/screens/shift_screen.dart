@@ -250,32 +250,37 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text(context.l10n.shiftScreenCloseShift),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if ((precheck['blockers'] as List<dynamic>? ?? const [])
-                  .isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(12),
-                  color: Colors.amber.shade50,
-                  child: Text(
-                    context.l10n.shiftScreenBlockers(
-                      (precheck['blockers'] as List<dynamic>).join(', '),
+          // Wrapped in a scroll view — same overflow risk as the Cash
+          // In/Out dialog once the on-screen keyboard shrinks available
+          // height, worse here since the blockers banner can also be showing.
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if ((precheck['blockers'] as List<dynamic>? ?? const [])
+                    .isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    color: Colors.amber.shade50,
+                    child: Text(
+                      context.l10n.shiftScreenBlockers(
+                        (precheck['blockers'] as List<dynamic>).join(', '),
+                      ),
                     ),
                   ),
+                TextField(
+                  controller: controller,
+                  enabled: !submitting,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.shiftScreenClosingCashLabel,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
-              TextField(
-                controller: controller,
-                enabled: !submitting,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: context.l10n.shiftScreenClosingCashLabel,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -331,26 +336,32 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(type.label),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: amountCtl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: context.l10n.receiptAmount,
-                border: const OutlineInputBorder(),
+        // Wrapped in a scroll view so the on-screen keyboard shrinking the
+        // available height (especially the Khmer keyboard, which is taller
+        // than the Latin one — see the reported overflow) makes this
+        // content scroll instead of overflowing the dialog.
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amountCtl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: context.l10n.receiptAmount,
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtl,
-              decoration: InputDecoration(
-                labelText: context.l10n.shiftScreenReasonLabel,
-                border: const OutlineInputBorder(),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtl,
+                decoration: InputDecoration(
+                  labelText: context.l10n.shiftScreenReasonLabel,
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(

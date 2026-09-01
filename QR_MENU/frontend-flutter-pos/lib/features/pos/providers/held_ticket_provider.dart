@@ -87,6 +87,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         if (ticketId != null) 'id': ticketId.toString(),
         'status': 'open',
         'cart': items.map((e) => e.toJson()).toList(),
+        'invoiceDiscount': ref.read(cartProvider).discountAmount,
         'createdAt': DateTime.now().toIso8601String(),
       };
       // if a table is selected, include its info in the held ticket
@@ -116,6 +117,18 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
   /// `payment_screen.dart`), or abandons the resume ([cancelResume]).
   Future<void> restoreTicket(HeldOrder ticket) async {
     try {
+      // The cart may already be mid-resume of a DIFFERENT ticket (e.g. the
+      // cashier tapped Table 1's ticket, then — without hitting Hold or
+      // Clear — tapped Table 2's ticket instead). Overwriting the cart
+      // below would otherwise silently strand that first ticket
+      // `in_progress` forever (see [_inProgressStatus]'s doc comment) —
+      // put it back on hold first, same as [cancelResume] does for the
+      // "Clear" button.
+      final currentTicketId = ref.read(cartProvider).heldTicketId;
+      if (currentTicketId != null && currentTicketId != ticket.id) {
+        await cancelResume();
+      }
+
       if (ticket.cartItems == null) {
         // Nothing to load into the cart — leave the ticket as-is rather
         // than hiding it as in-progress with no way back to it.
@@ -136,6 +149,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         waitingNumber: waitingNumber,
         heldTicketId: ticket.id,
         tableId: ticket.table?.id,
+        // Resolved to a fixed amount, not the original percent (if any) —
+        // see HeldOrder.invoiceDiscount's doc comment.
+        discount: ticket.invoiceDiscount,
+        discountType: DiscountType.fixed,
       );
 
       // Mirror the ticket's table (or lack of one) into the current
@@ -149,6 +166,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           'id': ticket.id.toString(),
           'status': _inProgressStatus,
           'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
+          'invoiceDiscount': ticket.invoiceDiscount ?? 0,
           if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
         });
       } catch (e) {
@@ -175,6 +193,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           'id': ticketId.toString(),
           'status': 'open',
           'cart': cartState.items.map((e) => e.toJson()).toList(),
+          'invoiceDiscount': cartState.discountAmount,
         });
         await loadHeldTickets();
       } catch (e) {
@@ -236,6 +255,22 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     }
   }
 
+  /// Cleans up local state for a held ticket that was just paid/credited
+  /// directly (see `payment_screen.dart`'s `_submitSaleToBackend`/
+  /// `_submitCreditSale`) — the underlying Sale row was updated and settled
+  /// in place rather than voided, so it already drops out of
+  /// [loadHeldTickets]'s backend-side OPEN_STATUSES filter on its own; this
+  /// just clears local bill-print tracking and refreshes the list so it
+  /// disappears from the UI immediately.
+  Future<void> markTicketPaid(int ticketId) async {
+    try {
+      await ref.read(billPrintStatusProvider.notifier).clear(ticketId);
+      await loadHeldTickets();
+    } catch (e) {
+      debugPrint('Post-payment held ticket cleanup failed (non-fatal): $e');
+    }
+  }
+
   /// Change the table associated with [ticket].  This will send an update
   /// to the service and refresh the list.
   Future<void> assignTable(HeldOrder ticket, RestaurantTable? table) async {
@@ -244,6 +279,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         'id': ticket.id.toString(),
         'status': ticket.status,
         'cart': ticket.cartItems?.map((e) => e.toJson()).toList() ?? [],
+        'invoiceDiscount': ticket.invoiceDiscount ?? 0,
       };
       if (table != null) {
         data['tableName'] = table.tableNumber;

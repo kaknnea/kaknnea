@@ -1,14 +1,28 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product_models.dart';
 import '../../../core/services/api_service.dart';
 
-/// One server page of products plus the total match count, so callers can
-/// build page-number UI without ever fetching more than one page at a time.
-class ProductPageResult {
-  final List<Product> items;
-  final int totalCount;
+const String _skuAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+final Random _generatorRandom = Random.secure();
 
-  const ProductPageResult({required this.items, required this.totalCount});
+String _randomSkuSuffix(int length) => List.generate(
+    length, (_) => _skuAlphabet[_generatorRandom.nextInt(_skuAlphabet.length)]).join();
+
+/// 12 random digits + the standard EAN-13 check digit — same algorithm as
+/// the backend's `ProductService.randomEan13` (Java), used here only as a
+/// demo-mode fallback with no server to check real uniqueness against.
+String _randomEan13() {
+  final digits =
+      List.generate(12, (_) => _generatorRandom.nextInt(10).toString());
+  var sum = 0;
+  for (var i = 0; i < 12; i++) {
+    final digit = int.parse(digits[i]);
+    sum += (i % 2 == 0) ? digit : digit * 3;
+  }
+  final checkDigit = (10 - (sum % 10)) % 10;
+  return '${digits.join()}$checkDigit';
 }
 
 /// Abstract service for product operations in POS.
@@ -22,27 +36,6 @@ abstract class ProductService {
     int page = 0,
     int size = 100,
   });
-
-  /// Always does true server-side pagination for exactly one page — unlike
-  /// [getProducts], which for the POS grid's "no filter" case fetches the
-  /// entire catalog in one unpaginated call by design. Use this for admin
-  /// list views (e.g. item management) where the catalog can be large and
-  /// eagerly loading every page up front is too slow on a poor connection.
-  ///
-  /// Default implementation delegates to [getProducts] and reports the
-  /// returned page's length as the total (fine for small in-memory/test
-  /// implementations); override this for a real network service so the
-  /// total reflects the server's actual match count.
-  Future<ProductPageResult> getProductsPage({
-    String? query,
-    int? categoryId,
-    required int page,
-    required int size,
-  }) async {
-    final items = await getProducts(
-        query: query, categoryId: categoryId, page: page, size: size);
-    return ProductPageResult(items: items, totalCount: items.length);
-  }
 
   Future<List<Category>> getCategories();
 
@@ -75,6 +68,18 @@ abstract class ProductService {
   Future<List<Product>> getPopularProducts({int limit = 10});
 
   Future<List<Product>> getLowStockProducts();
+
+  /// A fresh, unused SKU — see item_management_screen.dart's "Generate"
+  /// button next to the SKU field. Default implementation (used by any
+  /// non-API service, e.g. demo mode) has no backend to check real
+  /// uniqueness against, so it's just a random value; [ApiProductService]
+  /// overrides this to call the backend, which verifies uniqueness against
+  /// the actual DB before returning (see `ProductService.generateSku`,
+  /// backend — sku is a genuine UNIQUE column there).
+  Future<String> generateSku() async => 'SKU-${_randomSkuSuffix(6)}';
+
+  /// A fresh, unused EAN-13 barcode — same reasoning as [generateSku].
+  Future<String> generateBarcode() async => _randomEan13();
 
   /// Creates a new product and returns the created entity (with id).
   Future<Product> createProduct(Product product);
@@ -126,28 +131,6 @@ class ApiProductService extends ProductService {
   }
 
   @override
-  Future<ProductPageResult> getProductsPage({
-    String? query,
-    int? categoryId,
-    required int page,
-    required int size,
-  }) async {
-    final params = <String, dynamic>{'page': page, 'size': size};
-    if (query != null && query.isNotEmpty) params['q'] = query;
-    if (categoryId != null) params['categoryId'] = categoryId;
-
-    final resp = await _api.get<Map<String, dynamic>>('/api/products',
-        queryParameters: params);
-    final items = (resp['content'] as List<dynamic>?) ?? [];
-    return ProductPageResult(
-      items: items
-          .map((e) => Product.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      totalCount: (resp['totalElements'] as num?)?.toInt() ?? items.length,
-    );
-  }
-
-  @override
   Future<List<Category>> getCategories() async {
     final resp = await _api.get<List<dynamic>>('/api/categories');
     return resp
@@ -175,6 +158,20 @@ class ApiProductService extends ProductService {
         .where((p) =>
             p.lowStock || (p.trackInventory && p.stock <= p.lowStockThreshold))
         .toList();
+  }
+
+  @override
+  Future<String> generateSku() async {
+    final resp =
+        await _api.get<Map<String, dynamic>>('/api/products/generate-sku');
+    return resp['sku'] as String;
+  }
+
+  @override
+  Future<String> generateBarcode() async {
+    final resp = await _api
+        .get<Map<String, dynamic>>('/api/products/generate-barcode');
+    return resp['barcode'] as String;
   }
 
   @override

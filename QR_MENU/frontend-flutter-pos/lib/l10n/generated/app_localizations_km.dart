@@ -1351,7 +1351,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String get customerManagementNameLabel => 'ឈ្មោះអតិថិជន *';
 
   @override
-  String get customerManagementCreditLimitLabel => 'កំណត់ឥណទាន (\$)';
+  String get customerManagementCreditLimitLabel => 'កំណត់ឥណទាន (៛)';
 
   @override
   String get customerManagementNotesLabel => 'កំណត់ចំណាំ';
@@ -2487,6 +2487,15 @@ class AppLocalizationsKm extends AppLocalizations {
   String get itemManagementImageUploadFailed => 'ការផ្ទុករូបភាពឡើងបានបរាជ័យ';
 
   @override
+  String get itemManagementGenerateFailed => 'មិនអាចបង្កើតតម្លៃបានទេ';
+
+  @override
+  String get itemManagementGenerateSkuTooltip => 'បង្កើត SKU';
+
+  @override
+  String get itemManagementGenerateBarcodeTooltip => 'បង្កើតបារកូដ';
+
+  @override
   String get itemManagementSkuRequired => 'ត្រូវការ SKU';
 
   @override
@@ -3321,6 +3330,20 @@ class AppLocalizationsKm extends AppLocalizations {
   String get receiptsScreenRefund => 'សងប្រាក់ត្រឡប់';
 
   @override
+  String get receiptsScreenRestoreAction => 'ស្តារឡើងវិញ';
+
+  @override
+  String get receiptsScreenConfirmRestoreButton => 'បញ្ជាក់ការស្តារឡើងវិញ';
+
+  @override
+  String receiptsScreenRestoreConfirmPrefix(Object reference) {
+    return 'ស្តារ $reference ត្រឡប់ទៅជាសំបុត្រសកម្មវិញឬ?';
+  }
+
+  @override
+  String get receiptsScreenRestoreSubmitted => 'សំបុត្របានស្តារឡើងវិញ';
+
+  @override
   String get receiptsScreenStatusVoid => 'បានបោះបង់';
 
   @override
@@ -3388,6 +3411,30 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String receiptsScreenBillNumber(String billNumber) {
     return 'វិក្កយបត្រ៖ $billNumber';
+  }
+
+  @override
+  String get receiptsScreenViewModeTicket => 'សំបុត្រ';
+
+  @override
+  String get receiptsScreenViewModeBill => 'វិក្កយបត្រ';
+
+  @override
+  String get receiptsScreenViewModeCombinedBill => 'វិក្កយបត្ររួម';
+
+  @override
+  String receiptsScreenCombinedBillTableCount(Object count) {
+    return '$count តុ';
+  }
+
+  @override
+  String receiptsScreenBillTicketCount(Object count) {
+    return '$count សំបុត្រ';
+  }
+
+  @override
+  String receiptsScreenBillTableLabel(Object tableNumber) {
+    return 'តុ $tableNumber';
   }
 
   @override
@@ -3514,6 +3561,36 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get posDrawerShiftHistory => 'ប្រវត្តិវេន';
+
+  @override
+  String get posDrawerOrderAuditLog => 'កំណត់ត្រាការកម្ម៉ង់';
+
+  @override
+  String get orderAuditLogScreenTitle => 'កំណត់ត្រាការកម្ម៉ង់';
+
+  @override
+  String get orderAuditLogSearchHint => 'ស្វែងរកតាមបុគ្គលិក អ៊ីមែល ឬលេខសំបុត្រ';
+
+  @override
+  String get orderAuditLogEmpty => 'មិនទាន់មានកំណត់ត្រាការកម្ម៉ង់ទេ';
+
+  @override
+  String get orderAuditLogColumnTicket => 'លេខសំបុត្រ';
+
+  @override
+  String get orderAuditLogColumnEmployee => 'បុគ្គលិក';
+
+  @override
+  String get orderAuditLogColumnSource => 'ប្រភព';
+
+  @override
+  String get orderAuditLogColumnTime => 'ពេលវេលា';
+
+  @override
+  String get orderAuditLogSourceWaiterApp => 'កម្មវិធីអ្នកបម្រើ';
+
+  @override
+  String get orderAuditLogSourcePosApp => 'POS';
 
   @override
   String get shiftHistoryScreenTitle => 'ប្រវត្តិវេន';
@@ -3944,6 +4021,9 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get heldTicketsUnsentOrderBadge => 'ថ្មី';
+
+  @override
+  String get heldTicketsRejectedOrderBadge => 'បានបដិសេធ';
 
   @override
   String get modifierSheetQuantity => 'បរិមាណ';
@@ -4823,15 +4903,38 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String qrOrderNewBanner(Object tableNumber, Object saleNumber) {
-    return '🔔 កម្មង់ QR ថ្មី — តុ $tableNumber — $saleNumber';
-  }
+  String get settingsMyAccount => 'គណនីរបស់ខ្ញុំ';
 
   @override
-  String qrOrderUpdatedBanner(Object tableNumber, Object deltaItemCount) {
-    return '🔔 កម្មង់ QR ត្រូវបានធ្វើបច្ចុប្បន្នភាព — តុ $tableNumber — +$deltaItemCount មុខម្ហូប';
-  }
+  String get myAccountNameLabel => 'ឈ្មោះ';
 
   @override
-  String get qrOrderBannerViewAction => 'មើល';
+  String get myAccountEmailLabel => 'អ៊ីមែល';
+
+  @override
+  String get myAccountRoleLabel => 'តួនាទី';
+
+  @override
+  String get myAccountChangePasswordButton => 'ប្តូរពាក្យសម្ងាត់';
+
+  @override
+  String get changePasswordDialogTitle => 'ប្តូរពាក្យសម្ងាត់';
+
+  @override
+  String get changePasswordCurrentLabel => 'ពាក្យសម្ងាត់បច្ចុប្បន្ន';
+
+  @override
+  String get changePasswordNewLabel => 'ពាក្យសម្ងាត់ថ្មី';
+
+  @override
+  String get changePasswordConfirmLabel => 'បញ្ជាក់ពាក្យសម្ងាត់ថ្មី';
+
+  @override
+  String get changePasswordMismatch => 'ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ';
+
+  @override
+  String get changePasswordSuccess => 'ប្តូរពាក្យសម្ងាត់បានជោគជ័យ';
+
+  @override
+  String get changePasswordSubmitButton => 'កែប្រែពាក្យសម្ងាត់';
 }

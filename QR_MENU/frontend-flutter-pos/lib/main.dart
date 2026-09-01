@@ -19,6 +19,7 @@ import 'core/providers/main_color_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
 import 'core/utils/khmer_text_scaler.dart';
+import 'features/pos/providers/catalog_refresh_provider.dart';
 import 'features/pos/providers/order_notifications_provider.dart';
 import 'features/pos/providers/qr_order_events_provider.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -28,6 +29,7 @@ import 'features/pos/screens/settings_modules_screen.dart';
 import 'features/pos/screens/pos_settings_screen.dart';
 import 'features/pos/screens/customer_management_screen.dart';
 import 'features/pos/screens/open_ticket_page.dart';
+import 'features/pos/screens/order_audit_log_screen.dart';
 import 'features/pos/screens/receipts_screen.dart';
 import 'features/pos/screens/shift_history_screen.dart';
 import 'features/pos/screens/shift_screen.dart';
@@ -121,6 +123,11 @@ class PosApp extends ConsumerWidget {
     // screen, not just while the AppBar icon happens to be mounted.
     ref.watch(orderNotificationsProvider);
 
+    // Same reasoning again — the product grid must refresh on a
+    // CATALOG_UPDATED event no matter which screen the cashier is on, not
+    // just while the product grid itself happens to be mounted.
+    ref.watch(catalogRefreshProvider);
+
     // Settings > Main Color: PosTheme.primaryGreen/Dark/Light are computed
     // getters (see pos_theme.dart), not consts — every existing call site
     // across the app reading them picks up this value with no other wiring
@@ -174,6 +181,8 @@ class PosApp extends ConsumerWidget {
             const CustomerFormScreen(),
         '/open-tickets': (final BuildContext context) => const OpenTicketPage(),
         '/receipts': (final BuildContext context) => const ReceiptsScreen(),
+        '/order-audit-log': (final BuildContext context) =>
+            const OrderAuditLogScreen(),
         '/shifts': (final BuildContext context) => const ShiftScreen(),
         '/shift-history': (final BuildContext context) =>
             const ShiftHistoryScreen(),

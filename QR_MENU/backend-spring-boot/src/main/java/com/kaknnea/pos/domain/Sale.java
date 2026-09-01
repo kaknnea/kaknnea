@@ -47,6 +47,17 @@ public class Sale extends BaseEntity {
     @Column(name = "bill_number", length = 50)
     private String billNumber;
 
+    /**
+     * Set only when this Sale was settled as part of a COMBINED "Pay Bill"
+     * covering more than one table's session — the printed combined bill
+     * number (e.g. "CBILL-2026-00048") shared by every Sale across every
+     * table that payment covered, distinct from each table's own {@link
+     * #billNumber}. Null for a Sale paid on its own or as part of a
+     * single-table bill.
+     */
+    @Column(name = "combined_bill_number", length = 50)
+    private String combinedBillNumber;
+
     @Column(name = "status", nullable = false, length = 20)
     private String status;
 
@@ -138,6 +149,22 @@ public class Sale extends BaseEntity {
 
     @Column(name = "discount_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal discountAmount;
+
+    /**
+     * Cart-level "invoice" discount amount (already resolved to an absolute
+     * amount — never a raw percent; see {@code CartState.discountAmount},
+     * frontend) — set by the held-ticket Hold/re-hold path
+     * ({@code HeldTicketService#upsert}) so it survives a hold/resume
+     * cycle. {@code HeldTicketService#recalculateTotals} also copies this
+     * value into {@link #discountAmount} (matching the convention
+     * {@code SaleService#create}/{@code #update} already use for a
+     * no-table/walk-in sale — see V133 migration for the historical-data
+     * backfill this convention fix needed), so every report reading {@link
+     * #discountAmount} sees the same number regardless of whether the
+     * order went through a table/session or not.
+     */
+    @Column(name = "invoice_discount", nullable = false, precision = 18, scale = 2)
+    private BigDecimal invoiceDiscount = BigDecimal.ZERO;
 
     @Column(name = "tax_rate", nullable = false)
     private double taxRate;

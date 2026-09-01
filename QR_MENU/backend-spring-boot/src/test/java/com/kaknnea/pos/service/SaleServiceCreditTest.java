@@ -73,6 +73,7 @@ class SaleServiceCreditTest {
     @Mock private DiningSessionService diningSessionService;
     @Mock private QrOrderBroadcastService broadcastService;
     @Mock private KitchenTicketService kitchenTicketService;
+    @Mock private OrderAuditLogService orderAuditLogService;
 
     private SaleService service;
     private Customer customer;
@@ -88,7 +89,7 @@ class SaleServiceCreditTest {
                 cashEventService, userRepository, storeRepository, passwordEncoder,
                 priceListService, creditCollectionService, creditAllocationRepository,
                 emailService, currencySettingRepository, diningSessionService, broadcastService,
-                kitchenTicketService);
+                kitchenTicketService, orderAuditLogService);
 
         store = new Store();
         store.setId(1L);

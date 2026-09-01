@@ -475,7 +475,7 @@
   "customerManagementEditTitle": "កែសម្រួលអតិថិជន",
   "customerManagementNewTitle": "អតិថិជនថ្មី",
   "customerManagementNameLabel": "ឈ្មោះអតិថិជន *",
-  "customerManagementCreditLimitLabel": "កំណត់ឥណទាន ($)",
+  "customerManagementCreditLimitLabel": "កំណត់ឥណទាន (៛)",
   "customerManagementNotesLabel": "កំណត់ចំណាំ",
   "customerManagementSavingLabel": "កំពុងរក្សាទុក...",
   "customerManagementUpdateButtonLabel": "ធ្វើបច្ចុប្បន្នភាពអតិថិជន",
@@ -804,6 +804,9 @@
   "itemManagementOrUploadFromDevice": "ឬផ្ទុកឡើងពីឧបករណ៍",
   "itemManagementUploadImage": "ផ្ទុករូបភាពឡើង",
   "itemManagementImageUploadFailed": "ការផ្ទុករូបភាពឡើងបានបរាជ័យ",
+  "itemManagementGenerateFailed": "មិនអាចបង្កើតតម្លៃបានទេ",
+  "itemManagementGenerateSkuTooltip": "បង្កើត SKU",
+  "itemManagementGenerateBarcodeTooltip": "បង្កើតបារកូដ",
   "itemManagementSkuRequired": "ត្រូវការ SKU",
   "itemManagementBarcodeRequired": "ត្រូវការបាកូដ",
   "itemManagementKhmerNameRequired": "ត្រូវការឈ្មោះជាភាសាខ្មែរ",
@@ -1038,6 +1041,10 @@
   "receiptsScreenRefundAmountLine": "ចំនួនទឹកប្រាក់សងត្រឡប់៖ {amount}",
   "receiptsScreenRefundConfirmPrefix": "សងប្រាក់ត្រឡប់សម្រាប់ {reference}?",
   "receiptsScreenRefund": "សងប្រាក់ត្រឡប់",
+  "receiptsScreenRestoreAction": "ស្តារឡើងវិញ",
+  "receiptsScreenConfirmRestoreButton": "បញ្ជាក់ការស្តារឡើងវិញ",
+  "receiptsScreenRestoreConfirmPrefix": "ស្តារ {reference} ត្រឡប់ទៅជាសំបុត្រសកម្មវិញឬ?",
+  "receiptsScreenRestoreSubmitted": "សំបុត្របានស្តារឡើងវិញ",
   "receiptsScreenStatusVoid": "បានបោះបង់",
   "receiptsScreenStatusRefunded": "បានសងប្រាក់ត្រឡប់",
   "receiptsScreenStatusPartiallyRefunded": "បានសងប្រាក់ត្រឡប់ខ្លះ",
@@ -1058,6 +1065,12 @@
   "receiptsScreenTotalRielLabel": "សរុប (រៀល)",
   "receiptsScreenWalkIn": "អតិថិជនទូទៅ",
   "receiptsScreenBillNumber": "វិក្កយបត្រ៖ {billNumber}",
+  "receiptsScreenViewModeTicket": "សំបុត្រ",
+  "receiptsScreenViewModeBill": "វិក្កយបត្រ",
+  "receiptsScreenViewModeCombinedBill": "វិក្កយបត្ររួម",
+  "receiptsScreenCombinedBillTableCount": "{count} តុ",
+  "receiptsScreenBillTicketCount": "{count} សំបុត្រ",
+  "receiptsScreenBillTableLabel": "តុ {tableNumber}",
   "roleManagementScreenEmpty": "រកមិនឃើញតួនាទីទេ",
   "roleManagementScreenListHeader": "បញ្ជីតួនាទី",
   "roleManagementScreenNoMatch": "រកមិនឃើញតួនាទីដែលត្រូវគ្នាទេ",
@@ -1091,6 +1104,16 @@
   "shiftScreenVariance": "ភាពខុសគ្នា៖ {amount}",
   "posDrawerManageShift": "គ្រប់គ្រងវេន",
   "posDrawerShiftHistory": "ប្រវត្តិវេន",
+  "posDrawerOrderAuditLog": "កំណត់ត្រាការកម្ម៉ង់",
+  "orderAuditLogScreenTitle": "កំណត់ត្រាការកម្ម៉ង់",
+  "orderAuditLogSearchHint": "ស្វែងរកតាមបុគ្គលិក អ៊ីមែល ឬលេខសំបុត្រ",
+  "orderAuditLogEmpty": "មិនទាន់មានកំណត់ត្រាការកម្ម៉ង់ទេ",
+  "orderAuditLogColumnTicket": "លេខសំបុត្រ",
+  "orderAuditLogColumnEmployee": "បុគ្គលិក",
+  "orderAuditLogColumnSource": "ប្រភព",
+  "orderAuditLogColumnTime": "ពេលវេលា",
+  "orderAuditLogSourceWaiterApp": "កម្មវិធីអ្នកបម្រើ",
+  "orderAuditLogSourcePosApp": "POS",
   "shiftHistoryScreenTitle": "ប្រវត្តិវេន",
   "shiftHistoryEmpty": "មិនទាន់មានវេនទេ",
   "shiftHistoryLoadFailed": "មិនអាចផ្ទុកប្រវត្តិវេន៖ {error}",
@@ -1229,6 +1252,7 @@
     }
   },
   "heldTicketsUnsentOrderBadge": "ថ្មី",
+  "heldTicketsRejectedOrderBadge": "បានបដិសេធ",
   "modifierSheetQuantity": "បរិមាណ",
   "modifierSheetNoteHint": "បន្ថែមកំណត់ចំណាំ...",
   "modifierSheetValidationError": "សូមជ្រើសរើសជម្រើសសម្រាប់គ្រប់ក្រុមជម្រើសដែលទាមទារ។",
@@ -1516,27 +1540,16 @@
       }
     }
   },
-  "qrOrderNewBanner": "🔔 កម្មង់ QR ថ្មី — តុ {tableNumber} — {saleNumber}",
-  "@qrOrderNewBanner": {
-    "placeholders": {
-      "tableNumber": {
-        "type": "Object"
-      },
-      "saleNumber": {
-        "type": "Object"
-      }
-    }
-  },
-  "qrOrderUpdatedBanner": "🔔 កម្មង់ QR ត្រូវបានធ្វើបច្ចុប្បន្នភាព — តុ {tableNumber} — +{deltaItemCount} មុខម្ហូប",
-  "@qrOrderUpdatedBanner": {
-    "placeholders": {
-      "tableNumber": {
-        "type": "Object"
-      },
-      "deltaItemCount": {
-        "type": "Object"
-      }
-    }
-  },
-  "qrOrderBannerViewAction": "មើល"
+  "settingsMyAccount": "គណនីរបស់ខ្ញុំ",
+  "myAccountNameLabel": "ឈ្មោះ",
+  "myAccountEmailLabel": "អ៊ីមែល",
+  "myAccountRoleLabel": "តួនាទី",
+  "myAccountChangePasswordButton": "ប្តូរពាក្យសម្ងាត់",
+  "changePasswordDialogTitle": "ប្តូរពាក្យសម្ងាត់",
+  "changePasswordCurrentLabel": "ពាក្យសម្ងាត់បច្ចុប្បន្ន",
+  "changePasswordNewLabel": "ពាក្យសម្ងាត់ថ្មី",
+  "changePasswordConfirmLabel": "បញ្ជាក់ពាក្យសម្ងាត់ថ្មី",
+  "changePasswordMismatch": "ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ",
+  "changePasswordSuccess": "ប្តូរពាក្យសម្ងាត់បានជោគជ័យ",
+  "changePasswordSubmitButton": "កែប្រែពាក្យសម្ងាត់"
 }

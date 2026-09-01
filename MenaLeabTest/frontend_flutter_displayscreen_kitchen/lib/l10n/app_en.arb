@@ -1,0 +1,55 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "Kitchen Display",
+
+  "commonRequired": "Required",
+
+  "loginTitle": "Kitchen Display",
+  "loginSubtitle": "Sign in with your staff account to continue.",
+  "loginEmailLabel": "Email",
+  "loginPasswordLabel": "Password",
+  "loginButton": "Log In",
+  "loginFailedPrefix": "Login failed",
+
+  "kitchenLogout": "Log out",
+  "kitchenPrinterSettings": "Kitchen printer settings",
+  "kitchenPrintTicket": "Print Ticket",
+  "kitchenAccountSettings": "Account settings",
+
+  "commonCancel": "Cancel",
+
+  "accountSettingsTitle": "Account",
+  "myAccountNameLabel": "Name",
+  "myAccountEmailLabel": "Email",
+  "myAccountRoleLabel": "Role",
+  "changePasswordSectionTitle": "Change Password",
+  "changePasswordCurrentLabel": "Current Password",
+  "changePasswordNewLabel": "New Password",
+  "changePasswordConfirmLabel": "Confirm New Password",
+  "changePasswordMismatch": "New passwords do not match",
+  "changePasswordSuccess": "Password changed successfully",
+  "changePasswordSubmitButton": "Update Password",
+
+  "statusWaiting": "Waiting",
+  "statusCooking": "Cooking",
+  "statusFinished": "Finished",
+
+  "actionStartCooking": "Start Cooking",
+  "actionFinish": "Finish",
+
+  "ticketNoTickets": "No tickets",
+  "ticketTable": "Table {table}",
+  "@ticketTable": {
+    "placeholders": { "table": { "type": "String" } }
+  },
+  "ticketTakeaway": "Takeaway",
+  "ticketNote": "Note",
+  "ticketQuantityShort": "{qty}x",
+  "@ticketQuantityShort": {
+    "placeholders": { "qty": { "type": "String" } }
+  },
+
+  "languageEnglish": "English",
+  "languageKhmer": "Khmer"
+}

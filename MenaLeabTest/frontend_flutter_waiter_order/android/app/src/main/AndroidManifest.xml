@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Allow outbound network access (HTTPS backend calls) in release builds. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="K.WaiterOrder"
         android:name="${applicationName}"

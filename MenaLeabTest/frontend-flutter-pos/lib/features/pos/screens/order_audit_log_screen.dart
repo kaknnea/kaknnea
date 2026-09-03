@@ -234,7 +234,13 @@ class _OrderAuditLogScreenState extends ConsumerState<OrderAuditLogScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    entry.ticketNumber ?? entry.saleNumber ?? '#${entry.saleId}',
+                    // Invoice No. (Sale.saleNumber, "TKT-2026-XXXXX") is the
+                    // number staff already know from receipts/bills — prefer
+                    // it over ticketNumber, which is the dining session's
+                    // own table-level code ("TK-2026-XXXXX", shared by every
+                    // order on that table) and only set for table orders in
+                    // the first place.
+                    entry.saleNumber ?? entry.ticketNumber ?? '#${entry.saleId}',
                     style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         color: PosTheme.textPrimary),

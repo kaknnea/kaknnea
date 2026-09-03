@@ -288,6 +288,20 @@ class SaleService {
     return data['status'] as String?;
   }
 
+  /// Sends a single walk-in/individual ticket to the kitchen —
+  /// `POST /api/pos/sales/{id}/kitchen-ticket` (see `KitchenTicketService
+  /// #create` on the backend). The dining-session counterpart to this is
+  /// `DiningSessionService#sendToKitchen`, which sends every unsent order in
+  /// a table's session at once; this sends just the one sale, for a ticket
+  /// held with no table selected (so it never joined a session). Throws
+  /// [ApiException] if a kitchen ticket already exists for this sale, the
+  /// sale has no lines, or it's still awaiting accept/reject.
+  Future<String?> sendToKitchen(int saleId) async {
+    final data = await _api.post('/api/pos/sales/$saleId/kitchen-ticket')
+        as Map<String, dynamic>;
+    return data['status'] as String?;
+  }
+
   Future<Map<String, dynamic>> getReceipt(int saleId) async {
     return await _api.get('/api/pos/sales/$saleId/receipt')
         as Map<String, dynamic>;

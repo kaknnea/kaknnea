@@ -54,9 +54,10 @@ class OrderNotificationsButton extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.notifications_none),
+            const Icon(Icons.notifications_none, color: Colors.black),
             const SizedBox(width: 10),
-            Text(l10n.posNotifications),
+            Expanded(child: Text(l10n.posNotifications)),
+            const _RefreshButton(),
           ],
         ),
         content: SizedBox(
@@ -76,7 +77,8 @@ class OrderNotificationsButton extends ConsumerWidget {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: notifications.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
+                  separatorBuilder: (context, index) =>
+                      const Divider(height: 1),
                   itemBuilder: (context, index) =>
                       _NotificationTile(event: notifications[index]),
                 ),
@@ -91,6 +93,51 @@ class OrderNotificationsButton extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Manual retry for the live `/ws/qr-orders` socket — covers the case where
+/// it was silently dropped while the app was backgrounded or the network
+/// blipped (see [QrOrderEventsNotifier.reconnectIfNeeded]) and hasn't come
+/// back on its own yet, without making the cashier log out and back in.
+class _RefreshButton extends ConsumerStatefulWidget {
+  const _RefreshButton();
+
+  @override
+  ConsumerState<_RefreshButton> createState() => _RefreshButtonState();
+}
+
+class _RefreshButtonState extends ConsumerState<_RefreshButton> {
+  bool _refreshing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (_refreshing) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    return IconButton(
+      tooltip: l10n.commonRefresh,
+      icon: const Icon(
+        Icons.refresh,
+        color: Colors.black,
+      ),
+      onPressed: () async {
+        setState(() => _refreshing = true);
+        try {
+          await ref.read(orderNotificationsProvider.notifier).refresh();
+        } finally {
+          if (mounted) setState(() => _refreshing = false);
+        }
+      },
     );
   }
 }
@@ -154,9 +201,8 @@ class _NotificationTileState extends ConsumerState<_NotificationTile> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
+                            color:
+                                Theme.of(context).colorScheme.primaryContainer,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -233,8 +279,9 @@ class _NotificationTileState extends ConsumerState<_NotificationTile> {
     try {
       await ref.read(saleServiceProvider).acceptOrder(event.saleId);
       if (!mounted) return;
-      ref.read(orderNotificationsProvider.notifier).removeBySaleId(
-          event.saleId);
+      ref
+          .read(orderNotificationsProvider.notifier)
+          .removeBySaleId(event.saleId);
       messenger.showSnackBar(SnackBar(
         content: Text(l10n.orderNotificationsAccepted),
         backgroundColor: Colors.green,
@@ -243,7 +290,9 @@ class _NotificationTileState extends ConsumerState<_NotificationTile> {
       if (!mounted) return;
       setState(() => _accepting = false);
       messenger.showSnackBar(SnackBar(
-        content: Text(e is ApiException ? e.message : l10n.orderNotificationsActionFailed),
+        content: Text(e is ApiException
+            ? e.message
+            : l10n.orderNotificationsActionFailed),
       ));
     }
   }
@@ -274,8 +323,9 @@ class _NotificationTileState extends ConsumerState<_NotificationTile> {
     try {
       await ref.read(saleServiceProvider).rejectOrder(event.saleId);
       if (!mounted) return;
-      ref.read(orderNotificationsProvider.notifier).removeBySaleId(
-          event.saleId);
+      ref
+          .read(orderNotificationsProvider.notifier)
+          .removeBySaleId(event.saleId);
       messenger.showSnackBar(SnackBar(
         content: Text(l10n.orderNotificationsRejected),
         backgroundColor: Colors.green,
@@ -284,7 +334,9 @@ class _NotificationTileState extends ConsumerState<_NotificationTile> {
       if (!mounted) return;
       setState(() => _rejecting = false);
       messenger.showSnackBar(SnackBar(
-        content: Text(e is ApiException ? e.message : l10n.orderNotificationsActionFailed),
+        content: Text(e is ApiException
+            ? e.message
+            : l10n.orderNotificationsActionFailed),
       ));
     }
   }

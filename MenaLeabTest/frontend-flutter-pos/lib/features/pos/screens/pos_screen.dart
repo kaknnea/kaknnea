@@ -113,7 +113,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.refresh, size: 18),
+                  icon: const Icon(
+                    Icons.refresh,
+                    size: 18,
+                    color: Colors.black,
+                  ),
                   label: Text(l10n.commonRetry),
                   onPressed: () => notifier.loadProducts(),
                 ),

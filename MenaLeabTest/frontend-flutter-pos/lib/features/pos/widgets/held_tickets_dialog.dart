@@ -20,6 +20,7 @@ import '../providers/held_ticket_provider.dart';
 import '../providers/kitchen_ticket_status_provider.dart';
 import '../screens/payment_screen.dart';
 import '../services/printing/receipt_view_model.dart';
+import '../services/sale_service.dart';
 import '../utils/held_order_totals.dart';
 import '../utils/held_ticket_session_grouping.dart';
 import 'bill_preview_screen.dart';
@@ -223,6 +224,34 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
             BillPreviewScreen(receipt: receipt, ticketId: ticket.id),
       ),
     );
+  }
+
+  /// Sends a single individual (no-table) held ticket to the kitchen —
+  /// `POST /api/pos/sales/{id}/kitchen-ticket`, the single-sale counterpart
+  /// to [DiningSessionTicketCard._sendToKitchen]'s whole-session call. The
+  /// live `/ws/qr-orders` `KITCHEN_TICKET_CREATED` event this triggers
+  /// updates [kitchenTicketStatusProvider] for this sale automatically
+  /// (this POS terminal is already subscribed to that same broadcast), so
+  /// there's nothing to refresh manually here beyond the success message.
+  Future<void> _sendToKitchen(
+    BuildContext context,
+    WidgetRef ref,
+    HeldOrder ticket,
+  ) async {
+    try {
+      await ref.read(saleServiceProvider).sendToKitchen(ticket.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.heldTicketsSendToKitchenSuccess(1)),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
   }
 
   void _toggleCombineMode() {
@@ -659,6 +688,41 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                                 ],
                               ),
                               const SizedBox(height: 12),
+
+                              // ── Send to Kitchen — only for a ticket that
+                              // isn't part of a table's dining session (see
+                              // DiningSessionTicketCard for that case), has
+                              // no kitchen ticket yet, and isn't still
+                              // awaiting accept/reject or already rejected —
+                              // same eligibility the backend itself enforces
+                              // (KitchenTicketService#create). A ticket held
+                              // without a table selected always lands here,
+                              // since it never joins a session. ──
+                              if (kitchenStatus == null &&
+                                  !ticket.isRejected &&
+                                  ticket.acceptanceStatus != 'SUBMITTED') ...[
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.icon(
+                                    onPressed: () =>
+                                        _sendToKitchen(context, ref, ticket),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: PosTheme.accentBlue,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
+                                    ),
+                                    icon: const Icon(
+                                        Icons.soup_kitchen_outlined,
+                                        size: 18),
+                                    label: Text(
+                                      context
+                                          .l10n.heldTicketsSendToKitchenButton,
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
 
                               // ── Actions ──
                               Row(

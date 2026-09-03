@@ -121,6 +121,17 @@ class OrderNotificationsNotifier extends StateNotifier<OrderNotificationsState> 
     );
   }
 
+  /// Manual refresh for the notification dialog's refresh button — covers
+  /// the case where the live socket was silently dropped (backgrounded app,
+  /// flaky network) and hasn't reconnected yet on its own: nudges
+  /// [QrOrderEventsNotifier] to reconnect if needed, then re-runs the same
+  /// catch-up fetch used on a fresh connect, so any orders missed while
+  /// disconnected show up without the cashier having to log out/in.
+  Future<void> refresh() async {
+    await _ref.read(qrOrderEventsProvider.notifier).reconnectIfNeeded();
+    await _fetchMissedNotifications();
+  }
+
   /// Called when the cashier opens the notification list — the list itself
   /// stays (so they can still scroll back through recent orders), only the
   /// badge count clears.

@@ -29,13 +29,21 @@ import 'held_ticket_provider.dart';
 /// doesn't need (that one is session-scoped, started/stopped explicitly by
 /// the pairing dialog) but this one does, since it must stay connected
 /// across every screen in the app, not just one.
-class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> {
+class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
+    with WidgetsBindingObserver {
   QrOrderEventsNotifier(this._ref)
       : super(QrOrderEventsConnectionState.disconnected) {
     _stateSubscription = _client.connectionStates.listen((next) {
       state = next;
     });
     _eventsSubscription = _client.events.listen(_handleEvent);
+    // Mobile OS/network can silently drop this socket while the app is
+    // backgrounded (switched to another app, or the OS suspends networking)
+    // with no in-app signal other than the client's own onError/onDone —
+    // see QrOrderEventsClient. Without this, the only thing that ever
+    // called connect() again was a fresh login, which is why staff had to
+    // log out and back in just to get notifications flowing again.
+    WidgetsBinding.instance.addObserver(this);
   }
 
   final Ref _ref;
@@ -77,6 +85,23 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
 
   Future<void> disconnect() => _client.disconnect();
 
+  /// Manual retry for the notification bell's refresh button, and also
+  /// reused on app resume below — reconnects only if not already connected/
+  /// connecting, so pressing it (or backgrounding/foregrounding the app)
+  /// repeatedly can't pile up duplicate sockets.
+  Future<void> reconnectIfNeeded() async {
+    if (state != QrOrderEventsConnectionState.disconnected) return;
+    if (!_ref.read(isAuthenticatedProvider)) return;
+    await connect();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (lifecycleState == AppLifecycleState.resumed) {
+      unawaited(reconnectIfNeeded());
+    }
+  }
+
   void _handleEvent(QrOrderEvent event) {
     if (_seenKeys.contains(event.dedupeKey)) return;
     _seenKeys.addLast(event.dedupeKey);
@@ -102,6 +127,7 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_stateSubscription?.cancel());
     unawaited(_eventsSubscription?.cancel());
     unawaited(_client.dispose());

@@ -9,6 +9,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/cart_models.dart';
+import '../models/dining_session_models.dart';
 import '../services/print_service.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/receipt_layout_spec.dart';
@@ -51,6 +52,7 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
     this.invoiceNumber,
     this.cashierName = '',
     this.saleItems,
+    this.sessionItems,
     this.businessName,
     this.businessAddress,
     this.businessPhone,
@@ -75,6 +77,13 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
   final String? invoiceNumber;
   final String cashierName;
   final List<CartItem>? saleItems;
+
+  /// Table-session combined bill items — when non-null, used INSTEAD of
+  /// [saleItems] to build the view model (see [_buildViewModel]), via
+  /// [ReceiptViewModel.fromSessionBill]. Set by the table-session Pay/
+  /// Credit flow (`payment_screen.dart`'s session branch) so the printed
+  /// receipt shows every order's items, not just one Sale's.
+  final List<DiningSessionBillItem>? sessionItems;
   final String? businessName;
   final String? businessAddress;
   final String? businessPhone;
@@ -105,6 +114,32 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         widget.changeAmountOverride ??
         (splitsPaid > total ? splitsPaid - total : 0.0);
     final now = DateTime.now();
+    final sessionItems = widget.sessionItems;
+    if (sessionItems != null) {
+      return ReceiptViewModel.fromSessionBill(
+        language: ref.read(appLanguageProvider),
+        l10n: context.l10n,
+        items: sessionItems,
+        total: total,
+        subtotal: widget.subtotal,
+        taxAmount: widget.taxAmount,
+        paidAmount: totalPaid,
+        changeAmount: change,
+        invoiceNumber: widget.invoiceNumber,
+        cashierName: widget.cashierName,
+        businessName: widget.businessName,
+        businessAddress: widget.businessAddress,
+        businessPhone: widget.businessPhone,
+        website: widget.website,
+        currency: widget.currency,
+        saleDate: widget.saleDate ?? formatReceiptDate(now),
+        saleTime: widget.saleTime ?? formatReceiptTime(now),
+        tableNumber: widget.tableNumber,
+        exchangeRateKhr: widget.exchangeRateKhr,
+        paymentMethodLabel: splits.isNotEmpty ? splits.first.methodLabel : null,
+        isDineIn: widget.tableNumber != null,
+      );
+    }
     return ReceiptViewModel.fromCart(
       language: ref.read(appLanguageProvider),
       l10n: context.l10n,

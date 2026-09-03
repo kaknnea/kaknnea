@@ -22,6 +22,7 @@ class TableTile extends StatelessWidget {
     required this.onTap,
     this.dense = false,
     this.reservation,
+    this.onOccupiedTap,
   });
 
   final RestaurantTable table;
@@ -36,7 +37,18 @@ class TableTile extends StatelessWidget {
   /// `status` (see `reservation_models.dart`'s `findActiveReservationForTable`).
   final Reservation? reservation;
 
+  /// Called instead of the default "table in use" SnackBar when an
+  /// OCCUPIED (not just any non-available) table is tapped — lets a caller
+  /// look up and show that table's open dining session. Other
+  /// non-available statuses (RESERVED, OUT_OF_ORDER, ...) always fall back
+  /// to the SnackBar, even when this is set, since only OCCUPIED implies a
+  /// live session to show. Defaults to null, which keeps every existing
+  /// caller's current SnackBar-only behavior unchanged.
+  final void Function(RestaurantTable table)? onOccupiedTap;
+
   bool get _isAvailable => table.status.toUpperCase() == 'AVAILABLE';
+
+  bool get _isOccupied => table.status.toUpperCase() == 'OCCUPIED';
 
   @override
   Widget build(BuildContext context) {
@@ -50,12 +62,14 @@ class TableTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(PosTheme.radiusLarge),
         onTap: _isAvailable
             ? onTap
-            : () => ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(l10n.tableSelectorInUse(table.displayText)),
-                  backgroundColor: PosTheme.errorRed,
-                ),
-              ),
+            : (_isOccupied && onOccupiedTap != null)
+                ? () => onOccupiedTap!(table)
+                : () => ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(l10n.tableSelectorInUse(table.displayText)),
+                      backgroundColor: PosTheme.errorRed,
+                    ),
+                  ),
         child: Container(
           padding: EdgeInsets.all(dense ? PosTheme.spacingSm : PosTheme.spacingMd),
           decoration: BoxDecoration(

@@ -9,6 +9,13 @@
             "name": "KaknneaPosApplication",
             "request": "launch",
             "mainClass": "com.kaknnea.pos.KaknneaPosApplication",
+            "projectName": "backend"
+        },
+        {
+            "type": "java",
+            "name": "KaknneaPosApplication",
+            "request": "launch",
+            "mainClass": "com.kaknnea.pos.KaknneaPosApplication",
             "projectName": "com.kaknnea.pos-backend"
         },
         {

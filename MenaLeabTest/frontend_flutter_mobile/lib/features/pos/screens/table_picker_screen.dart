@@ -4,12 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../shell/mobile_shell_screen.dart';
+import '../models/dining_session_models.dart';
 import '../models/reservation_models.dart';
 import '../models/table_models.dart';
 import '../providers/cart_provider.dart';
+import '../providers/held_ticket_provider.dart';
 import '../providers/reservation_provider.dart';
 import '../providers/table_provider.dart';
 import '../providers/table_selection_provider.dart';
+import '../services/dining_session_service.dart';
+import '../widgets/dining_session_ticket_card.dart';
 import '../widgets/table_tile.dart';
 
 /// ADAPTED from `frontend-flutter-pos/lib/features/pos/widgets/
@@ -101,6 +105,74 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
     ref.read(tableSelectionProvider.notifier).select(table);
     ref.read(cartProvider.notifier).setTable(table.id);
     ref.read(shellTabIndexProvider.notifier).state = 0;
+  }
+
+  /// Occupied-table tap: looks up the table's active dining session and
+  /// shows it in a bottom sheet ([DiningSessionTicketCard]) instead of just
+  /// the plain "in use" SnackBar — lets staff resume an order, pay/credit
+  /// the whole bill, or start a new round right from here. Tapping an
+  /// order chip inside resumes that specific order into the cart, then
+  /// switches to the Register tab via [shellTabIndexProvider] — never
+  /// `Navigator.pop()` (see this screen's class doc comment for why: it's
+  /// a permanent tab body, not a pushed route).
+  Future<void> _showActiveTicket(RestaurantTable table) async {
+    final l10n = context.l10n;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    DiningSession? session;
+    try {
+      session = await ref.read(diningSessionServiceProvider).getActive(table.id);
+    } catch (_) {
+      session = null;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(); // close the loading spinner
+
+    if (session == null) {
+      // Occupied by something other than an open session (e.g. stale
+      // status) — fall back to the plain notice rather than an empty sheet.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.tableSelectorInUse(table.displayText)),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
+    await ref.read(heldTicketProvider.notifier).loadHeldTickets();
+    if (!mounted) return;
+    final tickets = ref.read(heldTicketProvider).tickets;
+    final activeSession = session;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(
+          left: PosTheme.spacingLg,
+          right: PosTheme.spacingLg,
+          top: PosTheme.spacingLg,
+          bottom: MediaQuery.of(sheetContext).viewInsets.bottom +
+              PosTheme.spacingLg,
+        ),
+        child: SingleChildScrollView(
+          child: DiningSessionTicketCard(
+            session: activeSession,
+            tickets: tickets,
+            onOrderTap: (order) {
+              ref.read(heldTicketProvider.notifier).restoreTicket(order);
+              Navigator.of(sheetContext).pop(); // close the sheet
+              ref.read(shellTabIndexProvider.notifier).state = 0;
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   /// Stable grouping + ordering: tables sharing a `section` stay together,
@@ -239,6 +311,7 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
                           table: table,
                           onTap: () => _select(table),
                           reservation: findActiveReservationForTable(reservations, table.id),
+                          onOccupiedTap: _showActiveTicket,
                         );
                       },
                     ),

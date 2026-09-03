@@ -16,8 +16,21 @@ import '../providers/customer_provider.dart';
 /// keyboard + a dialog's fixed width don't combine well for a search list.
 /// Selecting a customer calls `cartProvider.notifier.setCustomer()`;
 /// "Walk-in" calls `clearCustomer()`. Both pop the screen afterward.
+///
+/// [forCreditSelection] switches this into a plain picker for callers that
+/// don't have a cart in play at all (dining-session credit settlement, via
+/// `DiningSessionTicketCard._openSessionCredit` — a session has no cart to
+/// attach a customer to; it needs the picked customer id handed straight
+/// back). In that mode: the "no customer" walk-in button is hidden (session
+/// credit always needs a real customer to owe the balance to — offering
+/// "none" would just be a dead end), nothing touches `cartProvider`, and
+/// picking a customer pops with that `int` id instead (`Navigator.pop<int>`)
+/// — the caller should push this with `MaterialPageRoute<int>` and await
+/// the result.
 class CustomerPickerScreen extends ConsumerStatefulWidget {
-  const CustomerPickerScreen({super.key});
+  const CustomerPickerScreen({super.key, this.forCreditSelection = false});
+
+  final bool forCreditSelection;
 
   @override
   ConsumerState<CustomerPickerScreen> createState() =>
@@ -48,6 +61,13 @@ class _CustomerPickerScreenState extends ConsumerState<CustomerPickerScreen> {
   }
 
   void _select(int? customerId) {
+    if (widget.forCreditSelection) {
+      // Credit selection always needs a real customer (see class doc
+      // comment) — the walk-in button is hidden in this mode, so
+      // customerId is never null here.
+      Navigator.of(context).pop(customerId);
+      return;
+    }
     if (customerId == null) {
       ref.read(cartProvider.notifier).clearCustomer();
     } else {
@@ -78,19 +98,21 @@ class _CustomerPickerScreenState extends ConsumerState<CustomerPickerScreen> {
               ),
             ),
           ),
-          Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: PosTheme.spacingMd),
-            child: SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.person_outline),
-                label: Text(l10n.cartPanelWalkInNoCustomerButton),
-                onPressed: () => _select(null),
+          if (!widget.forCreditSelection) ...[
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: PosTheme.spacingMd),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.person_outline),
+                  label: Text(l10n.cartPanelWalkInNoCustomerButton),
+                  onPressed: () => _select(null),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: PosTheme.spacingSm),
+            const SizedBox(height: PosTheme.spacingSm),
+          ],
           Expanded(child: _buildBody(state)),
         ],
       ),

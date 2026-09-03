@@ -9,6 +9,7 @@ import '../access_management/screens/mobile_access_management_hub_screen.dart';
 import '../catalog_management/screens/mobile_catalog_management_hub_screen.dart';
 import '../customer_management/screens/mobile_customer_management_screen.dart';
 import '../inventory/screens/mobile_inventory_hub_screen.dart';
+import '../pos/providers/dining_session_provider.dart';
 import '../pos/providers/held_ticket_provider.dart';
 import '../pos/providers/table_provider.dart';
 import '../pos/screens/customer_picker_screen.dart';
@@ -21,6 +22,7 @@ import '../pos/screens/shift_screen.dart';
 import '../pos/screens/table_picker_screen.dart';
 import '../pos/widgets/cart_fab.dart';
 import '../pos/widgets/customer_display_status_button.dart';
+import '../pos/widgets/order_notifications_button.dart';
 import '../pos/widgets/phone_scanner_receiver_button.dart';
 import '../reports/screens/mobile_reports_hub_screen.dart';
 import '../settings/screens/mobile_settings_screen.dart';
@@ -85,6 +87,7 @@ class MobileShellScreen extends ConsumerWidget {
         ref.read(tableProvider.notifier).search();
       } else if (next == 2) {
         ref.read(heldTicketProvider.notifier).loadHeldTickets();
+        ref.read(diningSessionsProvider.notifier).loadOpenSessions();
       }
     });
     final destinations = [
@@ -129,6 +132,7 @@ class MobileShellScreen extends ConsumerWidget {
         // Tickets/More.
         actions: index == 0
             ? const [
+                OrderNotificationsButton(),
                 CustomerDisplayStatusButton(),
                 PhoneScannerReceiverButton(),
               ]

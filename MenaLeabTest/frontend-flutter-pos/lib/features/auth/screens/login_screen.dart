@@ -511,12 +511,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                               const SizedBox(height: 24),
 
-                              // Register link
+                              // Register link — Wrap (not Row), same fix as
+                              // the Remember-me/Forgot-password row above:
+                              // on a narrow form column (small tablets in
+                              // landscape) "Don't have an account? Register"
+                              // doesn't fit one line's width, so it wraps
+                              // onto a second line instead of overflowing.
                               Center(
                                 child: MouseRegion(
                                   cursor: SystemMouseCursors.click,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
+                                  child: Wrap(
+                                    alignment: WrapAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
                                       Text(l10n.loginScreenNoAccount,
                                           style: TextStyle(

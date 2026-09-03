@@ -11,6 +11,8 @@ import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
 import 'core/utils/khmer_text_scaler.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/pos/providers/order_notifications_provider.dart';
+import 'features/pos/providers/qr_order_events_provider.dart';
 import 'features/shell/mobile_shell_screen.dart';
 import 'l10n/generated/app_localizations.dart';
 
@@ -53,6 +55,13 @@ class MobileApp extends ConsumerWidget {
     // the user back to LoginScreen via the `home:` gate below, instead of
     // holding a dead token forever.
     ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
+
+    // Keeps the app-lifetime `/ws/qr-orders` connection (and the
+    // notification bell it feeds) alive for as long as the app is running
+    // — connect/disconnect itself is driven by auth state inside the
+    // provider (see qr_order_events_provider.dart), not by this watch.
+    ref.watch(qrOrderEventsProvider);
+    ref.watch(orderNotificationsProvider);
 
     return MaterialApp(
       title: 'KAKNNEA MOBILE POS',

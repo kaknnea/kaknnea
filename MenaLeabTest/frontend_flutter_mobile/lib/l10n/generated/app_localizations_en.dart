@@ -539,6 +539,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posNotifications => 'Notifications';
 
   @override
+  String get orderNotificationsEmpty => 'No new orders yet';
+
+  @override
+  String get orderNotificationsClose => 'Close';
+
+  @override
+  String get orderNotificationsTableLabel => 'Table';
+
+  @override
+  String get orderNotificationsOrderLabel => 'Order';
+
+  @override
+  String orderNotificationsItemsCount(Object count) {
+    return '$count item(s)';
+  }
+
+  @override
+  String get orderNotificationsAccept => 'Accept';
+
+  @override
+  String get orderNotificationsReject => 'Reject';
+
+  @override
+  String get orderNotificationsAccepted => 'Order accepted';
+
+  @override
+  String get orderNotificationsRejected => 'Order rejected';
+
+  @override
+  String get orderNotificationsActionFailed =>
+      'Couldn\'t update this order. Please try again.';
+
+  @override
+  String get orderNotificationsRejectConfirmTitle => 'Reject this order?';
+
+  @override
+  String get orderNotificationsRejectConfirmBody =>
+      'The customer\'s order will be marked as rejected. This cannot be undone.';
+
+  @override
+  String get orderNotificationsSourceCustomer => 'Customer';
+
+  @override
+  String get orderNotificationsSourceWaiter => 'Waiter';
+
+  @override
+  String get orderNotificationsSourcePos => 'POS';
+
+  @override
   String get posScannerReady =>
       'Scanner ready — scan a code or type it and press Enter';
 
@@ -3826,6 +3875,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get heldTicketsResumeOrder => 'Resume Order';
+
+  @override
+  String get heldTicketsSessionBadge => 'SESSION';
+
+  @override
+  String heldTicketsSessionTitle(Object table) {
+    return 'Table $table';
+  }
+
+  @override
+  String heldTicketsSessionOrdersCount(Object count) {
+    return '$count orders';
+  }
+
+  @override
+  String get heldTicketsSessionPayButton => 'Pay Bill';
+
+  @override
+  String get heldTicketsSessionCreditButton => 'Credit';
+
+  @override
+  String get heldTicketsSessionNewOrderTooltip => 'New order for this table';
+
+  @override
+  String get heldTicketsSessionNewOrderConfirmTitle => 'Start a new order?';
+
+  @override
+  String heldTicketsSessionNewOrderConfirmBody(Object table) {
+    return 'Your current cart has items that haven\'t been held or sent yet. Starting a new order for $table will clear them. Continue?';
+  }
+
+  @override
+  String heldTicketsSessionNewOrderFailed(Object error) {
+    return 'Couldn\'t start a new order: $error';
+  }
+
+  @override
+  String get heldTicketsSendToKitchenButton => 'Send to Kitchen';
+
+  @override
+  String heldTicketsSendToKitchenSuccess(Object count) {
+    return 'Sent $count order(s) to kitchen';
+  }
+
+  @override
+  String get heldTicketsUnsentOrderBadge => 'NEW';
+
+  @override
+  String get heldTicketsRejectedOrderBadge => 'REJECTED';
 
   @override
   String get modifierSheetQuantity => 'Quantity';

@@ -22,3 +22,7 @@ deploy/vps1-meanleap/.env.meanleap
 
 # Local database dumps (contain real customer data)
 backups/
+
+# Shared Android release-signing keystore for the MenaLeabTest app family
+# (never commit signing keys)
+MenaLeabTest/release-keystore/

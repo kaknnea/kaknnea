@@ -3,12 +3,87 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../models/dining_session_models.dart';
 import '../models/reservation_models.dart';
+import '../models/table_models.dart';
 import '../providers/cart_provider.dart';
+import '../providers/held_ticket_provider.dart';
 import '../providers/reservation_provider.dart';
 import '../providers/table_provider.dart';
 import '../providers/table_selection_provider.dart';
+import '../services/dining_session_service.dart';
+import 'dining_session_ticket_card.dart';
 import 'table_tile.dart';
+
+/// Occupied-table tap from the sheet: looks up the table's active dining
+/// session and shows it in a NESTED bottom sheet ([DiningSessionTicketCard])
+/// instead of just the plain "in use" SnackBar. Resuming an order pops
+/// BOTH sheets (this one and the table picker itself) — same as selecting
+/// an available table does — so the cart underneath shows the resumed
+/// order right away. Top-level (not a method) since this file has no
+/// class/State to attach it to — `showTablePickerSheet` is a plain
+/// function building an inline `Consumer`.
+Future<void> _showActiveTicket(
+  BuildContext context,
+  WidgetRef ref,
+  RestaurantTable table,
+) async {
+  final l10n = context.l10n;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator()),
+  );
+
+  DiningSession? session;
+  try {
+    session = await ref.read(diningSessionServiceProvider).getActive(table.id);
+  } catch (_) {
+    session = null;
+  }
+  if (!context.mounted) return;
+  Navigator.of(context).pop(); // close the loading spinner
+
+  if (session == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.tableSelectorInUse(table.displayText)),
+        backgroundColor: PosTheme.errorRed,
+      ),
+    );
+    return;
+  }
+
+  await ref.read(heldTicketProvider.notifier).loadHeldTickets();
+  if (!context.mounted) return;
+  final tickets = ref.read(heldTicketProvider).tickets;
+  final activeSession = session;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheetContext) => Padding(
+      padding: EdgeInsets.only(
+        left: PosTheme.spacingLg,
+        right: PosTheme.spacingLg,
+        top: PosTheme.spacingLg,
+        bottom: MediaQuery.of(sheetContext).viewInsets.bottom +
+            PosTheme.spacingLg,
+      ),
+      child: SingleChildScrollView(
+        child: DiningSessionTicketCard(
+          session: activeSession,
+          tickets: tickets,
+          onOrderTap: (order) {
+            ref.read(heldTicketProvider.notifier).restoreTicket(order);
+            Navigator.of(sheetContext).pop(); // close the session sheet
+            Navigator.of(context).pop(); // close the table picker sheet
+          },
+        ),
+      ),
+    ),
+  );
+}
 
 /// Genuinely new — reached from the cart header's table chip (see
 /// `cart_header.dart`), not from `[OLD/SOURCE]`. `table_picker_screen.dart`
@@ -112,6 +187,8 @@ Future<void> showTablePickerSheet(BuildContext context, WidgetRef ref) {
                                     .setTable(table.id);
                                 Navigator.of(context).pop();
                               },
+                              onOccupiedTap: (t) =>
+                                  _showActiveTicket(context, ref, t),
                             );
                           },
                         );

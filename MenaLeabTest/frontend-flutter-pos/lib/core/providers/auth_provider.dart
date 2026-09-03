@@ -43,6 +43,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
       state = AsyncValue.data(authResponse.user);
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
+      // Rethrow so callers (login_screen.dart's own try/catch) can tell a
+      // failed login apart from a successful one. Swallowing this here
+      // meant `await ref.read(authProvider.notifier).login(...)` always
+      // completed without throwing regardless of outcome, so the screen's
+      // `Navigator.pushReplacementNamed('/pos')` ran unconditionally right
+      // after it — a failed login (bad credentials, unreachable server,
+      // whatever) silently landed the cashier on PosScreen anyway, logged
+      // out, with no visible error at all.
+      rethrow;
     }
   }
 

@@ -43,6 +43,10 @@ dependencies:
   # Local persistence (theme/main-color/language selection)
   shared_preferences: ^2.5.3
 
+  # QR order notification chime (qr_order_events_provider.dart) — matches
+  # frontend-flutter-pos's version exactly.
+  audioplayers: ^6.7.1
+
   # HTTP client for the shared Spring Boot backend (matches
   # frontend-flutter-pos's api_service.dart — same Dio-based wrapper,
   # same auth-token interceptor). Added Day 4.
@@ -146,6 +150,7 @@ flutter:
   assets:
     - assets/fonts/
     - assets/icons/
+    - assets/sounds/
 
   # Ported from frontend-flutter-pos/pubspec.yaml — same two font families,
   # same fallback-only Khmer usage pattern (see Day 3 doc for why NotoSansKhmer

@@ -129,7 +129,8 @@ class ApiService {
               final ErrorInterceptorHandler handler) {
             debugPrint(
                 'API ${error.requestOptions.method} ${error.requestOptions.path}'
-                ' -> ERR ${error.response?.statusCode ?? error.type}');
+                ' -> ERR ${error.response?.statusCode ?? error.type}'
+                ' | ${error.message} | ${error.error}');
             handler.next(error);
           },
         ),

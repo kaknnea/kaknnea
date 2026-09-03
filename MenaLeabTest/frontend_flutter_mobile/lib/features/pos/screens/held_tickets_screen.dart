@@ -13,10 +13,13 @@ import '../../shell/mobile_shell_screen.dart';
 import '../models/cart_models.dart';
 import '../providers/bill_print_status_provider.dart';
 import '../providers/cart_provider.dart';
+import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/settings_service.dart';
+import '../utils/held_ticket_session_grouping.dart';
+import '../widgets/dining_session_ticket_card.dart';
 import 'bill_preview_screen.dart';
 
 /// ADAPTED from `frontend-flutter-pos/lib/features/pos/widgets/
@@ -61,6 +64,9 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
     super.initState();
     Future.microtask(
       () => ref.read(heldTicketProvider.notifier).loadHeldTickets(),
+    );
+    Future.microtask(
+      () => ref.read(diningSessionsProvider.notifier).loadOpenSessions(),
     );
   }
 
@@ -225,12 +231,16 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
     final l10n = context.l10n;
     final state = ref.watch(heldTicketProvider);
     final tickets = state.tickets;
+    final sessions = ref.watch(diningSessionsProvider).sessions;
+    final grouped = groupHeldTicketsBySession(tickets, sessions);
 
     return Scaffold(
       // appBar: AppBar(title: Text(l10n.heldTicketsTitle)),
       body: RefreshIndicator(
-        onRefresh: () =>
-            ref.read(heldTicketProvider.notifier).loadHeldTickets(),
+        onRefresh: () => Future.wait([
+          ref.read(heldTicketProvider.notifier).loadHeldTickets(),
+          ref.read(diningSessionsProvider.notifier).loadOpenSessions(),
+        ]),
         child: state.loading && tickets.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : tickets.isEmpty
@@ -273,9 +283,28 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
               )
             : ListView.builder(
                 padding: const EdgeInsets.all(PosTheme.spacingMd),
-                itemCount: tickets.length,
+                // Sessions first (a table with several open rounds is
+                // usually the more urgent thing a cashier is scanning
+                // this list for), then every standalone/walk-in ticket —
+                // see `groupHeldTicketsBySession`'s doc comment for why a
+                // ticket ever falls through to `individual` instead of
+                // being hidden.
+                itemCount: grouped.sessions.length + grouped.individual.length,
                 itemBuilder: (context, i) {
-                  final ticket = tickets[i];
+                  if (i < grouped.sessions.length) {
+                    final session = grouped.sessions[i];
+                    return DiningSessionTicketCard(
+                      session: session,
+                      tickets: tickets,
+                      onOrderTap: (order) {
+                        ref
+                            .read(heldTicketProvider.notifier)
+                            .restoreTicket(order);
+                        ref.read(shellTabIndexProvider.notifier).state = 0;
+                      },
+                    );
+                  }
+                  final ticket = grouped.individual[i - grouped.sessions.length];
                   return _HeldTicketCard(
                     ticket: ticket,
                     onDelete: () => _confirmDelete(ticket),

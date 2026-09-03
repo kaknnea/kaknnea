@@ -61,6 +61,19 @@ class SaleResponse {
   final String? creditExpiresAt;
   final String? creditStatus;
 
+  /// Set when this sale was settled as part of a table dining-session bill
+  /// (`DiningSessionService.payOpenBill`) rather than paid individually —
+  /// the human-facing bill number shown on that session's combined
+  /// receipt. Null for a normal single-Sale payment. See
+  /// `dining_session_models.dart`'s `SessionBillReceipt.billNumber`.
+  final String? billNumber;
+
+  /// Set when this sale's bill was paid together with other tables' bills
+  /// in one combined payment (`DiningSessionService.payCombined`) — the
+  /// combined receipt's own number. Null otherwise. See
+  /// `dining_session_models.dart`'s `CombinedBillReceipt.combinedBillNumber`.
+  final String? combinedBillNumber;
+
   SaleResponse({
     required this.id,
     this.invoiceNumber,
@@ -76,6 +89,8 @@ class SaleResponse {
     this.creditDueAt,
     this.creditExpiresAt,
     this.creditStatus,
+    this.billNumber,
+    this.combinedBillNumber,
   });
 
   /// What's still owed on this sale. Rounded to cents to avoid floating-point
@@ -107,6 +122,8 @@ class SaleResponse {
       creditDueAt: json['creditDueAt'] as String?,
       creditExpiresAt: json['creditExpiresAt'] as String?,
       creditStatus: json['creditStatus'] as String?,
+      billNumber: json['billNumber'] as String?,
+      combinedBillNumber: json['combinedBillNumber'] as String?,
     );
   }
 }
@@ -182,6 +199,54 @@ class SaleService {
   Future<Map<String, dynamic>> getReceipt(int saleId) async {
     return await _api.get('/api/pos/sales/$saleId/receipt')
         as Map<String, dynamic>;
+  }
+
+  /// Accepts a customer/waiter-submitted order — `POST
+  /// /api/pos/sales/{id}/accept`. SUBMITTED -> ACCEPTED; the sale's
+  /// `status` (HOLD), table, and dining session are untouched — this is a
+  /// pure review step on top of the existing held-ticket. Backend rejects
+  /// (400) an order that isn't currently SUBMITTED, e.g. a second attempt
+  /// to accept the same order.
+  Future<SaleResponse> acceptOrder(int saleId) async {
+    final data = await _api.post('/api/pos/sales/$saleId/accept')
+        as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
+  /// Rejects a customer/waiter-submitted order — `POST
+  /// /api/pos/sales/{id}/reject`. SUBMITTED -> REJECTED. Same
+  /// not-currently-SUBMITTED guard as [acceptOrder].
+  Future<SaleResponse> rejectOrder(int saleId) async {
+    final data = await _api.post('/api/pos/sales/$saleId/reject')
+        as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
+  /// The kitchen ticket status for [saleId] — `WAITING`, `COOKING`,
+  /// `FINISHED`, `CANCELLED`, or null if no kitchen ticket has been created
+  /// for this sale yet (not yet accepted, or a walk-in POS sale that was
+  /// never sent to the kitchen). `GET /api/pos/sales/{id}/kitchen-ticket`.
+  Future<String?> getKitchenTicketStatus(int saleId) async {
+    // A sale with no kitchen ticket yet comes back as an empty body
+    // (`Content-Length: 0`, no body at all) rather than a JSON `null` —
+    // Dio's transformer then hands back an empty string, not `null`, so
+    // this checks the runtime type instead of casting straight to
+    // `Map<String, dynamic>?` (which throws on that empty-string case).
+    final data =
+        await _api.get<dynamic>('/api/pos/sales/$saleId/kitchen-ticket');
+    if (data is! Map<String, dynamic>) return null;
+    return data['status'] as String?;
+  }
+
+  /// Every still-SUBMITTED order, in the same wire shape as a live
+  /// `/ws/qr-orders` NEW_ORDER event — the catch-up counterpart to that feed
+  /// for a POS terminal that was closed or offline when an order actually
+  /// came in. See `order_notifications_provider.dart`, which calls this
+  /// once the socket (re)connects.
+  Future<List<Map<String, dynamic>>> getPendingReviewNotifications() async {
+    final data = await _api
+        .get<List<dynamic>>('/api/pos/sales/pending-review-notifications');
+    return data.cast<Map<String, dynamic>>();
   }
 
   Future<List<SaleResponse>> getActiveShiftSales({

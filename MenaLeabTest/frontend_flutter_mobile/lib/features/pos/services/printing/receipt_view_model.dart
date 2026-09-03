@@ -5,6 +5,7 @@ import '../../../../core/utils/khmer_text.dart';
 import '../../../../core/utils/receipt_date_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../models/cart_models.dart';
+import '../../models/dining_session_models.dart';
 import '../../models/receipt_models.dart';
 import 'receipt_labels.dart';
 
@@ -364,6 +365,103 @@ class ReceiptViewModel {
       footer: (footer != null && footer.isNotEmpty)
           ? footer
           : l10n.receiptThankYou,
+      paymentMethodLabel: paymentMethodLabel,
+      labels: ReceiptLabels.fromL10n(l10n),
+    );
+  }
+
+  /// Builds a [ReceiptViewModel] from a table dining session's combined
+  /// open bill — every billable item from every order (Sale) in the
+  /// session, already aggregated server-side (see
+  /// `DiningSessionDtos.OpenBill`/`BillReceiptResponse`/
+  /// `CreditReceiptResponse`, all of which carry this same [items] shape).
+  ///
+  /// Used for both: a pre-payment "Bill Before Payment" preview of a table
+  /// session (pass the session's own `openBill.items`, `isBill: true`,
+  /// `paidAmount: 0`), and the final receipt after a session-level payment
+  /// or credit conversion (pass the settlement response's own `items`,
+  /// which is the authoritative combined document — never re-derived from
+  /// only the first Sale, and never requiring a follow-up
+  /// `GET /sales/{id}/receipt` fetch, since there is no longer one single
+  /// Sale this payment was "for").
+  ///
+  /// Simplified from `frontend-flutter-pos`'s own `fromSessionBill`: that
+  /// version also groups [lines] per originating order/table
+  /// (`ReceiptTicketGroup`/`ReceiptTableGroup`) for the printed receipt to
+  /// show "which order each line came from" as its own sub-heading. This
+  /// app's [ReceiptViewModel]/print pipeline has no such grouping concept
+  /// yet, so this factory flattens every order's items into one [lines]
+  /// list instead — correct totals and content, just without that
+  /// per-order visual breakdown. [tickets]/[tableSections] are accepted for
+  /// call-site parity with the source factory but currently unused; wire
+  /// them up if/when per-order receipt grouping is added here. Combined
+  /// multi-table billing ([tableSections]) is out of scope for this pass
+  /// regardless (see `DiningSessionTicketCard`'s doc comment).
+  factory ReceiptViewModel.fromSessionBill({
+    required AppLanguage language,
+    required AppLocalizations l10n,
+    required List<DiningSessionBillItem> items,
+    List<BillTicketSummary>? tickets,
+    List<TableBillSection>? tableSections,
+    required double subtotal,
+    double taxAmount = 0,
+    required double total,
+    double paidAmount = 0,
+    double changeAmount = 0,
+    String? invoiceNumber,
+    String cashierName = '',
+    String? businessName,
+    String? businessAddress,
+    String? businessPhone,
+    String? website,
+    String? currency,
+    String? saleDate,
+    String? saleTime,
+    String? tableNumber,
+    double? exchangeRateKhr,
+    double? localKhrUsdRate,
+    String? paymentMethodLabel,
+    bool isBill = false,
+    bool isDineIn = false,
+  }) {
+    return ReceiptViewModel(
+      language: language,
+      businessName: businessName ?? l10n.appName,
+      address: businessAddress,
+      phone: businessPhone,
+      website: website,
+      invoiceNumber: invoiceNumber ?? 'N/A',
+      isBill: isBill,
+      isDineIn: isDineIn,
+      date: saleDate ?? '',
+      time: saleTime ?? '',
+      cashierName: cashierName.isNotEmpty ? cashierName : null,
+      tableNumber: tableNumber,
+      lines: items
+          .map((item) => ReceiptLineViewModel(
+                // Only the English name is available here — the backend's
+                // combined-bill DTO (`DiningSessionDtos.BillItem`) carries
+                // `productNameEn` only, unlike a single Sale's receipt
+                // line, which resolves the active UI language.
+                name: item.productNameEn ?? '',
+                qty: item.quantity,
+                unitPrice: item.unitPrice,
+                lineTotal: item.lineTotal,
+                modifierSummary: item.modifierSummary,
+                note: item.note,
+              ))
+          .toList(),
+      subtotal: subtotal,
+      taxAmount: taxAmount,
+      total: total,
+      paidAmount: paidAmount,
+      changeAmount: changeAmount,
+      currencyCode: currency,
+      // No separate localKhrUsdRate field here (see class doc comment) —
+      // prefer the backend-driven rate when present, else fall back to the
+      // device-local display-only one.
+      exchangeRateKhr: exchangeRateKhr ?? localKhrUsdRate,
+      footer: l10n.receiptThankYou,
       paymentMethodLabel: paymentMethodLabel,
       labels: ReceiptLabels.fromL10n(l10n),
     );

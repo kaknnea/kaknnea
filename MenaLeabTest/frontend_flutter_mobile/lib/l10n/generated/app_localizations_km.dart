@@ -538,6 +538,55 @@ class AppLocalizationsKm extends AppLocalizations {
   String get posNotifications => 'ការជូនដំណឹង';
 
   @override
+  String get orderNotificationsEmpty => 'មិនទាន់មានការកម្មង់ថ្មីទេ';
+
+  @override
+  String get orderNotificationsClose => 'បិទ';
+
+  @override
+  String get orderNotificationsTableLabel => 'តុ';
+
+  @override
+  String get orderNotificationsOrderLabel => 'លេខកម្មង់';
+
+  @override
+  String orderNotificationsItemsCount(Object count) {
+    return '$count មុខម្ហូប';
+  }
+
+  @override
+  String get orderNotificationsAccept => 'យល់ព្រម';
+
+  @override
+  String get orderNotificationsReject => 'បដិសេធ';
+
+  @override
+  String get orderNotificationsAccepted => 'បានយល់ព្រមលើការកម្មង់';
+
+  @override
+  String get orderNotificationsRejected => 'បានបដិសេធការកម្មង់';
+
+  @override
+  String get orderNotificationsActionFailed =>
+      'មិនអាចធ្វើបច្ចុប្បន្នភាពការកម្មង់នេះបានទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get orderNotificationsRejectConfirmTitle => 'បដិសេធការកម្មង់នេះ?';
+
+  @override
+  String get orderNotificationsRejectConfirmBody =>
+      'ការកម្មង់របស់អតិថិជននឹងត្រូវបានសម្គាល់ថាបានបដិសេធ។ សកម្មភាពនេះមិនអាចមកវិញបានទេ។';
+
+  @override
+  String get orderNotificationsSourceCustomer => 'អតិថិជន';
+
+  @override
+  String get orderNotificationsSourceWaiter => 'អ្នកបម្រើ';
+
+  @override
+  String get orderNotificationsSourcePos => 'POS';
+
+  @override
   String get posScannerReady =>
       'ត្រៀមខ្លួនម៉ាស៊ីនស្កេន — ស្កេនកូដ ឬវាយបញ្ចូល រួចចុច Enter';
 
@@ -3835,6 +3884,56 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get heldTicketsResumeOrder => 'បន្តការកម្ម៉ង់';
+
+  @override
+  String get heldTicketsSessionBadge => 'វិក្កយបត្ររួម';
+
+  @override
+  String heldTicketsSessionTitle(Object table) {
+    return 'តុ $table';
+  }
+
+  @override
+  String heldTicketsSessionOrdersCount(Object count) {
+    return '$count បញ្ជាទិញ';
+  }
+
+  @override
+  String get heldTicketsSessionPayButton => 'បង់វិក្កយបត្រ';
+
+  @override
+  String get heldTicketsSessionCreditButton => 'ឥណទាន';
+
+  @override
+  String get heldTicketsSessionNewOrderTooltip => 'ការកម្មង់ថ្មីសម្រាប់តុនេះ';
+
+  @override
+  String get heldTicketsSessionNewOrderConfirmTitle =>
+      'ចាប់ផ្តើមការកម្មង់ថ្មី?';
+
+  @override
+  String heldTicketsSessionNewOrderConfirmBody(Object table) {
+    return 'រទេះទំនិញបច្ចុប្បន្នមានទំនិញដែលមិនទាន់រក្សាទុក ឬបញ្ជូនទេ។ ការចាប់ផ្តើមការកម្មង់ថ្មីសម្រាប់ $table នឹងលុបវាចោល។ បន្ត?';
+  }
+
+  @override
+  String heldTicketsSessionNewOrderFailed(Object error) {
+    return 'មិនអាចចាប់ផ្តើមការកម្មង់ថ្មីបានទេ៖ $error';
+  }
+
+  @override
+  String get heldTicketsSendToKitchenButton => 'បញ្ជូនទៅផ្ទះបាយ';
+
+  @override
+  String heldTicketsSendToKitchenSuccess(Object count) {
+    return 'បានបញ្ជូន $count បញ្ជាទិញទៅផ្ទះបាយ';
+  }
+
+  @override
+  String get heldTicketsUnsentOrderBadge => 'ថ្មី';
+
+  @override
+  String get heldTicketsRejectedOrderBadge => 'បានបដិសេធ';
 
   @override
   String get modifierSheetQuantity => 'បរិមាណ';

@@ -11,6 +11,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/production_models.dart';
 import '../providers/production_provider.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../services/inventory_service.dart' show defaultInventoryStoreId;
 import 'create_recipe.dart';
 
@@ -529,7 +530,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
     final state = ref.watch(productionOrdersProvider);
     return state.when(
       data: (orders) => _buildList(orders),
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const AdminListSkeletonBody(),
       error: (e, _) => Center(child: Text('$e')),
     );
   }
@@ -749,7 +750,7 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
     final state = ref.watch(recipesProvider);
     return state.when(
       data: (recipes) => _buildList(recipes),
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const AdminListSkeletonBody(),
       error: (e, _) => Center(child: Text('$e')),
     );
   }

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../providers/held_ticket_provider.dart';
+import 'qr_order_badge.dart';
 
 /// Reached from `CartItemsList`'s empty-cart state ("Open Held Tickets"
 /// button — mirrors `frontend-flutter-pos/lib/features/pos/widgets/
@@ -55,7 +57,10 @@ Future<void> showHeldTicketsPickerSheet(BuildContext context, WidgetRef ref) {
                   const Divider(height: 1),
                   Expanded(
                     child: state.loading && tickets.isEmpty
-                        ? const Center(child: CircularProgressIndicator())
+                        ? ListView(
+                            padding: const EdgeInsets.all(PosTheme.spacingMd),
+                            children: const [AdminListSkeleton()],
+                          )
                         : tickets.isEmpty
                         ? Center(child: Text(l10n.heldTicketsEmpty))
                         : ListView.builder(
@@ -86,11 +91,23 @@ Future<void> showHeldTicketsPickerSheet(BuildContext context, WidgetRef ref) {
                                     Icons.receipt_long_outlined,
                                   ),
                                   iconColor: PosTheme.primaryGreen,
-                                  title: Text(
-                                    ticket.table?.displayText ??
-                                        l10n.heldTicketsTicketLabel(
-                                          ticket.id.toString(),
+                                  title: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          ticket.table?.displayText ??
+                                              l10n.heldTicketsTicketLabel(
+                                                ticket.id.toString(),
+                                              ),
                                         ),
+                                      ),
+                                      if (ticket.isQrSelfOrder) ...[
+                                        const SizedBox(
+                                          width: PosTheme.spacingSm,
+                                        ),
+                                        const QrOrderBadge(),
+                                      ],
+                                    ],
                                   ),
                                   subtitle: Text(
                                     heldAt != null

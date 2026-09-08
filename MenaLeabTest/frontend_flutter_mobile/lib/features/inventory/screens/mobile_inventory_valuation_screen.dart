@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../providers/inventory_provider.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/inventory/screens/
@@ -58,7 +59,7 @@ class _MobileInventoryValuationScreenState
         ],
       ),
       body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AdminListSkeletonBody(),
         error: (e, _) => Center(child: Text('$e')),
         data: (report) {
           if (report == null) return const SizedBox.shrink();

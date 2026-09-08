@@ -7,6 +7,7 @@ import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
+import '../widgets/report_skeleton.dart';
 
 /// Top Products — best-selling items by quantity & revenue.
 class TopProductsScreen extends ConsumerStatefulWidget {
@@ -90,7 +91,7 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
               ? _errorView()
               : _data.isEmpty

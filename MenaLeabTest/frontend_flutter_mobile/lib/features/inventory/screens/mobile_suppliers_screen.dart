@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import 'mobile_create_supplier_screen.dart';
@@ -152,7 +153,10 @@ class _MobileSuppliersScreenState extends ConsumerState<MobileSuppliersScreen> {
           ),
           Expanded(
             child: state.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => ListView(
+                padding: const EdgeInsets.all(PosTheme.spacingMd),
+                children: const [AdminListSkeleton()],
+              ),
               error: (e, _) => Center(child: Text('$e')),
               data: (suppliers) {
                 final visible = query.isEmpty

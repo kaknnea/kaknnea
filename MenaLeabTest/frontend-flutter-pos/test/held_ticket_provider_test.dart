@@ -31,8 +31,16 @@ class FakeCartService extends CartService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // provide a fake shared preferences instance for any code that accesses it
-  SharedPreferences.setMockInitialValues({});
+
+  // Fresh mock SharedPreferences per test, not just once for the whole
+  // file — LocalHeldTicketService persists its `_store` there, so a value
+  // set here previously would otherwise leak into every later test's
+  // instance (each test creates its own LocalHeldTicketService, but they
+  // all read/write the *same* mock backing store between tests unless it's
+  // reset).
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
   test('held ticket notifier can hold and restore', () async {
     final overrides = [
@@ -54,7 +62,7 @@ void main() {
       qty: 1,
       addedAt: DateTime.now().millisecondsSinceEpoch,
     );
-    anotherContainer.read(cartProvider.notifier).addItem(item);
+    await anotherContainer.read(cartProvider.notifier).addItem(item);
     expect(anotherContainer.read(cartProvider).items, hasLength(1));
 
     // hold the current cart

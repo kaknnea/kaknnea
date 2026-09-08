@@ -16,6 +16,7 @@ import '../../../core/providers/theme_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/lan_address.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'print_test_screen.dart';
 import '../services/print_service.dart';
@@ -651,7 +652,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FormSectionSkeleton(sectionCount: 4)
           : _error != null
               ? _ErrorView(message: _error!, onRetry: _load)
               : RefreshIndicator(

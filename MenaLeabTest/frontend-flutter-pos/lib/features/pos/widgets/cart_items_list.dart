@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
@@ -121,6 +122,68 @@ class CartItemsList extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Shimmering placeholder for [CartPanel]'s cart area, shown only for the
+/// empty-cart→first-item-added transition (`cart.loading && cart.items.
+/// isEmpty` — see `cart_panel.dart`) — there's genuinely nothing to show
+/// yet at that moment, unlike every other cart mutation (qty change, add a
+/// 2nd item, remove), which keeps the already-visible real rows on screen
+/// under a lightweight overlay spinner instead of hiding them behind bones.
+/// Shaped like [_CartItemCard] so the real row that replaces it doesn't
+/// jump in size.
+class CartItemsListSkeleton extends StatelessWidget {
+  const CartItemsListSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeletonizer(
+      enabled: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Bone(
+                      width: 28,
+                      height: 28,
+                      borderRadius: BorderRadius.all(Radius.circular(6)),
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
+                      child: Bone.text(width: 120, fontSize: 14),
+                    ),
+                    SizedBox(width: 4),
+                    SizedBox(width: 50, child: Bone.text(width: 20)),
+                    SizedBox(width: 60, child: Bone.text(width: 40)),
+                    SizedBox(width: 12),
+                    SizedBox(width: 70, child: Bone.text(width: 50)),
+                  ],
+                ),
+                SizedBox(height: 12),
+                Bone(
+                  width: 90,
+                  height: 24,
+                  borderRadius: BorderRadius.all(Radius.circular(6)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

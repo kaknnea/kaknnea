@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/category_provider.dart';
 import 'mobile_create_category_screen.dart';
@@ -125,7 +126,7 @@ class _MobileCategoryManagementScreenState
         child: const Icon(Icons.add),
       ),
       body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AdminListSkeletonBody(),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(PosTheme.spacingLg),

@@ -17,6 +17,7 @@ import '../pos/screens/held_tickets_screen.dart';
 import '../pos/screens/reservation_list_screen.dart';
 import '../pos/screens/mobile_phone_scanner_screen.dart';
 import '../pos/screens/pos_register_screen.dart';
+import '../pos/screens/mobile_order_audit_log_screen.dart';
 import '../pos/screens/receipts_screen.dart';
 import '../pos/screens/shift_screen.dart';
 import '../pos/screens/table_picker_screen.dart';
@@ -231,6 +232,22 @@ class _MoreTab extends ConsumerWidget {
             MaterialPageRoute<void>(builder: (_) => const ReceiptsScreen()),
           ),
         ),
+        // Owner/manager-only "who placed this order" screen — mirrors
+        // source's drawer gating in _pos_drawer.dart's
+        // _receiptsExpansionMenu, which hides this sub-item for other
+        // roles (the backend endpoint itself is role-guarded too).
+        if (currentUser != null &&
+            (currentUser.roles.contains('OWNER') ||
+                currentUser.roles.contains('MANAGER')))
+          ListTile(
+            leading: const Icon(Icons.fact_check_outlined),
+            title: Text(l10n.orderAuditLogScreenTitle),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const MobileOrderAuditLogScreen(),
+              ),
+            ),
+          ),
         ListTile(
           leading: const Icon(Icons.inventory_2_outlined),
           title: Text(l10n.posDrawerInventoryManagement),

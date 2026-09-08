@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/user_account_model.dart';
 import '../../pos/providers/role_provider.dart';
 import '../../pos/providers/user_account_provider.dart';
@@ -133,7 +134,10 @@ class _MobileUserAccountScreenState
           Expanded(
             child: Builder(builder: (context) {
               if (state.loading && state.users.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
+                return ListView(
+                  padding: const EdgeInsets.all(PosTheme.spacingMd),
+                  children: const [AdminListSkeleton()],
+                );
               }
               if (state.error != null && state.users.isEmpty) {
                 return Center(

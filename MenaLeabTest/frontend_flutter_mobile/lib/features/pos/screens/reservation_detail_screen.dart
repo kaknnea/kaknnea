@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../models/reservation_models.dart';
 import '../providers/reservation_provider.dart';
 import '../services/reservation_service.dart';
@@ -106,7 +107,7 @@ class _ReservationDetailScreenState extends ConsumerState<ReservationDetailScree
     return Scaffold(
       appBar: AppBar(title: Text(l10n.reservationDetailTitle)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FormSectionSkeleton(sectionCount: 2)
           : _reservation == null
               ? Center(child: Text(_error ?? l10n.reservationNotFound))
               : SafeArea(

@@ -342,6 +342,9 @@ class HeldOrder {
     this.table,
     this.createdAt,
     this.waitingNumber,
+    this.orderSource,
+    this.invoiceDiscount,
+    this.acceptanceStatus,
   });
 
   final int id;
@@ -350,6 +353,39 @@ class HeldOrder {
   final RestaurantTable? table;
   final int? waitingNumber;
   final String? createdAt;
+
+  /// Cart-level discount, already resolved to an absolute amount — see
+  /// `Sale.invoiceDiscount`'s doc comment (backend). Restoring this ticket
+  /// into the cart applies it as a fixed-amount discount, same as how it's
+  /// redisplayed after a regular sale is paid — the original percent entry
+  /// (if any) is resolved to this amount once persisted and isn't
+  /// remembered as a percent past that point.
+  final double? invoiceDiscount;
+
+  /// Who created this ticket — `"POS"` (a cashier, the default/normal
+  /// case), `"CUSTOMER"` (a customer via the table QR ordering flow), or
+  /// `"WAITER"` (staff via the waiter-order app). Used purely for display
+  /// (the "QR ORDER" badge) — never affects totals/calculation logic.
+  final String? orderSource;
+
+  /// Staff review of a customer/waiter-submitted order — `"SUBMITTED"`,
+  /// `"ACCEPTED"`, `"REJECTED"`, or null for a ticket never submitted
+  /// through that flow (e.g. a normal cashier-entered ticket). Orthogonal
+  /// to [status] — a rejected ticket's `status` stays whatever it already
+  /// was (typically `"HOLD"`), so this is the only field that tells a
+  /// rejected held ticket apart.
+  final String? acceptanceStatus;
+
+  /// Whether this ticket was declined by a cashier after a customer/waiter
+  /// submitted it — see [acceptanceStatus].
+  bool get isRejected => acceptanceStatus == 'REJECTED';
+
+  /// Whether this ticket was created by a customer via the table QR
+  /// self-order flow, rather than entered by a cashier at the register.
+  /// `Sale.orderSource` was renamed from `"QR_SELF_ORDER"` to `"CUSTOMER"`
+  /// (see backend migration V125__rename_qr_self_order_source_to_customer)
+  /// — matching that here, not the pre-rename literal.
+  bool get isQrSelfOrder => orderSource == 'CUSTOMER';
 
   factory HeldOrder.fromJson(Map<String, dynamic> json) {
     final dynamic rawId = json['id'];
@@ -373,6 +409,9 @@ class HeldOrder {
               : null),
       createdAt: json['createdAt'] as String?,
       waitingNumber: json['waitingNumber'] as int?,
+      orderSource: json['orderSource'] as String?,
+      invoiceDiscount: (json['invoiceDiscount'] as num?)?.toDouble(),
+      acceptanceStatus: json['acceptanceStatus'] as String?,
     );
   }
 
@@ -384,5 +423,31 @@ class HeldOrder {
         if (table != null) 'table': table!.toJson(),
         if (createdAt != null) 'createdAt': createdAt,
         if (waitingNumber != null) 'waitingNumber': waitingNumber,
+        if (orderSource != null) 'orderSource': orderSource,
+        if (acceptanceStatus != null) 'acceptanceStatus': acceptanceStatus,
       };
+
+  HeldOrder copyWith({
+    int? id,
+    String? status,
+    List<CartItem>? cartItems,
+    RestaurantTable? table,
+    String? createdAt,
+    int? waitingNumber,
+    String? orderSource,
+    double? invoiceDiscount,
+    String? acceptanceStatus,
+  }) {
+    return HeldOrder(
+      id: id ?? this.id,
+      status: status ?? this.status,
+      cartItems: cartItems ?? this.cartItems,
+      table: table ?? this.table,
+      createdAt: createdAt ?? this.createdAt,
+      waitingNumber: waitingNumber ?? this.waitingNumber,
+      orderSource: orderSource ?? this.orderSource,
+      invoiceDiscount: invoiceDiscount ?? this.invoiceDiscount,
+      acceptanceStatus: acceptanceStatus ?? this.acceptanceStatus,
+    );
+  }
 }

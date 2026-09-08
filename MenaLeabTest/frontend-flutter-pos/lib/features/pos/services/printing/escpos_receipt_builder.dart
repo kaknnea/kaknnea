@@ -60,7 +60,21 @@ class EscPosReceiptBuilder {
                 generator, receipt, paperSize, scaleOffset));
       }
 
-      bytes += generator.feed(2);
+      // The auto-cutter blade sits a fixed mechanical distance below the
+      // print head — paper fed less than that gap after the last printed row
+      // hasn't cleared the cutter yet, so the cut lands on/through the
+      // still-unexposed tail of the receipt instead of below it.
+      // `generator.cut()` already adds 5 lines of its own; 4 more here (9
+      // combined) gives normal cutter clearance. This was misdiagnosed a few
+      // rounds deep as needing much more feed (verified insufficient up to
+      // ~112mm of raw dot-based feed) — the real cause turned out to be
+      // [PrinterTransport.drain] tearing the connection down before the
+      // printer had mechanically finished the job at all, which no amount of
+      // feed distance could fix since the feed/cut bytes themselves, being
+      // last in the stream, were what was getting dropped. See drain's doc
+      // comment. Keeping a modest feed here regardless, for genuine cutter
+      // clearance now that the job reliably completes.
+      bytes += generator.feed(4);
       bytes += generator.cut();
       return bytes;
     });

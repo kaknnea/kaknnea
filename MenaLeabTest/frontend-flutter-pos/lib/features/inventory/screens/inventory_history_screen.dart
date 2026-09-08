@@ -16,6 +16,7 @@ import '../../pos/providers/product_provider.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 
 /// Read-only log of every stock movement (sales, purchases, adjustments,
 /// transfers, production, returns, ...) — same backend data as Stock
@@ -197,7 +198,7 @@ class _InventoryHistoryScreenState
           data: (movements) => _buildList(movements, products, lang, loading: false),
           loading: () {
             if (!_hasLoadedOnce) {
-              return const Center(child: CircularProgressIndicator());
+              return const AdminListSkeletonBody();
             }
             return _buildList(const [], products, lang, loading: true);
           },
@@ -305,13 +306,7 @@ class _InventoryHistoryScreenState
 
   Widget _buildNoResults({required bool loading}) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: SizedBox(
-              width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
-        ),
-      );
+      return const AdminListSkeleton(rowCount: 4);
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),

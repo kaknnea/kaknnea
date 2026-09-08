@@ -5,6 +5,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/modifier_models.dart';
 import '../../pos/providers/modifier_provider.dart';
 import '../../pos/providers/product_provider.dart';
@@ -236,7 +237,10 @@ class _MobileModifierManagementScreenState
             child: Builder(
               builder: (context) {
                 if (state.isLoading && state.groups.isEmpty) {
-                  return const Center(child: CircularProgressIndicator());
+                  return ListView(
+                    padding: const EdgeInsets.all(PosTheme.spacingMd),
+                    children: const [AdminListSkeleton()],
+                  );
                 }
 
                 if (state.error != null && state.groups.isEmpty) {

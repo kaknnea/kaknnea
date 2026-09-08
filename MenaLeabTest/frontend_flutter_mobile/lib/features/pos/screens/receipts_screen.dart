@@ -10,6 +10,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bounded_concurrency.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/receipt_models.dart';
 import '../providers/receipt_provider.dart';
@@ -558,7 +559,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
   Widget _buildBody(ReceiptState state, List<SaleResponse> displaySales) {
     if (state.loading && state.sales.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        padding: const EdgeInsets.all(PosTheme.spacingMd),
+        children: const [AdminListSkeleton()],
+      );
     }
     return RefreshIndicator(
       onRefresh: () async => _refresh(),

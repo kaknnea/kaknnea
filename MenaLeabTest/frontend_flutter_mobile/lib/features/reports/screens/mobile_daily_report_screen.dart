@@ -8,6 +8,7 @@ import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
+import '../widgets/report_skeleton.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/reports/screens/
 /// reports_hub_screen.dart`'s inline `DailyReportScreen` (the X-report —
@@ -95,7 +96,7 @@ class _MobileDailyReportScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
           ? Center(
               child: Padding(

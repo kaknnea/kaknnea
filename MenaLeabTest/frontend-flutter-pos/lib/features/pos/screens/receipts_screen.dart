@@ -22,6 +22,7 @@ import '../services/printing/thermal_printer_service.dart';
 import '../services/sale_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../utils/credit_status.dart';
 import '../widgets/credit_repayment_dialog.dart';
@@ -819,7 +820,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   Widget _buildReceiptListOrDetail(
       ReceiptState state, List<SaleResponse> displaySales) {
     if (state.loading && state.sales.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const SingleChildScrollView(
+        child: AdminListSkeleton(rowCount: 8),
+      );
     }
     final bills = state.bills;
     final combinedBills = state.combinedBills;

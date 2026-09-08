@@ -6,6 +6,9 @@
 target/
 target.zip
 
+# Local-only secrets (SMTP creds, etc.) — never commit, see .env.example
+.env
+
 # OS / IDE
 .DS_Store
 .idea/

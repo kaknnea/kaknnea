@@ -5,6 +5,7 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/cart_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/waiting_ticket_provider.dart';
@@ -48,7 +49,10 @@ class MobileWaitingTicketsScreen extends ConsumerWidget {
           await ref.read(waitingTicketsProvider.future);
         },
         child: ticketsAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => ListView(
+            padding: const EdgeInsets.all(PosTheme.spacingMd),
+            children: const [AdminListSkeleton()],
+          ),
           error: (Object error, StackTrace stack) => ListView(
             children: [
               SizedBox(

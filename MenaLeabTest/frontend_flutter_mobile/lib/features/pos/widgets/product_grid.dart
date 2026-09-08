@@ -1,10 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../models/product_models.dart';
 import '../services/settings_service.dart';
 import 'product_card.dart';
+
+/// Matches `mobile_pos_settings_screen.dart`'s own default so the grid
+/// looks identical to before this setting was connected until an admin
+/// actually changes it. Shared by [_ProductGridState] and
+/// [ProductGridSkeleton] so the skeleton's layout always matches the real
+/// grid it's standing in for.
+const int _defaultColumns = 5;
+
+/// Resolves the grid delegate both [ProductGrid] and [ProductGridSkeleton]
+/// render with, from the same `posSettingsProvider` values — see
+/// `_ProductGridState._gridDelegateFor`'s original doc comment (now here)
+/// for why `productGridColumns` is a density knob, not a literal column
+/// count, and why LIST uses a 1.5 aspect ratio rather than source's 3.2.
+SliverGridDelegate _gridDelegateFor(String layout, int configuredColumns) {
+  if (layout == 'LIST') {
+    return const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 1,
+      mainAxisSpacing: 8,
+      childAspectRatio: 1.5,
+    );
+  }
+  final columns = configuredColumns.clamp(1, 12);
+  final density = layout == 'COMPACT' ? 1.25 : 1.0;
+  final maxExtent = (800 / (columns * density)).clamp(90.0, 220.0);
+  return SliverGridDelegateWithMaxCrossAxisExtent(
+    maxCrossAxisExtent: maxExtent,
+    crossAxisSpacing: 10,
+    mainAxisSpacing: 10,
+    childAspectRatio: 0.78,
+  );
+}
+
+/// Defensive, never-throwing parsing shared by [_ProductGridState] and
+/// [ProductGridSkeleton] — a bad/missing/differently-typed value from the
+/// backend must fall back to the previous hardcoded layout, never break the
+/// grid's render.
+({String layout, int columns}) _resolveGridSettings(
+  Map<String, dynamic>? posSettings,
+) {
+  final rawLayout = posSettings?['saleScreenLayout'];
+  final layout = rawLayout is String ? rawLayout : 'GRID';
+  final rawColumns = posSettings?['productGridColumns'];
+  final columns = switch (rawColumns) {
+    num n => n.toInt(),
+    String s => int.tryParse(s) ?? _defaultColumns,
+    _ => _defaultColumns,
+  };
+  return (layout: layout, columns: columns);
+}
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/widgets/
 /// product_grid.dart` — ADAPTED, not a byte-for-byte port. Two real
@@ -97,67 +147,13 @@ class _ProductGridState extends ConsumerState<ProductGrid> {
     }
   }
 
-  /// Matches `mobile_pos_settings_screen.dart`'s own default so the grid
-  /// looks identical to before this setting was connected until an admin
-  /// actually changes it.
-  static const int _defaultColumns = 5;
-
-  SliverGridDelegate _gridDelegateFor(String layout, int configuredColumns) {
-    if (layout == 'LIST') {
-      // NOT source's 3.2 (a very wide, short row) — source's `ProductCard`
-      // is laid out as a horizontal `Row` (thumbnail beside details), so an
-      // extreme wide/short cell works there. Mobile's `ProductCard` is a
-      // vertical `Column` (image on top, then a fixed-height name/price
-      // block below, ~90-110px on its own) — forcing that same layout into
-      // a ~3.2-ratio cell would leave less height than the card's own
-      // non-flexible content needs and overflow. 1.5 keeps LIST a single
-      // full-width column (still visually distinct from GRID/COMPACT — one
-      // large card per row instead of several small ones) while staying
-      // tall enough for the existing vertical card to render safely.
-      return const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 1,
-        mainAxisSpacing: 8,
-        childAspectRatio: 1.5,
-      );
-    }
-    // `productGridColumns` as a density knob, not a literal column count —
-    // see this file's header doc comment for why. 800/5 == 160, today's
-    // previous hardcoded default, so the setting's own default (5) is a
-    // visual no-op. COMPACT shrinks the target card width further (denser
-    // grid, more cards per row) rather than changing the aspect ratio —
-    // 0.78 is the one ratio already proven not to overflow `ProductCard`'s
-    // fixed-height text block, so it's reused as-is instead of introducing
-    // a second, untested ratio for a "more compact" card shape.
-    final columns = configuredColumns.clamp(1, 12);
-    final density = layout == 'COMPACT' ? 1.25 : 1.0;
-    final maxExtent = (800 / (columns * density)).clamp(90.0, 220.0);
-    return SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: maxExtent,
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 0.78,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final itemCount = widget.products.length;
     final totalCount = widget.hasMore ? itemCount + 1 : itemCount;
 
-    // Defensive, never-throwing parsing: a bad/missing/differently-typed
-    // value from the backend must fall back to the previous hardcoded
-    // layout, never break the grid's render. `as String?`/`as num?` would
-    // THROW (not just return null) if the field came back as some other
-    // type, taking the whole product grid down with it.
     final posSettings = ref.watch(posSettingsProvider).valueOrNull;
-    final rawLayout = posSettings?['saleScreenLayout'];
-    final layout = rawLayout is String ? rawLayout : 'GRID';
-    final rawColumns = posSettings?['productGridColumns'];
-    final configuredColumns = switch (rawColumns) {
-      num n => n.toInt(),
-      String s => int.tryParse(s) ?? _defaultColumns,
-      _ => _defaultColumns,
-    };
+    final (:layout, :columns) = _resolveGridSettings(posSettings);
 
     return Container(
       color: PosTheme.backgroundPageOf(context),
@@ -166,7 +162,7 @@ class _ProductGridState extends ConsumerState<ProductGrid> {
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         cacheExtent: 500,
         addAutomaticKeepAlives: true,
-        gridDelegate: _gridDelegateFor(layout, configuredColumns),
+        gridDelegate: _gridDelegateFor(layout, columns),
         itemCount: totalCount,
         itemBuilder: (context, index) {
           if (index >= itemCount) {
@@ -212,6 +208,77 @@ class _LoadMoreIndicator extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shimmering placeholder shown in place of [ProductGrid] while the initial
+/// product fetch (`ProductState.isLoading`) is in flight — same grid
+/// delegate as the real thing (via [_gridDelegateFor]/[_resolveGridSettings])
+/// so there's no size/column jump the moment products arrive, just real
+/// cards fading in where the bones were. Ported from `frontend-flutter-pos`'s
+/// `ProductGridSkeleton`, adapted to this port's own grid-delegate shape
+/// (density-knob `SliverGridDelegateWithMaxCrossAxisExtent`, not source's
+/// literal `crossAxisCount`) and its vertical (not horizontal) `ProductCard`.
+class ProductGridSkeleton extends ConsumerWidget {
+  const ProductGridSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final posSettings = ref.watch(posSettingsProvider).valueOrNull;
+    final (:layout, :columns) = _resolveGridSettings(posSettings);
+
+    return Container(
+      color: PosTheme.backgroundPageOf(context),
+      child: Skeletonizer(
+        enabled: true,
+        child: GridView.builder(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: _gridDelegateFor(layout, columns),
+          // Enough tiles to fill the screen without scrolling; extras are
+          // simply clipped by the Container/Scaffold around this grid.
+          itemCount: layout == 'LIST' ? 6 : 12,
+          itemBuilder: (context, index) => const _SkeletonProductCard(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bone-shaped stand-in for [ProductCard] — image area, category accent
+/// stripe, name line, price line — so [ProductGridSkeleton] reads as
+/// "product cards loading" rather than a generic shimmer block.
+class _SkeletonProductCard extends StatelessWidget {
+  const _SkeletonProductCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.hardEdge,
+      decoration: BoxDecoration(
+        color: PosTheme.backgroundCardOf(context),
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        border: Border.all(color: PosTheme.borderColorOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Expanded(child: Bone()),
+          Container(height: 3, color: PosTheme.dividerColorOf(context)),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(10, 8, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Bone.text(width: 90, fontSize: 15),
+                SizedBox(height: 6),
+                Bone.text(width: 50, fontSize: 15),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

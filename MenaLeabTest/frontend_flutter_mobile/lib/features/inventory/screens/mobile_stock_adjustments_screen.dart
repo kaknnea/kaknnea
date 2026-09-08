@@ -5,6 +5,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
@@ -229,7 +230,10 @@ class _MobileStockAdjustmentsScreenState
           ),
           Expanded(
             child: state.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => ListView(
+                padding: const EdgeInsets.all(PosTheme.spacingMd),
+                children: const [AdminListSkeleton()],
+              ),
               error: (e, _) => Center(child: Text('$e')),
               data: (movements) {
                 final sorted = [...movements]

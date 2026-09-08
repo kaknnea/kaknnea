@@ -22,7 +22,8 @@ class PhoneScannerReceiverButton extends ConsumerStatefulWidget {
 }
 
 class _PhoneScannerReceiverButtonState
-    extends ConsumerState<PhoneScannerReceiverButton> {
+    extends ConsumerState<PhoneScannerReceiverButton>
+    with WidgetsBindingObserver {
   final ScannerRelayClient _relay = ScannerRelayClient();
   final ValueNotifier<_PhoneScannerStatus> _status =
       ValueNotifier(const _PhoneScannerStatus());
@@ -30,6 +31,18 @@ class _PhoneScannerReceiverButtonState
   StreamSubscription<ScannerRelayMessage>? _messageSubscription;
   StreamSubscription<ScannerRelayConnectionState>? _stateSubscription;
   String? _sessionCode;
+
+  /// Capped backoff, not unbounded — same values as the Kitchen Display's
+  /// own retry loop (`kitchen_ticket_events_provider.dart`).
+  static const List<Duration> _reconnectBackoff = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
 
   /// LAN-reachable server address for the QR payload/manual-entry hint —
   /// `null` while looking it up or when none could be found (see
@@ -43,6 +56,7 @@ class _PhoneScannerReceiverButtonState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _messageSubscription = _relay.messages.listen(_handleRelayMessage);
     _stateSubscription = _relay.connectionStates.listen((state) {
       final _PhoneScannerStatus current = _status.value;
@@ -56,11 +70,69 @@ class _PhoneScannerReceiverButtonState
       if (mounted) {
         setState(() {});
       }
+      // Auto-reconnect on an unintentional drop (network hiccup, mobile
+      // OS suspending the socket while backgrounded — see
+      // qr_order_events_provider.dart's identical reasoning) as long as
+      // the cashier hasn't explicitly stopped the session (`_stopSession`
+      // clears `_sessionCode` first). Reuses the *same* session code —
+      // generating a new one here would silently break the pairing, since
+      // the phone would still be holding the old code and the backend
+      // room is keyed by it.
+      if (state == ScannerRelayConnectionState.connected) {
+        _reconnectAttempt = 0;
+        _reconnectTimer?.cancel();
+        _reconnectTimer = null;
+      } else if (state == ScannerRelayConnectionState.disconnected &&
+          _sessionCode != null) {
+        _scheduleReconnect();
+      }
+    });
+  }
+
+  /// Manual retry for app resume, and the fallback path
+  /// [_scheduleReconnect] schedules on a timer — reconnects only if a
+  /// session is still wanted and not already connected/connecting, so
+  /// calling this repeatedly (or resume firing while a backoff timer is
+  /// also pending) can't pile up duplicate sockets.
+  Future<void> _reconnectIfNeeded() async {
+    final String? sessionCode = _sessionCode;
+    if (sessionCode == null) return;
+    if (_relay.state != ScannerRelayConnectionState.disconnected) return;
+    try {
+      await _relay.connect(
+        serverBaseUrl: AppConfig.apiBaseUrl,
+        sessionCode: sessionCode,
+        role: ScannerRelayRole.pos,
+      );
+    } catch (_) {
+      // The relay's own connectionStates stream already reports
+      // `disconnected` on failure, which re-triggers _scheduleReconnect
+      // via the listener above — nothing extra to do here.
+    }
+  }
+
+  void _scheduleReconnect() {
+    _reconnectTimer?.cancel();
+    final Duration delay = _reconnectBackoff[
+        _reconnectAttempt.clamp(0, _reconnectBackoff.length - 1)];
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      if (!mounted) return;
+      unawaited(_reconnectIfNeeded());
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (lifecycleState == AppLifecycleState.resumed) {
+      unawaited(_reconnectIfNeeded());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _reconnectTimer?.cancel();
     unawaited(_messageSubscription?.cancel());
     unawaited(_stateSubscription?.cancel());
     unawaited(_relay.dispose());
@@ -110,6 +182,8 @@ class _PhoneScannerReceiverButtonState
 
   Future<void> _stopSession({String? message}) async {
     _sessionCode = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _lanServerUrl.value = null;
 
     _status.value = _PhoneScannerStatus(

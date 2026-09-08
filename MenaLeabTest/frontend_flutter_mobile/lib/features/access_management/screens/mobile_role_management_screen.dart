@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/role_models.dart';
 import '../../pos/providers/role_provider.dart';
 
@@ -107,7 +108,10 @@ class _MobileRoleManagementScreenState
           Expanded(
             child: Builder(builder: (context) {
               if (state.loading && state.roles.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
+                return ListView(
+                  padding: const EdgeInsets.all(PosTheme.spacingMd),
+                  children: const [AdminListSkeleton()],
+                );
               }
 
               if (state.error != null && state.roles.isEmpty) {

@@ -12,6 +12,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_transfer_order.dart';
 
 String _fmtDate(DateTime d) =>
@@ -203,7 +204,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
             return _buildList(orders, loading: false);
           },
           loading: () {
-            if (!_hasLoadedOnce) return const Center(child: CircularProgressIndicator());
+            if (!_hasLoadedOnce) return const AdminListSkeletonBody();
             return _buildList(const [], loading: true);
           },
           error: (e, _) => _buildErrorState('$e'),
@@ -272,10 +273,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
 
   Widget _buildNoResults({required bool loading}) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5))),
-      );
+      return const AdminListSkeleton(rowCount: 4);
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),

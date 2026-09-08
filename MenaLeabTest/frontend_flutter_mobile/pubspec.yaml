@@ -114,6 +114,15 @@ dependencies:
   # endpoint via ApiService.uploadFile.
   image_picker: ^1.1.2
 
+  # Live device network-status stream — same version frontend-flutter-pos
+  # depends on. Backs core/providers/connectivity_provider.dart.
+  connectivity_plus: ^5.0.2
+
+  # Skeleton/shimmer loading placeholders — same version frontend-flutter-pos
+  # depends on. Used for first-load states across admin lists, reports, and
+  # the cart (see e.g. mobile_order_audit_log_screen.dart).
+  skeletonizer: ^2.1.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

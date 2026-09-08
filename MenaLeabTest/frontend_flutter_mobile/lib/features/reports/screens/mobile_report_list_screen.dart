@@ -13,6 +13,7 @@ import '../models/report_models.dart';
 import '../services/report_service.dart';
 import '../widgets/report_charts.dart';
 import '../widgets/report_list_config.dart';
+import '../widgets/report_skeleton.dart';
 
 const _pageSize = 20;
 
@@ -416,7 +417,7 @@ class _MobileReportListScreenState<T>
 
   Widget _buildBody(BuildContext context) {
     final l10n = context.l10n;
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const ReportSkeletonBody();
     if (_error != null) {
       return Center(
         child: Column(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/grid_tile_skeleton.dart';
 import '../models/dining_session_models.dart';
 import '../models/reservation_models.dart';
 import '../models/table_models.dart';
@@ -149,8 +150,7 @@ Future<void> showTablePickerSheet(BuildContext context, WidgetRef ref) {
                   const Divider(height: 1),
                   Expanded(
                     child: state.when(
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
+                      loading: () => const GridTileSkeleton(),
                       error: (e, _) => Center(
                         child: Text(
                           '${l10n.commonError}: $e',

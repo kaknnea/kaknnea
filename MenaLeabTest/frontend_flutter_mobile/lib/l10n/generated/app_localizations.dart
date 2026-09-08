@@ -776,6 +776,78 @@ abstract class AppLocalizations {
   /// **'POS Settings'**
   String get settingsPosSettings;
 
+  /// No description provided for @settingsMyAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'My Account'**
+  String get settingsMyAccount;
+
+  /// No description provided for @myAccountNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get myAccountNameLabel;
+
+  /// No description provided for @myAccountEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get myAccountEmailLabel;
+
+  /// No description provided for @myAccountRoleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get myAccountRoleLabel;
+
+  /// No description provided for @myAccountChangePasswordButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get myAccountChangePasswordButton;
+
+  /// No description provided for @changePasswordDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get changePasswordDialogTitle;
+
+  /// No description provided for @changePasswordCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get changePasswordCurrentLabel;
+
+  /// No description provided for @changePasswordNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get changePasswordNewLabel;
+
+  /// No description provided for @changePasswordConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm New Password'**
+  String get changePasswordConfirmLabel;
+
+  /// No description provided for @changePasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'New passwords do not match'**
+  String get changePasswordMismatch;
+
+  /// No description provided for @changePasswordSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed successfully'**
+  String get changePasswordSuccess;
+
+  /// No description provided for @changePasswordSubmitButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Password'**
+  String get changePasswordSubmitButton;
+
   /// No description provided for @settingsCurrencies.
   ///
   /// In en, this message translates to:
@@ -6914,6 +6986,12 @@ abstract class AppLocalizations {
   /// **'Held Tickets'**
   String get heldTicketsTitle;
 
+  /// No description provided for @heldTicketsQrOrderBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'QR ORDER'**
+  String get heldTicketsQrOrderBadge;
+
   /// No description provided for @heldTicketsSearchHint.
   ///
   /// In en, this message translates to:
@@ -7987,6 +8065,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Page {page} of {totalPages} ({total} total)'**
   String reportPaginationPageInfo(Object page, Object totalPages, Object total);
+
+  /// No description provided for @orderAuditLogScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Audit Log'**
+  String get orderAuditLogScreenTitle;
+
+  /// No description provided for @orderAuditLogSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by employee, email, or ticket #'**
+  String get orderAuditLogSearchHint;
+
+  /// No description provided for @orderAuditLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No orders logged yet'**
+  String get orderAuditLogEmpty;
+
+  /// No description provided for @orderAuditLogColumnTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket #'**
+  String get orderAuditLogColumnTicket;
+
+  /// No description provided for @orderAuditLogColumnEmployee.
+  ///
+  /// In en, this message translates to:
+  /// **'Employee'**
+  String get orderAuditLogColumnEmployee;
+
+  /// No description provided for @orderAuditLogColumnSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get orderAuditLogColumnSource;
+
+  /// No description provided for @orderAuditLogColumnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get orderAuditLogColumnTime;
+
+  /// No description provided for @orderAuditLogSourceWaiterApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiter App'**
+  String get orderAuditLogSourceWaiterApp;
+
+  /// No description provided for @orderAuditLogSourcePosApp.
+  ///
+  /// In en, this message translates to:
+  /// **'POS'**
+  String get orderAuditLogSourcePosApp;
 
   /// No description provided for @customerDisplayTooltipConnected.
   ///

@@ -5,6 +5,7 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../pos/models/customer_models.dart';
 import '../../pos/services/customer_service.dart';
 import '../../pos/services/sale_service.dart';
@@ -141,7 +142,7 @@ class _MobileCustomerDetailScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FormSectionSkeleton(sectionCount: 3)
           : _error != null
               ? Center(
                   child: Padding(

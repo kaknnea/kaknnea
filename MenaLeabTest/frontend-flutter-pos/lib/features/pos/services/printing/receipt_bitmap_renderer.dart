@@ -226,8 +226,8 @@ class ReceiptBitmapRenderer {
   }) async {
     final decoded = await renderImage(context, receipt, paperSize,
         scaleOffset: scaleOffset);
-    return timePrintStageSync(
-        'receiptThermalPrep', () => quantizeForPrint(decoded));
+    return timePrintStageSync('receiptThermalPrep',
+        () => padWidthToMultipleOf8(quantizeForPrint(decoded)));
   }
 
   /// [renderWidgetImage], prepared for `Generator.imageRaster()` — same
@@ -238,8 +238,8 @@ class ReceiptBitmapRenderer {
     PrinterPaperSize paperSize,
   ) async {
     final decoded = await renderWidgetImage(context, child, paperSize);
-    return timePrintStageSync(
-        'receiptThermalPrep', () => quantizeForPrint(decoded));
+    return timePrintStageSync('receiptThermalPrep',
+        () => padWidthToMultipleOf8(quantizeForPrint(decoded)));
   }
 
   /// Quantizes every pixel to pure black ink or pure white paper — no
@@ -280,5 +280,39 @@ class ReceiptBitmapRenderer {
       }
     }
     return image;
+  }
+
+  /// Pads [image] on the right with solid white pixels until its width is a
+  /// multiple of 8, if it isn't already.
+  ///
+  /// `esc_pos_utils_plus`'s `Generator._toRasterFormat` (the code
+  /// `imageRaster()` — called on every bitmap-printed receipt, i.e. every
+  /// receipt with Khmer text or a `៛` amount — hands this image to) has a
+  /// corrupting bug in its own "make width divisible by 8" branch: instead
+  /// of padding in place, it discards the real pixel bytes (overwrites
+  /// `oneChannelBytes` with a fresh all-zero buffer) and only inserts more
+  /// zeros, so every row after the first ends up reading the wrong bytes —
+  /// producing exactly the smeared/overlapping, cut-off-mid-row text a
+  /// garbled thermal receipt shows. In this app's own pipeline the image
+  /// width should already always land on a multiple of 8 (300 logical px ×
+  /// `paperSize.dotWidth / 300` resolves to exactly 384 or 576), but that
+  /// guarantee lives in floating-point pixel-ratio math several layers away
+  /// from the print call site — this is a cheap, local guarantee that the
+  /// buggy branch can never fire for this app's output, regardless of any
+  /// future change to `kReceiptContentWidth`, `PrinterPaperSize.dotWidth`, or
+  /// how Flutter's `RenderRepaintBoundary.toImage` rounds physical pixels on
+  /// a given platform/Flutter version.
+  static img.Image padWidthToMultipleOf8(img.Image image) {
+    final remainder = image.width % 8;
+    if (remainder == 0) return image;
+    final paddedWidth = image.width + (8 - remainder);
+    final padded = img.Image(
+      width: paddedWidth,
+      height: image.height,
+      numChannels: 4,
+    );
+    img.fill(padded, color: img.ColorRgba8(255, 255, 255, 255));
+    img.compositeImage(padded, image, blend: img.BlendMode.direct);
+    return padded;
   }
 }

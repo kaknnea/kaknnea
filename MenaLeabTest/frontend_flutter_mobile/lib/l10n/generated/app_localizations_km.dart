@@ -359,6 +359,42 @@ class AppLocalizationsKm extends AppLocalizations {
   String get settingsPosSettings => 'ការកំណត់លក់ទំនិញ';
 
   @override
+  String get settingsMyAccount => 'គណនីរបស់ខ្ញុំ';
+
+  @override
+  String get myAccountNameLabel => 'ឈ្មោះ';
+
+  @override
+  String get myAccountEmailLabel => 'អ៊ីមែល';
+
+  @override
+  String get myAccountRoleLabel => 'តួនាទី';
+
+  @override
+  String get myAccountChangePasswordButton => 'ប្តូរពាក្យសម្ងាត់';
+
+  @override
+  String get changePasswordDialogTitle => 'ប្តូរពាក្យសម្ងាត់';
+
+  @override
+  String get changePasswordCurrentLabel => 'ពាក្យសម្ងាត់បច្ចុប្បន្ន';
+
+  @override
+  String get changePasswordNewLabel => 'ពាក្យសម្ងាត់ថ្មី';
+
+  @override
+  String get changePasswordConfirmLabel => 'បញ្ជាក់ពាក្យសម្ងាត់ថ្មី';
+
+  @override
+  String get changePasswordMismatch => 'ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ';
+
+  @override
+  String get changePasswordSuccess => 'ប្តូរពាក្យសម្ងាត់បានជោគជ័យ';
+
+  @override
+  String get changePasswordSubmitButton => 'កែប្រែពាក្យសម្ងាត់';
+
+  @override
   String get settingsCurrencies => 'រូបិយប័ណ្ណ';
 
   @override
@@ -3847,6 +3883,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get heldTicketsTitle => 'សំបុត្រដែលបានរក្សាទុក';
 
   @override
+  String get heldTicketsQrOrderBadge => 'ការកម្មង់ QR';
+
+  @override
   String get heldTicketsSearchHint => 'ស្វែងរកសំបុត្រ...';
 
   @override
@@ -4450,6 +4489,33 @@ class AppLocalizationsKm extends AppLocalizations {
   ) {
     return 'ទំព័រ $page នៃ $totalPages ($total សរុប)';
   }
+
+  @override
+  String get orderAuditLogScreenTitle => 'កំណត់ត្រាការកម្ម៉ង់';
+
+  @override
+  String get orderAuditLogSearchHint => 'ស្វែងរកតាមបុគ្គលិក អ៊ីមែល ឬលេខសំបុត្រ';
+
+  @override
+  String get orderAuditLogEmpty => 'មិនទាន់មានកំណត់ត្រាការកម្ម៉ង់ទេ';
+
+  @override
+  String get orderAuditLogColumnTicket => 'លេខសំបុត្រ';
+
+  @override
+  String get orderAuditLogColumnEmployee => 'បុគ្គលិក';
+
+  @override
+  String get orderAuditLogColumnSource => 'ប្រភព';
+
+  @override
+  String get orderAuditLogColumnTime => 'ពេលវេលា';
+
+  @override
+  String get orderAuditLogSourceWaiterApp => 'កម្មវិធីអ្នកបម្រើ';
+
+  @override
+  String get orderAuditLogSourcePosApp => 'POS';
 
   @override
   String get customerDisplayTooltipConnected =>

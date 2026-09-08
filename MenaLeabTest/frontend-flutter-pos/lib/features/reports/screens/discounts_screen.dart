@@ -11,6 +11,7 @@ import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
+import '../widgets/report_skeleton.dart';
 import '../widgets/report_pagination_bar.dart';
 import '../widgets/report_charts.dart';
 
@@ -184,10 +185,7 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
           children: [
             ReportFilterBar(value: _filter, onChanged: _applyFilter),
             if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const ReportSkeleton()
             else if (_error != null)
               _errorView()
             else

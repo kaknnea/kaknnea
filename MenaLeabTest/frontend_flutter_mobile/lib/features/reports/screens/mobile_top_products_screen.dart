@@ -8,6 +8,7 @@ import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
+import '../widgets/report_skeleton.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/reports/screens/
 /// top_products_screen.dart` — COPY/ADAPT NEARLY EXACTLY: a bare date-
@@ -101,7 +102,7 @@ class _MobileTopProductsScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
           ? Center(
               child: Column(

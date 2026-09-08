@@ -5,6 +5,7 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/cash_event_model.dart';
 import '../providers/cash_event_provider.dart';
 import '../providers/shift_provider.dart';
@@ -163,7 +164,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             ),
             const SizedBox(height: PosTheme.spacingSm),
             if (cashState.loading)
-              const Center(child: CircularProgressIndicator())
+              const AdminListSkeleton(rowCount: 3)
             else if (cashState.events.isEmpty)
               Text(context.l10n.shiftScreenNoCashEvents)
             else

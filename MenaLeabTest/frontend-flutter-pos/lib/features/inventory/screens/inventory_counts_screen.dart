@@ -11,6 +11,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 
 /// Inventory Counts — today's stock take: start a count (snapshots every
 /// active product's expected quantity), enter what was actually counted
@@ -378,7 +379,7 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
           data: (count) => _buildContent(count, notifier.snapshotDate),
           loading: () => _hasLoadedOnce
               ? _buildContent(null, notifier.snapshotDate)
-              : const Center(child: CircularProgressIndicator()),
+              : const AdminListSkeletonBody(),
           error: (e, _) => _buildErrorState('$e'),
         ),
       ),

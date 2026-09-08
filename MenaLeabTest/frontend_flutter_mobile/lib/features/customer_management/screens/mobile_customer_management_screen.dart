@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/customer_models.dart';
 import '../../pos/providers/customer_provider.dart';
 import 'mobile_create_customer_screen.dart';
@@ -251,7 +252,10 @@ class _MobileCustomerManagementScreenState
     }
 
     if (state.loading && state.customers.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        padding: const EdgeInsets.all(PosTheme.spacingMd),
+        children: const [AdminListSkeleton()],
+      );
     }
 
     if (state.customers.isEmpty) {

@@ -28,14 +28,12 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    // should render "All" plus each category name and icon
+    // should render "All" plus each category name — plain text pills, no
+    // per-category icon/emoji (see CategoryTabs's doc comment: clean,
+    // Loyverse-inspired pill buttons).
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Coffee'), findsOneWidget);
     expect(find.text('Tea'), findsOneWidget);
-
-    // icons should also be present (coffee/tea emoji)
-    expect(find.text('☕'), findsOneWidget);
-    expect(find.text('🍵'), findsOneWidget);
 
     // tap the Tea tab
     await tester.tap(find.text('Tea'));

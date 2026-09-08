@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../providers/cart_provider.dart';
 import '../providers/customer_provider.dart';
 
@@ -122,7 +123,10 @@ class _CustomerPickerScreenState extends ConsumerState<CustomerPickerScreen> {
   Widget _buildBody(CustomerState state) {
     final l10n = context.l10n;
     if (state.loading && state.customers.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        padding: const EdgeInsets.all(PosTheme.spacingMd),
+        children: const [AdminListSkeleton()],
+      );
     }
     if (state.error != null) {
       return Center(child: Text(l10n.cartPanelLoadCustomersFailed(state.error!)));

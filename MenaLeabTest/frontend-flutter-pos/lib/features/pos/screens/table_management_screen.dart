@@ -10,6 +10,7 @@ import '../models/table_models.dart';
 import '../providers/reservation_provider.dart';
 import '../providers/table_provider.dart';
 import '../widgets/table_reservation_badge.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_table.dart';
 import 'table_qr_screen.dart';
 
@@ -201,7 +202,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
             },
             loading: () {
               if (!_hasLoadedOnce) {
-                return const Center(child: CircularProgressIndicator());
+                return const AdminListSkeletonBody();
               }
               return _buildTableList(const [], loading: true);
             },
@@ -393,16 +394,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
 
   Widget _buildNoResultsRow({required bool loading}) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
-      );
+      return const AdminListSkeleton(rowCount: 4);
     }
 
     return Padding(

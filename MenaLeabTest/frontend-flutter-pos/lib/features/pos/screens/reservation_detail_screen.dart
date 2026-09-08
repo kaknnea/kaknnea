@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -106,7 +107,7 @@ class _ReservationDetailScreenState extends ConsumerState<ReservationDetailScree
     return Scaffold(
       appBar: AppBar(title: Text(l10n.reservationDetailTitle)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const _ReservationDetailSkeleton()
           : _reservation == null
               ? Center(child: Text(_error ?? l10n.reservationNotFound))
               : SafeArea(
@@ -276,6 +277,56 @@ class _ReservationDetailScreenState extends ConsumerState<ReservationDetailScree
         icon: Icon(icon, color: Colors.white),
         label: Text(label),
         style: color != null ? ElevatedButton.styleFrom(backgroundColor: color) : null,
+      ),
+    );
+  }
+}
+
+/// Bone-shaped stand-in for the loaded detail view's title/badge + label:
+/// value rows (see [_ReservationDetailScreenState.build] and `_row`) —
+/// shown while the single reservation record is being fetched.
+class _ReservationDetailSkeleton extends StatelessWidget {
+  const _ReservationDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeletonizer(
+      enabled: true,
+      child: ListView(
+        padding: const EdgeInsets.all(PosTheme.spacingLg),
+        children: const [
+          Row(
+            children: [
+              Bone.text(width: 160, fontSize: 20),
+              SizedBox(width: PosTheme.spacingSm),
+              Bone(width: 70, height: 22, borderRadius: BorderRadius.all(Radius.circular(20))),
+            ],
+          ),
+          SizedBox(height: PosTheme.spacingLg),
+          _SkeletonDetailRow(),
+          _SkeletonDetailRow(),
+          _SkeletonDetailRow(),
+          _SkeletonDetailRow(),
+          _SkeletonDetailRow(),
+        ],
+      ),
+    );
+  }
+}
+
+class _SkeletonDetailRow extends StatelessWidget {
+  const _SkeletonDetailRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 120, child: Bone.text(width: 80)),
+          Expanded(child: Bone.text(width: 140)),
+        ],
       ),
     );
   }

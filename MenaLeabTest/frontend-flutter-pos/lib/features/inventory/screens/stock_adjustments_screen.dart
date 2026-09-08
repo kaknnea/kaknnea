@@ -16,6 +16,7 @@ import '../../pos/providers/product_provider.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../services/inventory_service.dart' show defaultInventoryStoreId;
 
 const List<String> _adjustmentReasons = [
@@ -366,7 +367,7 @@ class _StockAdjustmentsScreenState
           },
           loading: () {
             if (!_hasLoadedOnce) {
-              return const Center(child: CircularProgressIndicator());
+              return const AdminListSkeletonBody();
             }
             return _buildList(const [], loading: true);
           },
@@ -489,16 +490,7 @@ class _StockAdjustmentsScreenState
 
   Widget _buildNoResults({required bool loading}) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
-      );
+      return const AdminListSkeleton(rowCount: 4);
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),

@@ -44,7 +44,7 @@ void main() {
   });
 
   test('searchTables forwards parameters and parses response', () async {
-    fakeApi.whenGet('/tables', {
+    fakeApi.whenGet('/api/tables', {
       'content': [RestaurantTable.sample().toJson()],
       'number': 0,
       'size': 1,
@@ -55,11 +55,11 @@ void main() {
     final page = await service.searchTables(search: 'foo', page: 1, size: 10);
     expect(page.content, hasLength(1));
     expect(page.number, 0); // because we ignore query parameters in fake
-    expect(fakeApi.calls, contains('GET /tables'));
+    expect(fakeApi.calls, contains('GET /api/tables'));
   });
 
   test('getStats returns decoded TableStats', () async {
-    fakeApi.whenGet('/tables/stats', {
+    fakeApi.whenGet('/api/tables/stats', {
       'totalTables': 5,
       'activeTables': 4,
       'availableTables': 3,
@@ -69,7 +69,7 @@ void main() {
 
     final stats = await service.getStats();
     expect(stats.totalTables, 5);
-    expect(fakeApi.calls.last, 'GET /tables/stats');
+    expect(fakeApi.calls.last, 'GET /api/tables/stats');
   });
 
   group('LocalTableService', () {
@@ -78,9 +78,17 @@ void main() {
       local = LocalTableService();
     });
 
-    test('searchTables returns sample page regardless of args', () async {
-      final page = await local.searchTables(search: 'whatever');
+    test('searchTables returns the sample table when unfiltered', () async {
+      final page = await local.searchTables();
       expect(page.content.first.displayName, 'Table A1');
+    });
+
+    test('searchTables filters the sample table by search text', () async {
+      final match = await local.searchTables(search: 'A1');
+      expect(match.content, hasLength(1));
+
+      final noMatch = await local.searchTables(search: 'nonexistent');
+      expect(noMatch.content, isEmpty);
     });
 
     test('getStats returns the sample stats', () async {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
@@ -222,7 +223,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
         body: SafeArea(child: Builder(builder: (context) {
           if (!_hasLoadedOnce) {
             if (state.isLoading) {
-              return const Center(child: CircularProgressIndicator());
+              return _buildSkeletonList();
             }
             if (state.error != null) {
               return _buildErrorState(state.error!);
@@ -241,6 +242,83 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
           return _buildItemList(state.products, loading: state.isLoading);
         })),
       ),
+    );
+  }
+
+  /// Shown in place of the whole item list on first load (`!_hasLoadedOnce`
+  /// while `state.isLoading`) — same Card/toolbar chrome as [_buildItemList]
+  /// (so the header/search bar don't jump into existence once data
+  /// arrives), with [_SkeletonItemRow]s standing in for the not-yet-loaded
+  /// product rows.
+  Widget _buildSkeletonList() {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(28),
+      children: [
+        Card(
+          color: Colors.white,
+          elevation: 3,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
+                child: Row(
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _openCreateItem,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: PosTheme.primaryGreen,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(160, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        context.l10n.itemManagementAddItem.toUpperCase(),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const Spacer(),
+                    SizedBox(
+                      width: 260,
+                      height: 42,
+                      child: TextField(
+                        enabled: false,
+                        decoration: InputDecoration(
+                          hintText: context.l10n.itemManagementSearchHint,
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          filled: true,
+                          fillColor: PosTheme.backgroundPage,
+                          border: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(PosTheme.radiusMedium),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0,
+                            horizontal: 12,
+                          ),
+                          isDense: true,
+                        ),
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Skeletonizer(
+                enabled: true,
+                child: Column(
+                  children: List.generate(8, (_) => const _SkeletonItemRow()),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -422,14 +500,10 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
 
   Widget _buildNoResultsRow({required bool loading}) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
+      return Skeletonizer(
+        enabled: true,
+        child: Column(
+          children: List.generate(6, (_) => const _SkeletonItemRow()),
         ),
       );
     }
@@ -761,6 +835,55 @@ String _productTypeLabel(BuildContext context, String type) {
     case 'SALE_ITEM':
     default:
       return context.l10n.itemManagementProductTypeSaleItem;
+  }
+}
+
+/// Bone-shaped stand-in for [_ItemManagementScreenState._buildItemRow] —
+/// checkbox gutter, circular image, name/subtitle lines, price + status
+/// badge — shown (via [Skeletonizer]) while the product list is loading.
+class _SkeletonItemRow extends StatelessWidget {
+  const _SkeletonItemRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+          child: Row(
+            children: [
+              SizedBox(width: 42, child: Bone.icon(size: 20)),
+              SizedBox(width: 12),
+              Bone.circle(size: 48),
+              SizedBox(width: 22),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Bone.text(width: 160, fontSize: 16),
+                    SizedBox(height: 5),
+                    Bone.text(width: 100, fontSize: 14),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Bone.text(width: 60, fontSize: 15),
+                  SizedBox(height: 4),
+                  Bone(
+                    width: 64,
+                    height: 20,
+                    borderRadius: BorderRadius.all(Radius.circular(20)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1),
+      ],
+    );
   }
 }
 

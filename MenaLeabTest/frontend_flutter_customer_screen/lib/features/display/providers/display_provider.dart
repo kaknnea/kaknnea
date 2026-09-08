@@ -67,25 +67,98 @@ class DisplayState {
 /// self-timed behavior is reverting from the thank-you screen back to idle
 /// a few seconds after a completed payment, so a missed/never-sent `idle`
 /// message can't strand the display on the receipt screen forever.
+///
+/// Auto-reconnects with capped backoff on an unintentional drop (network
+/// hiccup, brief server restart, ...) — same reasoning and shape as the
+/// Kitchen Display app's `kitchen_ticket_events_provider.dart`: this is a
+/// kiosk-style tablet facing the customer, and DisplayScreen used to react
+/// to *any* `disconnected` state (even a one-second WiFi blip) by bouncing
+/// straight back to the "scan QR to pair" screen — disruptive for staff and
+/// pointless when the same session code would have reconnected fine a
+/// moment later. [_intentionalDisconnect] keeps genuinely-final cases
+/// (explicit [disconnect], or the POS itself closing the session — see
+/// `pos_disconnected` below) going straight to `disconnected` as before, so
+/// DisplayScreen's existing navigate-back logic doesn't need to change at
+/// all: it only ever sees `disconnected` when there's really nothing left
+/// to retry.
 class DisplayNotifier extends StateNotifier<DisplayState> {
   DisplayNotifier() : super(const DisplayState()) {
     _messageSubscription = _relay.messages.listen(_handleMessage);
-    _stateSubscription = _relay.connectionStates.listen((connectionState) {
-      state = state.copyWith(
-        connectionState: connectionState,
-        posConnected: connectionState == CustomerDisplayConnectionState.connected
-            ? state.posConnected
-            : false,
-      );
-    });
+    _stateSubscription = _relay.connectionStates.listen(_handleConnectionState);
   }
 
   static const Duration _thankYouDuration = Duration(seconds: 8);
+
+  /// Capped backoff, not unbounded — same values as the Kitchen Display's
+  /// own retry loop.
+  static const List<Duration> _reconnectBackoff = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
 
   final CustomerDisplayRelayClient _relay = CustomerDisplayRelayClient();
   StreamSubscription<CustomerDisplayMessage>? _messageSubscription;
   StreamSubscription<CustomerDisplayConnectionState>? _stateSubscription;
   Timer? _revertTimer;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _intentionalDisconnect = false;
+  String? _lastServerUrl;
+  String? _lastSessionCode;
+
+  void _handleConnectionState(CustomerDisplayConnectionState connectionState) {
+    if (connectionState == CustomerDisplayConnectionState.connected) {
+      _reconnectAttempt = 0;
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
+      state = state.copyWith(connectionState: connectionState);
+      return;
+    }
+
+    if (connectionState == CustomerDisplayConnectionState.disconnected &&
+        !_intentionalDisconnect &&
+        _lastServerUrl != null &&
+        _lastSessionCode != null) {
+      // Report `connecting`, not the raw `disconnected` — DisplayScreen
+      // treats `disconnected` as "give up, go re-pair", which isn't right
+      // for a transient drop this is about to retry. `posConnected` still
+      // drops to false below, so the existing "waiting for register"
+      // banner already covers this window with no other UI changes needed.
+      state = state.copyWith(
+        connectionState: CustomerDisplayConnectionState.connecting,
+        posConnected: false,
+      );
+      _scheduleReconnect();
+      return;
+    }
+
+    state = state.copyWith(
+      connectionState: connectionState,
+      posConnected: connectionState == CustomerDisplayConnectionState.connected
+          ? state.posConnected
+          : false,
+    );
+  }
+
+  void _scheduleReconnect() {
+    _reconnectTimer?.cancel();
+    final delay =
+        _reconnectBackoff[_reconnectAttempt.clamp(0, _reconnectBackoff.length - 1)];
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      if (!mounted) return;
+      final serverUrl = _lastServerUrl;
+      final sessionCode = _lastSessionCode;
+      if (serverUrl == null || sessionCode == null) return;
+      unawaited(_relay.connect(
+        serverBaseUrl: serverUrl,
+        sessionCode: sessionCode,
+      ));
+    });
+  }
 
   /// Returns whether the socket ended up connected. Reads the relay's own
   /// synchronous [CustomerDisplayRelayClient.state] rather than this
@@ -96,6 +169,9 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
     required String serverUrl,
     required String sessionCode,
   }) async {
+    _intentionalDisconnect = false;
+    _lastServerUrl = serverUrl;
+    _lastSessionCode = sessionCode;
     state = state.copyWith(clearError: true);
     await AppConfig.saveServerUrl(serverUrl);
     await AppConfig.saveSessionCode(sessionCode);
@@ -105,6 +181,9 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
   }
 
   Future<void> disconnect() async {
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _revertTimer?.cancel();
     await _relay.disconnect();
     state = const DisplayState();
@@ -128,7 +207,13 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
         // `disconnected` and DisplayScreen's existing handler routes back
         // to ConnectScreen, instead of sitting frozen on the last view
         // waiting for a POS session that (after a POS-side reload) will
-        // come back under a different pairing code.
+        // come back under a different pairing code. Intentional (not a
+        // transport-level drop the auto-reconnect above should retry) —
+        // the *session*, not just the socket, is gone; the same code won't
+        // work again.
+        _intentionalDisconnect = true;
+        _reconnectTimer?.cancel();
+        _reconnectTimer = null;
         unawaited(_relay.disconnect());
         break;
       case 'cart_update':
@@ -186,6 +271,7 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
   @override
   void dispose() {
     _revertTimer?.cancel();
+    _reconnectTimer?.cancel();
     unawaited(_messageSubscription?.cancel());
     unawaited(_stateSubscription?.cancel());
     unawaited(_relay.dispose());

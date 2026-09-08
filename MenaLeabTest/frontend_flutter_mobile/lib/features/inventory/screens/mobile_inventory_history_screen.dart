@@ -6,6 +6,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../providers/inventory_provider.dart';
@@ -81,7 +82,10 @@ class _MobileInventoryHistoryScreenState
           ),
           Expanded(
             child: state.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => ListView(
+                padding: const EdgeInsets.all(PosTheme.spacingMd),
+                children: const [AdminListSkeleton()],
+              ),
               error: (e, _) => Center(child: Text('$e')),
               data: (movements) {
                 if (movements.isEmpty) {

@@ -6,6 +6,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
+import '../widgets/report_skeleton.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/reports/screens/
 /// monthly_sales_screen.dart` — COPY/ADAPT NEARLY EXACTLY: a bare year
@@ -87,7 +88,7 @@ class _MobileMonthlySalesScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
           ? Center(child: Text('$_error'))
           : _data.every((m) => m.total == 0 && m.count == 0)

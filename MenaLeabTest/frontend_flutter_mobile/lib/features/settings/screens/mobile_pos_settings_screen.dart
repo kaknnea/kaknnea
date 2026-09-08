@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../pos/services/settings_service.dart';
 
 const _kSaleScreenLayouts = ['GRID', 'LIST', 'COMPACT'];
@@ -175,7 +176,7 @@ class _MobilePosSettingsScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FormSectionSkeleton()
           : _error != null && !_loaded
           ? Center(
               child: Column(

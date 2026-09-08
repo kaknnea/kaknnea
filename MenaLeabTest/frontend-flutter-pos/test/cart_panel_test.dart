@@ -9,6 +9,7 @@ import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/cart_panel.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
+import 'test_l10n_helper.dart';
 
 // Fake cart service used in multiple tests
 class FakeCartService extends CartService {
@@ -66,7 +67,11 @@ void main() {
           return cartNotifier;
         }),
       ],
-      child: const MaterialApp(home: Scaffold(body: CartPanel())),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: Scaffold(body: CartPanel()),
+      ),
     ));
 
     expect(find.text('Open Held Tickets'), findsOneWidget);
@@ -76,7 +81,9 @@ void main() {
     expect(find.text('Held Tickets'), findsOneWidget);
     expect(find.text('Ticket #1'), findsOneWidget);
 
-    await tester.tap(find.text('Ticket #1'));
+    // Restoring a held ticket is done via its "Resume Order" button, not
+    // by tapping the ticket row itself.
+    await tester.tap(find.text('Resume Order'));
     await tester.pumpAndSettle();
     expect(cartNotifier.state.items.length, 1);
   });
@@ -94,7 +101,11 @@ void main() {
           return cartNotifier;
         }),
       ],
-      child: const MaterialApp(home: Scaffold(body: CartPanel())),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: Scaffold(body: CartPanel()),
+      ),
     ));
     await cartNotifier.addItem(CartItem.sample());
     await tester.pumpAndSettle();
@@ -107,10 +118,13 @@ void main() {
     // now dialog should show the held ticket
     await tester.tap(find.text('Open Held Tickets'));
     await tester.pumpAndSettle();
-    final ticketTile = find.widgetWithText(ListTile, 'Ticket #1');
-    expect(ticketTile, findsOneWidget);
-    // restore ticket
-    await tester.tap(ticketTile);
+    // Unlike the previous test's ticket (held directly via the service,
+    // with no waiting number ever assigned to it), this one went through
+    // the real addItem() -> Hold flow, which does assign one — the label
+    // shows that padded waiting number ("001"), not the raw ticket id.
+    expect(find.text('Ticket #001'), findsOneWidget);
+    // restore ticket via its "Resume Order" button
+    await tester.tap(find.text('Resume Order'));
     await tester.pumpAndSettle();
     expect(cartNotifier.state.items.length, 1);
   });
@@ -128,7 +142,11 @@ void main() {
           return cartNotifier;
         }),
       ],
-      child: const MaterialApp(home: Scaffold(body: CartPanel())),
+      child: const MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: Scaffold(body: CartPanel()),
+      ),
     ));
     await cartNotifier.loadCart();
     await cartNotifier.addItem(item);
@@ -154,12 +172,14 @@ void main() {
     expect(find.text('Total'), findsOneWidget);
     expect(find.textContaining('Charge'), findsOneWidget);
 
-    // add a note to the item via the note button
-    await tester.tap(find.byIcon(Icons.sticky_note_2_outlined));
+    // add a note to the item — tapping the card opens its edit dialog
+    // (Quantity / Note / Discount fields, in that order), there's no
+    // separate note-icon button.
+    await tester.tap(find.text(product.nameEn));
     await tester.pumpAndSettle();
-    expect(find.text('Add Note'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Special request');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    expect(find.text('Edit ${product.nameEn}'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), 'Special request');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     expect(cartNotifier.state.items.first.note, 'Special request');
     expect(find.text('Special request'), findsOneWidget);

@@ -8,6 +8,7 @@ import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
+import '../widgets/report_skeleton.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
 
@@ -162,7 +163,7 @@ class _MobileStockMovementScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
           ? Center(
               child: Column(

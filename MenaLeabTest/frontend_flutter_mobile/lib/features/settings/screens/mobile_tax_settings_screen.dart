@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../pos/services/settings_service.dart';
 
 /// Ported from the Tax card in `frontend-flutter-pos/lib/features/pos/
@@ -100,7 +101,7 @@ class _MobileTaxSettingsScreenState
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTax)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FormSectionSkeleton(sectionCount: 1)
           : _error != null && !_loaded
           ? Center(
               child: Column(

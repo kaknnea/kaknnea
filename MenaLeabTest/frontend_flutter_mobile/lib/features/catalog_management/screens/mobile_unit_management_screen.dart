@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/unit_models.dart';
 import '../../pos/providers/unit_provider.dart';
 import 'mobile_create_unit_screen.dart';
@@ -122,7 +123,10 @@ class _MobileUnitManagementScreenState
           ),
           Expanded(
             child: state.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => ListView(
+                padding: const EdgeInsets.all(PosTheme.spacingMd),
+                children: const [AdminListSkeleton()],
+              ),
               error: (e, _) => Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

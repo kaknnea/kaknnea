@@ -179,7 +179,7 @@ class _PosRegisterScreenState extends ConsumerState<PosRegisterScreen> {
 
   Widget _buildBody(ProductState state) {
     if (state.isLoading && state.products.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const ProductGridSkeleton();
     }
     if (state.error != null && state.products.isEmpty) {
       final l10n = context.l10n;

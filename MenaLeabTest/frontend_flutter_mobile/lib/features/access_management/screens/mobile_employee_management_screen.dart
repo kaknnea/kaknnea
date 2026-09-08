@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/employee_model.dart';
 import '../../pos/providers/employee_provider.dart';
 import 'mobile_create_employee_screen.dart';
@@ -166,7 +167,12 @@ class _MobileEmployeeManagementScreenState
             ),
           ),
           if (state.loading && state.employees.isEmpty)
-            const Expanded(child: Center(child: CircularProgressIndicator()))
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(PosTheme.spacingMd),
+                children: const [AdminListSkeleton()],
+              ),
+            )
           else if (state.error != null && state.employees.isEmpty)
             Expanded(
               child: Center(

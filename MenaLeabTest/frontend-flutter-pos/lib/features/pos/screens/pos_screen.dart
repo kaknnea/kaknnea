@@ -63,22 +63,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     Widget productArea;
 
     if (prodState.isLoading) {
-      productArea = Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(color: PosTheme.primaryGreen),
-            const SizedBox(height: 16),
-            Text(
-              l10n.commonLoading,
-              style: TextStyle(
-                color: PosTheme.textSecondaryOf(context),
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
-      );
+      productArea = const ProductGridSkeleton();
     } else if (prodState.error != null) {
       productArea = Center(
         child: Column(

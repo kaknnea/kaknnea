@@ -49,10 +49,22 @@ class CartPanel extends ConsumerWidget {
                     notifier: notifier,
                   ),
                   Expanded(
-                    child: CartItemsList(
-                      items: cart.items,
-                      notifier: notifier,
-                    ),
+                    // `hasRestoredOnce` tells "still restoring the cart at
+                    // app startup" apart from "genuinely adding the first
+                    // item" — both set loading true with items still empty,
+                    // but only the latter should show the skeleton; during
+                    // startup the empty-cart view (with its "Open Held
+                    // Tickets" button) must stay visible immediately, not
+                    // hidden behind a skeleton for content that isn't
+                    // actually arriving. See CartState.hasRestoredOnce.
+                    child: cart.hasRestoredOnce &&
+                            cart.loading &&
+                            cart.items.isEmpty
+                        ? const CartItemsListSkeleton()
+                        : CartItemsList(
+                            items: cart.items,
+                            notifier: notifier,
+                          ),
                   ),
                   // CartTotals is not wrapped in Expanded/Flexible, so as a
                   // plain Column child it would otherwise get an unbounded
@@ -79,8 +91,10 @@ class CartPanel extends ConsumerWidget {
           ),
         ),
 
-        // Loading overlay
-        if (cart.loading)
+        // Loading overlay — only once the cart already has visible items to
+        // dim/block; the empty-cart case shows CartItemsListSkeleton above
+        // instead, since there's nothing yet for an overlay to sit on top of.
+        if (cart.loading && cart.items.isNotEmpty)
           Positioned.fill(
             child: ColoredBox(
               color: Colors.black.withOpacity(0.15),

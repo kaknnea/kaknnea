@@ -71,30 +71,30 @@ void main() {
   });
 
   test('fetchHeldTickets calls GET endpoint and returns list', () async {
-    fakeApi.whenGet('/api/pos/held-tickets', [
+    fakeApi.whenGet('/api/pos/open-tickets', [
       {'id': '1', 'status': 'open', 'cart': []}
     ]);
 
     final list = await service.fetchHeldTickets();
     expect(list, isA<List>());
     expect(list, hasLength(1));
-    expect(fakeApi.calls, contains('GET /api/pos/held-tickets'));
+    expect(fakeApi.calls, contains('GET /api/pos/open-tickets'));
   });
 
   test('holdTicket posts to correct path including tableName', () async {
-    fakeApi.whenPost('/api/pos/held-tickets', {'id': '10'});
+    fakeApi.whenPost('/api/pos/open-tickets', {'id': '10'});
     final payload = {'foo': 'bar', 'tableName': 'A1'};
-    final ok = await service.holdTicket(ticketData: payload);
-    expect(ok, isTrue);
-    expect(fakeApi.calls, anyElement(startsWith('POST /api/pos/held-tickets')));
+    final result = await service.holdTicket(ticketData: payload);
+    expect(result, {'id': '10'});
+    expect(fakeApi.calls, anyElement(startsWith('POST /api/pos/open-tickets')));
     // verify payload stringified contains 'tableName'
     expect(fakeApi.calls.any((c) => c.contains('tableName')), isTrue);
   });
 
   test('releaseTicket deletes using id', () async {
-    fakeApi.whenDelete('/api/pos/held-tickets/99', null);
+    fakeApi.whenDelete('/api/pos/open-tickets/99', null);
     final ok = await service.releaseTicket(ticketId: '99');
     expect(ok, isTrue);
-    expect(fakeApi.calls.last, 'DELETE /api/pos/held-tickets/99');
+    expect(fakeApi.calls.last, 'DELETE /api/pos/open-tickets/99');
   });
 }

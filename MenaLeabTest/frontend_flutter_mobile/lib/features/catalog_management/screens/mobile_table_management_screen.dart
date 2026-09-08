@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/grid_tile_skeleton.dart';
 import '../../pos/models/reservation_models.dart';
 import '../../pos/models/table_models.dart';
 import '../../pos/providers/reservation_provider.dart';
@@ -212,7 +213,7 @@ class _MobileTableManagementScreenState
           if (_stats != null) _buildStatsRow(_stats!),
           Expanded(
             child: state.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const GridTileSkeleton(),
               error: (e, _) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(PosTheme.spacingLg),

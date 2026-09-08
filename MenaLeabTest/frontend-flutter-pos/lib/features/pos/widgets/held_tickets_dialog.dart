@@ -10,6 +10,7 @@ import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
@@ -424,7 +425,7 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                 ),
               ),
             if (state.loading)
-              const Center(child: CircularProgressIndicator())
+              const AdminListSkeleton(rowCount: 3)
             else if (tickets.isEmpty && sessions.isEmpty)
               Container(
                 padding: const EdgeInsets.all(32),

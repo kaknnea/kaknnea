@@ -8,6 +8,7 @@ import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/services/printing/print_typography.dart';
+import '../widgets/report_skeleton.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
@@ -191,7 +192,7 @@ class _MobileSalesReportScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
           ? Center(
               child: Column(

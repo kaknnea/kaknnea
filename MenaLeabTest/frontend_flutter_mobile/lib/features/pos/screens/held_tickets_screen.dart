@@ -8,6 +8,7 @@ import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../shell/mobile_shell_screen.dart';
 import '../models/cart_models.dart';
@@ -18,6 +19,7 @@ import '../providers/held_ticket_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/settings_service.dart';
+import '../widgets/qr_order_badge.dart';
 import '../utils/held_ticket_session_grouping.dart';
 import '../widgets/dining_session_ticket_card.dart';
 import 'bill_preview_screen.dart';
@@ -242,7 +244,10 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
           ref.read(diningSessionsProvider.notifier).loadOpenSessions(),
         ]),
         child: state.loading && tickets.isEmpty
-            ? const Center(child: CircularProgressIndicator())
+            ? ListView(
+                padding: const EdgeInsets.all(PosTheme.spacingMd),
+                children: const [AdminListSkeleton()],
+              )
             : tickets.isEmpty
             ? ListView(
                 // ListView (not Column) so pull-to-refresh still works
@@ -422,6 +427,10 @@ class _HeldTicketCard extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          if (ticket.isQrSelfOrder) ...[
+                            const QrOrderBadge(),
+                            const SizedBox(width: PosTheme.spacingXs),
+                          ],
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             tooltip: l10n.heldTicketsPrintNumber,

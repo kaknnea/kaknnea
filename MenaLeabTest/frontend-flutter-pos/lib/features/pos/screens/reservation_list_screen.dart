@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/reservation_models.dart';
 import '../providers/reservation_provider.dart';
@@ -114,7 +115,8 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
             ),
           Expanded(
             child: state.loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const SingleChildScrollView(
+                    child: AdminListSkeleton(rowCount: 5))
                 : state.reservations.isEmpty
                     ? Center(
                         child: Column(

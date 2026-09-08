@@ -35,6 +35,23 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
       : super(QrOrderEventsConnectionState.disconnected) {
     _stateSubscription = _client.connectionStates.listen((next) {
       state = next;
+      // Catch-up: order_notifications_provider.dart's bell already
+      // re-fetches /pending-review-notifications on every reconnect (see
+      // its own doc comment — "the live feed has no queue/replay of its
+      // own"), but Open Tickets itself previously only ever refreshed via
+      // a live event landing in _handleEvent below, or an explicit
+      // screen-level reload (Open Tickets dialog, Table Selection). A
+      // waiter/QR order held while this terminal was closed or
+      // disconnected would show up in the bell but never in this list
+      // until the cashier happened to open one of those screens or
+      // another live event arrived afterward — exactly the "need to
+      // refresh" symptom. Re-running the same load here on every
+      // (re)connect closes that gap, covering both a cold app start and a
+      // later reconnect after a dropped connection — same trigger as the
+      // bell's catch-up, just for this list instead.
+      if (next == QrOrderEventsConnectionState.connected) {
+        _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      }
     });
     _eventsSubscription = _client.events.listen(_handleEvent);
     // Mobile OS/network can silently drop this socket while the app is

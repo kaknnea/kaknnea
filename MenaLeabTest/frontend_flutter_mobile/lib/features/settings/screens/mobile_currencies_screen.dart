@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/services/settings_service.dart';
 
 /// Ported from the Currencies card in `frontend-flutter-pos/lib/features/
@@ -194,7 +195,7 @@ class _MobileCurrenciesScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AdminListSkeletonBody()
           : _error != null
           ? Center(
               child: Column(

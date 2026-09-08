@@ -8,6 +8,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/main_color_provider.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../pos/services/settings_service.dart';
 
 String _mainColorLabel(dynamic l10n, Color color) {
@@ -151,7 +152,7 @@ class _MobileGeneralSettingsScreenState
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsGeneral)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FormSectionSkeleton()
           : _error != null && !_loaded
           ? Center(
               child: Column(

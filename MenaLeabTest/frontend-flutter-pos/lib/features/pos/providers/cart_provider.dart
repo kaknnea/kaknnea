@@ -75,6 +75,7 @@ class CartState {
     this.tableId,
     this.waitingNumber,
     this.heldTicketId,
+    this.hasRestoredOnce = false,
   });
 
   factory CartState.initial() =>
@@ -97,6 +98,18 @@ class CartState {
   /// update that same ticket in place instead of creating a new one.
   final int? heldTicketId;
 
+  /// Whether [CartNotifier.restoreCart] has completed at least once this
+  /// session — `false` only during the brief window right after app
+  /// startup while it's still reading SharedPreferences. Lets
+  /// `cart_panel.dart` tell that startup window apart from a genuine
+  /// "adding the first item" mutation: both set [loading] true with
+  /// [items] still empty, but only the latter should show
+  /// `CartItemsListSkeleton` — during startup the empty-cart view (with its
+  /// always-available "Open Held Tickets" button) must stay visible and
+  /// tappable immediately, not hidden behind a skeleton for content that
+  /// isn't actually arriving.
+  final bool hasRestoredOnce;
+
   CartState copyWith({
     List<CartItem>? items,
     double? discount,
@@ -112,6 +125,7 @@ class CartState {
     bool clearTable = false,
     int? heldTicketId,
     bool clearHeldTicketId = false,
+    bool? hasRestoredOnce,
   }) {
     return CartState(
       items: items ?? this.items,
@@ -124,6 +138,7 @@ class CartState {
       tableId: clearTable ? null : tableId ?? this.tableId,
       waitingNumber:
           clearWaitingNumber ? null : waitingNumber ?? this.waitingNumber,
+      hasRestoredOnce: hasRestoredOnce ?? this.hasRestoredOnce,
       heldTicketId:
           clearHeldTicketId ? null : heldTicketId ?? this.heldTicketId,
     );
@@ -296,6 +311,7 @@ class CartNotifier extends StateNotifier<CartState> {
       // This always executes, including after return or error.
       state = state.copyWith(
         loading: false,
+        hasRestoredOnce: true,
       );
     }
   }
@@ -614,9 +630,21 @@ class CartNotifier extends StateNotifier<CartState> {
     try {
       int? waitingNumber = state.waitingNumber;
 
-      // Assign a waiting number when the first product is added.
+      // Assign a waiting number when the first product is added. A
+      // failure here (e.g. a transient network hiccup) must never take
+      // the item down with it — this used to sit in the same try block as
+      // the state update below, so `issueNumber()` throwing skipped that
+      // update entirely and silently dropped the item from the cart, while
+      // `addItemFromProduct`/callers still reported success (see
+      // `CartMutationResult.ok()`). The waiting number simply stays unset
+      // and gets assigned whenever it next succeeds (`ensureWaitingNumber`
+      // at checkout/hold time, or the next `addItem` call).
       if (waitingNumber == null) {
-        waitingNumber = await waitingNumberService.issueNumber();
+        try {
+          waitingNumber = await waitingNumberService.issueNumber();
+        } catch (e) {
+          debugPrint('Waiting number issue failed: $e');
+        }
       }
 
       state = state.copyWith(
@@ -663,8 +691,14 @@ class CartNotifier extends StateNotifier<CartState> {
     state = state.copyWith(loading: true);
     try {
       int? waitingNumber = state.waitingNumber;
+      // See addItem's matching comment: a waiting-number failure must
+      // never take these items down with it.
       if (waitingNumber == null) {
-        waitingNumber = await waitingNumberService.issueNumber();
+        try {
+          waitingNumber = await waitingNumberService.issueNumber();
+        } catch (e) {
+          debugPrint('Waiting number issue failed: $e');
+        }
       }
 
       var items = state.items;

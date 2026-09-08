@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
@@ -77,6 +78,77 @@ class CartItemsList extends ConsumerWidget {
         notifier: notifier,
         currency: cur,
         lang: lang,
+      ),
+    );
+  }
+}
+
+/// Ported from `frontend-flutter-pos/lib/features/pos/widgets/
+/// cart_items_list.dart`'s `CartItemsListSkeleton` — ADAPTED to this port's
+/// `_CartItemCard` shape (a single bordered `Container`, not source's
+/// fixed-width 5-column row).
+///
+/// Shimmering placeholder for [CartScreen]'s cart area, shown only for the
+/// empty-cart→first-item-added transition (`cart.hasRestoredOnce &&
+/// cart.loading && cart.items.isEmpty` — see `cart_screen.dart`) — there's
+/// genuinely nothing to show yet at that moment, unlike every other cart
+/// mutation (qty change, add a 2nd item, remove), which keeps the
+/// already-visible real rows on screen under a lightweight overlay spinner
+/// instead of hiding them behind bones. Shaped like [_CartItemCard] so the
+/// real row that replaces it doesn't jump in size.
+class CartItemsListSkeleton extends StatelessWidget {
+  const CartItemsListSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeletonizer(
+      enabled: true,
+      child: ListView(
+        padding: const EdgeInsets.all(PosTheme.spacingMd),
+        children: List.generate(4, (_) => const _SkeletonCartItemCard()),
+      ),
+    );
+  }
+}
+
+class _SkeletonCartItemCard extends StatelessWidget {
+  const _SkeletonCartItemCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: PosTheme.spacingSm),
+      padding: const EdgeInsets.all(PosTheme.spacingMd),
+      decoration: BoxDecoration(
+        color: PosTheme.backgroundCardOf(context),
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        border: Border.all(color: PosTheme.borderColorOf(context)),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Bone.text(width: 140, fontSize: 15)),
+              SizedBox(width: PosTheme.spacingSm),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Bone.text(width: 60, fontSize: 15),
+                  SizedBox(height: 2),
+                  Bone.text(width: 70, fontSize: 11),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(height: PosTheme.spacingSm),
+          Bone(
+            width: 96,
+            height: 28,
+            borderRadius: BorderRadius.all(Radius.circular(PosTheme.radiusMedium)),
+          ),
+        ],
       ),
     );
   }

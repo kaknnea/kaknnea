@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/services/settings_service.dart';
 
 /// Ported from the Payment Methods card in `frontend-flutter-pos/lib/
@@ -86,7 +87,7 @@ class _MobilePaymentMethodsScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AdminListSkeletonBody()
           : _error != null
           ? Center(
               child: Column(

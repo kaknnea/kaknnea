@@ -13,6 +13,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 
 /// Read-only report: current stock-on-hand value per product, plus a
 /// grand total — mirrors InventoryDtos.StockValuationResponse exactly
@@ -183,10 +184,10 @@ class _InventoryValuationScreenState
         child: state.when(
           data: (report) {
             if (report == null)
-              return const Center(child: CircularProgressIndicator());
+              return const AdminListSkeletonBody();
             return _buildContent(report);
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const AdminListSkeletonBody(),
           error: (e, _) => _buildErrorState('$e'),
         ),
       ),

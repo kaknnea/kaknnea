@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -136,10 +137,7 @@ class _OrderAuditLogScreenState extends ConsumerState<OrderAuditLogScreen> {
             _buildSearchBar(),
             const SizedBox(height: 12),
             if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const _AuditLogSkeleton()
             else if (_error != null)
               _errorView()
             else
@@ -282,6 +280,71 @@ class _OrderAuditLogScreenState extends ConsumerState<OrderAuditLogScreen> {
                 Text(dateTimeLabel,
                     style: const TextStyle(
                         fontSize: 12, color: PosTheme.textHint)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bone-shaped stand-in for [_OrderAuditLogScreenState._entryCard] — no
+/// leading avatar (unlike the CircleAvatar-fronted admin list rows
+/// elsewhere), just a title+source-badge row, actor name/email, and a
+/// table/date footer row — shown while the log is loading.
+class _AuditLogSkeleton extends StatelessWidget {
+  const _AuditLogSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeletonizer(
+      enabled: true,
+      child: Column(
+        children: List.generate(6, (_) => const _SkeletonAuditLogCard()),
+      ),
+    );
+  }
+}
+
+class _SkeletonAuditLogCard extends StatelessWidget {
+  const _SkeletonAuditLogCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 6),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: PosTheme.dividerColor),
+      ),
+      child: const Padding(
+        padding: EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Bone.text(width: 120, fontSize: 15)),
+                SizedBox(width: 8),
+                Bone(
+                  width: 70,
+                  height: 22,
+                  borderRadius: BorderRadius.all(Radius.circular(6)),
+                ),
+              ],
+            ),
+            SizedBox(height: 8),
+            Bone.text(width: 140),
+            SizedBox(height: 4),
+            Bone.text(width: 160, fontSize: 12),
+            SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Bone.text(width: 40, fontSize: 12),
+                Bone.text(width: 90, fontSize: 12),
               ],
             ),
           ],

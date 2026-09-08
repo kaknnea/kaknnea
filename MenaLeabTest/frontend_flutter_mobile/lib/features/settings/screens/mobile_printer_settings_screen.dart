@@ -8,6 +8,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/lan_address.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../pos/services/print_service.dart';
 import '../../pos/services/printing/bluetooth_printer_transport.dart';
 import '../../pos/services/printing/printer_permission.dart';
@@ -116,6 +117,28 @@ class _MobilePrinterSettingsScreenState
     });
   }
 
+  /// Loads the device's paired Bluetooth printers for the Settings
+  /// dropdown. Requests the `BLUETOOTH_CONNECT` runtime permission first —
+  /// on Android 12+, `print_bluetooth_thermal`'s `pairedBluetooths()` never
+  /// resolves at all without it (the plugin's Android implementation
+  /// returns from `onMethodCall` without ever calling `result.success(...)`),
+  /// which would otherwise leave this dropdown stuck empty with no
+  /// explanation. Matches `frontend-flutter-pos`'s
+  /// `_loadBluetoothDevices` exactly — confirmed live on-device that
+  /// without this, a fresh install shows an empty "Select device" dropdown
+  /// until Test Print is pressed elsewhere (the only other call site that
+  /// already requested this permission).
+  Future<List<BluetoothInfo>> _loadBluetoothDevices() async {
+    final granted = await ensurePrinterPermission(PrinterTransportType.bluetooth);
+    if (!granted) return const [];
+    try {
+      return await BluetoothPrinterTransport.pairedDevices()
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return const [];
+    }
+  }
+
   PrinterConfig _currentConfig() => PrinterConfig(
     transportType: _transportType,
     paperSize: _paperSize,
@@ -211,7 +234,7 @@ class _MobilePrinterSettingsScreenState
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.settingsPrinters)),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const FormSectionSkeleton(),
       );
     }
     return Scaffold(
@@ -267,7 +290,7 @@ class _MobilePrinterSettingsScreenState
           const SizedBox(height: PosTheme.spacingMd),
           if (_transportType == PrinterTransportType.bluetooth)
             FutureBuilder<List<BluetoothInfo>>(
-              future: BluetoothPrinterTransport.pairedDevices(),
+              future: _loadBluetoothDevices(),
               builder: (context, snapshot) {
                 final devices = snapshot.data ?? const [];
                 return DropdownButtonFormField<String>(

@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../pos/widgets/change_password_dialog.dart';
 import 'mobile_company_profile_screen.dart';
 import 'mobile_currencies_screen.dart';
 import 'mobile_debug_settings_screen.dart';
@@ -22,12 +25,13 @@ import 'mobile_tax_settings_screen.dart';
 /// this port's Day 17/18 convention for "one hub, many destinations").
 /// Every section's business logic (validation, save payload shape) is
 /// unchanged — see each destination screen's own doc comment.
-class MobileSettingsScreen extends StatelessWidget {
+class MobileSettingsScreen extends ConsumerWidget {
   const MobileSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final user = ref.watch(currentUserProvider);
     final destinations = [
       (
         icon: Icons.storefront_outlined,
@@ -70,6 +74,40 @@ class MobileSettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(
+              l10n.settingsMyAccount,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: Text(l10n.myAccountNameLabel),
+            subtitle: Text(user?.fullName ?? '—'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.email_outlined),
+            title: Text(l10n.myAccountEmailLabel),
+            subtitle: Text(user?.email ?? '—'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.shield_outlined),
+            title: Text(l10n.myAccountRoleLabel),
+            subtitle: Text(user?.roles.join(', ') ?? '—'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => showChangePasswordDialog(context, ref),
+                icon: const Icon(Icons.lock_outline, size: 18),
+                label: Text(l10n.myAccountChangePasswordButton),
+              ),
+            ),
+          ),
+          const Divider(),
           for (final d in destinations)
             ListTile(
               leading: Icon(d.icon),

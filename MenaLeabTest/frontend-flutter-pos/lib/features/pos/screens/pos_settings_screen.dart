@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../services/settings_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 
 class PosSettingsScreen extends ConsumerStatefulWidget {
   const PosSettingsScreen({super.key});
@@ -174,7 +175,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FormSectionSkeleton()
           : _error != null
               ? Center(
                   child: Column(

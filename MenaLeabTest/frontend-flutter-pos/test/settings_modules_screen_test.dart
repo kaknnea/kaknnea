@@ -104,9 +104,14 @@ void main() {
 
   // The settings ListView is taller than every section combined; the default
   // 800x600 test surface clips most of it. Grow the surface so every save
-  // button and toggle is on-screen without needing scroll gestures.
+  // button and toggle is on-screen without needing scroll gestures. 2600
+  // used to be enough, but Payment Methods/Currencies sections added since
+  // pushed the total content past it — a plain ListView(children: [...])
+  // still only builds elements within the viewport + cache extent, not
+  // every child unconditionally, so anything below that line is genuinely
+  // absent from the tree, not just scrolled out of sight.
   Future<void> pumpScreen(WidgetTester tester, [Widget? widget]) async {
-    tester.view.physicalSize = const Size(800, 2600);
+    tester.view.physicalSize = const Size(800, 5000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

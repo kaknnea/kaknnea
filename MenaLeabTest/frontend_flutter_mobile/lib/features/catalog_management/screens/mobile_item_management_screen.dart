@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart' as currency_utils;
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import 'mobile_create_item_screen.dart';
@@ -193,7 +194,12 @@ class _MobileItemManagementScreenState
             ),
           ),
           if (_loadingAll && state.products.isEmpty)
-            const Expanded(child: Center(child: CircularProgressIndicator()))
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(PosTheme.spacingMd),
+                children: const [AdminListSkeleton()],
+              ),
+            )
           else if (state.error != null && state.products.isEmpty)
             Expanded(
               child: Center(

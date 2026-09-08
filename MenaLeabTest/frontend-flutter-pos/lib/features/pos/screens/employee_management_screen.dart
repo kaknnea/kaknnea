@@ -8,6 +8,7 @@ import 'package:frontend_flutter_pos/features/pos/models/employee_model.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/employee_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/create_employee.dart';
 import 'package:frontend_flutter_pos/core/utils/l10n_extensions.dart';
+import 'package:frontend_flutter_pos/core/widgets/admin_list_skeleton.dart';
 
 class EmployeeManagementScreen extends ConsumerStatefulWidget {
   const EmployeeManagementScreen({super.key});
@@ -232,9 +233,7 @@ class _EmployeeManagementScreenState
             // of tearing the whole screen down for a bare spinner.
             if (!_hasLoadedOnce) {
               if (state.loading) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
+                return const AdminListSkeletonBody();
               }
 
               if (state.error != null) {
@@ -453,16 +452,7 @@ class _EmployeeManagementScreenState
 
   Widget _buildNoResultsRow({required bool loading}) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
-      );
+      return const AdminListSkeleton(rowCount: 4);
     }
 
     return Padding(

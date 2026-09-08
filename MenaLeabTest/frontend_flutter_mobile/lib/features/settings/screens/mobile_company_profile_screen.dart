@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../pos/services/settings_service.dart';
 
 /// Ported from the Company Profile card in `frontend-flutter-pos/lib/
@@ -98,7 +99,7 @@ class _MobileCompanyProfileScreenState
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsCompanyProfile)),
       body: companyAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const FormSectionSkeleton(sectionCount: 1),
         error: (e, _) => Center(child: Text('$e')),
         data: (company) {
           _populate(company);

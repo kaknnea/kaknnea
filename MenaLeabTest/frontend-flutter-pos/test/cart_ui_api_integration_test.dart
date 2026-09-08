@@ -165,12 +165,12 @@ void main() {
     container.read(tableSelectionProvider.notifier).state =
         RestaurantTable.sample();
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Hold Order').first);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Hold').first);
     await tester.pumpAndSettle();
 
     // verify held ticket POST request happened and included tableName
     expect(
-        fakeApi.calls.any((c) => c.contains('/api/pos/held-tickets')), isTrue);
+        fakeApi.calls.any((c) => c.contains('/api/pos/open-tickets')), isTrue);
     expect(fakeApi.calls.any((c) => c.contains('tableName')), isTrue);
   });
 }

@@ -37,6 +37,22 @@ class AuthService {
     return authResponse;
   }
 
+  /// ONLINE — lets the logged-in user change their own password. The
+  /// current session's token stays valid after a successful change (the
+  /// backend doesn't invalidate it), so callers don't need to re-login.
+  Future<void> changePassword({
+    required final String currentPassword,
+    required final String newPassword,
+  }) async {
+    await _apiService.post<Map<String, dynamic>>(
+      '/api/auth/change-password',
+      data: <String, String>{
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
   // ── OFFLINE — reads/writes the locally cached session, no network call.
 
   /// Clears the cached token/user. Used by auth_provider.dart's logout, and

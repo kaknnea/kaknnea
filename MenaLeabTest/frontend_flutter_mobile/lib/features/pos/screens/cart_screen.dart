@@ -32,14 +32,40 @@ class CartScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.cartSummaryBarViewCart)),
-      body: Column(
+      body: Stack(
         children: [
-          const CartHeader(),
-          Expanded(
-            child: CartItemsList(items: cart.items, notifier: notifier),
+          Column(
+            children: [
+              const CartHeader(),
+              Expanded(
+                // `hasRestoredOnce` tells "still restoring the cart at app
+                // startup" apart from "genuinely adding the first item" —
+                // both set loading true with items still empty, but only
+                // the latter should show the skeleton; during startup the
+                // empty-cart view (with its "Open Held Tickets" button)
+                // must stay visible immediately. See
+                // CartState.hasRestoredOnce.
+                child: cart.hasRestoredOnce &&
+                        cart.loading &&
+                        cart.items.isEmpty
+                    ? const CartItemsListSkeleton()
+                    : CartItemsList(items: cart.items, notifier: notifier),
+              ),
+              if (cart.items.isNotEmpty)
+                CartTotals(cart: cart, notifier: notifier),
+            ],
           ),
-          if (cart.items.isNotEmpty)
-            CartTotals(cart: cart, notifier: notifier),
+          // Loading overlay — only once the cart already has visible items
+          // to dim/block; the empty-cart case shows CartItemsListSkeleton
+          // above instead, since there's nothing yet for an overlay to sit
+          // on top of.
+          if (cart.loading && cart.items.isNotEmpty)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.15),
+                child: const Center(child: CircularProgressIndicator()),
+              ),
+            ),
         ],
       ),
     );

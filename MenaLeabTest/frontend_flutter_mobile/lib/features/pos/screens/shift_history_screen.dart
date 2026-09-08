@@ -5,6 +5,7 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/shift_model.dart';
 import '../providers/shift_provider.dart';
 
@@ -53,7 +54,7 @@ class _ShiftHistoryScreenState extends ConsumerState<ShiftHistoryScreen> {
 
   Widget _buildBody(BuildContext context, ShiftHistoryState state) {
     if (state.loading && state.shifts.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const AdminListSkeletonBody();
     }
     if (state.error != null && state.shifts.isEmpty) {
       return Center(

@@ -15,6 +15,7 @@ import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
+import '../widgets/report_skeleton.dart';
 import '../widgets/report_pagination_bar.dart';
 
 /// Receipts — individual sales with items, customers, payments.
@@ -227,10 +228,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
               onChanged: _applyFilter,
             ),
             if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const ReportSkeleton()
             else if (_error != null)
               _errorView()
             else

@@ -360,6 +360,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPosSettings => 'POS Settings';
 
   @override
+  String get settingsMyAccount => 'My Account';
+
+  @override
+  String get myAccountNameLabel => 'Name';
+
+  @override
+  String get myAccountEmailLabel => 'Email';
+
+  @override
+  String get myAccountRoleLabel => 'Role';
+
+  @override
+  String get myAccountChangePasswordButton => 'Change Password';
+
+  @override
+  String get changePasswordDialogTitle => 'Change Password';
+
+  @override
+  String get changePasswordCurrentLabel => 'Current Password';
+
+  @override
+  String get changePasswordNewLabel => 'New Password';
+
+  @override
+  String get changePasswordConfirmLabel => 'Confirm New Password';
+
+  @override
+  String get changePasswordMismatch => 'New passwords do not match';
+
+  @override
+  String get changePasswordSuccess => 'Password changed successfully';
+
+  @override
+  String get changePasswordSubmitButton => 'Update Password';
+
+  @override
   String get settingsCurrencies => 'Currencies';
 
   @override
@@ -3839,6 +3875,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get heldTicketsTitle => 'Held Tickets';
 
   @override
+  String get heldTicketsQrOrderBadge => 'QR ORDER';
+
+  @override
   String get heldTicketsSearchHint => 'Search tickets...';
 
   @override
@@ -4438,6 +4477,34 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return 'Page $page of $totalPages ($total total)';
   }
+
+  @override
+  String get orderAuditLogScreenTitle => 'Order Audit Log';
+
+  @override
+  String get orderAuditLogSearchHint =>
+      'Search by employee, email, or ticket #';
+
+  @override
+  String get orderAuditLogEmpty => 'No orders logged yet';
+
+  @override
+  String get orderAuditLogColumnTicket => 'Ticket #';
+
+  @override
+  String get orderAuditLogColumnEmployee => 'Employee';
+
+  @override
+  String get orderAuditLogColumnSource => 'Source';
+
+  @override
+  String get orderAuditLogColumnTime => 'Time';
+
+  @override
+  String get orderAuditLogSourceWaiterApp => 'Waiter App';
+
+  @override
+  String get orderAuditLogSourcePosApp => 'POS';
 
   @override
   String get customerDisplayTooltipConnected => 'Customer display connected';

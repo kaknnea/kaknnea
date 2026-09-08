@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/widgets/mobile_status_action_sheet.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
@@ -161,7 +162,7 @@ class _MobilePurchaseOrdersScreenState
         child: const Icon(Icons.add),
       ),
       body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AdminListSkeletonBody(),
         error: (e, _) => Center(child: Text('$e')),
         data: (orders) {
           if (orders.isEmpty) {

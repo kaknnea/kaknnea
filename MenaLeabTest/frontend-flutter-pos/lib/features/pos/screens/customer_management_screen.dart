@@ -16,6 +16,7 @@ import '../services/customer_service.dart';
 import '../services/sale_service.dart';
 import '../utils/credit_status.dart';
 import '../widgets/credit_repayment_dialog.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 
 /// Full customer management screen — follows the same list UI as
 /// Employees: inline ADD button, checkbox multi-select + bulk delete,
@@ -196,7 +197,7 @@ class _CustomerManagementScreenState
         body: SafeArea(child: Builder(builder: (context) {
           if (!_hasLoadedOnce) {
             if (state.loading) {
-              return const Center(child: CircularProgressIndicator());
+              return const AdminListSkeletonBody();
             }
             if (state.error != null) {
               return _buildErrorState(state.error!);
@@ -397,16 +398,7 @@ class _CustomerManagementScreenState
 
   Widget _buildNoResultsRow({required bool loading}) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
-      );
+      return const AdminListSkeleton(rowCount: 4);
     }
 
     return Padding(

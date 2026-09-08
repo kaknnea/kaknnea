@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 
@@ -178,7 +179,7 @@ class _MobileInventoryCountsScreenState
     return Scaffold(
       appBar: AppBar(title: Text(l10n.inventoryCountsTitle)),
       body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AdminListSkeletonBody(),
         error: (e, _) => Center(child: Text('$e')),
         data: (count) {
           final items = count?.items ?? const <InventoryCountItem>[];

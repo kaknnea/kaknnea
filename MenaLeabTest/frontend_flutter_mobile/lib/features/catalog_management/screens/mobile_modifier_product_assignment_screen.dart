@@ -6,6 +6,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/models/modifier_models.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
@@ -163,7 +164,7 @@ class _MobileModifierProductAssignmentScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AdminListSkeletonBody()
           : _error != null && _products.isEmpty
               ? _buildErrorState()
               : _buildContent(l10n, lang, visible),

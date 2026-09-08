@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/widgets/grid_tile_skeleton.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/reservation_models.dart';
 import '../models/table_models.dart';
@@ -99,7 +100,7 @@ class _ReservationTablePickerScreenState extends ConsumerState<ReservationTableP
               ],
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const GridTileSkeleton(),
           error: (e, st) => Center(
             child: Text('${l10n.commonError}: $e', style: TextStyle(color: PosTheme.errorRed)),
           ),

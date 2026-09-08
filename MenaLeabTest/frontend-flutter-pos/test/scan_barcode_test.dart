@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
@@ -52,21 +53,25 @@ class FakeProductService extends ProductService {
 }
 
 // Helper for tests: add product to cart by barcode
-void addProductToCartByBarcode(
+Future<void> addProductToCartByBarcode(
   T Function<T>(ProviderListenable<T>) read,
   final String barcode,
-) {
+) async {
   final CartNotifier notifier = read(cartProvider.notifier);
   final List<Product> products = read(productsProvider).products;
   final Product product = products.firstWhere(
     (final Product p) => p.barcode == barcode,
     orElse: () => throw StateError('Product not found'),
   );
-  notifier.addItemFromProduct(product);
+  await notifier.addItemFromProduct(product);
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('addProductToCartByBarcode adds matching product', () async {
     final List<Product> products = [
       Product.sample().copyWith(barcode: 'ABC123')
@@ -83,7 +88,7 @@ void main() {
 
     expect(container.read(cartProvider).items, isEmpty);
 
-    addProductToCartByBarcode(ref, 'ABC123');
+    await addProductToCartByBarcode(ref, 'ABC123');
     expect(container.read(cartProvider).items.length, 1);
     expect(container.read(cartProvider).items.first.product.barcode, 'ABC123');
   });

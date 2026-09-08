@@ -63,6 +63,11 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
   Future<void> startSession() async {
     final String sessionCode = _generateSessionCode();
     state = CustomerDisplayStatus(sessionCode: sessionCode);
+    // A fresh pairing session (new QR code) shouldn't hand a newly-joined
+    // display a payload left over from whatever the previous session last
+    // showed — that display hasn't even connected yet, nothing to catch up
+    // on.
+    _lastPayload = null;
 
     try {
       await _relay.connect(
@@ -152,7 +157,19 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
     _send(const <String, dynamic>{'type': 'idle'});
   }
 
+  /// The last payload handed to [_send] (whichever `broadcast*` method sent
+  /// it most recently — cart_update, payment_pending, payment_split_update,
+  /// payment_completed, or idle), so a display that (re)connects mid-order
+  /// can be caught up immediately below, instead of showing stale/blank
+  /// content until the next cart mutation happens to fire. The backend
+  /// relay itself keeps no history — see CustomerDisplayWebSocketHandler's
+  /// class doc comment ("never parses... the message schema is owned
+  /// entirely by the two Flutter apps") — so replaying state on reconnect
+  /// is this app's job, same as the POS's own `/ws/qr-orders` catch-up.
+  Map<String, dynamic>? _lastPayload;
+
   void _send(Map<String, dynamic> payload) {
+    _lastPayload = payload;
     if (!state.isActive) {
       return;
     }
@@ -166,6 +183,10 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
         break;
       case 'display_connected':
         state = state.copyWith(displayConnected: true, clearError: true);
+        final lastPayload = _lastPayload;
+        if (lastPayload != null) {
+          _relay.sendJson(lastPayload);
+        }
         break;
       case 'display_disconnected':
         state = state.copyWith(displayConnected: false);

@@ -19,6 +19,7 @@ import 'sales_by_item_screen.dart';
 import 'sales_by_modifier_screen.dart';
 import 'discounts_screen.dart';
 import 'taxes_screen.dart';
+import '../widgets/report_skeleton.dart';
 
 /// Reports hub — Loyverse-inspired main reports menu with categorized cards.
 class ReportsHubScreen extends ConsumerWidget {
@@ -350,7 +351,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
               ? Center(
                   child: Padding(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/customer_models.dart';
 import '../providers/customer_provider.dart';
 
@@ -124,7 +125,7 @@ class _CustomerPickerDialogState extends ConsumerState<CustomerPickerDialog> {
 
   Widget _buildBody(CustomerState state) {
     if (state.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const SingleChildScrollView(child: AdminListSkeleton(rowCount: 4));
     }
     if (state.error != null) {
       return Center(

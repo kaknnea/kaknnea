@@ -8,6 +8,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
+import '../widgets/report_skeleton.dart';
 
 /// Stock Movements — in/out movements within a date range.
 class StockMovementScreen extends ConsumerStatefulWidget {
@@ -146,7 +147,7 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ReportSkeletonBody()
           : _error != null
               ? _errorView()
               : _data.isEmpty

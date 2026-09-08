@@ -5,6 +5,7 @@ import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/form_section_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../pos/models/table_models.dart';
 import '../../pos/services/printing/table_qr_card_content.dart';
@@ -238,7 +239,7 @@ class _MobileTableQrScreenState extends ConsumerState<MobileTableQrScreen> {
     AsyncValue<Map<String, dynamic>> companyAsync,
   ) {
     if (_loadingToken || companyAsync.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const FormSectionSkeleton(sectionCount: 1);
     }
 
     if (_loadError != null) {

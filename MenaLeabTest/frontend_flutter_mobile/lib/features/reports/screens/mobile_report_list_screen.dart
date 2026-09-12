@@ -46,6 +46,11 @@ class _MobileReportListScreenState<T>
   int? _employeeId;
   int _page = 0;
 
+  /// Which preset chip (`'today'`, `'thisWeek'`, `'thisMonth'`) matches the
+  /// current `_from`/`_to`, or `null` when a custom range is active — drives
+  /// which chip renders as selected (highlighted background).
+  String? _activePreset;
+
   PagedResult<T>? _result;
   bool _loading = true;
   Object? _error;
@@ -59,6 +64,12 @@ class _MobileReportListScreenState<T>
     final today = DateTime.now();
     _to = DateTime(today.year, today.month, today.day);
     _from = _to.subtract(Duration(days: widget.config.initialFromDaysAgo));
+    _activePreset = switch (widget.config.initialFromDaysAgo) {
+      0 => 'today',
+      6 => 'thisWeek',
+      29 => 'thisMonth',
+      _ => null,
+    };
     if (widget.config.showEmployeeFilter) {
       Future.microtask(() => ref.read(userAccountProvider.notifier).load());
     }
@@ -88,7 +99,7 @@ class _MobileReportListScreenState<T>
     }
   }
 
-  void _applyPreset(int fromDaysAgo, int toDaysAgo) {
+  void _applyPreset(int fromDaysAgo, int toDaysAgo, String presetId) {
     final today = DateTime.now();
     final to = DateTime(
       today.year,
@@ -98,6 +109,7 @@ class _MobileReportListScreenState<T>
     setState(() {
       _to = to;
       _from = to.subtract(Duration(days: fromDaysAgo - toDaysAgo));
+      _activePreset = presetId;
       _page = 0;
     });
     _load();
@@ -114,6 +126,7 @@ class _MobileReportListScreenState<T>
     setState(() {
       _from = picked.start;
       _to = picked.end;
+      _activePreset = null;
       _page = 0;
     });
     _load();
@@ -354,25 +367,33 @@ class _MobileReportListScreenState<T>
             ),
             child: Row(
               children: [
-                ActionChip(
+                ChoiceChip(
                   label: Text(l10n.reportFilterToday),
-                  onPressed: () => _applyPreset(0, 0),
+                  selected: _activePreset == 'today',
+                  onSelected: (_) => _applyPreset(0, 0, 'today'),
                 ),
                 const SizedBox(width: PosTheme.spacingXs),
-                ActionChip(
+                ChoiceChip(
                   label: Text(l10n.reportFilterThisWeek),
-                  onPressed: () => _applyPreset(6, 0),
+                  selected: _activePreset == 'thisWeek',
+                  onSelected: (_) => _applyPreset(6, 0, 'thisWeek'),
                 ),
                 const SizedBox(width: PosTheme.spacingXs),
-                ActionChip(
+                ChoiceChip(
                   label: Text(l10n.reportFilterThisMonth),
-                  onPressed: () => _applyPreset(29, 0),
+                  selected: _activePreset == 'thisMonth',
+                  onSelected: (_) => _applyPreset(29, 0, 'thisMonth'),
                 ),
                 const SizedBox(width: PosTheme.spacingXs),
-                Chip(label: Text('${_iso(_from)} — ${_iso(_to)}')),
+                ChoiceChip(
+                  label: Text('${_iso(_from)} — ${_iso(_to)}'),
+                  selected: _activePreset == null,
+                  onSelected: (_) => _pickCustomRange(),
+                ),
               ],
             ),
           ),
+          if (widget.config.filterExtra != null) widget.config.filterExtra!,
           Expanded(child: _buildBody(context)),
           if (_result != null && _result!.meta.totalPages > 1)
             Padding(

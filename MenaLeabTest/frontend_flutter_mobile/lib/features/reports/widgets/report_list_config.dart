@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 import '../models/report_models.dart';
 import 'report_charts.dart' show ChartRow;
 
@@ -40,10 +42,17 @@ class ReportListConfig<T> {
     this.chartBuilder,
     this.chartKind = ChartKind.bar,
     this.chartValueFormatter,
+    this.filterExtra,
   });
 
   final String title;
   final List<ReportColumn<T>> columns;
+
+  /// An extra control row rendered below the date-range chips and above the
+  /// table/chart (e.g. Sales by Item's Revenue/Quantity sort toggle). Kept
+  /// generic rather than a dedicated field so a report-specific control
+  /// never has to live outside this screen's own `Scaffold`/`AppBar`.
+  final Widget? filterExtra;
 
   /// Fetches one page (0-based) of rows for the given filters.
   final Future<PagedResult<T>> Function({

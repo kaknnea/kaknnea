@@ -42,3 +42,16 @@ kaknnea-pos-windows.zip
 .settings/
 .classpath
 .project
+.idea/
+*.iml
+
+# Playwright CLI console logs (ephemeral debug output)
+.playwright-cli/
+**/.playwright-cli/
+
+# Build/test caches (regenerated)
+.dart_tool/
+ephemeral/
+.gradle/
+coverage/
+*.log

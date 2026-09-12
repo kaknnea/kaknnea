@@ -26,8 +26,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('defaults to the original brand green when nothing is saved',
-      () async {
+  test('defaults to the original brand green when nothing is saved', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -76,9 +75,9 @@ void main() {
     expect(container.read(mainColorProvider), kMainColorOptions.first);
   });
 
-  test('kMainColorOptions offers more than one color and green is first', () {
+  test('kMainColorOptions offers more than one color and teal is first', () {
     expect(kMainColorOptions.length, greaterThanOrEqualTo(6));
-    expect(kMainColorOptions.first, const Color(0xFF4CAF50));
+    expect(kMainColorOptions.first, const Color(0xFF009688));
     expect(kMainColorOptions.toSet().length, kMainColorOptions.length,
         reason: 'palette entries should be distinct colors');
   });

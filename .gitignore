@@ -26,3 +26,19 @@ backups/
 # Shared Android release-signing keystore for the MenaLeabTest app family
 # (never commit signing keys)
 MenaLeabTest/release-keystore/
+
+# Build outputs — Android application packages (never commit binaries/debug builds)
+*.apk
+*.aab
+apk_output*/
+apk_output_vps1/
+
+# Build distributions / release bundles (generated — rebuild, never commit)
+release_package/
+kaknnea-pos-windows.zip
+*release*.zip
+
+# IDE workspace settings (machine-local, not shareable)
+.settings/
+.classpath
+.project

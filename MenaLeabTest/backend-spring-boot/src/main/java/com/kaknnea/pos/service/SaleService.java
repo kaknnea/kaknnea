@@ -179,6 +179,17 @@ public class SaleService {
                 // that already has held-ticket/QR orders on it), opens a
                 // new one otherwise.
                 sale.setDiningSession(diningSessionService.getOrOpenActiveSession(saleTable, actor));
+                // Mirrors HeldTicketService#markTableOccupied — this direct-
+                // create path can also seat a table's first order (e.g. a
+                // dine-in sale created without ever going through Hold), so
+                // it must flip the table's status the same way or the table
+                // picker keeps showing it AVAILABLE while this sale silently
+                // occupies it for HeldTicketService#assertTableAvailable's
+                // purposes — the "table shows available, Hold fails" bug.
+                if ("AVAILABLE".equals(saleTable.getStatus())) {
+                    saleTable.setStatus("OCCUPIED");
+                    tableRepository.save(saleTable);
+                }
             }
         }
 

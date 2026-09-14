@@ -52,16 +52,49 @@ android {
 
     buildTypes {
         release {
-            // Uses the real release key when android/key.properties exists;
-            // falls back to the debug key otherwise (e.g. a fresh checkout
-            // without the keystore configured yet), matching the previous
-            // default so `flutter run --release` still works either way.
+            // Uses the real release key when android/key.properties exists.
+            // Otherwise it falls back to the debug key — but only so that
+            // `flutter run --release` works on a fresh checkout. Shipping such an
+            // APK is prevented by failOnDebugSignedRelease below, which aborts
+            // any real release assembly unless the key is present or the
+            // developer explicitly opts in with -PallowDebugSigning=true.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
         }
+    }
+
+    // Hard gate: a RELEASE artifact must never be signed with the debug key.
+    // Debug-signed APKs cannot be published to Play and cannot be installed over
+    // a correctly-signed build (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
+    //
+    // This runs as a task hook rather than at configuration time so that
+    // `gradlew tasks`, debug builds, and IDE sync still work without a keystore.
+    //
+    // Local development opt-in:  flutter build apk --release -PallowDebugSigning=true
+    // (Flutter forwards -P flags to Gradle.)
+    if (keystorePropertiesFile.exists() || project.hasProperty("allowDebugSigning")) {
+        if (!keystorePropertiesFile.exists()) {
+            logger.warn(
+                "WARNING: android/key.properties not found — the RELEASE build will be " +
+                    "signed with the DEBUG key because -PallowDebugSigning was passed. " +
+                    "This APK must not be published or distributed."
+            )
+        }
+    } else {
+        tasks.matching { it.name.startsWith("assembleRelease") || it.name.startsWith("bundleRelease") }
+            .configureEach {
+                doFirst {
+                    throw GradleException(
+                        "Release signing requires android/key.properties (keyAlias, keyPassword, " +
+                            "storeFile, storePassword). Refusing to build a release artifact signed " +
+                            "with the debug key. For local development only, re-run with " +
+                            "-PallowDebugSigning=true."
+                    )
+                }
+            }
     }
 }
 

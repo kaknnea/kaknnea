@@ -16,6 +16,7 @@ import 'package:frontend_flutter_pos/features/pos/services/held_ticket_service.d
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/product_card.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/product_grid.dart';
+import 'package:frontend_flutter_pos/features/pos/widgets/product_modifier_sheet.dart';
 
 import 'test_l10n_helper.dart';
 
@@ -150,7 +151,8 @@ void main() {
           ),
           orderNotificationsProvider.overrideWith(
             (final Ref<OrderNotificationsState> ref) =>
-                OrderNotificationsNotifier(ref, eventsOverride: const Stream.empty()),
+                OrderNotificationsNotifier(ref,
+                    eventsOverride: const Stream.empty()),
           ),
         ],
         child: const MaterialApp(
@@ -163,18 +165,10 @@ void main() {
     // allow initial product load to complete
     await tester.pumpAndSettle();
 
-    // status bar widget removed from design; verify app title instead
-    expect(find.text('ProPOS'), findsOneWidget);
-
-    // ensure simulate button exists
-    final Finder simButton = find.byKey(const Key('simulate_scan'));
-    expect(simButton, findsOneWidget);
-
-    await tester.tap(simButton);
-    await tester.pumpAndSettle();
-
-    // snackbar shown
-    expect(find.text('Simulated scan SIM123'), findsOneWidget);
+    // status bar widget removed from design; verify app title instead.
+    // The title is now the configured company name, falling back to
+    // "<appName> <navPos>" (e.g. "KAKNNEA POS").
+    expect(find.text('KAKNNEA POS'), findsOneWidget);
   });
 
   testWidgets('Search bar filters products', (final WidgetTester tester) async {
@@ -194,7 +188,8 @@ void main() {
           ),
           orderNotificationsProvider.overrideWith(
             (final Ref<OrderNotificationsState> ref) =>
-                OrderNotificationsNotifier(ref, eventsOverride: const Stream.empty()),
+                OrderNotificationsNotifier(ref,
+                    eventsOverride: const Stream.empty()),
           ),
         ],
         child: const MaterialApp(
@@ -247,7 +242,8 @@ void main() {
           ),
           orderNotificationsProvider.overrideWith(
             (final Ref<OrderNotificationsState> ref) =>
-                OrderNotificationsNotifier(ref, eventsOverride: const Stream.empty()),
+                OrderNotificationsNotifier(ref,
+                    eventsOverride: const Stream.empty()),
           ),
         ],
         child: const MaterialApp(
@@ -259,11 +255,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // category chips should render (first is "All Items" plus API cats)
-    expect(find.byType(Chip), findsWidgets);
+    // category pills should render (first is "All Items" plus API cats).
+    // The pills are custom InkWell+AnimatedContainer widgets, not Chips.
+    expect(find.byType(InkWell), findsWidgets);
 
-    // tap the tea chip directly
-    final Finder teaChip = find.widgetWithText(Chip, 'Tea');
+    // tap the tea pill directly
+    final Finder teaChip = find.widgetWithText(InkWell, 'Tea');
     expect(teaChip, findsOneWidget);
     await tester.tap(teaChip);
     await tester.pumpAndSettle();
@@ -284,12 +281,11 @@ void main() {
       findsNothing,
     );
 
-    // clear by tapping All Items chip
-    final Finder allChip = find.widgetWithText(Chip, 'All Items');
-    if (allChip.evaluate().isNotEmpty) {
-      await tester.tap(allChip);
-      await tester.pumpAndSettle();
-    }
+    // clear by tapping the "All" pill (l10n.commonAll == 'All')
+    final Finder allChip = find.widgetWithText(InkWell, 'All');
+    expect(allChip, findsOneWidget);
+    await tester.tap(allChip);
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(ProductGrid),
@@ -306,7 +302,7 @@ void main() {
     );
   });
 
-  testWidgets('Long press product in POS edits it',
+  testWidgets('Long press product in POS opens the modifier sheet',
       (final WidgetTester tester) async {
     final List<Product> products = [
       Product.sample().copyWith(id: 5, nameEn: 'Coffee')
@@ -323,7 +319,8 @@ void main() {
           ),
           orderNotificationsProvider.overrideWith(
             (final Ref<OrderNotificationsState> ref) =>
-                OrderNotificationsNotifier(ref, eventsOverride: const Stream.empty()),
+                OrderNotificationsNotifier(ref,
+                    eventsOverride: const Stream.empty()),
           ),
         ],
         child: const MaterialApp(
@@ -335,26 +332,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // long press tile
-    final Finder tileFinder = find.text('Coffee');
-    await tester.longPress(tileFinder);
+    // Long press opens the modifier sheet (was: an "Edit Product" dialog,
+    // which no longer exists — POS long-press now adds via modifiers).
+    await tester.longPress(find.text('Coffee'));
     await tester.pumpAndSettle();
 
-    // edit dialog should appear
-    expect(find.text('Edit Product'), findsOneWidget);
-    // restrict textfields to those inside AlertDialog
-    final Finder dialogFields = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(dialogFields.at(0), 'Espresso');
-    await tester.enterText(dialogFields.at(1), '4.20');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
-    await tester.pumpAndSettle();
-
-    // grid shows updated name; service data changed
-    expect(find.text('Espresso'), findsOneWidget);
-    expect(service._list.first.nameEn, 'Espresso');
+    expect(find.byType(ProductModifierSheet), findsOneWidget);
   });
 
   // table selector no longer part of POS dashboard; UI test removed

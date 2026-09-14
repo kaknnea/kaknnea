@@ -26,7 +26,8 @@ describe('SettingsGeneralPageComponent', () => {
         defaultInvoiceFormat: 'STANDARD',
         defaultReceiptFormat: 'THERMAL',
         showKhqr: false,
-        requireShiftForSales: false
+        requireShiftForSales: false,
+        showDemoAccount: true
       })
     );
     settingsService.getCompanyProfile.and.returnValue(
@@ -60,6 +61,7 @@ describe('SettingsGeneralPageComponent', () => {
     expect(component.form.currency).toBe('USD');
     expect(component.form.showKhqr).toBeFalse();
     expect(component.form.requireShiftForSales).toBeFalse();
+    expect(component.form.showDemoAccount).toBeTrue();
   });
 
   it('saves the form and shows success feedback', () => {

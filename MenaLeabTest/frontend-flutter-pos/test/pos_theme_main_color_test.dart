@@ -4,14 +4,14 @@ import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 
 void main() {
   // PosTheme.applyMainColor mutates process-global state; reset to the
-  // default brand green after every test so other test files (and other
+  // default main color after every test so other test files (and other
   // tests in this file) aren't affected by ordering.
   tearDown(() {
-    PosTheme.applyMainColor(const Color(0xFF4CAF50));
+    PosTheme.applyMainColor(const Color(0xFF009688));
   });
 
-  test('primaryGreen defaults to the original brand green', () {
-    expect(PosTheme.primaryGreen, const Color(0xFF4CAF50));
+  test('primaryGreen defaults to the default main color (teal)', () {
+    expect(PosTheme.primaryGreen, const Color(0xFF009688));
   });
 
   test('applyMainColor updates primaryGreen for every subsequent read', () {
@@ -39,8 +39,7 @@ void main() {
     expect(lightLightness, greaterThan(baseLightness));
   });
 
-  test('semantic colors stay fixed regardless of the selected main color',
-      () {
+  test('semantic colors stay fixed regardless of the selected main color', () {
     const originalError = PosTheme.errorRed;
     const originalWarning = PosTheme.warningAmber;
     const originalSuccess = PosTheme.successGreen;

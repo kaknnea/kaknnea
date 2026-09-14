@@ -39,9 +39,8 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     // Reset process-global PosTheme state between tests.
-    PosTheme.applyMainColor(const Color(0xFF4CAF50));
+    PosTheme.applyMainColor(const Color(0xFF009688));
   });
-
 
   group('Login screen', () {
     // LoginScreen reads `Theme.of(context).colorScheme.primary` — it never
@@ -144,8 +143,7 @@ void main() {
   });
 
   group('Settings > Main Color', () {
-    testWidgets(
-        'tapping a swatch updates mainColorProvider state immediately',
+    testWidgets('tapping a swatch updates mainColorProvider state immediately',
         (tester) async {
       late Color observed;
       final container = ProviderContainer();
@@ -166,8 +164,8 @@ void main() {
                             onTap: () => ref
                                 .read(mainColorProvider.notifier)
                                 .setMainColor(color),
-                            child: Container(
-                                width: 10, height: 10, color: color),
+                            child:
+                                Container(width: 10, height: 10, color: color),
                           ))
                       .toList(),
                 ),
@@ -179,8 +177,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final blue = kMainColorOptions[1];
-      await tester
-          .tap(find.byWidgetPredicate((w) => w is Container && w.color == blue));
+      await tester.tap(
+          find.byWidgetPredicate((w) => w is Container && w.color == blue));
       await tester.pump();
 
       expect(observed, blue);

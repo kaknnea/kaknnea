@@ -218,6 +218,24 @@ public class HeldTicketService {
 
         syncLinesFromRequest(sale, resolveRequestItems(request));
 
+        if (sale.getId() != null && sale.getLines().isEmpty()) {
+            // Every line was removed from an already-existing ticket (e.g.
+            // deleted one by one down to nothing) rather than through the
+            // explicit delete action — treat it the same as softDelete
+            // instead of persisting an empty ticket that still counts as
+            // "active" against its table for assertTableAvailable's
+            // purposes, which otherwise leaves the table falsely claimed
+            // (table shows AVAILABLE, ticket sits forever as IN_PROGRESS/
+            // HOLD with nothing on it).
+            RestaurantTable emptiedTable = sale.getTable();
+            sale.setStatus("VOID");
+            sale.setClosedReason("VOID");
+            Sale saved = saleRepository.save(sale);
+            freeTableIfUnused(emptiedTable, saved.getId());
+            logOperation(saved, "DELETE", null, Map.of("ticketId", saved.getId(), "closedReason", "EMPTIED_AUTO_VOID"));
+            return toHeldTicketResponse(saved);
+        }
+
         // Rejects the whole hold/edit (nothing saved yet) if a tracked
         // product's stock — after subtracting what every OTHER open Sale
         // already claims on it — can't cover this ticket's current lines.

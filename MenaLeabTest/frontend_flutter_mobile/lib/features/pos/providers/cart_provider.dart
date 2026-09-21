@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/money.dart';
 import '../models/cart_models.dart';
+import '../models/loyalty_models.dart';
 import '../models/product_models.dart';
 import '../providers/product_provider.dart';
 import '../services/cart_service.dart';
@@ -41,19 +42,24 @@ import '../services/waiting_number_service.dart';
 /// ports of source's post-fix `CartState`.
 class CartState {
   Map<String, dynamic> toJson() => {
-        'items': items.map((e) => e.toJson()).toList(),
-        'discount': discount,
-        'discountType': discountType.index,
-        'loyalty': loyalty,
-        'orderMode': orderMode.index,
-        'customerId': customerId,
-        'tableId': tableId,
-        'waitingNumber': waitingNumber,
-        'heldTicketId': heldTicketId,
-      };
+    'items': items.map((e) => e.toJson()).toList(),
+    'discount': discount,
+    'discountType': discountType.index,
+    'loyalty': loyalty,
+    'orderMode': orderMode.index,
+    'customerId': customerId,
+    'redeemedRewardId': redeemedRewardId,
+    'redeemedRewardPointsCost': redeemedRewardPointsCost,
+    'redeemedRewardNameEn': redeemedRewardNameEn,
+    'redeemedRewardNameKm': redeemedRewardNameKm,
+    'tableId': tableId,
+    'waitingNumber': waitingNumber,
+    'heldTicketId': heldTicketId,
+  };
 
   static CartState fromJson(Map<String, dynamic> json) {
-    final itemsRaw = (json['items'] as List<dynamic>?)
+    final itemsRaw =
+        (json['items'] as List<dynamic>?)
             ?.map((e) => CartItem.fromJson(e as Map<String, dynamic>))
             .toList() ??
         [];
@@ -65,6 +71,11 @@ class CartState {
       loading: false,
       orderMode: OrderMode.values[json['orderMode'] ?? 0],
       customerId: json['customerId'] as int?,
+      redeemedRewardId: json['redeemedRewardId'] as int?,
+      redeemedRewardPointsCost:
+          (json['redeemedRewardPointsCost'] as num?)?.toInt() ?? 0,
+      redeemedRewardNameEn: json['redeemedRewardNameEn'] as String?,
+      redeemedRewardNameKm: json['redeemedRewardNameKm'] as String?,
       tableId: json['tableId'] as int?,
       waitingNumber: (json['waitingNumber'] as num?)?.toInt(),
       heldTicketId: (json['heldTicketId'] as num?)?.toInt(),
@@ -79,6 +90,10 @@ class CartState {
     this.loading = false,
     this.orderMode = OrderMode.dineIn,
     this.customerId,
+    this.redeemedRewardId,
+    this.redeemedRewardPointsCost = 0,
+    this.redeemedRewardNameEn,
+    this.redeemedRewardNameKm,
     this.tableId,
     this.waitingNumber,
     this.heldTicketId,
@@ -95,6 +110,24 @@ class CartState {
   final bool loading;
   final OrderMode orderMode;
   final int? customerId;
+
+  /// The reward currently redeemed on this cart, if any — its currency
+  /// value lives in [loyalty] (the pre-existing cash-discount field the
+  /// totals math already subtracts), while this id is what gets sent to
+  /// the backend and [redeemedRewardPointsCost] is what [clearReward] hands
+  /// back to the customer's displayed balance. Ported from
+  /// frontend-flutter-pos's CartState of the same name.
+  final int? redeemedRewardId;
+  final int redeemedRewardPointsCost;
+
+  /// The redeemed reward's own bilingual name — mirrors [CartItem] already
+  /// carrying `nameEn`/`nameKm` for its product. Exists purely so the
+  /// customer display (a separate app with no backend access of its own,
+  /// no `rewardsProvider` to resolve an id against) can show what reward
+  /// was applied without a lookup — see `customer_display_provider.dart`
+  /// #broadcastCartState.
+  final String? redeemedRewardNameEn;
+  final String? redeemedRewardNameKm;
   final int? tableId;
   final int? waitingNumber;
   final int? heldTicketId;
@@ -118,6 +151,11 @@ class CartState {
     bool? loading,
     OrderMode? orderMode,
     int? customerId,
+    int? redeemedRewardId,
+    int? redeemedRewardPointsCost,
+    String? redeemedRewardNameEn,
+    String? redeemedRewardNameKm,
+    bool clearReward = false,
     int? tableId,
     int? waitingNumber,
     bool clearWaitingNumber = false,
@@ -131,30 +169,61 @@ class CartState {
       items: items ?? this.items,
       discount: discount ?? this.discount,
       discountType: discountType ?? this.discountType,
-      loyalty: loyalty ?? this.loyalty,
+      loyalty: (clearReward || clearCustomer) ? 0 : loyalty ?? this.loyalty,
       loading: loading ?? this.loading,
       orderMode: orderMode ?? this.orderMode,
       customerId: clearCustomer ? null : customerId ?? this.customerId,
+      // Clearing the customer also clears any redeemed reward — a reward
+      // can never legally have no customer attached (SaleService requires
+      // one), so an orphaned redeemedRewardId here would just fail at the
+      // next save.
+      redeemedRewardId: (clearReward || clearCustomer)
+          ? null
+          : redeemedRewardId ?? this.redeemedRewardId,
+      redeemedRewardPointsCost: (clearReward || clearCustomer)
+          ? 0
+          : redeemedRewardPointsCost ?? this.redeemedRewardPointsCost,
+      // NOT `redeemedRewardNameEn ?? this.redeemedRewardNameEn`: these two
+      // are nullable, and a real reward can genuinely have no Khmer name —
+      // `??` couldn't tell "not passed, keep the old one" apart from
+      // "explicitly passed as null", so switching from a reward WITH a
+      // Khmer name to one withOUT kept the stale one. `applyReward` always
+      // passes `redeemedRewardId` together with both names in the same
+      // call, so its presence here is what signals "take these names
+      // as-is, including null" rather than "no reward-related change,
+      // preserve whatever's already on the cart".
+      redeemedRewardNameEn: (clearReward || clearCustomer)
+          ? null
+          : redeemedRewardId != null
+              ? redeemedRewardNameEn
+              : this.redeemedRewardNameEn,
+      redeemedRewardNameKm: (clearReward || clearCustomer)
+          ? null
+          : redeemedRewardId != null
+              ? redeemedRewardNameKm
+              : this.redeemedRewardNameKm,
       tableId: clearTable ? null : tableId ?? this.tableId,
-      waitingNumber:
-          clearWaitingNumber ? null : waitingNumber ?? this.waitingNumber,
+      waitingNumber: clearWaitingNumber
+          ? null
+          : waitingNumber ?? this.waitingNumber,
       hasRestoredOnce: hasRestoredOnce ?? this.hasRestoredOnce,
-      heldTicketId:
-          clearHeldTicketId ? null : heldTicketId ?? this.heldTicketId,
+      heldTicketId: clearHeldTicketId
+          ? null
+          : heldTicketId ?? this.heldTicketId,
     );
   }
 
   int get _subtotalMinor => items.fold<int>(
-        0,
-        (int sum, CartItem item) =>
-            sum + Money.lineTotalMinor(item.unitPrice, item.qty),
-      );
+    0,
+    (int sum, CartItem item) =>
+        sum + Money.lineTotalMinor(item.unitPrice, item.qty),
+  );
 
   int get _itemDiscountsMinor => items.fold<int>(
-        0,
-        (int sum, CartItem item) =>
-            sum + Money.toMinor((item.discountAmount ?? 0) * item.qty),
-      );
+    0,
+    (int sum, CartItem item) =>
+        sum + Money.toMinor((item.discountAmount ?? 0) * item.qty),
+  );
 
   int get _discountMinor {
     final int raw = discountType == DiscountType.fixed
@@ -232,12 +301,12 @@ class BarcodeAddResult {
 /// BuildContext to localize it itself).
 class CartMutationResult {
   const CartMutationResult.ok()
-      : ok = true,
-        message = null,
-        stockCapAvailableQty = null;
+    : ok = true,
+      message = null,
+      stockCapAvailableQty = null;
 
   const CartMutationResult.blocked(this.message, {this.stockCapAvailableQty})
-      : ok = false;
+    : ok = false;
 
   final bool ok;
   final String? message;
@@ -295,7 +364,9 @@ class CartNotifier extends StateNotifier<CartState> {
   /// Failures here are logged only — they must never prevent or roll back
   /// the on-disk `persistCart()` snapshot.
   Future<void> _syncService(
-      Future<void> Function() action, String label) async {
+    Future<void> Function() action,
+    String label,
+  ) async {
     try {
       await action();
     } catch (e) {
@@ -304,7 +375,7 @@ class CartNotifier extends StateNotifier<CartState> {
   }
 
   CartNotifier(this.service, this.waitingNumberService, this._ref)
-      : super(CartState.initial().copyWith(loading: true)) {
+    : super(CartState.initial().copyWith(loading: true)) {
     restoreCart();
   }
 
@@ -341,6 +412,7 @@ class CartNotifier extends StateNotifier<CartState> {
     int? waitingNumber,
     int? heldTicketId,
     int? tableId,
+    int? customerId,
   }) async {
     state = state.copyWith(loading: true);
     try {
@@ -349,6 +421,7 @@ class CartNotifier extends StateNotifier<CartState> {
         waitingNumber: waitingNumber,
         heldTicketId: heldTicketId,
         tableId: tableId,
+        customerId: customerId,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');
@@ -467,11 +540,12 @@ class CartNotifier extends StateNotifier<CartState> {
   /// as several lines with different modifier selections — optionally
   /// excluding one line (used by [setItemQuantity] so a line's own current
   /// qty isn't double-counted against itself when computing its new total).
-  int _cartQtyForProduct(int productId, {String? excludingLineId}) =>
-      state.items
-          .where((item) =>
-              item.product.id == productId && item.id != excludingLineId)
-          .fold(0, (int sum, item) => sum + item.qty);
+  int _cartQtyForProduct(int productId, {String? excludingLineId}) => state
+      .items
+      .where(
+        (item) => item.product.id == productId && item.id != excludingLineId,
+      )
+      .fold(0, (int sum, item) => sum + item.qty);
 
   /// Returns null if [product] can supply [desiredTotalQty] units across the
   /// whole cart — always true when it doesn't track inventory, matching the
@@ -492,8 +566,9 @@ class CartNotifier extends StateNotifier<CartState> {
   /// prompts for modifiers itself — if the product has any, the cashier
   /// picks them afterward via the "Modifier" button on the cart line.
   Future<CartMutationResult> addItemFromProduct(Product product) async {
-    final existingIdx =
-        state.items.indexWhere((item) => item.product.id == product.id);
+    final existingIdx = state.items.indexWhere(
+      (item) => item.product.id == product.id,
+    );
 
     if (existingIdx >= 0) {
       final existing = state.items[existingIdx];
@@ -527,10 +602,38 @@ class CartNotifier extends StateNotifier<CartState> {
     return const CartMutationResult.ok();
   }
 
+  /// Merges [item] into [items] if a line with the same
+  /// [CartItem.selectionKey] already exists (same product, same modifier
+  /// combination, same note, same discount) — incrementing that line's
+  /// `qty` by [item.qty] — otherwise appends [item] as a new line. Pure:
+  /// returns the updated list without touching `state`, so a batch of
+  /// several units (see [addItemsWithPerUnitModifiers]) can be folded in
+  /// one at a time before a single `state`/persist/sync commit, the same
+  /// way `frontend_flutter_qr_menu`'s cart provider merges by
+  /// `selectionKey` on every add.
+  List<CartItem> _mergeIntoLines(List<CartItem> items, CartItem item) {
+    final idx = items.indexWhere(
+      (existing) => existing.selectionKey == item.selectionKey,
+    );
+    if (idx < 0) {
+      return <CartItem>[...items, item];
+    }
+    final merged = items[idx].copyWith(qty: items[idx].qty + item.qty);
+    final updated = <CartItem>[...items];
+    updated[idx] = merged;
+    return updated;
+  }
+
   /// Adds an item and assigns a waiting number to the cart (only once for
-  /// the whole cart, not once per product). Day 9: now issues a waiting
-  /// number on the first item added, matching `[OLD/SOURCE]` exactly
-  /// (Day 7 deferred this).
+  /// the whole cart, not once per product).
+  ///
+  /// Merges into an existing line with the same [CartItem.selectionKey]
+  /// (same product, same modifier combination, same note, same discount) by
+  /// summing quantities, rather than always appending a new line — so
+  /// re-adding "Iced Latte, Sugar 50%" through the modifier sheet when the
+  /// cart already has that exact combination increments the existing line
+  /// instead of creating a duplicate; adding it with a *different* modifier
+  /// combination still starts its own line, since the keys don't match.
   Future<void> addItem(final CartItem item) async {
     state = state.copyWith(loading: true);
     try {
@@ -550,7 +653,7 @@ class CartNotifier extends StateNotifier<CartState> {
         }
       }
       state = state.copyWith(
-        items: <CartItem>[...state.items, item],
+        items: _mergeIntoLines(state.items, item),
         waitingNumber: waitingNumber,
       );
       await persistCart();
@@ -562,11 +665,77 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
+  /// Adds [product] with a separate modifier selection per unit — "Customize
+  /// each" — instead of one shared selection for the whole quantity.
+  /// [perUnitModifiers] has one entry per unit being added (its length is
+  /// the quantity); e.g. 3 units picked as `[Sugar 50%, Sugar 50%, Sugar
+  /// 100%]` collapse into two cart lines — qty 2 "Sugar: 50%" and qty 1
+  /// "Sugar: 100%" — because the first two units share a
+  /// [CartItem.selectionKey] and the third doesn't. A line already in the
+  /// cart with a matching `selectionKey` is merged into as well, exactly
+  /// like [addItem].
+  ///
+  /// Called by `ProductModifierSheet`'s "Customize each" flow.
+  ///
+  /// The plain "same modifiers for the whole quantity" default is
+  /// unaffected: passing every unit the same selections here (or just
+  /// using [addItem] with `qty` set directly, as today) still produces one
+  /// line with that quantity, since every unit's [CartItem.selectionKey]
+  /// is identical and all of them merge into the same line.
+  Future<void> addItemsWithPerUnitModifiers({
+    required Product product,
+    required List<List<SelectedModifier>> perUnitModifiers,
+    String? note,
+  }) async {
+    if (perUnitModifiers.isEmpty) return;
+
+    state = state.copyWith(loading: true);
+    try {
+      int? waitingNumber = state.waitingNumber;
+      // See addItem's matching comment: a waiting-number failure must
+      // never take these items down with it.
+      if (waitingNumber == null) {
+        try {
+          waitingNumber = await waitingNumberService.issueNumber();
+        } catch (e) {
+          debugPrint('Waiting number issue failed: $e');
+        }
+      }
+
+      var items = state.items;
+      final baseId = DateTime.now().microsecondsSinceEpoch;
+      var unitIndex = 0;
+      for (final unitModifiers in perUnitModifiers) {
+        final candidate = CartItem(
+          id: '${baseId}_${product.id}_${unitIndex++}',
+          product: product,
+          qty: 1,
+          addedAt: DateTime.now().millisecondsSinceEpoch,
+          note: note,
+          selectedModifiers: unitModifiers,
+        );
+        items = _mergeIntoLines(items, candidate);
+      }
+
+      state = state.copyWith(items: items, waitingNumber: waitingNumber);
+      await persistCart();
+      await _syncService(
+        () => service.saveCartItems(state.items),
+        'add per-unit modifiers',
+      );
+    } catch (e) {
+      debugPrint('Cart add (per-unit modifiers) failed: $e');
+    } finally {
+      state = state.copyWith(loading: false);
+    }
+  }
+
   Future<void> removeItem(final String id) async {
     state = state.copyWith(loading: true);
     try {
       state = state.copyWith(
-          items: state.items.where((element) => element.id != id).toList());
+        items: state.items.where((element) => element.id != id).toList(),
+      );
       await persistCart();
       await _syncService(() => service.saveCartItems(state.items), 'remove');
     } catch (e) {
@@ -601,8 +770,7 @@ class CartNotifier extends StateNotifier<CartState> {
       list[idx] = updated;
       state = state.copyWith(items: list);
       await persistCart();
-      await _syncService(
-          () => service.saveCartItems(state.items), 'increment');
+      await _syncService(() => service.saveCartItems(state.items), 'increment');
     } catch (e) {
       debugPrint('Cart increment failed: $e');
     } finally {
@@ -627,7 +795,9 @@ class CartNotifier extends StateNotifier<CartState> {
           state = state.copyWith(items: list);
           await persistCart();
           await _syncService(
-              () => service.saveCartItems(state.items), 'decrement');
+            () => service.saveCartItems(state.items),
+            'decrement',
+          );
         }
       }
     } catch (e) {
@@ -667,7 +837,9 @@ class CartNotifier extends StateNotifier<CartState> {
       state = state.copyWith(items: list);
       await persistCart();
       await _syncService(
-          () => service.saveCartItems(state.items), 'quantity update');
+        () => service.saveCartItems(state.items),
+        'quantity update',
+      );
     } catch (e) {
       debugPrint('Cart quantity update failed: $e');
     } finally {
@@ -699,7 +871,9 @@ class CartNotifier extends StateNotifier<CartState> {
       state = state.copyWith(items: list);
       await persistCart();
       await _syncService(
-          () => service.saveCartItems(state.items), 'modifier update');
+        () => service.saveCartItems(state.items),
+        'modifier update',
+      );
     } catch (e) {
       debugPrint('Cart modifier update failed: $e');
     } finally {
@@ -719,7 +893,9 @@ class CartNotifier extends StateNotifier<CartState> {
       state = state.copyWith(items: list);
       await persistCart();
       await _syncService(
-          () => service.saveCartItems(state.items), 'note update');
+        () => service.saveCartItems(state.items),
+        'note update',
+      );
     } catch (e) {
       debugPrint('Cart note update failed: $e');
     } finally {
@@ -741,7 +917,9 @@ class CartNotifier extends StateNotifier<CartState> {
       state = state.copyWith(items: list);
       await persistCart();
       await _syncService(
-          () => service.saveCartItems(state.items), 'item discount');
+        () => service.saveCartItems(state.items),
+        'item discount',
+      );
     } catch (e) {
       debugPrint('Cart item discount failed: $e');
     } finally {
@@ -773,8 +951,10 @@ class CartNotifier extends StateNotifier<CartState> {
   }
 
   /// Apply a discount (amount or percent).
-  void applyDiscount(final double amount,
-      {DiscountType type = DiscountType.fixed}) {
+  void applyDiscount(
+    final double amount, {
+    DiscountType type = DiscountType.fixed,
+  }) {
     state = state.copyWith(discount: amount, discountType: type);
     persistCart();
   }
@@ -789,11 +969,30 @@ class CartNotifier extends StateNotifier<CartState> {
     persistCart();
   }
 
-  void applyLoyalty(final double amount) {
-    state = state.copyWith(loyalty: amount);
+  /// Redeems [reward] on this cart — [discountAmount] (already resolved
+  /// against this cart's subtotal for a PERCENT reward, see
+  /// RewardPickerScreen) lands in the pre-existing [CartState.loyalty]
+  /// field so the totals math that already subtracts it just works;
+  /// [reward]'s id/points cost are tracked separately so checkout can send
+  /// `redeemedRewardId` and the receipt can show what was spent. Replaces
+  /// the placeholder `applyLoyalty`/`clearLoyalty` this class carried
+  /// before the loyalty feature itself was ported (see class doc comment).
+  void applyReward(Reward reward, double discountAmount) {
+    state = state.copyWith(
+      redeemedRewardId: reward.id,
+      redeemedRewardPointsCost: reward.pointsCost,
+      redeemedRewardNameEn: reward.nameEn,
+      redeemedRewardNameKm: reward.nameKm,
+      loyalty: discountAmount,
+    );
+    persistCart();
   }
 
-  void clearLoyalty() => state = state.copyWith(loyalty: 0);
+  /// Clears any redeemed reward (and its cash value) without touching the customer.
+  void clearReward() {
+    state = state.copyWith(clearReward: true);
+    persistCart();
+  }
 }
 
 /// Added Day 9 — `[OLD/SOURCE]` declares this at the top of its own
@@ -804,10 +1003,10 @@ final Provider<WaitingNumberService> waitingNumberServiceProvider =
     Provider<WaitingNumberService>((Ref ref) => WaitingNumberService());
 
 final StateNotifierProvider<CartNotifier, CartState> cartProvider =
-    StateNotifierProvider<CartNotifier, CartState>(
-        (final Ref ref) {
-  final CartService service = ref.read(cartServiceProvider);
-  final WaitingNumberService waitingNumberService =
-      ref.read(waitingNumberServiceProvider);
-  return CartNotifier(service, waitingNumberService, ref);
-});
+    StateNotifierProvider<CartNotifier, CartState>((final Ref ref) {
+      final CartService service = ref.read(cartServiceProvider);
+      final WaitingNumberService waitingNumberService = ref.read(
+        waitingNumberServiceProvider,
+      );
+      return CartNotifier(service, waitingNumberService, ref);
+    });

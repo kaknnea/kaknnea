@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
+import '../models/dining_session_models.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/services/
 /// sale_service.dart` — COPY/ADAPT NEARLY EXACTLY, full file. Only
@@ -53,6 +54,12 @@ class SaleResponse {
   final String? currency;
   final List<PaymentSummary> payments;
 
+  /// The table this order was placed for — null for a walk-in/takeaway
+  /// sale with no table. Mirrors `Sale.table`/`SaleDtos.SaleResponse
+  /// .tableId`/`.tableNumber` (backend).
+  final int? tableId;
+  final String? tableNumber;
+
   /// Credit/pay-later fields — null when this sale was never a credit sale.
   /// `creditStatus` (OPEN/PARTIALLY_PAID/PAID/OVERDUE/EXPIRED/CANCELLED) is
   /// computed server-side; see the backend's `SaleService.computeCreditStatus`
@@ -74,6 +81,19 @@ class SaleResponse {
   /// `dining_session_models.dart`'s `CombinedBillReceipt.combinedBillNumber`.
   final String? combinedBillNumber;
 
+  /// The reward redeemed on this sale, if any — see Sale.redeemedReward (backend).
+  final int? redeemedRewardId;
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+
+  /// Points earned by this specific sale — only meaningful right after
+  /// `pay()` succeeds (0 before payment). See SaleService#pay (backend).
+  final int pointsEarned;
+
+  /// The customer's points balance right after this sale settled — null if
+  /// no customer is attached.
+  final int? customerLoyaltyPoints;
+
   SaleResponse({
     required this.id,
     this.invoiceNumber,
@@ -86,11 +106,18 @@ class SaleResponse {
     this.createdAt,
     this.currency,
     this.payments = const [],
+    this.tableId,
+    this.tableNumber,
     this.creditDueAt,
     this.creditExpiresAt,
     this.creditStatus,
     this.billNumber,
     this.combinedBillNumber,
+    this.redeemedRewardId,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
   });
 
   /// What's still owed on this sale. Rounded to cents to avoid floating-point
@@ -119,11 +146,18 @@ class SaleResponse {
               ?.map((e) => PaymentSummary.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+      tableId: (json['tableId'] as num?)?.toInt(),
+      tableNumber: json['tableNumber'] as String?,
       creditDueAt: json['creditDueAt'] as String?,
       creditExpiresAt: json['creditExpiresAt'] as String?,
       creditStatus: json['creditStatus'] as String?,
       billNumber: json['billNumber'] as String?,
       combinedBillNumber: json['combinedBillNumber'] as String?,
+      redeemedRewardId: (json['redeemedRewardId'] as num?)?.toInt(),
+      redeemedRewardName: json['redeemedRewardName'] as String?,
+      pointsRedeemed: (json['pointsRedeemed'] as num?)?.toInt() ?? 0,
+      pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
+      customerLoyaltyPoints: (json['customerLoyaltyPoints'] as num?)?.toInt(),
     );
   }
 }
@@ -177,6 +211,22 @@ class SaleService {
     return SaleResponse.fromJson(data);
   }
 
+  /// Updates an existing (unpaid) sale's lines/discount/etc. in place —
+  /// `PUT /api/pos/sales/{saleId}`. Used to sync a resumed held ticket's
+  /// cart back onto its own Sale row before paying it directly, instead of
+  /// creating a second Sale for the same order (see payment_screen.dart's
+  /// `_submitSaleToBackend`/`_submitCreditSale`). The backend refuses an edit
+  /// once payment has started or the sale is PAID/VOID/CREDIT/refunded.
+  Future<SaleResponse> updateSale(
+    int saleId,
+    Map<String, dynamic> request,
+  ) async {
+    final data =
+        await _api.put('/api/pos/sales/$saleId', data: request)
+            as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
   Future<SaleResponse> paySale(
     int saleId,
     List<Map<String, dynamic>> payments,
@@ -188,6 +238,33 @@ class SaleService {
             )
             as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
+  }
+
+  /// Combined bill view for [billNumber] (e.g. "BILL-2026-00012") — `GET
+  /// /api/pos/sales/bill/$billNumber`. A table's "Pay Bill"/credit settlement
+  /// stamps every Sale it covered with one shared number, and the Receipts
+  /// list otherwise shows those as separate TKT rows; this aggregates them
+  /// back into the one combined view they were shown as right after paying —
+  /// see SaleService#getBillByNumber (backend).
+  Future<BillDetailResponse> getBillByNumber(String billNumber) async {
+    final data =
+        await _api.get('/api/pos/sales/bill/$billNumber')
+            as Map<String, dynamic>;
+    return BillDetailResponse.fromJson(data);
+  }
+
+  /// Combined multi-table bill view for [combinedBillNumber] (e.g.
+  /// "CBILL-2026-00048") — `GET /api/pos/sales/combined-bill/
+  /// $combinedBillNumber`. [getBillByNumber]'s counterpart for a bill that
+  /// covered more than one table; the response's `tableSections` keeps each
+  /// table's items distinct instead of flattening them together.
+  Future<BillDetailResponse> getCombinedBillByNumber(
+    String combinedBillNumber,
+  ) async {
+    final data =
+        await _api.get('/api/pos/sales/combined-bill/$combinedBillNumber')
+            as Map<String, dynamic>;
+    return BillDetailResponse.fromJson(data);
   }
 
   Future<SaleResponse> getSale(int saleId) async {
@@ -208,8 +285,9 @@ class SaleService {
   /// (400) an order that isn't currently SUBMITTED, e.g. a second attempt
   /// to accept the same order.
   Future<SaleResponse> acceptOrder(int saleId) async {
-    final data = await _api.post('/api/pos/sales/$saleId/accept')
-        as Map<String, dynamic>;
+    final data =
+        await _api.post('/api/pos/sales/$saleId/accept')
+            as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
   }
 
@@ -217,9 +295,25 @@ class SaleService {
   /// /api/pos/sales/{id}/reject`. SUBMITTED -> REJECTED. Same
   /// not-currently-SUBMITTED guard as [acceptOrder].
   Future<SaleResponse> rejectOrder(int saleId) async {
-    final data = await _api.post('/api/pos/sales/$saleId/reject')
-        as Map<String, dynamic>;
+    final data =
+        await _api.post('/api/pos/sales/$saleId/reject')
+            as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
+  }
+
+  /// Sends a single walk-in/individual ticket to the kitchen —
+  /// `POST /api/pos/sales/{id}/kitchen-ticket` (see `KitchenTicketService
+  /// #create` on the backend). The dining-session counterpart to this is
+  /// `DiningSessionService#sendToKitchen`, which sends every unsent order in
+  /// a table's session at once; this sends just the one sale, for a ticket
+  /// held with no table selected (so it never joined a session). Throws
+  /// [ApiException] if a kitchen ticket already exists for this sale, the
+  /// sale has no lines, or it's still awaiting accept/reject.
+  Future<String?> sendToKitchen(int saleId) async {
+    final data =
+        await _api.post('/api/pos/sales/$saleId/kitchen-ticket')
+            as Map<String, dynamic>;
+    return data['status'] as String?;
   }
 
   /// The kitchen ticket status for [saleId] — `WAITING`, `COOKING`,
@@ -232,8 +326,9 @@ class SaleService {
     // Dio's transformer then hands back an empty string, not `null`, so
     // this checks the runtime type instead of casting straight to
     // `Map<String, dynamic>?` (which throws on that empty-string case).
-    final data =
-        await _api.get<dynamic>('/api/pos/sales/$saleId/kitchen-ticket');
+    final data = await _api.get<dynamic>(
+      '/api/pos/sales/$saleId/kitchen-ticket',
+    );
     if (data is! Map<String, dynamic>) return null;
     return data['status'] as String?;
   }
@@ -244,17 +339,29 @@ class SaleService {
   /// came in. See `order_notifications_provider.dart`, which calls this
   /// once the socket (re)connects.
   Future<List<Map<String, dynamic>>> getPendingReviewNotifications() async {
-    final data = await _api
-        .get<List<dynamic>>('/api/pos/sales/pending-review-notifications');
+    final data = await _api.get<List<dynamic>>(
+      '/api/pos/sales/pending-review-notifications',
+    );
     return data.cast<Map<String, dynamic>>();
   }
 
+  /// [page]/[size]: the receipts screen's own current-shift list loads a
+  /// small first page and fetches more as it scrolls. Omit both for the
+  /// WHOLE shift in one call, exactly as before — used whenever the list
+  /// must be searched/filtered client-side over every sale, not just the
+  /// pages loaded so far.
   Future<List<SaleResponse>> getActiveShiftSales({
     String status = 'PAID',
+    int? page,
+    int? size,
   }) async {
     final data = await _api.get<List<dynamic>>(
       '/api/pos/sales/active-shift',
-      queryParameters: {'status': status},
+      queryParameters: {
+        'status': status,
+        if (page != null) 'page': page,
+        if (size != null) 'size': size,
+      },
     );
     return data
         .cast<Map<String, dynamic>>()
@@ -293,6 +400,27 @@ class SaleService {
   /// `expiresAt` are sent as plain `YYYY-MM-DD` local calendar dates (not
   /// UTC instants) via [_isoDate] — if omitted, the backend falls back to
   /// its own term-days-from-payment-terms default.
+  /// Reverses a mistaken void/delete — `POST /api/pos/sales/{id}/restore`.
+  /// Requires a manager's own credentials, same step-up-approval shape as
+  /// [refundSale]'s `managerEmail`/`managerPassword` — see
+  /// `SaleService#restore`'s doc comment (backend) for why.
+  Future<SaleResponse> restoreSale(
+    int saleId, {
+    required String managerEmail,
+    required String managerPassword,
+  }) async {
+    final data =
+        await _api.post(
+              '/api/pos/sales/$saleId/restore',
+              data: {
+                'managerEmail': managerEmail,
+                'managerPassword': managerPassword,
+              },
+            )
+            as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
   Future<SaleResponse> creditSale(
     int saleId, {
     DateTime? dueDate,

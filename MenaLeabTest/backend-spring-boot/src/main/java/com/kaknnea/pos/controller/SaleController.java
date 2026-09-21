@@ -208,12 +208,15 @@ public class SaleController {
     @GetMapping("/active-shift")
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public java.util.List<SaleDtos.SaleResponse> listByActiveShift(
-            @RequestParam(required = false, defaultValue = "PAID") String status) {
+            @RequestParam(required = false, defaultValue = "PAID") String status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
         var currentShift = shiftService.getCurrentShift();
         if (currentShift == null) {
             return java.util.List.of();
         }
-        return saleService.listByShift(currentShift.getId(), status);
+        // No page/size → the whole shift (unchanged); with either → one page.
+        return saleService.listByShift(currentShift.getId(), status, page, size);
     }
 
     @GetMapping

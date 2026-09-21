@@ -107,6 +107,21 @@ public class DiningSessionController {
     }
 
     /**
+     * Converts several tables' open bills to ONE customer's combined debt
+     * at once — the combined-bill counterpart of {@link #credit}. See
+     * {@link SaleService#creditCombinedDiningSessionBills} for the
+     * settlement logic: same "never merges the underlying tables, all-or-
+     * nothing" contract as {@link #payCombined}, but for the debt path — a
+     * customer is always required here, unlike {@link #payCombined}.
+     */
+    @PostMapping("/credit-combined")
+    @PreAuthorize(CREDIT)
+    public DiningSessionDtos.CombinedBillCreditReceiptResponse creditCombined(
+            @Valid @RequestBody DiningSessionDtos.CombinedBillCreditRequest request) {
+        return saleService.creditCombinedDiningSessionBills(request);
+    }
+
+    /**
      * Converts this session's whole open bill to customer debt/credit and
      * closes it — see {@link SaleService#creditDiningSessionBill} for the
      * settlement logic. Same eligibility rule as {@link #pay} (OPEN, no

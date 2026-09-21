@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -56,6 +57,10 @@ class _MobilePosSettingsScreenState
   final _kitchenPrinterCtl = TextEditingController();
   bool _lowStockAlert = false;
   final _lowStockEmailCtl = TextEditingController();
+  bool _loyaltyEnabled = true;
+  final _loyaltyEarnRateCtl = TextEditingController();
+  final _loyaltyMinRedeemCtl = TextEditingController();
+  bool _loyaltyCombinedRedeemEnabled = true;
   List<String> _discountPresetLabels = const [];
 
   bool _loaded = false;
@@ -73,6 +78,8 @@ class _MobilePosSettingsScreenState
   void dispose() {
     _kitchenPrinterCtl.dispose();
     _lowStockEmailCtl.dispose();
+    _loyaltyEarnRateCtl.dispose();
+    _loyaltyMinRedeemCtl.dispose();
     super.dispose();
   }
 
@@ -101,6 +108,14 @@ class _MobilePosSettingsScreenState
       _kitchenPrinterCtl.text = settings['kitchenPrinterName'] as String? ?? '';
       _lowStockAlert = settings['lowStockAlert'] as bool? ?? false;
       _lowStockEmailCtl.text = settings['lowStockAlertEmail'] as String? ?? '';
+      _loyaltyEnabled = settings['loyaltyEnabled'] as bool? ?? true;
+      _loyaltyEarnRateCtl.text =
+          ((settings['loyaltyEarnRate'] as num?)?.toInt() ?? 1000).toString();
+      _loyaltyMinRedeemCtl.text =
+          ((settings['loyaltyMinRedeemPoints'] as num?)?.toInt() ?? 0)
+              .toString();
+      _loyaltyCombinedRedeemEnabled =
+          settings['loyaltyCombinedRedeemEnabled'] as bool? ?? true;
 
       try {
         final presets = await service.getDiscountPresets();
@@ -122,6 +137,26 @@ class _MobilePosSettingsScreenState
 
   Future<void> _save() async {
     final l10n = context.l10n;
+    // The backend divides a paid sale's total by the earn rate
+    // (LoyaltyService#earnRate) and does not validate it — 0 (or a blank/
+    // garbage value silently defaulting) would make every customer-attached
+    // payment fail with a division by zero. Reject it here instead.
+    final earnRate = int.tryParse(_loyaltyEarnRateCtl.text.trim());
+    final minRedeem = int.tryParse(_loyaltyMinRedeemCtl.text.trim());
+    final loyaltyError = (earnRate == null || earnRate < 1)
+        ? l10n.posSettingsScreenLoyaltyEarnRateInvalid
+        : (minRedeem == null || minRedeem < 0)
+        ? l10n.posSettingsScreenLoyaltyMinRedeemInvalid
+        : null;
+    if (loyaltyError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(loyaltyError),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       await ref.read(settingsServiceProvider).updatePosSettings({
@@ -140,6 +175,10 @@ class _MobilePosSettingsScreenState
         'kitchenPrinterName': _kitchenPrinterCtl.text.trim(),
         'lowStockAlert': _lowStockAlert,
         'lowStockAlertEmail': _lowStockEmailCtl.text.trim(),
+        'loyaltyEnabled': _loyaltyEnabled,
+        'loyaltyEarnRate': earnRate,
+        'loyaltyMinRedeemPoints': minRedeem,
+        'loyaltyCombinedRedeemEnabled': _loyaltyCombinedRedeemEnabled,
       });
       ref.invalidate(posSettingsProvider);
       if (mounted) {
@@ -348,6 +387,46 @@ class _MobilePosSettingsScreenState
                       labelText: l10n.posSettingsScreenAlertEmailLabel,
                     ),
                   ),
+                const Divider(height: PosTheme.spacingXl),
+                Text(
+                  l10n.posSettingsScreenLoyalty,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.posSettingsScreenLoyaltyEnabled),
+                  subtitle: Text(l10n.posSettingsScreenLoyaltyEnabledSubtitle),
+                  value: _loyaltyEnabled,
+                  onChanged: (v) => setState(() => _loyaltyEnabled = v),
+                ),
+                if (_loyaltyEnabled) ...[
+                  TextField(
+                    controller: _loyaltyEarnRateCtl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: l10n.posSettingsScreenLoyaltyEarnRateLabel,
+                    ),
+                  ),
+                  TextField(
+                    controller: _loyaltyMinRedeemCtl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: l10n.posSettingsScreenLoyaltyMinRedeemLabel,
+                    ),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.posSettingsScreenLoyaltyCombinedRedeemLabel),
+                    subtitle: Text(
+                      l10n.posSettingsScreenLoyaltyCombinedRedeemSubtitle,
+                    ),
+                    value: _loyaltyCombinedRedeemEnabled,
+                    onChanged: (v) =>
+                        setState(() => _loyaltyCombinedRedeemEnabled = v),
+                  ),
+                ],
                 const SizedBox(height: PosTheme.spacingLg),
                 FilledButton(
                   onPressed: _saving ? null : _save,

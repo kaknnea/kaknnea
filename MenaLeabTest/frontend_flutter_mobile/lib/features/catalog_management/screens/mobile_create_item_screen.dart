@@ -12,6 +12,7 @@ import '../../pos/providers/modifier_provider.dart';
 import '../../pos/providers/product_provider.dart';
 import '../../pos/providers/unit_provider.dart';
 import '../../pos/services/modifier_service.dart';
+import '../../pos/services/product_service.dart';
 
 /// Product types offered on this form — deliberately excludes
 /// VARIANT_PARENT/VARIANT/BUNDLE, matching desktop's
@@ -65,6 +66,8 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
   late final TextEditingController _lowStockCtl;
   late final TextEditingController _imageUrlCtl;
   bool _uploadingImage = false;
+  bool _generatingSku = false;
+  bool _generatingBarcode = false;
 
   int? _categoryId;
   String _productType = _kProductTypes.first;
@@ -169,6 +172,42 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
       );
     } finally {
       if (mounted) setState(() => _uploadingImage = false);
+    }
+  }
+
+  /// Fills [_skuCtl] with a fresh, backend-verified-unique SKU — see the
+  /// Generate icon next to the SKU field. Overwrites whatever was already
+  /// typed rather than appending.
+  Future<void> _generateSku() async {
+    setState(() => _generatingSku = true);
+    try {
+      final sku = await ref.read(productServiceProvider).generateSku();
+      if (!mounted) return;
+      setState(() => _skuCtl.text = sku);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _generatingSku = false);
+    }
+  }
+
+  /// Barcode counterpart to [_generateSku].
+  Future<void> _generateBarcode() async {
+    setState(() => _generatingBarcode = true);
+    try {
+      final barcode = await ref.read(productServiceProvider).generateBarcode();
+      if (!mounted) return;
+      setState(() => _barcodeCtl.text = barcode);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _generatingBarcode = false);
     }
   }
 
@@ -326,6 +365,13 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
                     decoration: InputDecoration(
                       labelText: l10n.formSku,
                       border: const OutlineInputBorder(),
+                      suffixIcon: _generatingSku
+                          ? const _GenerateSpinner()
+                          : IconButton(
+                              icon: const Icon(Icons.auto_awesome, size: 20),
+                              tooltip: l10n.itemManagementGenerateSkuTooltip,
+                              onPressed: _generateSku,
+                            ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? l10n.itemManagementSkuRequired
@@ -339,6 +385,13 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
                     decoration: InputDecoration(
                       labelText: l10n.formBarcode,
                       border: const OutlineInputBorder(),
+                      suffixIcon: _generatingBarcode
+                          ? const _GenerateSpinner()
+                          : IconButton(
+                              icon: const Icon(Icons.auto_awesome, size: 20),
+                              tooltip: l10n.itemManagementGenerateBarcodeTooltip,
+                              onPressed: _generateBarcode,
+                            ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? l10n.itemManagementBarcodeRequired
@@ -711,4 +764,20 @@ extension on Product {
   /// UI convenience — `taxRate` is stored as a fraction (0.08 = 8%) but the
   /// form edits it as a whole percentage.
   double get taxRateResolvedPercent => taxRate * 100;
+}
+
+/// Small in-field spinner swapped in for the Generate button while a SKU/
+/// barcode is being fetched.
+class _GenerateSpinner extends StatelessWidget {
+  const _GenerateSpinner();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.all(12),
+        child: SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
 }

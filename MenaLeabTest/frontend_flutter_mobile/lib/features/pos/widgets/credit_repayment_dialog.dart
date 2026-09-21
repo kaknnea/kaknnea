@@ -1,26 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/receipt_date_format.dart';
 import '../screens/payment_screen.dart' show PaymentMethod, PaymentMethodX;
+import '../services/print_service.dart';
 import '../services/sale_service.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/widgets/
 /// credit_repayment_dialog.dart` — COPY/ADAPT NEARLY EXACTLY, same fields,
 /// same validation, same submit flow.
 ///
-/// NOT ported: the best-effort "print a Credit Payment Receipt" step after
-/// a successful payment. Source calls `printServiceProvider.
-/// printCreditPaymentReceipt(...)`, which has no mobile equivalent yet —
-/// `ticket_line_widgets.dart`'s own doc comment already flags this as a
-/// known, deliberate gap ("has no caller yet on mobile"). Porting a new
-/// receipt type through the thermal/PDF/bitmap printing pipeline is a
-/// substantial, separate concern from the repayment UI itself; the payment
-/// is still recorded and the provider refreshed exactly as before, only the
-/// print step is skipped.
+/// After a successful payment a "Credit Payment Receipt" is printed on a
+/// best-effort basis (`PrintService.printCreditPaymentReceipt`) — a printer
+/// being offline never undoes a repayment that already succeeded server-side.
 ///
 /// Payment methods the backend's `SaleService.normalizePaymentMethod`
 /// actually accepts. Deliberately not `payment_screen.dart`'s full
@@ -90,12 +89,38 @@ class _CreditRepaymentDialogState extends ConsumerState<_CreditRepaymentDialog> 
       _error = null;
     });
     try {
+      // The sale's own frozen currency — not the live app-wide setting, which
+      // can differ (or still be mid-load and defaulting to KHR) and would
+      // otherwise render amounts zero-decimal-rounded (e.g. "$2.70" as "3").
+      final cur = sale.currency ?? readCurrency(ref);
+      final previousBalance = sale.remainingBalance;
       final updated = await ref.read(saleServiceProvider).repayCreditSale(
             sale.id,
             amount: amount,
             method: _method,
             notes: _notesCtl.text.trim().isEmpty ? null : _notesCtl.text.trim(),
           );
+
+      // Best-effort — a printer being offline must not undo the repayment
+      // that already succeeded server-side.
+      if (mounted) {
+        unawaited(
+          ref.read(printServiceProvider).printCreditPaymentReceipt(
+                context,
+                creditSaleNumber: sale.invoiceNumber ?? '#${sale.id}',
+                customerName: sale.customerName ?? '',
+                amount: amount,
+                previousBalance: previousBalance,
+                remainingBalance: updated.remainingBalance,
+                dueDate: parseBackendTimestamp(updated.creditDueAt),
+                method: _method,
+                // Whoever is logged in took THIS payment — not the sale's
+                // original cashier, who may be someone else entirely.
+                cashierName: ref.read(currentUserProvider)?.fullName,
+                currency: cur,
+              ),
+        );
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

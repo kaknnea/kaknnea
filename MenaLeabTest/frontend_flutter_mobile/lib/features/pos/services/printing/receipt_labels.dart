@@ -39,6 +39,13 @@ class ReceiptLabels {
     required this.billDisclaimer,
     required this.billCashierNotice,
     required this.dineIn,
+    required this.rewardRedeemed,
+    required this.pointsEarned,
+    required this.updatedBalance,
+    required this.dueDate,
+    required this.remaining,
+    required this.creditStatus,
+    required this.orderRoundFormat,
   });
 
   factory ReceiptLabels.fromL10n(AppLocalizations l10n) => ReceiptLabels(
@@ -74,6 +81,13 @@ class ReceiptLabels {
     billDisclaimer: l10n.receiptBillDisclaimer,
     billCashierNotice: l10n.receiptBillCashierNotice,
     dineIn: l10n.receiptDineIn,
+    rewardRedeemed: l10n.loyaltyRewardRedeemedReceipt,
+    pointsEarned: l10n.loyaltyPointsEarnedReceipt,
+    updatedBalance: l10n.loyaltyUpdatedBalanceReceipt,
+    dueDate: l10n.paymentScreenCreditDueLabel,
+    remaining: l10n.creditRepaymentRemainingLabel,
+    creditStatus: l10n.paymentScreenCreditStatusLabel,
+    orderRoundFormat: l10n.receiptOrderRound,
   );
 
   final String invoiceNumber;
@@ -133,6 +147,24 @@ class ReceiptLabels {
   /// "Dine In" — shown alongside the table number on a pre-payment bill.
   final String dineIn;
 
+  /// Customer loyalty section — only rendered when
+  /// [ReceiptViewModel.hasLoyaltyActivity] is true.
+  final String rewardRedeemed;
+  final String pointsEarned;
+  final String updatedBalance;
+
+  /// Credit ("pay later") sale block — only rendered when
+  /// `ReceiptViewModel.creditStatus` is set. [dueDate] labels the due date,
+  /// [remaining] the still-owed balance, [creditStatus] the status row.
+  final String dueDate;
+  final String remaining;
+  final String creditStatus;
+
+  /// e.g. "Order 2" — the sub-heading over one QR order round on a
+  /// pre-payment bill (see `ReceiptViewModel.roundGroups`). Needs the round
+  /// number.
+  final String Function(Object roundNumber) orderRoundFormat;
+
   /// English fallback — used only where no [AppLocalizations] is available.
   static const ReceiptLabels fallback = ReceiptLabels(
     invoiceNumber: 'Invoice No.',
@@ -167,8 +199,16 @@ class ReceiptLabels {
     billDisclaimer: 'This is a bill for payment. It is NOT a payment receipt.',
     billCashierNotice: 'Please present this bill at the cashier.',
     dineIn: 'Dine In',
+    rewardRedeemed: 'Reward Redeemed',
+    pointsEarned: 'Points Earned',
+    updatedBalance: 'Updated Balance',
+    dueDate: 'Due',
+    remaining: 'Remaining Balance',
+    creditStatus: 'Status',
+    orderRoundFormat: _fallbackOrderRound,
   );
 
   static String _fallbackTel(Object phone) => 'Tel: $phone';
   static String _fallbackRate(Object rate) => '1 USD = $rate KHR';
+  static String _fallbackOrderRound(Object roundNumber) => 'Order $roundNumber';
 }

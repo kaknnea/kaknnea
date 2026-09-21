@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/money.dart';
 import '../models/cart_models.dart';
+import '../models/loyalty_models.dart';
 import '../models/product_models.dart';
 import '../services/cart_service.dart';
 import 'held_ticket_provider.dart';
@@ -39,6 +40,10 @@ class CartState {
         // 'loading': loading,
         'orderMode': orderMode.index,
         'customerId': customerId,
+        'redeemedRewardId': redeemedRewardId,
+        'redeemedRewardPointsCost': redeemedRewardPointsCost,
+        'redeemedRewardNameEn': redeemedRewardNameEn,
+        'redeemedRewardNameKm': redeemedRewardNameKm,
         'tableId': tableId,
         'waitingNumber': waitingNumber,
         'heldTicketId': heldTicketId,
@@ -58,6 +63,11 @@ class CartState {
       loading: false,
       orderMode: OrderMode.values[json['orderMode'] ?? 0],
       customerId: json['customerId'] as int?,
+      redeemedRewardId: json['redeemedRewardId'] as int?,
+      redeemedRewardPointsCost:
+          (json['redeemedRewardPointsCost'] as num?)?.toInt() ?? 0,
+      redeemedRewardNameEn: json['redeemedRewardNameEn'] as String?,
+      redeemedRewardNameKm: json['redeemedRewardNameKm'] as String?,
       tableId: json['tableId'] as int?,
       waitingNumber: (json['waitingNumber'] as num?)?.toInt(),
       heldTicketId: (json['heldTicketId'] as num?)?.toInt(),
@@ -72,6 +82,10 @@ class CartState {
     this.loading = false,
     this.orderMode = OrderMode.dineIn,
     this.customerId,
+    this.redeemedRewardId,
+    this.redeemedRewardPointsCost = 0,
+    this.redeemedRewardNameEn,
+    this.redeemedRewardNameKm,
     this.tableId,
     this.waitingNumber,
     this.heldTicketId,
@@ -88,6 +102,23 @@ class CartState {
   final bool loading;
   final OrderMode orderMode;
   final int? customerId;
+
+  /// The reward currently redeemed on this cart, if any — its currency
+  /// value lives in [loyalty] (reusing the pre-existing, previously-unused
+  /// cash-discount field the totals/CartFooter already subtract), while
+  /// this id is what gets sent to the backend and [redeemedRewardPointsCost]
+  /// is what [clearReward] hands back to the customer's displayed balance.
+  final int? redeemedRewardId;
+  final int redeemedRewardPointsCost;
+
+  /// The redeemed reward's own bilingual name — mirrors [CartItem] already
+  /// carrying `nameEn`/`nameKm` for its product. Exists purely so the
+  /// customer display (a separate app with no backend access of its own,
+  /// no `rewardsProvider` to resolve an id against) can show what reward
+  /// was applied without a lookup — see `customer_display_provider.dart`
+  /// #broadcastCartState.
+  final String? redeemedRewardNameEn;
+  final String? redeemedRewardNameKm;
   final int? tableId;
 
   /// Customer queue number, from 1 to 100.
@@ -118,6 +149,11 @@ class CartState {
     bool? loading,
     OrderMode? orderMode,
     int? customerId,
+    int? redeemedRewardId,
+    int? redeemedRewardPointsCost,
+    String? redeemedRewardNameEn,
+    String? redeemedRewardNameKm,
+    bool clearReward = false,
     int? tableId,
     int? waitingNumber,
     bool clearWaitingNumber = false,
@@ -131,10 +167,39 @@ class CartState {
       items: items ?? this.items,
       discount: discount ?? this.discount,
       discountType: discountType ?? this.discountType,
-      loyalty: loyalty ?? this.loyalty,
+      loyalty: (clearReward || clearCustomer) ? 0 : loyalty ?? this.loyalty,
       loading: loading ?? this.loading,
       orderMode: orderMode ?? this.orderMode,
       customerId: clearCustomer ? null : customerId ?? this.customerId,
+      // Clearing the customer also clears any redeemed reward — a reward
+      // can never legally have no customer attached (SaleService requires
+      // one), so an orphaned redeemedRewardId here would just fail at the
+      // next save.
+      redeemedRewardId: (clearReward || clearCustomer)
+          ? null
+          : redeemedRewardId ?? this.redeemedRewardId,
+      redeemedRewardPointsCost: (clearReward || clearCustomer)
+          ? 0
+          : redeemedRewardPointsCost ?? this.redeemedRewardPointsCost,
+      // NOT `redeemedRewardNameEn ?? this.redeemedRewardNameEn`: these two
+      // are nullable, and a real reward can genuinely have no Khmer name —
+      // `??` couldn't tell "not passed, keep the old one" apart from
+      // "explicitly passed as null", so switching from a reward WITH a
+      // Khmer name to one withOUT kept the stale one. `applyReward` always
+      // passes `redeemedRewardId` together with both names in the same
+      // call, so its presence here is what signals "take these names
+      // as-is, including null" rather than "no reward-related change,
+      // preserve whatever's already on the cart".
+      redeemedRewardNameEn: (clearReward || clearCustomer)
+          ? null
+          : redeemedRewardId != null
+              ? redeemedRewardNameEn
+              : this.redeemedRewardNameEn,
+      redeemedRewardNameKm: (clearReward || clearCustomer)
+          ? null
+          : redeemedRewardId != null
+              ? redeemedRewardNameKm
+              : this.redeemedRewardNameKm,
       tableId: clearTable ? null : tableId ?? this.tableId,
       waitingNumber:
           clearWaitingNumber ? null : waitingNumber ?? this.waitingNumber,
@@ -337,7 +402,8 @@ class CartNotifier extends StateNotifier<CartState> {
   /// hiccup talking to `service` (e.g. the ApiCartService network round
   /// trip) would silently stop new items from ever being restored, or
   /// leave stale items frozen in the snapshot forever.
-  Future<void> _syncService(Future<void> Function() action, String label) async {
+  Future<void> _syncService(
+      Future<void> Function() action, String label) async {
     try {
       await action();
     } catch (e) {
@@ -412,6 +478,7 @@ class CartNotifier extends StateNotifier<CartState> {
     int? waitingNumber,
     int? heldTicketId,
     int? tableId,
+    int? customerId,
     double? discount,
     DiscountType? discountType,
   }) async {
@@ -422,6 +489,7 @@ class CartNotifier extends StateNotifier<CartState> {
         waitingNumber: waitingNumber,
         heldTicketId: heldTicketId,
         tableId: tableId,
+        customerId: customerId,
         discount: discount,
         discountType: discountType,
       );
@@ -438,11 +506,11 @@ class CartNotifier extends StateNotifier<CartState> {
   /// as several lines with different modifier selections — optionally
   /// excluding one line (used by [setItemQuantity] so a line's own current
   /// qty isn't double-counted against itself when computing its new total).
-  int _cartQtyForProduct(int productId, {String? excludingLineId}) =>
-      state.items
-          .where((item) =>
-              item.product.id == productId && item.id != excludingLineId)
-          .fold(0, (int sum, item) => sum + item.qty);
+  int _cartQtyForProduct(int productId, {String? excludingLineId}) => state
+      .items
+      .where(
+          (item) => item.product.id == productId && item.id != excludingLineId)
+      .fold(0, (int sum, item) => sum + item.qty);
 
   /// Returns null if [product] can supply [desiredTotalQty] units across the
   /// whole cart — always true when it doesn't track inventory, matching the
@@ -589,8 +657,8 @@ class CartNotifier extends StateNotifier<CartState> {
   /// way `frontend_flutter_qr_menu`'s cart provider merges by
   /// `selectionKey` on every add.
   List<CartItem> _mergeIntoLines(List<CartItem> items, CartItem item) {
-    final idx =
-        items.indexWhere((existing) => existing.selectionKey == item.selectionKey);
+    final idx = items
+        .indexWhere((existing) => existing.selectionKey == item.selectionKey);
     if (idx < 0) {
       return <CartItem>[...items, item];
     }
@@ -783,8 +851,7 @@ class CartNotifier extends StateNotifier<CartState> {
       list[idx] = updated;
       state = state.copyWith(items: list);
       await persistCart();
-      await _syncService(
-          () => service.saveCartItems(state.items), 'increment');
+      await _syncService(() => service.saveCartItems(state.items), 'increment');
     } catch (e) {
       debugPrint('Cart increment failed: $e');
     } finally {
@@ -908,7 +975,8 @@ class CartNotifier extends StateNotifier<CartState> {
       list[idx] = updated;
       state = state.copyWith(items: list);
       await persistCart();
-      await _syncService(() => service.saveCartItems(state.items), 'note update');
+      await _syncService(
+          () => service.saveCartItems(state.items), 'note update');
     } catch (e) {
       debugPrint('Cart note update failed: $e');
     } finally {
@@ -997,6 +1065,29 @@ class CartNotifier extends StateNotifier<CartState> {
     persistCart();
   }
 
+  /// Redeems [reward] on this cart — [discountAmount] (already resolved
+  /// against this cart's subtotal for a PERCENT reward, see
+  /// RewardPickerDialog) lands in the pre-existing [CartState.loyalty]
+  /// field so the totals/CartFooter math that already subtracts it just
+  /// works; [reward]'s id/points cost are tracked separately so checkout
+  /// can send `redeemedRewardId` and the receipt can show what was spent.
+  void applyReward(Reward reward, double discountAmount) {
+    state = state.copyWith(
+      redeemedRewardId: reward.id,
+      redeemedRewardPointsCost: reward.pointsCost,
+      redeemedRewardNameEn: reward.nameEn,
+      redeemedRewardNameKm: reward.nameKm,
+      loyalty: discountAmount,
+    );
+    persistCart();
+  }
+
+  /// Clears any redeemed reward (and its cash value) without touching the customer.
+  void clearReward() {
+    state = state.copyWith(clearReward: true);
+    persistCart();
+  }
+
   /// Reverts the cart to a walk-in (no customer) sale.
   void clearCustomer() {
     state = state.copyWith(clearCustomer: true);
@@ -1016,7 +1107,6 @@ class CartNotifier extends StateNotifier<CartState> {
     state = state.copyWith(clearTable: true);
     persistCart();
   }
-
 }
 
 // ══ SWITCH POINT (assembly) ═══════════════════════════════════════════

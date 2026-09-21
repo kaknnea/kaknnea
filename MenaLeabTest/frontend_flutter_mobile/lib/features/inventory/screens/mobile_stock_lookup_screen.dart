@@ -39,6 +39,10 @@ class _MobileStockLookupScreenState
   @override
   void initState() {
     super.initState();
+    // Counts/picks from the WHOLE catalog. It used to get that for free from
+    // the register's grid; the grid now keeps only the pages it has scrolled
+    // through, so load it here — as `MobileCreateRecipeScreen` already does.
+    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
     _searchCtl.addListener(() {
       _debounce?.cancel();
       _debounce = Timer(const Duration(milliseconds: 250), () {

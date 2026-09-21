@@ -1040,6 +1040,18 @@ abstract class AppLocalizations {
   /// **'Select customer'**
   String get cartSelectCustomer;
 
+  /// No description provided for @combinedBillCustomerScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is paying?'**
+  String get combinedBillCustomerScreenTitle;
+
+  /// No description provided for @combinedBillCustomerScreenSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'These tables don\'t already share one customer — pick who this combined bill is charged to, or continue as walk-in.'**
+  String get combinedBillCustomerScreenSubtitle;
+
   /// No description provided for @cartSelectTable.
   ///
   /// In en, this message translates to:
@@ -2743,6 +2755,115 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Balance'**
   String get customerManagementBalanceLabel;
+
+  /// No description provided for @customerManagementLoyaltyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyalty Points'**
+  String get customerManagementLoyaltyTitle;
+
+  /// No description provided for @customerManagementLoyaltyBalanceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Points Balance'**
+  String get customerManagementLoyaltyBalanceLabel;
+
+  /// No description provided for @customerManagementLoyaltyNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No point activity yet'**
+  String get customerManagementLoyaltyNoActivity;
+
+  /// No description provided for @customerManagementLoyaltyRecentActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Activity'**
+  String get customerManagementLoyaltyRecentActivity;
+
+  /// No description provided for @customerManagementLoyaltyViewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'View history'**
+  String get customerManagementLoyaltyViewHistory;
+
+  /// No description provided for @customerManagementLoyaltyHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Points History'**
+  String get customerManagementLoyaltyHistoryTitle;
+
+  /// No description provided for @customerManagementLoyaltyRewardsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewards'**
+  String get customerManagementLoyaltyRewardsSection;
+
+  /// No description provided for @customerManagementLoyaltyHistorySection.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get customerManagementLoyaltyHistorySection;
+
+  /// No description provided for @customerManagementLoyaltyBalanceAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance {points}'**
+  String customerManagementLoyaltyBalanceAfter(Object points);
+
+  /// No description provided for @customerManagementLoyaltyRewardProgressTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'/{cost} Points'**
+  String customerManagementLoyaltyRewardProgressTotal(Object cost);
+
+  /// No description provided for @customerManagementLoyaltyRewardPointsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} points more to reach {reward}'**
+  String customerManagementLoyaltyRewardPointsMore(
+      Object remaining, Object reward);
+
+  /// No description provided for @customerManagementLoyaltyRewardReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Enough points to redeem {reward}'**
+  String customerManagementLoyaltyRewardReady(Object reward);
+
+  /// No description provided for @customerManagementLoyaltyRewardDiscountOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} off'**
+  String customerManagementLoyaltyRewardDiscountOff(Object value);
+
+  /// No description provided for @customerManagementLoyaltyTxEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get customerManagementLoyaltyTxEarned;
+
+  /// No description provided for @customerManagementLoyaltyTxRedeemed.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeemed'**
+  String get customerManagementLoyaltyTxRedeemed;
+
+  /// No description provided for @customerManagementLoyaltyTxAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual adjustment'**
+  String get customerManagementLoyaltyTxAdjusted;
+
+  /// No description provided for @customerManagementLoyaltyTxEarnReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund reversal'**
+  String get customerManagementLoyaltyTxEarnReverse;
+
+  /// No description provided for @customerManagementLoyaltyTxRedeemReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward restored'**
+  String get customerManagementLoyaltyTxRedeemReverse;
 
   /// No description provided for @customerManagementLimitPrefix.
   ///
@@ -4485,6 +4606,18 @@ abstract class AppLocalizations {
   /// **'New Sale'**
   String get paymentScreenNewSale;
 
+  /// No description provided for @paymentScreenPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing…'**
+  String get paymentScreenPrinting;
+
+  /// No description provided for @paymentScreenAutoPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-print failed. Check the printer, then tap Print Receipt to try again.'**
+  String get paymentScreenAutoPrintFailed;
+
   /// No description provided for @paymentScreenTryAgain.
   ///
   /// In en, this message translates to:
@@ -5249,6 +5382,12 @@ abstract class AppLocalizations {
   /// **'Pay Combined ({count})'**
   String openTicketPagePayCombinedButton(Object count);
 
+  /// No description provided for @openTicketPageCreditCombinedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Combined ({count})'**
+  String openTicketPageCreditCombinedButton(Object count);
+
   /// No description provided for @paginationFirstPage.
   ///
   /// In en, this message translates to:
@@ -5698,6 +5837,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Low stock alert'**
   String get posSettingsScreenLowStockAlert;
+
+  /// No description provided for @posSettingsScreenLoyalty.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyalty'**
+  String get posSettingsScreenLoyalty;
+
+  /// No description provided for @posSettingsScreenLoyaltyEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable loyalty points'**
+  String get posSettingsScreenLoyaltyEnabled;
+
+  /// No description provided for @posSettingsScreenLoyaltyEnabledSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turns off earning and redemption everywhere in the POS without losing any existing balances or history'**
+  String get posSettingsScreenLoyaltyEnabledSubtitle;
+
+  /// No description provided for @posSettingsScreenLoyaltyEarnRateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency units per 1 point earned'**
+  String get posSettingsScreenLoyaltyEarnRateLabel;
+
+  /// No description provided for @posSettingsScreenLoyaltyMinRedeemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum points balance required to redeem any reward'**
+  String get posSettingsScreenLoyaltyMinRedeemLabel;
+
+  /// No description provided for @posSettingsScreenLoyaltyCombinedRedeemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow loyalty on combined-table payments'**
+  String get posSettingsScreenLoyaltyCombinedRedeemLabel;
+
+  /// No description provided for @posSettingsScreenLoyaltyCombinedRedeemSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, paying several tables together never shows a customer/reward step and never earns points, even if a table already has a customer'**
+  String get posSettingsScreenLoyaltyCombinedRedeemSubtitle;
 
   /// No description provided for @posSettingsScreenPaperWidth.
   ///
@@ -6940,6 +7121,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No customers found'**
   String get cartPanelNoCustomersFound;
+
+  /// No description provided for @loyaltyRedeemRewardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem a Reward'**
+  String get loyaltyRedeemRewardTitle;
+
+  /// No description provided for @loyaltyPointsBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Points balance: {points}'**
+  String loyaltyPointsBalance(Object points);
+
+  /// No description provided for @loyaltyLoadRewardsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load rewards: {error}'**
+  String loyaltyLoadRewardsFailed(Object error);
+
+  /// No description provided for @loyaltyNoRewardsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No rewards available'**
+  String get loyaltyNoRewardsAvailable;
+
+  /// No description provided for @loyaltyRewardCost.
+  ///
+  /// In en, this message translates to:
+  /// **'{points} points'**
+  String loyaltyRewardCost(Object points);
+
+  /// No description provided for @loyaltyRewardMinOrderRequirement.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires {amount} order total'**
+  String loyaltyRewardMinOrderRequirement(Object amount);
+
+  /// No description provided for @loyaltyRedeemRewardButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem Reward'**
+  String get loyaltyRedeemRewardButton;
+
+  /// No description provided for @loyaltyRewardDiscountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward'**
+  String get loyaltyRewardDiscountLabel;
+
+  /// No description provided for @loyaltyClearRewardButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reward'**
+  String get loyaltyClearRewardButton;
+
+  /// No description provided for @loyaltyPointsEarnedReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Points Earned'**
+  String get loyaltyPointsEarnedReceipt;
+
+  /// No description provided for @loyaltyUpdatedBalanceReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated Balance'**
+  String get loyaltyUpdatedBalanceReceipt;
+
+  /// No description provided for @loyaltyRewardRedeemedReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward Redeemed'**
+  String get loyaltyRewardRedeemedReceipt;
+
+  /// No description provided for @rewardsManagementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewards'**
+  String get rewardsManagementTitle;
+
+  /// No description provided for @rewardsManagementAddTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add reward'**
+  String get rewardsManagementAddTooltip;
+
+  /// No description provided for @rewardsManagementEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No rewards yet'**
+  String get rewardsManagementEmpty;
+
+  /// No description provided for @rewardsManagementLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load rewards: {error}'**
+  String rewardsManagementLoadFailed(Object error);
+
+  /// No description provided for @rewardsManagementPointsCostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Points Cost'**
+  String get rewardsManagementPointsCostLabel;
+
+  /// No description provided for @rewardsManagementDiscountTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount Type'**
+  String get rewardsManagementDiscountTypeLabel;
+
+  /// No description provided for @rewardsManagementDiscountTypeFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Amount'**
+  String get rewardsManagementDiscountTypeFixed;
+
+  /// No description provided for @rewardsManagementDiscountTypePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage'**
+  String get rewardsManagementDiscountTypePercent;
+
+  /// No description provided for @rewardsManagementDiscountValueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount Value'**
+  String get rewardsManagementDiscountValueLabel;
+
+  /// No description provided for @rewardsManagementMinOrderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Require minimum order amount'**
+  String get rewardsManagementMinOrderLabel;
+
+  /// No description provided for @rewardsManagementMinOrderAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum Order Amount'**
+  String get rewardsManagementMinOrderAmountLabel;
+
+  /// No description provided for @rewardsManagementMinOrderSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}+ order'**
+  String rewardsManagementMinOrderSubtitle(Object amount);
+
+  /// No description provided for @rewardsManagementEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Reward'**
+  String get rewardsManagementEditTitle;
+
+  /// No description provided for @rewardsManagementAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Reward'**
+  String get rewardsManagementAddTitle;
+
+  /// No description provided for @rewardsManagementSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save reward: {error}'**
+  String rewardsManagementSaveFailed(Object error);
+
+  /// No description provided for @rewardsManagementPointsCostSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{points} points'**
+  String rewardsManagementPointsCostSubtitle(Object points);
 
   /// No description provided for @cartPanelFooterCharge.
   ///

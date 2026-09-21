@@ -232,6 +232,10 @@ class ReceiptViewModel {
     this.remainingBalance,
     this.isBill = false,
     this.isDineIn = false,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
   });
 
   final AppLanguage language;
@@ -324,6 +328,28 @@ class ReceiptViewModel {
   /// cashier can identify the order at a glance. Not rendered on a normal
   /// paid receipt, whose existing (smaller) table row is unchanged.
   final bool isDineIn;
+
+  /// The reward redeemed on this sale, if any — printed under the totals
+  /// alongside [pointsRedeemed]/[pointsEarned]/[customerLoyaltyPoints].
+  /// Null/zero for a sale with no customer or no loyalty activity, in which
+  /// case every renderer (PDF, ESC/POS, Khmer bitmap) omits the section
+  /// entirely rather than printing zeroed-out loyalty lines.
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+
+  /// Points earned by this specific sale — only meaningful on the actual
+  /// paid receipt, never on a pre-payment [isBill] preview.
+  final int pointsEarned;
+
+  /// The customer's points balance right after this sale settled — null if
+  /// no customer is attached.
+  final int? customerLoyaltyPoints;
+
+  /// True once there's anything loyalty-related worth printing — a single
+  /// switch every renderer uses instead of each re-deriving the same
+  /// "any of these four fields non-empty" check.
+  bool get hasLoyaltyActivity =>
+      customerLoyaltyPoints != null && (pointsEarned > 0 || pointsRedeemed > 0);
 
   /// Whether this receipt has any Khmer text in it (Khmer UI language, or a
   /// Khmer-only line/customer/business name) — the printing pipeline uses
@@ -531,6 +557,10 @@ class ReceiptViewModel {
           ? creditStatusLabel(l10n, r.creditStatus)
           : null,
       remainingBalance: r.remainingBalance,
+      redeemedRewardName: r.redeemedRewardName,
+      pointsRedeemed: r.pointsRedeemed,
+      pointsEarned: r.pointsEarned,
+      customerLoyaltyPoints: r.customerLoyaltyPoints,
     );
   }
 
@@ -566,6 +596,10 @@ class ReceiptViewModel {
     String? paymentMethodLabel,
     bool isBill = false,
     bool isDineIn = false,
+    String? redeemedRewardName,
+    int pointsRedeemed = 0,
+    int pointsEarned = 0,
+    int? customerLoyaltyPoints,
   }) {
     final computedSubtotal =
         subtotal > 0 ? subtotal : items.fold(0.0, (s, i) => s + i.lineTotal);
@@ -578,6 +612,10 @@ class ReceiptViewModel {
       invoiceNumber: invoiceNumber ?? 'N/A',
       isBill: isBill,
       isDineIn: isDineIn,
+      redeemedRewardName: redeemedRewardName,
+      pointsRedeemed: pointsRedeemed,
+      pointsEarned: pointsEarned,
+      customerLoyaltyPoints: customerLoyaltyPoints,
       date: saleDate ?? '',
       time: saleTime ?? '',
       cashierName: cashierName.isNotEmpty ? cashierName : null,
@@ -667,6 +705,17 @@ class ReceiptViewModel {
     String? paymentMethodLabel,
     bool isBill = false,
     bool isDineIn = false,
+    // ── Customer loyalty (see SaleService#applyRewardAcrossBill,
+    // DiningSessionDtos.BillReceiptResponse/CombinedBillReceiptResponse) —
+    // all default to "nothing redeemed/earned" so a bill with no customer
+    // attached (still the common case) renders exactly as before this
+    // existed. ──
+    double discountAmount = 0,
+    String? redeemedRewardName,
+    int pointsRedeemed = 0,
+    int pointsEarned = 0,
+    int? customerLoyaltyPoints,
+    String? customerName,
   }) {
     return ReceiptViewModel(
       language: language,
@@ -675,6 +724,12 @@ class ReceiptViewModel {
       phone: businessPhone,
       website: website,
       invoiceNumber: invoiceNumber ?? 'N/A',
+      discountAmount: discountAmount,
+      redeemedRewardName: redeemedRewardName,
+      pointsRedeemed: pointsRedeemed,
+      pointsEarned: pointsEarned,
+      customerLoyaltyPoints: customerLoyaltyPoints,
+      customerName: customerName,
       isBill: isBill,
       isDineIn: isDineIn,
       date: saleDate ?? '',

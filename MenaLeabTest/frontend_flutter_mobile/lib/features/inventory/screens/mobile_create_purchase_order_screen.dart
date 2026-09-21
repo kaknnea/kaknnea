@@ -56,6 +56,9 @@ class _MobileCreatePurchaseOrderScreenState
     Future.microtask(() {
       ref.read(suppliersProvider.notifier).loadSuppliers();
       ref.read(locationsProvider.notifier).loadLocations();
+      // The product picker lists the WHOLE catalog (the register's grid now
+      // keeps only the pages it has scrolled through).
+      ref.read(productsProvider.notifier).loadProducts();
     });
   }
 

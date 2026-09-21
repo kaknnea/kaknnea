@@ -63,6 +63,10 @@ public class Customer extends BaseEntity {
     @Column(name = "credit_hold", nullable = false, columnDefinition = "TINYINT(1) DEFAULT 0")
     private boolean creditHold = false;
 
+    /** Matches the Flutter POS's Customer.loyaltyPoints field/JSON key exactly (customer_models.dart). */
+    @Column(name = "loyalty_points", nullable = false, columnDefinition = "INT DEFAULT 0")
+    private int loyaltyPoints = 0;
+
     @OneToOne(mappedBy = "customer", cascade = CascadeType.ALL, orphanRemoval = true)
     private CustomerCreditAccount creditAccount;
 

@@ -126,7 +126,8 @@ class _FakeDiningSessionService extends DiningSessionService {
 
   @override
   Future<SessionBillReceipt> payOpenBill(
-          int sessionId, List<Map<String, dynamic>> payments) =>
+          int sessionId, List<Map<String, dynamic>> payments,
+          {int? customerId, int? redeemedRewardId}) =>
       throw UnimplementedError();
 
   @override
@@ -139,7 +140,16 @@ class _FakeDiningSessionService extends DiningSessionService {
 
   @override
   Future<CombinedBillReceipt> payCombined(
-          List<int> sessionIds, List<Map<String, dynamic>> payments) =>
+          List<int> sessionIds, List<Map<String, dynamic>> payments,
+          {int? customerId, int? redeemedRewardId}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<CombinedBillCreditReceipt> creditCombined(List<int> sessionIds,
+          {required int customerId,
+          String? dueDate,
+          String? expiresAt,
+          String? notes}) =>
       throw UnimplementedError();
 }
 

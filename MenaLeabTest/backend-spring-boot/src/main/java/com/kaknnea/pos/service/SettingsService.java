@@ -820,6 +820,10 @@ public class SettingsService {
         r.setKitchenPrinterName(s.getKitchenPrinterName());
         r.setLowStockAlert(s.isLowStockAlert());
         r.setLowStockAlertEmail(s.getLowStockAlertEmail());
+        r.setLoyaltyEnabled(s.isLoyaltyEnabled());
+        r.setLoyaltyEarnRate(s.getLoyaltyEarnRate());
+        r.setLoyaltyMinRedeemPoints(s.getLoyaltyMinRedeemPoints());
+        r.setLoyaltyCombinedRedeemEnabled(s.isLoyaltyCombinedRedeemEnabled());
         return r;
     }
 
@@ -841,6 +845,10 @@ public class SettingsService {
         if (request.getKitchenPrinterName() != null) s.setKitchenPrinterName(request.getKitchenPrinterName());
         if (request.getLowStockAlert() != null) s.setLowStockAlert(request.getLowStockAlert());
         if (request.getLowStockAlertEmail() != null) s.setLowStockAlertEmail(request.getLowStockAlertEmail());
+        if (request.getLoyaltyEnabled() != null) s.setLoyaltyEnabled(request.getLoyaltyEnabled());
+        if (request.getLoyaltyEarnRate() != null) s.setLoyaltyEarnRate(request.getLoyaltyEarnRate());
+        if (request.getLoyaltyMinRedeemPoints() != null) s.setLoyaltyMinRedeemPoints(request.getLoyaltyMinRedeemPoints());
+        if (request.getLoyaltyCombinedRedeemEnabled() != null) s.setLoyaltyCombinedRedeemEnabled(request.getLoyaltyCombinedRedeemEnabled());
         repository.save(s);
         return getPosSettings();
     }

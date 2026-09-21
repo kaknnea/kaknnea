@@ -57,20 +57,29 @@ class CustomerDisplayStatus {
 /// — this must stay a completely optional, non-blocking add-on, so no
 /// call site ever awaits these methods.
 class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
-  CustomerDisplayNotifier() : super(const CustomerDisplayStatus()) {
+  /// [relay] is only ever supplied by tests (a fake socket) — production
+  /// always uses the real [CustomerDisplayRelayClient].
+  CustomerDisplayNotifier({CustomerDisplayRelayClient? relay})
+    : _relay = relay ?? CustomerDisplayRelayClient(),
+      super(const CustomerDisplayStatus()) {
     _messageSubscription = _relay.messages.listen(_handleMessage);
     _stateSubscription = _relay.connectionStates.listen((connectionState) {
       state = state.copyWith(connectionState: connectionState);
     });
   }
 
-  final CustomerDisplayRelayClient _relay = CustomerDisplayRelayClient();
+  final CustomerDisplayRelayClient _relay;
   StreamSubscription<CustomerDisplayMessage>? _messageSubscription;
   StreamSubscription<CustomerDisplayConnectionState>? _stateSubscription;
 
   Future<void> startSession() async {
     final String sessionCode = _generateSessionCode();
     state = CustomerDisplayStatus(sessionCode: sessionCode);
+    // A fresh pairing session (new QR code) shouldn't hand a newly-joined
+    // display a payload left over from whatever the previous session last
+    // showed — that display hasn't even connected yet, nothing to catch up
+    // on.
+    _lastPayload = null;
 
     try {
       await _relay.connect(
@@ -88,28 +97,35 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
     state = const CustomerDisplayStatus();
   }
 
-  void broadcastCartState(
-    CartState cart, {
-    required String currencySymbol,
-  }) {
+  void broadcastCartState(CartState cart, {required String currencySymbol}) {
     _send(<String, dynamic>{
       'type': 'cart_update',
       'orderMode': cart.orderMode.name,
       if (cart.tableId != null) 'tableId': cart.tableId,
       'items': cart.items
-          .map((CartItem item) => <String, dynamic>{
-                'nameEn': item.product.nameEn,
-                'nameKm': item.product.nameKm,
-                'qty': item.qty,
-                'unitPrice': item.unitPrice,
-                'lineTotal': item.lineTotal,
-                if (item.modifierSummaryText.isNotEmpty)
-                  'modifiers': item.modifierSummaryText,
-              })
+          .map(
+            (CartItem item) => <String, dynamic>{
+              'nameEn': item.product.nameEn,
+              'nameKm': item.product.nameKm,
+              'qty': item.qty,
+              'unitPrice': item.unitPrice,
+              'lineTotal': item.lineTotal,
+              if (item.modifierSummaryText.isNotEmpty)
+                'modifiers': item.modifierSummaryText,
+            },
+          )
           .toList(),
       'subtotal': cart.total,
       'taxAmount': cart.taxAmount,
       'discountAmount': cart.discountAmount,
+      // The redeemed loyalty reward's cash value and name — a SEPARATE
+      // deduction from `discountAmount` above (a plain manual discount);
+      // see CartState.loyalty/.finalTotal. Sent unconditionally (0/null
+      // when none), same convention as every other field here — the
+      // customer display decides whether to show a reward row.
+      'loyaltyAmount': cart.loyalty,
+      'redeemedRewardNameEn': cart.redeemedRewardNameEn,
+      'redeemedRewardNameKm': cart.redeemedRewardNameKm,
       'total': cart.finalTotal,
       'currencySymbol': currencySymbol,
     });
@@ -160,7 +176,19 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
     _send(const <String, dynamic>{'type': 'idle'});
   }
 
+  /// The last payload handed to [_send] (whichever `broadcast*` method sent
+  /// it most recently — cart_update, payment_pending, payment_split_update,
+  /// payment_completed, or idle), so a display that (re)connects mid-order
+  /// can be caught up immediately below, instead of showing stale/blank
+  /// content until the next cart mutation happens to fire. The backend relay
+  /// itself keeps no history — see CustomerDisplayWebSocketHandler's class
+  /// doc comment ("never parses... the message schema is owned entirely by
+  /// the two Flutter apps") — so replaying state on reconnect is this app's
+  /// job.
+  Map<String, dynamic>? _lastPayload;
+
   void _send(Map<String, dynamic> payload) {
+    _lastPayload = payload;
     if (!state.isActive) {
       return;
     }
@@ -174,6 +202,10 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
         break;
       case 'display_connected':
         state = state.copyWith(displayConnected: true, clearError: true);
+        final lastPayload = _lastPayload;
+        if (lastPayload != null) {
+          _relay.sendJson(lastPayload);
+        }
         break;
       case 'display_disconnected':
         state = state.copyWith(displayConnected: false);
@@ -205,7 +237,7 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
 }
 
 final StateNotifierProvider<CustomerDisplayNotifier, CustomerDisplayStatus>
-    customerDisplayProvider =
+customerDisplayProvider =
     StateNotifierProvider<CustomerDisplayNotifier, CustomerDisplayStatus>(
-  (ref) => CustomerDisplayNotifier(),
-);
+      (ref) => CustomerDisplayNotifier(),
+    );

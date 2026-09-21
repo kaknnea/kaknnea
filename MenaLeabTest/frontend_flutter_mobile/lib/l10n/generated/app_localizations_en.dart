@@ -943,6 +943,106 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginScreenRegisterLink => 'Register';
 
   @override
+  String get loyaltyRedeemRewardTitle => 'Redeem Reward';
+
+  @override
+  String loyaltyPointsBalance(Object points) {
+    return 'Points balance: $points';
+  }
+
+  @override
+  String loyaltyLoadRewardsFailed(Object error) {
+    return 'Failed to load rewards: $error';
+  }
+
+  @override
+  String get loyaltyNoRewardsAvailable => 'No rewards available';
+
+  @override
+  String loyaltyRewardCost(Object points) {
+    return '$points points';
+  }
+
+  @override
+  String loyaltyRewardMinOrderRequirement(Object amount) {
+    return 'Requires $amount order total';
+  }
+
+  @override
+  String get loyaltyRedeemRewardButton => 'Redeem Reward';
+
+  @override
+  String get loyaltyRewardDiscountLabel => 'Reward';
+
+  @override
+  String get loyaltyClearRewardButton => 'Remove Reward';
+
+  @override
+  String get loyaltyPointsEarnedReceipt => 'Points Earned';
+
+  @override
+  String get loyaltyUpdatedBalanceReceipt => 'Updated Balance';
+
+  @override
+  String get loyaltyRewardRedeemedReceipt => 'Reward Redeemed';
+
+  @override
+  String get rewardsManagementTitle => 'Rewards';
+
+  @override
+  String get rewardsManagementAddTooltip => 'Add reward';
+
+  @override
+  String get rewardsManagementEmpty => 'No rewards yet';
+
+  @override
+  String rewardsManagementLoadFailed(Object error) {
+    return 'Failed to load rewards: $error';
+  }
+
+  @override
+  String get rewardsManagementPointsCostLabel => 'Points Cost';
+
+  @override
+  String get rewardsManagementDiscountTypeLabel => 'Discount Type';
+
+  @override
+  String get rewardsManagementDiscountTypeFixed => 'Fixed Amount';
+
+  @override
+  String get rewardsManagementDiscountTypePercent => 'Percentage';
+
+  @override
+  String get rewardsManagementDiscountValueLabel => 'Discount Value';
+
+  @override
+  String get rewardsManagementMinOrderLabel => 'Require minimum order amount';
+
+  @override
+  String get rewardsManagementMinOrderAmountLabel => 'Minimum Order Amount';
+
+  @override
+  String rewardsManagementMinOrderSubtitle(Object amount) {
+    return '$amount+ order';
+  }
+
+  @override
+  String get rewardsManagementEditTitle => 'Edit Reward';
+
+  @override
+  String get rewardsManagementAddTitle => 'Add Reward';
+
+  @override
+  String rewardsManagementSaveFailed(Object error) {
+    return 'Failed to save reward: $error';
+  }
+
+  @override
+  String rewardsManagementPointsCostSubtitle(Object points) {
+    return '$points points';
+  }
+
+  @override
   String get createEmployeeSelectExistingAccountError =>
       'Select an existing user account to link';
 
@@ -1416,6 +1516,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customerManagementBalanceLabel => 'Balance';
+
+  @override
+  String get customerManagementLoyaltyTitle => 'Loyalty Points';
+
+  @override
+  String get customerManagementLoyaltyBalanceLabel => 'Points Balance';
+
+  @override
+  String get customerManagementLoyaltyNoActivity => 'No point activity yet';
+
+  @override
+  String get customerManagementLoyaltyRecentActivity => 'Recent Activity';
+
+  @override
+  String get customerManagementLoyaltyViewHistory => 'View history';
+
+  @override
+  String get customerManagementLoyaltyHistoryTitle => 'Points History';
+
+  @override
+  String get customerManagementLoyaltyRewardsSection => 'Rewards';
+
+  @override
+  String get customerManagementLoyaltyHistorySection => 'History';
+
+  @override
+  String customerManagementLoyaltyBalanceAfter(Object points) {
+    return 'Balance $points';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardProgressTotal(Object cost) {
+    return '/$cost Points';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardPointsMore(
+    Object remaining,
+    Object reward,
+  ) {
+    return '$remaining points more to reach $reward';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardReady(Object reward) {
+    return 'Enough points to redeem $reward';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardDiscountOff(Object value) {
+    return '$value off';
+  }
+
+  @override
+  String get customerManagementLoyaltyTxEarned => 'Earned';
+
+  @override
+  String get customerManagementLoyaltyTxRedeemed => 'Redeemed';
+
+  @override
+  String get customerManagementLoyaltyTxAdjusted => 'Manual adjustment';
+
+  @override
+  String get customerManagementLoyaltyTxEarnReverse => 'Refund reversal';
+
+  @override
+  String get customerManagementLoyaltyTxRedeemReverse => 'Reward restored';
 
   @override
   String get customerManagementLimitPrefix => 'Limit:';
@@ -2277,6 +2444,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentScreenTotalDue => 'Total Due';
 
   @override
+  String get paymentScreenAttachCustomerForLoyalty =>
+      'Attach Customer for Loyalty';
+
+  @override
   String get paymentScreenCashReceived => 'Cash Received';
 
   @override
@@ -2342,6 +2513,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paymentScreenNewSale => 'New Sale';
+
+  @override
+  String get paymentScreenPrinting => 'Printing…';
+
+  @override
+  String get paymentScreenAutoPrintFailed =>
+      'Auto-print failed. Check the printer, then tap Print Receipt to try again.';
 
   @override
   String get paymentScreenTryAgain => 'Try Again';
@@ -4794,4 +4972,159 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get itemManagementUnitDefaultOption => 'Default (EACH)';
+
+  @override
+  String get combinedBillCustomerScreenTitle => 'Who is paying?';
+
+  @override
+  String get combinedBillCustomerScreenSubtitle =>
+      'These tables don\'t already share one customer — pick who this combined bill is charged to, or continue as walk-in.';
+
+  @override
+  String get openTicketPageCombineTables => 'Combine Tables';
+
+  @override
+  String get openTicketPageCombineTablesHint =>
+      'Select 2 or more tables to pay together';
+
+  @override
+  String openTicketPagePayCombinedButton(Object count) {
+    return 'Pay Combined ($count)';
+  }
+
+  @override
+  String openTicketPageCreditCombinedButton(Object count) {
+    return 'Credit Combined ($count)';
+  }
+
+  @override
+  String receiptOrderRound(Object roundNumber) {
+    return 'Order $roundNumber';
+  }
+
+  @override
+  String get posSettingsScreenLoyalty => 'Loyalty';
+
+  @override
+  String get posSettingsScreenLoyaltyEnabled => 'Enable loyalty points';
+
+  @override
+  String get posSettingsScreenLoyaltyEnabledSubtitle =>
+      'Turns off earning and redemption everywhere in the POS without losing any existing balances or history';
+
+  @override
+  String get posSettingsScreenLoyaltyEarnRateLabel =>
+      'Currency units per 1 point earned';
+
+  @override
+  String get posSettingsScreenLoyaltyMinRedeemLabel =>
+      'Minimum points balance required to redeem any reward';
+
+  @override
+  String get posSettingsScreenLoyaltyCombinedRedeemLabel =>
+      'Allow loyalty on combined-table payments';
+
+  @override
+  String get posSettingsScreenLoyaltyCombinedRedeemSubtitle =>
+      'When off, paying several tables together never shows a customer/reward step and never earns points, even if a table already has a customer';
+
+  @override
+  String get posSettingsScreenLoyaltyEarnRateInvalid =>
+      'Currency units per point must be a whole number of at least 1';
+
+  @override
+  String get posSettingsScreenLoyaltyMinRedeemInvalid =>
+      'Minimum points must be a whole number, 0 or more';
+
+  @override
+  String get itemManagementGenerateSkuTooltip => 'Generate SKU';
+
+  @override
+  String get itemManagementGenerateBarcodeTooltip => 'Generate barcode';
+
+  @override
+  String get itemManagementGenerateFailed => 'Couldn\'t generate a value';
+
+  @override
+  String get formMenuUrl => 'Menu URL';
+
+  @override
+  String get formMenuUrlHint =>
+      'e.g. https://menu.example.com — used to build each table\'s QR code';
+
+  @override
+  String get settingsDisplayExchangeRate => 'Display Exchange Rate (KHR)';
+
+  @override
+  String get settingsDisplayExchangeRateHelp =>
+      'Shown as an informational USD amount on KHR receipts and bills. Saved on this device only — does not affect payment totals.';
+
+  @override
+  String get creditPaymentReceiptTitle => 'CREDIT PAYMENT';
+
+  @override
+  String get creditPaymentReceiptCreditSaleLabel => 'Credit Sale';
+
+  @override
+  String get creditPaymentReceiptPreviousBalanceLabel => 'Previous Balance';
+
+  @override
+  String get creditPaymentReceiptPaymentLabel => 'Payment';
+
+  @override
+  String get receiptsScreenViewModeTicket => 'Ticket';
+
+  @override
+  String get receiptsScreenViewModeBill => 'Bill';
+
+  @override
+  String get receiptsScreenViewModeCombinedBill => 'CBill';
+
+  @override
+  String receiptsScreenBillTableLabel(Object tableNumber) {
+    return 'Table $tableNumber';
+  }
+
+  @override
+  String receiptsScreenBillTicketCount(Object count) {
+    return '$count tickets';
+  }
+
+  @override
+  String receiptsScreenCombinedBillTableCount(Object count) {
+    return '$count tables';
+  }
+
+  @override
+  String receiptsScreenBillNumber(String billNumber) {
+    return 'Bill: $billNumber';
+  }
+
+  @override
+  String get receiptsScreenRecordPaymentAction => 'Record Payment';
+
+  @override
+  String get receiptsScreenRestoreAction => 'Restore';
+
+  @override
+  String receiptsScreenRestoreConfirmPrefix(Object reference) {
+    return 'Restore $reference back to an active ticket?';
+  }
+
+  @override
+  String get receiptsScreenConfirmRestoreButton => 'Confirm Restore';
+
+  @override
+  String get receiptsScreenRestoreSubmitted => 'Ticket restored';
+
+  @override
+  String get modifierSheetApplyToAll => 'Apply to all';
+
+  @override
+  String get modifierSheetCustomizeEach => 'Customize each';
+
+  @override
+  String modifierSheetUnitNumber(Object number) {
+    return 'Unit $number';
+  }
 }

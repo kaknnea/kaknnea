@@ -37,6 +37,8 @@ public class SaleDtos {
         private BigDecimal otherCharge = BigDecimal.ZERO;
         private BigDecimal depositAmount = BigDecimal.ZERO;
         private BigDecimal invoiceDiscount = BigDecimal.ZERO;
+        /** Null clears any previously-applied reward. See LoyaltyService#applyReward. */
+        private Long redeemedRewardId;
         private double taxRate = 0.0;
         private String clientRef;
         private String orderMode;
@@ -68,6 +70,13 @@ public class SaleDtos {
         private BigDecimal taxAmount;
         private BigDecimal grandTotal;
         private BigDecimal paidAmount;
+        private Long redeemedRewardId;
+        private String redeemedRewardName;
+        private int pointsRedeemed;
+        /** Points earned by this specific sale — only meaningful once the sale is PAID; 0 before then. Set by SaleService#pay for the receipt. */
+        private int pointsEarned;
+        /** The customer's points balance right after this sale settled — null if no customer is attached. */
+        private Integer customerLoyaltyPoints;
         private BigDecimal deliveryCharge;
         private BigDecimal otherCharge;
         private BigDecimal depositAmount;
@@ -143,6 +152,26 @@ public class SaleDtos {
         @Valid
         @NotNull
         private List<PaymentRequest> payments;
+
+        /**
+         * Redeems this reward as part of settling a dining-session bill
+         * (SaleService#payDiningSessionBill/#payCombinedDiningSessionBills)
+         * — ignored by the plain single-sale {@code pay()}, which already
+         * resolves redemption earlier, at create/update time (see
+         * LoyaltyService#applyReward). Null clears/no-ops.
+         */
+        private Long redeemedRewardId;
+
+        /**
+         * Attaches this customer across every billable Sale in the bill
+         * that doesn't already have one, mirroring
+         * DiningSessionDtos.SessionCreditRequest#customerId's existing
+         * reasoning: a table's open orders don't necessarily already carry
+         * a customer. Required alongside redeemedRewardId if none of the
+         * billable Sales already has a customer attached; otherwise
+         * optional. Ignored by the plain single-sale {@code pay()}.
+         */
+        private Long customerId;
     }
 
     @Data

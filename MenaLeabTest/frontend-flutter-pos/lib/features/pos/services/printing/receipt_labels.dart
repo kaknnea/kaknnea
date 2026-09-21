@@ -58,6 +58,9 @@ class ReceiptLabels {
     required this.billCashierNotice,
     required this.dineIn,
     required this.orderRoundFormat,
+    required this.rewardRedeemed,
+    required this.pointsEarned,
+    required this.updatedBalance,
   });
 
   factory ReceiptLabels.fromL10n(AppLocalizations l10n) => ReceiptLabels(
@@ -97,6 +100,9 @@ class ReceiptLabels {
         billCashierNotice: l10n.receiptBillCashierNotice,
         dineIn: l10n.receiptDineIn,
         orderRoundFormat: l10n.receiptOrderRound,
+        rewardRedeemed: l10n.loyaltyRewardRedeemedReceipt,
+        pointsEarned: l10n.loyaltyPointsEarnedReceipt,
+        updatedBalance: l10n.loyaltyUpdatedBalanceReceipt,
       );
 
   final String invoiceNumber;
@@ -173,6 +179,13 @@ class ReceiptLabels {
   /// [ReceiptViewModel.roundGroups].
   final String Function(Object roundNumber) orderRoundFormat;
 
+  /// Customer loyalty section — only rendered when
+  /// [ReceiptViewModel.hasLoyaltyActivity] is true (see
+  /// `print_service.dart`/`escpos_receipt_builder.dart`).
+  final String rewardRedeemed;
+  final String pointsEarned;
+  final String updatedBalance;
+
   /// English fallback — used only where no [AppLocalizations] is available
   /// at all (there is currently no such call site in production code; this
   /// exists so a future test fixture or offline code path never crashes
@@ -215,6 +228,9 @@ class ReceiptLabels {
     dineIn: 'Dine In',
     creditStatus: 'Status',
     orderRoundFormat: _fallbackOrderRound,
+    rewardRedeemed: 'Reward Redeemed',
+    pointsEarned: 'Points Earned',
+    updatedBalance: 'Updated Balance',
   );
 
   static String _fallbackTel(Object phone) => 'Tel: $phone';

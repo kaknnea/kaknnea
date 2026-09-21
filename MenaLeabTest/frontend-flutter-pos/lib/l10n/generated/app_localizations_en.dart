@@ -490,6 +490,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cartSelectCustomer => 'Select customer';
 
   @override
+  String get combinedBillCustomerScreenTitle => 'Who is paying?';
+
+  @override
+  String get combinedBillCustomerScreenSubtitle =>
+      'These tables don\'t already share one customer — pick who this combined bill is charged to, or continue as walk-in.';
+
+  @override
   String get cartSelectTable => 'Select table';
 
   @override
@@ -1384,6 +1391,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customerManagementBalanceLabel => 'Balance';
+
+  @override
+  String get customerManagementLoyaltyTitle => 'Loyalty Points';
+
+  @override
+  String get customerManagementLoyaltyBalanceLabel => 'Points Balance';
+
+  @override
+  String get customerManagementLoyaltyNoActivity => 'No point activity yet';
+
+  @override
+  String get customerManagementLoyaltyRecentActivity => 'Recent Activity';
+
+  @override
+  String get customerManagementLoyaltyViewHistory => 'View history';
+
+  @override
+  String get customerManagementLoyaltyHistoryTitle => 'Points History';
+
+  @override
+  String get customerManagementLoyaltyRewardsSection => 'Rewards';
+
+  @override
+  String get customerManagementLoyaltyHistorySection => 'History';
+
+  @override
+  String customerManagementLoyaltyBalanceAfter(Object points) {
+    return 'Balance $points';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardProgressTotal(Object cost) {
+    return '/$cost Points';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardPointsMore(
+      Object remaining, Object reward) {
+    return '$remaining points more to reach $reward';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardReady(Object reward) {
+    return 'Enough points to redeem $reward';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardDiscountOff(Object value) {
+    return '$value off';
+  }
+
+  @override
+  String get customerManagementLoyaltyTxEarned => 'Earned';
+
+  @override
+  String get customerManagementLoyaltyTxRedeemed => 'Redeemed';
+
+  @override
+  String get customerManagementLoyaltyTxAdjusted => 'Manual adjustment';
+
+  @override
+  String get customerManagementLoyaltyTxEarnReverse => 'Refund reversal';
+
+  @override
+  String get customerManagementLoyaltyTxRedeemReverse => 'Reward restored';
 
   @override
   String get customerManagementLimitPrefix => 'Limit:';
@@ -2374,6 +2446,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentScreenNewSale => 'New Sale';
 
   @override
+  String get paymentScreenPrinting => 'Printing…';
+
+  @override
+  String get paymentScreenAutoPrintFailed =>
+      'Auto-print failed. Check the printer, then tap Print Receipt to try again.';
+
+  @override
   String get paymentScreenTryAgain => 'Try Again';
 
   @override
@@ -2847,6 +2926,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String openTicketPageCreditCombinedButton(Object count) {
+    return 'Credit Combined ($count)';
+  }
+
+  @override
   String get paginationFirstPage => 'First page';
 
   @override
@@ -3089,6 +3173,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get posSettingsScreenLowStockAlert => 'Low stock alert';
+
+  @override
+  String get posSettingsScreenLoyalty => 'Loyalty';
+
+  @override
+  String get posSettingsScreenLoyaltyEnabled => 'Enable loyalty points';
+
+  @override
+  String get posSettingsScreenLoyaltyEnabledSubtitle =>
+      'Turns off earning and redemption everywhere in the POS without losing any existing balances or history';
+
+  @override
+  String get posSettingsScreenLoyaltyEarnRateLabel =>
+      'Currency units per 1 point earned';
+
+  @override
+  String get posSettingsScreenLoyaltyMinRedeemLabel =>
+      'Minimum points balance required to redeem any reward';
+
+  @override
+  String get posSettingsScreenLoyaltyCombinedRedeemLabel =>
+      'Allow loyalty on combined-table payments';
+
+  @override
+  String get posSettingsScreenLoyaltyCombinedRedeemSubtitle =>
+      'When off, paying several tables together never shows a customer/reward step and never earns points, even if a table already has a customer';
 
   @override
   String get posSettingsScreenPaperWidth => 'Paper width (mm)';
@@ -3844,6 +3954,106 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cartPanelNoCustomersFound => 'No customers found';
+
+  @override
+  String get loyaltyRedeemRewardTitle => 'Redeem a Reward';
+
+  @override
+  String loyaltyPointsBalance(Object points) {
+    return 'Points balance: $points';
+  }
+
+  @override
+  String loyaltyLoadRewardsFailed(Object error) {
+    return 'Failed to load rewards: $error';
+  }
+
+  @override
+  String get loyaltyNoRewardsAvailable => 'No rewards available';
+
+  @override
+  String loyaltyRewardCost(Object points) {
+    return '$points points';
+  }
+
+  @override
+  String loyaltyRewardMinOrderRequirement(Object amount) {
+    return 'Requires $amount order total';
+  }
+
+  @override
+  String get loyaltyRedeemRewardButton => 'Redeem Reward';
+
+  @override
+  String get loyaltyRewardDiscountLabel => 'Reward';
+
+  @override
+  String get loyaltyClearRewardButton => 'Remove reward';
+
+  @override
+  String get loyaltyPointsEarnedReceipt => 'Points Earned';
+
+  @override
+  String get loyaltyUpdatedBalanceReceipt => 'Updated Balance';
+
+  @override
+  String get loyaltyRewardRedeemedReceipt => 'Reward Redeemed';
+
+  @override
+  String get rewardsManagementTitle => 'Rewards';
+
+  @override
+  String get rewardsManagementAddTooltip => 'Add reward';
+
+  @override
+  String get rewardsManagementEmpty => 'No rewards yet';
+
+  @override
+  String rewardsManagementLoadFailed(Object error) {
+    return 'Failed to load rewards: $error';
+  }
+
+  @override
+  String get rewardsManagementPointsCostLabel => 'Points Cost';
+
+  @override
+  String get rewardsManagementDiscountTypeLabel => 'Discount Type';
+
+  @override
+  String get rewardsManagementDiscountTypeFixed => 'Fixed Amount';
+
+  @override
+  String get rewardsManagementDiscountTypePercent => 'Percentage';
+
+  @override
+  String get rewardsManagementDiscountValueLabel => 'Discount Value';
+
+  @override
+  String get rewardsManagementMinOrderLabel => 'Require minimum order amount';
+
+  @override
+  String get rewardsManagementMinOrderAmountLabel => 'Minimum Order Amount';
+
+  @override
+  String rewardsManagementMinOrderSubtitle(Object amount) {
+    return '$amount+ order';
+  }
+
+  @override
+  String get rewardsManagementEditTitle => 'Edit Reward';
+
+  @override
+  String get rewardsManagementAddTitle => 'Add Reward';
+
+  @override
+  String rewardsManagementSaveFailed(Object error) {
+    return 'Failed to save reward: $error';
+  }
+
+  @override
+  String rewardsManagementPointsCostSubtitle(Object points) {
+    return '$points points';
+  }
 
   @override
   String get cartPanelFooterCharge => 'Charge';

@@ -70,6 +70,8 @@ public class CreditCollectionService {
     private ShiftRepository shiftRepository;
     @Autowired
     private UserRepository userRepository;
+    @Autowired
+    private LoyaltyService loyaltyService;
 
     public CreditCollectionService() {
         // Default constructor for Spring
@@ -365,6 +367,7 @@ public class CreditCollectionService {
             BigDecimal total = scale(sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal());
             if (paid.compareTo(total) >= 0) {
                 sale.setStatus("PAID");
+                loyaltyService.settlePoints(sale);
                 saleRepository.save(sale);
                 salesChanged = true;
             }
@@ -474,6 +477,14 @@ public class CreditCollectionService {
                 sale.setPaidAmount(scale(sale.getPaidAmount().add(row.getAllocatedAmount())));
                 if (sale.getPaidAmount().compareTo(sale.getGrandTotal()) >= 0) {
                     sale.setStatus("PAID");
+                    // A credit sale settles/earns loyalty points once it's
+                    // actually fully repaid, not when the credit was first
+                    // issued — mirrors SaleService#pay's own settlePoints
+                    // call at the same PAID transition, same pointsApplied
+                    // idempotency guard, so a repayment retry (already
+                    // deduplicated above via the idempotency-key/reference
+                    // lookup) can't double-earn either.
+                    loyaltyService.settlePoints(sale);
                 } else {
                     sale.setStatus("CREDIT");
                 }

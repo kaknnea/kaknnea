@@ -85,6 +85,7 @@ class HeldOrder {
     this.orderSource,
     this.invoiceDiscount,
     this.acceptanceStatus,
+    this.customerId,
   });
 
   /// The unique identifier of the held order.
@@ -133,6 +134,14 @@ class HeldOrder {
   /// submitted it — see [acceptanceStatus].
   bool get isRejected => acceptanceStatus == 'REJECTED';
 
+  /// The customer already attached to this ticket's underlying Sale, if
+  /// any — mirrors the backend's `HeldTicketDtos.HeldTicketResponse.customerId`.
+  /// Carried into the cart when resuming this ticket (see
+  /// `HeldTicketNotifier.restoreTicket`) so re-holding it doesn't silently
+  /// clear the customer (`HeldTicketService#upsert` treats an absent
+  /// customerId as "no customer" and clears whatever was there).
+  final int? customerId;
+
   /// Creates HeldOrder from JSON.
   factory HeldOrder.fromJson(Map<String, dynamic> json) {
     final dynamic rawId = json['id'];
@@ -159,6 +168,7 @@ class HeldOrder {
       orderSource: json['orderSource'] as String?,
       invoiceDiscount: (json['invoiceDiscount'] as num?)?.toDouble(),
       acceptanceStatus: json['acceptanceStatus'] as String?,
+      customerId: (json['customerId'] as num?)?.toInt(),
     );
   }
 
@@ -173,6 +183,7 @@ class HeldOrder {
         if (waitingNumber != null) 'waitingNumber': waitingNumber,
         if (orderSource != null) 'orderSource': orderSource,
         if (acceptanceStatus != null) 'acceptanceStatus': acceptanceStatus,
+        if (customerId != null) 'customerId': customerId,
       };
 
   /// Whether this ticket was created by a customer via the table QR

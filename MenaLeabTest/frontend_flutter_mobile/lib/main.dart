@@ -11,6 +11,7 @@ import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
 import 'core/utils/khmer_text_scaler.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/pos/providers/catalog_refresh_provider.dart';
 import 'features/pos/providers/order_notifications_provider.dart';
 import 'features/pos/providers/qr_order_events_provider.dart';
 import 'features/shell/mobile_shell_screen.dart';
@@ -62,6 +63,11 @@ class MobileApp extends ConsumerWidget {
     // provider (see qr_order_events_provider.dart), not by this watch.
     ref.watch(qrOrderEventsProvider);
     ref.watch(orderNotificationsProvider);
+    // Silently re-fetches the product grid (and its modifier groups) when a
+    // product/modifier is edited elsewhere (CATALOG_UPDATED on the same
+    // socket), so a price or modifier change shows up without a manual
+    // refresh.
+    ref.watch(catalogRefreshProvider);
 
     return MaterialApp(
       title: 'KAKNNEA MOBILE POS',

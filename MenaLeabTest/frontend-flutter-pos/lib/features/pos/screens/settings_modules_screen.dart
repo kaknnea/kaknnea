@@ -520,6 +520,13 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     try {
       final service = ref.read(settingsServiceProvider);
       await service.updateCurrencyStatus(id, active);
+      // Checkout's currency-tender buttons (and anywhere else that reads
+      // the active currency list, e.g. dining-session bill payment) cache
+      // this via tenderCurrenciesProvider — without invalidating it here,
+      // toggling a currency active/inactive silently does nothing anywhere
+      // else in the app until the whole app restarts. Same invalidation
+      // the exchange-rate edit dialog already does below.
+      ref.invalidate(tenderCurrenciesProvider);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -955,6 +962,32 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context)
                                 .pushNamed('/pos-settings'),
+                          ),
+                        ],
+                      ),
+                      _SectionCard(
+                        title: l10n.rewardsManagementTitle,
+                        icon: Icons.card_giftcard_outlined,
+                        children: [
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: PosTheme.primaryGreen.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.card_giftcard_outlined,
+                                color: PosTheme.primaryGreen,
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(l10n.rewardsManagementTitle),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () =>
+                                Navigator.of(context).pushNamed('/rewards'),
                           ),
                         ],
                       ),

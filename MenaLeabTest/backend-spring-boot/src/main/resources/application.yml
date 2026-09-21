@@ -57,6 +57,10 @@ app:
     from: ${MAIL_FROM:noreply@kaknnea.com}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost,http://localhost:3000,http://127.0.0.1:3000}
+  loyalty:
+    # Currency units per 1 point earned on a paid sale's grand total — see
+    # LoyaltyService#settlePoints. Override per-deployment with LOYALTY_EARN_RATE.
+    earn-rate: ${LOYALTY_EARN_RATE:1000}
 
 springdoc:
   api-docs:

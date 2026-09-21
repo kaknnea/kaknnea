@@ -228,6 +228,59 @@ class ReceiptContent extends StatelessWidget {
                   bold: PrintTextRole.itemName.isBold),
             ),
           )
+        else if (receipt.tableGroups != null)
+          ...List.generate(receipt.tableGroups!.length, (i) {
+            final table = receipt.tableGroups![i];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (i > 0) ...[const _Spacer(5), _solid, const _Spacer(5)],
+                _Text(
+                  '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'
+                      .trim(),
+                  t.itemName,
+                  bold: true,
+                ),
+                const _Spacer(6),
+                ..._buildTicketGroups(table.tickets, labels, receipt, t),
+              ],
+            );
+          })
+        else if (receipt.ticketGroups != null)
+          ..._buildTicketGroups(receipt.ticketGroups!, labels, receipt, t)
+        else if (receipt.roundGroups != null)
+          ...List.generate(receipt.roundGroups!.length, (i) {
+            final group = receipt.roundGroups![i];
+            final isLast = i == receipt.roundGroups!.length - 1;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Text(
+                  labels.orderRoundFormat(group.roundNumber),
+                  t.itemName,
+                  bold: PrintTextRole.body.isBold,
+                ),
+                const _Spacer(6),
+                ...List.generate(group.lines.length, (j) {
+                  final isLastLine = j == group.lines.length - 1;
+                  return Column(
+                    children: [
+                      _buildRow(group.lines[j], receipt, t),
+                      if (!isLastLine) const _Spacer(6),
+                    ],
+                  );
+                }),
+                const _Spacer(6),
+                _total(
+                  labels.subtotal,
+                  receipt.fmt(group.subtotal),
+                  t,
+                  role: PrintTextRole.summaryLabelValue,
+                ),
+                if (!isLast) ...[const _Spacer(5), _dashed, const _Spacer(5)],
+              ],
+            );
+          })
         else
           ...List.generate(receipt.lines.length, (i) {
             final isLast = i == receipt.lines.length - 1;
@@ -366,6 +419,31 @@ class ReceiptContent extends StatelessWidget {
         ],
 
         // ═══════════════════════════════════════════
+        //  KHR → USD (informational, from the rate saved in Settings)
+        // ═══════════════════════════════════════════
+        if (receipt.khrToUsdDisplay != null) ...[
+          _dashed,
+          const _Spacer(8),
+          Center(
+            child: _Text(labels.exchangeRate, t.metadataLabel,
+                bold: PrintTextRole.body.isBold),
+          ),
+          const _Spacer(4),
+          Center(
+            child: _Text(receipt.khrToUsdDisplay!.rateLine, t.summaryValue,
+                bold: PrintTextRole.body.isBold),
+          ),
+          const _Spacer(4),
+          Center(
+            child: _Text(receipt.khrToUsdDisplay!.totalLine, t.summaryValue,
+                bold: PrintTextRole.body.isBold),
+          ),
+          const _Spacer(10),
+          _solid,
+          const _Spacer(10),
+        ],
+
+        // ═══════════════════════════════════════════
         //  FOOTER
         // ═══════════════════════════════════════════
         const _Spacer(12),
@@ -396,6 +474,69 @@ class ReceiptContent extends StatelessWidget {
   }
 
   // ── Build helpers ────────────────────────────────
+
+  /// One block per [ReceiptTicketGroup] — a bold ticket-number tag, its own
+  /// lines, then its own Subtotal/Discount/Total, with a dashed rule between
+  /// tickets. See [ReceiptViewModel.ticketGroups]/
+  /// [ReceiptViewModel.tableGroups]. The tag is solid black under [forPrint]
+  /// (a real thermal print has no grey), a dark grey block on screen.
+  List<Widget> _buildTicketGroups(
+    List<ReceiptTicketGroup> groups,
+    ReceiptLabels labels,
+    ReceiptViewModel receipt,
+    ReceiptTypography t,
+  ) {
+    return List.generate(groups.length, (i) {
+      final group = groups[i];
+      final isLast = i == groups.length - 1;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            color: forPrint ? Colors.black : Colors.grey[850],
+            child: _Text(
+              group.ticketNumber ?? '${labels.ticket} ${i + 1}',
+              t.itemName,
+              bold: true,
+              color: Colors.white,
+            ),
+          ),
+          const _Spacer(6),
+          ...List.generate(group.lines.length, (j) {
+            final isLastLine = j == group.lines.length - 1;
+            return Column(
+              children: [
+                _buildRow(group.lines[j], receipt, t),
+                if (!isLastLine) const _Spacer(6),
+              ],
+            );
+          }),
+          const _Spacer(6),
+          _total(
+            labels.subtotal,
+            receipt.fmt(group.subtotal),
+            t,
+            role: PrintTextRole.summaryLabelValue,
+          ),
+          if (group.discountAmount > 0)
+            _total(
+              labels.discount,
+              '-${receipt.fmt(group.discountAmount)}',
+              t,
+              role: PrintTextRole.body,
+            ),
+          _total(
+            labels.total,
+            receipt.fmt(group.total),
+            t,
+            role: PrintTextRole.summaryLabelValue,
+          ),
+          if (!isLast) ...[const _Spacer(5), _dashed, const _Spacer(5)],
+        ],
+      );
+    });
+  }
 
   Widget _buildRow(
       ReceiptLineViewModel line, ReceiptViewModel receipt, ReceiptTypography t) {

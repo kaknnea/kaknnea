@@ -171,6 +171,8 @@
   "cartClear": "Clear",
   "cartAddNote": "Add note",
   "cartSelectCustomer": "Select customer",
+  "combinedBillCustomerScreenTitle": "Who is paying?",
+  "combinedBillCustomerScreenSubtitle": "These tables don't already share one customer — pick who this combined bill is charged to, or continue as walk-in.",
   "cartSelectTable": "Select table",
   "cartPayment": "Payment",
   "cartCash": "Cash",
@@ -500,6 +502,62 @@
   "customerManagementDetailFallbackTitle": "Customer",
   "customerManagementCreditAccountTitle": "Credit Account",
   "customerManagementBalanceLabel": "Balance",
+  "customerManagementLoyaltyTitle": "Loyalty Points",
+  "customerManagementLoyaltyBalanceLabel": "Points Balance",
+  "customerManagementLoyaltyNoActivity": "No point activity yet",
+  "customerManagementLoyaltyRecentActivity": "Recent Activity",
+  "customerManagementLoyaltyViewHistory": "View history",
+  "customerManagementLoyaltyHistoryTitle": "Points History",
+  "customerManagementLoyaltyRewardsSection": "Rewards",
+  "customerManagementLoyaltyHistorySection": "History",
+  "customerManagementLoyaltyBalanceAfter": "Balance {points}",
+  "@customerManagementLoyaltyBalanceAfter": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardProgressTotal": "/{cost} Points",
+  "@customerManagementLoyaltyRewardProgressTotal": {
+    "placeholders": {
+      "cost": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardPointsMore": "{remaining} points more to reach {reward}",
+  "@customerManagementLoyaltyRewardPointsMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      },
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardReady": "Enough points to redeem {reward}",
+  "@customerManagementLoyaltyRewardReady": {
+    "placeholders": {
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardDiscountOff": "{value} off",
+  "@customerManagementLoyaltyRewardDiscountOff": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyTxEarned": "Earned",
+  "customerManagementLoyaltyTxRedeemed": "Redeemed",
+  "customerManagementLoyaltyTxAdjusted": "Manual adjustment",
+  "customerManagementLoyaltyTxEarnReverse": "Refund reversal",
+  "customerManagementLoyaltyTxRedeemReverse": "Reward restored",
   "customerManagementLimitPrefix": "Limit:",
   "customerManagementUsedSuffix": "used",
   "customerManagementNoPurchaseHistory": "No purchase history",
@@ -1177,6 +1235,8 @@
   "paymentScreenPrintReceipt": "Print Receipt",
   "paymentScreenEmailReceipt": "Email Receipt",
   "paymentScreenNewSale": "New Sale",
+  "paymentScreenPrinting": "Printing…",
+  "paymentScreenAutoPrintFailed": "Auto-print failed. Check the printer, then tap Print Receipt to try again.",
   "paymentScreenTryAgain": "Try Again",
   "paymentScreenWaitingTicketSaveFailed": "Payment succeeded, but waiting ticket was not saved: {error}",
   "@paymentScreenWaitingTicketSaveFailed": {
@@ -1599,6 +1659,14 @@
       }
     }
   },
+  "openTicketPageCreditCombinedButton": "Credit Combined ({count})",
+  "@openTicketPageCreditCombinedButton": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
   "paginationFirstPage": "First page",
   "paginationLastPage": "Last page",
   "paginationNextPage": "Next page",
@@ -1728,6 +1796,13 @@
   "posSettingsScreenKitchenPrinterLabel": "Kitchen printer name/IP",
   "posSettingsScreenKitchenSubtitle": "Send orders to kitchen printer",
   "posSettingsScreenLowStockAlert": "Low stock alert",
+  "posSettingsScreenLoyalty": "Loyalty",
+  "posSettingsScreenLoyaltyEnabled": "Enable loyalty points",
+  "posSettingsScreenLoyaltyEnabledSubtitle": "Turns off earning and redemption everywhere in the POS without losing any existing balances or history",
+  "posSettingsScreenLoyaltyEarnRateLabel": "Currency units per 1 point earned",
+  "posSettingsScreenLoyaltyMinRedeemLabel": "Minimum points balance required to redeem any reward",
+  "posSettingsScreenLoyaltyCombinedRedeemLabel": "Allow loyalty on combined-table payments",
+  "posSettingsScreenLoyaltyCombinedRedeemSubtitle": "When off, paying several tables together never shows a customer/reward step and never earns points, even if a table already has a customer",
   "posSettingsScreenPaperWidth": "Paper width (mm)",
   "posSettingsScreenPinFavoriteProducts": "Pin favourite products",
   "posSettingsScreenPinSubtitle": "Cashier must enter PIN on launch",
@@ -2394,6 +2469,90 @@
     }
   },
   "cartPanelNoCustomersFound": "No customers found",
+  "loyaltyRedeemRewardTitle": "Redeem a Reward",
+  "loyaltyPointsBalance": "Points balance: {points}",
+  "@loyaltyPointsBalance": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyLoadRewardsFailed": "Failed to load rewards: {error}",
+  "@loyaltyLoadRewardsFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyNoRewardsAvailable": "No rewards available",
+  "loyaltyRewardCost": "{points} points",
+  "@loyaltyRewardCost": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyRewardMinOrderRequirement": "Requires {amount} order total",
+  "@loyaltyRewardMinOrderRequirement": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyRedeemRewardButton": "Redeem Reward",
+  "loyaltyRewardDiscountLabel": "Reward",
+  "loyaltyClearRewardButton": "Remove reward",
+  "loyaltyPointsEarnedReceipt": "Points Earned",
+  "loyaltyUpdatedBalanceReceipt": "Updated Balance",
+  "loyaltyRewardRedeemedReceipt": "Reward Redeemed",
+  "rewardsManagementTitle": "Rewards",
+  "rewardsManagementAddTooltip": "Add reward",
+  "rewardsManagementEmpty": "No rewards yet",
+  "rewardsManagementLoadFailed": "Failed to load rewards: {error}",
+  "@rewardsManagementLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "rewardsManagementPointsCostLabel": "Points Cost",
+  "rewardsManagementDiscountTypeLabel": "Discount Type",
+  "rewardsManagementDiscountTypeFixed": "Fixed Amount",
+  "rewardsManagementDiscountTypePercent": "Percentage",
+  "rewardsManagementDiscountValueLabel": "Discount Value",
+  "rewardsManagementMinOrderLabel": "Require minimum order amount",
+  "rewardsManagementMinOrderAmountLabel": "Minimum Order Amount",
+  "rewardsManagementMinOrderSubtitle": "{amount}+ order",
+  "@rewardsManagementMinOrderSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "rewardsManagementEditTitle": "Edit Reward",
+  "rewardsManagementAddTitle": "Add Reward",
+  "rewardsManagementSaveFailed": "Failed to save reward: {error}",
+  "@rewardsManagementSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "rewardsManagementPointsCostSubtitle": "{points} points",
+  "@rewardsManagementPointsCostSubtitle": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
   "cartPanelFooterCharge": "Charge",
   "cartPanelFooterHold": "Hold",
   "cartTotalsItemDiscounts": "Item Discounts",

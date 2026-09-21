@@ -316,6 +316,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // A customer is attached, so the idle screen's new loyalty
+      // points/redeem row (above the payment buttons) pushes "Pay Later /
+      // Credit" below the fold on this test's default viewport — scroll it
+      // into view before tapping, same as a real device's scrollable idle
+      // screen would need.
+      await tester.ensureVisible(find.text('Pay Later / Credit'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Pay Later / Credit'));
       await tester.pumpAndSettle();
 

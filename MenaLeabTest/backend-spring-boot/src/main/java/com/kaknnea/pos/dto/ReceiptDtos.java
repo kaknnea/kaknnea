@@ -78,5 +78,13 @@ public class ReceiptDtos {
 
         /** KHR-per-USD rate that was in effect when this sale was created. */
         private BigDecimal exchangeRateKhr;
+
+        // ── Customer loyalty (see LoyaltyService) ──
+        private String redeemedRewardName;
+        private int pointsRedeemed;
+        /** Points earned by this specific sale — 0 if unpaid or no customer attached. */
+        private int pointsEarned;
+        /** The customer's points balance right after this sale — null if no customer is attached. */
+        private Integer customerLoyaltyPoints;
     }
 }

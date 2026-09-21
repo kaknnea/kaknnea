@@ -74,6 +74,7 @@ class CartItem {
     this.note,
     this.discountAmount,
     this.selectedModifiers = const [],
+    this.roundId,
   });
 
   final String id;
@@ -83,6 +84,11 @@ class CartItem {
   final String? note;
   final double? discountAmount;
   final List<SelectedModifier> selectedModifiers;
+
+  /// Which QR self-order submission this item came from, if any — see
+  /// backend `SaleLine.roundId`. Null for items added directly by a
+  /// cashier. Used purely to group a table's bill by order round.
+  final String? roundId;
 
   double get modifierPriceDelta =>
       selectedModifiers.fold(0.0, (sum, m) => sum + m.priceDelta);
@@ -114,6 +120,31 @@ class CartItem {
   String get modifierDataJson =>
       jsonEncode(selectedModifiers.map((m) => m.toJson()).toList());
 
+  /// Identity key for merging cart lines: two [CartItem]s with the same
+  /// [selectionKey] represent the exact same purchase (same product, same
+  /// modifier combination, same note, same per-unit discount) and can be
+  /// safely combined into one line with a summed [qty] instead of staying
+  /// as separate lines. Same concept as
+  /// `frontend_flutter_qr_menu`'s `CartItem.selectionKey`, adapted to this
+  /// app's field names (`selectedModifiers`/`groupId`/`optionId` here vs.
+  /// `modifiers`/`groupId`/`option.id` there) and extended with
+  /// [discountAmount] — a per-unit discount is a real price difference, so
+  /// two lines that only differ by discount must never silently merge into
+  /// one with just one of the two discounts surviving.
+  ///
+  /// Used by `CartNotifier._mergeIntoLines` (see cart_provider.dart) to
+  /// decide whether adding a unit joins an existing line or starts a new
+  /// one — in particular, this is what lets "Ice Latte × 2, Sugar 50% for
+  /// both" stay one line while "Ice Latte, cup 1 Sugar 50% / cup 2 Sugar
+  /// 100%" becomes two.
+  String get selectionKey {
+    final ids = selectedModifiers
+        .map((m) => '${m.groupId}:${m.optionId}')
+        .toList()
+      ..sort();
+    return '${product.id}|${ids.join(',')}|${note ?? ''}|${discountAmount ?? ''}';
+  }
+
   CartItem copyWith({
     String? id,
     Product? product,
@@ -122,6 +153,7 @@ class CartItem {
     String? note,
     double? discountAmount,
     List<SelectedModifier>? selectedModifiers,
+    String? roundId,
   }) {
     return CartItem(
       id: id ?? this.id,
@@ -131,6 +163,7 @@ class CartItem {
       note: note ?? this.note,
       discountAmount: discountAmount ?? this.discountAmount,
       selectedModifiers: selectedModifiers ?? this.selectedModifiers,
+      roundId: roundId ?? this.roundId,
     );
   }
 
@@ -153,6 +186,7 @@ class CartItem {
                     SelectedModifier.fromJson(Map<String, dynamic>.from(e)))
                 .toList()
             : const [],
+        roundId: json['roundId'] as String?,
       );
     }
 
@@ -165,6 +199,10 @@ class CartItem {
       nameKm: json['productNameKm'] as String? ?? '',
       price: price,
       cost: 0,
+      // Matches the backend's SaleLineResponse.taxRate (flattened API shape
+      // for this branch — the nested-product branch above already carries
+      // this via Product.fromJson).
+      taxRate: (json['taxRate'] as num?)?.toDouble() ?? 0,
       stock: 0,
       active: true,
       trackInventory: false,
@@ -178,6 +216,7 @@ class CartItem {
       addedAt: DateTime.now().millisecondsSinceEpoch,
       note: json['note'] as String?,
       discountAmount: (json['discountAmount'] as num?)?.toDouble(),
+      roundId: json['roundId'] as String?,
     );
   }
 
@@ -193,6 +232,7 @@ class CartItem {
         if (selectedModifiers.isNotEmpty)
           'selectedModifiers':
               selectedModifiers.map((m) => m.toJson()).toList(),
+        if (roundId != null) 'roundId': roundId,
       };
 
   /// Minimal representation suitable for API requests (`ApiCartService`).
@@ -345,6 +385,7 @@ class HeldOrder {
     this.orderSource,
     this.invoiceDiscount,
     this.acceptanceStatus,
+    this.customerId,
   });
 
   final int id;
@@ -380,6 +421,14 @@ class HeldOrder {
   /// submitted it — see [acceptanceStatus].
   bool get isRejected => acceptanceStatus == 'REJECTED';
 
+  /// The customer already attached to this ticket's underlying Sale, if
+  /// any — mirrors the backend's `HeldTicketDtos.HeldTicketResponse.customerId`.
+  /// Carried into the cart when resuming this ticket (see
+  /// `HeldTicketNotifier.restoreTicket`) so re-holding it doesn't silently
+  /// clear the customer (`HeldTicketService#upsert` treats an absent
+  /// customerId as "no customer" and clears whatever was there).
+  final int? customerId;
+
   /// Whether this ticket was created by a customer via the table QR
   /// self-order flow, rather than entered by a cashier at the register.
   /// `Sale.orderSource` was renamed from `"QR_SELF_ORDER"` to `"CUSTOMER"`
@@ -412,6 +461,7 @@ class HeldOrder {
       orderSource: json['orderSource'] as String?,
       invoiceDiscount: (json['invoiceDiscount'] as num?)?.toDouble(),
       acceptanceStatus: json['acceptanceStatus'] as String?,
+      customerId: (json['customerId'] as num?)?.toInt(),
     );
   }
 

@@ -16,6 +16,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -68,6 +71,7 @@ public class SaleService {
     private final QrOrderBroadcastService broadcastService;
     private final KitchenTicketService kitchenTicketService;
     private final OrderAuditLogService orderAuditLogService;
+    private final LoyaltyService loyaltyService;
 
     public SaleService(SaleRepository saleRepository,
             ProductRepository productRepository,
@@ -94,7 +98,8 @@ public class SaleService {
             DiningSessionService diningSessionService,
             QrOrderBroadcastService broadcastService,
             KitchenTicketService kitchenTicketService,
-            OrderAuditLogService orderAuditLogService) {
+            OrderAuditLogService orderAuditLogService,
+            LoyaltyService loyaltyService) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.stockItemRepository = stockItemRepository;
@@ -121,6 +126,7 @@ public class SaleService {
         this.broadcastService = broadcastService;
         this.kitchenTicketService = kitchenTicketService;
         this.orderAuditLogService = orderAuditLogService;
+        this.loyaltyService = loyaltyService;
     }
 
     /** The KHR-per-USD rate currently configured in Settings, or null if KHR isn't set up. */
@@ -218,13 +224,15 @@ public class SaleService {
         validateSaleStockAvailable(sale);
 
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount();
+        sale.setSubtotal(subtotal);
+        BigDecimal rewardDiscount = loyaltyService.applyReward(sale, request.getRedeemedRewardId());
+        BigDecimal discount = (request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount())
+                .add(rewardDiscount);
         BigDecimal taxable = subtotal.subtract(discount);
         // request.getTaxRate() is vestigial — tax is per-product now (see
         // computeLineTaxes); a stale client still sending it is harmless.
         BigDecimal taxAmount = TaxCalculator.computeLineTaxes(lines, subtotal, discount);
         BigDecimal grandTotal = taxable.add(taxAmount).add(sale.getDeliveryCharge()).add(sale.getOtherCharge());
-        sale.setSubtotal(subtotal);
         sale.setDiscountAmount(discount);
         sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, taxAmount));
         sale.setTaxAmount(taxAmount);
@@ -412,11 +420,13 @@ public class SaleService {
         }
 
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount();
+        sale.setSubtotal(subtotal);
+        BigDecimal rewardDiscount = loyaltyService.applyReward(sale, request.getRedeemedRewardId());
+        BigDecimal discount = (request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount())
+                .add(rewardDiscount);
         BigDecimal taxable = subtotal.subtract(discount);
         BigDecimal taxAmount = TaxCalculator.computeLineTaxes(lines, subtotal, discount);
         BigDecimal grandTotal = taxable.add(taxAmount).add(sale.getDeliveryCharge()).add(sale.getOtherCharge());
-        sale.setSubtotal(subtotal);
         sale.setDiscountAmount(discount);
         sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, taxAmount));
         sale.setTaxAmount(taxAmount);
@@ -464,6 +474,17 @@ public class SaleService {
         sale.setStatus("VOID");
         if (reason != null && !reason.isBlank()) {
             sale.setNote(reason);
+        }
+        // Defensive only: the POS UI never voids a sale that's already
+        // reached PAID (see #restore's doc comment above — every ticket a
+        // cashier can actually void here is still HOLD/IN_PROGRESS/DRAFT,
+        // so isPointsApplied() is always false in practice). This endpoint
+        // technically allows voiding a paid sale, though, so treat it
+        // exactly like a full refund's loyalty reversal rather than
+        // silently leaving points stranded. Ledger-guarded, so calling
+        // voidSale twice on the same sale reverses nothing the second time.
+        if (sale.isPointsApplied()) {
+            loyaltyService.reverseForRefund(sale, true);
         }
         if (wasCredit && sale.getCustomer() != null) {
             // Reverse the balance credit() added — mirrors that method's
@@ -581,7 +602,7 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse pay(Long id, SaleDtos.PayRequest request) {
-        return pay(id, request, true);
+        return pay(id, request, true, true);
     }
 
     /**
@@ -597,8 +618,15 @@ public class SaleService {
      * {@link DiningSessionService#closeSession} call would then fail with a
      * plain "already closed" {@link ApiException} instead of succeeding —
      * this keeps that already-working bulk flow completely unchanged.
+     * @param settleLoyalty whether to call {@link LoyaltyService#settlePoints}
+     * once this Sale is fully paid — {@code true} everywhere except a
+     * combined multi-table payment with {@code loyaltyCombinedRedeemEnabled}
+     * off (see {@link #payCombinedDiningSessionBills}), which must stay
+     * completely loyalty-blind even for a Sale that already carries a
+     * customer from whenever it was created.
      */
-    private SaleDtos.SaleResponse pay(Long id, SaleDtos.PayRequest request, boolean closeSessionIfSettled) {
+    private SaleDtos.SaleResponse pay(Long id, SaleDtos.PayRequest request, boolean closeSessionIfSettled,
+            boolean settleLoyalty) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
         Shift paymentShift = resolveShiftForSaleProcessing(sale);
         if ("VOID".equals(sale.getStatus())) {
@@ -654,12 +682,18 @@ public class SaleService {
             sale.setShift(paymentShift);
         }
         sale.setChangeAmount(changeAmount);
+        int pointsEarnedThisPayment = 0;
         if (sale.getPaidAmount().compareTo(sale.getGrandTotal()) >= 0) {
             sale.setStatus("PAID");
             sale.setPaidAt(Instant.now());
             if (!sale.isStockApplied()) {
                 applyStockForSale(sale);
                 sale.setStockApplied(true);
+            }
+            // Same idempotency convention as stockApplied above — settlePoints
+            // is a no-op (returns 0) if this sale already settled its points.
+            if (settleLoyalty) {
+                pointsEarnedThisPayment = loyaltyService.settlePoints(sale);
             }
         }
         Sale saved = saleRepository.save(sale);
@@ -682,7 +716,9 @@ public class SaleService {
         if (closeSessionIfSettled && "PAID".equals(saved.getStatus())) {
             closeSessionIfFullySettled(saved);
         }
-        return toResponse(saved);
+        SaleDtos.SaleResponse response = toResponse(saved);
+        response.setPointsEarned(pointsEarnedThisPayment);
+        return response;
     }
 
     /**
@@ -813,6 +849,146 @@ public class SaleService {
         return new PaymentAllocation(requestTotal, remainingByLine);
     }
 
+    /** What redeeming a reward against a whole bill resolved to — folded into the receipt by the two bill-payment endpoints below. */
+    private static final class BillRewardApplication {
+        private final BigDecimal discountAmount;
+        private final String rewardName;
+        private final int pointsRedeemed;
+
+        private BillRewardApplication(BigDecimal discountAmount, String rewardName, int pointsRedeemed) {
+            this.discountAmount = discountAmount;
+            this.rewardName = rewardName;
+            this.pointsRedeemed = pointsRedeemed;
+        }
+
+        private static final BillRewardApplication NONE = new BillRewardApplication(BigDecimal.ZERO, null, 0);
+    }
+
+    /**
+     * Resolves which customer this bill's loyalty activity belongs to
+     * (needed whether or not a reward is being redeemed — a customer with
+     * no redemption still earns points, see {@link #payDiningSessionBill}),
+     * then — if {@code rewardId} is non-null — redeems it against the whole
+     * bill and folds the resulting discount into one "anchor" Sale's own
+     * totals so {@link #settleBillableSales}'s per-Sale balance accounting
+     * (which reads each Sale's own {@code grandTotal} fresh) stays correct;
+     * the combined {@code balanceDue} the caller validates payment against
+     * must be reduced by this same amount.
+     *
+     * <p>Customer resolution mirrors {@link #creditDiningSessionBill}'s
+     * exact convention: prefer {@code explicitCustomerId} if given,
+     * otherwise fall back to whichever billable Sale already has one. An
+     * explicit selection is a deliberate staff choice for this specific
+     * payment, so it REASSIGNS every Sale in the bill to that customer —
+     * even one that already carries a different customer from whenever it
+     * was created (e.g. two different tables, each already on their own
+     * customer, combined under one payment settled by a third customer who
+     * showed up to pay for both). Without an explicit selection, resolution
+     * only fills in Sales with no customer at all and still errors on a
+     * genuine conflict between two already-attached customers. Either way,
+     * every billable Sale ends up on the resolved customer so each one
+     * earns points on its own total via {@link #settleBillableSales}'s
+     * existing per-Sale {@link #pay} reuse — a customer attached to only
+     * one of several orders would otherwise undercount how much this whole
+     * bill actually earned.
+     *
+     * <p>The reward's own currency amount is capped at the anchor Sale's
+     * subtotal (can't discount a single order below zero) — a PERCENT
+     * reward is resolved against the whole bill's combined subtotal
+     * first, same intent as a cart-level "10% off the table" discount,
+     * then only clamped if that happens to exceed what one Sale alone can
+     * absorb.
+     */
+    private BillRewardApplication applyRewardAcrossBill(List<Sale> billableSales, Long rewardId, Long explicitCustomerId) {
+        Customer customer = null;
+        if (explicitCustomerId != null) {
+            customer = customerRepository.findById(explicitCustomerId)
+                    .orElseThrow(() -> new ApiException("Customer not found"));
+        } else {
+            for (Sale sale : billableSales) {
+                if (sale.getCustomer() != null) {
+                    customer = sale.getCustomer();
+                    break;
+                }
+            }
+        }
+        if (customer != null) {
+            for (Sale sale : billableSales) {
+                boolean alreadyThisCustomer = sale.getCustomer() != null
+                        && Objects.equals(sale.getCustomer().getId(), customer.getId());
+                if (alreadyThisCustomer) {
+                    continue;
+                }
+                if (sale.getCustomer() == null || explicitCustomerId != null) {
+                    sale.setCustomer(customer);
+                    saleRepository.save(sale);
+                } else {
+                    throw new ApiException("Order " + sale.getSaleNumber()
+                            + " is already linked to a different customer — cannot apply "
+                            + customer.getNameEn() + "'s reward to this bill");
+                }
+            }
+        }
+
+        if (rewardId == null) {
+            return BillRewardApplication.NONE;
+        }
+        if (customer == null) {
+            throw new ApiException("A customer is required to redeem a reward on this bill");
+        }
+
+        Sale anchor = billableSales.stream()
+                .max(java.util.Comparator.comparing(Sale::getSubtotal))
+                .orElseThrow(() -> new ApiException("Nothing to redeem this reward against"));
+        BigDecimal billSubtotal = billableSales.stream()
+                .map(Sale::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal discount = loyaltyService.applyReward(anchor, rewardId, billSubtotal);
+        // Clamp AFTER applyReward so pointsRedeemed/redeemedReward are still
+        // set from the reward's real cost — only the currency amount folded
+        // into the anchor's own totals is capped.
+        discount = discount.min(anchor.getSubtotal());
+
+        BigDecimal newDiscountAmount = safeAmount(anchor.getDiscountAmount()).add(discount);
+        BigDecimal taxable = anchor.getSubtotal().subtract(newDiscountAmount);
+        BigDecimal newTaxAmount = TaxCalculator.computeLineTaxes(anchor.getLines(), anchor.getSubtotal(), newDiscountAmount);
+        BigDecimal newGrandTotal = taxable.add(newTaxAmount).add(anchor.getDeliveryCharge()).add(anchor.getOtherCharge());
+        anchor.setDiscountAmount(newDiscountAmount);
+        anchor.setTaxAmount(newTaxAmount);
+        anchor.setTaxRate(TaxCalculator.blendedTaxRate(taxable, newTaxAmount));
+        anchor.setGrandTotal(newGrandTotal);
+        anchor.setTotalAmount(newGrandTotal);
+        saleRepository.save(anchor);
+
+        return new BillRewardApplication(discount, anchor.getRedeemedReward().getNameEn(), anchor.getPointsRedeemed());
+    }
+
+    /** Whichever billable Sale's customer, after {@link #applyRewardAcrossBill} has had a chance to attach/reassign one — re-fetched fresh (not trusting the possibly-stale in-memory Sale) so the receipt shows the true final balance/name. Null if the bill has no customer at all — a table sale never requires one. */
+    private Customer resolveBillCustomer(List<Sale> billableSales) {
+        for (Sale sale : billableSales) {
+            if (sale.getCustomer() != null) {
+                return customerRepository.findById(sale.getCustomer().getId()).orElse(null);
+            }
+        }
+        return null;
+    }
+
+    private Integer resolveBillCustomerLoyaltyPoints(List<Sale> billableSales) {
+        Customer customer = resolveBillCustomer(billableSales);
+        return customer == null ? null : customer.getLoyaltyPoints();
+    }
+
+    /** paidSaleIds plus the total points earned across them — {@link #settleBillableSales}'s result. */
+    private static final class SettlementResult {
+        private final List<Long> saleIds;
+        private final int pointsEarned;
+
+        private SettlementResult(List<Long> saleIds, int pointsEarned) {
+            this.saleIds = saleIds;
+            this.pointsEarned = pointsEarned;
+        }
+    }
+
     /**
      * Settles every Sale in {@code billableSales} via {@link #pay} — same
      * shift resolution, stock deduction, audit log, cash-drawer event, and
@@ -824,10 +1000,14 @@ public class SaleService {
      * this same method serve one table's bill or several tables' combined
      * bill identically: the caller just decides what's in
      * {@code billableSales} and what pool of lines to draw from.
+     *
+     * @param settleLoyalty forwarded to {@link #pay}'s same-named parameter
+     * for every Sale settled here — see that parameter's doc comment.
      */
-    private List<Long> settleBillableSales(List<Sale> billableSales, List<SaleDtos.PaymentRequest> paymentLines,
-            List<BigDecimal> remainingByLine) {
+    private SettlementResult settleBillableSales(List<Sale> billableSales, List<SaleDtos.PaymentRequest> paymentLines,
+            List<BigDecimal> remainingByLine, boolean settleLoyalty) {
         List<Long> paidSaleIds = new java.util.ArrayList<>();
+        int totalPointsEarned = 0;
         for (Sale sale : billableSales) {
             BigDecimal saleBalance = sale.getGrandTotal().subtract(sale.getPaidAmount());
             if (saleBalance.compareTo(BigDecimal.ZERO) <= 0) {
@@ -853,10 +1033,15 @@ public class SaleService {
             // closeSessionIfSettled=false — the caller (payDiningSessionBill/
             // payCombinedDiningSessionBills) closes the session itself exactly
             // once after this whole loop finishes; see that flag's doc comment.
-            pay(sale.getId(), saleRequest, false);
+            // This reuses pay()'s own settlePoints() call unchanged — same
+            // pointsApplied guard, same per-Sale earn — so a bill spanning
+            // several Sales earns correctly on each one's own total, not
+            // just whichever Sale happens to carry a redeemed reward.
+            SaleDtos.SaleResponse paid = pay(sale.getId(), saleRequest, false, settleLoyalty);
             paidSaleIds.add(sale.getId());
+            totalPointsEarned += paid.getPointsEarned();
         }
-        return paidSaleIds;
+        return new SettlementResult(paidSaleIds, totalPointsEarned);
     }
 
     /**
@@ -934,11 +1119,13 @@ public class SaleService {
         }
 
         SessionBillContext ctx = loadPayableSessionBill(sessionId);
-        BigDecimal balanceDue = ctx.bill.getBalanceDue();
+        BillRewardApplication reward = applyRewardAcrossBill(
+                ctx.billableSales, request.getRedeemedRewardId(), request.getCustomerId());
+        BigDecimal balanceDue = ctx.bill.getBalanceDue().subtract(reward.discountAmount);
         PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
-        List<Long> paidSaleIds = settleBillableSales(ctx.billableSales, request.getPayments(), allocation.remainingByLine);
+        SettlementResult settlement = settleBillableSales(ctx.billableSales, request.getPayments(), allocation.remainingByLine, true);
         String billNumber = DocumentNumberUtil.billNumber(ctx.session);
-        stampBillNumber(paidSaleIds, billNumber);
+        stampBillNumber(settlement.saleIds, billNumber);
 
         try {
             diningSessionService.closeSession(sessionId);
@@ -951,17 +1138,25 @@ public class SaleService {
         receipt.setSessionId(ctx.session.getId());
         receipt.setTableId(ctx.session.getTable() == null ? null : ctx.session.getTable().getId());
         receipt.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
-        receipt.setSaleIds(paidSaleIds);
+        receipt.setSaleIds(settlement.saleIds);
         receipt.setItems(ctx.bill.getItems());
         receipt.setTickets(ctx.bill.getTickets());
         receipt.setSubtotal(ctx.bill.getSubtotal());
         receipt.setTaxAmount(ctx.bill.getTaxAmount());
-        receipt.setGrandTotal(ctx.bill.getGrandTotal());
+        receipt.setDiscountAmount(reward.discountAmount);
+        receipt.setGrandTotal(ctx.bill.getGrandTotal().subtract(reward.discountAmount));
         receipt.setAmountPaid(balanceDue);
         receipt.setChangeAmount(allocation.requestTotal.subtract(balanceDue));
         receipt.setCurrency(ctx.bill.getCurrency());
         receipt.setPaidAt(Instant.now().toString());
         receipt.setPayments(toBillPaymentLines(request.getPayments()));
+        receipt.setRedeemedRewardName(reward.rewardName);
+        receipt.setPointsRedeemed(reward.pointsRedeemed);
+        receipt.setPointsEarned(settlement.pointsEarned);
+        Customer billCustomer = resolveBillCustomer(ctx.billableSales);
+        receipt.setCustomerLoyaltyPoints(billCustomer == null ? null : billCustomer.getLoyaltyPoints());
+        receipt.setCustomerId(billCustomer == null ? null : billCustomer.getId());
+        receipt.setCustomerName(billCustomer == null ? null : billCustomer.getNameEn());
         return receipt;
     }
 
@@ -1007,14 +1202,27 @@ public class SaleService {
         }
 
         List<SessionBillContext> contexts = sessionIds.stream().map(this::loadPayableSessionBill).toList();
+        List<Sale> allBillableSales = contexts.stream().flatMap(ctx -> ctx.billableSales.stream()).toList();
 
+        // BusinessSettings#loyaltyCombinedRedeemEnabled: a combined
+        // multi-table payment can be switched fully loyalty-blind — no
+        // customer attach/reassign, no redemption, no points earned — even
+        // for a Sale that already carries a customer from whenever it was
+        // created. Single-table payment (payDiningSessionBill) never
+        // consults this and always behaves as before.
+        boolean combinedLoyaltyEnabled = loyaltyService.isCombinedRedeemEnabled();
+        BillRewardApplication reward = combinedLoyaltyEnabled
+                ? applyRewardAcrossBill(allBillableSales, request.getRedeemedRewardId(), request.getCustomerId())
+                : BillRewardApplication.NONE;
         BigDecimal balanceDue = contexts.stream()
                 .map(ctx -> ctx.bill.getBalanceDue())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .subtract(reward.discountAmount);
         PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
 
-        List<Sale> allBillableSales = contexts.stream().flatMap(ctx -> ctx.billableSales.stream()).toList();
-        List<Long> paidSaleIds = settleBillableSales(allBillableSales, request.getPayments(), allocation.remainingByLine);
+        SettlementResult settlement = settleBillableSales(
+                allBillableSales, request.getPayments(), allocation.remainingByLine, combinedLoyaltyEnabled);
+        List<Long> paidSaleIds = settlement.saleIds;
         java.util.Set<Long> paidSaleIdSet = new java.util.HashSet<>(paidSaleIds);
 
         for (SessionBillContext ctx : contexts) {
@@ -1058,12 +1266,23 @@ public class SaleService {
         receipt.setTables(tableSections);
         receipt.setSubtotal(contexts.stream().map(ctx -> ctx.bill.getSubtotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
         receipt.setTaxAmount(contexts.stream().map(ctx -> ctx.bill.getTaxAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
-        receipt.setGrandTotal(contexts.stream().map(ctx -> ctx.bill.getGrandTotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        receipt.setDiscountAmount(reward.discountAmount);
+        receipt.setGrandTotal(contexts.stream().map(ctx -> ctx.bill.getGrandTotal()).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .subtract(reward.discountAmount));
         receipt.setAmountPaid(balanceDue);
         receipt.setChangeAmount(allocation.requestTotal.subtract(balanceDue));
         receipt.setCurrency(contexts.get(0).bill.getCurrency());
         receipt.setPaidAt(Instant.now().toString());
         receipt.setPayments(toBillPaymentLines(request.getPayments()));
+        receipt.setRedeemedRewardName(reward.rewardName);
+        receipt.setPointsRedeemed(reward.pointsRedeemed);
+        receipt.setPointsEarned(settlement.pointsEarned);
+        Customer combinedBillCustomer =
+                combinedLoyaltyEnabled ? resolveBillCustomer(allBillableSales) : null;
+        receipt.setCustomerLoyaltyPoints(
+                combinedBillCustomer == null ? null : combinedBillCustomer.getLoyaltyPoints());
+        receipt.setCustomerId(combinedBillCustomer == null ? null : combinedBillCustomer.getId());
+        receipt.setCustomerName(combinedBillCustomer == null ? null : combinedBillCustomer.getNameEn());
         return receipt;
     }
 
@@ -1158,6 +1377,132 @@ public class SaleService {
         receipt.setCreditAmount(ctx.bill.getBalanceDue());
         receipt.setDueAt(dueAt);
         receipt.setCurrency(ctx.bill.getCurrency());
+        receipt.setCreditedAt(Instant.now().toString());
+        return receipt;
+    }
+
+    /**
+     * Converts several tables' open bills to ONE customer's combined debt —
+     * the combined-bill counterpart of {@link #creditDiningSessionBill},
+     * same relationship {@link #payCombinedDiningSessionBills} has to
+     * {@link #payDiningSessionBill}. Never merges the underlying
+     * tables/Sales (each stays its own row, its own {@code billNumber}),
+     * just credits every selected table's billable Sales to the same
+     * customer under one shared {@code combinedBillNumber} in one
+     * transaction — either every selected table ends up CLOSED and credited,
+     * or (e.g. a concurrent double-settlement) none of them do. The chosen
+     * customer overrides whichever customer each Sale already carried.
+     *
+     * <p>A customer is always required — unlike the cash/card combined
+     * path, {@code loyaltyCombinedRedeemEnabled} never makes this optional,
+     * since credit must always be owed by someone. That setting only
+     * governs whether repaying this combined credit later earns loyalty
+     * points (see {@code LoyaltyService#earnOnCreditRepayment}, gated in
+     * {@link #repayCreditSale} on {@link Sale#getCombinedBillNumber()} being
+     * set here) — no reward can be redeemed at conversion time either way,
+     * same as the single-table credit path.
+     */
+    @Transactional
+    public DiningSessionDtos.CombinedBillCreditReceiptResponse creditCombinedDiningSessionBills(
+            DiningSessionDtos.CombinedBillCreditRequest request) {
+        if (request == null || request.getSessionIds() == null || request.getSessionIds().isEmpty()) {
+            throw new ApiException("Select at least one table's bill to credit");
+        }
+        if (request.getCustomerId() == null) {
+            throw new ApiException("A customer is required to convert a bill to credit");
+        }
+        List<Long> sessionIds = request.getSessionIds();
+        if (sessionIds.stream().distinct().count() != sessionIds.size()) {
+            throw new ApiException("The same table was selected more than once");
+        }
+        Customer customer = customerRepository.findById(request.getCustomerId())
+                .orElseThrow(() -> new ApiException("Customer not found"));
+
+        List<SessionBillContext> contexts = sessionIds.stream().map(this::loadPayableSessionBill).toList();
+        List<Sale> allBillableSales = contexts.stream().flatMap(ctx -> ctx.billableSales.stream()).toList();
+
+        // The customer is always an explicit staff choice here (mandatory in
+        // the request), so it REASSIGNS every Sale to that customer — even
+        // one that already carries a different customer from whenever its
+        // table's order was created (e.g. table A on customer A, table B on
+        // customer B, but customer C is the one actually taking the combined
+        // credit). Same override rule as applyRewardAcrossBill's explicit
+        // customerId; only single-table creditDiningSessionBill keeps the
+        // stricter "never silently reassign" conflict check.
+        for (Sale sale : allBillableSales) {
+            if (sale.getCustomer() == null
+                    || !Objects.equals(sale.getCustomer().getId(), customer.getId())) {
+                sale.setCustomer(customer);
+                saleRepository.save(sale);
+            }
+        }
+
+        SaleDtos.CreditRequest creditRequest = new SaleDtos.CreditRequest();
+        creditRequest.setDueDate(request.getDueDate());
+        creditRequest.setExpiresAt(request.getExpiresAt());
+        creditRequest.setNotes(request.getNotes());
+
+        List<Long> creditedSaleIds = new ArrayList<>();
+        String dueAt = null;
+        for (Sale sale : allBillableSales) {
+            // closeSessionIfSettled=false — this method closes every
+            // selected session itself exactly once below, same reasoning as
+            // creditDiningSessionBill's identical call.
+            SaleDtos.SaleResponse credited = credit(sale.getId(), creditRequest, false);
+            creditedSaleIds.add(sale.getId());
+            if (dueAt == null) {
+                dueAt = credited.getCreditDueAt();
+            }
+        }
+
+        for (SessionBillContext ctx : contexts) {
+            try {
+                diningSessionService.closeSession(ctx.session.getId());
+            } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
+                throw new ApiException("Table " + ctx.tableLabel() + "'s bill was already settled");
+            }
+        }
+
+        String combinedBillNumber = DocumentNumberUtil.combinedBillNumber(
+                contexts.stream().map(ctx -> ctx.session.getId()).min(Long::compareTo).orElseThrow());
+        stampCombinedBillNumber(creditedSaleIds, combinedBillNumber);
+
+        java.util.Set<Long> creditedSaleIdSet = new java.util.HashSet<>(creditedSaleIds);
+        List<DiningSessionDtos.TableBillSection> tableSections = contexts.stream().map(ctx -> {
+            String tableBillNumber = DocumentNumberUtil.billNumber(ctx.session);
+            List<Long> tableSaleIds =
+                    ctx.billableSales.stream().map(Sale::getId).filter(creditedSaleIdSet::contains).toList();
+            stampBillNumber(tableSaleIds, tableBillNumber);
+
+            DiningSessionDtos.TableBillSection section = new DiningSessionDtos.TableBillSection();
+            section.setSessionId(ctx.session.getId());
+            section.setTableId(ctx.session.getTable() == null ? null : ctx.session.getTable().getId());
+            section.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
+            section.setBillNumber(tableBillNumber);
+            section.setSaleIds(tableSaleIds);
+            section.setItems(ctx.bill.getItems());
+            section.setTickets(ctx.bill.getTickets());
+            section.setSubtotal(ctx.bill.getSubtotal());
+            section.setTaxAmount(ctx.bill.getTaxAmount());
+            section.setGrandTotal(ctx.bill.getGrandTotal());
+            return section;
+        }).toList();
+
+        DiningSessionDtos.CombinedBillCreditReceiptResponse receipt =
+                new DiningSessionDtos.CombinedBillCreditReceiptResponse();
+        receipt.setCombinedBillNumber(combinedBillNumber);
+        receipt.setTables(tableSections);
+        receipt.setSubtotal(contexts.stream().map(ctx -> ctx.bill.getSubtotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        receipt.setTaxAmount(contexts.stream().map(ctx -> ctx.bill.getTaxAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal grandTotal =
+                contexts.stream().map(ctx -> ctx.bill.getGrandTotal()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        receipt.setGrandTotal(grandTotal);
+        receipt.setCurrency(contexts.get(0).bill.getCurrency());
+        receipt.setCustomerId(customer.getId());
+        receipt.setCustomerName(customer.getNameEn());
+        receipt.setCreditAmount(
+                contexts.stream().map(ctx -> ctx.bill.getBalanceDue()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        receipt.setDueAt(dueAt);
         receipt.setCreditedAt(Instant.now().toString());
         return receipt;
     }
@@ -1400,6 +1745,11 @@ public class SaleService {
             sale.setStatus("PARTIALLY_REFUNDED");
             applyReturnStock(sale, request.getLines());
         }
+        // Same idempotency convention as settlePoints/applyStockForSale —
+        // a no-op if this sale never attached a customer or never actually
+        // settled points. Proportional for a partial refund, full for a
+        // full one — see LoyaltyService#reverseForRefund.
+        loyaltyService.reverseForRefund(sale, fullRefund);
         Sale saved = saleRepository.save(sale);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SALE_REFUND", "Sale", String.valueOf(saved.getId()), null,
@@ -1537,6 +1887,14 @@ public class SaleService {
 
         // Recalculate balance from live data instead of manual subtraction
         creditCollectionService.syncBalanceForCustomer(customer.getId());
+
+        // Only a combined-bill credit sale (see Sale#getCombinedBillNumber's
+        // doc comment) earns loyalty points as it's repaid, and only while
+        // BusinessSettings#loyaltyCombinedRedeemEnabled is on — a plain
+        // single-table credit sale never earns points on repayment.
+        if (saved.getCombinedBillNumber() != null && loyaltyService.isCombinedRedeemEnabled()) {
+            loyaltyService.earnOnCreditRepayment(saved);
+        }
 
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SALE_REPAYMENT", "Sale", String.valueOf(saved.getId()), null, saved);
@@ -2308,6 +2666,10 @@ public class SaleService {
         resp.setCreditStatus(computeCreditStatus(sale));
         resp.setCustomerId(sale.getCustomer() != null ? sale.getCustomer().getId() : null);
         resp.setCustomerName(sale.getCustomer() != null ? firstNonBlank(sale.getCustomer().getDisplayName(), sale.getCustomer().getNameEn(), sale.getCustomer().getNameKm()) : null);
+        resp.setRedeemedRewardId(sale.getRedeemedReward() != null ? sale.getRedeemedReward().getId() : null);
+        resp.setRedeemedRewardName(sale.getRedeemedReward() != null ? sale.getRedeemedReward().getNameEn() : null);
+        resp.setPointsRedeemed(sale.getPointsRedeemed());
+        resp.setCustomerLoyaltyPoints(sale.getCustomer() != null ? sale.getCustomer().getLoyaltyPoints() : null);
         resp.setTableId(sale.getTable() != null ? sale.getTable().getId() : null);
         resp.setTableNumber(sale.getTable() != null ? sale.getTable().getTableNumber() : null);
         resp.setCashierName(sale.getCreatedBy() != null ? sale.getCreatedBy().getFullName() : null);
@@ -2400,17 +2762,53 @@ public class SaleService {
                 .collect(Collectors.toList());
     }
 
+    /** Page size for {@link #listByShift(Long, String, Integer, Integer)} when the caller sends a page but no size. */
+    private static final int SHIFT_SALES_DEFAULT_PAGE_SIZE = 20;
+    /**
+     * Upper bound for one shift-sales page. Generous on purpose: the receipts
+     * screen re-fetches everything it has scrolled through in ONE request when
+     * the list changes, so this must comfortably exceed a few screens of items.
+     */
+    private static final int SHIFT_SALES_MAX_PAGE_SIZE = 500;
+
     @Transactional(readOnly = true)
     public java.util.List<SaleDtos.SaleResponse> listByShift(Long shiftId, String status) {
-        if (status != null && !status.isBlank()) {
-            return saleRepository.findByShiftIdAndStatusOrderByCreatedAtDesc(shiftId, status).stream()
-                    .map(this::toResponse)
-                    .collect(Collectors.toList());
+        return listByShift(shiftId, status, null, null);
+    }
+
+    /**
+     * The receipts screen's own shift, optionally one page at a time (the
+     * screen loads a small first page and fetches more as the cashier
+     * scrolls).
+     *
+     * With neither {@code page} nor {@code size} this is the WHOLE shift's
+     * sales, exactly as before — {@link #listByShift(Long, String)}'s other
+     * callers rely on that. With either, the same sales come back in the same
+     * newest-first order, sliced. {@code id} is the tie-break so two sales
+     * with the same {@code createdAt} can't swap places between requests and
+     * get skipped or shown twice across pages. A page past the end is simply
+     * empty; the response is a plain list, so a short page (fewer than
+     * {@code size}) is how the client knows it reached the end.
+     */
+    @Transactional(readOnly = true)
+    public java.util.List<SaleDtos.SaleResponse> listByShift(Long shiftId, String status, Integer page, Integer size) {
+        boolean hasStatus = status != null && !status.isBlank();
+        java.util.List<Sale> sales;
+        if (page == null && size == null) {
+            sales = hasStatus
+                    ? saleRepository.findByShiftIdAndStatusOrderByCreatedAtDesc(shiftId, status)
+                    : saleRepository.findByShiftIdOrderByCreatedAtDesc(shiftId);
         } else {
-            return saleRepository.findByShiftIdOrderByCreatedAtDesc(shiftId).stream()
-                    .map(this::toResponse)
-                    .collect(Collectors.toList());
+            int safeSize = Math.min(Math.max(size == null ? SHIFT_SALES_DEFAULT_PAGE_SIZE : size, 1),
+                    SHIFT_SALES_MAX_PAGE_SIZE);
+            int safePage = Math.max(page == null ? 0 : page, 0);
+            Pageable pageable = PageRequest.of(safePage, safeSize,
+                    Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+            sales = (hasStatus
+                    ? saleRepository.findByShiftIdAndStatus(shiftId, status, pageable)
+                    : saleRepository.findByShiftId(shiftId, pageable)).getContent();
         }
+        return sales.stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -2871,11 +3269,17 @@ public class SaleService {
     }
 
     private void applyBillSettlementFields(DiningSessionDtos.BillDetailResponse resp, Sale first, BillAggregate agg) {
+        // Whose bill this was — meaningful regardless of PAID vs CREDIT (a
+        // table sale never requires a customer either way), so it's set
+        // once here rather than only inside the CREDIT branch below, where
+        // it always meant "who owes this debt" but a PAID bill can just as
+        // easily already have a customer attached from whenever its orders
+        // were created.
+        Customer customer = first.getCustomer();
+        resp.setCustomerId(customer == null ? null : customer.getId());
+        resp.setCustomerName(customer == null ? null : customer.getNameEn());
         if (agg.isCredit) {
             resp.setPaymentType("CREDIT");
-            Customer customer = first.getCustomer();
-            resp.setCustomerId(customer == null ? null : customer.getId());
-            resp.setCustomerName(customer == null ? null : customer.getNameEn());
             resp.setDueAt(first.getCreditDueAt() == null ? null : first.getCreditDueAt().toString());
             resp.setCreditedAt(agg.latestSettledAt == null ? null : agg.latestSettledAt.toString());
         } else {
@@ -2936,7 +3340,11 @@ public class SaleService {
         if (sale.getCustomer() != null) {
             resp.setCustomerName(sale.getCustomer().getNameEn());
             resp.setCustomerPhone(sale.getCustomer().getPhone());
+            resp.setCustomerLoyaltyPoints(sale.getCustomer().getLoyaltyPoints());
+            resp.setPointsEarned(loyaltyService.pointsEarnedForSale(sale.getId()));
         }
+        resp.setRedeemedRewardName(sale.getRedeemedReward() != null ? sale.getRedeemedReward().getNameEn() : null);
+        resp.setPointsRedeemed(sale.getPointsRedeemed());
         if (sale.getTable() != null) {
             resp.setTableId(sale.getTable().getId());
             resp.setTableNumber(sale.getTable().getTableNumber());
@@ -3187,6 +3595,7 @@ public class SaleService {
                 .append("</table></td></tr></table>");
         appendExchangeRateLine(html, receipt.getExchangeRateKhr(), currency, total);
         appendStandardPaymentSummary(html, receipt, symbol, currency, saleReceipt, invoiceDate);
+        appendLoyaltySummaryTable(html, receipt);
         if (receipt.getTaxAmount() != null && receipt.getTaxAmount().compareTo(BigDecimal.ZERO) > 0) {
             html.append("<section class='tax-summary'><div class='tax-title'>Tax summary</div>")
                     .append("<div class='tax-head'><span>Rate</span><span>VAT</span><span>Net</span></div>")
@@ -3336,6 +3745,7 @@ public class SaleService {
         appendThermalExchangeRateLines(html, receipt.getExchangeRateKhr(), currency, receipt.getTotal());
 
         appendPaymentSummary(html, receipt, symbol, currency);
+        appendLoyaltySummaryRows(html, receipt, symbol, currency);
 
         // Footer
         String footer = receipt.getFooter();
@@ -3358,6 +3768,67 @@ public class SaleService {
 
         html.append("</body></html>");
         return html.toString();
+    }
+
+    /**
+     * True once there's anything loyalty-related worth printing on this
+     * receipt — same "any of these non-empty" convention as the Flutter
+     * POS's {@code ReceiptViewModel.hasLoyaltyActivity}, kept in sync by
+     * hand since the two live in separate codebases/languages. A walk-in
+     * sale (no customer) always has {@code customerLoyaltyPoints == null}
+     * and renders nothing here.
+     */
+    private boolean hasLoyaltyActivity(com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt) {
+        return receipt.getCustomerLoyaltyPoints() != null
+                && (receipt.getPointsEarned() > 0 || receipt.getPointsRedeemed() > 0);
+    }
+
+    /** A4/PDF invoice's loyalty section — same {@code .totals-table} row style as the totals above it, English-only to match the rest of that document. */
+    private void appendLoyaltySummaryTable(StringBuilder html, com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt) {
+        if (!hasLoyaltyActivity(receipt)) {
+            return;
+        }
+        html.append("<table class='totals-table' style='margin-top:6px;'>");
+        if (receipt.getRedeemedRewardName() != null && receipt.getPointsRedeemed() > 0) {
+            html.append("<tr><td>REWARD REDEEMED</td><td class='amount'>")
+                    .append(escapeHtml(receipt.getRedeemedRewardName())).append(" (-").append(receipt.getPointsRedeemed())
+                    .append(")</td></tr>");
+        }
+        if (receipt.getPointsEarned() > 0) {
+            html.append("<tr><td>POINTS EARNED</td><td class='amount'>+")
+                    .append(receipt.getPointsEarned()).append("</td></tr>");
+        }
+        html.append("<tr><td>LOYALTY POINTS BALANCE</td><td class='amount'>")
+                .append(receipt.getCustomerLoyaltyPoints()).append("</td></tr>")
+                .append("</table>");
+    }
+
+    /** Backend-rendered thermal-HTML receipt's loyalty section — same bilingual Khmer/English `.row`/`.line` convention as the rest of this method, matching the exact wording the Flutter POS's ESC/POS receipt already uses (receipt_labels.dart). */
+    private void appendLoyaltySummaryRows(StringBuilder html,
+            com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt,
+            String symbol,
+            String currency) {
+        if (!hasLoyaltyActivity(receipt)) {
+            return;
+        }
+        html.append("<div class='line'></div>");
+        if (receipt.getRedeemedRewardName() != null && receipt.getPointsRedeemed() > 0) {
+            html.append("<div class='row'>")
+                    .append("  <span>រង្វាន់ដែលបានប្តូរ / Reward Redeemed:</span>")
+                    .append("  <span>").append(escapeHtml(receipt.getRedeemedRewardName()))
+                    .append(" (-").append(receipt.getPointsRedeemed()).append(")</span>")
+                    .append("</div>");
+        }
+        if (receipt.getPointsEarned() > 0) {
+            html.append("<div class='row'>")
+                    .append("  <span>ពិន្ទុទទួលបាន / Points Earned:</span>")
+                    .append("  <span>+").append(receipt.getPointsEarned()).append("</span>")
+                    .append("</div>");
+        }
+        html.append("<div class='row'>")
+                .append("  <span>សមតុល្យថ្មី / Updated Balance:</span>")
+                .append("  <span>").append(receipt.getCustomerLoyaltyPoints()).append("</span>")
+                .append("</div>");
     }
 
     private void appendPaymentSummary(StringBuilder html,

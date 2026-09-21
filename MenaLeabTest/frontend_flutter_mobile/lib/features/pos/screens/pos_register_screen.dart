@@ -50,8 +50,10 @@ class _PosRegisterScreenState extends ConsumerState<PosRegisterScreen> {
   void initState() {
     super.initState();
     _searchCtl.addListener(_onSearchChanged);
+    // Paged: a small first page, more as the grid is scrolled.
     Future.microtask(
-        () => ref.read(productsProvider.notifier).loadProducts());
+      () => ref.read(productsProvider.notifier).loadProducts(paged: true),
+    );
   }
 
   @override
@@ -69,13 +71,15 @@ class _PosRegisterScreenState extends ConsumerState<PosRegisterScreen> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
       final query = _searchCtl.text.trim();
-      ref.read(productsProvider.notifier).searchProducts(query);
+      ref.read(productsProvider.notifier).searchProducts(query, paged: true);
     });
   }
 
   void _selectCategory(int? categoryId) {
     setState(() => _selectedCategoryId = categoryId);
-    ref.read(productsProvider.notifier).filterByCategory(categoryId);
+    ref
+        .read(productsProvider.notifier)
+        .filterByCategory(categoryId, paged: true);
   }
 
   /// REUSE EXISTING FUNCTION shape from `[OLD/SOURCE]` `ProductGrid`'s own
@@ -197,7 +201,7 @@ class _PosRegisterScreenState extends ConsumerState<PosRegisterScreen> {
               icon: const Icon(Icons.refresh, size: 18),
               label: Text(l10n.commonRefresh),
               onPressed: () =>
-                  ref.read(productsProvider.notifier).loadProducts(),
+                  ref.read(productsProvider.notifier).loadProducts(paged: true),
             ),
           ],
         ),

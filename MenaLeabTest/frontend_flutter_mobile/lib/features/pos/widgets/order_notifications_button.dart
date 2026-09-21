@@ -56,7 +56,8 @@ class OrderNotificationsButton extends ConsumerWidget {
           children: [
             const Icon(Icons.notifications_none),
             const SizedBox(width: PosTheme.spacingSm),
-            Text(l10n.posNotifications),
+            Expanded(child: Text(l10n.posNotifications)),
+            const _RefreshButton(),
           ],
         ),
         content: SizedBox(
@@ -92,6 +93,47 @@ class OrderNotificationsButton extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Manual retry for the live `/ws/qr-orders` socket — covers the case where
+/// it was silently dropped while the app was backgrounded or the network
+/// blipped (see [QrOrderEventsNotifier.reconnectIfNeeded]) and hasn't come
+/// back on its own yet, without making the cashier log out and back in.
+class _RefreshButton extends ConsumerStatefulWidget {
+  const _RefreshButton();
+
+  @override
+  ConsumerState<_RefreshButton> createState() => _RefreshButtonState();
+}
+
+class _RefreshButtonState extends ConsumerState<_RefreshButton> {
+  bool _refreshing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_refreshing) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    return IconButton(
+      tooltip: context.l10n.commonRefresh,
+      icon: const Icon(Icons.refresh),
+      onPressed: () async {
+        setState(() => _refreshing = true);
+        try {
+          await ref.read(orderNotificationsProvider.notifier).refresh();
+        } finally {
+          if (mounted) setState(() => _refreshing = false);
+        }
+      },
     );
   }
 }

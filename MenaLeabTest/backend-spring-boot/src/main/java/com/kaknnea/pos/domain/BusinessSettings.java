@@ -137,4 +137,22 @@ public class BusinessSettings extends BaseEntity {
      */
     @Column(name = "reservation_grace_period_minutes", nullable = false)
     private int reservationGracePeriodMinutes = 15;
+
+    // ── Customer loyalty (see LoyaltyService) ────────────────────────────────
+
+    /** Master switch — false blocks new redemptions and stops points being earned, without touching existing balances/history. */
+    @Column(name = "loyalty_enabled", nullable = false)
+    private boolean loyaltyEnabled = true;
+
+    /** Currency units per 1 point earned on a paid sale's grand total, rounded down. Defaults to the app.loyalty.earn-rate value a fresh install shipped with. */
+    @Column(name = "loyalty_earn_rate", nullable = false)
+    private int loyaltyEarnRate = 1000;
+
+    /** Customer's points balance must be at least this much before ANY reward can be redeemed, regardless of that reward's own points cost. 0 = no floor. */
+    @Column(name = "loyalty_min_redeem_points", nullable = false)
+    private int loyaltyMinRedeemPoints = 0;
+
+    /** Whether a combined multi-table payment (SaleService#payCombinedDiningSessionBills) can attach/select a customer, earn points, or redeem a reward at all. False makes a combined payment loyalty-blind even if one of its tables already has a customer on it — single-table payment (payDiningSessionBill) is never affected by this. */
+    @Column(name = "loyalty_combined_redeem_enabled", nullable = false)
+    private boolean loyaltyCombinedRedeemEnabled = true;
 }

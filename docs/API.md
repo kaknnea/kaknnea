@@ -57,7 +57,7 @@ Base URL: `http://localhost:8081`
 - `POST /api/products`
 - `PUT /api/products/{id}`
 - `POST /api/products/{id}/archive`
-- `GET /api/products/pos-catalog`
+- `GET /api/products/pos-catalog` (optional `page` + `size` return one page in name order, max 500 per page; without them, the whole catalog)
 - `GET /api/products/inventory-catalog`
 - `GET /api/products/purchasable-catalog`
 - `GET /api/products/{id}/history`

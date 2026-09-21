@@ -260,6 +260,14 @@ class _FallbackProductService extends ProductService {
   }
 
   @override
+  Future<List<Product>> getCatalogPage({int page = 0, int size = 24}) {
+    return _tryApi(
+      () => _api.getCatalogPage(page: page, size: size),
+      () => _demo.getCatalogPage(page: page, size: size),
+    );
+  }
+
+  @override
   Future<List<Category>> getCategories() {
     return _tryApi(
       () => _api.getCategories(),

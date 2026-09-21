@@ -15,10 +15,13 @@ import '../providers/cart_provider.dart';
 import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
 import '../services/printing/receipt_view_model.dart';
+import '../services/settings_service.dart';
 import '../utils/held_ticket_session_grouping.dart';
 import '../widgets/bill_preview_screen.dart';
+import '../widgets/customer_picker_dialog.dart';
 import '../widgets/dining_session_ticket_card.dart';
 import '../widgets/qr_order_badge.dart';
+import 'combined_bill_customer_screen.dart';
 import 'payment_screen.dart';
 
 class OpenTicketPage extends ConsumerStatefulWidget {
@@ -68,12 +71,42 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
   /// its own session/orders, this just settles several at once" contract
   /// `pay-combined` enforces server-side (see
   /// `DiningSessionService.payCombined`'s doc comment).
-  void _startCombinedPayment(List<DiningSession> sessions) {
+  ///
+  /// Customer resolution (BusinessSettings#loyaltyCombinedRedeemEnabled):
+  /// off skips loyalty entirely (no picker, no customer, matching
+  /// SaleService#payCombinedDiningSessionBills' own gate). On, and every
+  /// selected table already agrees on the same customer (including all
+  /// walk-in) — proceeds straight through with that. Otherwise opens
+  /// [showCombinedBillCustomerScreen] so staff pick who this combined bill
+  /// is actually charged to; backing out of that screen aborts the whole
+  /// attempt, while explicitly choosing "walk-in" there still proceeds
+  /// (picking a customer is optional, never required).
+  Future<void> _startCombinedPayment(List<DiningSession> sessions) async {
     final selected =
         sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
     if (selected.length < 2) return;
     final total = selected.fold<double>(
         0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0));
+
+    final posSettings = await ref.read(posSettingsProvider.future);
+    final combinedLoyaltyEnabled =
+        posSettings['loyaltyCombinedRedeemEnabled'] as bool? ?? true;
+
+    int? resolvedCustomerId;
+    if (combinedLoyaltyEnabled) {
+      final agreedCustomerIds =
+          selected.map((s) => s.openBill?.customerId).toSet();
+      if (agreedCustomerIds.length == 1) {
+        resolvedCustomerId = agreedCustomerIds.first;
+      } else {
+        if (!mounted) return;
+        final selection = await showCombinedBillCustomerScreen(context, ref);
+        if (selection == null) return;
+        resolvedCustomerId = selection.customerId;
+      }
+    }
+
+    if (!mounted) return;
     Navigator.of(context)
         .push(MaterialPageRoute<void>(
       builder: (_) => PaymentScreen(
@@ -83,12 +116,58 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
         sessionItems: selected
             .expand((s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
             .toList(),
+        sessionSubtotal:
+            selected.fold<double>(0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
+        customerId: resolvedCustomerId,
       ),
     ))
         .then((_) {
       // Whether the payment succeeded, was cancelled, or failed, leave
       // combine-mode — a stale selection referencing an already-closed
       // session would otherwise linger and confuse the next attempt.
+      if (mounted) {
+        setState(() {
+          _combineMode = false;
+          _selectedSessionIds.clear();
+        });
+      }
+    });
+  }
+
+  /// Pushes [PaymentScreen] in combined-session mode with a customer
+  /// already attached, so its existing "Pay Later" action (see
+  /// `payment_screen.dart`'s `_startCreditSale`/`_submitCombinedCredit`)
+  /// converts every selected table's bill to that customer's combined
+  /// credit. Unlike [_startCombinedPayment], a customer is always prompted
+  /// for here — regardless of `loyaltyCombinedRedeemEnabled` — since credit
+  /// must always be owed by someone; that setting only governs whether
+  /// repaying this debt later earns points.
+  Future<void> _startCombinedCredit(List<DiningSession> sessions) async {
+    final selected =
+        sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
+    if (selected.length < 2) return;
+    final total = selected.fold<double>(
+        0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0));
+
+    final result = await showCustomerPickerDialog(context, ref);
+    if (result == null || result.cleared || result.customerId == null) return;
+
+    if (!mounted) return;
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(
+      builder: (_) => PaymentScreen(
+        total: total,
+        sessionIds: selected.map((s) => s.id).toList(),
+        waitingNumber: 0,
+        sessionItems: selected
+            .expand((s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
+            .toList(),
+        sessionSubtotal:
+            selected.fold<double>(0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
+        customerId: result.customerId,
+      ),
+    ))
+        .then((_) {
       if (mounted) {
         setState(() {
           _combineMode = false;
@@ -254,6 +333,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                   .fold<double>(
                       0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0)),
               onPay: () => _startCombinedPayment(grouped.sessions),
+              onCredit: () => _startCombinedCredit(grouped.sessions),
             )
           : null,
       body: Column(
@@ -432,11 +512,13 @@ class _CombinePaymentBar extends ConsumerWidget {
     required this.selectedCount,
     required this.total,
     required this.onPay,
+    required this.onCredit,
   });
 
   final int selectedCount;
   final double total;
   final VoidCallback onPay;
+  final VoidCallback onCredit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -456,6 +538,18 @@ class _CombinePaymentBar extends ConsumerWidget {
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
           ),
+          OutlinedButton.icon(
+            onPressed: selectedCount >= 2 ? onCredit : null,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: PosTheme.accentBlue,
+              side: const BorderSide(color: PosTheme.accentBlue),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            ),
+            icon: const Icon(Icons.schedule),
+            label: Text(
+                context.l10n.openTicketPageCreditCombinedButton(selectedCount)),
+          ),
+          const SizedBox(width: 8),
           FilledButton.icon(
             onPressed: selectedCount >= 2 ? onPay : null,
             style: FilledButton.styleFrom(

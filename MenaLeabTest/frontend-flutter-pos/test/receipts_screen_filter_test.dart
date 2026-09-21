@@ -33,8 +33,18 @@ class _FakeSaleService extends SaleService {
   ];
 
   @override
-  Future<List<SaleResponse>> getActiveShiftSales({String status = 'PAID'}) async =>
-      allSales.where((s) => s.status == status).toList();
+  Future<List<SaleResponse>> getActiveShiftSales({
+    String status = 'PAID',
+    int? page,
+    int? size,
+  }) async {
+    final matching = allSales.where((s) => s.status == status).toList();
+    if (page == null && size == null) return matching;
+    final start = (page ?? 0) * (size ?? matching.length);
+    if (start >= matching.length) return const [];
+    return matching.sublist(
+        start, (start + (size ?? matching.length)).clamp(0, matching.length));
+  }
 
   @override
   Future<List<SaleResponse>> listSales({String? query, String? status}) async =>

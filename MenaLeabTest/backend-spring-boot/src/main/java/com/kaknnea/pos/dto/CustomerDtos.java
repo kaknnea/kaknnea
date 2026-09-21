@@ -90,6 +90,7 @@ public class CustomerDtos {
         private BigDecimal creditBalance;
         private BigDecimal creditLimit;
         private boolean creditHold;
+        private int loyaltyPoints;
         private BigDecimal totalSales;
         private BigDecimal openingBalance;
         private String createdAt;

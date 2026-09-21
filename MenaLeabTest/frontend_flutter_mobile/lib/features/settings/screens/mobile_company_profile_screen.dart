@@ -36,6 +36,15 @@ class _MobileCompanyProfileScreenState
   final _phoneCtl = TextEditingController();
   final _websiteCtl = TextEditingController();
   final _footerCtl = TextEditingController();
+  final _menuBaseUrlCtl = TextEditingController();
+
+  // Not editable on this screen, but the backend's company-profile PUT
+  // overwrites EVERY field it's sent (a missing one is written back as
+  // null — see SettingsService#updateCompanyProfile). These are carried
+  // through exactly as loaded so saving here never wipes a logo/KHQR image
+  // that was set elsewhere (e.g. the admin panel).
+  String? _logoUrl;
+  String? _khqrImageUrl;
   bool _loaded = false;
   bool _saving = false;
 
@@ -46,6 +55,7 @@ class _MobileCompanyProfileScreenState
     _phoneCtl.dispose();
     _websiteCtl.dispose();
     _footerCtl.dispose();
+    _menuBaseUrlCtl.dispose();
     super.dispose();
   }
 
@@ -57,6 +67,9 @@ class _MobileCompanyProfileScreenState
     _phoneCtl.text = (company['phone'] as String?) ?? '';
     _websiteCtl.text = (company['website'] as String?) ?? '';
     _footerCtl.text = (company['receiptFooter'] as String?) ?? '';
+    _menuBaseUrlCtl.text = (company['menuBaseUrl'] as String?) ?? '';
+    _logoUrl = company['logoUrl'] as String?;
+    _khqrImageUrl = company['khqrImageUrl'] as String?;
   }
 
   Future<void> _save() async {
@@ -70,6 +83,12 @@ class _MobileCompanyProfileScreenState
         'phone': _phoneCtl.text.trim(),
         'website': _websiteCtl.text.trim(),
         'receiptFooter': _footerCtl.text.trim(),
+        // Base URL the customer QR-menu is served from — every table's QR
+        // code encodes `{menuBaseUrl}/table/{token}` (see the Table QR
+        // screen), so a blank/cleared value silently breaks them all.
+        'menuBaseUrl': _menuBaseUrlCtl.text.trim(),
+        'logoUrl': _logoUrl,
+        'khqrImageUrl': _khqrImageUrl,
       });
       ref.invalidate(companyProfileProvider);
       if (mounted) {
@@ -151,6 +170,16 @@ class _MobileCompanyProfileScreenState
                   maxLines: 2,
                   decoration: InputDecoration(
                     labelText: l10n.settingsReceiptFooter,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: PosTheme.spacingMd),
+                TextFormField(
+                  controller: _menuBaseUrlCtl,
+                  keyboardType: TextInputType.url,
+                  decoration: InputDecoration(
+                    labelText: l10n.formMenuUrl,
+                    hintText: l10n.formMenuUrlHint,
                     border: const OutlineInputBorder(),
                   ),
                 ),

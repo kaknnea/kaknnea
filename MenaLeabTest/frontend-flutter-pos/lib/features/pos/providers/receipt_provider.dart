@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/dining_session_models.dart';
@@ -101,6 +103,9 @@ class ReceiptState {
     this.searchQuery,
     this.viewMode = ReceiptViewMode.ticket,
     this.selectedBill,
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.currentPage = 0,
   });
 
   final bool loading;
@@ -112,6 +117,15 @@ class ReceiptState {
   final ReceiptViewMode viewMode;
   final BillDetailResponse? selectedBill;
 
+  /// Paging over the current shift's sales — see
+  /// [ReceiptNotifier.loadActiveShiftSales]/[ReceiptNotifier.loadMoreActiveShiftSales].
+  /// Always false outside that paged mode (e.g. [ReceiptNotifier.loadAllSales],
+  /// or a search/filter that fell back to loading the whole shift): there is
+  /// nothing more to fetch when [sales] already holds every matching sale.
+  final bool hasMore;
+  final bool isLoadingMore;
+  final int currentPage;
+
   factory ReceiptState.initial() =>
       const ReceiptState(loading: false, sales: []);
 
@@ -121,7 +135,8 @@ class ReceiptState {
 
     final status = statusFilter?.trim();
     if (status != null && status.isNotEmpty) {
-      result = result.where((sale) => saleMatchesStatusFilter(sale.status, status));
+      result =
+          result.where((sale) => saleMatchesStatusFilter(sale.status, status));
     }
 
     final query = searchQuery?.trim().toLowerCase();
@@ -159,7 +174,8 @@ class ReceiptState {
     }
     return byNumber.entries.map((entry) {
       final salesForBill = entry.value;
-      final total = salesForBill.fold<double>(0, (sum, s) => sum + s.grandTotal);
+      final total =
+          salesForBill.fold<double>(0, (sum, s) => sum + s.grandTotal);
       // Sales are fetched newest-first, so the first one in each group is
       // already the most recent — no separate date comparison needed.
       final latest = salesForBill.first;
@@ -189,10 +205,14 @@ class ReceiptState {
     }
     return byNumber.entries.map((entry) {
       final salesForBill = entry.value;
-      final total = salesForBill.fold<double>(0, (sum, s) => sum + s.grandTotal);
+      final total =
+          salesForBill.fold<double>(0, (sum, s) => sum + s.grandTotal);
       final latest = salesForBill.first;
-      final tableCount =
-          salesForBill.map((s) => s.tableNumber).whereType<String>().toSet().length;
+      final tableCount = salesForBill
+          .map((s) => s.tableNumber)
+          .whereType<String>()
+          .toSet()
+          .length;
       return CombinedBillSummary(
         combinedBillNumber: entry.key,
         grandTotal: total,
@@ -214,6 +234,9 @@ class ReceiptState {
     String? searchQuery,
     ReceiptViewMode? viewMode,
     BillDetailResponse? selectedBill,
+    bool? hasMore,
+    bool? isLoadingMore,
+    int? currentPage,
     bool clearSelectedReceipt = false,
     bool clearError = false,
     bool clearStatusFilter = false,
@@ -230,7 +253,11 @@ class ReceiptState {
           clearStatusFilter ? null : statusFilter ?? this.statusFilter,
       searchQuery: clearSearchQuery ? null : searchQuery ?? this.searchQuery,
       viewMode: viewMode ?? this.viewMode,
-      selectedBill: clearSelectedBill ? null : selectedBill ?? this.selectedBill,
+      selectedBill:
+          clearSelectedBill ? null : selectedBill ?? this.selectedBill,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      currentPage: currentPage ?? this.currentPage,
     );
   }
 }
@@ -240,21 +267,97 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
 
   final SaleService _service;
 
-  Future<void> loadActiveShiftSales() async {
-    state = state.copyWith(loading: true, clearError: true);
+  /// Page size of the receipts list's own load-a-little-then-more-on-scroll
+  /// mode ([loadActiveShiftSales] with `paged: true`).
+  static const int _pageSize = 30;
+
+  /// Set by [loadActiveShiftSales] and read by [setSearchQuery]/
+  /// [setStatusFilter]: whether the currently-loaded [ReceiptState.sales]
+  /// is only a prefix of the shift (paged) rather than the whole thing.
+  bool _pagedMode = false;
+
+  /// Fetches the current shift's sales (status defaults to PAID server-side,
+  /// same as always).
+  ///
+  /// [paged]: the receipts screen's list loads [_pageSize] sales now and
+  /// the rest on demand through [loadMoreActiveShiftSales] — for the
+  /// default view, where a long-running shift's full history would
+  /// otherwise all be fetched at once. Leaving it off (the "show all
+  /// sales" view's refresh, and the fallback below) is the WHOLE shift in
+  /// one call, exactly as before.
+  Future<void> loadActiveShiftSales({bool paged = false}) async {
+    _pagedMode = paged;
+    state = state.copyWith(
+      loading: true,
+      clearError: true,
+      currentPage: 0,
+      hasMore: true,
+      // A loadMore still in flight is about to be discarded as stale (see
+      // loadMoreActiveShiftSales' requestId) and would never get to clear
+      // its own flag — reset it here so a superseded load can't leave
+      // pagination blocked for good.
+      isLoadingMore: false,
+    );
+    final requestId = ++_requestId;
     try {
-      final sales = await _service.getActiveShiftSales();
+      final sales = await _service.getActiveShiftSales(
+        page: paged ? 0 : null,
+        size: paged ? _pageSize : null,
+      );
+      if (requestId != _requestId) return;
       state = state.copyWith(
         loading: false,
         sales: sales,
+        hasMore: paged && sales.length == _pageSize,
+        currentPage: 0,
         clearSelectedReceipt: sales.isEmpty,
       );
     } catch (e) {
+      if (requestId != _requestId) return;
       state = state.copyWith(
         loading: false,
         error: e.toString(),
         clearSelectedReceipt: true,
       );
+    }
+  }
+
+  // Bumped on every loadActiveShiftSales() call — same reasoning as
+  // ProductNotifier's own _requestId: discards a stale loadMore/load whose
+  // response arrives after a newer request already replaced the list, so
+  // the two can't leapfrog each other and grow the list without bound.
+  int _requestId = 0;
+
+  /// Loads the next page and appends sales. Called on scroll-to-bottom —
+  /// only meaningful right after a [loadActiveShiftSales] with `paged: true`
+  /// ([ReceiptState.hasMore] is false otherwise, so this is a no-op).
+  Future<void> loadMoreActiveShiftSales() async {
+    if (state.isLoadingMore || !state.hasMore) return;
+
+    final requestId = _requestId;
+    state = state.copyWith(isLoadingMore: true);
+    final nextPage = state.currentPage + 1;
+
+    try {
+      final sales = await _service.getActiveShiftSales(
+        page: nextPage,
+        size: _pageSize,
+      );
+      if (requestId != _requestId) return;
+      final existingIds = state.sales.map((s) => s.id).toSet();
+      final updated = [
+        ...state.sales,
+        ...sales.where((s) => !existingIds.contains(s.id)),
+      ];
+      state = state.copyWith(
+        sales: updated,
+        isLoadingMore: false,
+        hasMore: sales.length == _pageSize,
+        currentPage: nextPage,
+      );
+    } catch (e) {
+      if (requestId != _requestId) return;
+      state = state.copyWith(isLoadingMore: false);
     }
   }
 
@@ -265,15 +368,26 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
   /// while still keeping "REFUNDED" as the active chip selection; the chip
   /// selection is owned exclusively by [setStatusFilter] now.
   Future<void> loadAllSales({String? status}) async {
-    state = state.copyWith(loading: true, clearError: true);
+    // A different endpoint/list entirely (every sale, not just this shift's)
+    // — the active-shift paging fallback below must never fire for it.
+    _pagedMode = false;
+    state = state.copyWith(
+      loading: true,
+      clearError: true,
+      hasMore: false,
+      isLoadingMore: false,
+    );
+    final requestId = ++_requestId;
     try {
       final sales = await _service.listSales(status: status);
+      if (requestId != _requestId) return;
       state = state.copyWith(
         loading: false,
         sales: sales,
         clearSelectedReceipt: sales.isEmpty,
       );
     } catch (e) {
+      if (requestId != _requestId) return;
       state = state.copyWith(
         loading: false,
         error: e.toString(),
@@ -289,11 +403,68 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
       searchQuery: value.isEmpty ? null : value,
       clearSearchQuery: value.isEmpty,
     );
+    _loadRestIfSearchingPagedList();
   }
 
   void setStatusFilter(String? status) {
     state =
         state.copyWith(statusFilter: status, clearStatusFilter: status == null);
+    _loadRestIfSearchingPagedList();
+  }
+
+  /// Guards [_loadRestIfSearchingPagedList] against firing one HTTP request
+  /// per keystroke: the search box has no debounce (it never needed one —
+  /// filtering was purely local — see `receipts_screen.dart`'s `onChanged`),
+  /// so several calls can land before the first fetch it kicks off returns.
+  bool _fetchingRestForFilter = false;
+
+  /// A search/status filter narrows [ReceiptState.filteredSales] from
+  /// whatever [ReceiptState.sales] currently holds — but there's no
+  /// server-side search on the active-shift endpoint, so while [_pagedMode]
+  /// only the pages scrolled through so far are there to filter. Falls back
+  /// to fetching the REST of the shift so filtering/search still covers
+  /// every sale, same as before paging existed. Fires once: [_pagedMode]
+  /// goes false once it has fetched everything, and [_fetchingRestForFilter]
+  /// covers the window before that while a fetch is already in flight.
+  void _loadRestIfSearchingPagedList() {
+    final hasActiveFilter =
+        (state.searchQuery?.isNotEmpty ?? false) || state.statusFilter != null;
+    if (_pagedMode &&
+        state.hasMore &&
+        hasActiveFilter &&
+        !_fetchingRestForFilter) {
+      _fetchingRestForFilter = true;
+      unawaited(_fetchRestSilently());
+    }
+  }
+
+  /// Fetches the WHOLE shift, silently (no [ReceiptState.loading] flip,
+  /// which would swap the list for its skeleton and lose the cashier's
+  /// scroll position and typed search) — see [_loadRestIfSearchingPagedList].
+  Future<void> _fetchRestSilently() async {
+    final requestId = ++_requestId;
+    try {
+      final sales = await _service.getActiveShiftSales();
+      if (requestId != _requestId) return;
+      _pagedMode = false;
+      state = state.copyWith(
+        sales: sales,
+        hasMore: false,
+        currentPage: 0,
+        isLoadingMore: false,
+        clearSelectedReceipt: sales.isEmpty,
+      );
+    } catch (_) {
+      if (requestId != _requestId) return;
+      // Keep showing what's loaded so far; the filter still applies to it,
+      // and the next search/filter change or an explicit refresh retries.
+    } finally {
+      // Unconditional, unlike the loading/list updates above: this flag
+      // only guards against firing a second `_fetchRestSilently` call
+      // while THIS one is in flight, whether or not its own result ends up
+      // superseded by some other request that landed in the meantime.
+      _fetchingRestForFilter = false;
+    }
   }
 
   /// Switches which shape the list renders in ([ReceiptViewMode.ticket] vs
@@ -313,7 +484,8 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
   }
 
   Future<void> loadReceipt(int saleId) async {
-    state = state.copyWith(loading: true, clearError: true, clearSelectedBill: true);
+    state = state.copyWith(
+        loading: true, clearError: true, clearSelectedBill: true);
     try {
       final raw = await _service.getReceipt(saleId);
       final receipt = ReceiptResponse.fromJson(raw);
@@ -336,7 +508,8 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
   /// line items, so this call is what makes the combined bill actually
   /// viewable/printable again after settlement — not just labeled.
   Future<void> loadBill(String billNumber) async {
-    state = state.copyWith(loading: true, clearError: true, clearSelectedReceipt: true);
+    state = state.copyWith(
+        loading: true, clearError: true, clearSelectedReceipt: true);
     try {
       final bill = await _service.getBillByNumber(billNumber);
       state = state.copyWith(loading: false, selectedBill: bill);
@@ -356,7 +529,8 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
   /// [BillDetailResponse.tableSections] keeps each table's items distinct
   /// instead of flattening them together.
   Future<void> loadCombinedBill(String combinedBillNumber) async {
-    state = state.copyWith(loading: true, clearError: true, clearSelectedReceipt: true);
+    state = state.copyWith(
+        loading: true, clearError: true, clearSelectedReceipt: true);
     try {
       final bill = await _service.getCombinedBillByNumber(combinedBillNumber);
       state = state.copyWith(loading: false, selectedBill: bill);

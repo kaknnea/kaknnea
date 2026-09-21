@@ -183,6 +183,13 @@ class CartView extends StatelessWidget {
                 _totalsRow('Subtotal', _money(cart.subtotal)),
                 if (cart.discountAmount > 0)
                   _totalsRow('Discount', '-${_money(cart.discountAmount)}'),
+                if (cart.loyaltyAmount > 0)
+                  _totalsRow(
+                    cart.redeemedRewardNameEn == null
+                        ? 'Reward Applied'
+                        : 'Reward: ${cart.redeemedRewardNameEn}',
+                    '-${_money(cart.loyaltyAmount)}',
+                  ),
                 _totalsRow('Tax', _money(cart.taxAmount)),
                 const Divider(height: 24),
                 _totalsRow('Total', _money(cart.total), emphasize: true),
@@ -231,7 +238,18 @@ class CartView extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: style),
+          // A reward's own name can run long — Expanded/ellipsis keeps a
+          // long one from pushing the amount off the row (every other
+          // label here is short and fixed, so this is a no-op for them).
+          Expanded(
+            child: Text(
+              label,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 12),
           Text(value, style: style),
         ],
       ),

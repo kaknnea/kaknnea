@@ -67,11 +67,11 @@ class _MobileModifierProductAssignmentScreenState
       final assignedIds =
           await ref.read(modifierServiceProvider).getGroupProducts(widget.group.id);
 
-      var products = ref.read(productsProvider).products;
-      if (products.isEmpty) {
-        await ref.read(productsProvider.notifier).loadProducts();
-        products = ref.read(productsProvider).products;
-      }
+      // Always load the whole catalog: the provider may hold only the
+      // register grid's scrolled-through pages (or a search/category result),
+      // and assigning modifiers must be able to pick ANY product.
+      await ref.read(productsProvider.notifier).loadProducts();
+      final products = ref.read(productsProvider).products;
 
       if (!mounted) return;
 

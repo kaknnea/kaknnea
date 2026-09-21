@@ -3,6 +3,7 @@ package com.kaknnea.pos.repository;
 import com.kaknnea.pos.domain.Product;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -45,6 +46,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         java.util.List<Product> findAllByModifierGroups_Id(Long groupId);
 
         List<Product> findAllByActiveTrueAndSellableTrueOrderByNameEnAsc();
+
+        /**
+         * One page of the POS catalog (same active + sellable filter as
+         * {@link #findAllByActiveTrueAndSellableTrueOrderByNameEnAsc()}). A
+         * {@code Slice} rather than a {@code Page}: the POS grid never needs
+         * the total, so this skips the extra COUNT query on every scroll.
+         */
+        Slice<Product> findAllByActiveTrueAndSellableTrue(Pageable pageable);
 
         List<Product> findAllByActiveTrueAndTrackInventoryTrueOrderByNameEnAsc();
 

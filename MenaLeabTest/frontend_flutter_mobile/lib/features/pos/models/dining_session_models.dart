@@ -141,6 +141,9 @@ class DiningSessionOpenBill {
     required this.paidAmount,
     required this.balanceDue,
     this.currency,
+    this.customerId,
+    this.customerName,
+    this.customerLoyaltyPoints,
   });
 
   final List<DiningSessionBillItem> items;
@@ -155,6 +158,16 @@ class DiningSessionOpenBill {
   final double balanceDue;
   final String? currency;
 
+  /// The customer already attached to one of this session's billable
+  /// orders, if any — null for a walk-in table with no customer on any
+  /// order yet. Mirrors `DiningSessionDtos.OpenBill#customerId`. Used to
+  /// carry the customer into a new ticket started on this same table (see
+  /// `DiningSessionTicketCard._startNewOrder`) and into the session-level
+  /// "Pay Bill" screen so loyalty redemption works there too.
+  final int? customerId;
+  final String? customerName;
+  final int? customerLoyaltyPoints;
+
   factory DiningSessionOpenBill.fromJson(Map<String, dynamic> json) =>
       DiningSessionOpenBill(
         items: (json['items'] as List<dynamic>? ?? const <dynamic>[])
@@ -168,6 +181,10 @@ class DiningSessionOpenBill {
         paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
         balanceDue: (json['balanceDue'] as num?)?.toDouble() ?? 0,
         currency: json['currency'] as String?,
+        customerId: (json['customerId'] as num?)?.toInt(),
+        customerName: json['customerName'] as String?,
+        customerLoyaltyPoints:
+            (json['customerLoyaltyPoints'] as num?)?.toInt(),
       );
 }
 
@@ -317,6 +334,13 @@ class SessionBillReceipt {
     required this.changeAmount,
     this.currency,
     this.paidAt,
+    this.discountAmount = 0,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
+    this.customerId,
+    this.customerName,
   });
 
   final String? billNumber;
@@ -333,6 +357,18 @@ class SessionBillReceipt {
   final double changeAmount;
   final String? currency;
   final String? paidAt;
+
+  // ── Customer loyalty (see backend LoyaltyService) ──
+  final double discountAmount;
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+  final int pointsEarned;
+  final int? customerLoyaltyPoints;
+
+  /// The customer this bill was billed to, if any — a table sale never
+  /// requires one. Null means no "Customer" line on the printed receipt.
+  final int? customerId;
+  final String? customerName;
 
   factory SessionBillReceipt.fromJson(Map<String, dynamic> json) =>
       SessionBillReceipt(
@@ -355,6 +391,14 @@ class SessionBillReceipt {
         changeAmount: (json['changeAmount'] as num?)?.toDouble() ?? 0,
         currency: json['currency'] as String?,
         paidAt: json['paidAt'] as String?,
+        discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
+        redeemedRewardName: json['redeemedRewardName'] as String?,
+        pointsRedeemed: (json['pointsRedeemed'] as num?)?.toInt() ?? 0,
+        pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
+        customerLoyaltyPoints:
+            (json['customerLoyaltyPoints'] as num?)?.toInt(),
+        customerId: (json['customerId'] as num?)?.toInt(),
+        customerName: json['customerName'] as String?,
       );
 }
 
@@ -427,6 +471,13 @@ class CombinedBillReceipt {
     required this.changeAmount,
     this.currency,
     this.paidAt,
+    this.discountAmount = 0,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
+    this.customerId,
+    this.customerName,
   });
 
   final String? combinedBillNumber;
@@ -438,6 +489,21 @@ class CombinedBillReceipt {
   final double changeAmount;
   final String? currency;
   final String? paidAt;
+
+  /// The reward's currency value, if one was redeemed on this combined bill — 0 otherwise.
+  final double discountAmount;
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+
+  /// Summed across every Sale every included table's bill settled.
+  final int pointsEarned;
+  final int? customerLoyaltyPoints;
+
+  /// The customer this combined bill was billed to, if any — only ever set
+  /// when the "combined-table loyalty" setting is on. Null means no
+  /// "Customer" line on the printed receipt.
+  final int? customerId;
+  final String? customerName;
 
   /// Every table's items, flattened for display — still individually
   /// tagged with their own `saleId`/`saleNumber` (see
@@ -460,6 +526,72 @@ class CombinedBillReceipt {
         changeAmount: (json['changeAmount'] as num?)?.toDouble() ?? 0,
         currency: json['currency'] as String?,
         paidAt: json['paidAt'] as String?,
+        discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
+        redeemedRewardName: json['redeemedRewardName'] as String?,
+        pointsRedeemed: (json['pointsRedeemed'] as num?)?.toInt() ?? 0,
+        pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
+        customerLoyaltyPoints:
+            (json['customerLoyaltyPoints'] as num?)?.toInt(),
+        customerId: (json['customerId'] as num?)?.toInt(),
+        customerName: json['customerName'] as String?,
+      );
+}
+
+/// The receipt for converting several tables' bills to ONE combined
+/// customer debt — mirrors the backend's
+/// `DiningSessionDtos.CombinedBillCreditReceiptResponse`, returned by `POST
+/// /api/pos/dining-sessions/credit-combined`. Same per-table [tables]
+/// breakdown as [CombinedBillReceipt], but for the debt path — no
+/// payments/change/loyalty-redemption fields, since credit conversion never
+/// redeems a reward (same as [SessionCreditReceipt] vs [SessionBillReceipt]).
+class CombinedBillCreditReceipt {
+  const CombinedBillCreditReceipt({
+    this.combinedBillNumber,
+    required this.tables,
+    required this.subtotal,
+    required this.taxAmount,
+    required this.grandTotal,
+    this.currency,
+    this.customerId,
+    this.customerName,
+    required this.creditAmount,
+    this.dueAt,
+    this.creditedAt,
+  });
+
+  final String? combinedBillNumber;
+  final List<TableBillSection> tables;
+  final double subtotal;
+  final double taxAmount;
+  final double grandTotal;
+  final String? currency;
+  final int? customerId;
+  final String? customerName;
+  final double creditAmount;
+  final String? dueAt;
+  final String? creditedAt;
+
+  /// Every table's items, flattened for display — see
+  /// [CombinedBillReceipt.allItems].
+  List<DiningSessionBillItem> get allItems =>
+      tables.expand((t) => t.items).toList();
+
+  factory CombinedBillCreditReceipt.fromJson(Map<String, dynamic> json) =>
+      CombinedBillCreditReceipt(
+        combinedBillNumber: json['combinedBillNumber'] as String?,
+        tables: (json['tables'] as List<dynamic>? ?? const <dynamic>[])
+            .map((dynamic e) =>
+                TableBillSection.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
+        grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
+        currency: json['currency'] as String?,
+        customerId: (json['customerId'] as num?)?.toInt(),
+        customerName: json['customerName'] as String?,
+        creditAmount: (json['creditAmount'] as num?)?.toDouble() ?? 0,
+        dueAt: json['dueAt'] as String?,
+        creditedAt: json['creditedAt'] as String?,
       );
 }
 

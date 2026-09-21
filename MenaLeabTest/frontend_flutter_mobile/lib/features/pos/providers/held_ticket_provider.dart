@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/cart_models.dart';
@@ -90,6 +91,15 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       if (table != null) {
         data['tableName'] = table.tableNumber;
       }
+      // Without this, HeldTicketService#upsert's `else sale.setCustomer(null)`
+      // branch fires on every hold (customerId absent == null), silently
+      // wiping out whatever customer was picked on the cart before Hold was
+      // tapped — the ticket's Sale row ends up with no customer at all, so
+      // loyalty can never work later no matter what the payment screen does.
+      final customerId = ref.read(cartProvider).customerId;
+      if (customerId != null) {
+        data['customerId'] = customerId;
+      }
       final created = await service.holdTicket(ticketData: data);
       await loadHeldTickets();
       await ref.read(cartProvider.notifier).clear();
@@ -124,6 +134,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         waitingNumber: waitingNumber,
         heldTicketId: ticket.id,
         tableId: ticket.table?.id,
+        customerId: ticket.customerId,
       );
 
       ref.read(tableSelectionProvider.notifier).select(ticket.table);
@@ -135,6 +146,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
             'status': _inProgressStatus,
             'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
             if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
+            // Without this, HeldTicketService#upsert's `else
+            // sale.setCustomer(null)` branch clears the ticket's customer the
+            // instant it's resumed, even before the cashier touches anything.
+            if (ticket.customerId != null) 'customerId': ticket.customerId,
           },
         );
       } catch (e) {
@@ -160,6 +175,11 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
             'id': ticketId.toString(),
             'status': 'open',
             'cart': cartState.items.map((e) => e.toJson()).toList(),
+            // "Unchanged" per this method's doc comment — must resend
+            // whatever customer the resumed cart carried, or
+            // HeldTicketService#upsert clears it (absent == no customer).
+            if (cartState.customerId != null)
+              'customerId': cartState.customerId,
           },
         );
         await loadHeldTickets();
@@ -188,9 +208,27 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     await ref.read(cartProvider.notifier).clear();
   }
 
+  /// Cleanup after a resumed held ticket was paid/credited *in place* on its
+  /// own Sale row (see `payment_screen.dart`'s `_submitSaleToBackend`/
+  /// `_submitCreditSale`) — that row was updated and settled rather than
+  /// voided, so it already drops out of [loadHeldTickets]'s backend-side
+  /// open-status filter on its own; this just clears local bill-print
+  /// tracking and refreshes the list so it disappears from the UI
+  /// immediately. Non-fatal: the payment already succeeded.
+  Future<void> markTicketPaid(int ticketId) async {
+    try {
+      await ref.read(billPrintStatusProvider.notifier).clear(ticketId);
+      await loadHeldTickets();
+    } catch (e) {
+      debugPrint('Post-payment held ticket cleanup failed (non-fatal): $e');
+    }
+  }
+
   /// Releases a held ticket by id once it's been converted into a paid
   /// sale (see `payment_screen.dart`), so it doesn't linger as a phantom
-  /// in-progress entry that can never be resumed again.
+  /// in-progress entry that can never be resumed again. Only used when the
+  /// ticket could NOT be paid in place (local-only held tickets — see
+  /// `PaymentScreen`'s `_paysHeldTicketInPlace`).
   Future<void> releaseTicketById(int ticketId) async {
     try {
       await service.releaseTicket(ticketId: ticketId.toString());

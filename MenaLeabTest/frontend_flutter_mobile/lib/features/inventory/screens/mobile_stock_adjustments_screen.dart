@@ -68,6 +68,10 @@ class _MobileStockAdjustmentsScreenState
   void initState() {
     super.initState();
     Future.microtask(() => ref.read(movementsProvider.notifier).load());
+    // Counts/picks from the WHOLE catalog. It used to get that for free from
+    // the register's grid; the grid now keeps only the pages it has scrolled
+    // through, so load it here — as `MobileCreateRecipeScreen` already does.
+    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
   }
 
   @override

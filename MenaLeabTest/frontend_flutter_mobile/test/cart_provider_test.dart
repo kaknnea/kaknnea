@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:frontend_flutter_mobile/features/pos/models/cart_models.dart';
+import 'package:frontend_flutter_mobile/features/pos/models/loyalty_models.dart';
 import 'package:frontend_flutter_mobile/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_mobile/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_mobile/features/pos/services/cart_service.dart';
@@ -666,12 +667,23 @@ void main() {
       expect(state.blendedTaxRate, 0);
     });
 
-    test('applyLoyalty/clearLoyalty', () async {
+    test('applyReward/clearReward', () async {
       final notifier = await _readyNotifier(_FakeCartService());
-      notifier.applyLoyalty(2.5);
+      const reward = Reward(
+        id: 7,
+        nameEn: r'$2.50 off',
+        pointsCost: 50,
+        discountType: 'FIXED',
+        discountValue: 2.5,
+      );
+      notifier.applyReward(reward, 2.5);
       expect(notifier.state.loyalty, 2.5);
-      notifier.clearLoyalty();
+      expect(notifier.state.redeemedRewardId, 7);
+      expect(notifier.state.redeemedRewardPointsCost, 50);
+      notifier.clearReward();
       expect(notifier.state.loyalty, 0);
+      expect(notifier.state.redeemedRewardId, null);
+      expect(notifier.state.redeemedRewardPointsCost, 0);
     });
   });
 }

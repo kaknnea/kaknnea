@@ -36,8 +36,11 @@ public class ProductController {
 
     @GetMapping("/pos-catalog")
     @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
-    public java.util.List<ProductDtos.ProductResponse> posCatalog(@RequestParam(required = false) Long storeId) {
-        return productService.posCatalog(storeId);
+    public java.util.List<ProductDtos.ProductResponse> posCatalog(@RequestParam(required = false) Long storeId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        // No page/size → the whole catalog (unchanged); with either → one page.
+        return productService.posCatalog(storeId, page, size);
     }
 
     @GetMapping("/inventory-catalog")

@@ -32,7 +32,7 @@ class PrintFontScaleControl extends ConsumerWidget {
               : () => adjustPrintFontScale(ref, -step),
         ),
         InkWell(
-          onTap: () => ref.read(printFontScaleOffsetProvider.notifier).state = 0,
+          onTap: () => ref.read(printFontScaleOffsetProvider.notifier).reset(),
           borderRadius: BorderRadius.circular(4),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),

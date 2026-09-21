@@ -7,10 +7,13 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
 import '../../pos/models/customer_models.dart';
+import '../../pos/models/loyalty_models.dart';
 import '../../pos/services/customer_service.dart';
+import '../../pos/services/loyalty_service.dart';
 import '../../pos/services/sale_service.dart';
 import '../../pos/utils/credit_status.dart';
 import '../../pos/widgets/credit_repayment_dialog.dart';
+import '../widgets/customer_loyalty_card.dart';
 import 'mobile_create_customer_screen.dart';
 
 /// Customer detail: profile info, credit account balance/limit/usage,
@@ -48,6 +51,7 @@ class _MobileCustomerDetailScreenState
   Customer? _customer;
   List<CustomerSaleHistoryEntry> _history = const [];
   CreditLedgerResponse? _ledger;
+  List<PointsTransaction> _pointsHistory = const [];
   bool _loading = true;
   String? _error;
 
@@ -62,6 +66,9 @@ class _MobileCustomerDetailScreenState
       _loading = true;
       _error = null;
     });
+    // Pull-to-refresh should also pick up reward changes made elsewhere —
+    // the loyalty card's next-reward banner reads this.
+    ref.invalidate(rewardsProvider);
     try {
       final service = ref.read(customerServiceProvider);
       final customer = await service.getCustomer(widget.customerId);
@@ -73,12 +80,21 @@ class _MobileCustomerDetailScreenState
         // Credit ledger is best-effort — the rest of the screen still
         // renders without it, matching source.
       }
+      List<PointsTransaction> points = const [];
+      try {
+        points = await ref
+            .read(loyaltyServiceProvider)
+            .getPointsHistory(widget.customerId);
+      } catch (_) {
+        // Same best-effort convention as the credit ledger above.
+      }
 
       if (!mounted) return;
       setState(() {
         _customer = customer;
         _history = history;
         _ledger = ledger;
+        _pointsHistory = points;
         _loading = false;
       });
     } catch (e) {
@@ -156,6 +172,12 @@ class _MobileCustomerDetailScreenState
                     padding: const EdgeInsets.all(PosTheme.spacingMd),
                     children: [
                       _InfoCard(customer: _customer!),
+                      const SizedBox(height: PosTheme.spacingMd),
+                      CustomerLoyaltyCard(
+                        customerName: _customer!.resolvedDisplayName,
+                        points: _customer!.loyaltyPoints,
+                        history: _pointsHistory,
+                      ),
                       const SizedBox(height: PosTheme.spacingMd),
                       if (_ledger != null) ...[
                         _CreditCard(customer: _customer!, ledger: _ledger!),

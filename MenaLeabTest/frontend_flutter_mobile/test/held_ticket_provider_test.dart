@@ -326,4 +326,98 @@ void main() {
       },
     );
   });
+
+  // HeldTicketService#upsert (backend) clears a ticket's customer whenever a
+  // request omits customerId — so every hold/resume/cancel-resume must resend
+  // it, or the customer picked on the cart silently disappears and loyalty
+  // can never apply to that ticket later.
+  group('customer survives the held-ticket flow', () {
+    Future<
+      ({ProviderContainer container, _FakeHeldTicketService service})
+    >
+    setup() async {
+      final service = _FakeHeldTicketService(ApiService(), _FakeCartService());
+      final container = ProviderContainer(
+        overrides: [
+          cartServiceProvider.overrideWithValue(_FakeCartService()),
+          heldTicketServiceProvider.overrideWithValue(service),
+        ],
+      );
+      addTearDown(container.dispose);
+      final cartNotifier = container.read(cartProvider.notifier);
+      for (var i = 0; i < 20; i++) {
+        if (!cartNotifier.state.loading) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      return (container: container, service: service);
+    }
+
+    test('holding a cart with a customer sends that customerId', () async {
+      final t = await setup();
+      final cart = t.container.read(cartProvider.notifier);
+      await cart.addItemFromProduct(_product(1));
+      cart.setCustomer(7);
+
+      final id = await t.container
+          .read(heldTicketProvider.notifier)
+          .holdCurrentCart(cart.state.items);
+
+      expect(t.service.store['$id']?['customerId'], 7);
+    });
+
+    test('holding a walk-in cart sends no customerId', () async {
+      final t = await setup();
+      final cart = t.container.read(cartProvider.notifier);
+      await cart.addItemFromProduct(_product(1));
+
+      final id = await t.container
+          .read(heldTicketProvider.notifier)
+          .holdCurrentCart(cart.state.items);
+
+      expect(t.service.store['$id']!.containsKey('customerId'), isFalse);
+    });
+
+    test('resuming restores the customer into the cart and the in-progress '
+        'marker resends it', () async {
+      final t = await setup();
+      final ticket = HeldOrder(
+        id: 3,
+        status: 'open',
+        customerId: 7,
+        cartItems: [
+          CartItem(id: 'x', product: _product(1), qty: 1, addedAt: 0),
+        ],
+      );
+      t.service.store['3'] = ticket.toJson();
+
+      await t.container.read(heldTicketProvider.notifier).restoreTicket(ticket);
+
+      expect(t.container.read(cartProvider).customerId, 7);
+      expect(t.service.store['3']?['customerId'], 7);
+    });
+
+    test('cancelResume puts the ticket back with its customer intact', () async {
+      final t = await setup();
+      final ticket = HeldOrder(
+        id: 4,
+        status: 'open',
+        customerId: 7,
+        cartItems: [
+          CartItem(id: 'y', product: _product(1), qty: 1, addedAt: 0),
+        ],
+      );
+      t.service.store['4'] = ticket.toJson();
+      await t.container.read(heldTicketProvider.notifier).restoreTicket(ticket);
+
+      await t.container.read(heldTicketProvider.notifier).cancelResume();
+
+      expect(t.service.store['4']?['status'], 'open');
+      expect(t.service.store['4']?['customerId'], 7);
+    });
+
+    test('HeldOrder parses customerId from the backend response', () {
+      expect(HeldOrder.fromJson({'id': 1, 'customerId': 9}).customerId, 9);
+      expect(HeldOrder.fromJson({'id': 1}).customerId, isNull);
+    });
+  });
 }

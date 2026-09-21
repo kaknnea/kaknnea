@@ -36,6 +36,9 @@ class _MobileInventoryHistoryScreenState
   void initState() {
     super.initState();
     Future.microtask(() => ref.read(movementsProvider.notifier).load());
+    // Product names/filters come from the WHOLE catalog (the register's grid
+    // now keeps only the pages it has scrolled through).
+    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
   }
 
   @override

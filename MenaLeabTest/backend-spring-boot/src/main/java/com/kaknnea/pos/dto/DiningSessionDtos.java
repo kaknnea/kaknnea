@@ -81,6 +81,19 @@ public class DiningSessionDtos {
          * bill-wide total.
          */
         private List<BillTicketSummary> tickets;
+
+        /**
+         * The customer already attached to one of this session's billable
+         * orders, if any (see {@code DiningSessionService#buildOpenBill}) —
+         * null for a walk-in table with no customer on any order yet. Lets
+         * the "Pay Bill" screen show/redeem loyalty for a table exactly like
+         * a normal single-ticket sale, and lets the frontend send this same
+         * id back as {@code PayRequest#customerId} so every billable Sale on
+         * the table ends up attached to it.
+         */
+        private Long customerId;
+        private String customerName;
+        private Integer customerLoyaltyPoints;
     }
 
     /**
@@ -146,12 +159,25 @@ public class DiningSessionDtos {
         private List<BillTicketSummary> tickets;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
+        /** The reward's currency value, if one was redeemed on this bill — 0 otherwise. Already subtracted out of {@link #grandTotal}. */
+        private BigDecimal discountAmount;
         private BigDecimal grandTotal;
         private BigDecimal amountPaid;
         private BigDecimal changeAmount;
         private String currency;
         private String paidAt;
         private List<BillPaymentLine> payments;
+
+        // ── Customer loyalty (see LoyaltyService) ──
+        private String redeemedRewardName;
+        private int pointsRedeemed;
+        /** Summed across every Sale this bill settled. */
+        private int pointsEarned;
+        private Integer customerLoyaltyPoints;
+
+        /** The customer this bill was billed to, if any — a table sale never requires one. Null prints no "Customer" line on the receipt. */
+        private Long customerId;
+        private String customerName;
     }
 
     /** One tendered payment line on a {@link BillReceiptResponse} — same method vocabulary as {@code SaleDtos.PaymentRequest}. */
@@ -178,6 +204,12 @@ public class DiningSessionDtos {
         @Valid
         @NotNull
         private List<SaleDtos.PaymentRequest> payments;
+
+        /** Same meaning as {@code SaleDtos.PayRequest#redeemedRewardId}, applied once across every selected table's combined bill. */
+        private Long redeemedRewardId;
+
+        /** Same meaning as {@code SaleDtos.PayRequest#customerId}. */
+        private Long customerId;
     }
 
     /**
@@ -193,12 +225,69 @@ public class DiningSessionDtos {
         private List<TableBillSection> tables;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
+        /** The reward's currency value, if one was redeemed on this combined bill — 0 otherwise. Already subtracted out of {@link #grandTotal}. */
+        private BigDecimal discountAmount;
         private BigDecimal grandTotal;
         private BigDecimal amountPaid;
         private BigDecimal changeAmount;
         private String currency;
         private String paidAt;
         private List<BillPaymentLine> payments;
+
+        // ── Customer loyalty (see LoyaltyService) ──
+        private String redeemedRewardName;
+        private int pointsRedeemed;
+        /** Summed across every Sale every included table's bill settled. */
+        private int pointsEarned;
+        private Integer customerLoyaltyPoints;
+
+        /**
+         * The customer this combined bill was billed to, if any — only ever
+         * set when {@code loyaltyCombinedRedeemEnabled} is on (see
+         * SaleService#payCombinedDiningSessionBills); null (no "Customer"
+         * line on the receipt) whenever that setting is off, even if one of
+         * the combined tables already has a customer attached.
+         */
+        private Long customerId;
+        private String customerName;
+    }
+
+    /**
+     * Converts several tables' open bills to one customer's debt at once —
+     * the combined-bill counterpart of {@link SessionCreditRequest}, same
+     * relationship {@link CombinedBillPayRequest} has to {@code PayRequest}.
+     * Unlike a combined cash/card payment, a customer is always required
+     * here (credit must always be owed by someone) regardless of
+     * {@code loyaltyCombinedRedeemEnabled} — that setting only controls
+     * whether points get earned as this debt is later repaid (see
+     * {@code SaleService#creditCombinedDiningSessionBills}), never whether
+     * the conversion itself needs a customer.
+     */
+    @Data
+    public static class CombinedBillCreditRequest {
+        @NotNull
+        private List<Long> sessionIds;
+        @NotNull
+        private Long customerId;
+        private String dueDate;
+        private String expiresAt;
+        private String notes;
+    }
+
+    /** The one receipt for converting several tables' bills to one combined credit — mirrors {@link CombinedBillReceiptResponse} but for the debt path, same relationship {@link CreditReceiptResponse} has to {@link BillReceiptResponse}. */
+    @Data
+    public static class CombinedBillCreditReceiptResponse {
+        private String combinedBillNumber;
+        private List<TableBillSection> tables;
+        private BigDecimal subtotal;
+        private BigDecimal taxAmount;
+        private BigDecimal grandTotal;
+        private String currency;
+        private Long customerId;
+        private String customerName;
+        private BigDecimal creditAmount;
+        private String dueAt;
+        private String creditedAt;
     }
 
     /** One table's own slice of a {@link CombinedBillReceiptResponse} — its own bill number, items, and totals, kept distinct from every other table's. */
@@ -291,13 +380,15 @@ public class DiningSessionDtos {
         /** "PAID" or "CREDIT" — which of the two field groups below is populated. */
         private String paymentType;
 
+        /** The customer this bill was billed to, if any — set regardless of paymentType; a table sale never requires one. */
+        private Long customerId;
+        private String customerName;
+
         // Populated when paymentType == "PAID" (cash/card settlement).
         private String paidAt;
         private List<BillPaymentLine> payments;
 
         // Populated when paymentType == "CREDIT".
-        private Long customerId;
-        private String customerName;
         private String dueAt;
         private String creditedAt;
 

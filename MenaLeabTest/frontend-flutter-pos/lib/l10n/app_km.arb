@@ -164,6 +164,8 @@
   "cartClear": "សម្អាត",
   "cartAddNote": "បន្ថែមចំណាំ",
   "cartSelectCustomer": "ជ្រើសរើសអតិថិជន",
+  "combinedBillCustomerScreenTitle": "តើនរណាបង់?",
+  "combinedBillCustomerScreenSubtitle": "តុទាំងនេះមិនទាន់មានអតិថិជនរួមគ្នាទេ សូមជ្រើសរើសថានរណាជាអ្នកបង់វិក្កយបត្ររួមនេះ ឬបន្តជាអតិថិជនធម្មតា",
   "cartSelectTable": "ជ្រើសរើសតុ",
   "cartPayment": "ការទូទាត់",
   "cartCash": "សាច់ប្រាក់",
@@ -486,6 +488,62 @@
   "customerManagementDetailFallbackTitle": "អតិថិជន",
   "customerManagementCreditAccountTitle": "គណនីឥណទាន",
   "customerManagementBalanceLabel": "សមតុល្យ",
+  "customerManagementLoyaltyTitle": "ពិន្ទុស្មោះត្រង់",
+  "customerManagementLoyaltyBalanceLabel": "សមតុល្យពិន្ទុ",
+  "customerManagementLoyaltyNoActivity": "មិនទាន់មានសកម្មភាពពិន្ទុទេ",
+  "customerManagementLoyaltyRecentActivity": "សកម្មភាពថ្មីៗ",
+  "customerManagementLoyaltyViewHistory": "មើលប្រវត្តិ",
+  "customerManagementLoyaltyHistoryTitle": "ប្រវត្តិពិន្ទុ",
+  "customerManagementLoyaltyRewardsSection": "រង្វាន់",
+  "customerManagementLoyaltyHistorySection": "ប្រវត្តិ",
+  "customerManagementLoyaltyBalanceAfter": "សមតុល្យ {points}",
+  "@customerManagementLoyaltyBalanceAfter": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardProgressTotal": "/{cost} ពិន្ទុ",
+  "@customerManagementLoyaltyRewardProgressTotal": {
+    "placeholders": {
+      "cost": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardPointsMore": "ត្រូវការ {remaining} ពិន្ទុទៀត ដើម្បីទទួលបាន {reward}",
+  "@customerManagementLoyaltyRewardPointsMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      },
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardReady": "មានពិន្ទុគ្រប់គ្រាន់ដើម្បីប្តូរ {reward}",
+  "@customerManagementLoyaltyRewardReady": {
+    "placeholders": {
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardDiscountOff": "បញ្ចុះ {value}",
+  "@customerManagementLoyaltyRewardDiscountOff": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyTxEarned": "ទទួលបានពិន្ទុ",
+  "customerManagementLoyaltyTxRedeemed": "បានប្តូរពិន្ទុ",
+  "customerManagementLoyaltyTxAdjusted": "កែតម្រូវដោយដៃ",
+  "customerManagementLoyaltyTxEarnReverse": "ដកពិន្ទុវិញ (សងប្រាក់)",
+  "customerManagementLoyaltyTxRedeemReverse": "សងពិន្ទុរង្វាន់វិញ",
   "customerManagementLimitPrefix": "កំណត់៖",
   "customerManagementUsedSuffix": "បានប្រើ",
   "customerManagementNoPurchaseHistory": "គ្មានប្រវត្តិការទិញ",
@@ -776,6 +834,8 @@
   "paymentScreenPrintReceipt": "បោះពុម្ពបង្កាន់ដៃ",
   "paymentScreenEmailReceipt": "ផ្ញើបង្កាន់ដៃតាមអ៊ីមែល",
   "paymentScreenNewSale": "លក់ថ្មី",
+  "paymentScreenPrinting": "កំពុងបោះពុម្ព…",
+  "paymentScreenAutoPrintFailed": "ការបោះពុម្ពស្វ័យប្រវត្តិមិនបានសម្រេច។ សូមពិនិត្យម៉ាស៊ីនបោះពុម្ព រួចចុច បោះពុម្ពបង្កាន់ដៃ ម្ដងទៀត។",
   "paymentScreenTryAgain": "សាកម្តងទៀត",
   "paymentScreenWaitingTicketSaveFailed": "ការទូទាត់បានជោគជ័យ ប៉ុន្តែសំបុត្ររង់ចាំមិនត្រូវបានរក្សាទុកទេ៖ {error}",
   "paymentScreenHeldTicketReleaseFailed": "ការទូទាត់បានជោគជ័យ ប៉ុន្តែសំបុត្រកម្ម៉ង់ #{ticketId} មិនអាចបិទដោយស្វ័យប្រវត្តិបានទេ សូមលុបវាដោយដៃពីកាតដែលបានរក្សាទុក។",
@@ -903,6 +963,7 @@
   "openTicketPageCombineTables": "រួមតុចូលគ្នា",
   "openTicketPageCombineTablesHint": "ជ្រើសរើសតុចាប់ពី ២ ឡើងទៅ ដើម្បីបង់រួមគ្នា",
   "openTicketPagePayCombinedButton": "បង់រួម ({count})",
+  "openTicketPageCreditCombinedButton": "ឥណទានរួម ({count})",
   "paginationFirstPage": "ទំព័រដំបូង",
   "paginationLastPage": "ទំព័រចុងក្រោយ",
   "paginationNextPage": "ទំព័របន្ទាប់",
@@ -978,6 +1039,13 @@
   "posSettingsScreenKitchenPrinterLabel": "ឈ្មោះ/IP ម៉ាស៊ីនបោះពុម្ពផ្ទះបាយ",
   "posSettingsScreenKitchenSubtitle": "ផ្ញើការបញ្ជាទៅម៉ាស៊ីនបោះពុម្ពផ្ទះបាយ",
   "posSettingsScreenLowStockAlert": "ជូនដំណឹងស្តុកទាប",
+  "posSettingsScreenLoyalty": "ពិន្ទុស្មោះត្រង់",
+  "posSettingsScreenLoyaltyEnabled": "បើកពិន្ទុស្មោះត្រង់",
+  "posSettingsScreenLoyaltyEnabledSubtitle": "បិទការទទួល និងការប្តូរពិន្ទុនៅគ្រប់ទីកន្លែងក្នុងម៉ាស៊ីនគិតលុយ ដោយមិនបាត់បង់សមតុល្យ ឬប្រវត្តិដែលមានស្រាប់ទេ",
+  "posSettingsScreenLoyaltyEarnRateLabel": "ចំនួនទឹកប្រាក់ក្នុងមួយពិន្ទុដែលទទួលបាន",
+  "posSettingsScreenLoyaltyMinRedeemLabel": "សមតុល្យពិន្ទុអប្បបរមាដែលត្រូវការដើម្បីប្តូររង្វាន់",
+  "posSettingsScreenLoyaltyCombinedRedeemLabel": "អនុញ្ញាតការប្រើពិន្ទុពិសេសនៅពេលបង់រួមតុច្រើន",
+  "posSettingsScreenLoyaltyCombinedRedeemSubtitle": "នៅពេលបិទ ការបង់រួមតុច្រើននឹងមិនបង្ហាញជំហានជ្រើសរើសអតិថិជន/រង្វាន់ទេ ហើយនឹងមិនទទួលបានពិន្ទុឡើយ ទោះបីតុណាមួយមានអតិថិជនរួចហើយក៏ដោយ",
   "posSettingsScreenPaperWidth": "ទទឹងក្រដាស (មម)",
   "posSettingsScreenPinFavoriteProducts": "ខ្ទាស់ទំនិញចំណូលចិត្ត",
   "posSettingsScreenPinSubtitle": "បេឡាករត្រូវបញ្ចូលលេខសម្ងាត់ពេលចាប់ផ្តើម",
@@ -1185,6 +1253,34 @@
   "cartPanelWalkInNoCustomerButton": "អតិថិជនធម្មតា (គ្មានអតិថិជន)",
   "cartPanelLoadCustomersFailed": "ផ្ទុកទិន្នន័យអតិថិជនមិនបានសម្រេច៖ {error}",
   "cartPanelNoCustomersFound": "រកមិនឃើញអតិថិជនទេ",
+  "loyaltyRedeemRewardTitle": "ប្តូររង្វាន់",
+  "loyaltyPointsBalance": "សមតុល្យពិន្ទុ៖ {points}",
+  "loyaltyLoadRewardsFailed": "ផ្ទុករង្វាន់មិនបានសម្រេច៖ {error}",
+  "loyaltyNoRewardsAvailable": "គ្មានរង្វាន់ទេ",
+  "loyaltyRewardCost": "{points} ពិន្ទុ",
+  "loyaltyRewardMinOrderRequirement": "តម្រូវឲ្យការបញ្ជាទិញសរុប {amount}",
+  "loyaltyRedeemRewardButton": "ប្តូររង្វាន់",
+  "loyaltyRewardDiscountLabel": "រង្វាន់",
+  "loyaltyClearRewardButton": "ដកចេញរង្វាន់",
+  "loyaltyPointsEarnedReceipt": "ពិន្ទុទទួលបាន",
+  "loyaltyUpdatedBalanceReceipt": "សមតុល្យថ្មី",
+  "loyaltyRewardRedeemedReceipt": "រង្វាន់ដែលបានប្តូរ",
+  "rewardsManagementTitle": "រង្វាន់",
+  "rewardsManagementAddTooltip": "បន្ថែមរង្វាន់",
+  "rewardsManagementEmpty": "មិនទាន់មានរង្វាន់ទេ",
+  "rewardsManagementLoadFailed": "ផ្ទុករង្វាន់មិនបានសម្រេច៖ {error}",
+  "rewardsManagementPointsCostLabel": "ចំនួនពិន្ទុត្រូវការ",
+  "rewardsManagementDiscountTypeLabel": "ប្រភេទបញ្ចុះតម្លៃ",
+  "rewardsManagementDiscountTypeFixed": "ចំនួនថេរ",
+  "rewardsManagementDiscountTypePercent": "ភាគរយ",
+  "rewardsManagementDiscountValueLabel": "តម្លៃបញ្ចុះ",
+  "rewardsManagementMinOrderLabel": "តម្រូវឲ្យមានចំនួនបញ្ជាទិញអប្បបរមា",
+  "rewardsManagementMinOrderAmountLabel": "ចំនួនបញ្ជាទិញអប្បបរមា",
+  "rewardsManagementMinOrderSubtitle": "បញ្ជាទិញ {amount}+",
+  "rewardsManagementEditTitle": "កែសម្រួលរង្វាន់",
+  "rewardsManagementAddTitle": "បន្ថែមរង្វាន់",
+  "rewardsManagementSaveFailed": "រក្សាទុករង្វាន់មិនបានសម្រេច៖ {error}",
+  "rewardsManagementPointsCostSubtitle": "{points} ពិន្ទុ",
   "cartPanelFooterCharge": "គិតលុយ",
   "cartPanelFooterHold": "រង់ចាំ",
   "cartTotalsItemDiscounts": "ការបញ្ចុះតម្លៃលើមុខទំនិញ",

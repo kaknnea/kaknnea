@@ -54,6 +54,16 @@ class ReceiptResponse {
   /// total - paidAmount for this sale specifically.
   final double? remainingBalance;
 
+  /// The reward redeemed on this sale, if any — see Sale.redeemedReward (backend).
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+
+  /// Points earned by this specific sale — 0 if unpaid or no customer attached.
+  final int pointsEarned;
+
+  /// The customer's points balance right after this sale — null if no customer is attached.
+  final int? customerLoyaltyPoints;
+
   ReceiptResponse({
     this.businessName,
     this.address,
@@ -92,6 +102,10 @@ class ReceiptResponse {
     this.creditExpiresAt,
     this.creditStatus,
     this.remainingBalance,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
   });
 
   factory ReceiptResponse.fromJson(Map<String, dynamic> json) {
@@ -139,6 +153,10 @@ class ReceiptResponse {
       creditExpiresAt: json['creditExpiresAt'] as String?,
       creditStatus: json['creditStatus'] as String?,
       remainingBalance: (json['remainingBalance'] as num?)?.toDouble(),
+      redeemedRewardName: json['redeemedRewardName'] as String?,
+      pointsRedeemed: (json['pointsRedeemed'] as num?)?.toInt() ?? 0,
+      pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
+      customerLoyaltyPoints: json['customerLoyaltyPoints'] as int?,
     );
   }
 }

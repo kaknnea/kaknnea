@@ -95,6 +95,15 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       if (table != null) {
         data['tableName'] = table.tableNumber;
       }
+      // Without this, HeldTicketService#upsert's `else sale.setCustomer(null)`
+      // branch fires on every hold (customerId absent == null), silently
+      // wiping out whatever customer was picked on the cart before Hold was
+      // tapped — the ticket's Sale row ends up with no customer at all, so
+      // loyalty can never work later no matter what the payment screen does.
+      final customerId = ref.read(cartProvider).customerId;
+      if (customerId != null) {
+        data['customerId'] = customerId;
+      }
       final created = await service.holdTicket(ticketData: data);
       await loadHeldTickets();
       // the sale is now held, not active — clear the working cart
@@ -149,6 +158,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         waitingNumber: waitingNumber,
         heldTicketId: ticket.id,
         tableId: ticket.table?.id,
+        customerId: ticket.customerId,
         // Resolved to a fixed amount, not the original percent (if any) —
         // see HeldOrder.invoiceDiscount's doc comment.
         discount: ticket.invoiceDiscount,
@@ -168,6 +178,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
           'invoiceDiscount': ticket.invoiceDiscount ?? 0,
           if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
+          // Without this, HeldTicketService#upsert's `else
+          // sale.setCustomer(null)` branch clears the ticket's customer the
+          // instant it's resumed, even before the cashier touches anything.
+          if (ticket.customerId != null) 'customerId': ticket.customerId,
         });
       } catch (e) {
         // Non-fatal: the ticket loaded into the cart regardless. Worst case
@@ -194,6 +208,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           'status': 'open',
           'cart': cartState.items.map((e) => e.toJson()).toList(),
           'invoiceDiscount': cartState.discountAmount,
+          // "Unchanged" per this method's doc comment — must resend
+          // whatever customer the resumed cart carried, or
+          // HeldTicketService#upsert clears it (absent == no customer).
+          if (cartState.customerId != null) 'customerId': cartState.customerId,
         });
         await loadHeldTickets();
       } catch (e) {
@@ -280,6 +298,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         'status': ticket.status,
         'cart': ticket.cartItems?.map((e) => e.toJson()).toList() ?? [],
         'invoiceDiscount': ticket.invoiceDiscount ?? 0,
+        // Re-send the ticket's existing customer — HeldTicketService#upsert
+        // clears it when absent, and reassigning a table has nothing to do
+        // with the customer already on this ticket.
+        if (ticket.customerId != null) 'customerId': ticket.customerId,
       };
       if (table != null) {
         data['tableName'] = table.tableNumber;

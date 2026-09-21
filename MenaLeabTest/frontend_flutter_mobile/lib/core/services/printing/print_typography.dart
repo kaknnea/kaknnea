@@ -17,6 +17,7 @@
 // and builds on top of [ReceiptFontSizes] rather than duplicating it.
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The 6 base font-size roles every printable document is specified in.
 /// Immutable per paper format; [scaled] is the single helper used to apply
@@ -154,15 +155,65 @@ extension PrintTextRoleWeight on PrintTextRole {
 const double kPrintFontScaleMin = -4;
 const double kPrintFontScaleMax = 12;
 
-final printFontScaleOffsetProvider = StateProvider<double>((ref) => 0);
+const _printFontScaleOffsetPreferenceKey = 'print_font_scale_offset';
+
+final printFontScaleOffsetProvider =
+    StateNotifierProvider<PrintFontScaleNotifier, double>(
+  (ref) => PrintFontScaleNotifier(),
+);
+
+// ══ OFFLINE (this notifier) ═══════════════════════════════════════════
+// Same device-local SharedPreferences pattern as main_color_provider.dart's
+// MainColorNotifier — the A−/A+ stepper's offset is a UI preference, not
+// backend data, so it survives an app restart (a cashier who's bumped the
+// text size up for their eyesight shouldn't have to redo it every session)
+// without needing a server round-trip.
+class PrintFontScaleNotifier extends StateNotifier<double> {
+  PrintFontScaleNotifier() : super(0) {
+    _loadPreference();
+  }
+
+  /// Reads the saved offset on app startup. Leaves the default (0) if
+  /// nothing was saved yet. Guards on [mounted] after the `await` — this
+  /// notifier's container can in principle be disposed while the
+  /// `SharedPreferences.getInstance()` round trip is still in flight (a
+  /// print-preview screen closed the instant it opened), and setting
+  /// [state] on a disposed [StateNotifier] throws.
+  Future<void> _loadPreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final saved = prefs.getDouble(_printFontScaleOffsetPreferenceKey);
+    if (saved != null) {
+      state = saved.clamp(kPrintFontScaleMin, kPrintFontScaleMax);
+    }
+  }
+
+  Future<void> _persist(double value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_printFontScaleOffsetPreferenceKey, value);
+  }
+
+  /// Applies [delta], clamped to [kPrintFontScaleMin]/[kPrintFontScaleMax],
+  /// and persists the result — used by both the ±1-per-tap stepper and
+  /// one-off adjustments (e.g. "increase size by 3"). See
+  /// [adjustPrintFontScale] for the free-function form call sites use.
+  void adjust(double delta) {
+    state = (state + delta).clamp(kPrintFontScaleMin, kPrintFontScaleMax);
+    _persist(state);
+  }
+
+  /// Resets to 0 (the stepper's tap-to-reset "A" control) and persists it.
+  void reset() {
+    state = 0;
+    _persist(state);
+  }
+}
 
 /// Applies a delta to [printFontScaleOffsetProvider], clamped to
 /// [kPrintFontScaleMin]/[kPrintFontScaleMax]. Use for both the ±1-per-tap
 /// stepper and one-off adjustments (e.g. "increase size by 3").
 void adjustPrintFontScale(WidgetRef ref, double delta) {
-  final notifier = ref.read(printFontScaleOffsetProvider.notifier);
-  notifier.state =
-      (notifier.state + delta).clamp(kPrintFontScaleMin, kPrintFontScaleMax);
+  ref.read(printFontScaleOffsetProvider.notifier).adjust(delta);
 }
 
 /// Coarse mapping from a scaled logical font size to the nearest of ESC/POS

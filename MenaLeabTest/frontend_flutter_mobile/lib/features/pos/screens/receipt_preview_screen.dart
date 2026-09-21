@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -53,6 +54,8 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
     this.cashierName = '',
     this.saleItems,
     this.sessionItems,
+    this.sessionTickets,
+    this.sessionTableSections,
     this.businessName,
     this.businessAddress,
     this.businessPhone,
@@ -65,6 +68,11 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
     this.paidAmountOverride,
     this.changeAmountOverride,
     this.exchangeRateKhr,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
+    this.customerName,
   });
 
   final double total;
@@ -84,6 +92,16 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
   /// Credit flow (`payment_screen.dart`'s session branch) so the printed
   /// receipt shows every order's items, not just one Sale's.
   final List<DiningSessionBillItem>? sessionItems;
+
+  /// [sessionItems] grouped by the underlying ticket (order) each came from —
+  /// lets the printed receipt show each ticket's own Subtotal/Discount/Total
+  /// instead of one flat list. Ignored when [sessionTableSections] is set.
+  final List<BillTicketSummary>? sessionTickets;
+
+  /// A combined MULTI-table settlement's per-table breakdown — each table's
+  /// own tickets kept distinct under a table heading. Takes precedence over
+  /// [sessionTickets].
+  final List<TableBillSection>? sessionTableSections;
   final String? businessName;
   final String? businessAddress;
   final String? businessPhone;
@@ -96,6 +114,18 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
   final double? paidAmountOverride;
   final double? changeAmountOverride;
   final double? exchangeRateKhr;
+
+  // ── Customer loyalty (see LoyaltyService) ──
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+  final int pointsEarned;
+  final int? customerLoyaltyPoints;
+
+  /// The customer this bill was billed to, if any — a table sale never
+  /// requires one. Only meaningful alongside [sessionItems]; ignored on the
+  /// [saleItems] path (`ReceiptViewModel.fromCart` resolves that receipt's
+  /// own customer separately). Null means no "Customer" line is printed.
+  final String? customerName;
 
   @override
   ConsumerState<ReceiptPreviewScreen> createState() =>
@@ -115,11 +145,14 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         (splitsPaid > total ? splitsPaid - total : 0.0);
     final now = DateTime.now();
     final sessionItems = widget.sessionItems;
+    final localKhrUsdRate = ref.watch(khrUsdExchangeRateProvider);
     if (sessionItems != null) {
       return ReceiptViewModel.fromSessionBill(
         language: ref.read(appLanguageProvider),
         l10n: context.l10n,
         items: sessionItems,
+        tickets: widget.sessionTickets,
+        tableSections: widget.sessionTableSections,
         total: total,
         subtotal: widget.subtotal,
         taxAmount: widget.taxAmount,
@@ -136,8 +169,15 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         saleTime: widget.saleTime ?? formatReceiptTime(now),
         tableNumber: widget.tableNumber,
         exchangeRateKhr: widget.exchangeRateKhr,
+        localKhrUsdRate: localKhrUsdRate,
         paymentMethodLabel: splits.isNotEmpty ? splits.first.methodLabel : null,
         isDineIn: widget.tableNumber != null,
+        discountAmount: widget.discountAmount,
+        redeemedRewardName: widget.redeemedRewardName,
+        pointsRedeemed: widget.pointsRedeemed,
+        pointsEarned: widget.pointsEarned,
+        customerLoyaltyPoints: widget.customerLoyaltyPoints,
+        customerName: widget.customerName,
       );
     }
     return ReceiptViewModel.fromCart(
@@ -164,7 +204,12 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
       saleTime: widget.saleTime ?? formatReceiptTime(now),
       tableNumber: widget.tableNumber,
       exchangeRateKhr: widget.exchangeRateKhr,
+      localKhrUsdRate: localKhrUsdRate,
       paymentMethodLabel: splits.isNotEmpty ? splits.first.methodLabel : null,
+      redeemedRewardName: widget.redeemedRewardName,
+      pointsRedeemed: widget.pointsRedeemed,
+      pointsEarned: widget.pointsEarned,
+      customerLoyaltyPoints: widget.customerLoyaltyPoints,
     );
   }
 

@@ -12,17 +12,24 @@ import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../shell/mobile_shell_screen.dart';
 import '../models/cart_models.dart';
+import '../models/dining_session_models.dart';
 import '../providers/bill_print_status_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
+import '../providers/kitchen_ticket_status_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/receipt_view_model.dart';
+import '../services/sale_service.dart';
 import '../services/settings_service.dart';
 import '../widgets/qr_order_badge.dart';
+import '../utils/held_order_totals.dart';
 import '../utils/held_ticket_session_grouping.dart';
 import '../widgets/dining_session_ticket_card.dart';
 import 'bill_preview_screen.dart';
+import 'combined_bill_customer_screen.dart';
+import 'customer_picker_screen.dart';
+import 'payment_screen.dart';
 
 /// ADAPTED from `frontend-flutter-pos/lib/features/pos/widgets/
 /// held_tickets_dialog.dart`'s `HeldTicketsDialog` — same waiting-number-
@@ -39,12 +46,12 @@ import 'bill_preview_screen.dart';
 /// upgrade (ticket-stub card: waiting number as a large badge on the
 /// left, since that's the one field a cashier actually searches for),
 /// not a source port — `[OLD/SOURCE]`'s own dialog is the same plain
-/// list. Item count (`HeldOrder.cartItems.length`,
+/// list. Item count (total quantity via `heldOrderItemCount`,
 /// `l10n.waitingTicketsItemsCount` — an existing key from the
 /// queue-board feature this port didn't build, reused here since the
-/// wording already fits) and held-since time
-/// (`HeldOrder.createdAt`/`parseBackendTimestamp`) are new — both fields
-/// already existed on the model, just never shown.
+/// wording already fits), the ticket total (`heldOrderTotal`), a kitchen
+/// status chip / "Send to Kitchen" action and held-since time
+/// (`HeldOrder.createdAt`/`parseBackendTimestamp`) are shown on each card.
 ///
 /// CORRECTED Day 9: restoring a ticket used to call
 /// `Navigator.of(context).pop()` — copied from source's dialog-dismiss
@@ -61,6 +68,14 @@ class HeldTicketsScreen extends ConsumerStatefulWidget {
 }
 
 class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
+  /// True while the user is picking which tables' open bills to settle
+  /// together (see [_toggleCombineMode]) — toggled off after a combined
+  /// payment/credit attempt (whatever its outcome), on cancel, or when
+  /// leaving with fewer than 2 tables still selected. Ported from
+  /// `frontend-flutter-pos`'s `OpenTicketPage`/`HeldTicketsDialog`.
+  bool _combineMode = false;
+  final Set<int> _selectedSessionIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +85,147 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
     Future.microtask(
       () => ref.read(diningSessionsProvider.notifier).loadOpenSessions(),
     );
+  }
+
+  void _toggleCombineMode() {
+    setState(() {
+      _combineMode = !_combineMode;
+      _selectedSessionIds.clear();
+    });
+  }
+
+  void _toggleSessionSelected(int sessionId) {
+    setState(() {
+      if (!_selectedSessionIds.remove(sessionId)) {
+        _selectedSessionIds.add(sessionId);
+      }
+    });
+  }
+
+  /// Leaves combine mode whether the payment succeeded, was cancelled, or
+  /// failed — a stale selection referencing an already-closed session would
+  /// otherwise linger and confuse the next attempt.
+  void _leaveCombineMode() {
+    if (!mounted) return;
+    setState(() {
+      _combineMode = false;
+      _selectedSessionIds.clear();
+    });
+  }
+
+  /// Pushes [PaymentScreen] in combined-session mode ([PaymentScreen
+  /// .sessionIds]) for every currently-selected table, total pre-summed from
+  /// each session's own open bill — same "each table stays its own
+  /// session/orders, this just settles several at once" contract
+  /// `pay-combined` enforces server-side (see
+  /// `DiningSessionService.payCombined`'s doc comment).
+  ///
+  /// Customer resolution (BusinessSettings#loyaltyCombinedRedeemEnabled):
+  /// off skips loyalty entirely (no picker, no customer, matching
+  /// SaleService#payCombinedDiningSessionBills' own gate). On, and every
+  /// selected table already agrees on the same customer (including all
+  /// walk-in) — proceeds straight through with that. Otherwise opens
+  /// [showCombinedBillCustomerScreen] so staff pick who this combined bill
+  /// is actually charged to; backing out of that screen aborts the whole
+  /// attempt, while explicitly choosing "walk-in" there still proceeds
+  /// (picking a customer is optional, never required).
+  Future<void> _startCombinedPayment(List<DiningSession> sessions) async {
+    final selected =
+        sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
+    if (selected.length < 2) return;
+
+    // Read the setting fresh — a failed read falls back to "enabled", the
+    // backend's own default, and the backend stays the authority either way.
+    bool combinedLoyaltyEnabled = true;
+    try {
+      final posSettings = await ref.read(posSettingsProvider.future);
+      combinedLoyaltyEnabled =
+          posSettings['loyaltyCombinedRedeemEnabled'] as bool? ?? true;
+    } catch (_) {}
+
+    int? resolvedCustomerId;
+    if (combinedLoyaltyEnabled) {
+      final agreedCustomerIds =
+          selected.map((s) => s.openBill?.customerId).toSet();
+      if (agreedCustomerIds.length == 1) {
+        resolvedCustomerId = agreedCustomerIds.first;
+      } else {
+        if (!mounted) return;
+        final selection = await showCombinedBillCustomerScreen(context);
+        if (selection == null) return;
+        resolvedCustomerId = selection.customerId;
+      }
+    }
+
+    if (!mounted) return;
+    await _pushCombinedPayment(selected, customerId: resolvedCustomerId);
+  }
+
+  /// Pushes [PaymentScreen] in combined-session mode with a customer already
+  /// attached, so its existing "Pay Later" action (see `payment_screen.dart`'s
+  /// `_startCreditSale`/`_submitCombinedCredit`) converts every selected
+  /// table's bill to that customer's combined credit. Unlike
+  /// [_startCombinedPayment], a customer is always prompted for here —
+  /// regardless of `loyaltyCombinedRedeemEnabled` — since credit must always
+  /// be owed by someone; that setting only governs whether repaying this debt
+  /// later earns points.
+  Future<void> _startCombinedCredit(List<DiningSession> sessions) async {
+    final selected =
+        sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
+    if (selected.length < 2) return;
+
+    final customerId = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder: (_) => const CustomerPickerScreen(forCreditSelection: true),
+      ),
+    );
+    if (customerId == null || !mounted) return;
+    await _pushCombinedPayment(selected, customerId: customerId);
+  }
+
+  Future<void> _pushCombinedPayment(
+    List<DiningSession> selected, {
+    required int? customerId,
+  }) async {
+    final total = selected.fold<double>(
+        0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentScreen(
+          total: total,
+          sessionIds: selected.map((s) => s.id).toList(),
+          waitingNumber: 0,
+          sessionItems: selected
+              .expand(
+                  (s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
+              .toList(),
+          sessionSubtotal: selected.fold<double>(
+              0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
+          customerId: customerId,
+        ),
+      ),
+    );
+    _leaveCombineMode();
+  }
+
+  /// Sends a single individual (no-table) held ticket to the kitchen —
+  /// `POST /api/pos/sales/{id}/kitchen-ticket`, the single-sale counterpart to
+  /// [DiningSessionTicketCard]'s whole-session call. The live `/ws/qr-orders`
+  /// `KITCHEN_TICKET_CREATED` event this triggers updates
+  /// [kitchenTicketStatusProvider] for this sale automatically (this device
+  /// is already subscribed to that same broadcast), so there's nothing to
+  /// refresh manually here beyond the success message.
+  Future<void> _sendToKitchen(HeldOrder ticket) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    try {
+      await ref.read(saleServiceProvider).sendToKitchen(ticket.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.heldTicketsSendToKitchenSuccess(1))),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+    }
   }
 
   Future<void> _confirmDelete(HeldOrder ticket) async {
@@ -103,24 +259,26 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
   /// `paidAmount: 0` since nothing has been charged —
   /// [ReceiptViewModel.isBill] is what actually makes every renderer print
   /// "UNPAID" instead of "Paid: $0", not the zero amount itself. Tax is
-  /// recomputed from the store's *current* tax rate — a held ticket only
-  /// stores its cart items (see [HeldOrder]), not the tax rate active when
-  /// it was held. Returns null (after showing an error snackbar) if the
-  /// build fails unexpectedly.
+  /// recomputed per line from each product's own `taxRate` — a held ticket
+  /// only stores its cart items (see [HeldOrder]), not a frozen tax amount.
+  /// Returns null (after showing an error snackbar) if the build fails
+  /// unexpectedly.
   Future<ReceiptViewModel?> _buildBillReceipt(HeldOrder ticket) async {
     final items = ticket.cartItems ?? const <CartItem>[];
     try {
       final subtotal = items.fold(0.0, (sum, i) => sum + i.lineTotal);
 
-      double taxRate = 0.08;
-      try {
-        final tax = await ref.read(settingsServiceProvider).getTax();
-        taxRate = (tax['taxRate'] as num?)?.toDouble() ?? taxRate;
-      } catch (_) {
-        // Offline/unset — fall back to the same 0.08 default cart_provider
-        // uses when its own tax settings fetch fails.
-      }
-      final taxAmount = subtotal * taxRate;
+      // Tax is per-product now (each line's own `product.taxRate`, carried
+      // through from the backend's line response — see
+      // `CartItem.fromJson`), same formula as `CartState.taxAmount` with the
+      // cart-level discount term dropped: a held ticket carries no
+      // invoice-level discount of its own.
+      final taxAmount = items.fold(
+        0.0,
+        (sum, i) =>
+            sum +
+            (i.lineTotal - (i.discountAmount ?? 0) * i.qty) * i.product.taxRate,
+      );
 
       Map<String, dynamic>? company;
       try {
@@ -237,7 +395,27 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
     final grouped = groupHeldTicketsBySession(tickets, sessions);
 
     return Scaffold(
-      // appBar: AppBar(title: Text(l10n.heldTicketsTitle)),
+      // The shell owns the real AppBar (see `MobileShellScreen`), so the
+      // combine-mode strip rides in this inner Scaffold's own appBar slot —
+      // only present when there's something to combine (2+ open tables) or
+      // while already selecting, so a single-table cashier never sees it.
+      appBar: (grouped.sessions.length >= 2 || _combineMode)
+          ? _CombineStrip(
+              combineMode: _combineMode,
+              onToggle: _toggleCombineMode,
+            )
+          : null,
+      bottomNavigationBar: _combineMode
+          ? _CombinePaymentBar(
+              selectedCount: _selectedSessionIds.length,
+              total: grouped.sessions
+                  .where((s) => _selectedSessionIds.contains(s.id))
+                  .fold<double>(
+                      0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0)),
+              onPay: () => _startCombinedPayment(grouped.sessions),
+              onCredit: () => _startCombinedCredit(grouped.sessions),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: () => Future.wait([
           ref.read(heldTicketProvider.notifier).loadHeldTickets(),
@@ -298,7 +476,7 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
                 itemBuilder: (context, i) {
                   if (i < grouped.sessions.length) {
                     final session = grouped.sessions[i];
-                    return DiningSessionTicketCard(
+                    final card = DiningSessionTicketCard(
                       session: session,
                       tickets: tickets,
                       onOrderTap: (order) {
@@ -308,6 +486,60 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
                         ref.read(shellTabIndexProvider.notifier).state = 0;
                       },
                     );
+                    if (!_combineMode) return card;
+                    // Selection mode: the card's own Pay/Credit/order
+                    // actions are covered by an opaque tap target that
+                    // toggles selection instead — settling a table
+                    // individually while also mid-selecting it for a
+                    // combined payment would be confusing, so only one or
+                    // the other is ever reachable at a time.
+                    final selected = _selectedSessionIds.contains(session.id);
+                    return Stack(
+                      children: [
+                        Opacity(opacity: 0.5, child: card),
+                        Positioned.fill(
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius:
+                                  BorderRadius.circular(PosTheme.radiusMedium),
+                              onTap: () => _toggleSessionSelected(session.id),
+                              child: selected
+                                  ? Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(
+                                            PosTheme.radiusMedium),
+                                        border: Border.all(
+                                          color: PosTheme.primaryGreen,
+                                          width: 2,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          // Decorative only — IgnorePointer lets a tap on the
+                          // checkmark itself fall through to the InkWell
+                          // beneath it (the icon is the most natural thing to
+                          // tap, and would otherwise swallow the touch).
+                          child: IgnorePointer(
+                            child: Icon(
+                              selected
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              color: selected
+                                  ? PosTheme.primaryGreen
+                                  : PosTheme.textHintOf(context),
+                              size: 26,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
                   }
                   final ticket = grouped.individual[i - grouped.sessions.length];
                   return _HeldTicketCard(
@@ -315,6 +547,7 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
                     onDelete: () => _confirmDelete(ticket),
                     onPrintBill: () => _openBillPreview(ticket),
                     onPrintNumber: () => _printWaitingNumber(ticket),
+                    onSendToKitchen: () => _sendToKitchen(ticket),
                     onRestore: () {
                       ref
                           .read(heldTicketProvider.notifier)
@@ -335,6 +568,7 @@ class _HeldTicketCard extends ConsumerWidget {
     required this.onDelete,
     required this.onPrintBill,
     required this.onPrintNumber,
+    required this.onSendToKitchen,
     required this.onRestore,
   });
 
@@ -342,13 +576,30 @@ class _HeldTicketCard extends ConsumerWidget {
   final VoidCallback onDelete;
   final VoidCallback onPrintBill;
   final VoidCallback onPrintNumber;
+  final VoidCallback onSendToKitchen;
   final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final itemCount = ticket.cartItems?.length ?? 0;
+    // Total quantity across the ticket's lines ("3 items" for one line of
+    // qty 3), not the number of lines.
+    final itemCount = heldOrderItemCount(ticket);
     final heldAt = parseBackendTimestamp(ticket.createdAt);
+    final currency = watchCurrency(ref);
+    final kitchenStatus = ref.watch(kitchenTicketStatusProvider)[ticket.id];
+    // Bootstraps this ticket's kitchen status from the backend if it wasn't
+    // already known from a live /ws/qr-orders event (e.g. the ticket's
+    // kitchen status was last set before this session connected). No-ops
+    // after the first check — see KitchenTicketStatusNotifier.ensureLoaded.
+    ref.read(kitchenTicketStatusProvider.notifier).ensureLoaded(ticket.id);
+    // Same eligibility the backend enforces (KitchenTicketService#create):
+    // no kitchen ticket yet, and not still awaiting accept/reject or already
+    // rejected. This card only ever renders tickets that are NOT part of a
+    // table's dining session (see DiningSessionTicketCard for that case).
+    final canSendToKitchen = kitchenStatus == null &&
+        !ticket.isRejected &&
+        ticket.acceptanceStatus != 'SUBMITTED';
 
     return Card(
       elevation: 0,
@@ -512,6 +763,52 @@ class _HeldTicketCard extends ConsumerWidget {
                       ),
                       const SizedBox(height: PosTheme.spacingXs),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (kitchenStatus != null)
+                            _KitchenStatusChip(status: kitchenStatus),
+                          const Spacer(),
+                          Text(
+                            l10n.receiptTotal,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: PosTheme.textSecondaryOf(context),
+                            ),
+                          ),
+                          const SizedBox(width: PosTheme.spacingSm),
+                          Text(
+                            formatAmount(heldOrderTotal(ticket), currency),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (canSendToKitchen) ...[
+                        const SizedBox(height: PosTheme.spacingSm),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: onSendToKitchen,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: PosTheme.accentBlue,
+                              side: const BorderSide(color: PosTheme.accentBlue),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                            ),
+                            icon: const Icon(
+                              Icons.soup_kitchen_outlined,
+                              size: 18,
+                            ),
+                            label: Text(
+                              l10n.heldTicketsSendToKitchenButton,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: PosTheme.spacingXs),
+                      Row(
                         children: [
                           Text(
                             l10n.heldTicketsTapToRestore,
@@ -535,6 +832,194 @@ class _HeldTicketCard extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slim header shown above the ticket list when 2+ tables are open (or while
+/// already selecting): a "Combine Tables" toggle that flips to "Cancel"
+/// plus an instructional hint while [combineMode] is on. Implements
+/// [PreferredSizeWidget] so it can sit in the inner Scaffold's `appBar` slot
+/// — see `_HeldTicketsScreenState.build`.
+class _CombineStrip extends StatelessWidget implements PreferredSizeWidget {
+  const _CombineStrip({required this.combineMode, required this.onToggle});
+
+  final bool combineMode;
+  final VoidCallback onToggle;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Material(
+      color: combineMode
+          ? PosTheme.accentBlue.withValues(alpha: 0.08)
+          : Colors.transparent,
+      child: SizedBox(
+        height: preferredSize.height,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: PosTheme.spacingMd),
+          child: Row(
+            children: [
+              if (combineMode) ...[
+                Icon(Icons.info_outline, size: 16, color: PosTheme.accentBlue),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.openTicketPageCombineTablesHint,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: PosTheme.accentBlue,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onToggle,
+                  child: Text(l10n.commonCancel),
+                ),
+              ] else ...[
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: onToggle,
+                  icon: const Icon(Icons.call_merge, size: 18),
+                  label: Text(l10n.openTicketPageCombineTables),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom action bar shown while `_HeldTicketsScreenState._combineMode` is
+/// active — mirrors a standard multi-select "N selected" bar: running total
+/// on the left, the combined-payment actions on the right, disabled until at
+/// least two tables are picked (a "combined" payment of one table is just a
+/// normal single-session payment, already available from the card itself).
+class _CombinePaymentBar extends ConsumerWidget {
+  const _CombinePaymentBar({
+    required this.selectedCount,
+    required this.total,
+    required this.onPay,
+    required this.onCredit,
+  });
+
+  final int selectedCount;
+  final double total;
+  final VoidCallback onPay;
+  final VoidCallback onCredit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final currency = readCurrency(ref);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        PosTheme.spacingMd,
+        10,
+        PosTheme.spacingMd,
+        10,
+      ),
+      decoration: BoxDecoration(
+        color: PosTheme.backgroundCardOf(context),
+        border: Border(top: BorderSide(color: PosTheme.borderColorOf(context))),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            formatAmount(total, currency),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: selectedCount >= 2 ? onCredit : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PosTheme.accentBlue,
+                    side: const BorderSide(color: PosTheme.accentBlue),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.schedule),
+                  label: Text(
+                    l10n.openTicketPageCreditCombinedButton(selectedCount),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: selectedCount >= 2 ? onPay : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PosTheme.primaryGreen,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: Text(
+                    l10n.openTicketPagePayCombinedButton(selectedCount),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A kitchen-ticket status pill — `WAITING`/`COOKING`/`FINISHED`/`CANCELLED`.
+/// The label is the backend's own status string, unmodified (see
+/// [KitchenTicketStatusNotifier]); only the color is decided here.
+class _KitchenStatusChip extends StatelessWidget {
+  const _KitchenStatusChip({required this.status});
+
+  final String status;
+
+  /// Same statuses the Kitchen Display app renders (WAITING/COOKING/FINISHED),
+  /// plus CANCELLED.
+  Color get _color {
+    switch (status) {
+      case 'WAITING':
+        return Colors.orange;
+      case 'COOKING':
+        return PosTheme.accentBlue;
+      case 'FINISHED':
+        return PosTheme.primaryGreen;
+      case 'CANCELLED':
+      default:
+        return Colors.grey;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: _color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: _color,
         ),
       ),
     );

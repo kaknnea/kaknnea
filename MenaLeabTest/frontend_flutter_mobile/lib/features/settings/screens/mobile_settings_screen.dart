@@ -12,6 +12,7 @@ import 'mobile_general_settings_screen.dart';
 import 'mobile_payment_methods_screen.dart';
 import 'mobile_pos_settings_screen.dart';
 import 'mobile_printer_settings_screen.dart';
+import 'mobile_rewards_management_screen.dart';
 import 'mobile_tax_settings_screen.dart';
 
 /// Genuinely new in this port's exact shape — `[OLD/SOURCE]`'s
@@ -67,6 +68,11 @@ class MobileSettingsScreen extends ConsumerWidget {
         icon: Icons.point_of_sale_outlined,
         title: l10n.settingsPosSettings,
         builder: (BuildContext _) => const MobilePosSettingsScreen(),
+      ),
+      (
+        icon: Icons.card_giftcard_outlined,
+        title: l10n.rewardsManagementTitle,
+        builder: (BuildContext _) => const MobileRewardsManagementScreen(),
       ),
     ];
 

@@ -405,6 +405,12 @@ public class SettingsDtos {
         private String kitchenPrinterName;
         private Boolean lowStockAlert;
         private String lowStockAlertEmail;
+
+        // ── Customer loyalty (see LoyaltyService) ──
+        private Boolean loyaltyEnabled;
+        private Integer loyaltyEarnRate;
+        private Integer loyaltyMinRedeemPoints;
+        private Boolean loyaltyCombinedRedeemEnabled;
     }
 
     @Data
@@ -424,6 +430,12 @@ public class SettingsDtos {
         private String kitchenPrinterName;
         private boolean lowStockAlert;
         private String lowStockAlertEmail;
+
+        // ── Customer loyalty (see LoyaltyService) ──
+        private boolean loyaltyEnabled;
+        private int loyaltyEarnRate;
+        private int loyaltyMinRedeemPoints;
+        private boolean loyaltyCombinedRedeemEnabled;
     }
 
     @Data

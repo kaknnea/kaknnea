@@ -1,6 +1,31 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product_models.dart';
 import '../../../core/services/api_service.dart';
+
+const String _skuAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+final Random _generatorRandom = Random.secure();
+
+String _randomSkuSuffix(int length) => List.generate(
+      length,
+      (_) => _skuAlphabet[_generatorRandom.nextInt(_skuAlphabet.length)],
+    ).join();
+
+/// 12 random digits + the standard EAN-13 check digit — same algorithm as
+/// the backend's `ProductService.randomEan13` (Java), used here only as a
+/// demo-mode fallback with no server to check real uniqueness against.
+String _randomEan13() {
+  final digits =
+      List.generate(12, (_) => _generatorRandom.nextInt(10).toString());
+  var sum = 0;
+  for (var i = 0; i < 12; i++) {
+    final digit = int.parse(digits[i]);
+    sum += (i % 2 == 0) ? digit : digit * 3;
+  }
+  final checkDigit = (10 - (sum % 10)) % 10;
+  return '${digits.join()}$checkDigit';
+}
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/services/
 /// product_service.dart` — COPY/ADAPT NEARLY EXACTLY.
@@ -11,6 +36,23 @@ abstract class ProductService {
     int page = 0,
     int size = 100,
   });
+
+  /// One page of the whole POS catalog (the register's "All" tab), for the
+  /// product grid's load-a-little-then-more-on-scroll behaviour. A page
+  /// shorter than [size] means the end of the catalog.
+  ///
+  /// [getProducts] with no query/category returns the WHOLE catalog in one
+  /// call and ignores `page`/`size` — the stock screens and the modifier
+  /// assignment picker depend on that — so paging is a separate method
+  /// instead of a change to it. This default slices that whole catalog
+  /// client-side (right for demo mode and test fakes); [ApiProductService]
+  /// overrides it to ask the backend for just the page.
+  Future<List<Product>> getCatalogPage({int page = 0, int size = 24}) async {
+    final all = await getProducts(page: 0, size: 1000000);
+    final start = page * size;
+    if (start >= all.length) return const [];
+    return all.sublist(start, min(start + size, all.length));
+  }
 
   Future<List<Category>> getCategories();
 
@@ -26,6 +68,18 @@ abstract class ProductService {
 
   Future<void> deleteProduct(int id) =>
       throw UnimplementedError('deleteProduct is not supported here');
+
+  /// A fresh, unused SKU — see the create/edit item screen's "Generate"
+  /// button next to the SKU field. Default implementation (used by any
+  /// non-API service, e.g. demo mode) has no backend to check real
+  /// uniqueness against, so it's just a random value; [ApiProductService]
+  /// overrides this to call the backend, which verifies uniqueness against
+  /// the actual DB before returning (see `ProductService.generateSku`,
+  /// backend — sku is a genuine UNIQUE column there).
+  Future<String> generateSku() async => 'SKU-${_randomSkuSuffix(6)}';
+
+  /// A fresh, unused EAN-13 barcode — same reasoning as [generateSku].
+  Future<String> generateBarcode() async => _randomEan13();
 
   /// Looks up a product through the existing product-search flow, then
   /// requires an exact barcode match.
@@ -91,12 +145,40 @@ class ApiProductService extends ProductService {
   }
 
   @override
+  Future<List<Product>> getCatalogPage({int page = 0, int size = 24}) async {
+    // Same endpoint (and active + sellable, by-name result) as the unpaged
+    // call above; with page/size the backend returns just that slice.
+    final resp = await _api.get<List<dynamic>>(
+      '/api/products/pos-catalog',
+      queryParameters: {'page': page, 'size': size},
+    );
+    return resp
+        .cast<Map<String, dynamic>>()
+        .map((e) => Product.fromJson(e))
+        .toList();
+  }
+
+  @override
   Future<List<Category>> getCategories() async {
     final resp = await _api.get<List<dynamic>>('/api/categories');
     return resp
         .cast<Map<String, dynamic>>()
         .map((e) => Category.fromJson(e))
         .toList();
+  }
+
+  @override
+  Future<String> generateSku() async {
+    final resp =
+        await _api.get<Map<String, dynamic>>('/api/products/generate-sku');
+    return resp['sku'] as String;
+  }
+
+  @override
+  Future<String> generateBarcode() async {
+    final resp = await _api
+        .get<Map<String, dynamic>>('/api/products/generate-barcode');
+    return resp['barcode'] as String;
   }
 
   @override
@@ -287,6 +369,14 @@ class _FallbackProductService extends ProductService {
   }
 
   @override
+  Future<List<Product>> getCatalogPage({int page = 0, int size = 24}) {
+    return _tryApi(
+      () => _api.getCatalogPage(page: page, size: size),
+      () => _demo.getCatalogPage(page: page, size: size),
+    );
+  }
+
+  @override
   Future<List<Category>> getCategories() {
     return _tryApi(() => _api.getCategories(), () => _demo.getCategories());
   }
@@ -302,4 +392,14 @@ class _FallbackProductService extends ProductService {
 
   @override
   Future<void> deleteProduct(int id) => _api.deleteProduct(id);
+
+  // Generation must come from the real backend (it verifies uniqueness
+  // against the DB) — never the demo fallback's unverified random value,
+  // which could hand an admin a SKU that collides on save. Errors surface
+  // to the caller like the writes above.
+  @override
+  Future<String> generateSku() => _api.generateSku();
+
+  @override
+  Future<String> generateBarcode() => _api.generateBarcode();
 }

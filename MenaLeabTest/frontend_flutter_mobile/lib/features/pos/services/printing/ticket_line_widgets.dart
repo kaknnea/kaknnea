@@ -17,11 +17,9 @@ import '../../../../core/utils/print_khmer_boost.dart';
 /// off-screen `Material` ancestor, which already carries the app's Khmer
 /// font fallback.
 ///
-/// [TicketLabelValueRow] has no caller yet on mobile — `printCreditPaymentReceipt`
-/// (the credit-repayment print stub this would serve, see desktop's
-/// `print_service.dart`) hasn't been ported here. Kept anyway, ported
-/// verbatim alongside [TicketCenteredText], so that port isn't blocked on
-/// rebuilding this piece from scratch later.
+/// [TicketLabelValueRow]/[CreditPaymentReceiptContent] serve
+/// `PrintService.printCreditPaymentReceipt` — the stub printed after a
+/// customer repays (part of) a credit sale.
 ///
 /// [WaitingNumberTicketContent] IS used — `_buildWaitingNumberEscPos`
 /// rasterizes the whole ticket as one bitmap when it contains Khmer,
@@ -184,6 +182,93 @@ class TicketLabelValueRow extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The full credit-payment stub, composed from [TicketLabelValueRow]s — used
+/// by `_buildCreditPaymentEscPos` to rasterize the *entire* ticket as one
+/// bitmap whenever any of its content is Khmer, rather than one row at a
+/// time. Once the receipt's own labels are localized (see
+/// `print_service.dart`'s `_CreditPaymentLabels`), a Khmer-language cashier
+/// sees Khmer labels on nearly every row, not just occasional Khmer values
+/// — rasterizing row-by-row in that case would mean a bitmap render for
+/// almost the whole ticket anyway, so one combined render is both simpler
+/// and faster than many small ones. Mirrors `_buildCreditPaymentPdf`'s
+/// layout so the printed thermal ticket and PDF/driver ticket read the same
+/// regardless of which pipeline produced them.
+class CreditPaymentReceiptContent extends StatelessWidget {
+  const CreditPaymentReceiptContent({
+    super.key,
+    required this.title,
+    required this.creditSaleLabel,
+    required this.creditSaleNumber,
+    required this.customerLabel,
+    required this.customerName,
+    this.cashierLabel,
+    this.cashierName,
+    required this.previousBalanceLabel,
+    required this.previousBalanceValue,
+    required this.paymentLabel,
+    required this.paymentValue,
+    required this.remainingLabel,
+    required this.remainingValue,
+    this.dueDateLabel,
+    this.dueDateValue,
+    required this.methodFieldLabel,
+    required this.methodValue,
+  });
+
+  final String title;
+  final String creditSaleLabel;
+  final String creditSaleNumber;
+  final String customerLabel;
+  final String customerName;
+  final String? cashierLabel;
+  final String? cashierName;
+  final String previousBalanceLabel;
+  final String previousBalanceValue;
+  final String paymentLabel;
+  final String paymentValue;
+  final String remainingLabel;
+  final String remainingValue;
+  final String? dueDateLabel;
+  final String? dueDateValue;
+  final String methodFieldLabel;
+  final String methodValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasCashier = cashierName != null && cashierName!.isNotEmpty;
+    final hasDueDate = dueDateValue != null && dueDateValue!.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: khmerBoostedFontSize(context, title, 16),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 10),
+        TicketLabelValueRow(creditSaleLabel, creditSaleNumber),
+        TicketLabelValueRow(customerLabel, customerName),
+        if (hasCashier) TicketLabelValueRow(cashierLabel!, cashierName!),
+        const SizedBox(height: 4),
+        // Plain `Container`, not a Material `Divider` — this file only
+        // imports `flutter/widgets.dart` (see doc comment: no Theme/Material
+        // dependency, since it always renders inside
+        // [ReceiptBitmapRenderer]'s own off-screen `Material` ancestor).
+        Container(height: 0.75, color: const Color(0xFF000000)),
+        const SizedBox(height: 4),
+        TicketLabelValueRow(previousBalanceLabel, previousBalanceValue),
+        TicketLabelValueRow(paymentLabel, paymentValue, bold: true),
+        TicketLabelValueRow(remainingLabel, remainingValue, bold: true),
+        if (hasDueDate) TicketLabelValueRow(dueDateLabel!, dueDateValue!),
+        TicketLabelValueRow(methodFieldLabel, methodValue),
       ],
     );
   }

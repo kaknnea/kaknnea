@@ -60,8 +60,17 @@ class DiningSessionsNotifier extends StateNotifier<DiningSessionsState> {
   /// screen) can show its own error/retry UI, same as a per-Sale payment
   /// failure would.
   Future<SessionBillReceipt> payOpenBill(
-      int sessionId, List<Map<String, dynamic>> payments) async {
-    final receipt = await service.payOpenBill(sessionId, payments);
+    int sessionId,
+    List<Map<String, dynamic>> payments, {
+    int? redeemedRewardId,
+    int? customerId,
+  }) async {
+    final receipt = await service.payOpenBill(
+      sessionId,
+      payments,
+      redeemedRewardId: redeemedRewardId,
+      customerId: customerId,
+    );
     await loadOpenSessions();
     return receipt;
   }
@@ -92,8 +101,38 @@ class DiningSessionsNotifier extends StateNotifier<DiningSessionsState> {
   /// success, same as [payOpenBill]/[creditOpenBill] — every paid-off
   /// session drops out of it in one refresh.
   Future<CombinedBillReceipt> payCombined(
-      List<int> sessionIds, List<Map<String, dynamic>> payments) async {
-    final receipt = await service.payCombined(sessionIds, payments);
+    List<int> sessionIds,
+    List<Map<String, dynamic>> payments, {
+    int? customerId,
+    int? redeemedRewardId,
+  }) async {
+    final receipt = await service.payCombined(
+      sessionIds,
+      payments,
+      customerId: customerId,
+      redeemedRewardId: redeemedRewardId,
+    );
+    await loadOpenSessions();
+    return receipt;
+  }
+
+  /// Converts several tables' open bills to one combined customer credit —
+  /// see [DiningSessionService.creditCombined]. Reloads the session list on
+  /// success, same as [payCombined]/[creditOpenBill].
+  Future<CombinedBillCreditReceipt> creditCombined(
+    List<int> sessionIds, {
+    required int customerId,
+    String? dueDate,
+    String? expiresAt,
+    String? notes,
+  }) async {
+    final receipt = await service.creditCombined(
+      sessionIds,
+      customerId: customerId,
+      dueDate: dueDate,
+      expiresAt: expiresAt,
+      notes: notes,
+    );
     await loadOpenSessions();
     return receipt;
   }

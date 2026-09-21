@@ -28,6 +28,16 @@ class InventoryHubScreen extends ConsumerStatefulWidget {
 class _InventoryHubScreenState extends ConsumerState<InventoryHubScreen> {
   bool _generatingPdf = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // The summary cards count whatever `productsProvider` holds, so it must
+    // hold the whole catalog. It used to get that for free from the sale
+    // screen's grid; the grid now keeps only the pages it has scrolled
+    // through, so load it here — as the sibling inventory screens already do.
+    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
+  }
+
   /// The on-screen list watches `productsProvider`, which may hold only a
   /// partial/filtered/paged set depending on what other screen (typically
   /// the POS grid) last touched it — see ProductService.getProducts: it

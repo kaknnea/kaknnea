@@ -54,11 +54,19 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   bool _lowStockAlert = true;
   late final TextEditingController _lowStockAlertEmailCtl;
 
+  // Loyalty
+  bool _loyaltyEnabled = true;
+  late final TextEditingController _loyaltyEarnRateCtl;
+  late final TextEditingController _loyaltyMinRedeemPointsCtl;
+  bool _loyaltyCombinedRedeemEnabled = true;
+
   @override
   void initState() {
     super.initState();
     _kitchenPrinterNameCtl = TextEditingController();
     _lowStockAlertEmailCtl = TextEditingController();
+    _loyaltyEarnRateCtl = TextEditingController();
+    _loyaltyMinRedeemPointsCtl = TextEditingController();
     Future.microtask(_load);
   }
 
@@ -66,6 +74,8 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   void dispose() {
     _kitchenPrinterNameCtl.dispose();
     _lowStockAlertEmailCtl.dispose();
+    _loyaltyEarnRateCtl.dispose();
+    _loyaltyMinRedeemPointsCtl.dispose();
     super.dispose();
   }
 
@@ -94,6 +104,13 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
       _kitchenPrinterNameCtl.text = pos['kitchenPrinterName'] as String? ?? '';
       _lowStockAlert = pos['lowStockAlert'] as bool? ?? true;
       _lowStockAlertEmailCtl.text = pos['lowStockAlertEmail'] as String? ?? '';
+      _loyaltyEnabled = pos['loyaltyEnabled'] as bool? ?? true;
+      _loyaltyEarnRateCtl.text =
+          ((pos['loyaltyEarnRate'] as num?)?.toInt() ?? 1000).toString();
+      _loyaltyMinRedeemPointsCtl.text =
+          ((pos['loyaltyMinRedeemPoints'] as num?)?.toInt() ?? 0).toString();
+      _loyaltyCombinedRedeemEnabled =
+          pos['loyaltyCombinedRedeemEnabled'] as bool? ?? true;
 
       if (discount['presets'] is List) {
         _discountPresets =
@@ -129,6 +146,11 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
         'kitchenPrinterName': _kitchenPrinterNameCtl.text.trim(),
         'lowStockAlert': _lowStockAlert,
         'lowStockAlertEmail': _lowStockAlertEmailCtl.text.trim(),
+        'loyaltyEnabled': _loyaltyEnabled,
+        'loyaltyEarnRate': int.tryParse(_loyaltyEarnRateCtl.text.trim()) ?? 1000,
+        'loyaltyMinRedeemPoints':
+            int.tryParse(_loyaltyMinRedeemPointsCtl.text.trim()) ?? 0,
+        'loyaltyCombinedRedeemEnabled': _loyaltyCombinedRedeemEnabled,
       });
       ref.invalidate(posSettingsProvider);
       if (mounted) {
@@ -367,6 +389,42 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                           _textField(_lowStockAlertEmailCtl,
                               context.l10n.posSettingsScreenAlertEmailLabel,
                               keyboardType: TextInputType.emailAddress),
+                      ],
+                    ),
+                    // ── Loyalty ──
+                    _SectionCard(
+                      title: context.l10n.posSettingsScreenLoyalty,
+                      icon: Icons.card_giftcard_outlined,
+                      children: [
+                        SwitchListTile(
+                          value: _loyaltyEnabled,
+                          contentPadding: EdgeInsets.zero,
+                          title:
+                              Text(context.l10n.posSettingsScreenLoyaltyEnabled),
+                          subtitle: Text(context
+                              .l10n.posSettingsScreenLoyaltyEnabledSubtitle),
+                          onChanged: (v) => setState(() => _loyaltyEnabled = v),
+                        ),
+                        if (_loyaltyEnabled) ...[
+                          _textField(_loyaltyEarnRateCtl,
+                              context.l10n.posSettingsScreenLoyaltyEarnRateLabel,
+                              keyboardType: TextInputType.number),
+                          _textField(
+                              _loyaltyMinRedeemPointsCtl,
+                              context
+                                  .l10n.posSettingsScreenLoyaltyMinRedeemLabel,
+                              keyboardType: TextInputType.number),
+                          SwitchListTile(
+                            value: _loyaltyCombinedRedeemEnabled,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(context.l10n
+                                .posSettingsScreenLoyaltyCombinedRedeemLabel),
+                            subtitle: Text(context.l10n
+                                .posSettingsScreenLoyaltyCombinedRedeemSubtitle),
+                            onChanged: (v) => setState(
+                                () => _loyaltyCombinedRedeemEnabled = v),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 16),

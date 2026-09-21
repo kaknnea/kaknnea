@@ -69,6 +69,19 @@ class SaleResponse {
   final int? tableId;
   final String? tableNumber;
 
+  /// The reward redeemed on this sale, if any — see Sale.redeemedReward (backend).
+  final int? redeemedRewardId;
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+
+  /// Points earned by this specific sale — only meaningful right after
+  /// `paySale` succeeds (0 before payment). See SaleService#pay (backend).
+  final int pointsEarned;
+
+  /// The customer's points balance right after this sale settled — null if
+  /// no customer is attached.
+  final int? customerLoyaltyPoints;
+
   /// ISO-8601 instant this credit sale is due — null for a non-credit sale.
   final String? creditDueAt;
 
@@ -107,6 +120,11 @@ class SaleResponse {
     this.acceptanceStatus,
     this.tableId,
     this.tableNumber,
+    this.redeemedRewardId,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
   });
 
   /// Remaining balance on this sale (never negative).
@@ -117,7 +135,8 @@ class SaleResponse {
     // typing the displayed "3.00" would fail an `amount > remainingBalance`
     // check by that same sub-cent sliver (reported as "Amount exceeds
     // remaining balance" on an exact full-balance payment).
-    final remaining = double.parse((grandTotal - paidAmount).toStringAsFixed(2));
+    final remaining =
+        double.parse((grandTotal - paidAmount).toStringAsFixed(2));
     return remaining > 0 ? remaining : 0;
   }
 
@@ -145,6 +164,11 @@ class SaleResponse {
       acceptanceStatus: json['acceptanceStatus'] as String?,
       tableId: json['tableId'] as int?,
       tableNumber: json['tableNumber'] as String?,
+      redeemedRewardId: json['redeemedRewardId'] as int?,
+      redeemedRewardName: json['redeemedRewardName'] as String?,
+      pointsRedeemed: (json['pointsRedeemed'] as num?)?.toInt() ?? 0,
+      pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
+      customerLoyaltyPoints: json['customerLoyaltyPoints'] as int?,
     );
   }
 }
@@ -318,12 +342,23 @@ class SaleService {
     return data.cast<Map<String, dynamic>>();
   }
 
+  /// [page]/[size]: the receipts screen's own current-shift list loads a
+  /// small first page and fetches more as it scrolls. Omit both for the
+  /// WHOLE shift in one call, exactly as before — used whenever the list
+  /// must be searched/filtered client-side over every sale, not just the
+  /// pages loaded so far.
   Future<List<SaleResponse>> getActiveShiftSales({
     String status = 'PAID',
+    int? page,
+    int? size,
   }) async {
     final data = await _api.get<List<dynamic>>(
       '/api/pos/sales/active-shift',
-      queryParameters: {'status': status},
+      queryParameters: {
+        'status': status,
+        if (page != null) 'page': page,
+        if (size != null) 'size': size,
+      },
     );
     return data
         .cast<Map<String, dynamic>>()

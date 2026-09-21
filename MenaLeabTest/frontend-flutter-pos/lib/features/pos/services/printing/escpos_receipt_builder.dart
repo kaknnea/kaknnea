@@ -336,6 +336,23 @@ class EscPosReceiptBuilder {
       line(receipt.khrToUsdDisplay!.totalLine,
           align: PosAlign.center, roleSize: base.totals);
     }
+    // Customer loyalty — printed only once there's something to show (see
+    // ReceiptViewModel.hasLoyaltyActivity), so a walk-in/no-customer sale's
+    // receipt is completely unaffected by this feature.
+    if (receipt.hasLoyaltyActivity) {
+      bytes += generator.hr(ch: '-');
+      if (receipt.redeemedRewardName != null && receipt.pointsRedeemed > 0) {
+        row(labels.rewardRedeemed,
+            '${receipt.redeemedRewardName} (-${receipt.pointsRedeemed})',
+            roleSize: base.totals);
+      }
+      if (receipt.pointsEarned > 0) {
+        row(labels.pointsEarned, '+${receipt.pointsEarned}',
+            roleSize: base.totals);
+      }
+      row(labels.updatedBalance, '${receipt.customerLoyaltyPoints}',
+          roleSize: base.totals);
+    }
     bytes += generator.hr();
     line(receipt.footer,
         align: PosAlign.center,

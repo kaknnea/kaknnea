@@ -54,6 +54,12 @@ class ReceiptsScreen extends ConsumerStatefulWidget {
 class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   final TextEditingController _searchCtl = TextEditingController();
   bool _showAllSales = false;
+
+  /// Tracks [ReceiptState.sales]' length across builds so
+  /// [_loadMoreReceiptsIfShort] fires only when a page actually arrived (or
+  /// a search/filter/refresh replaced the list), not on every rebuild —
+  /// same reasoning as `ProductGrid.didUpdateWidget`'s own guard.
+  int _lastReceiptCount = -1;
   static const List<String?> _statusFilters = [
     null,
     'PAID',
@@ -84,8 +90,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   @override
   void initState() {
     super.initState();
+    _listScrollCtl.addListener(_onReceiptListScroll);
     Future.microtask(() {
-      ref.read(receiptProvider.notifier).loadActiveShiftSales();
+      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
       if (widget.initialSaleId != null) {
         ref.read(receiptProvider.notifier).loadReceipt(widget.initialSaleId!);
       }
@@ -95,8 +102,38 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   @override
   void dispose() {
     _searchCtl.dispose();
+    _listScrollCtl.removeListener(_onReceiptListScroll);
     _listScrollCtl.dispose();
     super.dispose();
+  }
+
+  /// Triggers `loadMoreActiveShiftSales` when scrolled within 200px of the
+  /// bottom — same trigger/threshold as `ProductGrid`'s own scroll-to-load
+  /// (see product_grid.dart). Only meaningful for the current-shift ticket
+  /// list: "Show All Sales" and the bill/combined-bill groupings aren't
+  /// paged (see `ReceiptNotifier.loadActiveShiftSales`'s doc comment).
+  void _onReceiptListScroll() {
+    if (_showAllSales || !_listScrollCtl.hasClients) return;
+    final state = ref.read(receiptProvider);
+    if (state.viewMode != ReceiptViewMode.ticket) return;
+    final maxScroll = _listScrollCtl.position.maxScrollExtent;
+    final currentScroll = _listScrollCtl.position.pixels;
+    if (currentScroll >= maxScroll - 200 &&
+        state.hasMore &&
+        !state.isLoadingMore) {
+      ref.read(receiptProvider.notifier).loadMoreActiveShiftSales();
+    }
+  }
+
+  /// A first page that doesn't overflow the viewport leaves nothing to
+  /// scroll, so no scroll event would ever ask for the next one — a big
+  /// screen, or a short shift-start list, shows a whole first page without
+  /// scrolling. Check once layout is done and keep going, page after page,
+  /// until the list overflows (or there is nothing more to load).
+  void _loadMoreReceiptsIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onReceiptListScroll();
+    });
   }
 
   // ─────────────────────────────────────────────
@@ -150,7 +187,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           status:
               backendStatusQueryFor(ref.read(receiptProvider).statusFilter));
     } else {
-      ref.read(receiptProvider.notifier).loadActiveShiftSales();
+      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
     }
   }
 
@@ -207,10 +244,12 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     try {
       final BillDetailResponse detail;
       try {
-        detail =
-            await ref.read(saleServiceProvider).getBillByNumber(bill.billNumber);
+        detail = await ref
+            .read(saleServiceProvider)
+            .getBillByNumber(bill.billNumber);
       } catch (e) {
-        debugPrint('Print One Bill: failed to load bill ${bill.billNumber}: $e');
+        debugPrint(
+            'Print One Bill: failed to load bill ${bill.billNumber}: $e');
         if (mounted) {
           messenger.showSnackBar(SnackBar(
               content:
@@ -325,6 +364,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       saleDate: settledAt != null ? formatReceiptDate(settledAt) : '',
       saleTime: settledAt != null ? formatReceiptTime(settledAt) : '',
       localKhrUsdRate: khrRate,
+      customerName: bill.customerName,
     );
   }
 
@@ -607,7 +647,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ref.read(receiptProvider.notifier).loadAllSales(
                     status: backendStatusQueryFor(state.statusFilter));
               } else {
-                ref.read(receiptProvider.notifier).loadActiveShiftSales();
+                ref
+                    .read(receiptProvider.notifier)
+                    .loadActiveShiftSales(paged: true);
               }
             },
             style: ButtonStyle(
@@ -656,9 +698,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           selected: {state.viewMode},
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          onSelectionChanged: (selection) => ref
-              .read(receiptProvider.notifier)
-              .setViewMode(selection.first),
+          onSelectionChanged: (selection) =>
+              ref.read(receiptProvider.notifier).setViewMode(selection.first),
         ),
       ),
     );
@@ -833,9 +874,12 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             await ref.read(receiptProvider.notifier).loadAllSales(
                 status: backendStatusQueryFor(state.statusFilter));
           } else {
-            await ref.read(receiptProvider.notifier).loadActiveShiftSales();
+            await ref
+                .read(receiptProvider.notifier)
+                .loadActiveShiftSales(paged: true);
           }
         }
+
         final Widget listPane;
         switch (state.viewMode) {
           case ReceiptViewMode.bill:
@@ -862,6 +906,11 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     ),
             );
           case ReceiptViewMode.ticket:
+            if (state.sales.length != _lastReceiptCount) {
+              _lastReceiptCount = state.sales.length;
+              _loadMoreReceiptsIfShort();
+            }
+            final tail = !_showAllSales && state.hasMore ? 1 : 0;
             listPane = RefreshIndicator(
               onRefresh: refresh,
               child: displaySales.isEmpty
@@ -869,8 +918,20 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   : ListView.builder(
                       physics: const AlwaysScrollableScrollPhysics(),
                       controller: _listScrollCtl,
-                      itemCount: displaySales.length,
-                      itemBuilder: (_, i) => _buildSaleCard(displaySales[i]),
+                      itemCount: displaySales.length + tail,
+                      itemBuilder: (_, i) => i >= displaySales.length
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 16),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              ),
+                            )
+                          : _buildSaleCard(displaySales[i]),
                     ),
             );
         }
@@ -1440,7 +1501,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     TextButton.icon(
                       onPressed: () => _recordCreditPayment(receipt),
                       icon: const Icon(Icons.payments_outlined, size: 16),
-                      label: Text(context.l10n.receiptsScreenRecordPaymentAction,
+                      label: Text(
+                          context.l10n.receiptsScreenRecordPaymentAction,
                           style: const TextStyle(fontSize: 13)),
                       style: TextButton.styleFrom(
                           foregroundColor: PosTheme.primaryGreen),
@@ -1575,7 +1637,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 Center(
                   child: Text(
                     bill.customerName!,
-                    style: TextStyle(fontSize: 12, color: PosTheme.textSecondary),
+                    style:
+                        TextStyle(fontSize: 12, color: PosTheme.textSecondary),
                   ),
                 ),
               ],
@@ -1584,7 +1647,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
-                    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+                    final ok = await ref
+                        .read(printServiceProvider)
+                        .printReceiptViewModel(
                           context,
                           vm,
                           jobName: bill.billNumber,
@@ -1592,7 +1657,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         );
                     if (!ok && mounted) {
                       messenger.showSnackBar(SnackBar(
-                          content: Text(l10n.receiptsScreenPrintReceiptFailed)));
+                          content:
+                              Text(l10n.receiptsScreenPrintReceiptFailed)));
                     }
                   },
                   icon: const Icon(Icons.print_outlined, size: 16),

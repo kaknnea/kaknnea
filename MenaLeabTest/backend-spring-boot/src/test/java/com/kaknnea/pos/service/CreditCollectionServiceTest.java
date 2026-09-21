@@ -57,6 +57,16 @@ class CreditCollectionServiceTest {
     private CustomerCreditAccountRepository creditAccountRepository;
     @Mock
     private CustomerAdjustmentRepository adjustmentRepository;
+    @Mock
+    private LoyaltyService loyaltyService;
+    // Pre-existing gap: resolveShiftForCollection() (called by every collect()
+    // request) reads these two, but they were never wired into this test —
+    // wiring them here is test-infrastructure only, no CreditCollectionService
+    // behavior changes. See the class-level note in setUp() below.
+    @Mock
+    private com.kaknnea.pos.repository.UserRepository userRepository;
+    @Mock
+    private com.kaknnea.pos.repository.BusinessSettingsRepository businessSettingsRepository;
 
     private CreditCollectionService service;
 
@@ -74,6 +84,18 @@ class CreditCollectionServiceTest {
         ReflectionTestUtils.setField(service, "allocationRepository", allocationRepository);
         ReflectionTestUtils.setField(service, "creditAccountRepository", creditAccountRepository);
         ReflectionTestUtils.setField(service, "adjustmentRepository", adjustmentRepository);
+        ReflectionTestUtils.setField(service, "loyaltyService", loyaltyService);
+        ReflectionTestUtils.setField(service, "userRepository", userRepository);
+        ReflectionTestUtils.setField(service, "businessSettingsRepository", businessSettingsRepository);
+        // resolveShiftForCollection() falls back to "is a shift required at all"
+        // only once it can't find the actor's own open shift — SecurityUtil
+        // has no authenticated user in a plain unit test, so it always takes
+        // that fallback. Defaulting requireShiftForSales=false here keeps
+        // every pre-existing test's collect() call reaching its actual
+        // allocation logic instead of failing on an unrelated shift check.
+        com.kaknnea.pos.domain.BusinessSettings settings = new com.kaknnea.pos.domain.BusinessSettings();
+        settings.setRequireShiftForSales(false);
+        lenient().when(businessSettingsRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(settings));
 
         customer = new Customer();
         customer.setId(1L);
@@ -227,6 +249,95 @@ class CreditCollectionServiceTest {
         verify(paymentRepository).save(any(Payment.class));
         verify(saleRepository).save(any(Sale.class));
         verify(openingBalanceRepository).save(any(CustomerCreditOpeningBalance.class));
+    }
+
+    @Test
+    void collect_withManualAllocation_fullyRepaysSale_settlesLoyaltyPoints() {
+        Sale creditSale = new Sale();
+        creditSale.setId(22L);
+        creditSale.setCustomer(customer);
+        creditSale.setSaleNumber("INV-22");
+        creditSale.setStatus("CREDIT");
+        creditSale.setGrandTotal(new BigDecimal("50.00"));
+        creditSale.setPaidAmount(new BigDecimal("40.00"));
+
+        Payment savedPayment = Payment.builder()
+                .id(702L)
+                .customer(customer)
+                .amount(new BigDecimal("10.00"))
+                .referenceNumber("COLLECT-1-FULL-001")
+                .status(Payment.PaymentStatus.COMPLETED)
+                .build();
+
+        when(paymentRepository.findByReferenceNumber("COLLECT-1-FULL-001")).thenReturn(Optional.empty());
+        when(openingBalanceRepository.findByCustomerIdAndRemainingAmountGreaterThanOrderByCreatedAtAsc(
+                1L, BigDecimal.ZERO)).thenReturn(List.of());
+        when(saleRepository.findByCustomerIdAndStatusOrderByCreditDueAtAscCreatedAtAsc(1L, "CREDIT"))
+                .thenReturn(List.of(creditSale));
+        when(paymentRepository.save(any(Payment.class))).thenReturn(savedPayment);
+        when(saleRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(creditSale));
+
+        CreditCollectionDtos.AllocationInput saleInput = new CreditCollectionDtos.AllocationInput();
+        saleInput.setTargetType("SALE");
+        saleInput.setSaleId(22L);
+        saleInput.setAllocatedAmount(new BigDecimal("10.00"));
+
+        CreditCollectionDtos.CollectRequest request = new CreditCollectionDtos.CollectRequest();
+        request.setAmount(new BigDecimal("10.00"));
+        request.setPaymentMethod("CASH");
+        request.setIdempotencyKey("FULL-001");
+        request.setAllocations(List.of(saleInput));
+
+        service.collect(1L, request);
+
+        // Fully repaying a credit sale flips it to PAID exactly like an
+        // instant pay() would — see CreditCollectionService#applyAllocations
+        // — so loyalty must settle here too, not only on the /pay path.
+        assertEquals("PAID", creditSale.getStatus());
+        verify(loyaltyService).settlePoints(creditSale);
+    }
+
+    @Test
+    void collect_withManualAllocation_partialRepaysSale_doesNotSettleLoyaltyPointsYet() {
+        Sale creditSale = new Sale();
+        creditSale.setId(23L);
+        creditSale.setCustomer(customer);
+        creditSale.setSaleNumber("INV-23");
+        creditSale.setStatus("CREDIT");
+        creditSale.setGrandTotal(new BigDecimal("50.00"));
+        creditSale.setPaidAmount(new BigDecimal("10.00"));
+
+        Payment savedPayment = Payment.builder()
+                .id(703L)
+                .customer(customer)
+                .amount(new BigDecimal("10.00"))
+                .referenceNumber("COLLECT-1-PART-001")
+                .status(Payment.PaymentStatus.COMPLETED)
+                .build();
+
+        when(paymentRepository.findByReferenceNumber("COLLECT-1-PART-001")).thenReturn(Optional.empty());
+        when(openingBalanceRepository.findByCustomerIdAndRemainingAmountGreaterThanOrderByCreatedAtAsc(
+                1L, BigDecimal.ZERO)).thenReturn(List.of());
+        when(saleRepository.findByCustomerIdAndStatusOrderByCreditDueAtAscCreatedAtAsc(1L, "CREDIT"))
+                .thenReturn(List.of(creditSale));
+        when(paymentRepository.save(any(Payment.class))).thenReturn(savedPayment);
+        when(saleRepository.findByIdForUpdate(23L)).thenReturn(Optional.of(creditSale));
+
+        CreditCollectionDtos.AllocationInput saleInput = new CreditCollectionDtos.AllocationInput();
+        saleInput.setTargetType("SALE");
+        saleInput.setSaleId(23L);
+        saleInput.setAllocatedAmount(new BigDecimal("10.00"));
+
+        CreditCollectionDtos.CollectRequest request = new CreditCollectionDtos.CollectRequest();
+        request.setAmount(new BigDecimal("10.00"));
+        request.setPaymentMethod("CASH");
+        request.setIdempotencyKey("PART-001");
+        request.setAllocations(List.of(saleInput));
+
+        service.collect(1L, request);
+
+        assertEquals("CREDIT", creditSale.getStatus());
+        verify(loyaltyService, never()).settlePoints(any());
     }
 
     @Test

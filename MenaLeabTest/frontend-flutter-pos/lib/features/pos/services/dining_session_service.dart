@@ -39,8 +39,19 @@ abstract class DiningSessionService {
   /// the backend requires the tendered total to cover the entire balance
   /// due (all-or-nothing — a partial payment against one order still goes
   /// through the per-Sale endpoint instead).
+  ///
+  /// [customerId]/[redeemedRewardId] mirror the backend's
+  /// `SaleDtos.PayRequest` fields of the same name (`LoyaltyService#applyReward`
+  /// via `SaleService#payDiningSessionBill`) — without them the backend still
+  /// earns points for whichever customer is already on the bill's orders,
+  /// but a reward can't be redeemed and a still-customer-less bill can't
+  /// attach one either.
   Future<SessionBillReceipt> payOpenBill(
-      int sessionId, List<Map<String, dynamic>> payments);
+    int sessionId,
+    List<Map<String, dynamic>> payments, {
+    int? customerId,
+    int? redeemedRewardId,
+  });
 
   /// Converts session [sessionId]'s whole open bill to customer debt and
   /// closes the session — `POST /api/pos/dining-sessions/{id}/credit`.
@@ -61,7 +72,25 @@ abstract class DiningSessionService {
   /// the backend: either every selected table ends up PAID and CLOSED, or
   /// none of them do.
   Future<CombinedBillReceipt> payCombined(
-      List<int> sessionIds, List<Map<String, dynamic>> payments);
+    List<int> sessionIds,
+    List<Map<String, dynamic>> payments, {
+    int? customerId,
+    int? redeemedRewardId,
+  });
+
+  /// Converts several tables' open bills to ONE customer's combined debt at
+  /// once and closes every one of those sessions — `POST
+  /// /api/pos/dining-sessions/credit-combined`. Same all-or-nothing
+  /// contract as [payCombined], but for the debt path — [customerId] is
+  /// always required here (unlike the cash/card combined payment, credit
+  /// must always be owed by someone).
+  Future<CombinedBillCreditReceipt> creditCombined(
+    List<int> sessionIds, {
+    required int customerId,
+    String? dueDate,
+    String? expiresAt,
+    String? notes,
+  });
 
   /// Sends every currently-unsent order in session [sessionId] to the
   /// kitchen — `POST /api/pos/dining-sessions/{id}/send-to-kitchen`. Never
@@ -111,10 +140,18 @@ class ApiDiningSessionService extends DiningSessionService {
 
   @override
   Future<SessionBillReceipt> payOpenBill(
-      int sessionId, List<Map<String, dynamic>> payments) async {
+    int sessionId,
+    List<Map<String, dynamic>> payments, {
+    int? customerId,
+    int? redeemedRewardId,
+  }) async {
     final response = await api.post<Map<String, dynamic>>(
       '$_base/$sessionId/pay',
-      data: {'payments': payments},
+      data: {
+        'payments': payments,
+        if (customerId != null) 'customerId': customerId,
+        if (redeemedRewardId != null) 'redeemedRewardId': redeemedRewardId,
+      },
     );
     return SessionBillReceipt.fromJson(response);
   }
@@ -141,12 +178,42 @@ class ApiDiningSessionService extends DiningSessionService {
 
   @override
   Future<CombinedBillReceipt> payCombined(
-      List<int> sessionIds, List<Map<String, dynamic>> payments) async {
+    List<int> sessionIds,
+    List<Map<String, dynamic>> payments, {
+    int? customerId,
+    int? redeemedRewardId,
+  }) async {
     final response = await api.post<Map<String, dynamic>>(
       '$_base/pay-combined',
-      data: {'sessionIds': sessionIds, 'payments': payments},
+      data: {
+        'sessionIds': sessionIds,
+        'payments': payments,
+        if (customerId != null) 'customerId': customerId,
+        if (redeemedRewardId != null) 'redeemedRewardId': redeemedRewardId,
+      },
     );
     return CombinedBillReceipt.fromJson(response);
+  }
+
+  @override
+  Future<CombinedBillCreditReceipt> creditCombined(
+    List<int> sessionIds, {
+    required int customerId,
+    String? dueDate,
+    String? expiresAt,
+    String? notes,
+  }) async {
+    final response = await api.post<Map<String, dynamic>>(
+      '$_base/credit-combined',
+      data: {
+        'sessionIds': sessionIds,
+        'customerId': customerId,
+        if (dueDate != null) 'dueDate': dueDate,
+        if (expiresAt != null) 'expiresAt': expiresAt,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+    return CombinedBillCreditReceipt.fromJson(response);
   }
 
   @override

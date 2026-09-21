@@ -125,6 +125,18 @@ class _ProductGridState extends ConsumerState<ProductGrid> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _loadMoreIfShort();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Only when the product list actually changed (a page arrived, or a
+    // search/filter replaced it) — NOT on every isLoadingMore flip, or a
+    // failing request would be retried in a tight loop.
+    if (oldWidget.products.length != widget.products.length) {
+      _loadMoreIfShort();
+    }
   }
 
   @override
@@ -132,6 +144,17 @@ class _ProductGridState extends ConsumerState<ProductGrid> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// A page that doesn't overflow the viewport leaves nothing to scroll, so
+  /// no scroll event would ever ask for the next one — a tablet, or a grid
+  /// with many columns, shows a whole first page without scrolling. Check
+  /// once layout is done and keep going, page after page, until the grid
+  /// overflows (or there is nothing more to load).
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onScroll();
+    });
   }
 
   /// Triggers loadMore when scrolled within 200px of the bottom — same

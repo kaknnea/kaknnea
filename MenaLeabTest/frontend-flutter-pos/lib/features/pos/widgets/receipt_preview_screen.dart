@@ -80,6 +80,21 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   /// backend receipt hasn't loaded yet (skips the riel line entirely).
   final double? exchangeRateKhr;
 
+  /// Customer loyalty — see ReceiptViewModel.hasLoyaltyActivity. Shared by
+  /// both the single-sale ([saleItems]) and session-bill ([sessionItems])
+  /// paths below; [discountAmount] above already covers the reward's
+  /// currency value for both.
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+  final int pointsEarned;
+  final int? customerLoyaltyPoints;
+
+  /// The customer this bill was billed to, if any — a table sale never
+  /// requires one. Only meaningful alongside [sessionItems]; ignored on the
+  /// [saleItems] path (`ReceiptViewModel.fromCart` resolves that receipt's
+  /// own customer separately). Null means no "Customer" line is printed.
+  final String? customerName;
+
   const ReceiptPreviewScreen({
     super.key,
     required this.total,
@@ -107,6 +122,11 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     this.paidAmountOverride,
     this.changeAmountOverride,
     this.exchangeRateKhr,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
+    this.customerName,
   });
 
   ReceiptViewModel _buildViewModel(
@@ -145,6 +165,12 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         tableNumber: tableNumber,
         exchangeRateKhr: exchangeRateKhr,
         localKhrUsdRate: localKhrUsdRate,
+        discountAmount: discountAmount,
+        redeemedRewardName: redeemedRewardName,
+        pointsRedeemed: pointsRedeemed,
+        pointsEarned: pointsEarned,
+        customerLoyaltyPoints: customerLoyaltyPoints,
+        customerName: customerName,
       );
     }
 
@@ -173,6 +199,10 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       tableNumber: tableNumber,
       exchangeRateKhr: exchangeRateKhr,
       localKhrUsdRate: localKhrUsdRate,
+      redeemedRewardName: redeemedRewardName,
+      pointsRedeemed: pointsRedeemed,
+      pointsEarned: pointsEarned,
+      customerLoyaltyPoints: customerLoyaltyPoints,
     );
   }
 

@@ -491,6 +491,13 @@ class AppLocalizationsKm extends AppLocalizations {
   String get cartSelectCustomer => 'ជ្រើសរើសអតិថិជន';
 
   @override
+  String get combinedBillCustomerScreenTitle => 'តើនរណាបង់?';
+
+  @override
+  String get combinedBillCustomerScreenSubtitle =>
+      'តុទាំងនេះមិនទាន់មានអតិថិជនរួមគ្នាទេ សូមជ្រើសរើសថានរណាជាអ្នកបង់វិក្កយបត្ររួមនេះ ឬបន្តជាអតិថិជនធម្មតា';
+
+  @override
   String get cartSelectTable => 'ជ្រើសរើសតុ';
 
   @override
@@ -1382,6 +1389,72 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get customerManagementBalanceLabel => 'សមតុល្យ';
+
+  @override
+  String get customerManagementLoyaltyTitle => 'ពិន្ទុស្មោះត្រង់';
+
+  @override
+  String get customerManagementLoyaltyBalanceLabel => 'សមតុល្យពិន្ទុ';
+
+  @override
+  String get customerManagementLoyaltyNoActivity =>
+      'មិនទាន់មានសកម្មភាពពិន្ទុទេ';
+
+  @override
+  String get customerManagementLoyaltyRecentActivity => 'សកម្មភាពថ្មីៗ';
+
+  @override
+  String get customerManagementLoyaltyViewHistory => 'មើលប្រវត្តិ';
+
+  @override
+  String get customerManagementLoyaltyHistoryTitle => 'ប្រវត្តិពិន្ទុ';
+
+  @override
+  String get customerManagementLoyaltyRewardsSection => 'រង្វាន់';
+
+  @override
+  String get customerManagementLoyaltyHistorySection => 'ប្រវត្តិ';
+
+  @override
+  String customerManagementLoyaltyBalanceAfter(Object points) {
+    return 'សមតុល្យ $points';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardProgressTotal(Object cost) {
+    return '/$cost ពិន្ទុ';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardPointsMore(
+      Object remaining, Object reward) {
+    return 'ត្រូវការ $remaining ពិន្ទុទៀត ដើម្បីទទួលបាន $reward';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardReady(Object reward) {
+    return 'មានពិន្ទុគ្រប់គ្រាន់ដើម្បីប្តូរ $reward';
+  }
+
+  @override
+  String customerManagementLoyaltyRewardDiscountOff(Object value) {
+    return 'បញ្ចុះ $value';
+  }
+
+  @override
+  String get customerManagementLoyaltyTxEarned => 'ទទួលបានពិន្ទុ';
+
+  @override
+  String get customerManagementLoyaltyTxRedeemed => 'បានប្តូរពិន្ទុ';
+
+  @override
+  String get customerManagementLoyaltyTxAdjusted => 'កែតម្រូវដោយដៃ';
+
+  @override
+  String get customerManagementLoyaltyTxEarnReverse => 'ដកពិន្ទុវិញ (សងប្រាក់)';
+
+  @override
+  String get customerManagementLoyaltyTxRedeemReverse => 'សងពិន្ទុរង្វាន់វិញ';
 
   @override
   String get customerManagementLimitPrefix => 'កំណត់៖';
@@ -2381,6 +2454,13 @@ class AppLocalizationsKm extends AppLocalizations {
   String get paymentScreenNewSale => 'លក់ថ្មី';
 
   @override
+  String get paymentScreenPrinting => 'កំពុងបោះពុម្ព…';
+
+  @override
+  String get paymentScreenAutoPrintFailed =>
+      'ការបោះពុម្ពស្វ័យប្រវត្តិមិនបានសម្រេច។ សូមពិនិត្យម៉ាស៊ីនបោះពុម្ព រួចចុច បោះពុម្ពបង្កាន់ដៃ ម្ដងទៀត។';
+
+  @override
   String get paymentScreenTryAgain => 'សាកម្តងទៀត';
 
   @override
@@ -2853,6 +2933,11 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
+  String openTicketPageCreditCombinedButton(Object count) {
+    return 'ឥណទានរួម ($count)';
+  }
+
+  @override
   String get paginationFirstPage => 'ទំព័រដំបូង';
 
   @override
@@ -3097,6 +3182,32 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get posSettingsScreenLowStockAlert => 'ជូនដំណឹងស្តុកទាប';
+
+  @override
+  String get posSettingsScreenLoyalty => 'ពិន្ទុស្មោះត្រង់';
+
+  @override
+  String get posSettingsScreenLoyaltyEnabled => 'បើកពិន្ទុស្មោះត្រង់';
+
+  @override
+  String get posSettingsScreenLoyaltyEnabledSubtitle =>
+      'បិទការទទួល និងការប្តូរពិន្ទុនៅគ្រប់ទីកន្លែងក្នុងម៉ាស៊ីនគិតលុយ ដោយមិនបាត់បង់សមតុល្យ ឬប្រវត្តិដែលមានស្រាប់ទេ';
+
+  @override
+  String get posSettingsScreenLoyaltyEarnRateLabel =>
+      'ចំនួនទឹកប្រាក់ក្នុងមួយពិន្ទុដែលទទួលបាន';
+
+  @override
+  String get posSettingsScreenLoyaltyMinRedeemLabel =>
+      'សមតុល្យពិន្ទុអប្បបរមាដែលត្រូវការដើម្បីប្តូររង្វាន់';
+
+  @override
+  String get posSettingsScreenLoyaltyCombinedRedeemLabel =>
+      'អនុញ្ញាតការប្រើពិន្ទុពិសេសនៅពេលបង់រួមតុច្រើន';
+
+  @override
+  String get posSettingsScreenLoyaltyCombinedRedeemSubtitle =>
+      'នៅពេលបិទ ការបង់រួមតុច្រើននឹងមិនបង្ហាញជំហានជ្រើសរើសអតិថិជន/រង្វាន់ទេ ហើយនឹងមិនទទួលបានពិន្ទុឡើយ ទោះបីតុណាមួយមានអតិថិជនរួចហើយក៏ដោយ';
 
   @override
   String get posSettingsScreenPaperWidth => 'ទទឹងក្រដាស (មម)';
@@ -3853,6 +3964,107 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get cartPanelNoCustomersFound => 'រកមិនឃើញអតិថិជនទេ';
+
+  @override
+  String get loyaltyRedeemRewardTitle => 'ប្តូររង្វាន់';
+
+  @override
+  String loyaltyPointsBalance(Object points) {
+    return 'សមតុល្យពិន្ទុ៖ $points';
+  }
+
+  @override
+  String loyaltyLoadRewardsFailed(Object error) {
+    return 'ផ្ទុករង្វាន់មិនបានសម្រេច៖ $error';
+  }
+
+  @override
+  String get loyaltyNoRewardsAvailable => 'គ្មានរង្វាន់ទេ';
+
+  @override
+  String loyaltyRewardCost(Object points) {
+    return '$points ពិន្ទុ';
+  }
+
+  @override
+  String loyaltyRewardMinOrderRequirement(Object amount) {
+    return 'តម្រូវឲ្យការបញ្ជាទិញសរុប $amount';
+  }
+
+  @override
+  String get loyaltyRedeemRewardButton => 'ប្តូររង្វាន់';
+
+  @override
+  String get loyaltyRewardDiscountLabel => 'រង្វាន់';
+
+  @override
+  String get loyaltyClearRewardButton => 'ដកចេញរង្វាន់';
+
+  @override
+  String get loyaltyPointsEarnedReceipt => 'ពិន្ទុទទួលបាន';
+
+  @override
+  String get loyaltyUpdatedBalanceReceipt => 'សមតុល្យថ្មី';
+
+  @override
+  String get loyaltyRewardRedeemedReceipt => 'រង្វាន់ដែលបានប្តូរ';
+
+  @override
+  String get rewardsManagementTitle => 'រង្វាន់';
+
+  @override
+  String get rewardsManagementAddTooltip => 'បន្ថែមរង្វាន់';
+
+  @override
+  String get rewardsManagementEmpty => 'មិនទាន់មានរង្វាន់ទេ';
+
+  @override
+  String rewardsManagementLoadFailed(Object error) {
+    return 'ផ្ទុករង្វាន់មិនបានសម្រេច៖ $error';
+  }
+
+  @override
+  String get rewardsManagementPointsCostLabel => 'ចំនួនពិន្ទុត្រូវការ';
+
+  @override
+  String get rewardsManagementDiscountTypeLabel => 'ប្រភេទបញ្ចុះតម្លៃ';
+
+  @override
+  String get rewardsManagementDiscountTypeFixed => 'ចំនួនថេរ';
+
+  @override
+  String get rewardsManagementDiscountTypePercent => 'ភាគរយ';
+
+  @override
+  String get rewardsManagementDiscountValueLabel => 'តម្លៃបញ្ចុះ';
+
+  @override
+  String get rewardsManagementMinOrderLabel =>
+      'តម្រូវឲ្យមានចំនួនបញ្ជាទិញអប្បបរមា';
+
+  @override
+  String get rewardsManagementMinOrderAmountLabel => 'ចំនួនបញ្ជាទិញអប្បបរមា';
+
+  @override
+  String rewardsManagementMinOrderSubtitle(Object amount) {
+    return 'បញ្ជាទិញ $amount+';
+  }
+
+  @override
+  String get rewardsManagementEditTitle => 'កែសម្រួលរង្វាន់';
+
+  @override
+  String get rewardsManagementAddTitle => 'បន្ថែមរង្វាន់';
+
+  @override
+  String rewardsManagementSaveFailed(Object error) {
+    return 'រក្សាទុករង្វាន់មិនបានសម្រេច៖ $error';
+  }
+
+  @override
+  String rewardsManagementPointsCostSubtitle(Object points) {
+    return '$points ពិន្ទុ';
+  }
 
   @override
   String get cartPanelFooterCharge => 'គិតលុយ';

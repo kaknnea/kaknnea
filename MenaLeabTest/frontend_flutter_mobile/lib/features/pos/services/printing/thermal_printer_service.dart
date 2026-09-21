@@ -30,9 +30,31 @@ const _printerConfigPrefKey = 'thermal_printer_config';
 /// added once `receipts_screen.dart` grew that action — see its doc
 /// comment.
 class ThermalPrinterService {
-  ThermalPrinterService({this.builder = const EscPosReceiptBuilder()});
+  /// [transportFactory] is only ever supplied by tests (a fake transport, so
+  /// job ordering can be observed without a real printer) — production
+  /// always resolves the transport from the saved [PrinterConfig].
+  ThermalPrinterService({
+    this.builder = const EscPosReceiptBuilder(),
+    PrinterTransport Function(PrinterConfig config)? transportFactory,
+  }) : _transportFactory = transportFactory;
 
   final EscPosReceiptBuilder builder;
+  final PrinterTransport Function(PrinterConfig config)? _transportFactory;
+
+  /// Serializes print jobs so two never overlap on the physical printer.
+  /// A large Khmer raster job takes seconds to transmit and print; a second
+  /// job started mid-stream (or while the first is still draining) can
+  /// interleave bytes and garble the output. Every public print method runs
+  /// its whole connect→write→disconnect cycle through this mutex.
+  Future<void> _printQueue = Future.value();
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final run = _printQueue.then((_) => action());
+    // Keep the queue alive even when a job fails — the error still propagates
+    // to this job's caller.
+    _printQueue = run.then((_) {}, onError: (_) {});
+    return run;
+  }
 
   Future<PrinterConfig> loadConfig() async {
     final prefs = await SharedPreferences.getInstance();
@@ -51,6 +73,8 @@ class ThermalPrinterService {
   }
 
   PrinterTransport _transportFor(PrinterConfig config) {
+    final factory = _transportFactory;
+    if (factory != null) return factory(config);
     switch (config.transportType) {
       case PrinterTransportType.bluetooth:
         final address = config.bluetoothAddress;
@@ -85,12 +109,24 @@ class ThermalPrinterService {
   /// one piece of this pipeline with no `[OLD/SOURCE]` equivalent, since
   /// `frontend-flutter-pos` never gates `connect()` behind a permission
   /// check either.
+  /// Serialized — see [_printQueue].
   Future<void> printReceipt(
     BuildContext context,
     ReceiptViewModel receipt,
     PrinterConfig config, {
     double scaleOffset = 0,
-  }) async {
+  }) {
+    return _serialized(
+      () => _printReceipt(context, receipt, config, scaleOffset),
+    );
+  }
+
+  Future<void> _printReceipt(
+    BuildContext context,
+    ReceiptViewModel receipt,
+    PrinterConfig config,
+    double scaleOffset,
+  ) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',
@@ -127,13 +163,26 @@ class ThermalPrinterService {
   /// [onProgress], if given, is called with (receipts printed so far, total)
   /// after each receipt is written. [context] must stay mounted for the
   /// whole call (used for Khmer bitmap rendering, same as [printReceipt]).
+  /// Serialized — see [_printQueue].
   Future<void> printReceipts(
     BuildContext context,
     List<ReceiptViewModel> receipts,
     PrinterConfig config, {
     void Function(int done, int total)? onProgress,
     double scaleOffset = 0,
-  }) async {
+  }) {
+    return _serialized(
+      () => _printReceipts(context, receipts, config, onProgress, scaleOffset),
+    );
+  }
+
+  Future<void> _printReceipts(
+    BuildContext context,
+    List<ReceiptViewModel> receipts,
+    PrinterConfig config,
+    void Function(int done, int total)? onProgress,
+    double scaleOffset,
+  ) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',
@@ -166,7 +215,12 @@ class ThermalPrinterService {
   /// jobs with no [ReceiptViewModel] behind them (e.g. a bare queue-number
   /// ticket; see `PrintService.printWaitingNumberTicket`), which don't go
   /// through [EscPosReceiptBuilder]'s receipt-specific layout.
-  Future<void> printRaw(List<int> bytes, PrinterConfig config) async {
+  /// Serialized — see [_printQueue].
+  Future<void> printRaw(List<int> bytes, PrinterConfig config) {
+    return _serialized(() => _printRaw(bytes, config));
+  }
+
+  Future<void> _printRaw(List<int> bytes, PrinterConfig config) async {
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',

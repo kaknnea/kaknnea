@@ -11,11 +11,14 @@ import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../models/customer_models.dart';
+import '../models/loyalty_models.dart';
 import '../providers/customer_provider.dart';
 import '../services/customer_service.dart';
+import '../services/loyalty_service.dart';
 import '../services/sale_service.dart';
 import '../utils/credit_status.dart';
 import '../widgets/credit_repayment_dialog.dart';
+import '../widgets/customer_loyalty_card.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 
 /// Full customer management screen — follows the same list UI as
@@ -501,6 +504,35 @@ class _CustomerManagementScreenState
                   ),
                 ),
               ),
+              if (c.loyaltyPoints > 0) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PosTheme.primaryGreen.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.stars_rounded,
+                          size: 14, color: PosTheme.primaryGreenDark),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${c.loyaltyPoints}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: PosTheme.primaryGreenDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (hasCredit) const SizedBox(width: 8),
+              ],
               if (hasCredit)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -952,6 +984,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
   Customer? _customer;
   List<Map<String, dynamic>> _history = [];
   CreditLedgerResponse? _ledger;
+  List<PointsTransaction> _pointsHistory = [];
   bool _loading = true;
   String? _error;
 
@@ -966,6 +999,9 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
       _loading = true;
       _error = null;
     });
+    // Pull-to-refresh should also pick up reward changes made elsewhere —
+    // the loyalty card's next-reward banner reads this.
+    ref.invalidate(rewardsProvider);
     try {
       final api = ref.read(apiServiceProvider);
       final c = await api
@@ -978,11 +1014,18 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
             .read(customerServiceProvider)
             .getCreditLedger(widget.customerId);
       } catch (_) {}
+      List<PointsTransaction> points = [];
+      try {
+        points = await ref
+            .read(loyaltyServiceProvider)
+            .getPointsHistory(widget.customerId);
+      } catch (_) {}
 
       setState(() {
         _customer = Customer.fromJson(c);
         _history = h.cast<Map<String, dynamic>>();
         _ledger = l;
+        _pointsHistory = points;
         _loading = false;
       });
     } catch (e) {
@@ -1026,6 +1069,8 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       _buildInfoCard(),
+                      const SizedBox(height: 16),
+                      _buildLoyaltyCard(),
                       const SizedBox(height: 16),
                       if (_ledger != null) ...[
                         _buildCreditCard(),
@@ -1102,6 +1147,17 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Loyalty balance, progress toward the next reward, and the button that
+  /// opens the full points history — see [CustomerLoyaltyCard].
+  Widget _buildLoyaltyCard() {
+    final c = _customer!;
+    return CustomerLoyaltyCard(
+      customerName: c.localizedName(ref.watch(appLanguageProvider)),
+      points: c.loyaltyPoints,
+      history: _pointsHistory,
     );
   }
 

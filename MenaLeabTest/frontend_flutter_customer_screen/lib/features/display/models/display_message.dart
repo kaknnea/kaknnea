@@ -43,6 +43,9 @@ class CartSnapshot {
     required this.total,
     required this.currencySymbol,
     this.tableId,
+    this.loyaltyAmount = 0,
+    this.redeemedRewardNameEn,
+    this.redeemedRewardNameKm,
   });
 
   final String orderMode;
@@ -54,19 +57,35 @@ class CartSnapshot {
   final double total;
   final String currencySymbol;
 
+  /// The redeemed loyalty reward's cash value — a SEPARATE deduction from
+  /// [discountAmount] (a plain manual discount); mirrors
+  /// `CartState.loyalty`/`.finalTotal` (frontend-flutter-pos). 0 when no
+  /// reward is redeemed on this sale.
+  final double loyaltyAmount;
+
+  /// The redeemed reward's own name, already resolved by the POS (this app
+  /// has no backend access of its own to look an id up against) — null
+  /// when no reward is redeemed.
+  final String? redeemedRewardNameEn;
+  final String? redeemedRewardNameKm;
+
   factory CartSnapshot.fromJson(Map<String, dynamic> json) {
     return CartSnapshot(
       orderMode: json['orderMode'] as String? ?? 'dineIn',
       tableId: (json['tableId'] as num?)?.toInt(),
       items: (json['items'] as List<dynamic>? ?? const <dynamic>[])
-          .map((dynamic e) =>
-              CartItemSnapshot.fromJson(e as Map<String, dynamic>))
+          .map(
+            (dynamic e) => CartItemSnapshot.fromJson(e as Map<String, dynamic>),
+          )
           .toList(),
       subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
       taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
       discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
       total: (json['total'] as num?)?.toDouble() ?? 0,
       currencySymbol: json['currencySymbol'] as String? ?? '៛',
+      loyaltyAmount: (json['loyaltyAmount'] as num?)?.toDouble() ?? 0,
+      redeemedRewardNameEn: json['redeemedRewardNameEn'] as String?,
+      redeemedRewardNameKm: json['redeemedRewardNameKm'] as String?,
     );
   }
 
@@ -91,10 +110,7 @@ class PaymentPendingSnapshot {
 }
 
 class PaymentSplitSnapshot {
-  const PaymentSplitSnapshot({
-    required this.method,
-    required this.amount,
-  });
+  const PaymentSplitSnapshot({required this.method, required this.amount});
 
   final String method;
   final double amount;
@@ -121,8 +137,10 @@ class PaymentSplitUpdateSnapshot {
   factory PaymentSplitUpdateSnapshot.fromJson(Map<String, dynamic> json) {
     return PaymentSplitUpdateSnapshot(
       splits: (json['splits'] as List<dynamic>? ?? const <dynamic>[])
-          .map((dynamic e) =>
-              PaymentSplitSnapshot.fromJson(e as Map<String, dynamic>))
+          .map(
+            (dynamic e) =>
+                PaymentSplitSnapshot.fromJson(e as Map<String, dynamic>),
+          )
           .toList(),
       remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
       currencySymbol: json['currencySymbol'] as String? ?? '៛',

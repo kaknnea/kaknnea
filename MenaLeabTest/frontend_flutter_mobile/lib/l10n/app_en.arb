@@ -342,6 +342,90 @@
   "loginScreenForgotPassword": "Forgot Password?",
   "loginScreenNoAccount": "Don't have an account?",
   "loginScreenRegisterLink": "Register",
+  "loyaltyRedeemRewardTitle": "Redeem Reward",
+  "loyaltyPointsBalance": "Points balance: {points}",
+  "@loyaltyPointsBalance": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyLoadRewardsFailed": "Failed to load rewards: {error}",
+  "@loyaltyLoadRewardsFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyNoRewardsAvailable": "No rewards available",
+  "loyaltyRewardCost": "{points} points",
+  "@loyaltyRewardCost": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyRewardMinOrderRequirement": "Requires {amount} order total",
+  "@loyaltyRewardMinOrderRequirement": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "loyaltyRedeemRewardButton": "Redeem Reward",
+  "loyaltyRewardDiscountLabel": "Reward",
+  "loyaltyClearRewardButton": "Remove Reward",
+  "loyaltyPointsEarnedReceipt": "Points Earned",
+  "loyaltyUpdatedBalanceReceipt": "Updated Balance",
+  "loyaltyRewardRedeemedReceipt": "Reward Redeemed",
+  "rewardsManagementTitle": "Rewards",
+  "rewardsManagementAddTooltip": "Add reward",
+  "rewardsManagementEmpty": "No rewards yet",
+  "rewardsManagementLoadFailed": "Failed to load rewards: {error}",
+  "@rewardsManagementLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "rewardsManagementPointsCostLabel": "Points Cost",
+  "rewardsManagementDiscountTypeLabel": "Discount Type",
+  "rewardsManagementDiscountTypeFixed": "Fixed Amount",
+  "rewardsManagementDiscountTypePercent": "Percentage",
+  "rewardsManagementDiscountValueLabel": "Discount Value",
+  "rewardsManagementMinOrderLabel": "Require minimum order amount",
+  "rewardsManagementMinOrderAmountLabel": "Minimum Order Amount",
+  "rewardsManagementMinOrderSubtitle": "{amount}+ order",
+  "@rewardsManagementMinOrderSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "rewardsManagementEditTitle": "Edit Reward",
+  "rewardsManagementAddTitle": "Add Reward",
+  "rewardsManagementSaveFailed": "Failed to save reward: {error}",
+  "@rewardsManagementSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "rewardsManagementPointsCostSubtitle": "{points} points",
+  "@rewardsManagementPointsCostSubtitle": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
   "createEmployeeSelectExistingAccountError": "Select an existing user account to link",
   "createEmployeeAccountFieldsRequiredError": "Email, password, and role are required to create a user account",
   "createEmployeeUpdatedMessage": "Employee updated",
@@ -499,6 +583,62 @@
   "customerManagementDetailFallbackTitle": "Customer",
   "customerManagementCreditAccountTitle": "Credit Account",
   "customerManagementBalanceLabel": "Balance",
+  "customerManagementLoyaltyTitle": "Loyalty Points",
+  "customerManagementLoyaltyBalanceLabel": "Points Balance",
+  "customerManagementLoyaltyNoActivity": "No point activity yet",
+  "customerManagementLoyaltyRecentActivity": "Recent Activity",
+  "customerManagementLoyaltyViewHistory": "View history",
+  "customerManagementLoyaltyHistoryTitle": "Points History",
+  "customerManagementLoyaltyRewardsSection": "Rewards",
+  "customerManagementLoyaltyHistorySection": "History",
+  "customerManagementLoyaltyBalanceAfter": "Balance {points}",
+  "@customerManagementLoyaltyBalanceAfter": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardProgressTotal": "/{cost} Points",
+  "@customerManagementLoyaltyRewardProgressTotal": {
+    "placeholders": {
+      "cost": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardPointsMore": "{remaining} points more to reach {reward}",
+  "@customerManagementLoyaltyRewardPointsMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      },
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardReady": "Enough points to redeem {reward}",
+  "@customerManagementLoyaltyRewardReady": {
+    "placeholders": {
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardDiscountOff": "{value} off",
+  "@customerManagementLoyaltyRewardDiscountOff": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyTxEarned": "Earned",
+  "customerManagementLoyaltyTxRedeemed": "Redeemed",
+  "customerManagementLoyaltyTxAdjusted": "Manual adjustment",
+  "customerManagementLoyaltyTxEarnReverse": "Refund reversal",
+  "customerManagementLoyaltyTxRedeemReverse": "Reward restored",
   "customerManagementLimitPrefix": "Limit:",
   "customerManagementUsedSuffix": "used",
   "customerManagementNoPurchaseHistory": "No purchase history",
@@ -1095,6 +1235,7 @@
     }
   },
   "paymentScreenTotalDue": "Total Due",
+  "paymentScreenAttachCustomerForLoyalty": "Attach Customer for Loyalty",
   "paymentScreenCashReceived": "Cash Received",
   "paymentScreenExact": "Exact",
   "paymentScreenShort": "Short",
@@ -1149,6 +1290,8 @@
   "paymentScreenPrintReceipt": "Print Receipt",
   "paymentScreenEmailReceipt": "Email Receipt",
   "paymentScreenNewSale": "New Sale",
+  "paymentScreenPrinting": "Printing…",
+  "paymentScreenAutoPrintFailed": "Auto-print failed. Check the printer, then tap Print Receipt to try again.",
   "paymentScreenTryAgain": "Try Again",
   "paymentScreenWaitingTicketSaveFailed": "Payment succeeded, but waiting ticket was not saved: {error}",
   "@paymentScreenWaitingTicketSaveFailed": {
@@ -2856,5 +2999,111 @@
   "itemManagementSaleUnitLabel": "Sale Unit",
   "itemManagementPurchaseUnitLabel": "Purchase Unit",
   "itemManagementStockUnitLabel": "Stock Unit",
-  "itemManagementUnitDefaultOption": "Default (EACH)"
+  "itemManagementUnitDefaultOption": "Default (EACH)",
+  "combinedBillCustomerScreenTitle": "Who is paying?",
+  "combinedBillCustomerScreenSubtitle": "These tables don't already share one customer — pick who this combined bill is charged to, or continue as walk-in.",
+  "openTicketPageCombineTables": "Combine Tables",
+  "openTicketPageCombineTablesHint": "Select 2 or more tables to pay together",
+  "openTicketPagePayCombinedButton": "Pay Combined ({count})",
+  "@openTicketPagePayCombinedButton": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "openTicketPageCreditCombinedButton": "Credit Combined ({count})",
+  "@openTicketPageCreditCombinedButton": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiptOrderRound": "Order {roundNumber}",
+  "@receiptOrderRound": {
+    "placeholders": {
+      "roundNumber": {
+        "type": "Object"
+      }
+    }
+  },
+  "posSettingsScreenLoyalty": "Loyalty",
+  "posSettingsScreenLoyaltyEnabled": "Enable loyalty points",
+  "posSettingsScreenLoyaltyEnabledSubtitle": "Turns off earning and redemption everywhere in the POS without losing any existing balances or history",
+  "posSettingsScreenLoyaltyEarnRateLabel": "Currency units per 1 point earned",
+  "posSettingsScreenLoyaltyMinRedeemLabel": "Minimum points balance required to redeem any reward",
+  "posSettingsScreenLoyaltyCombinedRedeemLabel": "Allow loyalty on combined-table payments",
+  "posSettingsScreenLoyaltyCombinedRedeemSubtitle": "When off, paying several tables together never shows a customer/reward step and never earns points, even if a table already has a customer",
+  "posSettingsScreenLoyaltyEarnRateInvalid": "Currency units per point must be a whole number of at least 1",
+  "posSettingsScreenLoyaltyMinRedeemInvalid": "Minimum points must be a whole number, 0 or more",
+  "itemManagementGenerateSkuTooltip": "Generate SKU",
+  "itemManagementGenerateBarcodeTooltip": "Generate barcode",
+  "itemManagementGenerateFailed": "Couldn't generate a value",
+  "formMenuUrl": "Menu URL",
+  "formMenuUrlHint": "e.g. https://menu.example.com — used to build each table's QR code",
+  "settingsDisplayExchangeRate": "Display Exchange Rate (KHR)",
+  "settingsDisplayExchangeRateHelp": "Shown as an informational USD amount on KHR receipts and bills. Saved on this device only — does not affect payment totals.",
+  "creditPaymentReceiptTitle": "CREDIT PAYMENT",
+  "creditPaymentReceiptCreditSaleLabel": "Credit Sale",
+  "creditPaymentReceiptPreviousBalanceLabel": "Previous Balance",
+  "creditPaymentReceiptPaymentLabel": "Payment",
+  "receiptsScreenViewModeTicket": "Ticket",
+  "receiptsScreenViewModeBill": "Bill",
+  "receiptsScreenViewModeCombinedBill": "CBill",
+  "receiptsScreenBillTableLabel": "Table {tableNumber}",
+  "@receiptsScreenBillTableLabel": {
+    "placeholders": {
+      "tableNumber": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiptsScreenBillTicketCount": "{count} tickets",
+  "@receiptsScreenBillTicketCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiptsScreenCombinedBillTableCount": "{count} tables",
+  "@receiptsScreenCombinedBillTableCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiptsScreenBillNumber": "Bill: {billNumber}",
+  "@receiptsScreenBillNumber": {
+    "description": "Shown under a sale in the Receipts list when it was settled as part of a combined dining-session bill, so multiple sales sharing one bill number are visually identifiable as belonging together.",
+    "placeholders": {
+      "billNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptsScreenRecordPaymentAction": "Record Payment",
+  "receiptsScreenRestoreAction": "Restore",
+  "receiptsScreenRestoreConfirmPrefix": "Restore {reference} back to an active ticket?",
+  "@receiptsScreenRestoreConfirmPrefix": {
+    "placeholders": {
+      "reference": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiptsScreenConfirmRestoreButton": "Confirm Restore",
+  "receiptsScreenRestoreSubmitted": "Ticket restored",
+  "modifierSheetApplyToAll": "Apply to all",
+  "modifierSheetCustomizeEach": "Customize each",
+  "modifierSheetUnitNumber": "Unit {number}",
+  "@modifierSheetUnitNumber": {
+    "placeholders": {
+      "number": {
+        "type": "Object"
+      }
+    }
+  }
 }

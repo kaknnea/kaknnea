@@ -16,6 +16,8 @@ class _FakeSaleService extends SaleService {
   @override
   Future<List<SaleResponse>> getActiveShiftSales({
     String status = 'PAID',
+    int? page,
+    int? size,
   }) async => sales;
 
   @override

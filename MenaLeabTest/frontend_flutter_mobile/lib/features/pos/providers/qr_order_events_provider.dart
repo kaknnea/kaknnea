@@ -29,17 +29,42 @@ import 'held_ticket_provider.dart';
 /// doesn't need (that one is session-scoped, started/stopped explicitly by
 /// the pairing dialog) but this one does, since it must stay connected
 /// across every screen in the app, not just one.
-class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> {
-  QrOrderEventsNotifier(this._ref)
-      : super(QrOrderEventsConnectionState.disconnected) {
+class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
+    with WidgetsBindingObserver {
+  /// [client] is only ever overridden by tests (a fake socket) — production
+  /// always uses the real [QrOrderEventsClient].
+  QrOrderEventsNotifier(this._ref, {QrOrderEventsClient? client})
+      : _client = client ?? QrOrderEventsClient(),
+        super(QrOrderEventsConnectionState.disconnected) {
     _stateSubscription = _client.connectionStates.listen((next) {
       state = next;
+      // Catch-up: order_notifications_provider.dart's bell already
+      // re-fetches /pending-review-notifications on every reconnect (see
+      // its own doc comment — "the live feed has no queue/replay of its
+      // own"), but Open Tickets itself only ever refreshed via a live event
+      // landing in _handleEvent below, or an explicit screen-level reload.
+      // A waiter/QR order held while this device was closed or
+      // disconnected would show up in the bell but never in that list until
+      // the cashier happened to open it or another live event arrived
+      // afterward. Re-running the same load here on every (re)connect
+      // closes that gap, covering both a cold app start and a later
+      // reconnect after a dropped connection.
+      if (next == QrOrderEventsConnectionState.connected) {
+        _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      }
     });
     _eventsSubscription = _client.events.listen(_handleEvent);
+    // The OS/network silently drops this socket while the app is
+    // backgrounded (switched to another app, or the OS suspends
+    // networking) with no in-app signal other than the client's own
+    // onError/onDone — see QrOrderEventsClient. Without this, the only
+    // thing that ever called connect() again was a fresh login, so staff
+    // had to log out and back in just to get notifications flowing again.
+    WidgetsBinding.instance.addObserver(this);
   }
 
   final Ref _ref;
-  final QrOrderEventsClient _client = QrOrderEventsClient();
+  final QrOrderEventsClient _client;
   final AudioPlayer _audioPlayer = AudioPlayer();
 
   StreamSubscription<QrOrderEventsConnectionState>? _stateSubscription;
@@ -77,6 +102,27 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
 
   Future<void> disconnect() => _client.disconnect();
 
+  /// Manual retry for the notification bell's refresh button, and also
+  /// reused on app resume below — reconnects only if not already connected/
+  /// connecting, so pressing it (or backgrounding/foregrounding the app)
+  /// repeatedly can't pile up duplicate sockets. Does nothing while logged
+  /// out (no token to connect with).
+  Future<void> reconnectIfNeeded() async {
+    if (state != QrOrderEventsConnectionState.disconnected) return;
+    if (!_ref.read(isAuthenticatedProvider)) return;
+    await connect();
+  }
+
+  // Named `lifecycleState` (not the overridden `state`) so it can't be
+  // confused with — or shadow — this notifier's own connection `state`.
+  @override
+  // ignore: avoid_renaming_method_parameters
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (lifecycleState == AppLifecycleState.resumed) {
+      unawaited(reconnectIfNeeded());
+    }
+  }
+
   void _handleEvent(QrOrderEvent event) {
     if (_seenKeys.contains(event.dedupeKey)) return;
     _seenKeys.addLast(event.dedupeKey);
@@ -102,6 +148,7 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState> 
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_stateSubscription?.cancel());
     unawaited(_eventsSubscription?.cancel());
     unawaited(_client.dispose());

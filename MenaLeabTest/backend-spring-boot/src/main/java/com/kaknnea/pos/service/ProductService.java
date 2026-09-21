@@ -37,7 +37,9 @@ import com.kaknnea.pos.repository.UnitRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.util.SecurityUtil;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +64,15 @@ public class ProductService {
         // handler), so a collision must never be allowed to reach save().
         private static final String SKU_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         private static final int SKU_RANDOM_LENGTH = 6;
+
+        /** Page size for {@link #posCatalog(Long, Integer, Integer)} when the caller sends a page but no size. */
+        private static final int POS_CATALOG_DEFAULT_PAGE_SIZE = 20;
+        /**
+         * Upper bound for one POS catalog page. Generous on purpose: the POS grid
+         * re-fetches everything it has scrolled through in ONE request when the
+         * catalog changes, so this must comfortably exceed a few screens of items.
+         */
+        private static final int POS_CATALOG_MAX_PAGE_SIZE = 500;
         private static final java.security.SecureRandom GENERATOR_RANDOM = new java.security.SecureRandom();
 
         private final ProductRepository productRepository;
@@ -309,7 +320,36 @@ public class ProductService {
 
         @Transactional(readOnly = true)
         public List<ProductDtos.ProductResponse> posCatalog(Long storeId) {
-                List<Product> products = productRepository.findAllByActiveTrueAndSellableTrueOrderByNameEnAsc();
+                return posCatalog(storeId, null, null);
+        }
+
+        /**
+         * The POS catalog, optionally one page at a time (the POS grid loads a
+         * small first page and fetches more as the cashier scrolls).
+         *
+         * With neither {@code page} nor {@code size} this is the WHOLE catalog,
+         * exactly as before — other callers (inventory PDF, QR ordering, older
+         * app builds) rely on that. With either, the same active + sellable
+         * products come back in the same name order, sliced. {@code id} is the
+         * tie-break so two products with the same name can't swap places between
+         * requests and get skipped or shown twice across pages. A page past the
+         * end is simply empty; the response is a plain list, so a short page
+         * (fewer than {@code size}) is how the client knows it reached the end.
+         */
+        @Transactional(readOnly = true)
+        public List<ProductDtos.ProductResponse> posCatalog(Long storeId, Integer page, Integer size) {
+                List<Product> products;
+                if (page == null && size == null) {
+                        products = productRepository.findAllByActiveTrueAndSellableTrueOrderByNameEnAsc();
+                } else {
+                        int safeSize = Math.min(Math.max(size == null ? POS_CATALOG_DEFAULT_PAGE_SIZE : size, 1),
+                                        POS_CATALOG_MAX_PAGE_SIZE);
+                        int safePage = Math.max(page == null ? 0 : page, 0);
+                        products = productRepository
+                                        .findAllByActiveTrueAndSellableTrue(PageRequest.of(safePage, safeSize,
+                                                        Sort.by(Sort.Order.asc("nameEn"), Sort.Order.asc("id"))))
+                                        .getContent();
+                }
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
                 return products.stream()
                                 .map(product -> toProductResponse(

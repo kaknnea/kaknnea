@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../pos/services/settings_service.dart';
@@ -65,6 +66,13 @@ class _MobileCurrenciesScreenState
       await ref
           .read(settingsServiceProvider)
           .updateCurrencyStatus(_currencies[index]['id'], active);
+      // Checkout's currency-tender buttons (and anywhere else that reads the
+      // active currency list, e.g. dining-session bill payment) cache this
+      // via tenderCurrenciesProvider — without invalidating it here,
+      // toggling a currency active/inactive silently does nothing anywhere
+      // else in the app until the whole app restarts. Same invalidation the
+      // exchange-rate edit dialog already does.
+      ref.invalidate(tenderCurrenciesProvider);
     } catch (e) {
       if (mounted) {
         setState(() => _currencies = previous);
@@ -212,8 +220,12 @@ class _MobileCurrenciesScreenState
             )
           : ListView.builder(
               padding: const EdgeInsets.all(PosTheme.spacingMd),
-              itemCount: _currencies.length,
+              // One extra trailing row: the device-local display rate card.
+              itemCount: _currencies.length + 1,
               itemBuilder: (context, i) {
+                if (i == _currencies.length) {
+                  return const _DisplayExchangeRateCard();
+                }
                 final c = _currencies[i];
                 final isDefault = c['defaultCurrency'] as bool? ?? false;
                 return Card(
@@ -250,6 +262,135 @@ class _MobileCurrenciesScreenState
                 );
               },
             ),
+    );
+  }
+}
+
+/// Device-local, display-only KHR-per-USD rate — Settings → "Display Exchange
+/// Rate". Saved on this device only (never sent to the backend, never affects
+/// payment totals); it feeds the informational "1$ = 4000៛ / Total $ = …"
+/// block printed on a KHR receipt/bill (see `KhrUsdExchangeDisplay`).
+/// Ported from `frontend-flutter-pos`'s settings_modules_screen.dart.
+///
+/// Blank clears it (the block simply stops printing); anything else must be a
+/// positive number.
+class _DisplayExchangeRateCard extends ConsumerStatefulWidget {
+  const _DisplayExchangeRateCard();
+
+  @override
+  ConsumerState<_DisplayExchangeRateCard> createState() =>
+      _DisplayExchangeRateCardState();
+}
+
+class _DisplayExchangeRateCardState
+    extends ConsumerState<_DisplayExchangeRateCard> {
+  final _rateCtl = TextEditingController();
+  bool _saving = false;
+
+  /// Set once the user types — the saved value loads asynchronously from
+  /// SharedPreferences, and must not overwrite something already being typed.
+  bool _dirty = false;
+
+  static String _fmt(double? v) => v == null
+      ? ''
+      : (v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString());
+
+  @override
+  void initState() {
+    super.initState();
+    _rateCtl.text = _fmt(ref.read(khrUsdExchangeRateProvider));
+  }
+
+  @override
+  void dispose() {
+    _rateCtl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final text = _rateCtl.text.trim();
+    final rate = text.isEmpty ? null : double.tryParse(text);
+    if (text.isNotEmpty && (rate == null || rate <= 0)) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.errorValidation),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(khrUsdExchangeRateProvider.notifier).setRate(rate);
+      _dirty = false;
+      messenger.showSnackBar(SnackBar(content: Text(l10n.commonSave)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    ref.listen<double?>(khrUsdExchangeRateProvider, (previous, next) {
+      if (!_dirty) _rateCtl.text = _fmt(next);
+    });
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(top: PosTheme.spacingMd),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        side: BorderSide(color: PosTheme.borderColorOf(context)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(PosTheme.spacingMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.sync_alt, size: 20),
+                const SizedBox(width: PosTheme.spacingSm),
+                Expanded(
+                  child: Text(
+                    l10n.settingsDisplayExchangeRate,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: PosTheme.spacingSm),
+            Text(
+              l10n.settingsDisplayExchangeRateHelp,
+              style: TextStyle(
+                fontSize: 12,
+                color: PosTheme.textSecondaryOf(context),
+              ),
+            ),
+            const SizedBox(height: PosTheme.spacingMd),
+            TextField(
+              controller: _rateCtl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              onChanged: (_) => _dirty = true,
+              decoration: InputDecoration(
+                labelText: l10n.settingsExchangeRatePerUsd,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: PosTheme.spacingMd),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(l10n.commonSave),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

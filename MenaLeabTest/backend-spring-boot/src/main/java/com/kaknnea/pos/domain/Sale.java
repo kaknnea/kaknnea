@@ -48,12 +48,19 @@ public class Sale extends BaseEntity {
     private String billNumber;
 
     /**
-     * Set only when this Sale was settled as part of a COMBINED "Pay Bill"
-     * covering more than one table's session — the printed combined bill
-     * number (e.g. "CBILL-2026-00048") shared by every Sale across every
-     * table that payment covered, distinct from each table's own {@link
-     * #billNumber}. Null for a Sale paid on its own or as part of a
-     * single-table bill.
+     * Set when this Sale was settled — paid OR converted to credit — as
+     * part of a COMBINED bill covering more than one table's session (see
+     * SaleService#payCombinedDiningSessionBills/#creditCombinedDiningSessionBills)
+     * — the printed combined bill number (e.g. "CBILL-2026-00048") shared
+     * by every Sale across every table that bill covered, distinct from
+     * each table's own {@link #billNumber}. Null for a Sale paid/credited
+     * on its own or as part of a single-table bill.
+     *
+     * <p>Also doubles as the marker {@code LoyaltyService#earnOnCreditRepayment}
+     * uses (via {@code SaleService#repayCreditSale}) to decide whether a
+     * credit repayment against this Sale should earn loyalty points
+     * incrementally — only a combined-bill credit sale does; a plain
+     * single-table credit sale never earns points on repayment.
      */
     @Column(name = "combined_bill_number", length = 50)
     private String combinedBillNumber;
@@ -280,6 +287,25 @@ public class Sale extends BaseEntity {
      */
     @Column(name = "stock_applied", nullable = false)
     private boolean stockApplied = false;
+
+    /** The reward redeemed on this sale, if any — set at hold/create/update time by LoyaltyService#applyReward. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "redeemed_reward_id")
+    private Reward redeemedReward;
+
+    /** Points the redeemed reward cost, captured when applied so it survives a later price/cost change to the Reward itself. */
+    @Column(name = "points_redeemed", nullable = false)
+    private int pointsRedeemed = 0;
+
+    /**
+     * Guards against double-processing loyalty points, same convention as
+     * {@link #stockApplied}. Set true the first time SaleService#pay
+     * settles this sale's points (redeeming pointsRedeemed and/or earning
+     * new points) — checked before every call so a split-payment or
+     * pay+credit race cannot deduct/earn points twice.
+     */
+    @Column(name = "points_applied", nullable = false)
+    private boolean pointsApplied = false;
 
     @Column(name = "credit_due_at")
     private Instant creditDueAt;

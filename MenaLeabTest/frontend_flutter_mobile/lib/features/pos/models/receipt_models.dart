@@ -38,6 +38,29 @@ class ReceiptResponse {
   /// this field.
   final double? exchangeRateKhr;
 
+  /// ISO-8601 instant this credit sale is due — null for a non-credit sale.
+  final String? creditDueAt;
+
+  /// ISO-8601 instant the credit agreement expires — null if unset/non-credit.
+  final String? creditExpiresAt;
+
+  /// OPEN|PARTIALLY_PAID|PAID|OVERDUE|EXPIRED|CANCELLED — computed
+  /// server-side, null for a sale that was never a credit sale.
+  final String? creditStatus;
+
+  /// total - paidAmount for this sale specifically.
+  final double? remainingBalance;
+
+  // ── Customer loyalty (see backend LoyaltyService) ──
+  final String? redeemedRewardName;
+  final int pointsRedeemed;
+
+  /// Points earned by this specific sale — 0 if unpaid or no customer attached.
+  final int pointsEarned;
+
+  /// The customer's points balance right after this sale — null if no customer is attached.
+  final int? customerLoyaltyPoints;
+
   ReceiptResponse({
     this.businessName,
     this.address,
@@ -72,6 +95,14 @@ class ReceiptResponse {
     this.qrImageData,
     this.logoUrl,
     this.exchangeRateKhr,
+    this.creditDueAt,
+    this.creditExpiresAt,
+    this.creditStatus,
+    this.remainingBalance,
+    this.redeemedRewardName,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
+    this.customerLoyaltyPoints,
   });
 
   factory ReceiptResponse.fromJson(Map<String, dynamic> json) {
@@ -117,6 +148,14 @@ class ReceiptResponse {
       qrImageData: json['qrImageData'] as String?,
       logoUrl: json['logoUrl'] as String?,
       exchangeRateKhr: (json['exchangeRateKhr'] as num?)?.toDouble(),
+      creditDueAt: json['creditDueAt'] as String?,
+      creditExpiresAt: json['creditExpiresAt'] as String?,
+      creditStatus: json['creditStatus'] as String?,
+      remainingBalance: (json['remainingBalance'] as num?)?.toDouble(),
+      redeemedRewardName: json['redeemedRewardName'] as String?,
+      pointsRedeemed: (json['pointsRedeemed'] as num?)?.toInt() ?? 0,
+      pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
+      customerLoyaltyPoints: (json['customerLoyaltyPoints'] as num?)?.toInt(),
     );
   }
 }

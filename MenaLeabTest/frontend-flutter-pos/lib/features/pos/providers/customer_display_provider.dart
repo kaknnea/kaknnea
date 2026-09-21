@@ -107,6 +107,14 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
       'subtotal': cart.total,
       'taxAmount': cart.taxAmount,
       'discountAmount': cart.discountAmount,
+      // The redeemed loyalty reward's cash value and name — a SEPARATE
+      // deduction from `discountAmount` above (a plain manual discount);
+      // see CartState.loyalty/.finalTotal. Sent unconditionally (0/null
+      // when none), same convention as every other field here — the
+      // customer display decides whether to show a reward row.
+      'loyaltyAmount': cart.loyalty,
+      'redeemedRewardNameEn': cart.redeemedRewardNameEn,
+      'redeemedRewardNameKm': cart.redeemedRewardNameKm,
       'total': cart.finalTotal,
       'currencySymbol': currencySymbol,
     });

@@ -27,6 +27,7 @@ import 'features/auth/screens/login_screen.dart';
 import 'features/pos/screens/pos_screen.dart';
 import 'features/pos/screens/settings_modules_screen.dart';
 import 'features/pos/screens/pos_settings_screen.dart';
+import 'features/pos/screens/rewards_management_screen.dart';
 import 'features/pos/screens/customer_management_screen.dart';
 import 'features/pos/screens/open_ticket_page.dart';
 import 'features/pos/screens/order_audit_log_screen.dart';
@@ -177,6 +178,8 @@ class PosApp extends ConsumerWidget {
             const PosSettingsScreen(),
         '/customers': (final BuildContext context) =>
             const CustomerManagementScreen(),
+        '/rewards': (final BuildContext context) =>
+            const RewardsManagementScreen(),
         '/add-customer': (final BuildContext context) =>
             const CustomerFormScreen(),
         '/open-tickets': (final BuildContext context) => const OpenTicketPage(),

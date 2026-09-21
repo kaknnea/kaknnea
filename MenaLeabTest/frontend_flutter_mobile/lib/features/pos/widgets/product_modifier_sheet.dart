@@ -8,6 +8,7 @@ import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../models/product_models.dart';
+import '../providers/cart_provider.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/widgets/
 /// product_modifier_sheet.dart` — ADAPTED, not a byte-for-byte port. The
@@ -35,9 +36,102 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
   int _qty = 1;
   final TextEditingController _noteCtl = TextEditingController();
 
-  /// groupId -> set of selected optionIds.
+  /// groupId -> set of selected optionIds. The "apply to all" selection —
+  /// one shared combination for the whole [_qty] (the default behavior).
   final Map<int, Set<int>> _selections = {};
   bool _showValidation = false;
+
+  /// Whether the cashier has switched to "Customize each" — only meaningful
+  /// (and only shown) when [_canCustomizeEachUnit] is true; see
+  /// [_isCustomizingEachUnit]. Left as-is (not reset) when quantity drops to
+  /// 1 and the toggle disappears, so bumping quantity back up restores
+  /// whatever the cashier already picked instead of discarding it.
+  bool _customizeEachUnit = false;
+
+  /// One selections map per unit, index-aligned 0.._qty-1 — only read/written
+  /// while [_isCustomizingEachUnit] is true. Kept in sync with [_qty] by
+  /// [_ensurePerUnitSelectionsSize], called whenever quantity or the toggle
+  /// changes.
+  final List<Map<int, Set<int>>> _perUnitSelections = [];
+  int _activeUnitIndex = 0;
+  bool _submitting = false;
+
+  /// "Customize each" makes sense for more than one unit of a product that
+  /// actually has modifier groups to vary — whether adding a fresh line or
+  /// editing an existing one (see [ProductModifierSheet.initialItem]).
+  /// Editing works the same way underneath: the original shared-modifier
+  /// line is replaced with the new per-unit lines rather than updated in
+  /// place — a single [CartItem] has one modifier selection, so once units
+  /// differ it can no longer be that one line.
+  bool get _canCustomizeEachUnit =>
+      _qty > 1 && widget.product.modifierGroups.isNotEmpty;
+
+  /// The effective mode: the toggle's own flag, gated by whether it's
+  /// currently applicable at all — see [_canCustomizeEachUnit]'s doc comment
+  /// for why this can be false even while [_customizeEachUnit] is still
+  /// `true` underneath (quantity dropped to 1).
+  bool get _isCustomizingEachUnit =>
+      _customizeEachUnit && _canCustomizeEachUnit;
+
+  /// Grows/shrinks [_perUnitSelections] to match [_qty]. New units are seeded
+  /// with a copy of the current "apply to all" [_selections] (not a blank
+  /// slate) so switching to "Customize each" starts from whatever was
+  /// already picked, and clamps [_activeUnitIndex] into range. Must be
+  /// called inside the same `setState` that changes [_qty] or
+  /// [_customizeEachUnit].
+  void _ensurePerUnitSelectionsSize() {
+    while (_perUnitSelections.length < _qty) {
+      _perUnitSelections.add({
+        for (final entry in _selections.entries) entry.key: {...entry.value},
+      });
+    }
+    while (_perUnitSelections.length > _qty) {
+      _perUnitSelections.removeLast();
+    }
+    if (_activeUnitIndex >= _perUnitSelections.length) {
+      _activeUnitIndex =
+          _perUnitSelections.isEmpty ? 0 : _perUnitSelections.length - 1;
+    }
+  }
+
+  /// The selections map the modifier-group checkboxes/radios currently read
+  /// from and write to — [_selections] in the default "apply to all" mode, or
+  /// the active unit's own map in "Customize each" mode. Returns the actual
+  /// mutable map (not a copy), so toggling an option through this reference
+  /// updates the right place either way.
+  Map<int, Set<int>> get _activeSelectionsForEditing => _isCustomizingEachUnit
+      ? _perUnitSelections[_activeUnitIndex]
+      : _selections;
+
+  void _increaseQty() {
+    setState(() {
+      _qty++;
+      if (_customizeEachUnit) _ensurePerUnitSelectionsSize();
+    });
+  }
+
+  void _decreaseQty() {
+    setState(() {
+      _qty--;
+      if (_customizeEachUnit) {
+        _ensurePerUnitSelectionsSize();
+        // Dropping to a single unit exits "Customize each" (see
+        // _canCustomizeEachUnit) and falls back to the shared _selections
+        // map — carry over whatever unit 1 already had instead of reverting
+        // to whatever _selections last held (likely nothing), which would
+        // otherwise silently discard a choice the cashier already made and
+        // immediately fail required-modifier validation on the next "Add".
+        if (_qty == 1 && _perUnitSelections.isNotEmpty) {
+          _selections
+            ..clear()
+            ..addAll({
+              for (final entry in _perUnitSelections.first.entries)
+                entry.key: {...entry.value},
+            });
+        }
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -58,10 +152,10 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
     super.dispose();
   }
 
-  double get _selectedDelta {
+  double _deltaFor(Map<int, Set<int>> selections) {
     double total = 0;
     for (final group in widget.product.modifierGroups) {
-      final selectedIds = _selections[group.id] ?? const <int>{};
+      final selectedIds = selections[group.id] ?? const <int>{};
       for (final option in group.options) {
         if (selectedIds.contains(option.id)) {
           total += option.priceDelta;
@@ -71,21 +165,47 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
     return total;
   }
 
-  bool get _isValid {
+  double get _selectedDelta => _deltaFor(_selections);
+
+  /// Sum of every unit's own price (base + that unit's own modifier delta) —
+  /// used for the line-total preview while [_isCustomizingEachUnit], since
+  /// units can now have different deltas and a flat `(price + delta) * qty`
+  /// no longer applies.
+  double get _customizeEachTotal {
+    double total = 0;
+    for (final unitSelections in _perUnitSelections) {
+      total += widget.product.price + _deltaFor(unitSelections);
+    }
+    return total;
+  }
+
+  bool _isValidFor(Map<int, Set<int>> selections) {
     for (final group in widget.product.modifierGroups) {
       if (group.isRequired) {
-        final selectedIds = _selections[group.id] ?? const <int>{};
+        final selectedIds = selections[group.id] ?? const <int>{};
         if (selectedIds.isEmpty) return false;
       }
     }
     return true;
   }
 
-  List<SelectedModifier> get _selectedModifiers {
+  /// While [_isCustomizingEachUnit], every unit must independently satisfy
+  /// the same required-group rule — one unit missing a required choice is
+  /// still invalid even if the others are complete.
+  bool get _isValid {
+    if (_isCustomizingEachUnit) {
+      return _perUnitSelections.every(_isValidFor);
+    }
+    return _isValidFor(_selections);
+  }
+
+  List<SelectedModifier> _resolveSelectedModifiers(
+    Map<int, Set<int>> selections,
+  ) {
     final lang = ref.read(appLanguageProvider);
     final List<SelectedModifier> result = [];
     for (final group in widget.product.modifierGroups) {
-      final selectedIds = _selections[group.id] ?? const <int>{};
+      final selectedIds = selections[group.id] ?? const <int>{};
       for (final option in group.options) {
         if (selectedIds.contains(option.id)) {
           result.add(SelectedModifier(
@@ -101,13 +221,34 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
     return result;
   }
 
+  List<SelectedModifier> get _selectedModifiers =>
+      _resolveSelectedModifiers(_selections);
+
+  /// Short display summary for one unit's current selections, e.g. "50%" or
+  /// "50%, Less Ice" — shown on that unit's chip in [_buildUnitSelector] so
+  /// every unit's choice is visible without tapping through each one.
+  String _shortSummaryFor(Map<int, Set<int>> selections) {
+    final lang = ref.read(appLanguageProvider);
+    final names = <String>[];
+    for (final group in widget.product.modifierGroups) {
+      final selectedIds = selections[group.id] ?? const <int>{};
+      for (final option in group.options) {
+        if (selectedIds.contains(option.id)) {
+          names.add(option.localizedName(lang));
+        }
+      }
+    }
+    return names.join(', ');
+  }
+
   void _toggleSingleSelect(int groupId, int optionId) {
-    setState(() => _selections[groupId] = {optionId});
+    setState(() => _activeSelectionsForEditing[groupId] = {optionId});
   }
 
   void _toggleMultiSelect(int groupId, int optionId, bool selected) {
     setState(() {
-      final set = _selections.putIfAbsent(groupId, () => <int>{});
+      final set =
+          _activeSelectionsForEditing.putIfAbsent(groupId, () => <int>{});
       if (selected) {
         set.add(optionId);
       } else {
@@ -116,9 +257,34 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
     });
   }
 
-  void _confirm() {
+  Future<void> _confirm() async {
+    if (_submitting) return;
     if (!_isValid) {
       setState(() => _showValidation = true);
+      return;
+    }
+    if (_isCustomizingEachUnit) {
+      // Per-unit path: this sheet applies the cart mutation itself (there's
+      // no single CartItem to hand back through the usual pop-a-value
+      // contract once units can differ), then pops with no value — both
+      // callers already no-op on a null result.
+      setState(() => _submitting = true);
+      final perUnitModifiers =
+          _perUnitSelections.map(_resolveSelectedModifiers).toList();
+      final cartNotifier = ref.read(cartProvider.notifier);
+      final editingId = widget.initialItem?.id;
+      if (editingId != null) {
+        // Editing an existing shared-modifier line: remove it first (and
+        // wait for it to land) so it doesn't stick around — or get
+        // clobbered by — the new per-unit lines replacing it.
+        await cartNotifier.removeItem(editingId);
+      }
+      await cartNotifier.addItemsWithPerUnitModifiers(
+        product: widget.product,
+        perUnitModifiers: perUnitModifiers,
+        note: _noteCtl.text.trim().isEmpty ? null : _noteCtl.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop();
       return;
     }
     final initial = widget.initialItem;
@@ -140,7 +306,11 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
     final lang = ref.watch(appLanguageProvider);
     final cur = watchCurrency(ref);
     final l10n = context.l10n;
-    final lineTotal = (product.price + _selectedDelta) * _qty;
+    final lineTotal = _isCustomizingEachUnit
+        ? _customizeEachTotal
+        : (product.price + _selectedDelta) * _qty;
+    // The selections the group widgets below currently show and edit.
+    final activeSelections = _activeSelectionsForEditing;
 
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -157,20 +327,30 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: PosTheme.spacingMd),
+              // "Apply to all" / "Customize each" — only when there is more
+              // than one unit of a product that has modifier groups.
+              if (_canCustomizeEachUnit) ...[
+                _buildCustomizeEachToggle(),
+                if (_isCustomizingEachUnit) ...[
+                  const SizedBox(height: PosTheme.spacingSm),
+                  _buildUnitSelector(),
+                ],
+                const SizedBox(height: PosTheme.spacingSm),
+              ],
               for (final group in product.modifierGroups) ...[
                 _GroupHeader(
                   title: group.localizedName(lang),
                   isRequired: group.isRequired,
                   showError: _showValidation &&
                       group.isRequired &&
-                      (_selections[group.id]?.isEmpty ?? true),
+                      (activeSelections[group.id]?.isEmpty ?? true),
                 ),
                 for (final option in group.options)
                   group.multiSelect
                       ? CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          value: _selections[group.id]?.contains(option.id) ??
+                          value: activeSelections[group.id]?.contains(option.id) ??
                               false,
                           onChanged: (v) => _toggleMultiSelect(
                               group.id, option.id, v ?? false),
@@ -183,9 +363,9 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                           contentPadding: EdgeInsets.zero,
                           dense: true,
                           value: option.id,
-                          groupValue: _selections[group.id]?.isNotEmpty ==
+                          groupValue: activeSelections[group.id]?.isNotEmpty ==
                                   true
-                              ? _selections[group.id]!.first
+                              ? activeSelections[group.id]!.first
                               : null,
                           onChanged: (v) =>
                               _toggleSingleSelect(group.id, option.id),
@@ -202,13 +382,12 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.remove_circle_outline),
-                    onPressed:
-                        _qty > 1 ? () => setState(() => _qty--) : null,
+                    onPressed: _qty > 1 ? _decreaseQty : null,
                   ),
                   Text('$_qty', style: const TextStyle(fontSize: 16)),
                   IconButton(
                     icon: const Icon(Icons.add_circle_outline),
-                    onPressed: () => setState(() => _qty++),
+                    onPressed: _increaseQty,
                   ),
                 ],
               ),
@@ -258,7 +437,7 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
                   label: Text(widget.initialItem != null
                       ? l10n.modifierSheetUpdate
                       : '${l10n.commonAdd} $_qty'),
-                  onPressed: _confirm,
+                  onPressed: _submitting ? null : _confirm,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: PosTheme.primaryGreen,
                     foregroundColor: Colors.white,
@@ -269,6 +448,57 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
           ),
         ),
       ),
+    );
+  }
+
+  /// "Apply to all" / "Customize each" — only rendered when
+  /// [_canCustomizeEachUnit] is true (quantity > 1 and this product has
+  /// modifier groups).
+  Widget _buildCustomizeEachToggle() {
+    final l10n = context.l10n;
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<bool>(
+        segments: [
+          ButtonSegment(value: false, label: Text(l10n.modifierSheetApplyToAll)),
+          ButtonSegment(
+            value: true,
+            label: Text(l10n.modifierSheetCustomizeEach),
+          ),
+        ],
+        selected: {_customizeEachUnit},
+        showSelectedIcon: false,
+        onSelectionChanged: (selection) {
+          setState(() {
+            _customizeEachUnit = selection.first;
+            if (_customizeEachUnit) _ensurePerUnitSelectionsSize();
+          });
+        },
+      ),
+    );
+  }
+
+  /// One chip per unit ("Unit 1", "Unit 2", ...) while
+  /// [_isCustomizingEachUnit] — tapping switches which unit's modifier groups
+  /// are shown/edited below. Each chip's label includes that unit's current
+  /// selection summary (via [_shortSummaryFor]) once it has one, so every
+  /// unit's choice stays visible without tapping through all of them.
+  Widget _buildUnitSelector() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: List.generate(_perUnitSelections.length, (index) {
+        final summary = _shortSummaryFor(_perUnitSelections[index]);
+        final unitLabel = context.l10n.modifierSheetUnitNumber(index + 1);
+        return ChoiceChip(
+          label: Text(
+            summary.isEmpty ? unitLabel : '$unitLabel · $summary',
+            style: const TextStyle(fontSize: 13),
+          ),
+          selected: _activeUnitIndex == index,
+          onSelected: (_) => setState(() => _activeUnitIndex = index),
+        );
+      }),
     );
   }
 }

@@ -42,11 +42,11 @@ import '../utils/held_ticket_session_grouping.dart';
 /// Ported from `frontend-flutter-pos`'s widget of the same name, adapted
 /// for this app: uses [CustomerPickerScreen] (a full screen here, pushed
 /// with `forCreditSelection: true`) instead of that app's
-/// `customer_picker_dialog.dart`, and [ReceiptViewModel.fromSessionBill]'s
-/// simplified (non-grouped) line rendering — see that factory's doc
-/// comment. Combined multi-table payment is out of scope for this pass:
-/// [_openSessionCredit]/[_openSessionPayment] always settle exactly this
-/// one session.
+/// `customer_picker_dialog.dart`. [_openSessionCredit]/[_openSessionPayment]
+/// always settle exactly this one session — settling several tables at once
+/// is `held_tickets_screen.dart`'s combine mode, which pushes
+/// [PaymentScreen] with `sessionIds` instead. The printed bill groups its
+/// lines per ticket (see [ReceiptViewModel.fromSessionBill]'s `tickets`).
 class DiningSessionTicketCard extends ConsumerWidget {
   const DiningSessionTicketCard({
     super.key,
@@ -148,6 +148,28 @@ class DiningSessionTicketCard extends ConsumerWidget {
                             fontSize: 12,
                             color: PosTheme.textSecondaryOf(context)),
                       ),
+                      if (bill.customerName != null) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.person_outline,
+                                size: 13, color: PosTheme.accentBlue),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                bill.customerName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: PosTheme.accentBlue),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -292,6 +314,11 @@ class DiningSessionTicketCard extends ConsumerWidget {
         sessionId: session.id,
         waitingNumber: 0,
         sessionItems: _bill.items,
+        sessionSubtotal: _bill.subtotal,
+        // Whichever customer is already on one of this table's orders, if
+        // any — PaymentScreen starts with it attached (`_effectiveCustomerId`)
+        // so loyalty applies to this bill without staff re-picking them.
+        customerId: _bill.customerId,
       ),
     ));
   }
@@ -319,6 +346,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
         customerId: customerId,
         waitingNumber: 0,
         sessionItems: _bill.items,
+        sessionSubtotal: _bill.subtotal,
       ),
     ));
   }
@@ -380,6 +408,14 @@ class DiningSessionTicketCard extends ConsumerWidget {
       }
       ref.read(tableSelectionProvider.notifier).select(table);
       ref.read(cartProvider.notifier).setTable(table.id);
+      // Carry over whichever customer is already attached to this table's
+      // session (from an earlier ticket) — otherwise a second ticket on the
+      // same table starts as a walk-in even though the table's bill will
+      // ultimately be paid together with the first, under one customer.
+      final sessionCustomerId = session.openBill?.customerId;
+      if (sessionCustomerId != null) {
+        ref.read(cartProvider.notifier).setCustomer(sessionCustomerId);
+      }
       if (!context.mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
@@ -477,6 +513,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
       localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
       isBill: true,
       isDineIn: true,
+      customerName: bill.customerName,
     );
 
     if (!context.mounted) return;

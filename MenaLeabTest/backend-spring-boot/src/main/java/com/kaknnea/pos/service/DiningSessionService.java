@@ -1,5 +1,6 @@
 package com.kaknnea.pos.service;
 
+import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.DiningSession;
 import com.kaknnea.pos.domain.RestaurantTable;
 import com.kaknnea.pos.domain.Sale;
@@ -329,6 +330,12 @@ public class DiningSessionService {
         BigDecimal taxAmount = BigDecimal.ZERO;
         BigDecimal grandTotal = BigDecimal.ZERO;
         BigDecimal paidAmount = BigDecimal.ZERO;
+        // Same "first billable Sale that already has one" fallback
+        // SaleService#applyRewardAcrossBill uses when actually redeeming —
+        // kept in sync so what the Pay Bill screen shows before payment
+        // matches what payment time resolves.
+        Customer billCustomer = billableSales.stream()
+                .map(Sale::getCustomer).filter(java.util.Objects::nonNull).findFirst().orElse(null);
 
         for (Sale sale : billableSales) {
             List<DiningSessionDtos.BillItem> ticketItems = new ArrayList<>();
@@ -372,6 +379,11 @@ public class DiningSessionService {
         bill.setPaidAmount(paidAmount);
         bill.setBalanceDue(grandTotal.subtract(paidAmount));
         bill.setCurrency(settingsService.get().getCurrency());
+        if (billCustomer != null) {
+            bill.setCustomerId(billCustomer.getId());
+            bill.setCustomerName(billCustomer.getNameEn());
+            bill.setCustomerLoyaltyPoints(billCustomer.getLoyaltyPoints());
+        }
         return bill;
     }
 

@@ -1,5 +1,6 @@
 import '../providers/language_provider.dart';
 import '../../features/pos/models/customer_models.dart';
+import '../../features/pos/models/loyalty_models.dart';
 import '../../features/pos/models/modifier_models.dart';
 import '../../features/pos/models/product_models.dart';
 import '../../features/pos/models/receipt_models.dart';
@@ -60,6 +61,11 @@ extension ModifierGroupBilingualName on ModifierGroupResponse {
 }
 
 extension ModifierOptionBilingualName on ModifierOptionResponse {
+  String localizedName(AppLanguage language) =>
+      resolveBilingual(en: nameEn, km: nameKm, language: language);
+}
+
+extension RewardBilingualName on Reward {
   String localizedName(AppLanguage language) =>
       resolveBilingual(en: nameEn, km: nameKm, language: language);
 }

@@ -48,6 +48,17 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
   List<Sale> findByShiftIdOrderByCreatedAtDesc(Long shiftId);
 
+  /**
+   * One page of {@link #findByShiftIdAndStatusOrderByCreatedAtDesc} /
+   * {@link #findByShiftIdOrderByCreatedAtDesc} — same filter and order,
+   * sliced. A {@code Slice} rather than a {@code Page}: the receipts screen
+   * never needs the total, so this skips the extra COUNT query on every
+   * scroll.
+   */
+  org.springframework.data.domain.Slice<Sale> findByShiftIdAndStatus(Long shiftId, String status, Pageable pageable);
+
+  org.springframework.data.domain.Slice<Sale> findByShiftId(Long shiftId, Pageable pageable);
+
   @Query("select count(s.id) from Sale s where s.shift.id = :shiftId and s.status = 'HOLD'")
   long countHeldTicketsByShift(@Param("shiftId") Long shiftId);
 

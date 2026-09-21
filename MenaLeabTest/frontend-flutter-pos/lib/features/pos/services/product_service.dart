@@ -37,6 +37,23 @@ abstract class ProductService {
     int size = 100,
   });
 
+  /// One page of the whole POS catalog (the sale screen's "All" tab), for
+  /// the product grid's load-a-little-then-more-on-scroll behaviour. A page
+  /// shorter than [size] means the end of the catalog.
+  ///
+  /// [getProducts] with no query/category returns the WHOLE catalog in one
+  /// call and ignores `page`/`size` — the inventory PDF and the modifier
+  /// assignment picker depend on that — so paging is a separate method
+  /// instead of a change to it. This default slices that whole catalog
+  /// client-side (right for demo mode and test fakes); [ApiProductService]
+  /// overrides it to ask the backend for just the page.
+  Future<List<Product>> getCatalogPage({int page = 0, int size = 24}) async {
+    final all = await getProducts(page: 0, size: 1000000);
+    final start = page * size;
+    if (start >= all.length) return const [];
+    return all.sublist(start, min(start + size, all.length));
+  }
+
   Future<List<Category>> getCategories();
 
   /// Looks up a product through the existing product-search flow, then requires
@@ -127,6 +144,20 @@ class ApiProductService extends ProductService {
     final items = (resp['content'] as List<dynamic>?) ?? [];
     return items
         .map((e) => Product.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<List<Product>> getCatalogPage({int page = 0, int size = 24}) async {
+    // Same endpoint (and active + sellable, by-name result) as the unpaged
+    // call above; with page/size the backend returns just that slice.
+    final resp = await _api.get<List<dynamic>>(
+      '/api/products/pos-catalog',
+      queryParameters: {'page': page, 'size': size},
+    );
+    return resp
+        .cast<Map<String, dynamic>>()
+        .map((e) => Product.fromJson(e))
         .toList();
   }
 

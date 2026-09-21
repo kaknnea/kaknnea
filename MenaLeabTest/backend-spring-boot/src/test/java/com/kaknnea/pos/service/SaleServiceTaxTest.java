@@ -64,6 +64,7 @@ class SaleServiceTaxTest {
     @Mock private QrOrderBroadcastService broadcastService;
     @Mock private KitchenTicketService kitchenTicketService;
     @Mock private OrderAuditLogService orderAuditLogService;
+    @Mock private LoyaltyService loyaltyService;
 
     private SaleService service;
 
@@ -76,7 +77,7 @@ class SaleServiceTaxTest {
                 cashEventService, userRepository, storeRepository, passwordEncoder,
                 priceListService, creditCollectionService, creditAllocationRepository,
                 emailService, currencySettingRepository, diningSessionService, broadcastService,
-                kitchenTicketService, orderAuditLogService);
+                kitchenTicketService, orderAuditLogService, loyaltyService);
     }
 
     private SaleLine line(String lineTotal, String taxRate) {

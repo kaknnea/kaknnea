@@ -334,6 +334,34 @@
   "loginScreenForgotPassword": "ភ្លេចពាក្យសម្ងាត់?",
   "loginScreenNoAccount": "មិនទាន់មានគណនី?",
   "loginScreenRegisterLink": "ចុះឈ្មោះ",
+  "loyaltyRedeemRewardTitle": "ប្តូររង្វាន់",
+  "loyaltyPointsBalance": "សមតុល្យពិន្ទុ៖ {points}",
+  "loyaltyLoadRewardsFailed": "ផ្ទុករង្វាន់មិនបានសម្រេច៖ {error}",
+  "loyaltyNoRewardsAvailable": "គ្មានរង្វាន់ទេ",
+  "loyaltyRewardCost": "{points} ពិន្ទុ",
+  "loyaltyRewardMinOrderRequirement": "តម្រូវឲ្យការបញ្ជាទិញសរុប {amount}",
+  "loyaltyRedeemRewardButton": "ប្តូររង្វាន់",
+  "loyaltyRewardDiscountLabel": "រង្វាន់",
+  "loyaltyClearRewardButton": "ដកចេញរង្វាន់",
+  "loyaltyPointsEarnedReceipt": "ពិន្ទុទទួលបាន",
+  "loyaltyUpdatedBalanceReceipt": "សមតុល្យថ្មី",
+  "loyaltyRewardRedeemedReceipt": "រង្វាន់ដែលបានប្តូរ",
+  "rewardsManagementTitle": "រង្វាន់",
+  "rewardsManagementAddTooltip": "បន្ថែមរង្វាន់",
+  "rewardsManagementEmpty": "មិនទាន់មានរង្វាន់ទេ",
+  "rewardsManagementLoadFailed": "ផ្ទុករង្វាន់មិនបានសម្រេច៖ {error}",
+  "rewardsManagementPointsCostLabel": "ចំនួនពិន្ទុត្រូវការ",
+  "rewardsManagementDiscountTypeLabel": "ប្រភេទបញ្ចុះតម្លៃ",
+  "rewardsManagementDiscountTypeFixed": "ចំនួនថេរ",
+  "rewardsManagementDiscountTypePercent": "ភាគរយ",
+  "rewardsManagementDiscountValueLabel": "តម្លៃបញ្ចុះ",
+  "rewardsManagementMinOrderLabel": "តម្រូវឲ្យមានចំនួនបញ្ជាទិញអប្បបរមា",
+  "rewardsManagementMinOrderAmountLabel": "ចំនួនបញ្ជាទិញអប្បបរមា",
+  "rewardsManagementMinOrderSubtitle": "បញ្ជាទិញ {amount}+",
+  "rewardsManagementEditTitle": "កែសម្រួលរង្វាន់",
+  "rewardsManagementAddTitle": "បន្ថែមរង្វាន់",
+  "rewardsManagementSaveFailed": "រក្សាទុករង្វាន់មិនបានសម្រេច៖ {error}",
+  "rewardsManagementPointsCostSubtitle": "{points} ពិន្ទុ",
   "createEmployeeSelectExistingAccountError": "សូមជ្រើសរើសគណនីអ្នកប្រើដែលមានស្រាប់ដើម្បីភ្ជាប់",
   "createEmployeeAccountFieldsRequiredError": "អ៊ីមែល ពាក្យសម្ងាត់ និងតួនាទីត្រូវការសម្រាប់បង្កើតគណនីអ្នកប្រើ",
   "createEmployeeUpdatedMessage": "បានធ្វើបច្ចុប្បន្នភាពនិយោជិត",
@@ -484,6 +512,62 @@
   "customerManagementDetailFallbackTitle": "អតិថិជន",
   "customerManagementCreditAccountTitle": "គណនីឥណទាន",
   "customerManagementBalanceLabel": "សមតុល្យ",
+  "customerManagementLoyaltyTitle": "ពិន្ទុស្មោះត្រង់",
+  "customerManagementLoyaltyBalanceLabel": "សមតុល្យពិន្ទុ",
+  "customerManagementLoyaltyNoActivity": "មិនទាន់មានសកម្មភាពពិន្ទុទេ",
+  "customerManagementLoyaltyRecentActivity": "សកម្មភាពថ្មីៗ",
+  "customerManagementLoyaltyViewHistory": "មើលប្រវត្តិ",
+  "customerManagementLoyaltyHistoryTitle": "ប្រវត្តិពិន្ទុ",
+  "customerManagementLoyaltyRewardsSection": "រង្វាន់",
+  "customerManagementLoyaltyHistorySection": "ប្រវត្តិ",
+  "customerManagementLoyaltyBalanceAfter": "សមតុល្យ {points}",
+  "@customerManagementLoyaltyBalanceAfter": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardProgressTotal": "/{cost} ពិន្ទុ",
+  "@customerManagementLoyaltyRewardProgressTotal": {
+    "placeholders": {
+      "cost": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardPointsMore": "ត្រូវការ {remaining} ពិន្ទុទៀត ដើម្បីទទួលបាន {reward}",
+  "@customerManagementLoyaltyRewardPointsMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      },
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardReady": "មានពិន្ទុគ្រប់គ្រាន់ដើម្បីប្តូរ {reward}",
+  "@customerManagementLoyaltyRewardReady": {
+    "placeholders": {
+      "reward": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyRewardDiscountOff": "បញ្ចុះ {value}",
+  "@customerManagementLoyaltyRewardDiscountOff": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerManagementLoyaltyTxEarned": "ទទួលបានពិន្ទុ",
+  "customerManagementLoyaltyTxRedeemed": "បានប្តូរពិន្ទុ",
+  "customerManagementLoyaltyTxAdjusted": "កែតម្រូវដោយដៃ",
+  "customerManagementLoyaltyTxEarnReverse": "ដកពិន្ទុវិញ (សងប្រាក់)",
+  "customerManagementLoyaltyTxRedeemReverse": "សងពិន្ទុរង្វាន់វិញ",
   "customerManagementLimitPrefix": "កំណត់៖",
   "customerManagementUsedSuffix": "បានប្រើ",
   "customerManagementNoPurchaseHistory": "គ្មានប្រវត្តិការទិញ",
@@ -735,6 +819,7 @@
   "paymentScreenCartCount": "រទេះទំនិញ ({count})",
   "paymentScreenBaseModifierLine": "មូលដ្ឋាន៖ {base} + គ្រឿងផ្សំបន្ថែម៖ {modifier}",
   "paymentScreenTotalDue": "ចំនួនត្រូវទូទាត់សរុប",
+  "paymentScreenAttachCustomerForLoyalty": "ភ្ជាប់អតិថិជនសម្រាប់ពិន្ទុស្មោះត្រង់",
   "paymentScreenCashReceived": "ប្រាក់សុទ្ធដែលបានទទួល",
   "paymentScreenExact": "ត្រឹមត្រូវ",
   "paymentScreenShort": "ខ្វះ",
@@ -754,6 +839,8 @@
   "paymentScreenPrintReceipt": "បោះពុម្ពបង្កាន់ដៃ",
   "paymentScreenEmailReceipt": "ផ្ញើបង្កាន់ដៃតាមអ៊ីមែល",
   "paymentScreenNewSale": "លក់ថ្មី",
+  "paymentScreenPrinting": "កំពុងបោះពុម្ព…",
+  "paymentScreenAutoPrintFailed": "ការបោះពុម្ពស្វ័យប្រវត្តិមិនបានសម្រេច។ សូមពិនិត្យម៉ាស៊ីនបោះពុម្ព រួចចុច បោះពុម្ពបង្កាន់ដៃ ម្ដងទៀត។",
   "paymentScreenTryAgain": "សាកម្តងទៀត",
   "paymentScreenWaitingTicketSaveFailed": "ការទូទាត់បានជោគជ័យ ប៉ុន្តែសំបុត្ររង់ចាំមិនត្រូវបានរក្សាទុកទេ៖ {error}",
   "paymentScreenSaleFailed": "ការលក់បរាជ័យ៖ {error}",
@@ -1457,5 +1544,52 @@
   "itemManagementSaleUnitLabel": "ឯកតាលក់",
   "itemManagementPurchaseUnitLabel": "ឯកតាទិញ",
   "itemManagementStockUnitLabel": "ឯកតាស្តុក",
-  "itemManagementUnitDefaultOption": "លំនាំដើម (EACH)"
+  "itemManagementUnitDefaultOption": "លំនាំដើម (EACH)",
+  "combinedBillCustomerScreenTitle": "តើនរណាបង់?",
+  "combinedBillCustomerScreenSubtitle": "តុទាំងនេះមិនទាន់មានអតិថិជនរួមគ្នាទេ សូមជ្រើសរើសថានរណាជាអ្នកបង់វិក្កយបត្ររួមនេះ ឬបន្តជាអតិថិជនធម្មតា",
+  "openTicketPageCombineTables": "រួមតុចូលគ្នា",
+  "openTicketPageCombineTablesHint": "ជ្រើសរើសតុចាប់ពី ២ ឡើងទៅ ដើម្បីបង់រួមគ្នា",
+  "openTicketPagePayCombinedButton": "បង់រួម ({count})",
+  "openTicketPageCreditCombinedButton": "ឥណទានរួម ({count})",
+  "receiptOrderRound": "ការបញ្ជាទិញលើកទី {roundNumber}",
+  "@receiptOrderRound": {
+    "placeholders": {
+      "roundNumber": {
+        "type": "Object"
+      }
+    }
+  },
+  "posSettingsScreenLoyalty": "ពិន្ទុស្មោះត្រង់",
+  "posSettingsScreenLoyaltyEnabled": "បើកពិន្ទុស្មោះត្រង់",
+  "posSettingsScreenLoyaltyEnabledSubtitle": "បិទការទទួល និងការប្តូរពិន្ទុនៅគ្រប់ទីកន្លែងក្នុងម៉ាស៊ីនគិតលុយ ដោយមិនបាត់បង់សមតុល្យ ឬប្រវត្តិដែលមានស្រាប់ទេ",
+  "posSettingsScreenLoyaltyEarnRateLabel": "ចំនួនទឹកប្រាក់ក្នុងមួយពិន្ទុដែលទទួលបាន",
+  "posSettingsScreenLoyaltyMinRedeemLabel": "សមតុល្យពិន្ទុអប្បបរមាដែលត្រូវការដើម្បីប្តូររង្វាន់",
+  "posSettingsScreenLoyaltyCombinedRedeemLabel": "អនុញ្ញាតការប្រើពិន្ទុពិសេសនៅពេលបង់រួមតុច្រើន",
+  "posSettingsScreenLoyaltyCombinedRedeemSubtitle": "នៅពេលបិទ ការបង់រួមតុច្រើននឹងមិនបង្ហាញជំហានជ្រើសរើសអតិថិជន/រង្វាន់ទេ ហើយនឹងមិនទទួលបានពិន្ទុឡើយ ទោះបីតុណាមួយមានអតិថិជនរួចហើយក៏ដោយ",
+  "itemManagementGenerateSkuTooltip": "បង្កើត SKU",
+  "itemManagementGenerateBarcodeTooltip": "បង្កើតបារកូដ",
+  "itemManagementGenerateFailed": "មិនអាចបង្កើតតម្លៃបានទេ",
+  "formMenuUrl": "URL ម៉ឺនុយ",
+  "formMenuUrlHint": "ឧ. https://menu.example.com — ប្រើសម្រាប់បង្កើតកូដ QR របស់តុនីមួយៗ",
+  "settingsDisplayExchangeRate": "អត្រាប្តូរប្រាក់សម្រាប់បង្ហាញ (រៀល)",
+  "settingsDisplayExchangeRateHelp": "បង្ហាញជាចំនួនប្រាក់ដុល្លារសម្រាប់ជាព័ត៌មាន នៅលើវិក្កយបត្រ និងគណនីជារៀល។ រក្សាទុកនៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ — មិនប៉ះពាល់ដល់ចំនួនទឹកប្រាក់សរុបនៃការទូទាត់ទេ។",
+  "creditPaymentReceiptTitle": "ការទូទាត់ឥណទាន",
+  "creditPaymentReceiptCreditSaleLabel": "ការលក់ឥណទាន",
+  "creditPaymentReceiptPreviousBalanceLabel": "សមតុល្យមុន",
+  "creditPaymentReceiptPaymentLabel": "ការទូទាត់",
+  "receiptsScreenViewModeTicket": "សំបុត្រ",
+  "receiptsScreenViewModeBill": "វិក្កយបត្រ",
+  "receiptsScreenViewModeCombinedBill": "វិក្កយបត្ររួម",
+  "receiptsScreenBillTableLabel": "តុ {tableNumber}",
+  "receiptsScreenBillTicketCount": "{count} សំបុត្រ",
+  "receiptsScreenCombinedBillTableCount": "{count} តុ",
+  "receiptsScreenBillNumber": "វិក្កយបត្រ៖ {billNumber}",
+  "receiptsScreenRecordPaymentAction": "កត់ត្រាការបង់ប្រាក់",
+  "receiptsScreenRestoreAction": "ស្តារឡើងវិញ",
+  "receiptsScreenRestoreConfirmPrefix": "ស្តារ {reference} ត្រឡប់ទៅជាសំបុត្រសកម្មវិញឬ?",
+  "receiptsScreenConfirmRestoreButton": "បញ្ជាក់ការស្តារឡើងវិញ",
+  "receiptsScreenRestoreSubmitted": "សំបុត្របានស្តារឡើងវិញ",
+  "modifierSheetApplyToAll": "អនុវត្តលើទាំងអស់",
+  "modifierSheetCustomizeEach": "កំណត់ដោយឡែកនីមួយៗ",
+  "modifierSheetUnitNumber": "ឯកតា {number}"
 }

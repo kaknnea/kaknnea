@@ -42,7 +42,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   void initState() {
     super.initState();
     Future.microtask(() {
-      ref.read(productsProvider.notifier).loadProducts();
+      // Paged: a small first page, more as the grid is scrolled.
+      ref.read(productsProvider.notifier).loadProducts(paged: true);
     });
   }
 
@@ -104,7 +105,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     color: Colors.black,
                   ),
                   label: Text(l10n.commonRetry),
-                  onPressed: () => notifier.loadProducts(),
+                  onPressed: () => notifier.loadProducts(paged: true),
                 ),
                 const SizedBox(width: 12),
                 OutlinedButton.icon(
@@ -143,7 +144,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             OutlinedButton.icon(
               icon: const Icon(Icons.refresh, size: 18),
               label: Text(l10n.commonRefresh),
-              onPressed: () => notifier.loadProducts(),
+              onPressed: () => notifier.loadProducts(paged: true),
             ),
           ],
         ),
@@ -275,7 +276,7 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
       final String query = _searchCtl.text.trim();
-      ref.read(productsProvider.notifier).searchProducts(query);
+      ref.read(productsProvider.notifier).searchProducts(query, paged: true);
     });
   }
 
@@ -660,7 +661,9 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
   void _applyCategory(int? id) {
     final int? categoryId = (id == null || id <= 0) ? null : id;
 
-    ref.read(productsProvider.notifier).filterByCategory(categoryId);
+    ref
+        .read(productsProvider.notifier)
+        .filterByCategory(categoryId, paged: true);
 
     setState(() {
       _selectedCategory = categoryId;

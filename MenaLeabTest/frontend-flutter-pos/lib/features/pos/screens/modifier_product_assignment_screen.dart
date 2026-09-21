@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
@@ -28,7 +29,6 @@ class ModifierProductAssignmentScreen extends ConsumerStatefulWidget {
 
 class _ModifierProductAssignmentScreenState
     extends ConsumerState<ModifierProductAssignmentScreen> {
-  static const Color primaryGreen = Color(0xFF8BCB3F);
   static const int _searchSize = 200;
 
   final TextEditingController _searchCtl = TextEditingController();
@@ -272,7 +272,7 @@ class _ModifierProductAssignmentScreenState
     return CheckboxListTile(
       value: selected,
       onChanged: (value) => _toggle(product.id, value ?? false),
-      activeColor: primaryGreen,
+      activeColor: PosTheme.primaryGreen,
       controlAffinity: ListTileControlAffinity.leading,
       title: Text(name),
       subtitle: Text(

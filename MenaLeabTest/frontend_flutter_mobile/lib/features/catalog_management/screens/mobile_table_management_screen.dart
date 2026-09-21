@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/grid_tile_skeleton.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../pos/models/reservation_models.dart';
 import '../../pos/models/table_models.dart';
 import '../../pos/providers/reservation_provider.dart';
@@ -40,6 +41,18 @@ class _MobileTableManagementScreenState
   final Set<int> _selected = {};
 
   TableStats? _stats;
+
+  /// The statuses a table can have (see the backend's `RestaurantTable`), in
+  /// the order the status chips list them.
+  static const List<String> _statusFilters = [
+    'AVAILABLE',
+    'OCCUPIED',
+    'RESERVED',
+    'OUT_OF_ORDER',
+  ];
+
+  /// Only tables with this status are listed; null shows every status.
+  String? _statusFilter;
 
   @override
   void initState() {
@@ -148,6 +161,14 @@ class _MobileTableManagementScreenState
     }
   }
 
+  String _statusLabel(String status) => switch (status) {
+        'AVAILABLE' => context.l10n.tableManagementStatusAvailable,
+        'OCCUPIED' => context.l10n.tableManagementStatusOccupied,
+        'RESERVED' => context.l10n.tableManagementStatusReserved,
+        'OUT_OF_ORDER' => context.l10n.tableManagementStatusOutOfOrder,
+        _ => status.replaceAll('_', ' '),
+      };
+
   Color _statusColor(String status) => switch (status) {
         'AVAILABLE' => PosTheme.successGreen,
         'OCCUPIED' => PosTheme.errorRed,
@@ -210,6 +231,22 @@ class _MobileTableManagementScreenState
               ),
             ),
           ),
+          // Status filter: All + one chip per table status.
+          PosChipRow(
+            children: [
+              PosFilterChip(
+                label: l10n.commonAll,
+                selected: _statusFilter == null,
+                onTap: () => setState(() => _statusFilter = null),
+              ),
+              for (final status in _statusFilters)
+                PosFilterChip(
+                  label: _statusLabel(status),
+                  selected: _statusFilter == status,
+                  onTap: () => setState(() => _statusFilter = status),
+                ),
+            ],
+          ),
           if (_stats != null) _buildStatsRow(_stats!),
           Expanded(
             child: state.when(
@@ -221,7 +258,7 @@ class _MobileTableManagementScreenState
                 ),
               ),
               data: (page) {
-                final tables = query.isEmpty
+                final searched = query.isEmpty
                     ? page.content
                     : page.content
                         .where(
@@ -230,11 +267,18 @@ class _MobileTableManagementScreenState
                               t.tableNumber.toLowerCase().contains(query),
                         )
                         .toList();
+                // The status chip narrows the search result.
+                final statusFilter = _statusFilter;
+                final tables = statusFilter == null
+                    ? searched
+                    : searched
+                        .where((t) => t.status.toUpperCase() == statusFilter)
+                        .toList();
 
                 if (tables.isEmpty) {
                   return Center(
                     child: Text(
-                      query.isEmpty
+                      query.isEmpty && statusFilter == null
                           ? l10n.tableManagementEmptyStateDescription
                           : l10n.tableManagementNoResults,
                       textAlign: TextAlign.center,

@@ -23,15 +23,21 @@ class CustomerLoyaltyCard extends ConsumerWidget {
   final String customerName;
   final int points;
 
-  /// The customer's whole points ledger, newest first — handed straight to
-  /// the history screen so opening it costs no extra request.
+  /// The customer's points ledger, newest first — handed straight to the
+  /// history screen so opening it costs no extra request. With a
+  /// [customerId] this is just the first page and the history screen fetches
+  /// the rest as it's scrolled; without one it is the whole ledger.
   final List<PointsTransaction> history;
+
+  /// Lets the history screen page through the rest of the ledger.
+  final int? customerId;
 
   const CustomerLoyaltyCard({
     super.key,
     required this.customerName,
     required this.points,
     required this.history,
+    this.customerId,
   });
 
   @override
@@ -89,6 +95,7 @@ class CustomerLoyaltyCard extends ConsumerWidget {
                         customerName: customerName,
                         points: points,
                         history: history,
+                        customerId: customerId,
                       ),
                     ),
                   ),

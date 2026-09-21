@@ -12,6 +12,8 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/hover_builder.dart';
+import '../../../core/widgets/hover_button_styles.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../services/sale_service.dart';
 import '../services/settings_service.dart';
@@ -2157,33 +2159,60 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           final selected = code == _tenderCurrency;
                           return Padding(
                             padding: const EdgeInsets.only(left: 14),
-                            child: GestureDetector(
-                              onTap: () => _setTenderCurrency(code),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 24, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? PosTheme.primaryGreen
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.circular(
-                                      PosTheme.radiusPill),
-                                  border: Border.all(
-                                      width: selected ? 2 : 1,
-                                      color: selected
-                                          ? PosTheme.primaryGreen
-                                          : PosTheme.borderColorOf(context)),
-                                ),
-                                child: Text(
-                                  '${_rates[code]?.symbol ?? code} $code',
-                                  style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w700,
-                                      color: selected
-                                          ? Colors.white
-                                          : PosTheme.textSecondaryOf(context)),
-                                ),
-                              ),
+                            // Own hover state: the pill's fill is an opaque
+                            // Container, which would hide an InkWell's tint.
+                            child: HoverBuilder(
+                              builder: (context, hovered) {
+                                // Selected is already the solid main color,
+                                // so hover darkens it; unselected picks up a
+                                // main-color tint, border and label.
+                                final fill = selected
+                                    ? (hovered
+                                        ? Color.alphaBlend(
+                                            Colors.black
+                                                .withValues(alpha: 0.08),
+                                            PosTheme.primaryGreen)
+                                        : PosTheme.primaryGreen)
+                                    : (hovered
+                                        ? Color.alphaBlend(
+                                            PosTheme.primaryGreen
+                                                .withValues(alpha: 0.10),
+                                            Colors.white)
+                                        : Colors.white);
+                                return GestureDetector(
+                                  onTap: () => _setTenderCurrency(code),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 150),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 24, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: fill,
+                                      borderRadius: BorderRadius.circular(
+                                          PosTheme.radiusPill),
+                                      border: Border.all(
+                                          width: selected ? 2 : 1,
+                                          color: selected
+                                              ? fill
+                                              : hovered
+                                                  ? PosTheme.primaryGreen
+                                                  : PosTheme.borderColorOf(
+                                                      context)),
+                                    ),
+                                    child: Text(
+                                      '${_rates[code]?.symbol ?? code} $code',
+                                      style: TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w700,
+                                          color: selected
+                                              ? Colors.white
+                                              : hovered
+                                                  ? PosTheme.primaryGreen
+                                                  : PosTheme.textSecondaryOf(
+                                                      context)),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           );
                         }).toList(),
@@ -2246,6 +2275,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             ),
                             padding: EdgeInsets.zero,
                             elevation: 0,
+                          ).copyWith(
+                            // Main-color hover/press tint over the button's
+                            // own fill; the solid main-color "Exact" chip
+                            // darkens instead, since a main-color tint would
+                            // be invisible on itself.
+                            overlayColor: mainColorOverlay(
+                                isExact ? Colors.black : PosTheme.primaryGreen),
+                            side: mainColorHoverSide(isExact
+                                ? PosTheme.primaryGreen
+                                : PosTheme.borderColorOf(context)),
                           ),
                           child: Text(
                             isExact
@@ -2379,13 +2418,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w700)),
                   onPressed: _startCreditSale,
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: PosTheme.textPrimaryOf(context),
-                      side:
-                          BorderSide(color: PosTheme.borderColorOf(context)),
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusMedium))),
+                  style: _outlinedActionStyle(context),
                 ),
               ),
             ),
@@ -2941,13 +2974,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           ),
                         ));
                       },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: PosTheme.textPrimaryOf(context),
-                  side: BorderSide(color: PosTheme.borderColorOf(context)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-                  ),
-                ),
+                style: _outlinedActionStyle(context),
               ),
             ),
             const SizedBox(height: 12),
@@ -3069,6 +3096,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     );
   }
 }
+
+/// The neutral full-width outlined action button (dark label, grey border,
+/// rounded) with a main-color tint and border on hover/press. Shared by
+/// "Pay Later / Credit" on the checkout panel and "Print Receipt" on the
+/// completed screen so the two can't drift apart.
+ButtonStyle _outlinedActionStyle(BuildContext context) =>
+    OutlinedButton.styleFrom(
+      foregroundColor: PosTheme.textPrimaryOf(context),
+      side: BorderSide(color: PosTheme.borderColorOf(context)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+      ),
+    ).copyWith(
+      overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+      side: mainColorHoverSide(PosTheme.borderColorOf(context)),
+    );
 
 /// Result of the "Pay Later / Credit" dialog — see `_showCreditSaleDialog`.
 class _CreditSaleDialogResult {

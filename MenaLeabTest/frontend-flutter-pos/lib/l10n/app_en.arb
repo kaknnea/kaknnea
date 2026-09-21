@@ -32,6 +32,9 @@
   "commonOptional": "Optional",
   "commonNone": "None",
   "commonAll": "All",
+  "commonSeeAll": "See all",
+  "commonHide": "Hide",
+  "commonBackToTop": "Back to top",
   "commonActive": "Active",
   "commonInactive": "Inactive",
   "commonEnabled": "Enabled",
@@ -478,6 +481,10 @@
   "customerManagementDeleteSelectedTooltip": "Delete selected customers",
   "customerManagementSelectedSuffix": "selected",
   "customerManagementSearchHint": "Search by name, phone or email...",
+  "customerManagementSortAll": "Sort: All",
+  "customerManagementSortPoints": "Sort: Points",
+  "customerManagementSortName": "Sort: Name",
+  "customerManagementSortCredit": "Sort: Credit",
   "customerManagementShowingPrefix": "Showing",
   "customerManagementOfLabel": "of",
   "customerManagementNoResultsTitle": "No customers found",
@@ -1298,6 +1305,11 @@
     }
   },
   "itemManagementSearchHint": "Search items by name or SKU...",
+  "itemManagementSortByLabel": "Sort by",
+  "itemManagementSortPrice": "Price",
+  "itemManagementSortStock": "Stock",
+  "itemManagementSortName": "Name",
+  "itemManagementStatusFilterAll": "All statuses",
   "itemManagementShowingCount": "Showing {shown} of {total}",
   "@itemManagementShowingCount": {
     "placeholders": {
@@ -1527,6 +1539,10 @@
     }
   },
   "modifierManagementSearchHint": "Search modifiers...",
+  "modifierManagementFilterRequiredAll": "Required: All",
+  "modifierManagementFilterMultiAll": "Multiple: All",
+  "modifierManagementFilterMulti": "Allow multiple",
+  "modifierManagementFilterSingle": "Single choice",
   "modifierManagementSectionHeader": "Modifier",
   "modifierManagementShowingCount": "Showing {shown} of {total}",
   "@modifierManagementShowingCount": {
@@ -2310,6 +2326,11 @@
   },
   "tableManagementSearchHint": "Search tables...",
   "tableManagementNoResults": "No tables found",
+  "tableManagementStatusFilterAll": "All statuses",
+  "tableManagementStatusAvailable": "Available",
+  "tableManagementStatusOccupied": "Occupied",
+  "tableManagementStatusReserved": "Reserved",
+  "tableManagementStatusOutOfOrder": "Out of order",
   "tableManagementSeatsCount": "{count} seats",
   "@tableManagementSeatsCount": {
     "placeholders": {

@@ -380,10 +380,10 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
         ListTile(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
-          leading: const CircleAvatar(
+          leading: CircleAvatar(
             radius: 22,
-            backgroundColor: Color(0xFF99D267),
-            child: Icon(Icons.accessibility_new, color: Colors.white),
+            backgroundColor: PosTheme.primaryGreen,
+            child: const Icon(Icons.accessibility_new, color: Colors.white),
           ),
           title: Text(
             role.name,

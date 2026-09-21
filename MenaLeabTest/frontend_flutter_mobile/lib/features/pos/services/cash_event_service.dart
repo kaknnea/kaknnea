@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
@@ -7,6 +9,23 @@ import '../models/cash_event_model.dart';
 /// cash_event_service.dart` — COPY/ADAPT NEARLY EXACTLY.
 abstract class CashEventService {
   Future<List<CashEvent>> fetchByShift(int shiftId);
+
+  /// One newest-first page of the shift's events. A page shorter than [size]
+  /// is the last one.
+  ///
+  /// The default slices [fetchByShift]'s full list, so any implementation
+  /// (fakes, demo data) pages without extra work; [ApiCashEventService]
+  /// overrides it to ask the backend for just that slice.
+  Future<List<CashEvent>> fetchPageByShift(
+    int shiftId, {
+    int page = 0,
+    int size = 20,
+  }) async {
+    final all = await fetchByShift(shiftId);
+    final start = page * size;
+    if (start >= all.length) return const [];
+    return all.sublist(start, min(start + size, all.length));
+  }
 
   Future<CashEvent> createForShift({
     required int shiftId,
@@ -25,6 +44,23 @@ class ApiCashEventService extends CashEventService {
   Future<List<CashEvent>> fetchByShift(int shiftId) async {
     final response = await _api.get<List<dynamic>>(
       '/api/shifts/$shiftId/cash-events',
+    );
+    return response
+        .map((e) => CashEvent.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<List<CashEvent>> fetchPageByShift(
+    int shiftId, {
+    int page = 0,
+    int size = 20,
+  }) async {
+    // Same endpoint as above; with page/size the backend returns just that
+    // slice (an older backend ignores them and returns everything).
+    final response = await _api.get<List<dynamic>>(
+      '/api/shifts/$shiftId/cash-events',
+      queryParameters: {'page': page, 'size': size},
     );
     return response
         .map((e) => CashEvent.fromJson(e as Map<String, dynamic>))

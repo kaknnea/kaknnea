@@ -290,6 +290,24 @@ abstract class AppLocalizations {
   /// **'All'**
   String get commonAll;
 
+  /// No description provided for @commonSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get commonSeeAll;
+
+  /// No description provided for @commonHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get commonHide;
+
+  /// No description provided for @commonBackToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to top'**
+  String get commonBackToTop;
+
   /// No description provided for @commonActive.
   ///
   /// In en, this message translates to:
@@ -2840,6 +2858,30 @@ abstract class AppLocalizations {
   /// **'Search by name, phone or email...'**
   String get customerManagementSearchHint;
 
+  /// No description provided for @customerManagementSortByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get customerManagementSortByLabel;
+
+  /// No description provided for @customerManagementSortPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get customerManagementSortPoints;
+
+  /// No description provided for @customerManagementSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get customerManagementSortName;
+
+  /// No description provided for @customerManagementSortCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit'**
+  String get customerManagementSortCredit;
+
   /// No description provided for @customerManagementShowingPrefix.
   ///
   /// In en, this message translates to:
@@ -4875,6 +4917,30 @@ abstract class AppLocalizations {
   /// **'No items found'**
   String get itemManagementNoItemsFound;
 
+  /// No description provided for @itemManagementSortByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get itemManagementSortByLabel;
+
+  /// No description provided for @itemManagementSortPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Price'**
+  String get itemManagementSortPrice;
+
+  /// No description provided for @itemManagementSortStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock'**
+  String get itemManagementSortStock;
+
+  /// No description provided for @itemManagementSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get itemManagementSortName;
+
   /// No description provided for @itemManagementNoCategorySet.
   ///
   /// In en, this message translates to:
@@ -6772,6 +6838,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No tables found'**
   String get tableManagementNoResults;
+
+  /// No description provided for @tableManagementStatusAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get tableManagementStatusAvailable;
+
+  /// No description provided for @tableManagementStatusOccupied.
+  ///
+  /// In en, this message translates to:
+  /// **'Occupied'**
+  String get tableManagementStatusOccupied;
+
+  /// No description provided for @tableManagementStatusReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved'**
+  String get tableManagementStatusReserved;
+
+  /// No description provided for @tableManagementStatusOutOfOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of order'**
+  String get tableManagementStatusOutOfOrder;
 
   /// No description provided for @tableManagementSeatsCount.
   ///

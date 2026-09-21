@@ -14,6 +14,7 @@ import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.util.DocumentNumberUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -207,10 +208,50 @@ public class CustomerService {
         return null;
     }
 
+    /** Page size for {@link #history(Long, Integer, Integer)} when the caller sends a page but no size. */
+    private static final int HISTORY_DEFAULT_PAGE_SIZE = 15;
+    /**
+     * Upper bound for one page of a customer's purchase history. Generous on
+     * purpose, matching the other paged lists, so a client that re-fetches
+     * everything it has scrolled through in one request still fits.
+     */
+    private static final int HISTORY_MAX_PAGE_SIZE = 500;
+
     @Transactional(readOnly = true)
     public List<CustomerDtos.CustomerSaleResponse> history(Long customerId) {
+        return history(customerId, null, null);
+    }
+
+    /**
+     * A customer's purchase history, optionally one page at a time (the
+     * customer screens load a first page and fetch more as the cashier
+     * scrolls).
+     *
+     * With neither {@code page} nor {@code size} this is the WHOLE history,
+     * exactly as before (in the repository's natural order) —
+     * {@link #history(Long)}'s other callers rely on that. With either, the
+     * same sales come back NEWEST FIRST, sliced. {@code id} is the tie-break
+     * so two sales with the same {@code createdAt} can't swap places between
+     * requests and get skipped or shown twice across pages. A page past the
+     * end is simply empty; the response is a plain list, so a short page
+     * (fewer than {@code size}) is how the client knows it reached the end.
+     */
+    @Transactional(readOnly = true)
+    public List<CustomerDtos.CustomerSaleResponse> history(Long customerId, Integer page, Integer size) {
         creditCollectionService.synchronizeCustomerState(customerId);
-        return saleRepository.findByCustomerId(customerId).stream().map(sale -> {
+        List<com.kaknnea.pos.domain.Sale> sales;
+        if (page == null && size == null) {
+            sales = saleRepository.findByCustomerId(customerId);
+        } else {
+            int safeSize = Math.min(Math.max(size == null ? HISTORY_DEFAULT_PAGE_SIZE : size, 1),
+                    HISTORY_MAX_PAGE_SIZE);
+            int safePage = Math.max(page == null ? 0 : page, 0);
+            sales = saleRepository.findByCustomerId(customerId,
+                    PageRequest.of(safePage, safeSize,
+                            Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))))
+                    .getContent();
+        }
+        return sales.stream().map(sale -> {
             CustomerDtos.CustomerSaleResponse resp = new CustomerDtos.CustomerSaleResponse();
             resp.setSaleId(sale.getId());
             boolean saleReceipt = isSaleReceiptSale(sale);

@@ -652,13 +652,63 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     .loadActiveShiftSales(paged: true);
               }
             },
-            style: ButtonStyle(
+            style: _segmentedButtonStyle().copyWith(
               visualDensity: VisualDensity.compact,
               textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12)),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// A selected segment gets a SOLID (opaque) main-color background —
+  /// SegmentedButton's own default instead paints the selected segment
+  /// with `colorScheme.secondaryContainer`, which this app never sets, so
+  /// it falls back to `colorScheme.secondary` (accentBlue) — a color with
+  /// nothing to do with the app's chosen main color. This is the same
+  /// branded/opaque "currently active" treatment as the language menu (see
+  /// pos_screen.dart's `_languageMenuItem` doc comment for why it's opaque
+  /// rather than reusing the app's translucent hover/press colors).
+  ButtonStyle _segmentedButtonStyle() {
+    return ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? PosTheme.primaryGreen : null),
+      foregroundColor: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? Colors.white : null),
+      side: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected)
+              ? BorderSide(color: PosTheme.primaryGreen)
+              : null),
+      // Without this, hovering/pressing a segment falls back to
+      // SegmentedButton's own default overlay — `colorScheme
+      // .onSecondaryContainer`/`.onSurface` at low opacity (see Flutter's
+      // `_SegmentedButtonDefaultsM3.overlayColor`), an M3 baseline color
+      // unrelated to the main color. On the SELECTED segment that default
+      // painted on top of the solid green background above visibly washed
+      // it out toward blue/gray on hover — same "not main-color-tinted"
+      // bug the rest of pos_theme.dart's hoverColor/splashColor already
+      // fixed everywhere else, just not reachable here since
+      // SegmentedButton (like other Material buttons) resolves its own
+      // overlayColor instead of falling through to `Theme.of(context)
+      // .hoverColor`. Same dark-overlay-on-a-colored-fill reasoning as
+      // category_tabs.dart's selected pill for the selected segment; the
+      // app's usual main-color tint for the unselected one.
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        if (states.contains(WidgetState.pressed)) {
+          return selected
+              ? Colors.black.withValues(alpha: 0.12)
+              : PosTheme.primaryGreen.withValues(alpha: 0.12);
+        }
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return selected
+              ? Colors.black.withValues(alpha: 0.08)
+              : PosTheme.primaryGreen.withValues(alpha: 0.08);
+        }
+        return null;
+      }),
     );
   }
 
@@ -697,7 +747,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           ],
           selected: {state.viewMode},
           showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          style: _segmentedButtonStyle()
+              .copyWith(visualDensity: VisualDensity.compact),
           onSelectionChanged: (selection) =>
               ref.read(receiptProvider.notifier).setViewMode(selection.first),
         ),

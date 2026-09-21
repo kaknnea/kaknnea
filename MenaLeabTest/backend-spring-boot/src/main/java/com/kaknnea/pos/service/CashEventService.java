@@ -11,6 +11,8 @@ import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.util.SecurityUtil;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,9 +42,47 @@ public class CashEventService {
         this.auditService = auditService;
     }
 
+    /** Page size for {@link #listByShift(Long, Integer, Integer)} when the caller sends a page but no size. */
+    private static final int SHIFT_EVENTS_DEFAULT_PAGE_SIZE = 20;
+    /**
+     * Upper bound for one page of a shift's cash events. Generous on purpose,
+     * matching the other paged shift/catalog lists, so a client that re-fetches
+     * everything it has scrolled through in one request still fits.
+     */
+    private static final int SHIFT_EVENTS_MAX_PAGE_SIZE = 500;
+
     public List<CashEventDtos.CashEventResponse> listByShift(Long shiftId) {
-        return cashEventRepository.findByShiftIdOrderByCreatedAtDesc(shiftId)
-                .stream()
+        return listByShift(shiftId, null, null);
+    }
+
+    /**
+     * A shift's cash events, optionally one page at a time (the shift screen
+     * loads a first page and fetches more as the cashier scrolls).
+     *
+     * With neither {@code page} nor {@code size} this is the WHOLE shift's
+     * events, exactly as before — {@link #listByShift(Long)}'s other callers
+     * rely on that. With either, the same events come back in the same
+     * newest-first order, sliced. {@code id} is the tie-break so two events
+     * with the same {@code createdAt} can't swap places between requests and
+     * get skipped or shown twice across pages. A page past the end is simply
+     * empty; the response is a plain list, so a short page (fewer than
+     * {@code size}) is how the client knows it reached the end.
+     */
+    @Transactional(readOnly = true)
+    public List<CashEventDtos.CashEventResponse> listByShift(Long shiftId, Integer page, Integer size) {
+        List<CashEvent> events;
+        if (page == null && size == null) {
+            events = cashEventRepository.findByShiftIdOrderByCreatedAtDesc(shiftId);
+        } else {
+            int safeSize = Math.min(Math.max(size == null ? SHIFT_EVENTS_DEFAULT_PAGE_SIZE : size, 1),
+                    SHIFT_EVENTS_MAX_PAGE_SIZE);
+            int safePage = Math.max(page == null ? 0 : page, 0);
+            events = cashEventRepository.findByShiftId(shiftId,
+                    PageRequest.of(safePage, safeSize,
+                            Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))))
+                    .getContent();
+        }
+        return events.stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }

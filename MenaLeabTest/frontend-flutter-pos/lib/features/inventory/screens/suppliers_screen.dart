@@ -389,10 +389,10 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        const CircleAvatar(
+                        CircleAvatar(
                           radius: 24,
-                          backgroundColor: Color(0xFF99D267),
-                          child: Icon(Icons.local_shipping, color: Colors.white),
+                          backgroundColor: PosTheme.primaryGreen,
+                          child: const Icon(Icons.local_shipping, color: Colors.white),
                         ),
                         const SizedBox(width: 22),
                         Expanded(

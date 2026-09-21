@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -54,7 +55,7 @@ class OrderNotificationsButton extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.notifications_none, color: Colors.black),
+            Icon(Icons.notifications_none, color: PosTheme.primaryGreen),
             const SizedBox(width: 10),
             Expanded(child: Text(l10n.posNotifications)),
             const _RefreshButton(),
@@ -126,9 +127,9 @@ class _RefreshButtonState extends ConsumerState<_RefreshButton> {
     }
     return IconButton(
       tooltip: l10n.commonRefresh,
-      icon: const Icon(
+      icon: Icon(
         Icons.refresh,
-        color: Colors.black,
+        color: PosTheme.primaryGreen,
       ),
       onPressed: () async {
         setState(() => _refreshing = true);

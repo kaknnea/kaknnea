@@ -153,6 +153,22 @@ class PosTheme {
       // needed) — Latin text keeps its existing look untouched.
       fontFamilyFallback: const ['NotoSansKhmer'],
 
+      // Hover/press/focus overlays tinted with the main color instead of
+      // Material's neutral gray default — e.g. the drawer's nav rows and
+      // ExpansionTile headers (`_pos_drawer.dart`), which set none of these
+      // themselves and so fall all the way through to here (ListTile ->
+      // InkWell -> `Theme.of(context).hoverColor`/etc. — see InkResponse's
+      // own resolution order; a widget with its own `overlayColor`/style,
+      // like the elevated/outlined/text buttons above, is unaffected).
+      // Opacities follow Material 3's own state-layer spec (hover 8%,
+      // focus 10%, pressed 10–12%); `highlightColor` is the older
+      // long-press-highlight equivalent some widgets still read, matched
+      // to hover's 8% rather than M2's default 12% so it doesn't jump.
+      hoverColor: primaryGreen.withValues(alpha: 0.08),
+      focusColor: primaryGreen.withValues(alpha: 0.10),
+      splashColor: primaryGreen.withValues(alpha: 0.12),
+      highlightColor: primaryGreen.withValues(alpha: 0.08),
+
       // AppBar — branded green header, consistent in light and dark mode
       // (see darkTheme below) rather than switching to a neutral surface
       // color, so the app keeps one clear brand identity either way.
@@ -284,6 +300,13 @@ class PosTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: const Color(0xFF121212),
       fontFamilyFallback: const ['NotoSansKhmer'],
+
+      // Same main-color-tinted overlays as lightTheme above, same reasoning.
+      hoverColor: primaryGreen.withValues(alpha: 0.08),
+      focusColor: primaryGreen.withValues(alpha: 0.10),
+      splashColor: primaryGreen.withValues(alpha: 0.12),
+      highlightColor: primaryGreen.withValues(alpha: 0.08),
+
       appBarTheme: AppBarTheme(
         backgroundColor: primaryGreen,
         foregroundColor: Colors.white,

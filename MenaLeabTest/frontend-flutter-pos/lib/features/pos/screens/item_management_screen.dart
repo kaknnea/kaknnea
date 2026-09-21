@@ -13,6 +13,8 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
+import '../../../core/widgets/pos_filter_dropdown.dart';
 import '../providers/product_provider.dart';
 import '../models/modifier_models.dart';
 import '../models/product_models.dart';
@@ -21,6 +23,7 @@ import '../services/category_service.dart';
 import '../services/demo_product_service.dart';
 import '../services/modifier_service.dart';
 import '../services/unit_service.dart';
+import '../utils/item_list_options.dart';
 
 /// Full end-to-end Item management screen — follows the same list UI as
 /// Employees: inline ADD button, checkbox multi-select + bulk delete,
@@ -43,6 +46,13 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   final TextEditingController _searchCtl = TextEditingController();
   int? _filterCategoryId;
   int _currentPage = 0;
+
+  /// Which items are listed (all / active / inactive) and how they're
+  /// ordered. Both act on the loaded list on the client, on top of search —
+  /// so counts and paging follow them. The sort opens as "All": price, then
+  /// stock, then name.
+  ItemStatusFilter _statusFilter = ItemStatusFilter.all;
+  ItemSort _sort = ItemSort.all;
 
   // Selected product IDs remain selected when changing pages.
   final Set<int> _selectedProductIds = {};
@@ -201,6 +211,98 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     }
   }
 
+  void _setStatusFilter(ItemStatusFilter filter) {
+    setState(() {
+      _statusFilter = filter;
+      _currentPage = 0;
+    });
+  }
+
+  void _setSort(ItemSort sort) {
+    setState(() {
+      _sort = sort;
+      _currentPage = 0;
+    });
+  }
+
+  /// Dropdown on the toolbar row that narrows the list to active or inactive
+  /// items — the same control as the Tables screen's status filter.
+  Widget _buildStatusFilter() {
+    final l10n = context.l10n;
+    return PosFilterDropdown<ItemStatusFilter>(
+      // `all` is the dropdown's own "no filter" entry (value null).
+      value: _statusFilter == ItemStatusFilter.all ? null : _statusFilter,
+      allLabel: l10n.itemManagementStatusFilterAll,
+      options: [
+        PosFilterOption(
+          value: ItemStatusFilter.active,
+          label: l10n.commonActive,
+          color: PosTheme.successGreen,
+        ),
+        PosFilterOption(
+          value: ItemStatusFilter.inactive,
+          label: l10n.commonInactive,
+          color: PosTheme.errorRed,
+        ),
+      ],
+      onChanged: (filter) => _setStatusFilter(filter ?? ItemStatusFilter.all),
+    );
+  }
+
+  /// The sort switches under the toolbar: All, Price, Stock, Name. They are
+  /// independent on/off chips; "All" is just a shortcut for all three on
+  /// (see [ItemSort]).
+  Widget _buildSortRow() {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(30, 0, 30, 20),
+      // Full width, so the line starts at the same left edge as the ADD ITEM
+      // button (the card's Column would otherwise center a shrink-wrapped
+      // Wrap).
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: Text(
+                l10n.itemManagementSortByLabel,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black54,
+                ),
+              ),
+            ),
+            PosFilterChip(
+              label: l10n.commonAll,
+              selected: _sort.isAll,
+              onTap: () => _setSort(_sort.toggleAll()),
+            ),
+            PosFilterChip(
+              label: l10n.itemManagementSortPrice,
+              selected: _sort.price,
+              onTap: () => _setSort(_sort.copyWith(price: !_sort.price)),
+            ),
+            PosFilterChip(
+              label: l10n.itemManagementSortStock,
+              selected: _sort.stock,
+              onTap: () => _setSort(_sort.copyWith(stock: !_sort.stock)),
+            ),
+            PosFilterChip(
+              label: l10n.itemManagementSortName,
+              selected: _sort.name,
+              onTap: () => _setSort(_sort.copyWith(name: !_sort.name)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(productsProvider);
@@ -280,34 +382,46 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    const Spacer(),
-                    SizedBox(
-                      width: 260,
-                      height: 42,
-                      child: TextField(
-                        enabled: false,
-                        decoration: InputDecoration(
-                          hintText: context.l10n.itemManagementSearchHint,
-                          prefixIcon: const Icon(Icons.search, size: 20),
-                          filled: true,
-                          fillColor: PosTheme.backgroundPage,
-                          border: OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius.circular(PosTheme.radiusMedium),
-                            borderSide: BorderSide.none,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          _buildStatusFilter(),
+                          SizedBox(
+                            width: 260,
+                            height: 42,
+                            child: TextField(
+                              enabled: false,
+                              decoration: InputDecoration(
+                                hintText: context.l10n.itemManagementSearchHint,
+                                prefixIcon: const Icon(Icons.search, size: 20),
+                                filled: true,
+                                fillColor: PosTheme.backgroundPage,
+                                border: OutlineInputBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(PosTheme.radiusMedium),
+                                  borderSide: BorderSide.none,
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 0,
+                                  horizontal: 12,
+                                ),
+                                isDense: true,
+                              ),
+                              style: const TextStyle(fontSize: 14),
+                            ),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 0,
-                            horizontal: 12,
-                          ),
-                          isDense: true,
-                        ),
-                        style: const TextStyle(fontSize: 14),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
+              _buildSortRow(),
               const Divider(height: 1),
               Skeletonizer(
                 enabled: true,
@@ -322,7 +436,13 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     );
   }
 
-  Widget _buildItemList(List<Product> allProducts, {required bool loading}) {
+  Widget _buildItemList(List<Product> loadedProducts, {required bool loading}) {
+    // Active/Inactive narrows the loaded list, then the sort orders it — so
+    // the counts, the paging and "select all on this page" all follow both.
+    final allProducts = _sort.apply(
+      _statusFilter.apply(loadedProducts),
+      ref.watch(appLanguageProvider),
+    );
     final totalItems = allProducts.length;
     final totalPages = math.max(1, (totalItems / _pageSize).ceil());
     final safeCurrentPage = math.min(_currentPage, totalPages - 1);
@@ -400,44 +520,56 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                           ),
                         ),
                       ],
-                      const Spacer(),
-                      SizedBox(
-                        width: 260,
-                        height: 42,
-                        child: TextField(
-                          controller: _searchCtl,
-                          onChanged: _search,
-                          decoration: InputDecoration(
-                            hintText: context.l10n.itemManagementSearchHint,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            suffixIcon: _searchCtl.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () {
-                                      _searchCtl.clear();
-                                      _search('');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: PosTheme.backgroundPage,
-                            border: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(PosTheme.radiusMedium),
-                              borderSide: BorderSide.none,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _buildStatusFilter(),
+                            SizedBox(
+                              width: 260,
+                              height: 42,
+                              child: TextField(
+                                controller: _searchCtl,
+                                onChanged: _search,
+                                decoration: InputDecoration(
+                                  hintText: context.l10n.itemManagementSearchHint,
+                                  prefixIcon: const Icon(Icons.search, size: 20),
+                                  suffixIcon: _searchCtl.text.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear, size: 18),
+                                          onPressed: () {
+                                            _searchCtl.clear();
+                                            _search('');
+                                          },
+                                        )
+                                      : null,
+                                  filled: true,
+                                  fillColor: PosTheme.backgroundPage,
+                                  border: OutlineInputBorder(
+                                    borderRadius:
+                                        BorderRadius.circular(PosTheme.radiusMedium),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 0,
+                                    horizontal: 12,
+                                  ),
+                                  isDense: true,
+                                ),
+                                style: const TextStyle(fontSize: 14),
+                              ),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 0,
-                              horizontal: 12,
-                            ),
-                            isDense: true,
-                          ),
-                          style: const TextStyle(fontSize: 14),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
+                _buildSortRow(),
                 const Divider(height: 1),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -568,7 +700,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF99D267),
+                            color: PosTheme.primaryGreen,
                             borderRadius: BorderRadius.circular(24),
                             image: p.imageUrl != null && p.imageUrl!.isNotEmpty
                                 ? DecorationImage(

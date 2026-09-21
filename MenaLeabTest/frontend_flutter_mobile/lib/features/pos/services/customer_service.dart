@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/api_service.dart';
 import '../models/customer_models.dart';
@@ -14,6 +16,24 @@ abstract class CustomerService {
   Future<void> deleteCustomer(int id);
   Future<CreditLedgerResponse> getCreditLedger(int customerId);
   Future<List<CustomerSaleHistoryEntry>> getCustomerHistory(int customerId);
+
+  /// One page of the customer's purchase history, newest first. A page
+  /// shorter than [size] is the last one.
+  ///
+  /// The default slices [getCustomerHistory]'s full list, so any
+  /// implementation (fakes, demo data) pages without extra work;
+  /// [ApiCustomerService] overrides it to ask the backend for just that
+  /// slice.
+  Future<List<CustomerSaleHistoryEntry>> getCustomerHistoryPage(
+    int customerId, {
+    int page = 0,
+    int size = 15,
+  }) async {
+    final all = await getCustomerHistory(customerId);
+    final start = page * size;
+    if (start >= all.length) return const [];
+    return all.sublist(start, min(start + size, all.length));
+  }
 }
 
 class ApiCustomerService extends CustomerService {
@@ -74,6 +94,25 @@ class ApiCustomerService extends CustomerService {
       '/api/customers/$customerId/credit-ledger',
     );
     return CreditLedgerResponse.fromJson(response);
+  }
+
+  @override
+  Future<List<CustomerSaleHistoryEntry>> getCustomerHistoryPage(
+    int customerId, {
+    int page = 0,
+    int size = 15,
+  }) async {
+    // Same endpoint as above; with page/size the backend returns just that
+    // slice, newest first (an older backend ignores them and returns
+    // everything).
+    final response = await _api.get<List<dynamic>>(
+      '/api/customers/$customerId/history',
+      queryParameters: {'page': page, 'size': size},
+    );
+    return response
+        .cast<Map<String, dynamic>>()
+        .map(CustomerSaleHistoryEntry.fromJson)
+        .toList();
   }
 
   @override

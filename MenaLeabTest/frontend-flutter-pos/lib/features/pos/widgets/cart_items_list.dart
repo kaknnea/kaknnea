@@ -23,6 +23,11 @@ class CartItemsList extends ConsumerWidget {
   final List<CartItem> items;
   final dynamic notifier;
 
+  static bool _isActive(Set<WidgetState> states) =>
+      states.contains(WidgetState.hovered) ||
+      states.contains(WidgetState.pressed) ||
+      states.contains(WidgetState.focused);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cur = watchCurrency(ref);
@@ -46,6 +51,25 @@ class CartItemsList extends ConsumerWidget {
                       color: PosTheme.textHintOf(context), fontSize: 13)),
               const SizedBox(height: 16),
               OutlinedButton.icon(
+                // The theme's outlined style is grey-on-grey, so Material's
+                // default hover overlay (derived from the foreground color)
+                // is barely visible. Hover/press/focus switch the text, icon
+                // and border to the main color instead — the overlay then
+                // derives from that too.
+                style: ButtonStyle(
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    return _isActive(states)
+                        ? PosTheme.primaryGreen
+                        : PosTheme.textSecondaryOf(context);
+                  }),
+                  side: WidgetStateProperty.resolveWith((states) {
+                    return BorderSide(
+                      color: _isActive(states)
+                          ? PosTheme.primaryGreen
+                          : PosTheme.borderColorOf(context),
+                    );
+                  }),
+                ),
                 icon: const Icon(Icons.history, size: 18),
                 label: Text(context.l10n.cartItemsListOpenHeldTickets),
                 onPressed: () => showDialog<void>(

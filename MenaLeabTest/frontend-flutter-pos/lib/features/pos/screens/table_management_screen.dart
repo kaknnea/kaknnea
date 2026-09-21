@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/pos_filter_dropdown.dart';
 import '../models/reservation_models.dart';
 import '../models/table_models.dart';
 import '../providers/reservation_provider.dart';
@@ -28,8 +29,20 @@ class TableManagementScreen extends ConsumerStatefulWidget {
 class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
   static const int _pageSize = 6;
 
+  /// The statuses a table can have (see the backend's `RestaurantTable`),
+  /// in the order the status filter lists them.
+  static const List<String> _statusFilters = [
+    'AVAILABLE',
+    'OCCUPIED',
+    'RESERVED',
+    'OUT_OF_ORDER',
+  ];
+
   final TextEditingController _searchCtl = TextEditingController();
   int _currentPage = 0;
+
+  /// Only tables with this status are listed; null shows every status.
+  String? _statusFilter;
 
   // Selected table IDs remain selected when changing pages.
   final Set<int> _selectedTableIds = {};
@@ -62,6 +75,21 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     ref.read(tableProvider.notifier).search(query: query.trim(), size: 1000);
     setState(() => _currentPage = 0);
   }
+
+  void _setStatusFilter(String? status) {
+    setState(() {
+      _statusFilter = status;
+      _currentPage = 0;
+    });
+  }
+
+  String _statusLabel(String status) => switch (status) {
+        'AVAILABLE' => context.l10n.tableManagementStatusAvailable,
+        'OCCUPIED' => context.l10n.tableManagementStatusOccupied,
+        'RESERVED' => context.l10n.tableManagementStatusReserved,
+        'OUT_OF_ORDER' => context.l10n.tableManagementStatusOutOfOrder,
+        _ => status.replaceAll('_', ' '),
+      };
 
   Future<void> _openCreateTable() async {
     final result = await Navigator.of(context).push<bool>(
@@ -214,9 +242,17 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
   }
 
   Widget _buildTableList(
-    List<RestaurantTable> allTables, {
+    List<RestaurantTable> loadedTables, {
     required bool loading,
   }) {
+    // The status filter narrows what's already loaded, so the counts, the
+    // paging and "select all on this page" all follow it.
+    final statusFilter = _statusFilter;
+    final allTables = statusFilter == null
+        ? loadedTables
+        : loadedTables
+            .where((t) => t.status.toUpperCase() == statusFilter)
+            .toList();
     final totalItems = allTables.length;
     final totalPages = math.max(1, (totalItems / _pageSize).ceil());
     final safeCurrentPage = math.min(_currentPage, totalPages - 1);
@@ -294,39 +330,50 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                           ),
                         ),
                       ],
-                      const Spacer(),
-                      SizedBox(
-                        width: 260,
-                        height: 42,
-                        child: TextField(
-                          controller: _searchCtl,
-                          onChanged: _search,
-                          decoration: InputDecoration(
-                            hintText: context.l10n.tableManagementSearchHint,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            suffixIcon: _searchCtl.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () {
-                                      _searchCtl.clear();
-                                      _search('');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: PosTheme.backgroundPage,
-                            border: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(PosTheme.radiusMedium),
-                              borderSide: BorderSide.none,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _buildStatusFilter(),
+                            SizedBox(
+                              width: 260,
+                              height: 42,
+                              child: TextField(
+                                controller: _searchCtl,
+                                onChanged: _search,
+                                decoration: InputDecoration(
+                                  hintText: context.l10n.tableManagementSearchHint,
+                                  prefixIcon: const Icon(Icons.search, size: 20),
+                                  suffixIcon: _searchCtl.text.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear, size: 18),
+                                          onPressed: () {
+                                            _searchCtl.clear();
+                                            _search('');
+                                          },
+                                        )
+                                      : null,
+                                  filled: true,
+                                  fillColor: PosTheme.backgroundPage,
+                                  border: OutlineInputBorder(
+                                    borderRadius:
+                                        BorderRadius.circular(PosTheme.radiusMedium),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 0,
+                                    horizontal: 12,
+                                  ),
+                                  isDense: true,
+                                ),
+                                style: const TextStyle(fontSize: 14),
+                              ),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 0,
-                              horizontal: 12,
-                            ),
-                            isDense: true,
-                          ),
-                          style: const TextStyle(fontSize: 14),
+                          ],
                         ),
                       ),
                     ],
@@ -392,6 +439,24 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     );
   }
 
+  /// Dropdown on the toolbar row that narrows the list to one table status
+  /// (outlined in the main color while one is selected).
+  Widget _buildStatusFilter() {
+    return PosFilterDropdown<String>(
+      value: _statusFilter,
+      allLabel: context.l10n.tableManagementStatusFilterAll,
+      options: [
+        for (final status in _statusFilters)
+          PosFilterOption(
+            value: status,
+            label: _statusLabel(status),
+            color: _tableStatusColor(status),
+          ),
+      ],
+      onChanged: _setStatusFilter,
+    );
+  }
+
   Widget _buildNoResultsRow({required bool loading}) {
     if (loading) {
       return const AdminListSkeleton(rowCount: 4);
@@ -432,12 +497,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     ];
     final subtitle = subtitleParts.join(' • ');
 
-    final statusColor = switch (table.status) {
-      'AVAILABLE' => PosTheme.successGreen,
-      'OCCUPIED' => PosTheme.errorRed,
-      'RESERVED' => PosTheme.warningAmber,
-      _ => Colors.grey,
-    };
+    final statusColor = _tableStatusColor(table.status);
 
     return Column(
       children: [
@@ -461,11 +521,11 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        const CircleAvatar(
+                        CircleAvatar(
                           radius: 24,
-                          backgroundColor: Color(0xFF99D267),
+                          backgroundColor: PosTheme.primaryGreen,
                           child:
-                              Icon(Icons.table_restaurant, color: Colors.white),
+                              const Icon(Icons.table_restaurant, color: Colors.white),
                         ),
                         const SizedBox(width: 22),
                         Expanded(
@@ -705,3 +765,11 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     );
   }
 }
+
+/// The color a table's status badge and its status-filter dot share.
+Color _tableStatusColor(String status) => switch (status) {
+      'AVAILABLE' => PosTheme.successGreen,
+      'OCCUPIED' => PosTheme.errorRed,
+      'RESERVED' => PosTheme.warningAmber,
+      _ => Colors.grey,
+    };

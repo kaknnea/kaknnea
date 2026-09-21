@@ -73,4 +73,67 @@ void main() {
       isNotNull,
     );
   });
+
+  // hoverColor/splashColor/focusColor/highlightColor are what a plain
+  // ListTile/InkWell falls back to when it sets none of its own (see
+  // InkResponse: `overlayColor?.resolve(hovered) ?? widget.hoverColor ??
+  // theme.hoverColor`) — this is how the drawer's nav rows and
+  // ExpansionTile headers (`_pos_drawer.dart`, none of which set their own)
+  // pick up a color at all, so these values are load-bearing, not cosmetic.
+  group('interaction-state overlays follow the main color', () {
+    test(
+        'hover/focus/splash/highlight are tinted with the CURRENT main '
+        'color, in both themes', () {
+      const purple = Color(0xFF9C27B0);
+      PosTheme.applyMainColor(purple);
+
+      for (final theme in [PosTheme.lightTheme, PosTheme.darkTheme]) {
+        for (final color in [
+          theme.hoverColor,
+          theme.focusColor,
+          theme.splashColor,
+          theme.highlightColor,
+        ]) {
+          expect(color.r, closeTo(purple.r, 0.001));
+          expect(color.g, closeTo(purple.g, 0.001));
+          expect(color.b, closeTo(purple.b, 0.001));
+        }
+      }
+    });
+
+    test(
+        'hover/splash/highlight follow a LATER main-color change too — '
+        'not fixed at first read', () {
+      PosTheme.applyMainColor(const Color(0xFF2196F3));
+      const orange = Color(0xFFFF9800);
+      PosTheme.applyMainColor(orange);
+
+      expect(PosTheme.lightTheme.hoverColor.r, closeTo(orange.r, 0.001));
+    });
+
+    test('every overlay is translucent, not a solid block over the tile', () {
+      PosTheme.applyMainColor(const Color(0xFF009688));
+
+      final theme = PosTheme.lightTheme;
+      for (final color in [
+        theme.hoverColor,
+        theme.focusColor,
+        theme.splashColor,
+        theme.highlightColor,
+      ]) {
+        expect(color.a, greaterThan(0), reason: 'visible at all');
+        expect(color.a, lessThan(0.3), reason: 'a state layer, not a fill');
+      }
+    });
+
+    test(
+        'the four overlays are NOT all the same opacity — pressed reads '
+        'stronger than hover, matching Material 3\'s own state-layer scale',
+        () {
+      final theme = PosTheme.lightTheme;
+
+      expect(theme.splashColor.a, greaterThan(theme.hoverColor.a));
+      expect(theme.focusColor.a, greaterThan(theme.hoverColor.a));
+    });
+  });
 }

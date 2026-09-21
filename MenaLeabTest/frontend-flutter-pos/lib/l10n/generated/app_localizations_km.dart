@@ -105,6 +105,15 @@ class AppLocalizationsKm extends AppLocalizations {
   String get commonAll => 'ទាំងអស់';
 
   @override
+  String get commonSeeAll => 'មើលទាំងអស់';
+
+  @override
+  String get commonHide => 'លាក់';
+
+  @override
+  String get commonBackToTop => 'ត្រឡប់ទៅខាងលើ';
+
+  @override
   String get commonActive => 'សកម្ម';
 
   @override
@@ -1318,6 +1327,18 @@ class AppLocalizationsKm extends AppLocalizations {
       'ស្វែងរកតាមឈ្មោះ លេខទូរស័ព្ទ ឬអ៊ីមែល...';
 
   @override
+  String get customerManagementSortAll => 'តម្រៀប៖ ទាំងអស់';
+
+  @override
+  String get customerManagementSortPoints => 'តម្រៀប៖ ពិន្ទុ';
+
+  @override
+  String get customerManagementSortName => 'តម្រៀប៖ ឈ្មោះ';
+
+  @override
+  String get customerManagementSortCredit => 'តម្រៀប៖ ឥណទាន';
+
+  @override
   String get customerManagementShowingPrefix => 'កំពុងបង្ហាញ';
 
   @override
@@ -2512,6 +2533,21 @@ class AppLocalizationsKm extends AppLocalizations {
   String get itemManagementSearchHint => 'ស្វែងរកទំនិញតាមឈ្មោះ ឬ SKU...';
 
   @override
+  String get itemManagementSortByLabel => 'តម្រៀបតាម';
+
+  @override
+  String get itemManagementSortPrice => 'តម្លៃ';
+
+  @override
+  String get itemManagementSortStock => 'ស្តុក';
+
+  @override
+  String get itemManagementSortName => 'ឈ្មោះ';
+
+  @override
+  String get itemManagementStatusFilterAll => 'គ្រប់ស្ថានភាព';
+
+  @override
   String itemManagementShowingCount(Object shown, Object total) {
     return 'បង្ហាញ $shown នៃ $total';
   }
@@ -2814,6 +2850,18 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get modifierManagementSearchHint => 'ស្វែងរកជម្រើសបន្ថែម...';
+
+  @override
+  String get modifierManagementFilterRequiredAll => 'ត្រូវការ៖ ទាំងអស់';
+
+  @override
+  String get modifierManagementFilterMultiAll => 'ច្រើន៖ ទាំងអស់';
+
+  @override
+  String get modifierManagementFilterMulti => 'អនុញ្ញាតច្រើន';
+
+  @override
+  String get modifierManagementFilterSingle => 'ជ្រើសរើសមួយ';
 
   @override
   String get modifierManagementSectionHeader => 'ជម្រើសបន្ថែម';
@@ -3780,6 +3828,21 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get tableManagementNoResults => 'រកមិនឃើញតុទេ';
+
+  @override
+  String get tableManagementStatusFilterAll => 'គ្រប់ស្ថានភាព';
+
+  @override
+  String get tableManagementStatusAvailable => 'ទំនេរ';
+
+  @override
+  String get tableManagementStatusOccupied => 'មានភ្ញៀវ';
+
+  @override
+  String get tableManagementStatusReserved => 'បានកក់';
+
+  @override
+  String get tableManagementStatusOutOfOrder => 'មិនអាចប្រើបាន';
 
   @override
   String tableManagementSeatsCount(Object count) {

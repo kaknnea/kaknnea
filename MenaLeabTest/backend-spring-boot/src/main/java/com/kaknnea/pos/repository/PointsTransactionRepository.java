@@ -3,12 +3,17 @@ package com.kaknnea.pos.repository;
 import com.kaknnea.pos.domain.PointsTransaction;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface PointsTransactionRepository extends JpaRepository<PointsTransaction, Long> {
     List<PointsTransaction> findByCustomerIdOrderByCreatedAtDesc(Long customerId);
+
+    /** One page of a customer's ledger; the caller supplies the sort (see LoyaltyService#getPointsBalance). */
+    Slice<PointsTransaction> findByCustomerId(Long customerId, Pageable pageable);
 
     Optional<PointsTransaction> findBySaleIdAndType(Long saleId, String type);
 

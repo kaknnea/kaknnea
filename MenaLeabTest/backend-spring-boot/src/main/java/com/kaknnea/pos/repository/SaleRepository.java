@@ -22,6 +22,9 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
   List<Sale> findByCustomerId(Long customerId);
 
+  /** One page of a customer's sales; the caller supplies the sort (see CustomerService#history). */
+  org.springframework.data.domain.Slice<Sale> findByCustomerId(Long customerId, Pageable pageable);
+
   /** Every Sale a "Pay Bill"/credit settlement stamped with this billNumber (see Sale.billNumber's doc comment) — used to rebuild the combined bill view after the fact, since billNumber itself carries no relationship, just a shared string. */
   List<Sale> findByBillNumberOrderByIdAsc(String billNumber);
 

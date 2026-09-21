@@ -105,6 +105,15 @@ class AppLocalizationsKm extends AppLocalizations {
   String get commonAll => 'ទាំងអស់';
 
   @override
+  String get commonSeeAll => 'មើលទាំងអស់';
+
+  @override
+  String get commonHide => 'លាក់';
+
+  @override
+  String get commonBackToTop => 'ត្រឡប់ទៅខាងលើ';
+
+  @override
   String get commonActive => 'សកម្ម';
 
   @override
@@ -1442,6 +1451,18 @@ class AppLocalizationsKm extends AppLocalizations {
       'ស្វែងរកតាមឈ្មោះ លេខទូរស័ព្ទ ឬអ៊ីមែល...';
 
   @override
+  String get customerManagementSortByLabel => 'តម្រៀបតាម';
+
+  @override
+  String get customerManagementSortPoints => 'ពិន្ទុ';
+
+  @override
+  String get customerManagementSortName => 'ឈ្មោះ';
+
+  @override
+  String get customerManagementSortCredit => 'ឥណទាន';
+
+  @override
   String get customerManagementShowingPrefix => 'កំពុងបង្ហាញ';
 
   @override
@@ -2616,6 +2637,18 @@ class AppLocalizationsKm extends AppLocalizations {
   String get itemManagementNoItemsFound => 'រកមិនឃើញទំនិញទេ';
 
   @override
+  String get itemManagementSortByLabel => 'តម្រៀបតាម';
+
+  @override
+  String get itemManagementSortPrice => 'តម្លៃ';
+
+  @override
+  String get itemManagementSortStock => 'ស្តុក';
+
+  @override
+  String get itemManagementSortName => 'ឈ្មោះ';
+
+  @override
   String get itemManagementNoCategorySet => 'មិនទាន់កំណត់ប្រភេទទេ';
 
   @override
@@ -3751,6 +3784,18 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get tableManagementNoResults => 'រកមិនឃើញតុទេ';
+
+  @override
+  String get tableManagementStatusAvailable => 'ទំនេរ';
+
+  @override
+  String get tableManagementStatusOccupied => 'មានភ្ញៀវ';
+
+  @override
+  String get tableManagementStatusReserved => 'បានកក់';
+
+  @override
+  String get tableManagementStatusOutOfOrder => 'មិនអាចប្រើបាន';
 
   @override
   String tableManagementSeatsCount(Object count) {

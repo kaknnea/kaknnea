@@ -67,8 +67,11 @@ public class ShiftController {
 
     @GetMapping("/{id}/cash-events")
     @PreAuthorize("hasAuthority('PERM_POS_SALE') or hasAuthority('PERM_SHIFT_MANAGE')")
-    public List<CashEventDtos.CashEventResponse> listCashEvents(@PathVariable Long id) {
-        return cashEventService.listByShift(id);
+    public List<CashEventDtos.CashEventResponse> listCashEvents(@PathVariable Long id,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        // No page/size → the whole shift (unchanged); with either → one page.
+        return cashEventService.listByShift(id, page, size);
     }
 
     @PostMapping("/{id}/cash-events")

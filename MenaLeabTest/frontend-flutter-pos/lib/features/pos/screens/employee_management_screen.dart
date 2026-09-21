@@ -516,10 +516,10 @@ class _EmployeeManagementScreenState
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        const CircleAvatar(
+                        CircleAvatar(
                           radius: 24,
-                          backgroundColor: Color(0xFF99D267),
-                          child: Icon(Icons.person, color: Colors.white),
+                          backgroundColor: PosTheme.primaryGreen,
+                          child: const Icon(Icons.person, color: Colors.white),
                         ),
                         const SizedBox(width: 22),
                         Expanded(

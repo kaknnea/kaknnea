@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/held_ticket_service.dart';
@@ -45,6 +47,53 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+  tearDown(() => PosTheme.applyMainColor(const Color(0xFF009688)));
+
+  testWidgets(
+      'empty-cart "Open Held Tickets" button switches its text and border '
+      'to the main color on hover', (tester) async {
+    const orange = Color(0xFFFF9800);
+    PosTheme.applyMainColor(orange);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        cartProvider.overrideWith((ref) =>
+            CartNotifier(FakeCartService(), WaitingNumberService(), ref)),
+      ],
+      child: MaterialApp(
+        theme: PosTheme.lightTheme,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: const Scaffold(body: CartPanel()),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final label = find.text('Open Held Tickets');
+    Color? textColor() => DefaultTextStyle.of(tester.element(label)).style.color;
+    // `OutlinedButton.icon` builds a private OutlinedButton subclass, which
+    // `find.byType` (exact runtime type) can't match — hence the predicate.
+    final button = tester.widget<OutlinedButton>(find.ancestor(
+      of: label,
+      matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+    ));
+
+    expect(textColor(), isNot(orange));
+    expect(button.style!.side!.resolve(<WidgetState>{})!.color, isNot(orange));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(label));
+    await tester.pumpAndSettle();
+
+    expect(textColor(), orange);
+    expect(button.style!.side!.resolve({WidgetState.hovered})!.color, orange);
+
+    await mouse.moveTo(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    expect(textColor(), isNot(orange));
   });
 
   testWidgets('CartPanel shows held tickets dialog on button tap',

@@ -17,9 +17,12 @@ import '../services/customer_service.dart';
 import '../services/loyalty_service.dart';
 import '../services/sale_service.dart';
 import '../utils/credit_status.dart';
+import '../utils/customer_list_options.dart';
 import '../widgets/credit_repayment_dialog.dart';
 import '../widgets/customer_loyalty_card.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/pos_filter_dropdown.dart';
+import '../../../core/widgets/scroll_to_top_button.dart';
 
 /// Full customer management screen — follows the same list UI as
 /// Employees: inline ADD button, checkbox multi-select + bulk delete,
@@ -48,6 +51,11 @@ class _CustomerManagementScreenState
   final TextEditingController _searchCtl = TextEditingController();
   int _currentPage = 0;
 
+  /// How the list is ordered (picked from the dropdown on the toolbar row).
+  /// Acts on the loaded list on the client, so paging follows it. "All" is
+  /// the list as loaded.
+  CustomerSort _sort = CustomerSort.all;
+
   // Selected customer IDs remain selected when changing pages.
   final Set<int> _selectedCustomerIds = {};
 
@@ -72,6 +80,36 @@ class _CustomerManagementScreenState
     await ref
         .read(customerProvider.notifier)
         .load(query: _searchCtl.text.trim());
+  }
+
+  void _setSort(CustomerSort sort) {
+    setState(() {
+      _sort = sort;
+      _currentPage = 0;
+    });
+  }
+
+  /// Dropdown on the toolbar row that picks how the list is ordered — the
+  /// same control as the Tables and Items status filters, with a sort icon.
+  Widget _buildSortDropdown() {
+    final l10n = context.l10n;
+    return PosFilterDropdown<CustomerSort>(
+      // `all` is the dropdown's own "no sort" entry (value null).
+      value: _sort == CustomerSort.all ? null : _sort,
+      allLabel: l10n.customerManagementSortAll,
+      allIcon: Icons.sort,
+      options: [
+        PosFilterOption(
+            value: CustomerSort.points,
+            label: l10n.customerManagementSortPoints),
+        PosFilterOption(
+            value: CustomerSort.name, label: l10n.customerManagementSortName),
+        PosFilterOption(
+            value: CustomerSort.credit,
+            label: l10n.customerManagementSortCredit),
+      ],
+      onChanged: (sort) => _setSort(sort ?? CustomerSort.all),
+    );
   }
 
   void _search(String query) {
@@ -223,9 +261,13 @@ class _CustomerManagementScreenState
   }
 
   Widget _buildCustomerList(
-    List<Customer> allCustomers, {
+    List<Customer> loadedCustomers, {
     required bool loading,
   }) {
+    // The sort re-orders the loaded list (never hides anyone), so the paging
+    // and "select all on this page" follow it.
+    final allCustomers =
+        _sort.apply(loadedCustomers, ref.watch(appLanguageProvider));
     final totalItems = allCustomers.length;
     final totalPages = math.max(1, (totalItems / _pageSize).ceil());
     final safeCurrentPage = math.min(_currentPage, totalPages - 1);
@@ -302,39 +344,50 @@ class _CustomerManagementScreenState
                           ),
                         ),
                       ],
-                      const Spacer(),
-                      SizedBox(
-                        width: 260,
-                        height: 42,
-                        child: TextField(
-                          controller: _searchCtl,
-                          onChanged: _search,
-                          decoration: InputDecoration(
-                            hintText: context.l10n.customerManagementSearchHint,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            suffixIcon: _searchCtl.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () {
-                                      _searchCtl.clear();
-                                      _search('');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: PosTheme.backgroundPage,
-                            border: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(PosTheme.radiusMedium),
-                              borderSide: BorderSide.none,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _buildSortDropdown(),
+                            SizedBox(
+                              width: 260,
+                              height: 42,
+                              child: TextField(
+                                controller: _searchCtl,
+                                onChanged: _search,
+                                decoration: InputDecoration(
+                                  hintText: context.l10n.customerManagementSearchHint,
+                                  prefixIcon: const Icon(Icons.search, size: 20),
+                                  suffixIcon: _searchCtl.text.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear, size: 18),
+                                          onPressed: () {
+                                            _searchCtl.clear();
+                                            _search('');
+                                          },
+                                        )
+                                      : null,
+                                  filled: true,
+                                  fillColor: PosTheme.backgroundPage,
+                                  border: OutlineInputBorder(
+                                    borderRadius:
+                                        BorderRadius.circular(PosTheme.radiusMedium),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 0,
+                                    horizontal: 12,
+                                  ),
+                                  isDense: true,
+                                ),
+                                style: const TextStyle(fontSize: 14),
+                              ),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 0,
-                              horizontal: 12,
-                            ),
-                            isDense: true,
-                          ),
-                          style: const TextStyle(fontSize: 14),
+                          ],
                         ),
                       ),
                     ],
@@ -468,7 +521,7 @@ class _CustomerManagementScreenState
                           radius: 24,
                           backgroundColor: isOverdue
                               ? PosTheme.errorRed
-                              : const Color(0xFF99D267),
+                              : PosTheme.primaryGreen,
                           child: Icon(
                             isOverdue ? Icons.warning_amber : Icons.person,
                             color: Colors.white,
@@ -862,15 +915,23 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
+            // White and bold on the main-color app bar; the spinner is white
+            // too (its default color is the main color, invisible on the bar).
             child: _saving
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : Text(
                     context.l10n.commonSave,
-                    style: const TextStyle(color: Colors.black),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
           ),
         ],
@@ -988,13 +1049,90 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
   bool _loading = true;
   String? _error;
 
+  final ScrollController _scrollController = ScrollController();
+
+  /// Credit sales shown while the section is collapsed ("See all" shows the
+  /// rest).
+  static const int _creditSalesCollapsedCount = 3;
+  bool _showAllCreditSales = false;
+
+  /// Purchase history loads a page at a time, like the POS catalog: this
+  /// many sales per request, the next page as the list is scrolled.
+  static const int _historyPageSize = 15;
+  int _historyPage = 0;
+  bool _historyHasMore = false;
+  bool _historyLoadingMore = false;
+
+  // Bumped on every _load(). A next-page request still in flight when the
+  // screen reloads is discarded instead of appended onto the fresh list.
+  int _loadGeneration = 0;
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     Future.microtask(_load);
   }
 
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Loads the next page of purchase history when scrolled within 200px of
+  /// the bottom — same trigger the POS product grid uses.
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _loadMoreHistory();
+    }
+  }
+
+  /// A page that doesn't overflow the viewport leaves nothing to scroll, so
+  /// no scroll event would ever ask for the next one. Check once layout is
+  /// done and keep going until the list overflows or runs out.
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onScroll();
+    });
+  }
+
+  Future<void> _loadMoreHistory() async {
+    if (_loading || _historyLoadingMore || !_historyHasMore) return;
+    final generation = _loadGeneration;
+    final nextPage = _historyPage + 1;
+    setState(() => _historyLoadingMore = true);
+    try {
+      final h = await ref.read(apiServiceProvider).get<List<dynamic>>(
+        '/api/customers/${widget.customerId}/history',
+        queryParameters: {'page': nextPage, 'size': _historyPageSize},
+      );
+      if (!mounted || generation != _loadGeneration) return;
+      // A sale landing while the list is scrolled shifts every later page by
+      // one, so a page can repeat the previous page's last row.
+      final known = _history.map((sale) => sale['saleId'] ?? sale['id']).toSet();
+      final fresh = h
+          .cast<Map<String, dynamic>>()
+          .where((sale) => !known.contains(sale['saleId'] ?? sale['id']));
+      setState(() {
+        _history = [..._history, ...fresh];
+        _historyPage = nextPage;
+        _historyLoadingMore = false;
+        // A full page means there may be more; a short one is the last.
+        _historyHasMore = h.length == _historyPageSize;
+      });
+      _loadMoreIfShort();
+    } catch (_) {
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() => _historyLoadingMore = false);
+    }
+  }
+
   Future<void> _load() async {
+    _loadGeneration++;
     setState(() {
       _loading = true;
       _error = null;
@@ -1006,8 +1144,10 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
       final api = ref.read(apiServiceProvider);
       final c = await api
           .get<Map<String, dynamic>>('/api/customers/${widget.customerId}');
-      final h = await api
-          .get<List<dynamic>>('/api/customers/${widget.customerId}/history');
+      final h = await api.get<List<dynamic>>(
+        '/api/customers/${widget.customerId}/history',
+        queryParameters: {'page': 0, 'size': _historyPageSize},
+      );
       CreditLedgerResponse? l;
       try {
         l = await ref
@@ -1016,18 +1156,26 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
       } catch (_) {}
       List<PointsTransaction> points = [];
       try {
+        // Just the first page: the loyalty card hands it to the points
+        // history screen, which pages through the rest itself.
         points = await ref
             .read(loyaltyServiceProvider)
-            .getPointsHistory(widget.customerId);
+            .getPointsHistoryPage(widget.customerId);
       } catch (_) {}
 
       setState(() {
         _customer = Customer.fromJson(c);
         _history = h.cast<Map<String, dynamic>>();
+        _historyPage = 0;
+        _historyLoadingMore = false;
+        // A full page means there may be more; a short one is the last (and
+        // a backend that ignores page/size sends everything: also done).
+        _historyHasMore = h.length == _historyPageSize;
         _ledger = l;
         _pointsHistory = points;
         _loading = false;
       });
+      _loadMoreIfShort();
     } catch (e) {
       setState(() {
         _loading = false;
@@ -1059,6 +1207,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
             ),
         ],
       ),
+      floatingActionButton: ScrollToTopButton(controller: _scrollController),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -1066,6 +1215,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
+                    controller: _scrollController,
                     padding: const EdgeInsets.all(16),
                     children: [
                       _buildInfoCard(),
@@ -1079,6 +1229,12 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                       ],
                       const SizedBox(height: 16),
                       _buildHistorySection(),
+                      // More pages exist — the next one loads as this scrolls
+                      // into view. Its own ListView child (not part of the
+                      // history Column), so it isn't built — and its spinner
+                      // isn't animating — until you're near the end.
+                      if (_historyHasMore && _history.isNotEmpty)
+                        const _LoadMoreSpinner(),
                     ],
                   ),
                 ),
@@ -1158,6 +1314,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
       customerName: c.localizedName(ref.watch(appLanguageProvider)),
       points: c.loyaltyPoints,
       history: _pointsHistory,
+      customerId: widget.customerId,
     );
   }
 
@@ -1251,6 +1408,12 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
         _ledger?.entries.where((e) => e.entryType == 'CREDIT_SALE').toList() ??
             const <CreditLedgerEntry>[];
     final cur = watchCurrency(ref);
+    // Collapsed by default to the first few sales; "See all" / "Hide" toggles
+    // the rest. No button when there's nothing more to show.
+    final canCollapse = entries.length > _creditSalesCollapsedCount;
+    final shown = canCollapse && !_showAllCreditSales
+        ? entries.take(_creditSalesCollapsedCount).toList()
+        : entries;
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -1262,16 +1425,42 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(context.l10n.customerManagementCreditSalesTitle,
-                style:
-                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(context.l10n.customerManagementCreditSalesTitle,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
+                if (canCollapse)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: () => setState(
+                        () => _showAllCreditSales = !_showAllCreditSales),
+                    child: Text(_showAllCreditSales
+                        ? context.l10n.commonHide
+                        : context.l10n.commonSeeAll),
+                  ),
+              ],
+            ),
             const SizedBox(height: 12),
             if (entries.isEmpty)
               Text(context.l10n.customerManagementNoCreditSales,
                   style:
                       const TextStyle(fontSize: 13, color: PosTheme.textHint))
             else
-              ...entries.map((e) => _creditSaleRow(e, cur)),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  children: shown.map((e) => _creditSaleRow(e, cur)).toList(),
+                ),
+              ),
           ],
         ),
       ),
@@ -1504,6 +1693,28 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
           );
         }),
       ],
+    );
+  }
+}
+
+/// Spinner at the bottom of a paged list while more rows remain.
+class _LoadMoreSpinner extends StatelessWidget {
+  const _LoadMoreSpinner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: PosTheme.primaryGreen,
+          ),
+        ),
+      ),
     );
   }
 }

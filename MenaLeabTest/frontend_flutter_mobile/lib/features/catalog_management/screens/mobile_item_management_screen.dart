@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart' as currency_utils;
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
+import '../../pos/utils/item_list_options.dart';
 import 'mobile_create_item_screen.dart';
 
 /// Admin item/product-management screen — create/edit/delete the products
@@ -38,6 +41,12 @@ class _MobileItemManagementScreenState
   final TextEditingController _searchCtl = TextEditingController();
   final Set<int> _selected = {};
   bool _loadingAll = false;
+
+  /// Which items are listed (all / active / inactive) and how they're
+  /// ordered — both act on the loaded list on the client, after search. The
+  /// sort opens as "All": price, then stock, then name.
+  ItemStatusFilter _statusFilter = ItemStatusFilter.all;
+  ItemSort _sort = ItemSort.all;
 
   @override
   void initState() {
@@ -132,7 +141,7 @@ class _MobileItemManagementScreenState
     final state = ref.watch(productsProvider);
     final query = _searchCtl.text.trim().toLowerCase();
     final currencyCode = currency_utils.watchCurrency(ref);
-    final products = query.isEmpty
+    final searched = query.isEmpty
         ? state.products
         : state.products
             .where(
@@ -143,6 +152,9 @@ class _MobileItemManagementScreenState
                   p.barcode.toLowerCase().contains(query),
             )
             .toList();
+    // Active / Inactive narrows the search result, then the sort orders it.
+    // Rows show the English name, so that is the name the sort follows.
+    final products = _sort.apply(_statusFilter.apply(searched), AppLanguage.en);
 
     return Scaffold(
       appBar: AppBar(
@@ -192,6 +204,65 @@ class _MobileItemManagementScreenState
                 ),
               ),
             ),
+          ),
+          // All / Active / Inactive.
+          PosChipRow(
+            children: [
+              PosFilterChip(
+                label: l10n.commonAll,
+                selected: _statusFilter == ItemStatusFilter.all,
+                onTap: () => setState(() => _statusFilter = ItemStatusFilter.all),
+              ),
+              PosFilterChip(
+                label: l10n.commonActive,
+                selected: _statusFilter == ItemStatusFilter.active,
+                onTap: () =>
+                    setState(() => _statusFilter = ItemStatusFilter.active),
+              ),
+              PosFilterChip(
+                label: l10n.commonInactive,
+                selected: _statusFilter == ItemStatusFilter.inactive,
+                onTap: () =>
+                    setState(() => _statusFilter = ItemStatusFilter.inactive),
+              ),
+            ],
+          ),
+          // Sort by: independent on/off switches; "All" turns all three on, or
+          // all three off when they already are (see ItemSort).
+          PosChipRow(
+            children: [
+              Text(
+                l10n.itemManagementSortByLabel,
+                style: TextStyle(
+                  fontSize: PosTheme.fontSizeSm,
+                  fontWeight: FontWeight.bold,
+                  color: PosTheme.textSecondaryOf(context),
+                ),
+              ),
+              PosFilterChip(
+                label: l10n.commonAll,
+                selected: _sort.isAll,
+                onTap: () => setState(() => _sort = _sort.toggleAll()),
+              ),
+              PosFilterChip(
+                label: l10n.itemManagementSortPrice,
+                selected: _sort.price,
+                onTap: () =>
+                    setState(() => _sort = _sort.copyWith(price: !_sort.price)),
+              ),
+              PosFilterChip(
+                label: l10n.itemManagementSortStock,
+                selected: _sort.stock,
+                onTap: () =>
+                    setState(() => _sort = _sort.copyWith(stock: !_sort.stock)),
+              ),
+              PosFilterChip(
+                label: l10n.itemManagementSortName,
+                selected: _sort.name,
+                onTap: () =>
+                    setState(() => _sort = _sort.copyWith(name: !_sort.name)),
+              ),
+            ],
           ),
           if (_loadingAll && state.products.isEmpty)
             Expanded(

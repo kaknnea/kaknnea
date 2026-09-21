@@ -9,6 +9,8 @@ import '../providers/shift_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/hover_builder.dart';
+import '../../../core/widgets/hover_button_styles.dart';
 
 class ShiftScreen extends ConsumerStatefulWidget {
   const ShiftScreen({super.key});
@@ -19,11 +21,41 @@ class ShiftScreen extends ConsumerStatefulWidget {
 
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   int? _loadedShiftId;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     Future.microtask(() => ref.read(shiftProvider.notifier).loadCurrentShift());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Loads the next page of cash events when scrolled within 200px of the
+  /// bottom — same trigger the POS product grid uses. The notifier itself
+  /// ignores this while a page is loading or once the last one has arrived.
+  void _onScroll() {
+    if (_loadedShiftId == null || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      ref.read(cashEventProvider.notifier).loadMore();
+    }
+  }
+
+  /// A page that doesn't overflow the viewport leaves nothing to scroll, so
+  /// no scroll event would ever ask for the next one (a tall screen shows a
+  /// whole first page without scrolling). Check once layout is done and keep
+  /// going, page after page, until the list overflows or runs out.
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onScroll();
+    });
   }
 
   @override
@@ -47,11 +79,21 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       _loadedShiftId = null;
     }
     final cashState = ref.watch(cashEventProvider);
+    // Only when the event list actually changed (a page arrived, or the list
+    // was reloaded) — NOT on every isLoadingMore flip, or a failing request
+    // would be retried in a tight loop.
+    ref.listen<CashEventState>(cashEventProvider, (previous, next) {
+      if (previous?.events.length != next.events.length) _loadMoreIfShort();
+    });
     final cur = watchCurrency(ref);
+    final showEventRows = !shiftIsInactive &&
+        !cashState.loading &&
+        cashState.events.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.shiftScreenTitle)),
       body: ListView(
+        controller: _scrollController,
         padding: const EdgeInsets.all(16),
         children: [
           if (shiftIsInactive)
@@ -59,6 +101,9 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               title: context.l10n.shiftScreenNoOpenShiftTitle,
               subtitle: context.l10n.shiftScreenNoOpenShiftSubtitle,
               child: ElevatedButton.icon(
+                // Solid main-color fill: hover darkens it (a main-color tint
+                // would be invisible on itself).
+                style: ButtonStyle(overlayColor: mainColorOverlay(Colors.black)),
                 onPressed: () => _showOpenShiftDialog(context),
                 icon: const Icon(Icons.lock_open),
                 label: Text(context.l10n.shiftScreenOpenShift),
@@ -105,6 +150,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
+                        style: _outlinedHoverStyle,
                         onPressed: () => _showCashEventDialog(
                           context,
                           currentShift.id,
@@ -114,6 +160,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         label: Text(context.l10n.shiftScreenCashIn),
                       ),
                       OutlinedButton.icon(
+                        style: _outlinedHoverStyle,
                         onPressed: () => _showCashEventDialog(
                           context,
                           currentShift.id,
@@ -123,6 +170,9 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         label: Text(context.l10n.shiftScreenCashOut),
                       ),
                       ElevatedButton.icon(
+                        style: ButtonStyle(
+                          overlayColor: mainColorOverlay(Colors.black),
+                        ),
                         onPressed: () => _showCloseShiftDialog(context),
                         icon: const Icon(Icons.task_alt),
                         label: Text(context.l10n.shiftScreenCloseShift),
@@ -144,22 +194,10 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               Text(context.l10n.shiftScreenNoCashEvents)
             else
               ...cashState.events.map(
-                (event) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: PosTheme.primaryGreenLight,
-                    child: Icon(
-                      event.type == CashEventType.cashOut
-                          ? Icons.arrow_upward
-                          : Icons.arrow_downward,
-                      color: PosTheme.primaryGreen,
-                    ),
-                  ),
-                  title: Text(event.type.label),
-                  subtitle: Text(event.reason),
-                  trailing: Text(formatAmount(event.amount, cur)),
-                ),
+                (event) => _CashEventTile(event: event, currency: cur),
               ),
+            // More pages exist — the next one loads as this scrolls into view.
+            if (showEventRows && cashState.hasMore) const _LoadMoreIndicator(),
           ],
         ],
       ),
@@ -395,6 +433,88 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             child: Text(context.l10n.commonSave),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Main-color border and tint on hover/press for the theme's grey outlined
+/// buttons (Cash In / Cash Out). Only hover state is overridden, so their
+/// resting look stays the theme's.
+final ButtonStyle _outlinedHoverStyle = ButtonStyle(
+  overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+  side: mainColorHoverSide(),
+);
+
+/// One cash-event row, highlighted in the main color while the mouse is over
+/// it. The row isn't tappable, so it keeps the normal arrow cursor.
+class _CashEventTile extends StatelessWidget {
+  const _CashEventTile({required this.event, required this.currency});
+
+  final CashEvent event;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    return HoverBuilder(
+      cursor: SystemMouseCursors.basic,
+      builder: (context, hovered) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Bleeds 8px past the row on each side so the highlight has room
+          // around the content, which stays exactly where it was.
+          Positioned.fill(
+            left: -8,
+            right: -8,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              decoration: BoxDecoration(
+                color: hovered
+                    ? PosTheme.primaryGreen.withValues(alpha: 0.08)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+              ),
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(
+              backgroundColor: PosTheme.primaryGreenLight,
+              child: Icon(
+                event.type == CashEventType.cashOut
+                    ? Icons.arrow_upward
+                    : Icons.arrow_downward,
+                color: PosTheme.primaryGreen,
+              ),
+            ),
+            title: Text(event.type.label),
+            subtitle: Text(event.reason),
+            trailing: Text(formatAmount(event.amount, currency)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Spinner at the bottom of the list while more cash events remain — same
+/// idea as the POS product grid's load-more tile.
+class _LoadMoreIndicator extends StatelessWidget {
+  const _LoadMoreIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: PosTheme.primaryGreen,
+          ),
+        ),
       ),
     );
   }

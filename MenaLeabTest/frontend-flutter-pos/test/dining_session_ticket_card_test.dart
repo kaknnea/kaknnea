@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/core/providers/company_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
@@ -298,6 +300,38 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
+  tearDown(() => PosTheme.applyMainColor(const Color(0xFF009688)));
+
+  testWidgets(
+    'hovering the card highlights its border in the configured main color, '
+    'not a fixed one',
+    (tester) async {
+      const orange = Color(0xFFFF9800);
+      PosTheme.applyMainColor(orange);
+
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: [HeldOrder(id: 101, status: 'open')],
+        onOrderTap: (_) {},
+      );
+
+      Color borderColor() => ((tester
+              .widget<Card>(find.byType(Card))
+              .shape! as RoundedRectangleBorder)
+          .side
+          .color);
+      expect(borderColor(), isNot(orange));
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(Card)));
+      await tester.pumpAndSettle();
+
+      expect(borderColor(), orange);
+    },
+  );
 
   testWidgets(
     'a table session with 3 Sales renders as one card, with every order number visible',
@@ -327,7 +361,35 @@ void main() {
     },
   );
 
-  testWidgets('tapping a still-open order chip resumes that single Sale', (tester) async {
+  testWidgets(
+    'an order chip sets no hover/splash color of its own, so it inherits '
+    "the app's main-color-tinted theme default (pos_theme.dart) instead of "
+    "Material's plain gray — same reasoning as the drawer's nav rows",
+    (tester) async {
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: [
+          HeldOrder(id: 101, status: 'open'),
+          HeldOrder(id: 102, status: 'open'),
+          HeldOrder(id: 103, status: 'open'),
+        ],
+        onOrderTap: (_) {},
+      );
+
+      final chip = tester.widget<InkWell>(
+        find.ancestor(
+          of: find.textContaining('#TKT-101'),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(chip.hoverColor, isNull);
+      expect(chip.splashColor, isNull);
+    },
+  );
+
+  testWidgets('tapping a still-open order chip resumes that single Sale',
+      (tester) async {
     HeldOrder? tapped;
     await _pumpCard(
       tester,
@@ -585,10 +647,13 @@ void main() {
         ],
         onOrderTap: (_) {},
         extraOverrides: [
-          companyProfileProvider.overrideWith((ref) async => <String, dynamic>{}),
+          companyProfileProvider
+              .overrideWith((ref) async => <String, dynamic>{}),
           tenderCurrenciesProvider.overrideWith((ref) async => {
-                'USD': const TenderCurrency(code: 'USD', symbol: r'$', ratePerUsd: 1),
-                'KHR': const TenderCurrency(code: 'KHR', symbol: '៛', ratePerUsd: 4100),
+                'USD': const TenderCurrency(
+                    code: 'USD', symbol: r'$', ratePerUsd: 1),
+                'KHR': const TenderCurrency(
+                    code: 'KHR', symbol: '៛', ratePerUsd: 4100),
               }),
         ],
       );

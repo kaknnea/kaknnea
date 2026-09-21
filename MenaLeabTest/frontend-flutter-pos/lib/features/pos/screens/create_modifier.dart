@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/modifier_models.dart';
 import '../providers/modifier_provider.dart';
+import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -33,8 +34,6 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
   final List<ModifierOptionControllers> _options = [];
   final List<int> _deletedOptionIds = [];
 
-  static const Color primaryGreen = Color(0xFF8BCB3F);
-  static const Color darkGreen = Color(0xFF73B52E);
   static const double fieldHeight = 84;
 
   late String _initialSnapshot;
@@ -184,8 +183,8 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
               },
               child: Text(
                 context.l10n.createModifierDiscardChangesButton,
-                style: const TextStyle(
-                  color: darkGreen,
+                style: TextStyle(
+                  color: PosTheme.primaryGreenDark,
                 ),
               ),
             ),
@@ -467,11 +466,11 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Center(
+                                Center(
                                   child: CircleAvatar(
                                     radius: 55,
-                                    backgroundColor: primaryGreen,
-                                    child: Icon(
+                                    backgroundColor: PosTheme.primaryGreen,
+                                    child: const Icon(
                                       Icons.description_outlined,
                                       size: 58,
                                       color: Colors.white,
@@ -496,7 +495,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                 TextButton.icon(
                                   onPressed: state.isSaving ? null : _addOption,
                                   style: TextButton.styleFrom(
-                                    foregroundColor: darkGreen,
+                                    foregroundColor: PosTheme.primaryGreenDark,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
                                       vertical: 14,
@@ -524,7 +523,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                     context.l10n.createModifierRequiredSubtitle,
                                   ),
                                   value: _isRequired,
-                                  activeThumbColor: primaryGreen,
+                                  activeThumbColor: PosTheme.primaryGreen,
                                   onChanged: state.isSaving
                                       ? null
                                       : (value) {
@@ -543,7 +542,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                                         .l10n.createModifierMultiSelectSubtitle,
                                   ),
                                   value: _multiSelect,
-                                  activeThumbColor: primaryGreen,
+                                  activeThumbColor: PosTheme.primaryGreen,
                                   onChanged: state.isSaving
                                       ? null
                                       : (value) {
@@ -607,7 +606,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                             ElevatedButton(
                               onPressed: state.isSaving ? null : _saveModifier,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: primaryGreen,
+                                backgroundColor: PosTheme.primaryGreen,
                                 foregroundColor: Colors.white,
                                 elevation: 3,
                                 minimumSize: const Size(85, 52),
@@ -860,9 +859,9 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
           color: Color(0xFFD6D6D6),
         ),
       ),
-      focusedBorder: const UnderlineInputBorder(
+      focusedBorder: UnderlineInputBorder(
         borderSide: BorderSide(
-          color: primaryGreen,
+          color: PosTheme.primaryGreen,
           width: 2,
         ),
       ),

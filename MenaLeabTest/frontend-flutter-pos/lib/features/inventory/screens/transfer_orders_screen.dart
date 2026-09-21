@@ -300,10 +300,10 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 22,
-                backgroundColor: Color(0xFF99D267),
-                child: Icon(Icons.swap_horiz, color: Colors.white),
+                backgroundColor: PosTheme.primaryGreen,
+                child: const Icon(Icons.swap_horiz, color: Colors.white),
               ),
               const SizedBox(width: 18),
               Expanded(

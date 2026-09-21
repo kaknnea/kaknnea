@@ -408,10 +408,10 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 22,
-                backgroundColor: Color(0xFF99D267),
-                child: Icon(Icons.person, color: Colors.white),
+                backgroundColor: PosTheme.primaryGreen,
+                child: const Icon(Icons.person, color: Colors.white),
               ),
               const SizedBox(width: 18),
               Expanded(

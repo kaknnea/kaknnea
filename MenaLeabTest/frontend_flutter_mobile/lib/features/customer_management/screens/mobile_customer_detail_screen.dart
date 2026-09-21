@@ -6,6 +6,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
+import '../../../core/widgets/scroll_to_top_button.dart';
 import '../../pos/models/customer_models.dart';
 import '../../pos/models/loyalty_models.dart';
 import '../../pos/services/customer_service.dart';
@@ -55,13 +56,83 @@ class _MobileCustomerDetailScreenState
   bool _loading = true;
   String? _error;
 
+  final ScrollController _scrollController = ScrollController();
+
+  /// Purchase history loads a page at a time, like the POS catalog: this
+  /// many sales per request, the next page as the list is scrolled.
+  static const int _historyPageSize = 15;
+  int _historyPage = 0;
+  bool _historyHasMore = false;
+  bool _historyLoadingMore = false;
+
+  // Bumped on every _load(). A next-page request still in flight when the
+  // screen reloads is discarded instead of appended onto the fresh list.
+  int _loadGeneration = 0;
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     Future.microtask(_load);
   }
 
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Loads the next page of purchase history when scrolled within 200px of
+  /// the bottom — same trigger the POS product grid uses.
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _loadMoreHistory();
+    }
+  }
+
+  /// A page that doesn't overflow the viewport leaves nothing to scroll, so
+  /// no scroll event would ever ask for the next one. Check once layout is
+  /// done and keep going until the list overflows or runs out.
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onScroll();
+    });
+  }
+
+  Future<void> _loadMoreHistory() async {
+    if (_loading || _historyLoadingMore || !_historyHasMore) return;
+    final generation = _loadGeneration;
+    final nextPage = _historyPage + 1;
+    setState(() => _historyLoadingMore = true);
+    try {
+      final page = await ref.read(customerServiceProvider).getCustomerHistoryPage(
+            widget.customerId,
+            page: nextPage,
+            size: _historyPageSize,
+          );
+      if (!mounted || generation != _loadGeneration) return;
+      // A sale landing while the list is scrolled shifts every later page by
+      // one, so a page can repeat the previous page's last row.
+      final known = _history.map((sale) => sale.id).toSet();
+      setState(() {
+        _history = [..._history, ...page.where((sale) => !known.contains(sale.id))];
+        _historyPage = nextPage;
+        _historyLoadingMore = false;
+        // A full page means there may be more; a short one is the last.
+        _historyHasMore = page.length == _historyPageSize;
+      });
+      _loadMoreIfShort();
+    } catch (_) {
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() => _historyLoadingMore = false);
+    }
+  }
+
   Future<void> _load() async {
+    _loadGeneration++;
     setState(() {
       _loading = true;
       _error = null;
@@ -72,7 +143,11 @@ class _MobileCustomerDetailScreenState
     try {
       final service = ref.read(customerServiceProvider);
       final customer = await service.getCustomer(widget.customerId);
-      final history = await service.getCustomerHistory(widget.customerId);
+      final history = await service.getCustomerHistoryPage(
+        widget.customerId,
+        page: 0,
+        size: _historyPageSize,
+      );
       CreditLedgerResponse? ledger;
       try {
         ledger = await service.getCreditLedger(widget.customerId);
@@ -84,7 +159,9 @@ class _MobileCustomerDetailScreenState
       try {
         points = await ref
             .read(loyaltyServiceProvider)
-            .getPointsHistory(widget.customerId);
+            // Just the first page: the loyalty card hands it to the points
+            // history screen, which pages through the rest itself.
+            .getPointsHistoryPage(widget.customerId);
       } catch (_) {
         // Same best-effort convention as the credit ledger above.
       }
@@ -93,10 +170,16 @@ class _MobileCustomerDetailScreenState
       setState(() {
         _customer = customer;
         _history = history;
+        _historyPage = 0;
+        _historyLoadingMore = false;
+        // A full page means there may be more; a short one is the last (and
+        // a backend that ignores page/size sends everything: also done).
+        _historyHasMore = history.length == _historyPageSize;
         _ledger = ledger;
         _pointsHistory = points;
         _loading = false;
       });
+      _loadMoreIfShort();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -157,6 +240,7 @@ class _MobileCustomerDetailScreenState
             IconButton(icon: const Icon(Icons.edit), onPressed: _openEdit),
         ],
       ),
+      floatingActionButton: ScrollToTopButton(controller: _scrollController),
       body: _loading
           ? const FormSectionSkeleton(sectionCount: 3)
           : _error != null
@@ -169,6 +253,7 @@ class _MobileCustomerDetailScreenState
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
+                    controller: _scrollController,
                     padding: const EdgeInsets.all(PosTheme.spacingMd),
                     children: [
                       _InfoCard(customer: _customer!),
@@ -177,6 +262,7 @@ class _MobileCustomerDetailScreenState
                         customerName: _customer!.resolvedDisplayName,
                         points: _customer!.loyaltyPoints,
                         history: _pointsHistory,
+                        customerId: widget.customerId,
                       ),
                       const SizedBox(height: PosTheme.spacingMd),
                       if (_ledger != null) ...[
@@ -189,6 +275,12 @@ class _MobileCustomerDetailScreenState
                         const SizedBox(height: PosTheme.spacingMd),
                       ],
                       _PurchaseHistoryCard(history: _history),
+                      // More pages exist — the next one loads as this scrolls
+                      // into view. Its own ListView child (not part of the
+                      // history Column), so it isn't built — and its spinner
+                      // isn't animating — until you're near the end.
+                      if (_historyHasMore && _history.isNotEmpty)
+                        const _LoadMoreSpinner(),
                     ],
                   ),
                 ),
@@ -374,17 +466,33 @@ class _CreditCard extends ConsumerWidget {
   }
 }
 
-class _CreditSalesCard extends ConsumerWidget {
+class _CreditSalesCard extends ConsumerStatefulWidget {
   const _CreditSalesCard({required this.ledger, required this.onTapSale});
 
   final CreditLedgerResponse ledger;
   final void Function(int saleId) onTapSale;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CreditSalesCard> createState() => _CreditSalesCardState();
+}
+
+class _CreditSalesCardState extends ConsumerState<_CreditSalesCard> {
+  /// Credit sales shown while the card is collapsed ("See all" shows the
+  /// rest).
+  static const int _collapsedCount = 3;
+  bool _showAll = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final entries = ledger.entries.where((e) => e.entryType == 'CREDIT_SALE').toList();
+    final entries =
+        widget.ledger.entries.where((e) => e.entryType == 'CREDIT_SALE').toList();
     final cur = watchCurrency(ref);
+    // Collapsed by default to the first few sales; "See all" / "Hide" toggles
+    // the rest. No button when there's nothing more to show.
+    final canCollapse = entries.length > _collapsedCount;
+    final shown =
+        canCollapse && !_showAll ? entries.take(_collapsedCount).toList() : entries;
 
     return Card(
       elevation: 0,
@@ -397,9 +505,25 @@ class _CreditSalesCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              l10n.customerManagementCreditSalesTitle,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.customerManagementCreditSalesTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                  ),
+                ),
+                if (canCollapse)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: () => setState(() => _showAll = !_showAll),
+                    child: Text(_showAll ? l10n.commonHide : l10n.commonSeeAll),
+                  ),
+              ],
             ),
             const SizedBox(height: PosTheme.spacingMd),
             if (entries.isEmpty)
@@ -408,7 +532,16 @@ class _CreditSalesCard extends ConsumerWidget {
                 style: TextStyle(fontSize: PosTheme.fontSizeSm, color: PosTheme.textHintOf(context)),
               )
             else
-              ...entries.map((e) => _CreditSaleRow(entry: e, currency: cur, onTap: onTapSale)),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  children: shown
+                      .map((e) => _CreditSaleRow(entry: e, currency: cur, onTap: widget.onTapSale))
+                      .toList(),
+                ),
+              ),
           ],
         ),
       ),
@@ -478,6 +611,28 @@ class _CreditSaleRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Spinner at the bottom of a paged list while more rows remain.
+class _LoadMoreSpinner extends StatelessWidget {
+  const _LoadMoreSpinner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: PosTheme.spacingMd),
+      child: Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: PosTheme.primaryGreen,
+          ),
         ),
       ),
     );

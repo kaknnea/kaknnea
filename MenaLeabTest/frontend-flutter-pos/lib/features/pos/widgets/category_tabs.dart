@@ -36,8 +36,7 @@ class CategoryTabs extends ConsumerWidget {
         scrollDirection: Axis.vertical,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         child: Column(
-          children:
-              items.map((cat) => _buildPill(context, cat, lang)).toList(),
+          children: items.map((cat) => _buildPill(context, cat, lang)).toList(),
         ),
       );
     }
@@ -62,25 +61,40 @@ class CategoryTabs extends ConsumerWidget {
     final name = cat?.localizedName(lang) ?? context.l10n.commonAll;
     final isSelected = id == selectedId;
 
-    return GestureDetector(
-      onTap: () => onSelected(id),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? PosTheme.primaryGreen : PosTheme.backgroundPage,
-          borderRadius: BorderRadius.circular(PosTheme.radiusPill),
-          border: Border.all(
-            color: isSelected ? PosTheme.primaryGreen : PosTheme.borderColor,
+    // A plain GestureDetector has no hover/press feedback of its own (no
+    // ink, no theme fallback) — Material + InkWell is what picks up
+    // pos_theme.dart's main-color-tinted hover/splash. An UNSELECTED pill
+    // (already near-white) uses that same theme default; a SELECTED pill
+    // is already a solid primaryGreen fill, so the theme's primaryGreen-
+    // tinted hover would barely register on top of itself — that one gets
+    // its own explicit dark overlay instead, the standard way to show
+    // hover/press on top of an already-branded-colored surface (matches
+    // e.g. FilledButton's own hover-on-a-filled-background treatment).
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => onSelected(id),
+        borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+        hoverColor: isSelected ? Colors.black.withValues(alpha: 0.08) : null,
+        splashColor: isSelected ? Colors.black.withValues(alpha: 0.12) : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? PosTheme.primaryGreen : PosTheme.backgroundPage,
+            borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+            border: Border.all(
+              color: isSelected ? PosTheme.primaryGreen : PosTheme.borderColor,
+            ),
           ),
-        ),
-        child: Center(
-          child: Text(
-            name,
-            style: TextStyle(
-              color: isSelected ? Colors.white : PosTheme.textSecondary,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              fontSize: 13,
+          child: Center(
+            child: Text(
+              name,
+              style: TextStyle(
+                color: isSelected ? Colors.white : PosTheme.textSecondary,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                fontSize: 13,
+              ),
             ),
           ),
         ),

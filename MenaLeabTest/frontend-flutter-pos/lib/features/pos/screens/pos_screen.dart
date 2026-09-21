@@ -464,24 +464,31 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
         const PhoneScannerReceiverButton(),
         // Customer display pairing icon
         const CustomerDisplayStatusButton(),
-        PopupMenuButton<AppLanguage>(
-          key: const Key('language_switcher'),
-          tooltip: l10n.languageLabel,
-          icon: const Icon(Icons.language, color: Colors.white),
-          initialValue: ref.watch(appLanguageProvider),
-          onSelected: (language) =>
-              ref.read(appLanguageProvider.notifier).setLanguage(language),
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: AppLanguage.en,
-              child: Text(l10n.languageEnglish),
-            ),
-            PopupMenuItem(
-              value: AppLanguage.km,
-              child: Text(l10n.languageKhmer),
-            ),
-          ],
-        ),
+        Builder(builder: (context) {
+          final currentLanguage = ref.watch(appLanguageProvider);
+          return PopupMenuButton<AppLanguage>(
+            key: const Key('language_switcher'),
+            tooltip: l10n.languageLabel,
+            icon: const Icon(Icons.language, color: Colors.white),
+            initialValue: currentLanguage,
+            onSelected: (language) =>
+                ref.read(appLanguageProvider.notifier).setLanguage(language),
+            itemBuilder: (context) => [
+              _languageMenuItem(
+                context: context,
+                value: AppLanguage.en,
+                label: l10n.languageEnglish,
+                current: currentLanguage,
+              ),
+              _languageMenuItem(
+                context: context,
+                value: AppLanguage.km,
+                label: l10n.languageKhmer,
+                current: currentLanguage,
+              ),
+            ],
+          );
+        }),
         // IconButton(
         //   icon: const Icon(
         //     Icons.settings_outlined,
@@ -509,6 +516,49 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
           ),
         ),
       ],
+    );
+  }
+
+  /// One row of the language menu. The row for the language currently in
+  /// use gets a SOLID (opaque) main-color background — a persistent "this
+  /// is the active selection" indicator, not a hover/press effect — so it
+  /// deliberately does NOT reuse `Theme.of(context).hoverColor`/
+  /// `.splashColor` (see `pos_theme.dart`'s doc comment on those: they're
+  /// tuned as translucent, transient interaction-state overlays shared by
+  /// every button/list row in the app, which is too faint for "this is
+  /// permanently selected" and would be wrong to make opaque globally,
+  /// since that would also solidify every press-and-hold elsewhere).
+  ///
+  /// `PopupMenuButton.initialValue` already paints a translucent
+  /// `Theme.of(context).highlightColor` box behind whichever item
+  /// `represents` it (see Flutter's `_PopupMenuState.build` /
+  /// `PopupMenuEntry.represents`) — this row's own opaque, full-bleed
+  /// background sits on top of that and completely covers it, so nothing
+  /// double-tints; `padding: EdgeInsets.zero` on the [PopupMenuItem] itself
+  /// is required for "full-bleed": otherwise that padding is unpainted and
+  /// would let the translucent layer peek through at the edges.
+  PopupMenuItem<AppLanguage> _languageMenuItem({
+    required BuildContext context,
+    required AppLanguage value,
+    required String label,
+    required AppLanguage current,
+  }) {
+    final bool selected = value == current;
+    return PopupMenuItem(
+      value: value,
+      padding: EdgeInsets.zero,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        color: selected ? PosTheme.primaryGreen : Colors.transparent,
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : PosTheme.textPrimaryOf(context),
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -804,65 +854,109 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
 
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(
-                        PosTheme.radiusPill,
-                      ),
-                      onTap: () {
-                        _applyCategory(
-                          isAllCategory ? null : category.id,
-                        );
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeInOut,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? PosTheme.primaryGreen
-                              : PosTheme.backgroundPageOf(
-                                  context,
-                                ),
-                          borderRadius: BorderRadius.circular(
-                            PosTheme.radiusPill,
-                          ),
-                          border: Border.all(
-                            color: isSelected
-                                ? PosTheme.primaryGreen
-                                : PosTheme.borderColorOf(
-                                    context,
-                                  ),
-                            width: 1,
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            category.localizedName(language),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? Colors.white
-                                  : PosTheme.textSecondaryOf(
-                                      context,
-                                    ),
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  child: _CategoryPill(
+                    label: category.localizedName(language),
+                    isSelected: isSelected,
+                    onTap: () {
+                      _applyCategory(
+                        isAllCategory ? null : category.id,
+                      );
+                    },
                   ),
                 );
               },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One category pill in [_CategoryFilterBar].
+///
+/// Tracks its own hover state and recolors the pill itself, rather than
+/// relying on `InkWell.hoverColor`: an InkWell paints its hover/splash on the
+/// `Material` *behind* its child, and this pill's fill is an opaque child, so
+/// that tint would sit hidden underneath it.
+class _CategoryPill extends StatefulWidget {
+  const _CategoryPill({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  State<_CategoryPill> createState() => _CategoryPillState();
+}
+
+class _CategoryPillState extends State<_CategoryPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isSelected = widget.isSelected;
+
+    final Color fill;
+    final Color border;
+    final Color textColor;
+    if (isSelected) {
+      // Already the solid main color, so a main-color hover tint would be
+      // invisible on itself — darken it instead.
+      fill = _hovered
+          ? Color.alphaBlend(
+              Colors.black.withValues(alpha: 0.08),
+              PosTheme.primaryGreen,
+            )
+          : PosTheme.primaryGreen;
+      border = fill;
+      textColor = Colors.white;
+    } else {
+      final Color base = PosTheme.backgroundPageOf(context);
+      fill = _hovered
+          ? Color.alphaBlend(
+              PosTheme.primaryGreen.withValues(alpha: 0.10),
+              base,
+            )
+          : base;
+      border =
+          _hovered ? PosTheme.primaryGreen : PosTheme.borderColorOf(context);
+      textColor =
+          _hovered ? PosTheme.primaryGreen : PosTheme.textSecondaryOf(context);
+    }
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+        onTap: widget.onTap,
+        onHover: (hovering) => setState(() => _hovered = hovering),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+            border: Border.all(color: border, width: 1),
+          ),
+          child: Center(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: textColor,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                fontSize: 13,
+              ),
             ),
           ),
         ),

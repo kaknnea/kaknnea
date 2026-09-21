@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
@@ -297,6 +299,95 @@ void main() {
       find.descendant(
         of: find.byType(ProductGrid),
         matching: find.text('Tea'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'hovering a category pill recolors the pill itself (an InkWell hover '
+      'tint would sit hidden behind the pill\'s own opaque fill)',
+      (final WidgetTester tester) async {
+    final FakeProductService service = FakeProductService(
+      [Product.sample().copyWith(id: 5, nameEn: 'Coffee', categoryId: 1)],
+      categories: [
+        Category(id: 1, nameEn: 'Coffee', nameKm: 'កាហ្វេ', active: true),
+        Category(id: 2, nameEn: 'Tea', nameKm: 'តែ', active: true),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          productServiceProvider.overrideWithValue(service),
+          cartProvider.overrideWith(
+            (final Ref<CartState> ref) =>
+                CartNotifier(FakeCartService(), WaitingNumberService(), ref),
+          ),
+          orderNotificationsProvider.overrideWith(
+            (final Ref<OrderNotificationsState> ref) =>
+                OrderNotificationsNotifier(ref,
+                    eventsOverride: const Stream.empty()),
+          ),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: SizedBox(width: 800, height: 600, child: PosScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    BoxDecoration pillDecoration(final String label) {
+      final AnimatedContainer container = tester.widget<AnimatedContainer>(
+        find.descendant(
+          of: find.widgetWithText(InkWell, label),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      return container.decoration! as BoxDecoration;
+    }
+
+    Color borderColor(final BoxDecoration d) => (d.border! as Border).top.color;
+
+    final Finder teaPill = find.widgetWithText(InkWell, 'Tea');
+    final Finder allPill = find.widgetWithText(InkWell, 'All');
+
+    final BoxDecoration teaRest = pillDecoration('Tea');
+    final BoxDecoration allRest = pillDecoration('All');
+    // 'All' starts selected: solid main color. 'Tea' does not.
+    expect(allRest.color, PosTheme.primaryGreen);
+    expect(borderColor(teaRest), isNot(PosTheme.primaryGreen));
+
+    final TestGesture mouse =
+        await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+
+    // Unselected pill: main-color border + tinted fill on hover.
+    await mouse.moveTo(tester.getCenter(teaPill));
+    await tester.pumpAndSettle();
+    final BoxDecoration teaHover = pillDecoration('Tea');
+    expect(borderColor(teaHover), PosTheme.primaryGreen);
+    expect(teaHover.color, isNot(teaRest.color));
+
+    // Selected pill: darkens on hover (a main-color tint would be invisible).
+    await mouse.moveTo(tester.getCenter(allPill));
+    await tester.pumpAndSettle();
+    final BoxDecoration allHover = pillDecoration('All');
+    expect(allHover.color, isNot(allRest.color));
+    expect(allHover.color!.computeLuminance(),
+        lessThan(allRest.color!.computeLuminance()));
+    // ...and Tea, no longer hovered, is back to its resting look.
+    expect(pillDecoration('Tea').color, teaRest.color);
+    expect(borderColor(pillDecoration('Tea')), borderColor(teaRest));
+
+    // Hovering doesn't change which category is selected.
+    expect(
+      find.descendant(
+        of: find.byType(ProductGrid),
+        matching: find.text('Coffee'),
       ),
       findsOneWidget,
     );

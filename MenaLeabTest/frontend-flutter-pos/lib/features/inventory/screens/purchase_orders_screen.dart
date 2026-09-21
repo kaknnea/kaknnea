@@ -351,10 +351,10 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 22,
-                backgroundColor: Color(0xFF99D267),
-                child: Icon(Icons.shopping_cart, color: Colors.white),
+                backgroundColor: PosTheme.primaryGreen,
+                child: const Icon(Icons.shopping_cart, color: Colors.white),
               ),
               const SizedBox(width: 18),
               Expanded(

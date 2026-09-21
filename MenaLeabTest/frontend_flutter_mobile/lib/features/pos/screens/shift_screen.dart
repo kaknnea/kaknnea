@@ -32,11 +32,41 @@ class ShiftScreen extends ConsumerStatefulWidget {
 
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   int? _loadedShiftId;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     Future.microtask(() => ref.read(shiftProvider.notifier).loadCurrentShift());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Loads the next page of cash events when scrolled within 200px of the
+  /// bottom — same trigger the POS product grid uses. The notifier itself
+  /// ignores this while a page is loading or once the last one has arrived.
+  void _onScroll() {
+    if (_loadedShiftId == null || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      ref.read(cashEventProvider.notifier).loadMore();
+    }
+  }
+
+  /// A page that doesn't overflow the viewport leaves nothing to scroll, so
+  /// no scroll event would ever ask for the next one (a tall screen shows a
+  /// whole first page without scrolling). Check once layout is done and keep
+  /// going, page after page, until the list overflows or runs out.
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onScroll();
+    });
   }
 
   @override
@@ -58,7 +88,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       _loadedShiftId = null;
     }
     final cashState = ref.watch(cashEventProvider);
+    // Only when the event list actually changed (a page arrived, or the list
+    // was reloaded) — NOT on every isLoadingMore flip, or a failing request
+    // would be retried in a tight loop.
+    ref.listen<CashEventState>(cashEventProvider, (previous, next) {
+      if (previous?.events.length != next.events.length) _loadMoreIfShort();
+    });
     final cur = watchCurrency(ref);
+    final showEventRows =
+        !shiftIsInactive && !cashState.loading && cashState.events.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -76,6 +114,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         ],
       ),
       body: ListView(
+        controller: _scrollController,
         padding: const EdgeInsets.all(PosTheme.spacingMd),
         children: [
           if (shiftIsInactive)
@@ -189,6 +228,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                   trailing: Text(formatAmount(event.amount, cur)),
                 ),
               ),
+            // More pages exist — the next one loads as this scrolls into view.
+            if (showEventRows && cashState.hasMore) const _LoadMoreIndicator(),
           ],
         ],
       ),
@@ -422,6 +463,29 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             child: Text(context.l10n.commonSave),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Spinner at the bottom of the list while more cash events remain — same
+/// idea as the POS product grid's load-more tile.
+class _LoadMoreIndicator extends StatelessWidget {
+  const _LoadMoreIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: PosTheme.spacingMd),
+      child: Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: PosTheme.primaryGreen,
+          ),
+        ),
       ),
     );
   }

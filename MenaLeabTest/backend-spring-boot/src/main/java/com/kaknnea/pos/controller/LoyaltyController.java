@@ -41,8 +41,11 @@ public class LoyaltyController {
 
     @GetMapping("/customers/{customerId}/points")
     @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE') or hasAnyRole('CASHIER', 'ACCOUNTANT', 'OWNER', 'MANAGER')")
-    public LoyaltyDtos.PointsBalanceResponse getPointsBalance(@PathVariable Long customerId) {
-        return loyaltyService.getPointsBalance(customerId);
+    public LoyaltyDtos.PointsBalanceResponse getPointsBalance(@PathVariable Long customerId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        // No page/size → the whole ledger (unchanged); with either → one page of it, newest first.
+        return loyaltyService.getPointsBalance(customerId, page, size);
     }
 
     /**

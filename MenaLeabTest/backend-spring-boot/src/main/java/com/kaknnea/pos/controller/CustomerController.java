@@ -79,8 +79,11 @@ public class CustomerController {
 
     @GetMapping("/{id}/history")
     @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE') or hasAnyRole('ACCOUNTANT', 'OWNER', 'MANAGER')")
-    public List<CustomerDtos.CustomerSaleResponse> history(@PathVariable Long id) {
-        return customerService.history(id);
+    public List<CustomerDtos.CustomerSaleResponse> history(@PathVariable Long id,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        // No page/size → the whole history (unchanged); with either → one page, newest first.
+        return customerService.history(id, page, size);
     }
 
     @GetMapping("/{id}/sales")

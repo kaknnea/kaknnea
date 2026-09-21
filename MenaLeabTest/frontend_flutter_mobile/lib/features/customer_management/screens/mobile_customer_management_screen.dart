@@ -7,8 +7,10 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../pos/models/customer_models.dart';
 import '../../pos/providers/customer_provider.dart';
+import '../../pos/utils/customer_list_options.dart';
 import 'mobile_create_customer_screen.dart';
 import 'mobile_customer_detail_screen.dart';
 
@@ -43,6 +45,10 @@ class _MobileCustomerManagementScreenState
   final TextEditingController _searchCtl = TextEditingController();
   final Set<int> _selected = {};
   Timer? _searchDebounce;
+
+  /// How the list is ordered — one pick from the "Sort by" chips. Acts on
+  /// the loaded list on the client; "All" is the list as loaded.
+  CustomerSort _sort = CustomerSort.all;
 
   @override
   void initState() {
@@ -215,6 +221,39 @@ class _MobileCustomerManagementScreenState
                   ),
                 ),
               ),
+              // Sort by: one pick at a time; "All" is the loaded order.
+              PosChipRow(
+                children: [
+                  Text(
+                    l10n.customerManagementSortByLabel,
+                    style: TextStyle(
+                      fontSize: PosTheme.fontSizeSm,
+                      fontWeight: FontWeight.bold,
+                      color: PosTheme.textSecondaryOf(context),
+                    ),
+                  ),
+                  PosFilterChip(
+                    label: l10n.commonAll,
+                    selected: _sort == CustomerSort.all,
+                    onTap: () => setState(() => _sort = CustomerSort.all),
+                  ),
+                  PosFilterChip(
+                    label: l10n.customerManagementSortPoints,
+                    selected: _sort == CustomerSort.points,
+                    onTap: () => setState(() => _sort = CustomerSort.points),
+                  ),
+                  PosFilterChip(
+                    label: l10n.customerManagementSortName,
+                    selected: _sort == CustomerSort.name,
+                    onTap: () => setState(() => _sort = CustomerSort.name),
+                  ),
+                  PosFilterChip(
+                    label: l10n.customerManagementSortCredit,
+                    selected: _sort == CustomerSort.credit,
+                    onTap: () => setState(() => _sort = CustomerSort.credit),
+                  ),
+                ],
+              ),
               Expanded(child: _buildBody(state, cur)),
             ],
           ),
@@ -273,13 +312,16 @@ class _MobileCustomerManagementScreenState
       );
     }
 
+    // The sort re-orders the loaded list (it never hides anyone).
+    final customers = _sort.apply(state.customers);
+
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView.builder(
         padding: const EdgeInsets.all(PosTheme.spacingMd),
-        itemCount: state.customers.length,
+        itemCount: customers.length,
         itemBuilder: (context, i) =>
-            _buildCustomerRow(state.customers[i], currencyCode),
+            _buildCustomerRow(customers[i], currencyCode),
       ),
     );
   }

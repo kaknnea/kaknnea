@@ -105,6 +105,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonAll => 'All';
 
   @override
+  String get commonSeeAll => 'See all';
+
+  @override
+  String get commonHide => 'Hide';
+
+  @override
+  String get commonBackToTop => 'Back to top';
+
+  @override
   String get commonActive => 'Active';
 
   @override
@@ -1320,6 +1329,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Search by name, phone or email...';
 
   @override
+  String get customerManagementSortAll => 'Sort: All';
+
+  @override
+  String get customerManagementSortPoints => 'Sort: Points';
+
+  @override
+  String get customerManagementSortName => 'Sort: Name';
+
+  @override
+  String get customerManagementSortCredit => 'Sort: Credit';
+
+  @override
   String get customerManagementShowingPrefix => 'Showing';
 
   @override
@@ -2504,6 +2525,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemManagementSearchHint => 'Search items by name or SKU...';
 
   @override
+  String get itemManagementSortByLabel => 'Sort by';
+
+  @override
+  String get itemManagementSortPrice => 'Price';
+
+  @override
+  String get itemManagementSortStock => 'Stock';
+
+  @override
+  String get itemManagementSortName => 'Name';
+
+  @override
+  String get itemManagementStatusFilterAll => 'All statuses';
+
+  @override
   String itemManagementShowingCount(Object shown, Object total) {
     return 'Showing $shown of $total';
   }
@@ -2807,6 +2843,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modifierManagementSearchHint => 'Search modifiers...';
+
+  @override
+  String get modifierManagementFilterRequiredAll => 'Required: All';
+
+  @override
+  String get modifierManagementFilterMultiAll => 'Multiple: All';
+
+  @override
+  String get modifierManagementFilterMulti => 'Allow multiple';
+
+  @override
+  String get modifierManagementFilterSingle => 'Single choice';
 
   @override
   String get modifierManagementSectionHeader => 'Modifier';
@@ -3770,6 +3818,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tableManagementNoResults => 'No tables found';
+
+  @override
+  String get tableManagementStatusFilterAll => 'All statuses';
+
+  @override
+  String get tableManagementStatusAvailable => 'Available';
+
+  @override
+  String get tableManagementStatusOccupied => 'Occupied';
+
+  @override
+  String get tableManagementStatusReserved => 'Reserved';
+
+  @override
+  String get tableManagementStatusOutOfOrder => 'Out of order';
 
   @override
   String tableManagementSeatsCount(Object count) {

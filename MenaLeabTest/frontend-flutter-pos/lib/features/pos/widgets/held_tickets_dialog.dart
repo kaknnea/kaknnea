@@ -11,6 +11,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/hover_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
@@ -619,14 +620,10 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                       ref
                           .read(kitchenTicketStatusProvider.notifier)
                           .ensureLoaded(ticket.id);
-                      return Card(
-                        elevation: 0,
+                      return HoverCard(
                         margin: const EdgeInsets.only(bottom: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusMedium),
-                          side: BorderSide(color: PosTheme.borderColorOf(ctx)),
-                        ),
+                        borderColor: PosTheme.borderColorOf(ctx),
+                        hoverBorderColor: PosTheme.primaryGreen,
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Column(

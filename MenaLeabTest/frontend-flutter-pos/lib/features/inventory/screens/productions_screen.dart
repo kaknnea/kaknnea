@@ -604,10 +604,10 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 22,
-                backgroundColor: Color(0xFF99D267),
-                child: Icon(Icons.precision_manufacturing, color: Colors.white),
+                backgroundColor: PosTheme.primaryGreen,
+                child: const Icon(Icons.precision_manufacturing, color: Colors.white),
               ),
               const SizedBox(width: 18),
               Expanded(
@@ -820,10 +820,10 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
       children: [
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
-          leading: const CircleAvatar(
+          leading: CircleAvatar(
             radius: 22,
-            backgroundColor: Color(0xFF99D267),
-            child: Icon(Icons.receipt_long, color: Colors.white),
+            backgroundColor: PosTheme.primaryGreen,
+            child: const Icon(Icons.receipt_long, color: Colors.white),
           ),
           title: Text(recipe.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           subtitle: Text(

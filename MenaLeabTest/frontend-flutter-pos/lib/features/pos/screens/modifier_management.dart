@@ -8,6 +8,9 @@ import '../providers/modifier_provider.dart';
 import '../providers/product_provider.dart';
 import 'create_modifier.dart';
 import 'modifier_product_assignment_screen.dart';
+import '../../../core/config/pos_theme.dart';
+import '../../../core/widgets/hover_button_styles.dart';
+import '../../../core/widgets/pos_filter_dropdown.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -22,8 +25,6 @@ class ModifierManagement extends ConsumerStatefulWidget {
 }
 
 class _ModifierManagementState extends ConsumerState<ModifierManagement> {
-  static const Color primaryGreen = Color(0xFF8BCB3F);
-
   // Show 10 modifier groups on each page.
   static const int _pageSize = 6;
 
@@ -33,6 +34,12 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
   final Set<int> _selectedModifierIds = {};
 
   final TextEditingController _searchCtl = TextEditingController();
+
+  /// Filters on a group's own settings, applied on top of search: null shows
+  /// every group, true / false keep only the groups where that setting is on
+  /// / off.
+  bool? _requiredFilter;
+  bool? _multiSelectFilter;
 
   @override
   void initState() {
@@ -53,6 +60,51 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
     setState(() {
       _currentPage = 0;
     });
+  }
+
+  void _setRequiredFilter(bool? value) {
+    setState(() {
+      _requiredFilter = value;
+      _currentPage = 0;
+    });
+  }
+
+  void _setMultiSelectFilter(bool? value) {
+    setState(() {
+      _multiSelectFilter = value;
+      _currentPage = 0;
+    });
+  }
+
+  /// Toolbar dropdown: only groups a customer must (or need not) pick from.
+  Widget _buildRequiredFilter() {
+    final l10n = context.l10n;
+    return PosFilterDropdown<bool>(
+      value: _requiredFilter,
+      allLabel: l10n.modifierManagementFilterRequiredAll,
+      options: [
+        PosFilterOption(value: true, label: l10n.commonRequired),
+        PosFilterOption(value: false, label: l10n.commonOptional),
+      ],
+      onChanged: _setRequiredFilter,
+    );
+  }
+
+  /// Toolbar dropdown: only groups that allow picking several options (or
+  /// just one).
+  Widget _buildMultiSelectFilter() {
+    final l10n = context.l10n;
+    return PosFilterDropdown<bool>(
+      value: _multiSelectFilter,
+      allLabel: l10n.modifierManagementFilterMultiAll,
+      options: [
+        PosFilterOption(
+            value: true, label: l10n.modifierManagementFilterMulti),
+        PosFilterOption(
+            value: false, label: l10n.modifierManagementFilterSingle),
+      ],
+      onChanged: _setMultiSelectFilter,
+    );
   }
 
   Future<void> _openCreateModifier() async {
@@ -283,8 +335,18 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                     return nameMatches || optionMatches;
                   }).toList();
 
+            // The Required / multiple-selection filters narrow the search result.
+            final visibleGroups = filteredGroups.where((group) {
+              final requiredFilter = _requiredFilter;
+              final multiSelectFilter = _multiSelectFilter;
+              return (requiredFilter == null ||
+                      group.isRequired == requiredFilter) &&
+                  (multiSelectFilter == null ||
+                      group.multiSelect == multiSelectFilter);
+            }).toList();
+
             return _buildModifierList(
-              filteredGroups,
+              visibleGroups,
             );
           },
         ),
@@ -346,7 +408,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                   ElevatedButton.icon(
                     onPressed: _openCreateModifier,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryGreen,
+                      backgroundColor: PosTheme.primaryGreen,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(165, 54),
                     ),
@@ -429,7 +491,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                       ElevatedButton.icon(
                         onPressed: _openCreateModifier,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryGreen,
+                          backgroundColor: PosTheme.primaryGreen,
                           foregroundColor: Colors.white,
                           minimumSize: const Size(160, 50),
                           shape: RoundedRectangleBorder(
@@ -466,13 +528,20 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(3),
                           ),
+                        ).copyWith(
+                          // Hover / press: a main-color tint and border (the
+                          // icon itself stays red).
+                          overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+                          side: mainColorHoverSide(
+                            _selectedModifierIds.isEmpty
+                                ? Colors.grey.shade300
+                                : Colors.red,
+                          ),
                         ),
                         icon: const Icon(
                           Icons.delete_outline,
                         ),
                       ),
-
-                      const Spacer(),
 
                       if (_selectedModifierIds.isNotEmpty) ...[
                         const SizedBox(width: 12),
@@ -486,41 +555,51 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                           ),
                         ),
                       ],
-
-                      const Spacer(),
-
-                      // Search box in the top-right corner of the card.
-                      SizedBox(
-                        width: 260,
-                        height: 42,
-                        child: TextField(
-                          controller: _searchCtl,
-                          onChanged: _search,
-                          decoration: InputDecoration(
-                            hintText: context.l10n.modifierManagementSearchHint,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            suffixIcon: _searchCtl.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () {
-                                      _searchCtl.clear();
-                                      _search('');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: const Color(0xFFF7F7F7),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide.none,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _buildRequiredFilter(),
+                            _buildMultiSelectFilter(),
+                            // Search box in the top-right corner of the card.
+                            SizedBox(
+                              width: 260,
+                              height: 42,
+                              child: TextField(
+                                controller: _searchCtl,
+                                onChanged: _search,
+                                decoration: InputDecoration(
+                                  hintText: context.l10n.modifierManagementSearchHint,
+                                  prefixIcon: const Icon(Icons.search, size: 20),
+                                  suffixIcon: _searchCtl.text.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear, size: 18),
+                                          onPressed: () {
+                                            _searchCtl.clear();
+                                            _search('');
+                                          },
+                                        )
+                                      : null,
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F7F7),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 0,
+                                    horizontal: 12,
+                                  ),
+                                  isDense: true,
+                                ),
+                                style: const TextStyle(fontSize: 14),
+                              ),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 0,
-                              horizontal: 12,
-                            ),
-                            isDense: true,
-                          ),
-                          style: const TextStyle(fontSize: 14),
+                          ],
                         ),
                       ),
                     ],
@@ -667,10 +746,10 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                     ),
                     child: Row(
                       children: [
-                        const CircleAvatar(
+                        CircleAvatar(
                           radius: 24,
-                          backgroundColor: Color(0xFF99D267),
-                          child: Icon(
+                          backgroundColor: PosTheme.primaryGreen,
+                          child: const Icon(
                             Icons.description_outlined,
                             color: Colors.white,
                           ),

@@ -105,6 +105,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonAll => 'All';
 
   @override
+  String get commonSeeAll => 'See all';
+
+  @override
+  String get commonHide => 'Hide';
+
+  @override
+  String get commonBackToTop => 'Back to top';
+
+  @override
   String get commonActive => 'Active';
 
   @override
@@ -1445,6 +1454,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Search by name, phone or email...';
 
   @override
+  String get customerManagementSortByLabel => 'Sort by';
+
+  @override
+  String get customerManagementSortPoints => 'Points';
+
+  @override
+  String get customerManagementSortName => 'Name';
+
+  @override
+  String get customerManagementSortCredit => 'Credit';
+
+  @override
   String get customerManagementShowingPrefix => 'Showing';
 
   @override
@@ -2609,6 +2630,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemManagementNoItemsFound => 'No items found';
 
   @override
+  String get itemManagementSortByLabel => 'Sort by';
+
+  @override
+  String get itemManagementSortPrice => 'Price';
+
+  @override
+  String get itemManagementSortStock => 'Stock';
+
+  @override
+  String get itemManagementSortName => 'Name';
+
+  @override
   String get itemManagementNoCategorySet => 'No category set';
 
   @override
@@ -3741,6 +3774,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tableManagementNoResults => 'No tables found';
+
+  @override
+  String get tableManagementStatusAvailable => 'Available';
+
+  @override
+  String get tableManagementStatusOccupied => 'Occupied';
+
+  @override
+  String get tableManagementStatusReserved => 'Reserved';
+
+  @override
+  String get tableManagementStatusOutOfOrder => 'Out of order';
 
   @override
   String tableManagementSeatsCount(Object count) {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/pos_theme.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/lan_address.dart';
@@ -209,9 +210,9 @@ class _PhoneScannerReceiverButtonState
         return AlertDialog(
           title: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.phone_android,
-                color: Colors.green,
+                color: PosTheme.primaryGreen,
               ),
               const SizedBox(width: 10),
               Text(dialogContext.l10n.phoneScannerDialogTitle),

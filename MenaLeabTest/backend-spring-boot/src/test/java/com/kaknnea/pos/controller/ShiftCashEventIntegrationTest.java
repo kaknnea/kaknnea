@@ -790,6 +790,81 @@ class ShiftCashEventIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    /**
+     * The shift screen pages through a shift's cash events like the POS grid
+     * pages through the catalog: no page/size is the whole list, unchanged;
+     * with either, one newest-first slice, and a short page marks the end.
+     */
+    @Test
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE", "PERM_POS_SALE"})
+    void cashEvents_canBePagedNewestFirst_andUnpagedStillReturnsEverything() throws Exception {
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingCash\":50.00}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long shiftId = asLong(openShiftResult.getResponse().getContentAsString(), "id");
+        for (int i = 1; i <= 5; i++) {
+            mockMvc.perform(post("/api/shifts/" + shiftId + "/cash-events")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"type\":\"CASH_IN\",\"amount\":" + i + ".00,\"reason\":\"paged " + i + "\"}"))
+                    .andExpect(status().isOk());
+        }
+        String url = "/api/shifts/" + shiftId + "/cash-events";
+
+        // No page/size: everything (the shift-open event + the 5 above).
+        JsonNode all = objectMapper.readTree(mockMvc.perform(get(url))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        org.junit.jupiter.api.Assertions.assertEquals(6, all.size());
+
+        // size 4: a full first page, then the short last page, then empty.
+        JsonNode page0 = pageOf(url, 0, 4);
+        JsonNode page1 = pageOf(url, 1, 4);
+        JsonNode page2 = pageOf(url, 2, 4);
+        org.junit.jupiter.api.Assertions.assertEquals(4, page0.size());
+        org.junit.jupiter.api.Assertions.assertEquals(2, page1.size());
+        org.junit.jupiter.api.Assertions.assertEquals(0, page2.size());
+
+        // Newest first, no gaps and no repeats across the page boundary: the
+        // pages joined together are exactly the whole set, ids strictly
+        // descending (ids grow with creation order).
+        java.util.List<Long> pagedIds = new java.util.ArrayList<>();
+        page0.forEach(n -> pagedIds.add(n.get("id").asLong()));
+        page1.forEach(n -> pagedIds.add(n.get("id").asLong()));
+        java.util.List<Long> allIds = new java.util.ArrayList<>();
+        all.forEach(n -> allIds.add(n.get("id").asLong()));
+        org.junit.jupiter.api.Assertions.assertEquals(new java.util.HashSet<>(allIds),
+                new java.util.HashSet<>(pagedIds));
+        org.junit.jupiter.api.Assertions.assertEquals(6, new java.util.HashSet<>(pagedIds).size());
+        for (int i = 1; i < pagedIds.size(); i++) {
+            org.junit.jupiter.api.Assertions.assertTrue(pagedIds.get(i - 1) > pagedIds.get(i),
+                    "expected newest-first ids, got " + pagedIds);
+        }
+        org.junit.jupiter.api.Assertions.assertEquals("paged 5", page0.get(0).get("reason").asText());
+
+        // Either param alone still pages: page only → default size, size only → page 0.
+        org.junit.jupiter.api.Assertions.assertEquals(6, pageOfPageOnly(url, 0).size());
+        org.junit.jupiter.api.Assertions.assertEquals(2,
+                objectMapper.readTree(mockMvc.perform(get(url).param("size", "2"))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()).size());
+    }
+
+    private JsonNode pageOf(String url, int page, int size) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get(url)
+                        .param("page", String.valueOf(page))
+                        .param("size", String.valueOf(size)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private JsonNode pageOfPageOnly(String url, int page) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get(url).param("page", String.valueOf(page)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
     private Long asLong(String json, String key) throws Exception {
         JsonNode root = objectMapper.readTree(json);
         return root.get(key).asLong();

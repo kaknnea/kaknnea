@@ -16,6 +16,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -135,14 +137,55 @@ public class LoyaltyService {
         return pointsTransactionRepository.sumPointsBySaleIdAndType(saleId, "EARN");
     }
 
+    /** Page size for {@link #getPointsBalance(Long, Integer, Integer)} when the caller sends a page but no size. */
+    private static final int POINTS_HISTORY_DEFAULT_PAGE_SIZE = 15;
+    /**
+     * Upper bound for one page of a customer's points ledger. Generous on
+     * purpose, matching the other paged lists, so a client that re-fetches
+     * everything it has scrolled through in one request still fits.
+     */
+    private static final int POINTS_HISTORY_MAX_PAGE_SIZE = 500;
+
     @Transactional(readOnly = true)
     public LoyaltyDtos.PointsBalanceResponse getPointsBalance(Long customerId) {
+        return getPointsBalance(customerId, null, null);
+    }
+
+    /**
+     * The customer's points balance plus their ledger, optionally one page
+     * of it at a time (the history screen loads a first page and fetches
+     * more as the cashier scrolls). The balance is always the full current
+     * balance; only {@code history} is sliced.
+     *
+     * With neither {@code page} nor {@code size} the ledger is the WHOLE
+     * history, exactly as before — {@link #getPointsBalance(Long)}'s other
+     * callers rely on that. With either, the same rows come back newest
+     * first, sliced. {@code id} is the tie-break so two rows with the same
+     * {@code createdAt} can't swap places between requests and get skipped or
+     * shown twice across pages. A page past the end is simply empty, and a
+     * short page (fewer than {@code size}) is how the client knows it
+     * reached the end.
+     */
+    @Transactional(readOnly = true)
+    public LoyaltyDtos.PointsBalanceResponse getPointsBalance(Long customerId, Integer page, Integer size) {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ApiException("Customer not found"));
         LoyaltyDtos.PointsBalanceResponse response = new LoyaltyDtos.PointsBalanceResponse();
         response.setCustomerId(customer.getId());
         response.setLoyaltyPoints(customer.getLoyaltyPoints());
-        response.setHistory(pointsTransactionRepository.findByCustomerIdOrderByCreatedAtDesc(customerId).stream()
+        List<PointsTransaction> history;
+        if (page == null && size == null) {
+            history = pointsTransactionRepository.findByCustomerIdOrderByCreatedAtDesc(customerId);
+        } else {
+            int safeSize = Math.min(Math.max(size == null ? POINTS_HISTORY_DEFAULT_PAGE_SIZE : size, 1),
+                    POINTS_HISTORY_MAX_PAGE_SIZE);
+            int safePage = Math.max(page == null ? 0 : page, 0);
+            history = pointsTransactionRepository.findByCustomerId(customerId,
+                    PageRequest.of(safePage, safeSize,
+                            Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))))
+                    .getContent();
+        }
+        response.setHistory(history.stream()
                 .map(this::toTransactionResponse)
                 .toList());
         return response;

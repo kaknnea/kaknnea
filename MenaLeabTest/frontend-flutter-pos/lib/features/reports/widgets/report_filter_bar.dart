@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/hover_builder.dart';
 import '../models/report_models.dart';
 
 /// Immutable filter state driven by [ReportFilterBar]. Screens hold one of
@@ -44,7 +45,8 @@ class ReportFilterState {
   factory ReportFilterState.initial() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    return ReportFilterState(period: ReportPeriod.today, from: today, to: today);
+    return ReportFilterState(
+        period: ReportPeriod.today, from: today, to: today);
   }
 
   ReportFilterState copyWith({
@@ -202,7 +204,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
   }
 
   void _shiftRange(int direction) {
-    final rangeLength = widget.value.to.difference(widget.value.from).inDays + 1;
+    final rangeLength =
+        widget.value.to.difference(widget.value.from).inDays + 1;
     final shift = Duration(days: rangeLength * direction);
     _apply(widget.value.copyWith(
       period: ReportPeriod.custom,
@@ -216,7 +219,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
-      initialDateRange: DateTimeRange(start: widget.value.from, end: widget.value.to),
+      initialDateRange:
+          DateTimeRange(start: widget.value.from, end: widget.value.to),
     );
     if (range == null) return;
     _apply(widget.value.copyWith(
@@ -232,7 +236,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
     final overlay = Overlay.of(context);
     final overlayBox = overlay.context.findRenderObject() as RenderBox;
     final anchorBox = anchorKey.currentContext!.findRenderObject() as RenderBox;
-    final anchorOffset = anchorBox.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final anchorOffset =
+        anchorBox.localToGlobal(Offset.zero, ancestor: overlayBox);
     final anchorSize = anchorBox.size;
     final screenSize = overlayBox.size;
 
@@ -275,7 +280,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
           borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
           border: Border.all(color: PosTheme.dividerColor),
           boxShadow: const [
-            BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6)),
+            BoxShadow(
+                color: Colors.black26, blurRadius: 16, offset: Offset(0, 6)),
           ],
         ),
         child: child,
@@ -283,28 +289,56 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
     );
   }
 
-  Widget _menuItem(String label, {required VoidCallback onTap, bool selected = false}) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: selected ? PosTheme.primaryGreenDark : PosTheme.textPrimary,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+  Widget _menuItem(String label,
+      {required VoidCallback onTap, bool selected = false}) {
+    // HoverBuilder, not InkWell.overlayColor: this row's own fill sits as
+    // an InkWell *child* (needed to also show the persistent "selected"
+    // tint), and a child's fill — even nominally transparent — paints in
+    // front of the Material's own ink layer rather than blending with it,
+    // so an InkWell hover tint here would render invisible. Tracking
+    // hover explicitly and painting the fill directly sidesteps that
+    // (see core/widgets/hover_builder.dart's own doc comment).
+    return HoverBuilder(
+      builder: (context, hovered) {
+        final Color background = selected
+            ? PosTheme.primaryGreen.withValues(alpha: hovered ? 0.14 : 0.08)
+            : hovered
+                ? PosTheme.primaryGreen.withValues(alpha: 0.08)
+                : Colors.transparent;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            // Marks the active entry with a persistent tint, not just the
+            // check + bold text below — same convention every other
+            // "selected" indicator in the app pairs (filter chips, the
+            // table picker's selected tile) — and darkens further on
+            // hover so a selected row still visibly responds to the
+            // pointer.
+            color: background,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: selected
+                          ? PosTheme.primaryGreenDark
+                          : PosTheme.textPrimary,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                  ),
                 ),
-              ),
+                if (selected)
+                  Icon(Icons.check, size: 16, color: PosTheme.primaryGreenDark),
+              ],
             ),
-            if (selected)
-              Icon(Icons.check, size: 16, color: PosTheme.primaryGreenDark),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -373,7 +407,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
     int toHour = widget.value.toHour;
     final fromController =
         TextEditingController(text: fromHour.toString().padLeft(2, '0'));
-    final toController = TextEditingController(text: toHour.toString().padLeft(2, '0'));
+    final toController =
+        TextEditingController(text: toHour.toString().padLeft(2, '0'));
 
     _showPopover(_timeAnchorKey, 230, (ctx) {
       return StatefulBuilder(
@@ -419,8 +454,10 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                 decoration: const InputDecoration(
                   isDense: true,
                   suffixText: ':00',
-                  suffixStyle: TextStyle(fontSize: 13, color: PosTheme.textSecondary),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  suffixStyle:
+                      TextStyle(fontSize: 13, color: PosTheme.textSecondary),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(6)),
                   ),
@@ -443,8 +480,25 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                     activeColor: PosTheme.primaryGreen,
-                    title: Text(context.l10n.reportFilterAllDay,
-                        style: const TextStyle(fontSize: 13)),
+                    // Hover/selected tint from the main color, same as
+                    // _menuItem's rows in the other two popover menus —
+                    // RadioListTile's own defaults are a plain grey
+                    // (hover) and no background at all (selected).
+                    hoverColor: PosTheme.primaryGreen.withValues(alpha: 0.08),
+                    selected: !customHours,
+                    selectedTileColor:
+                        PosTheme.primaryGreen.withValues(alpha: 0.08),
+                    title: Text(
+                      context.l10n.reportFilterAllDay,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: !customHours
+                            ? PosTheme.primaryGreenDark
+                            : PosTheme.textPrimary,
+                        fontWeight:
+                            !customHours ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
                     value: false,
                     groupValue: customHours,
                     onChanged: (_) {
@@ -456,8 +510,21 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                     activeColor: PosTheme.primaryGreen,
-                    title: Text(context.l10n.reportFilterCustomPeriod,
-                        style: const TextStyle(fontSize: 13)),
+                    hoverColor: PosTheme.primaryGreen.withValues(alpha: 0.08),
+                    selected: customHours,
+                    selectedTileColor:
+                        PosTheme.primaryGreen.withValues(alpha: 0.08),
+                    title: Text(
+                      context.l10n.reportFilterCustomPeriod,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: customHours
+                            ? PosTheme.primaryGreenDark
+                            : PosTheme.textPrimary,
+                        fontWeight:
+                            customHours ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
                     value: true,
                     groupValue: customHours,
                     onChanged: (_) {
@@ -476,7 +543,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                               children: [
                                 Text(context.l10n.reportFilterStart,
                                     style: const TextStyle(
-                                        fontSize: 11, color: PosTheme.textHint)),
+                                        fontSize: 11,
+                                        color: PosTheme.textHint)),
                                 hourField(fromController, fromHour, (v) {
                                   setLocal(() => fromHour = v);
                                   applyNow();
@@ -491,7 +559,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                               children: [
                                 Text(context.l10n.reportFilterEnd,
                                     style: const TextStyle(
-                                        fontSize: 11, color: PosTheme.textHint)),
+                                        fontSize: 11,
+                                        color: PosTheme.textHint)),
                                 hourField(toController, toHour, (v) {
                                   setLocal(() => toHour = v);
                                   applyNow();
@@ -532,7 +601,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                   selected: widget.value.employeeId == int.tryParse(e.value),
                   onTap: () {
                     _closePopover();
-                    _apply(widget.value.copyWith(employeeId: int.tryParse(e.value)));
+                    _apply(widget.value
+                        .copyWith(employeeId: int.tryParse(e.value)));
                   },
                 )),
             const SizedBox(height: 4),
@@ -553,7 +623,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
     );
   }
 
-  Widget _verticalDivider() => Container(width: 1, height: 20, color: PosTheme.dividerColor);
+  Widget _verticalDivider() =>
+      Container(width: 1, height: 20, color: PosTheme.dividerColor);
 
   Widget _buildDateRangeControl() {
     return _controlContainer(
@@ -561,12 +632,13 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
         mainAxisSize: MainAxisSize.min,
         children: [
           InkWell(
-            borderRadius:
-                const BorderRadius.horizontal(left: Radius.circular(PosTheme.radiusMedium)),
+            borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(PosTheme.radiusMedium)),
             onTap: () => _shiftRange(-1),
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-              child: Icon(Icons.chevron_left, size: 18, color: PosTheme.textSecondary),
+              child: Icon(Icons.chevron_left,
+                  size: 18, color: PosTheme.textSecondary),
             ),
           ),
           _verticalDivider(),
@@ -583,7 +655,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                   const SizedBox(width: 6),
                   Text(
                     '${_dateFmt.format(widget.value.from)} - ${_dateFmt.format(widget.value.to)}',
-                    style: const TextStyle(fontSize: 13, color: PosTheme.textPrimary),
+                    style: const TextStyle(
+                        fontSize: 13, color: PosTheme.textPrimary),
                   ),
                 ],
               ),
@@ -591,12 +664,13 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
           ),
           _verticalDivider(),
           InkWell(
-            borderRadius:
-                const BorderRadius.horizontal(right: Radius.circular(PosTheme.radiusMedium)),
+            borderRadius: const BorderRadius.horizontal(
+                right: Radius.circular(PosTheme.radiusMedium)),
             onTap: () => _shiftRange(1),
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-              child: Icon(Icons.chevron_right, size: 18, color: PosTheme.textSecondary),
+              child: Icon(Icons.chevron_right,
+                  size: 18, color: PosTheme.textSecondary),
             ),
           ),
         ],
@@ -619,11 +693,15 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.schedule, size: 15, color: PosTheme.textSecondary),
+              const Icon(Icons.schedule,
+                  size: 15, color: PosTheme.textSecondary),
               const SizedBox(width: 6),
-              Text(label, style: const TextStyle(fontSize: 13, color: PosTheme.textPrimary)),
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 13, color: PosTheme.textPrimary)),
               const SizedBox(width: 4),
-              const Icon(Icons.arrow_drop_down, size: 18, color: PosTheme.textSecondary),
+              const Icon(Icons.arrow_drop_down,
+                  size: 18, color: PosTheme.textSecondary),
             ],
           ),
         ),
@@ -652,11 +730,15 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.person_outline, size: 15, color: PosTheme.textSecondary),
+              const Icon(Icons.person_outline,
+                  size: 15, color: PosTheme.textSecondary),
               const SizedBox(width: 6),
-              Text(label, style: const TextStyle(fontSize: 13, color: PosTheme.textPrimary)),
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 13, color: PosTheme.textPrimary)),
               const SizedBox(width: 4),
-              const Icon(Icons.arrow_drop_down, size: 18, color: PosTheme.textSecondary),
+              const Icon(Icons.arrow_drop_down,
+                  size: 18, color: PosTheme.textSecondary),
             ],
           ),
         ),

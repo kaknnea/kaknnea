@@ -2766,6 +2766,15 @@ class AppLocalizationsKm extends AppLocalizations {
   String get employeeManagementSearchHint => 'ស្វែងរកបុគ្គលិក...';
 
   @override
+  String get employeeManagementStatusFilterAll => 'គ្រប់ស្ថានភាព';
+
+  @override
+  String get employeeManagementSortByLabel => 'តម្រៀបតាម';
+
+  @override
+  String get employeeManagementSortSalary => 'ប្រាក់ខែ';
+
+  @override
   String get employeeManagementEmployeesHeader => 'បុគ្គលិក';
 
   @override

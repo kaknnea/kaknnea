@@ -52,6 +52,12 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
   bool _combineMode = false;
   final Set<int> _selectedSessionIds = {};
 
+  /// True while a ticket is being checked out into the cart (see
+  /// [_resume]) — the dialog stays open and further taps are ignored until
+  /// that's done, instead of closing straight away on a cart that isn't
+  /// populated yet.
+  bool _restoring = false;
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +74,24 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
   void dispose() {
     _searchCtl.dispose();
     super.dispose();
+  }
+
+  /// Resumes [ticket] into the cart, then closes the dialog. Waits for the
+  /// restore to finish first (like `open_ticket_page.dart` does) so the
+  /// cashier can't press Hold on a half-restored cart.
+  Future<void> _resume(HeldOrder ticket) async {
+    if (_restoring) return;
+    setState(() => _restoring = true);
+    final navigator = Navigator.of(context);
+    try {
+      await ref.read(heldTicketProvider.notifier).restoreTicket(ticket);
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+    // The dialog may have been dismissed (tap outside / Close) while this
+    // was running — popping again would close the screen underneath it.
+    if (!mounted) return;
+    navigator.pop();
   }
 
   /// Cancels (voids) a held ticket before it's ever paid — frees its table
@@ -458,7 +482,10 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 8),
+            SizedBox(
+              height: 8,
+              child: _restoring ? const LinearProgressIndicator() : null,
+            ),
             TextField(
               controller: _searchCtl,
               decoration: InputDecoration(
@@ -550,12 +577,7 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                         final card = DiningSessionTicketCard(
                           session: session,
                           tickets: state.tickets,
-                          onOrderTap: (order) {
-                            ref
-                                .read(heldTicketProvider.notifier)
-                                .restoreTicket(order);
-                            Navigator.of(context).pop();
-                          },
+                          onOrderTap: _resume,
                         );
                         if (!_combineMode) return card;
                         // Selection mode: the card's own Pay/Credit/order
@@ -806,12 +828,9 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                                 children: [
                                   Expanded(
                                     child: FilledButton.icon(
-                                      onPressed: () {
-                                        ref
-                                            .read(heldTicketProvider.notifier)
-                                            .restoreTicket(ticket);
-                                        Navigator.of(context).pop();
-                                      },
+                                      onPressed: _restoring
+                                          ? null
+                                          : () => _resume(ticket),
                                       style: FilledButton.styleFrom(
                                         backgroundColor: PosTheme.primaryGreen,
                                         padding: const EdgeInsets.symmetric(

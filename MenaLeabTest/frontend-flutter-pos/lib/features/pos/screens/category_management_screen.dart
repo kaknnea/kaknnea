@@ -75,8 +75,8 @@ class _CategoryManagementScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content:
-                Text('${context.l10n.categoryManagementUpdateFailedPrefix}: $e'),
+            content: Text(
+                '${context.l10n.categoryManagementUpdateFailedPrefix}: $e'),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -196,13 +196,21 @@ class _CategoryManagementScreenState
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: PosTheme.dividerColor,
+                                        // Follows the live main color, same
+                                        // as every other status pill in the
+                                        // app (a tint of it behind text in
+                                        // that same color) — was a fixed
+                                        // grey regardless of the app's main
+                                        // color setting.
+                                        color: PosTheme.primaryGreen
+                                            .withValues(alpha: 0.12),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(context.l10n.commonInactive,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 10,
-                                              color: PosTheme.textHint)),
+                                              fontWeight: FontWeight.w600,
+                                              color: PosTheme.primaryGreen)),
                                     ),
                                   Switch(
                                     value: cat.active,
@@ -375,7 +383,8 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : Text(context.l10n.commonSave,
-                    style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, color: Colors.white)),
           ),
         ],
       ),
@@ -484,7 +493,8 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
                       Text(
                         _nameEnCtl.text.isNotEmpty
                             ? _nameEnCtl.text
-                            : context.l10n.categoryManagementPreviewNamePlaceholder,
+                            : context
+                                .l10n.categoryManagementPreviewNamePlaceholder,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 16,

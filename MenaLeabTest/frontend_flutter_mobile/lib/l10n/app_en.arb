@@ -1522,6 +1522,8 @@
     }
   },
   "employeeManagementSearchHint": "Search employees...",
+  "employeeManagementSortByLabel": "Sort by",
+  "employeeManagementSortSalary": "Salary",
   "employeeManagementEmployeesHeader": "Employees",
   "employeeManagementShowingCount": "Showing {shown} of {total}",
   "@employeeManagementShowingCount": {

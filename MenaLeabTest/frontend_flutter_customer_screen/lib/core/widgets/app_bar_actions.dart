@@ -65,29 +65,99 @@ Future<void> _showColorPicker(
           runSpacing: 12,
           children: kMainColorOptions.map((final Color color) {
             final bool selected = color.toARGB32() == current.toARGB32();
-            return GestureDetector(
+            return _ColorSwatch(
+              color: color,
+              selected: selected,
+              activeRingColor: current,
               onTap: () {
                 ref.read(mainColorProvider.notifier).setMainColor(color);
                 Navigator.of(dialogContext).pop();
               },
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: selected
-                      ? Border.all(color: Colors.black87, width: 3)
-                      : null,
-                ),
-                child: selected
-                    ? const Icon(Icons.check, color: Colors.white, size: 20)
-                    : null,
-              ),
             );
           }).toList(),
         ),
       );
     },
   );
+}
+
+/// One swatch in the color picker. A plain `GestureDetector` (no feedback
+/// at all) or a bare `InkWell` (the swatch's own solid fill sits as its
+/// *child*, an opaque circle that paints in front of the Material's ink
+/// layer rather than blending with it — the ink hover/press tint would
+/// render invisible underneath it, same failure mode as
+/// `report_filter_bar.dart`'s menu rows in the POS app) both fail to show
+/// anything on hover, so this tracks hover explicitly instead and paints
+/// the response itself.
+class _ColorSwatch extends StatefulWidget {
+  const _ColorSwatch({
+    required this.color,
+    required this.selected,
+    required this.activeRingColor,
+    required this.onTap,
+  });
+
+  final Color color;
+  final bool selected;
+
+  /// The live main color — used for the selected swatch's ring (an
+  /// "active mark tracks the main color" convention shared with the rest
+  /// of the app) and as the hover tint's own color, so hovering any
+  /// swatch always previews against the app's *current* accent, not each
+  /// option's own color.
+  final Color activeRingColor;
+
+  final VoidCallback onTap;
+
+  @override
+  State<_ColorSwatch> createState() => _ColorSwatchState();
+}
+
+class _ColorSwatchState extends State<_ColorSwatch> {
+  bool _hovered = false;
+
+  void _setHovered(bool value) {
+    if (_hovered != value) setState(() => _hovered = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color? ringColor = widget.selected
+        ? widget.activeRingColor
+        : _hovered
+        ? widget.activeRingColor.withValues(alpha: 0.6)
+        : null;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) => _setHovered(false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: _hovered ? 44 : 40,
+          height: _hovered ? 44 : 40,
+          decoration: BoxDecoration(
+            color: widget.color,
+            shape: BoxShape.circle,
+            border: ringColor == null
+                ? null
+                : Border.all(color: ringColor, width: 3),
+            boxShadow: _hovered
+                ? [
+                    BoxShadow(
+                      color: widget.activeRingColor.withValues(alpha: 0.35),
+                      blurRadius: 8,
+                    ),
+                  ]
+                : null,
+          ),
+          child: widget.selected
+              ? const Icon(Icons.check, color: Colors.white, size: 20)
+              : null,
+        ),
+      ),
+    );
+  }
 }

@@ -59,8 +59,9 @@ class _ModifierProductAssignmentScreenState
       _error = null;
     });
     try {
-      final assignedIds =
-          await ref.read(modifierServiceProvider).getGroupProducts(widget.group.id);
+      final assignedIds = await ref
+          .read(modifierServiceProvider)
+          .getGroupProducts(widget.group.id);
       final products =
           await ref.read(productServiceProvider).getProducts(size: _searchSize);
       if (!mounted) return;
@@ -146,12 +147,16 @@ class _ModifierProductAssignmentScreenState
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
+        // Follows the app's main-color setting via the default
+        // AppBarTheme (pos_theme.dart), same as every other screen —
+        // this used to override it to a fixed white/black87, which also
+        // meant Material 3's own elevation-based surface tint (from
+        // `elevation: 1` on an explicit, non-theme background) painted a
+        // washed-out, pale tint of the main color over that white instead
+        // of the solid fill every other screen shows.
         title: Text(
           context.l10n.modifierProductAssignmentTitle(groupName),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 1,
         actions: [
           TextButton(
             onPressed: _saving || _loading ? null : _save,
@@ -159,11 +164,22 @@ class _ModifierProductAssignmentScreenState
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    // Explicit white: a bare CircularProgressIndicator
+                    // defaults to colorScheme.primary, which is now the
+                    // same main color as the AppBar itself sits on (see
+                    // this AppBar's own comment) — it would otherwise
+                    // all but vanish against its own background.
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : Text(
                     context.l10n.commonSave.toUpperCase(),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
           ),
         ],
@@ -237,8 +253,8 @@ class _ModifierProductAssignmentScreenState
               ),
               const SizedBox(height: 4),
               Text(
-                context.l10n
-                    .modifierProductAssignmentSelectedCount(_selectedIds.length),
+                context.l10n.modifierProductAssignmentSelectedCount(
+                    _selectedIds.length),
                 style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
             ],
@@ -247,7 +263,8 @@ class _ModifierProductAssignmentScreenState
         if (_error != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+            child: Text(_error!,
+                style: const TextStyle(color: Colors.red, fontSize: 12)),
           ),
         Expanded(
           child: _products.isEmpty

@@ -45,6 +45,26 @@ class PaymentPendingView extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
+            // A redeemed reward was already shown on the pre-payment cart
+            // view (cart_view.dart's own reward row) — carried over here
+            // too so it doesn't silently disappear once the cashier opens
+            // Payment, leaving the customer looking at a lower amountDue
+            // with no explanation why.
+            if (pending.loyaltyAmount > 0) ...[
+              const SizedBox(height: 10),
+              Text(
+                pending.redeemedRewardNameEn == null
+                    ? 'Reward applied: -${_money(pending.currencySymbol, pending.loyaltyAmount)}'
+                    : 'Reward: ${pending.redeemedRewardNameEn} '
+                          '(-${_money(pending.currencySymbol, pending.loyaltyAmount)})',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
             if (splits != null && splits.splits.isNotEmpty) ...[
               const SizedBox(height: 32),
               ...splits.splits.map(

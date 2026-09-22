@@ -120,11 +120,21 @@ Future<void> showHeldTicketsPickerSheet(BuildContext context, WidgetRef ref) {
                                     Icons.restore,
                                     color: PosTheme.accentBlue,
                                   ),
-                                  onTap: () {
-                                    ref
+                                  onTap: () async {
+                                    // Waits for the ticket to be fully
+                                    // checked out before closing the sheet
+                                    // — same fix as the desktop POS's
+                                    // equivalent dialog: closing (and thus
+                                    // clearing the sheet's own state)
+                                    // before this finishes let a fast tap
+                                    // elsewhere race the still-in-flight
+                                    // in_progress write.
+                                    final navigator = Navigator.of(context);
+                                    await ref
                                         .read(heldTicketProvider.notifier)
                                         .restoreTicket(ticket);
-                                    Navigator.of(context).pop();
+                                    if (!context.mounted) return;
+                                    navigator.pop();
                                   },
                                 ),
                               );

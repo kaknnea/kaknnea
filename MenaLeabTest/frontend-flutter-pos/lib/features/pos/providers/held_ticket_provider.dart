@@ -119,12 +119,17 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     }
   }
 
+  /// Ticket ids with a [restoreTicket] still in flight — a double-tap on the
+  /// same ticket must not check it out twice.
+  final Set<int> _restoring = <int>{};
+
   /// Restore selected ticket into the active cart. The ticket is kept (not
   /// voided) — it's marked [_inProgressStatus] so it drops out of the held
   /// list everywhere until the cashier either re-holds it (updates it in
   /// place, see [holdCurrentCart]), pays it (see cleanup in
   /// `payment_screen.dart`), or abandons the resume ([cancelResume]).
   Future<void> restoreTicket(HeldOrder ticket) async {
+    if (!_restoring.add(ticket.id)) return;
     try {
       // The cart may already be mid-resume of a DIFFERENT ticket (e.g. the
       // cashier tapped Table 1's ticket, then — without hitting Hold or
@@ -143,6 +148,35 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         // than hiding it as in-progress with no way back to it.
         state = state.copyWith(selected: ticket);
         return;
+      }
+
+      // Check the ticket out (mark it in_progress) BEFORE the cart is
+      // populated below, never after. restoreItems() puts the items — and
+      // an enabled Hold button — on screen immediately, then spends a
+      // while syncing the cart to the backend (several sequential round
+      // trips on the online cart service — negligible on localhost, seconds
+      // on a real network). If the in_progress write came after that, a
+      // cashier pressing Hold in the meantime would save the ticket back
+      // to HOLD, and this late write would then overwrite it to
+      // in_progress with the cart already cleared — stranding the ticket,
+      // invisible in the held list (and its whole table session with it,
+      // see groupHeldTicketsBySession) with no way back.
+      try {
+        await service.holdTicket(ticketData: {
+          'id': ticket.id.toString(),
+          'status': _inProgressStatus,
+          'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
+          'invoiceDiscount': ticket.invoiceDiscount ?? 0,
+          if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
+          // Without this, HeldTicketService#upsert's `else
+          // sale.setCustomer(null)` branch clears the ticket's customer the
+          // instant it's resumed, even before the cashier touches anything.
+          if (ticket.customerId != null) 'customerId': ticket.customerId,
+        });
+      } catch (e) {
+        // Non-fatal: the ticket loads into the cart regardless. Worst case
+        // it's still visible (and editable) in the held list until the
+        // cashier re-holds or pays it.
       }
 
       // Reuse the waiting number originally bound to this ticket (set
@@ -171,26 +205,11 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       // instead of showing a stale table left over from a previous ticket.
       ref.read(tableSelectionProvider.notifier).select(ticket.table);
       state = state.copyWith(selected: ticket);
-      try {
-        await service.holdTicket(ticketData: {
-          'id': ticket.id.toString(),
-          'status': _inProgressStatus,
-          'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
-          'invoiceDiscount': ticket.invoiceDiscount ?? 0,
-          if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
-          // Without this, HeldTicketService#upsert's `else
-          // sale.setCustomer(null)` branch clears the ticket's customer the
-          // instant it's resumed, even before the cashier touches anything.
-          if (ticket.customerId != null) 'customerId': ticket.customerId,
-        });
-      } catch (e) {
-        // Non-fatal: the ticket loaded into the cart regardless. Worst case
-        // it's still visible (and editable) in the held list until the
-        // cashier re-holds or pays it.
-      }
       await loadHeldTickets();
     } catch (e) {
       state = state.copyWith(error: e.toString());
+    } finally {
+      _restoring.remove(ticket.id);
     }
   }
 

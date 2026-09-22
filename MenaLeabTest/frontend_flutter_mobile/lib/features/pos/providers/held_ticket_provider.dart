@@ -17,6 +17,16 @@ import 'table_selection_provider.dart';
 /// resuming it first) remains dropped — confirmed unused by source's OWN UI
 /// too, not just this port's, so unlike `releaseTicketById` there's no
 /// future day expected to need it either.
+///
+/// `restoreTicket`'s ordering (mark in_progress on the backend BEFORE
+/// touching the local cart, and the `_restoring` re-entrancy guard) was a
+/// fix applied to the source after this port — carried over here for the
+/// same reason: the cart is populated and Hold becomes tappable before the
+/// slower remote cart sync (several sequential requests on the real
+/// network) finishes, so a cashier could press Hold in that window and
+/// save the ticket back to HOLD, only for the still-in-flight in_progress
+/// write to land after and silently overwrite it — stranding the ticket
+/// in_progress, invisible in the held list.
 class HeldTicketState {
   final bool loading;
   final String? error;
@@ -112,15 +122,39 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     }
   }
 
+  /// Ticket ids with a [restoreTicket] still in flight — a double-tap on
+  /// the same ticket must not check it out twice.
+  final Set<int> _restoring = <int>{};
+
   /// Restore selected ticket into the active cart. The ticket is kept (not
   /// voided) — marked [_inProgressStatus] so it drops out of the held list
   /// until the cashier either re-holds it, pays it, or abandons the resume
   /// ([cancelResume]).
   Future<void> restoreTicket(HeldOrder ticket) async {
+    if (!_restoring.add(ticket.id)) return;
     try {
       if (ticket.cartItems == null) {
         state = state.copyWith(selected: ticket);
         return;
+      }
+
+      // Check the ticket out (mark it in_progress) BEFORE touching the
+      // local cart below — see this class's doc comment for why.
+      try {
+        await service.holdTicket(
+          ticketData: {
+            'id': ticket.id.toString(),
+            'status': _inProgressStatus,
+            'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
+            if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
+            // Without this, HeldTicketService#upsert's `else
+            // sale.setCustomer(null)` branch clears the ticket's customer the
+            // instant it's resumed, even before the cashier touches anything.
+            if (ticket.customerId != null) 'customerId': ticket.customerId,
+          },
+        );
+      } catch (e) {
+        // Non-fatal: the ticket loads into the cart regardless.
       }
 
       // Reuse the waiting number originally bound to this ticket instead
@@ -139,25 +173,11 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
 
       ref.read(tableSelectionProvider.notifier).select(ticket.table);
       state = state.copyWith(selected: ticket);
-      try {
-        await service.holdTicket(
-          ticketData: {
-            'id': ticket.id.toString(),
-            'status': _inProgressStatus,
-            'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
-            if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
-            // Without this, HeldTicketService#upsert's `else
-            // sale.setCustomer(null)` branch clears the ticket's customer the
-            // instant it's resumed, even before the cashier touches anything.
-            if (ticket.customerId != null) 'customerId': ticket.customerId,
-          },
-        );
-      } catch (e) {
-        // Non-fatal: the ticket loaded into the cart regardless.
-      }
       await loadHeldTickets();
     } catch (e) {
       state = state.copyWith(error: e.toString());
+    } finally {
+      _restoring.remove(ticket.id);
     }
   }
 

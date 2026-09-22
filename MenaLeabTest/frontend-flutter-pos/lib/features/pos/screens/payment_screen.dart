@@ -565,9 +565,36 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (mounted && rates.isNotEmpty) setState(() => _rates = rates);
     }).catchError((_) {});
 
+    _broadcastAmountDue();
+  }
+
+  /// Tells the paired customer display the current amount due, including
+  /// whatever reward is redeemed right now (if any) — called once from
+  /// [initState] (covering a reward already applied before this screen
+  /// opened) and again from [_buildLoyaltySection]'s apply/clear handlers,
+  /// since `_displayTotal` changing there previously only ever updated
+  /// this screen's own total, leaving the customer display frozen on
+  /// whatever amount it was first shown, reward or no reward.
+  void _broadcastAmountDue() {
+    final String? rewardNameEn;
+    final String? rewardNameKm;
+    final double loyaltyAmount;
+    if (_isSessionMode) {
+      rewardNameEn = _sessionRedeemedReward?.nameEn;
+      rewardNameKm = _sessionRedeemedReward?.nameKm;
+      loyaltyAmount = _sessionLoyaltyAmount;
+    } else {
+      final cart = ref.read(cartProvider);
+      rewardNameEn = cart.redeemedRewardNameEn;
+      rewardNameKm = cart.redeemedRewardNameKm;
+      loyaltyAmount = cart.loyalty;
+    }
     ref.read(customerDisplayProvider.notifier).broadcastPaymentPending(
           _displayTotal,
           currencySymbol: currencySymbol(_currency),
+          loyaltyAmount: loyaltyAmount,
+          redeemedRewardNameEn: rewardNameEn,
+          redeemedRewardNameKm: rewardNameKm,
         );
   }
 
@@ -1052,12 +1079,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       }
 
       final sessionId = widget.sessionId!;
-      final receipt = await ref.read(diningSessionsProvider.notifier).payOpenBill(
-            sessionId,
-            payments,
-            customerId: widget.customerId,
-            redeemedRewardId: redeemedRewardId,
-          );
+      final receipt =
+          await ref.read(diningSessionsProvider.notifier).payOpenBill(
+                sessionId,
+                payments,
+                customerId: widget.customerId,
+                redeemedRewardId: redeemedRewardId,
+              );
 
       if (!mounted) return;
 
@@ -1802,9 +1830,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // Same "no live local cart in session mode" reasoning as sessionItems
     // above, but for the subtotal/discount/loyalty totals row — see
     // [PaymentScreen.sessionSubtotal]'s doc comment.
-    final displaySubtotal = _isSessionMode ? (widget.sessionSubtotal ?? 0) : cart.total;
+    final displaySubtotal =
+        _isSessionMode ? (widget.sessionSubtotal ?? 0) : cart.total;
     final displayDiscount = _isSessionMode ? 0.0 : cart.discountAmount;
-    final displayLoyalty = _isSessionMode ? _sessionLoyaltyAmount : cart.loyalty;
+    final displayLoyalty =
+        _isSessionMode ? _sessionLoyaltyAmount : cart.loyalty;
 
     return Row(
       children: [
@@ -2072,6 +2102,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   setState(() => _displayTotal += refund);
                 }
                 _resetSplits();
+                _broadcastAmountDue();
               },
               child: Text(context.l10n.loyaltyClearRewardButton),
             )
@@ -2091,11 +2122,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       _displayTotal -= result.discountAmount;
                     });
                   } else {
-                    ref.read(cartProvider.notifier).applyReward(
-                        result.reward, result.discountAmount);
+                    ref
+                        .read(cartProvider.notifier)
+                        .applyReward(result.reward, result.discountAmount);
                     setState(() => _displayTotal -= result.discountAmount);
                   }
                   _resetSplits();
+                  _broadcastAmountDue();
                 }
               },
               child: Text(context.l10n.loyaltyRedeemRewardButton),

@@ -5289,6 +5289,18 @@ abstract class AppLocalizations {
   /// **'Search employees...'**
   String get employeeManagementSearchHint;
 
+  /// No description provided for @employeeManagementSortByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get employeeManagementSortByLabel;
+
+  /// No description provided for @employeeManagementSortSalary.
+  ///
+  /// In en, this message translates to:
+  /// **'Salary'**
+  String get employeeManagementSortSalary;
+
   /// No description provided for @employeeManagementEmployeesHeader.
   ///
   /// In en, this message translates to:

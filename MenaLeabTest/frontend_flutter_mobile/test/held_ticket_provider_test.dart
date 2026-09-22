@@ -207,6 +207,51 @@ void main() {
       expect(service.store['5']?['status'], 'open'); // put back, not deleted
     });
 
+    test(
+      'removing the last item of a resumed ticket auto-voids it back to '
+      'open instead of leaving it stuck in_progress — ported from '
+      'frontend-flutter-pos',
+      () async {
+        final service = _FakeHeldTicketService(
+          ApiService(),
+          _FakeCartService(),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            cartServiceProvider.overrideWithValue(_FakeCartService()),
+            heldTicketServiceProvider.overrideWithValue(service),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final cartNotifier = container.read(cartProvider.notifier);
+        for (var i = 0; i < 20; i++) {
+          if (!cartNotifier.state.loading) break;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        final ticket = HeldOrder(
+          id: 9,
+          status: 'open',
+          cartItems: [
+            CartItem(id: 'z', product: _product(1), qty: 1, addedAt: 0),
+          ],
+        );
+        service.store['9'] = ticket.toJson();
+
+        await container
+            .read(heldTicketProvider.notifier)
+            .restoreTicket(ticket);
+        expect(cartNotifier.state.heldTicketId, 9);
+
+        await cartNotifier.removeItem('z');
+
+        expect(cartNotifier.state.items, isEmpty);
+        expect(cartNotifier.state.heldTicketId, isNull);
+        expect(service.store['9']?['status'], 'open'); // put back, not stuck
+      },
+    );
+
     test('cancelResume with no resumed ticket just clears the cart', () async {
       final container = ProviderContainer(
         overrides: [

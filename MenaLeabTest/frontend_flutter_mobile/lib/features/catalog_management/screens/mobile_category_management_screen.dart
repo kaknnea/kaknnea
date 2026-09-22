@@ -52,8 +52,7 @@ class _MobileCategoryManagementScreenState
   Future<void> _openEdit(Category category) async {
     final updated = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            MobileCreateCategoryScreen(initialCategory: category),
+        builder: (_) => MobileCreateCategoryScreen(initialCategory: category),
       ),
     );
     if (updated == true) {
@@ -64,14 +63,11 @@ class _MobileCategoryManagementScreenState
   Future<void> _toggleActive(Category category) async {
     final l10n = context.l10n;
     try {
-      await ref.read(categoriesProvider.notifier).updateCategory(
-        category.id,
-        {
-          'nameEn': category.nameEn,
-          'nameKm': category.nameKm,
-          'active': !category.active,
-        },
-      );
+      await ref.read(categoriesProvider.notifier).updateCategory(category.id, {
+        'nameEn': category.nameEn,
+        'nameKm': category.nameKm,
+        'active': !category.active,
+      });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -133,8 +129,7 @@ class _MobileCategoryManagementScreenState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.error_outline,
-                    color: PosTheme.errorRed, size: 40),
+                Icon(Icons.error_outline, color: PosTheme.errorRed, size: 40),
                 const SizedBox(height: PosTheme.spacingMd),
                 Text('$e', textAlign: TextAlign.center),
                 const SizedBox(height: PosTheme.spacingMd),
@@ -154,8 +149,11 @@ class _MobileCategoryManagementScreenState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.category_outlined,
-                      size: 48, color: PosTheme.textHintOf(context)),
+                  Icon(
+                    Icons.category_outlined,
+                    size: 48,
+                    color: PosTheme.textHintOf(context),
+                  ),
                   const SizedBox(height: PosTheme.spacingMd),
                   Text(
                     l10n.categoryManagementEmptyTitle,
@@ -189,8 +187,7 @@ class _MobileCategoryManagementScreenState
                   elevation: 0,
                   margin: const EdgeInsets.only(bottom: PosTheme.spacingSm),
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(PosTheme.radiusMedium),
+                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
                     side: BorderSide(
                       color: cat.active
                           ? PosTheme.borderColorOf(context)
@@ -204,8 +201,9 @@ class _MobileCategoryManagementScreenState
                       height: 44,
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.15),
-                        borderRadius:
-                            BorderRadius.circular(PosTheme.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          PosTheme.radiusMedium,
+                        ),
                       ),
                       child: Icon(Icons.category, color: color, size: 22),
                     ),
@@ -233,16 +231,30 @@ class _MobileCategoryManagementScreenState
                         if (!cat.active)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: PosTheme.dividerColorOf(context),
-                              borderRadius:
-                                  BorderRadius.circular(PosTheme.radiusPill),
+                              // Follows the live main color, same as every
+                              // other status pill in the app (a tint of it
+                              // behind text in that same color) — was a
+                              // fixed grey regardless of the app's main
+                              // color setting (see desktop POS's matching
+                              // fix, category_management_screen.dart).
+                              color: PosTheme.primaryGreen.withValues(
+                                alpha: 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                PosTheme.radiusPill,
+                              ),
                             ),
                             child: Text(
                               l10n.commonInactive,
-                              style: const TextStyle(
-                                  fontSize: PosTheme.fontSizeXs),
+                              style: TextStyle(
+                                fontSize: PosTheme.fontSizeXs,
+                                fontWeight: FontWeight.w600,
+                                color: PosTheme.primaryGreen,
+                              ),
                             ),
                           ),
                         Switch(

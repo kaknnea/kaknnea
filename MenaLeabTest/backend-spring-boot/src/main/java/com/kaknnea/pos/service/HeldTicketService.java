@@ -216,9 +216,23 @@ public class HeldTicketService {
 
         sale.setInvoiceDiscount(request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount());
 
+        // Captured BEFORE syncLinesFromRequest mutates sale.getLines() —
+        // the auto-void check right below needs to tell "you just deleted
+        // the last line" apart from "this ticket already had zero lines
+        // when this save started." A ticket restored from VOID (see
+        // SaleService#restore) always starts at zero lines, and the very
+        // first save after resuming it (restoreTicket's in_progress
+        // marker, HeldTicketNotifier — frontend) sends back that same
+        // empty snapshot before the cashier has added anything. Without
+        // this guard, that save alone would immediately auto-void the
+        // ticket right back, and the cashier's next Hold would then fail
+        // with "Only open tickets can be updated" — before, this branch
+        // fired on either case identically.
+        boolean hadLinesBefore = sale.getId() != null && !sale.getLines().isEmpty();
+
         syncLinesFromRequest(sale, resolveRequestItems(request));
 
-        if (sale.getId() != null && sale.getLines().isEmpty()) {
+        if (hadLinesBefore && sale.getLines().isEmpty()) {
             // Every line was removed from an already-existing ticket (e.g.
             // deleted one by one down to nothing) rather than through the
             // explicit delete action — treat it the same as softDelete

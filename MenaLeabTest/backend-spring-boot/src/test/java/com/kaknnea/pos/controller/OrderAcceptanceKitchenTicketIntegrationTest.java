@@ -5,6 +5,8 @@ import com.kaknnea.pos.domain.KitchenTicket;
 import com.kaknnea.pos.domain.KitchenTicketLine;
 import com.kaknnea.pos.domain.ModifierGroup;
 import com.kaknnea.pos.domain.ModifierOption;
+import com.kaknnea.pos.domain.Shift;
+import com.kaknnea.pos.domain.User;
 import com.jayway.jsonpath.JsonPath;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.RestaurantTable;
@@ -13,7 +15,9 @@ import com.kaknnea.pos.repository.KitchenTicketRepository;
 import com.kaknnea.pos.repository.ModifierGroupRepository;
 import com.kaknnea.pos.repository.ModifierOptionRepository;
 import com.kaknnea.pos.repository.ProductRepository;
+import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.TableRepository;
+import com.kaknnea.pos.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -65,6 +69,10 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     private ModifierOptionRepository modifierOptionRepository;
     @Autowired
     private KitchenTicketRepository kitchenTicketRepository;
+    @Autowired
+    private UserRepository userRepository;
+    @Autowired
+    private ShiftRepository shiftRepository;
 
     private RestaurantTable table;
     private Product product;
@@ -321,5 +329,70 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
 
         assertNotEquals(firstSaleId, secondSaleId,
                 "every QR submission must create its own Sale, even before the previous one is reviewed");
+    }
+
+    /**
+     * Reproduces the "table stuck IN USE forever" bug: {@code
+     * SaleService#reject} flips a Sale's acceptanceStatus to REJECTED but
+     * never changes its {@code status} away from HOLD, so once every OTHER
+     * order on the table has been accepted and paid — closing the dining
+     * session — that lone rejected Sale must not be allowed to keep
+     * counting as "still active" against the table (see {@code
+     * SaleRepository#countActiveByTableIdExcluding}'s doc comment). Before
+     * that query excluded REJECTED, the table would stay OCCUPIED/"IN USE"
+     * with no active session and no way to notice anything was still
+     * wrong short of a cashier hunting down and manually voiding the
+     * orphaned rejected ticket from Held Tickets.
+     */
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local",
+            authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void tableFreesOnce_afterRejectedOrderAndPaidOrder_bothSettled() throws Exception {
+        // payDiningSessionBill (unlike accept/reject) resolves the current
+        // actor into a real Shift, so — mirroring
+        // DiningSessionLifecycleIntegrationTest's setup — this test needs
+        // the seeded cashier and an OPEN shift for them; accept/reject
+        // above tolerate the default @WithMockUser("user") fine since they
+        // never look up a shift.
+        User cashier = userRepository.findByEmail("cashier@kaknnea.local")
+                .orElseThrow(() -> new IllegalStateException(
+                        "Seeded cashier@kaknnea.local not found — is V2__seed.sql applied?"));
+        Shift shift = new Shift();
+        shift.setOpenedBy(cashier);
+        shift.setStatus("OPEN");
+        shift.setOpeningCash(BigDecimal.ZERO);
+        shiftRepository.save(shift);
+
+        long keptSaleId = submitSimpleQrOrder("round-kt-keep", product.getId(), 1);
+        long rejectedSaleId = submitSimpleQrOrder("round-kt-reject", secondProduct.getId(), 1);
+
+        mockMvc.perform(post("/api/pos/sales/{id}/accept", keptSaleId))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/pos/sales/{id}/reject", rejectedSaleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acceptanceStatus", is("REJECTED")));
+
+        assertEquals("OCCUPIED", tableRepository.findById(table.getId()).orElseThrow().getStatus());
+
+        String activeResponse = mockMvc.perform(get("/api/pos/dining-sessions/active")
+                        .param("tableId", String.valueOf(table.getId())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long sessionId = ((Number) JsonPath.read(activeResponse, "$.id")).longValue();
+        String grandTotal = JsonPath.read(activeResponse, "$.openBill.grandTotal").toString();
+
+        // Pays off the one billable (accepted, not rejected) order — the
+        // rejected order was never part of openBill's total, so this fully
+        // settles the session's only real charge and closes it.
+        String payBody = """
+                { "payments": [ { "method": "CASH", "amount": %s } ] }
+                """.formatted(grandTotal);
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk());
+
+        assertEquals("AVAILABLE", tableRepository.findById(table.getId()).orElseThrow().getStatus(),
+                "the rejected order must not keep the table claimed once its only real bill is paid");
     }
 }

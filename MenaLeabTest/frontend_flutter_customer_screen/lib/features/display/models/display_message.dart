@@ -96,15 +96,31 @@ class PaymentPendingSnapshot {
   const PaymentPendingSnapshot({
     required this.amountDue,
     required this.currencySymbol,
+    this.loyaltyAmount = 0,
+    this.redeemedRewardNameEn,
+    this.redeemedRewardNameKm,
   });
 
   final double amountDue;
   final String currencySymbol;
 
+  /// Same fields/meaning as [CartSnapshot.loyaltyAmount] — carried over to
+  /// this snapshot too so a redeemed reward stays visible once the
+  /// cashier moves from ringing up the cart to the Payment screen, not
+  /// just on the pre-payment cart view. 0 when no reward is redeemed, and
+  /// defensively defaulted (like every other field here) so an older POS
+  /// build that never sends it parses as "no reward" instead of throwing.
+  final double loyaltyAmount;
+  final String? redeemedRewardNameEn;
+  final String? redeemedRewardNameKm;
+
   factory PaymentPendingSnapshot.fromJson(Map<String, dynamic> json) {
     return PaymentPendingSnapshot(
       amountDue: (json['amountDue'] as num?)?.toDouble() ?? 0,
       currencySymbol: json['currencySymbol'] as String? ?? '៛',
+      loyaltyAmount: (json['loyaltyAmount'] as num?)?.toDouble() ?? 0,
+      redeemedRewardNameEn: json['redeemedRewardNameEn'] as String?,
+      redeemedRewardNameKm: json['redeemedRewardNameKm'] as String?,
     );
   }
 }

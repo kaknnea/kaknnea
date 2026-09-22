@@ -1462,6 +1462,9 @@
     }
   },
   "employeeManagementSearchHint": "Search employees...",
+  "employeeManagementStatusFilterAll": "All statuses",
+  "employeeManagementSortByLabel": "Sort by",
+  "employeeManagementSortSalary": "Salary",
   "employeeManagementEmployeesHeader": "Employees",
   "employeeManagementShowingCount": "Showing {shown} of {total}",
   "@employeeManagementShowingCount": {

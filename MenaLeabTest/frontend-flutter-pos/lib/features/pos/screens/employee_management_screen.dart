@@ -7,8 +7,11 @@ import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/features/pos/models/employee_model.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/employee_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/create_employee.dart';
+import 'package:frontend_flutter_pos/features/pos/utils/employee_list_options.dart';
 import 'package:frontend_flutter_pos/core/utils/l10n_extensions.dart';
 import 'package:frontend_flutter_pos/core/widgets/admin_list_skeleton.dart';
+import 'package:frontend_flutter_pos/core/widgets/pos_filter_chip.dart';
+import 'package:frontend_flutter_pos/core/widgets/pos_filter_dropdown.dart';
 
 class EmployeeManagementScreen extends ConsumerStatefulWidget {
   const EmployeeManagementScreen({super.key});
@@ -24,6 +27,18 @@ class _EmployeeManagementScreenState
 
   final TextEditingController _searchCtl = TextEditingController();
   int _currentPage = 0;
+
+  /// Narrows the list to active/inactive employees — reuses the backend's
+  /// own `status` filter (already supported by employeeProvider/
+  /// EmployeeService, just never wired into this screen before), so it
+  /// reloads from the server rather than filtering client-side. Null means
+  /// "All statuses".
+  String? _statusFilter;
+
+  /// Orders the loaded list by salary — applied on the client on top of
+  /// whatever the server returned (there's no backend sort param for
+  /// this), so it doesn't need a reload.
+  EmployeeSalarySort _salarySort = EmployeeSalarySort.none;
 
   // Selected employee IDs remain selected when changing pages.
   final Set<int> _selectedEmployeeIds = {};
@@ -51,17 +66,101 @@ class _EmployeeManagementScreenState
   }
 
   Future<void> _refresh() async {
-    await ref
-        .read(employeeProvider.notifier)
-        .load(query: _searchCtl.text.trim());
+    await ref.read(employeeProvider.notifier).load(
+          query: _searchCtl.text.trim(),
+          status: _statusFilter,
+        );
   }
 
   void _search(String query) {
-    ref.read(employeeProvider.notifier).load(query: query.trim());
+    ref
+        .read(employeeProvider.notifier)
+        .load(query: query.trim(), status: _statusFilter);
 
     setState(() {
       _currentPage = 0;
     });
+  }
+
+  /// Narrows the list to active/inactive employees, or clears the filter
+  /// for `null` ("All statuses"). Reloads from the server (see this
+  /// field's doc comment) and returns to page 1, same as a new search.
+  void _setStatusFilter(String? status) {
+    ref
+        .read(employeeProvider.notifier)
+        .load(query: _searchCtl.text.trim(), status: status);
+
+    setState(() {
+      _statusFilter = status;
+      _currentPage = 0;
+    });
+  }
+
+  /// Cycles the salary sort — see [EmployeeSalarySort.next]. Purely local:
+  /// no reload, since sorting only re-orders what's already loaded.
+  void _cycleSalarySort() {
+    setState(() {
+      _salarySort = _salarySort.next;
+      _currentPage = 0;
+    });
+  }
+
+  /// Dropdown on the toolbar row that narrows the list to active or
+  /// inactive employees — same control (and Active/Inactive wording) as
+  /// the Items screen's status filter.
+  Widget _buildStatusFilter() {
+    final l10n = context.l10n;
+    return PosFilterDropdown<String>(
+      value: _statusFilter,
+      allLabel: l10n.employeeManagementStatusFilterAll,
+      options: [
+        PosFilterOption(
+          value: 'ACTIVE',
+          label: l10n.commonActive,
+          color: PosTheme.successGreen,
+        ),
+        PosFilterOption(
+          value: 'INACTIVE',
+          label: l10n.commonInactive,
+          color: PosTheme.errorRed,
+        ),
+      ],
+      onChanged: _setStatusFilter,
+    );
+  }
+
+  /// One chip that cycles the salary sort on tap — see [EmployeeSalarySort].
+  /// The label itself shows the current direction (▲/▼) once a sort is on,
+  /// since there's only one sortable column here, unlike the Items
+  /// screen's row of independent switches.
+  Widget _buildSalarySortChip() {
+    final l10n = context.l10n;
+    final label = switch (_salarySort) {
+      EmployeeSalarySort.none => l10n.employeeManagementSortSalary,
+      EmployeeSalarySort.ascending => '${l10n.employeeManagementSortSalary} ▲',
+      EmployeeSalarySort.descending => '${l10n.employeeManagementSortSalary} ▼',
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Text(
+            l10n.employeeManagementSortByLabel,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Colors.black54,
+            ),
+          ),
+        ),
+        PosFilterChip(
+          label: label,
+          selected: _salarySort != EmployeeSalarySort.none,
+          onTap: _cycleSalarySort,
+        ),
+      ],
+    );
   }
 
   Future<void> _openCreateEmployee() async {
@@ -76,7 +175,10 @@ class _EmployeeManagementScreenState
     }
 
     if (result == true) {
-      await ref.read(employeeProvider.notifier).load();
+      await ref.read(employeeProvider.notifier).load(
+            query: _searchCtl.text.trim(),
+            status: _statusFilter,
+          );
 
       if (!mounted) return;
 
@@ -97,7 +199,10 @@ class _EmployeeManagementScreenState
     if (!mounted) return;
 
     if (result == true) {
-      await ref.read(employeeProvider.notifier).load();
+      await ref.read(employeeProvider.notifier).load(
+            query: _searchCtl.text.trim(),
+            status: _statusFilter,
+          );
     }
   }
 
@@ -256,9 +361,14 @@ class _EmployeeManagementScreenState
   }
 
   Widget _buildEmployeeList(
-    List<EmployeeResponse> allEmployees, {
+    List<EmployeeResponse> loadedEmployees, {
     required bool loading,
   }) {
+    // The server already narrowed loadedEmployees by _statusFilter (see
+    // that field's doc comment); the salary sort only re-orders on top of
+    // that, client-side — so the count/paging/select-all below all follow
+    // it too.
+    final allEmployees = _salarySort.apply(loadedEmployees);
     final totalItems = allEmployees.length;
     final totalPages = math.max(1, (totalItems / _pageSize).ceil());
 
@@ -347,42 +457,61 @@ class _EmployeeManagementScreenState
                         ),
                       ],
 
-                      const Spacer(),
+                      const SizedBox(width: 12),
 
-                      // Search box in the top-right corner of the card.
-                      SizedBox(
-                        width: 260,
-                        height: 42,
-                        child: TextField(
-                          controller: _searchCtl,
-                          onChanged: _search,
-                          decoration: InputDecoration(
-                            hintText: context.l10n.employeeManagementSearchHint,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            suffixIcon: _searchCtl.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () {
-                                      _searchCtl.clear();
-                                      _search('');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: PosTheme.backgroundPage,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                PosTheme.radiusMedium,
+                      // Status filter, salary sort, and search box all on
+                      // this same toolbar row (rather than a separate row
+                      // below, the way item_management_screen.dart's sort
+                      // row works) — Wrap so they reflow onto a second
+                      // line instead of overflowing on a narrow window.
+                      Expanded(
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _buildStatusFilter(),
+                            _buildSalarySortChip(),
+                            SizedBox(
+                              width: 260,
+                              height: 42,
+                              child: TextField(
+                                controller: _searchCtl,
+                                onChanged: _search,
+                                decoration: InputDecoration(
+                                  hintText:
+                                      context.l10n.employeeManagementSearchHint,
+                                  prefixIcon:
+                                      const Icon(Icons.search, size: 20),
+                                  suffixIcon: _searchCtl.text.isNotEmpty
+                                      ? IconButton(
+                                          icon:
+                                              const Icon(Icons.clear, size: 18),
+                                          onPressed: () {
+                                            _searchCtl.clear();
+                                            _search('');
+                                          },
+                                        )
+                                      : null,
+                                  filled: true,
+                                  fillColor: PosTheme.backgroundPage,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      PosTheme.radiusMedium,
+                                    ),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 0,
+                                    horizontal: 12,
+                                  ),
+                                  isDense: true,
+                                ),
+                                style: const TextStyle(fontSize: 14),
                               ),
-                              borderSide: BorderSide.none,
                             ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 0,
-                              horizontal: 12,
-                            ),
-                            isDense: true,
-                          ),
-                          style: const TextStyle(fontSize: 14),
+                          ],
                         ),
                       ),
                     ],

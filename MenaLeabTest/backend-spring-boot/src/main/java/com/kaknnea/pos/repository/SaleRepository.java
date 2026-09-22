@@ -203,27 +203,50 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       """)
   List<Sale> findOpenTickets(@Param("shiftId") Long shiftId);
 
+  /**
+   * Same REJECTED exclusion as {@link #findReservedQuantitiesByProductIds}'s
+   * doc comment explains: {@code Sale.acceptanceStatus} turning REJECTED
+   * never changes {@code status} away from HOLD (see {@code
+   * SaleService#reject}), so without this filter a rejected order would
+   * claim its predefined-ticket slot forever — never releasable once its
+   * dining session/bill has otherwise been settled.
+   */
   @Query("""
       select count(s) from Sale s
       where s.predefinedTicket.id = :predefinedTicketId
         and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+        and (s.acceptanceStatus is null or s.acceptanceStatus <> 'REJECTED')
       """)
   long countActiveByPredefinedTicketId(@Param("predefinedTicketId") Long predefinedTicketId);
 
+  /** See {@link #countActiveByPredefinedTicketId}'s doc comment. */
   @Query("""
       select count(s) from Sale s
       where s.predefinedTicket.id = :predefinedTicketId
         and (:excludeSaleId is null or s.id <> :excludeSaleId)
         and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+        and (s.acceptanceStatus is null or s.acceptanceStatus <> 'REJECTED')
       """)
   long countActiveByPredefinedTicketIdExcluding(@Param("predefinedTicketId") Long predefinedTicketId,
       @Param("excludeSaleId") Long excludeSaleId);
 
+  /**
+   * Same REJECTED exclusion as {@link #countActiveByPredefinedTicketId}'s
+   * doc comment explains, for table occupancy instead of a predefined-ticket
+   * slot. Feeds {@code HeldTicketService#assertTableAvailable}/{@code
+   * #freeTableIfUnused} and {@code DiningSessionService
+   * #freeTableIfNoOtherOpenSession} — without this filter, a rejected
+   * order left at status HOLD (see {@code SaleService#reject}) keeps a
+   * table stuck OCCUPIED/"IN USE" forever, even after every other order on
+   * it has been paid and its dining session closed, since nothing else
+   * ever changes that rejected Sale's status away from HOLD.
+   */
   @Query("""
       select count(s) from Sale s
       where s.table.id = :tableId
         and (:excludeSaleId is null or s.id <> :excludeSaleId)
         and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+        and (s.acceptanceStatus is null or s.acceptanceStatus <> 'REJECTED')
       """)
   long countActiveByTableIdExcluding(@Param("tableId") Long tableId,
       @Param("excludeSaleId") Long excludeSaleId);

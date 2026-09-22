@@ -94,10 +94,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     setState(() => _statusMessage = null);
 
     try {
-      final bool connected = await ref.read(displayProvider.notifier).connect(
-            serverUrl: serverUrl,
-            sessionCode: sessionCode,
-          );
+      final bool connected = await ref
+          .read(displayProvider.notifier)
+          .connect(serverUrl: serverUrl, sessionCode: sessionCode);
       if (!mounted) return;
       if (connected) {
         Navigator.of(context).pushReplacement(
@@ -117,13 +116,12 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   Widget build(BuildContext context) {
     final DisplayState displayState = ref.watch(displayProvider);
     final bool connecting =
-        displayState.connectionState == CustomerDisplayConnectionState.connecting;
+        displayState.connectionState ==
+        CustomerDisplayConnectionState.connecting;
     final AppStrings strings = AppStrings(ref.watch(appLanguageProvider));
 
     if (_loadingSavedValues) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -141,18 +139,21 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               shrinkWrap: true,
               padding: const EdgeInsets.all(24),
               children: [
-                const Icon(Icons.tv, size: 72, color: Colors.green),
+                // Follows the app's live main color (Settings > color
+                // picker) instead of a fixed green — was hardcoded, so it
+                // never matched a venue's chosen brand color.
+                Icon(Icons.tv, size: 72, color: ref.watch(mainColorProvider)),
                 const SizedBox(height: 16),
                 Text(
                   strings.connectTitle,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  strings.connectSubtitle,
-                  textAlign: TextAlign.center,
-                ),
+                Text(strings.connectSubtitle, textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
                   onPressed: connecting ? null : _scanQrToConnect,
@@ -167,7 +168,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text(
                         strings.orDivider,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
                     ),
                     Expanded(child: Divider(color: Colors.grey.shade300)),
@@ -225,7 +229,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.link),
-                  label: Text(connecting ? strings.connecting : strings.connect),
+                  label: Text(
+                    connecting ? strings.connecting : strings.connect,
+                  ),
                 ),
               ],
             ),

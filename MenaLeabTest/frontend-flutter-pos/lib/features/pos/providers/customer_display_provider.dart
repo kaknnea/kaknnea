@@ -123,11 +123,20 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
   void broadcastPaymentPending(
     double amountDue, {
     required String currencySymbol,
+    // Same fields/meaning as broadcastCartState's — see that method's own
+    // comment. Sent unconditionally (0/null when none), same convention
+    // as every other field here.
+    double loyaltyAmount = 0,
+    String? redeemedRewardNameEn,
+    String? redeemedRewardNameKm,
   }) {
     _send(<String, dynamic>{
       'type': 'payment_pending',
       'amountDue': amountDue,
       'currencySymbol': currencySymbol,
+      'loyaltyAmount': loyaltyAmount,
+      'redeemedRewardNameEn': redeemedRewardNameEn,
+      'redeemedRewardNameKm': redeemedRewardNameKm,
     });
   }
 
@@ -175,6 +184,12 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
   /// entirely by the two Flutter apps") — so replaying state on reconnect
   /// is this app's job, same as the POS's own `/ws/qr-orders` catch-up.
   Map<String, dynamic>? _lastPayload;
+
+  /// The most recent broadcast payload, win or lose — a display doesn't
+  /// need to be paired for `_send` to record it (see that method). Tests
+  /// only; production code has no reason to read its own last-sent
+  /// message back.
+  Map<String, dynamic>? get debugLastPayload => _lastPayload;
 
   void _send(Map<String, dynamic> payload) {
     _lastPayload = payload;

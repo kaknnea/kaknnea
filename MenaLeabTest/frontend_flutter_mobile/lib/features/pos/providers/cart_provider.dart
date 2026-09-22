@@ -10,6 +10,7 @@ import '../models/product_models.dart';
 import '../providers/product_provider.dart';
 import '../services/cart_service.dart';
 import '../services/waiting_number_service.dart';
+import 'held_ticket_provider.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/providers/
 /// cart_provider.dart` — PARTIAL PORT. `CartState` is a FULL port. As of
@@ -730,6 +731,15 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
+  /// Removes an item from the cart. Also the common funnel [decrementItem]
+  /// falls through to once a line's quantity reaches zero, so this is the
+  /// one place that needs to notice when the LAST line of a resumed
+  /// ticket's cart is removed. Ported from `frontend-flutter-pos`'s
+  /// `CartNotifier.removeItem` (see its doc comment) — mobile had the same
+  /// gap: deleting every line one-by-one never touched the held ticket,
+  /// leaving it stuck `in_progress` with an empty cart, invisible in the
+  /// Held Tickets list (see `HeldTicketNotifier`'s doc comment on that
+  /// status).
   Future<void> removeItem(final String id) async {
     state = state.copyWith(loading: true);
     try {
@@ -738,6 +748,12 @@ class CartNotifier extends StateNotifier<CartState> {
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(state.items), 'remove');
+      if (state.items.isEmpty && state.heldTicketId != null) {
+        // cancelResume() resets state via its own clear() call, so the
+        // `finally` below is then a harmless no-op on top of that
+        // already-reset state.
+        await _ref.read(heldTicketProvider.notifier).cancelResume();
+      }
     } catch (e) {
       debugPrint('Cart remove failed: $e');
     } finally {

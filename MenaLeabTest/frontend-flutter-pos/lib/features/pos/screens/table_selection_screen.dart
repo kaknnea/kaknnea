@@ -94,6 +94,7 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
     final tickets = ref.read(heldTicketProvider).tickets;
     final activeSession = session;
 
+    var resuming = false;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -109,10 +110,19 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
           child: DiningSessionTicketCard(
             session: activeSession,
             tickets: tickets,
-            onOrderTap: (order) {
-              ref.read(heldTicketProvider.notifier).restoreTicket(order);
-              Navigator.of(sheetContext).pop(); // close the sheet
-              Navigator.of(context).pop(); // leave the table picker
+            onOrderTap: (order) async {
+              if (resuming) return;
+              resuming = true;
+              final sheetNavigator = Navigator.of(sheetContext);
+              final pageNavigator = Navigator.of(context);
+              // Wait for the ticket to be fully checked out before leaving,
+              // so the cashier can't press Hold on a half-restored cart.
+              await ref.read(heldTicketProvider.notifier).restoreTicket(order);
+              // Dismissed (swipe / tap outside) while restoring — popping
+              // now would close the wrong routes.
+              if (!sheetContext.mounted || !mounted) return;
+              sheetNavigator.pop(); // close the sheet
+              pageNavigator.pop(); // leave the table picker
             },
           ),
         ),

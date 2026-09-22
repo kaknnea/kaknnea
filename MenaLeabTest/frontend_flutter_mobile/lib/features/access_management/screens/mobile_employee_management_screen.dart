@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../pos/models/employee_model.dart';
 import '../../pos/providers/employee_provider.dart';
+import '../../pos/utils/employee_list_options.dart';
 import 'mobile_create_employee_screen.dart';
 
 /// Admin employee-management screen — create/edit/delete employee HR
@@ -30,6 +32,16 @@ class _MobileEmployeeManagementScreenState
   final TextEditingController _searchCtl = TextEditingController();
   final Set<int> _selected = {};
 
+  /// Narrows the list to active/inactive employees — the backend `status`
+  /// filter `employeeProvider` already supports, just never wired into
+  /// this screen before. Null means "All".
+  String? _statusFilter;
+
+  /// Orders the loaded list by salary — applied on the client on top of
+  /// whatever the server returned (there's no backend sort param for
+  /// this), so it doesn't need a reload.
+  EmployeeSalarySort _salarySort = EmployeeSalarySort.none;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +56,23 @@ class _MobileEmployeeManagementScreenState
 
   Future<void> _search(String query) async {
     await ref.read(employeeProvider.notifier).load(query: query.trim());
+  }
+
+  /// Narrows to active/inactive employees, or clears the filter for
+  /// `null` ("All"). `employeeProvider.load` already falls back to
+  /// whatever's already in state for any argument left out, so this
+  /// survives later refreshes/create/edit without needing to re-pass it
+  /// each time.
+  Future<void> _setStatusFilter(String? status) async {
+    await ref.read(employeeProvider.notifier).load(status: status);
+    setState(() => _statusFilter = status);
+  }
+
+  /// Cycles the salary sort — see [EmployeeSalarySort.next]. Purely
+  /// local: no reload, since sorting only re-orders what's already
+  /// loaded.
+  void _cycleSalarySort() {
+    setState(() => _salarySort = _salarySort.next);
   }
 
   Future<void> _openCreate() async {
@@ -94,7 +123,11 @@ class _MobileEmployeeManagementScreenState
       setState(() => _selected.clear());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.employeeManagementDeleteSuccess('${ids.length}'))),
+          SnackBar(
+            content: Text(
+              l10n.employeeManagementDeleteSuccess('${ids.length}'),
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -113,6 +146,9 @@ class _MobileEmployeeManagementScreenState
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = ref.watch(employeeProvider);
+    // The server already narrowed state.employees by _statusFilter; the
+    // salary sort only re-orders on top of that, client-side.
+    final sortedEmployees = _salarySort.apply(state.employees);
 
     return Scaffold(
       appBar: AppBar(
@@ -166,6 +202,54 @@ class _MobileEmployeeManagementScreenState
               ),
             ),
           ),
+          // All / Active / Inactive — same PosChipRow/PosFilterChip
+          // convention as mobile_item_management_screen.dart's own status
+          // filter.
+          PosChipRow(
+            children: [
+              PosFilterChip(
+                label: l10n.commonAll,
+                selected: _statusFilter == null,
+                onTap: () => _setStatusFilter(null),
+              ),
+              PosFilterChip(
+                label: l10n.commonActive,
+                selected: _statusFilter == 'ACTIVE',
+                onTap: () => _setStatusFilter('ACTIVE'),
+              ),
+              PosFilterChip(
+                label: l10n.commonInactive,
+                selected: _statusFilter == 'INACTIVE',
+                onTap: () => _setStatusFilter('INACTIVE'),
+              ),
+            ],
+          ),
+          // Salary sort — a single chip cycling none/ascending/descending
+          // (see EmployeeSalarySort), unlike Items' row of independent
+          // switches: salary's the only sortable value here.
+          PosChipRow(
+            children: [
+              Text(
+                l10n.employeeManagementSortByLabel,
+                style: TextStyle(
+                  fontSize: PosTheme.fontSizeSm,
+                  fontWeight: FontWeight.bold,
+                  color: PosTheme.textSecondaryOf(context),
+                ),
+              ),
+              PosFilterChip(
+                label: switch (_salarySort) {
+                  EmployeeSalarySort.none => l10n.employeeManagementSortSalary,
+                  EmployeeSalarySort.ascending =>
+                    '${l10n.employeeManagementSortSalary} ▲',
+                  EmployeeSalarySort.descending =>
+                    '${l10n.employeeManagementSortSalary} ▼',
+                },
+                selected: _salarySort != EmployeeSalarySort.none,
+                onTap: _cycleSalarySort,
+              ),
+            ],
+          ),
           if (state.loading && state.employees.isEmpty)
             Expanded(
               child: ListView(
@@ -178,8 +262,10 @@ class _MobileEmployeeManagementScreenState
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(PosTheme.spacingLg),
-                  child: Text('${l10n.commonError}: ${state.error}',
-                      textAlign: TextAlign.center),
+                  child: Text(
+                    '${l10n.commonError}: ${state.error}',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             )
@@ -198,13 +284,15 @@ class _MobileEmployeeManagementScreenState
                 onRefresh: () => _search(_searchCtl.text),
                 child: ListView.builder(
                   padding: const EdgeInsets.all(PosTheme.spacingMd),
-                  itemCount: state.employees.length,
+                  itemCount: sortedEmployees.length,
                   itemBuilder: (context, i) {
-                    final employee = state.employees[i];
+                    final employee = sortedEmployees[i];
                     final selected = _selected.contains(employee.id);
                     final subtitleParts = [
-                      if (employee.position?.isNotEmpty == true) employee.position!,
-                      if (employee.department?.isNotEmpty == true) employee.department!,
+                      if (employee.position?.isNotEmpty == true)
+                        employee.position!,
+                      if (employee.department?.isNotEmpty == true)
+                        employee.department!,
                     ];
                     final isActive = employee.status.toUpperCase() == 'ACTIVE';
 
@@ -212,7 +300,9 @@ class _MobileEmployeeManagementScreenState
                       elevation: 0,
                       margin: const EdgeInsets.only(bottom: PosTheme.spacingSm),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          PosTheme.radiusMedium,
+                        ),
                         side: BorderSide(
                           color: selected
                               ? PosTheme.primaryGreen
@@ -246,7 +336,9 @@ class _MobileEmployeeManagementScreenState
                         ),
                         trailing: _StatusPill(
                           label: employee.status,
-                          color: isActive ? PosTheme.successGreen : PosTheme.errorRed,
+                          color: isActive
+                              ? PosTheme.successGreen
+                              : PosTheme.errorRed,
                         ),
                       ),
                     );

@@ -86,7 +86,9 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
     // is handled centrally by the shell's `ref.listen(shellTabIndexProvider,
     // ...)`, not here.
     Future.microtask(() => ref.read(tableProvider.notifier).search());
-    Future.microtask(() => ref.read(reservationProvider.notifier).load(scope: 'today'));
+    Future.microtask(
+      () => ref.read(reservationProvider.notifier).load(scope: 'today'),
+    );
     _searchCtl.addListener(() => setState(() {}));
   }
 
@@ -126,7 +128,9 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
 
     DiningSession? session;
     try {
-      session = await ref.read(diningSessionServiceProvider).getActive(table.id);
+      session = await ref
+          .read(diningSessionServiceProvider)
+          .getActive(table.id);
     } catch (_) {
       session = null;
     }
@@ -158,7 +162,8 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
           left: PosTheme.spacingLg,
           right: PosTheme.spacingLg,
           top: PosTheme.spacingLg,
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom +
+          bottom:
+              MediaQuery.of(sheetContext).viewInsets.bottom +
               PosTheme.spacingLg,
         ),
         child: SingleChildScrollView(
@@ -182,7 +187,9 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
   Map<String?, List<RestaurantTable>> _grouped(List<RestaurantTable> tables) {
     final groups = <String?, List<RestaurantTable>>{};
     for (final table in tables) {
-      final key = (table.section?.trim().isEmpty ?? true) ? null : table.section;
+      final key = (table.section?.trim().isEmpty ?? true)
+          ? null
+          : table.section;
       groups.putIfAbsent(key, () => []).add(table);
     }
     return groups;
@@ -303,7 +310,23 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
                             crossAxisCount: 3,
                             mainAxisSpacing: PosTheme.spacingSm,
                             crossAxisSpacing: PosTheme.spacingSm,
-                            childAspectRatio: 0.95,
+                            // Was 0.95 (near-square) — too tight for a
+                            // table with an active reservation: TableTile
+                            // adds a whole extra row for
+                            // TableReservationBadge only then, which the
+                            // rest of the (non-reserved) tiles never need,
+                            // so a fixed-aspect-ratio cell sized for the
+                            // common case overflowed by a few pixels for
+                            // that one. Lower = taller cells.
+                            //
+                            // 0.8 still overflowed ("BOTTOM OVERFLOWED BY
+                            // 5.7 PIXELS") on a reserved tile on a real
+                            // device — the margin above the reservation-badge
+                            // case's content height was too thin to survive
+                            // that device's system font scale. 0.72 adds
+                            // real headroom instead of chasing another
+                            // near-exact fit.
+                            childAspectRatio: 0.72,
                           ),
                       itemCount: entry.value.length,
                       itemBuilder: (context, i) {
@@ -311,7 +334,10 @@ class _TablePickerScreenState extends ConsumerState<TablePickerScreen> {
                         return TableTile(
                           table: table,
                           onTap: () => _select(table),
-                          reservation: findActiveReservationForTable(reservations, table.id),
+                          reservation: findActiveReservationForTable(
+                            reservations,
+                            table.id,
+                          ),
                           onOccupiedTap: _showActiveTicket,
                         );
                       },

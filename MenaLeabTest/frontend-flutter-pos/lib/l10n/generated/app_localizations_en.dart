@@ -2759,6 +2759,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get employeeManagementSearchHint => 'Search employees...';
 
   @override
+  String get employeeManagementStatusFilterAll => 'All statuses';
+
+  @override
+  String get employeeManagementSortByLabel => 'Sort by';
+
+  @override
+  String get employeeManagementSortSalary => 'Salary';
+
+  @override
   String get employeeManagementEmployeesHeader => 'Employees';
 
   @override

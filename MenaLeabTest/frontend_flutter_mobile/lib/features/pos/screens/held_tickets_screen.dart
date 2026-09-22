@@ -130,8 +130,9 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
   /// attempt, while explicitly choosing "walk-in" there still proceeds
   /// (picking a customer is optional, never required).
   Future<void> _startCombinedPayment(List<DiningSession> sessions) async {
-    final selected =
-        sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
+    final selected = sessions
+        .where((s) => _selectedSessionIds.contains(s.id))
+        .toList();
     if (selected.length < 2) return;
 
     // Read the setting fresh — a failed read falls back to "enabled", the
@@ -145,8 +146,9 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
 
     int? resolvedCustomerId;
     if (combinedLoyaltyEnabled) {
-      final agreedCustomerIds =
-          selected.map((s) => s.openBill?.customerId).toSet();
+      final agreedCustomerIds = selected
+          .map((s) => s.openBill?.customerId)
+          .toSet();
       if (agreedCustomerIds.length == 1) {
         resolvedCustomerId = agreedCustomerIds.first;
       } else {
@@ -170,8 +172,9 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
   /// be owed by someone; that setting only governs whether repaying this debt
   /// later earns points.
   Future<void> _startCombinedCredit(List<DiningSession> sessions) async {
-    final selected =
-        sessions.where((s) => _selectedSessionIds.contains(s.id)).toList();
+    final selected = sessions
+        .where((s) => _selectedSessionIds.contains(s.id))
+        .toList();
     if (selected.length < 2) return;
 
     final customerId = await Navigator.of(context).push<int>(
@@ -188,7 +191,9 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
     required int? customerId,
   }) async {
     final total = selected.fold<double>(
-        0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0));
+      0,
+      (sum, s) => sum + (s.openBill?.grandTotal ?? 0),
+    );
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PaymentScreen(
@@ -197,10 +202,13 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
           waitingNumber: 0,
           sessionItems: selected
               .expand(
-                  (s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
+                (s) => s.openBill?.items ?? const <DiningSessionBillItem>[],
+              )
               .toList(),
           sessionSubtotal: selected.fold<double>(
-              0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
+            0,
+            (sum, s) => sum + (s.openBill?.subtotal ?? 0),
+          ),
           customerId: customerId,
         ),
       ),
@@ -338,7 +346,8 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
     if (receipt == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BillPreviewScreen(receipt: receipt, ticketId: ticket.id),
+        builder: (_) =>
+            BillPreviewScreen(receipt: receipt, ticketId: ticket.id),
       ),
     );
   }
@@ -363,7 +372,9 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
         // No company profile yet — printed ticket just omits the heading.
       }
       if (!mounted) return;
-      final ok = await ref.read(printServiceProvider).printWaitingNumberTicket(
+      final ok = await ref
+          .read(printServiceProvider)
+          .printWaitingNumberTicket(
             context,
             waitingNumber: number,
             businessName: company?['businessName'] as String?,
@@ -411,7 +422,9 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
               total: grouped.sessions
                   .where((s) => _selectedSessionIds.contains(s.id))
                   .fold<double>(
-                      0, (sum, s) => sum + (s.openBill?.grandTotal ?? 0)),
+                    0,
+                    (sum, s) => sum + (s.openBill?.grandTotal ?? 0),
+                  ),
               onPay: () => _startCombinedPayment(grouped.sessions),
               onCredit: () => _startCombinedCredit(grouped.sessions),
             )
@@ -479,10 +492,17 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
                     final card = DiningSessionTicketCard(
                       session: session,
                       tickets: tickets,
-                      onOrderTap: (order) {
-                        ref
+                      onOrderTap: (order) async {
+                        // Waits for the checkout before switching tabs —
+                        // same fix as the desktop POS's equivalent
+                        // (session chip in held_tickets_dialog.dart):
+                        // leaving before this finishes let a fast tap
+                        // elsewhere race the still-in-flight in_progress
+                        // write.
+                        await ref
                             .read(heldTicketProvider.notifier)
                             .restoreTicket(order);
+                        if (!mounted) return;
                         ref.read(shellTabIndexProvider.notifier).state = 0;
                       },
                     );
@@ -501,14 +521,16 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
                           child: Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius:
-                                  BorderRadius.circular(PosTheme.radiusMedium),
+                              borderRadius: BorderRadius.circular(
+                                PosTheme.radiusMedium,
+                              ),
                               onTap: () => _toggleSessionSelected(session.id),
                               child: selected
                                   ? Container(
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(
-                                            PosTheme.radiusMedium),
+                                          PosTheme.radiusMedium,
+                                        ),
                                         border: Border.all(
                                           color: PosTheme.primaryGreen,
                                           width: 2,
@@ -541,17 +563,21 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
                       ],
                     );
                   }
-                  final ticket = grouped.individual[i - grouped.sessions.length];
+                  final ticket =
+                      grouped.individual[i - grouped.sessions.length];
                   return _HeldTicketCard(
                     ticket: ticket,
                     onDelete: () => _confirmDelete(ticket),
                     onPrintBill: () => _openBillPreview(ticket),
                     onPrintNumber: () => _printWaitingNumber(ticket),
                     onSendToKitchen: () => _sendToKitchen(ticket),
-                    onRestore: () {
-                      ref
+                    onRestore: () async {
+                      // See the session card's onOrderTap above for why
+                      // this waits before switching tabs.
+                      await ref
                           .read(heldTicketProvider.notifier)
                           .restoreTicket(ticket);
+                      if (!mounted) return;
                       ref.read(shellTabIndexProvider.notifier).state = 0;
                     },
                   );
@@ -597,7 +623,8 @@ class _HeldTicketCard extends ConsumerWidget {
     // no kitchen ticket yet, and not still awaiting accept/reject or already
     // rejected. This card only ever renders tickets that are NOT part of a
     // table's dining session (see DiningSessionTicketCard for that case).
-    final canSendToKitchen = kitchenStatus == null &&
+    final canSendToKitchen =
+        kitchenStatus == null &&
         !ticket.isRejected &&
         ticket.acceptanceStatus != 'SUBMITTED';
 
@@ -793,7 +820,9 @@ class _HeldTicketCard extends ConsumerWidget {
                             onPressed: onSendToKitchen,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: PosTheme.accentBlue,
-                              side: const BorderSide(color: PosTheme.accentBlue),
+                              side: const BorderSide(
+                                color: PosTheme.accentBlue,
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 8),
                             ),
                             icon: const Icon(
@@ -880,10 +909,7 @@ class _CombineStrip extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: onToggle,
-                  child: Text(l10n.commonCancel),
-                ),
+                TextButton(onPressed: onToggle, child: Text(l10n.commonCancel)),
               ] else ...[
                 const Spacer(),
                 TextButton.icon(

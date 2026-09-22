@@ -9,6 +9,7 @@ import '../../../core/utils/bounded_concurrency.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/hover_button_styles.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
@@ -1068,15 +1069,38 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final statusColor =
         _statusColor(sale.status, creditStatus: sale.creditStatus);
     final fmt = (double v) => formatAmount(v, sale.currency);
+    // Highlighted so the row showing on the right is obvious at a glance —
+    // a main-color border, no fill (a translucent fill on a Material 3
+    // Card compounds with the Card's own automatic elevation-based surface
+    // tint instead of rendering as the flat color it's given, which read
+    // as a muddy/dull tint rather than a clean one; a border sidesteps
+    // that entirely).
+    final selected =
+        ref.watch(receiptProvider).selectedReceipt?.saleId == sale.id;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       elevation: 0.5,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: PosTheme.dividerColor.withOpacity(0.8)),
+        side: BorderSide(
+          color: selected
+              ? PosTheme.primaryGreen
+              : PosTheme.dividerColor.withValues(alpha: 0.8),
+          width: selected ? 2 : 1,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
+        // Without these, Flutter's own defaults take over: a plain
+        // translucent-black press/hover/focus tint (instead of this app's
+        // main color, which the rest of the theme already uses — see
+        // ThemeData.focusColor/hoverColor in pos_theme.dart) muddies the
+        // selected fill above into grey, and tapping requests keyboard
+        // focus, which drew a distracting outline around the row. Neither
+        // is needed here — the persistent border/fill above already shows
+        // which row is active.
+        overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+        canRequestFocus: false,
         onTap: () => ref.read(receiptProvider.notifier).loadReceipt(sale.id),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1206,15 +1230,27 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   Widget _buildBillCard(BillSummary bill) {
     final statusColor = _statusColor(bill.status ?? '');
     final fmt = (double v) => formatAmount(v, bill.currency);
+    // Same selected-row treatment as _buildSaleCard/_buildCombinedBillCard —
+    // see that doc comment.
+    final selected =
+        ref.watch(receiptProvider).selectedBill?.billNumber == bill.billNumber;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       elevation: 0.5,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: PosTheme.dividerColor.withOpacity(0.8)),
+        side: BorderSide(
+          color: selected
+              ? PosTheme.primaryGreen
+              : PosTheme.dividerColor.withValues(alpha: 0.8),
+          width: selected ? 2 : 1,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
+        // See _buildSaleCard's matching comment.
+        overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+        canRequestFocus: false,
         onTap: () =>
             ref.read(receiptProvider.notifier).loadBill(bill.billNumber),
         child: Padding(
@@ -1335,15 +1371,30 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   Widget _buildCombinedBillCard(CombinedBillSummary bill) {
     final statusColor = _statusColor(bill.status ?? '');
     final fmt = (double v) => formatAmount(v, bill.currency);
+    // Same selected-row treatment as _buildSaleCard/_buildBillCard — see
+    // that doc comment. loadCombinedBill echoes the requested combined
+    // bill number back as selectedBill.billNumber (same DTO shape as a
+    // single-table bill), so this matches the same way _buildBillCard's
+    // does.
+    final selected = ref.watch(receiptProvider).selectedBill?.billNumber ==
+        bill.combinedBillNumber;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       elevation: 0.5,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: PosTheme.dividerColor.withOpacity(0.8)),
+        side: BorderSide(
+          color: selected
+              ? PosTheme.primaryGreen
+              : PosTheme.dividerColor.withValues(alpha: 0.8),
+          width: selected ? 2 : 1,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
+        // See _buildSaleCard's matching comment.
+        overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+        canRequestFocus: false,
         onTap: () => ref
             .read(receiptProvider.notifier)
             .loadCombinedBill(bill.combinedBillNumber),

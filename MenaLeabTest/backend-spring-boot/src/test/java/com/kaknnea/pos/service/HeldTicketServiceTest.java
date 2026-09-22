@@ -535,4 +535,88 @@ class HeldTicketServiceTest {
             assertEquals(org.springframework.http.HttpStatus.CONFLICT, ex.getStatusCode());
         }
     }
+
+    /**
+     * Reproduces the reported bug: a ticket restored from VOID (see
+     * SaleService#restore) always starts at zero lines — nothing adds
+     * items back. The very first save after resuming it (the frontend's
+     * "mark in_progress" call) sends that same empty snapshot before the
+     * cashier has added anything, which used to hit the exact same
+     * "every line was removed" branch below and immediately re-void the
+     * ticket, before the cashier ever got a chance to put anything back on
+     * it — their next Hold would then fail with "Only open tickets can be
+     * updated". A ticket that already had zero lines when the save started
+     * must stay open.
+     */
+    @Test
+    void upsert_doesNotAutoVoid_aTicketThatAlreadyHadZeroLines() {
+        Sale existing = new Sale();
+        existing.setId(173L);
+        existing.setStatus("HOLD");
+        // Already empty — e.g. just restored from VOID, or freshly
+        // resumed with nothing added back yet.
+        assertTrue(existing.getLines().isEmpty());
+        when(saleRepository.findById(173L)).thenReturn(Optional.of(existing));
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("in_progress");
+        req.setItems(List.of());
+
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            HeldTicketDtos.HeldTicketResponse resp = heldTicketService.upsert(req, 173L);
+
+            assertEquals("IN_PROGRESS", resp.getStatus());
+        }
+        verify(saleRepository, never()).save(argThat(s -> "VOID".equals(s.getStatus())));
+    }
+
+    /**
+     * Regression guard for the original auto-void fix (commit
+     * "fix(pos): auto-void a held ticket when its last line item is
+     * deleted"): a ticket that DID have lines when the save started must
+     * still auto-void when this save clears them all out — only the
+     * already-empty case above is exempt.
+     */
+    @Test
+    void upsert_stillAutoVoids_whenAnExistingTicketsLastLineIsRemoved() {
+        Sale existing = new Sale();
+        existing.setId(174L);
+        existing.setStatus("HOLD");
+        SaleLine line = new SaleLine();
+        line.setLineTotal(BigDecimal.TEN);
+        existing.getLines().add(line);
+        when(saleRepository.findById(174L)).thenReturn(Optional.of(existing));
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setItems(List.of());
+
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            HeldTicketDtos.HeldTicketResponse resp = heldTicketService.upsert(req, 174L);
+
+            assertEquals("VOID", resp.getStatus());
+        }
+    }
 }

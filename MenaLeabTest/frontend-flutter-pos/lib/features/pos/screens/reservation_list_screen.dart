@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/reservation_models.dart';
 import '../providers/reservation_provider.dart';
@@ -160,13 +161,12 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
   }
 
   Widget _scopeChip(_ScopeFilter scope, String label) {
-    final selected = _scope == scope;
     return Padding(
       padding: const EdgeInsets.only(right: PosTheme.spacingXs),
-      child: ChoiceChip(
-        label: Text(label, style: TextStyle(color: Colors.black)),
-        selected: selected,
-        onSelected: (_) {
+      child: PosFilterChip(
+        label: label,
+        selected: _scope == scope,
+        onTap: () {
           setState(() => _scope = scope);
           _reload();
         },
@@ -175,13 +175,12 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
   }
 
   Widget _statusChip(ReservationStatus? status, String label) {
-    final selected = _statusFilter == status;
     return Padding(
       padding: const EdgeInsets.only(right: PosTheme.spacingXs),
-      child: ChoiceChip(
-        label: Text(label, style: TextStyle(color: Colors.black)),
-        selected: selected,
-        onSelected: (_) {
+      child: PosFilterChip(
+        label: label,
+        selected: _statusFilter == status,
+        onTap: () {
           setState(() => _statusFilter = status);
           _reload();
         },

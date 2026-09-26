@@ -8,6 +8,7 @@ import '../config/app_config.dart';
 import '../models/cart_item.dart';
 import '../models/product.dart';
 import '../models/selected_modifier.dart';
+import '../utils/tax_calculator.dart';
 
 class CartState {
   const CartState({this.items = const <CartItem>[]});
@@ -17,6 +18,23 @@ class CartState {
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
 
   double get subtotal => items.fold(0.0, (sum, item) => sum + item.lineTotal);
+
+  /// Tax on the order, line by line at each product's own effective rate —
+  /// never one rate across the whole order. A preview of what the backend will
+  /// charge (see `TaxCalculator`); the confirmation shows the backend's total.
+  double get taxAmount {
+    final result = TaxCalculator.compute([
+      for (final item in items)
+        TaxLine(
+          netMinor: (item.lineTotal * 100).round(),
+          rate: item.product.effectiveTaxRate,
+        ),
+    ]);
+    return result.taxMinor / 100;
+  }
+
+  /// [subtotal] plus [taxAmount].
+  double get total => subtotal + taxAmount;
 
   bool get isEmpty => items.isEmpty;
 }

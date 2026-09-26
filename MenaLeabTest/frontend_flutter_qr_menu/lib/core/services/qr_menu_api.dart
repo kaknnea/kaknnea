@@ -29,8 +29,24 @@ class QrMenuApi {
         .toList(),
   );
 
-  Future<List<Product>> getProducts() => _api.get<List<Product>>(
+  /// The menu, one page at a time when [page]/[size] are given (the whole
+  /// menu when both are omitted), optionally narrowed by [query] (English/
+  /// Khmer name or description) and/or [categoryId]; sorted by name. A page
+  /// shorter than [size] is the last one — the endpoint answers with a
+  /// plain list, no total.
+  Future<List<Product>> getProducts({
+    int? page,
+    int? size,
+    String? query,
+    int? categoryId,
+  }) => _api.get<List<Product>>(
     '$_base/products',
+    queryParameters: <String, dynamic>{
+      'page': ?page,
+      'size': ?size,
+      if (query != null && query.isNotEmpty) 'q': query,
+      'categoryId': ?categoryId,
+    },
     fromJson: (data) => (data as List<dynamic>)
         .map((dynamic e) => Product.fromJson(e as Map<String, dynamic>))
         .toList(),

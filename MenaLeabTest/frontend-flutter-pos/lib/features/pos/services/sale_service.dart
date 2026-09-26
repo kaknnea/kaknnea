@@ -444,12 +444,25 @@ class SaleService {
   String _isoDate(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  Future<List<SaleResponse>> listSales({String? query, String? status}) async {
+  /// [dateFrom]/[dateTo]: passed straight through as `Instant` query params
+  /// to the backend's `SaleRepository#findFiltered` (`createdAt >= dateFrom
+  /// AND createdAt < dateTo` — [dateTo] is exclusive), so callers filtering
+  /// by a single calendar day should pass that day's local midnight and the
+  /// NEXT day's local midnight, both converted to UTC (see
+  /// `receipts_screen.dart`'s day-range helper).
+  Future<List<SaleResponse>> listSales({
+    String? query,
+    String? status,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  }) async {
     final data = await _api.get<List<dynamic>>(
       '/api/pos/sales',
       queryParameters: {
         if (query != null && query.isNotEmpty) 'query': query,
         if (status != null && status.isNotEmpty) 'status': status,
+        if (dateFrom != null) 'dateFrom': dateFrom.toUtc().toIso8601String(),
+        if (dateTo != null) 'dateTo': dateTo.toUtc().toIso8601String(),
       },
     );
     return data

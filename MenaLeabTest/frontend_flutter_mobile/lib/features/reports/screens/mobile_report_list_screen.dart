@@ -7,6 +7,7 @@ import '../../../core/providers/company_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
 import '../../pos/providers/user_account_provider.dart';
 import '../models/report_models.dart';
@@ -367,28 +368,28 @@ class _MobileReportListScreenState<T>
             ),
             child: Row(
               children: [
-                ChoiceChip(
-                  label: Text(l10n.reportFilterToday),
+                PosFilterChip(
+                  label: l10n.reportFilterToday,
                   selected: _activePreset == 'today',
-                  onSelected: (_) => _applyPreset(0, 0, 'today'),
+                  onTap: () => _applyPreset(0, 0, 'today'),
                 ),
                 const SizedBox(width: PosTheme.spacingXs),
-                ChoiceChip(
-                  label: Text(l10n.reportFilterThisWeek),
+                PosFilterChip(
+                  label: l10n.reportFilterThisWeek,
                   selected: _activePreset == 'thisWeek',
-                  onSelected: (_) => _applyPreset(6, 0, 'thisWeek'),
+                  onTap: () => _applyPreset(6, 0, 'thisWeek'),
                 ),
                 const SizedBox(width: PosTheme.spacingXs),
-                ChoiceChip(
-                  label: Text(l10n.reportFilterThisMonth),
+                PosFilterChip(
+                  label: l10n.reportFilterThisMonth,
                   selected: _activePreset == 'thisMonth',
-                  onSelected: (_) => _applyPreset(29, 0, 'thisMonth'),
+                  onTap: () => _applyPreset(29, 0, 'thisMonth'),
                 ),
                 const SizedBox(width: PosTheme.spacingXs),
-                ChoiceChip(
-                  label: Text('${_iso(_from)} — ${_iso(_to)}'),
+                PosFilterChip(
+                  label: '${_iso(_from)} — ${_iso(_to)}',
                   selected: _activePreset == null,
-                  onSelected: (_) => _pickCustomRange(),
+                  onTap: () => _pickCustomRange(),
                 ),
               ],
             ),
@@ -495,6 +496,16 @@ class _MobileReportListScreenState<T>
                 rows: [
                   for (final row in rows)
                     DataRow(
+                      // DataTable's own hover highlight only appears when
+                      // onSelectChanged is non-null — this doubles as the
+                      // hover affordance and the tap handler, so a report
+                      // that doesn't opt into onRowTap (every one except
+                      // Sales Summary's Daily Breakdown, see
+                      // `report_list_config.dart`) stays exactly as before:
+                      // plain, non-interactive rows.
+                      onSelectChanged: widget.config.onRowTap == null
+                          ? null
+                          : (_) => widget.config.onRowTap!(row),
                       cells: [
                         for (final c in widget.config.columns)
                           DataCell(Text(c.cell(row))),

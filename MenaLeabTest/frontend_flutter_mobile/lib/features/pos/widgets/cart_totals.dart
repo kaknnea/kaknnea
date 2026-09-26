@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/held_ticket_provider.dart';
+import '../models/discount_models.dart';
+import '../screens/discount_picker_screen.dart';
 import '../screens/payment_screen.dart';
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/widgets/
 /// cart_totals.dart` — ADAPTED, substantially reduced. Kept: subtotal,
 /// tax, item-level discount summary, cart-level discount summary, grand
 /// total, the discount-entry dialog (fixed/percent + 5 hardcoded quick
-/// presets), a Hold button (added Day 9, once `held_ticket_provider.dart`
+/// presets, plus a "Pick from discount list" button that opens
+/// `DiscountPickerScreen` — see `CartState.discountReason`), a Hold button (added Day 9, once `held_ticket_provider.dart`
 /// existed to back it), a Clear Cart button, and — added Day 11, now that
 /// `payment_screen.dart`/`sale_service.dart` exist — the Charge button and
 /// its `saleLines` construction, COPY/ADAPT NEARLY EXACTLY from source.
@@ -69,11 +73,6 @@ class CartTotals extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _row(l10n.cartSubtotal, formatAmount(subtotal, cur)),
-          const SizedBox(height: 4),
-          _row(
-            '${l10n.cartTax} (${(cart.blendedTaxRate * 100).toStringAsFixed(0)}%)',
-            formatAmount(tax, cur),
-          ),
           if (hasItemDiscounts) ...[
             const SizedBox(height: 4),
             _row(
@@ -89,6 +88,21 @@ class CartTotals extends ConsumerWidget {
               '-${cart.discountType == DiscountType.fixed ? formatAmount(discount, cur) : '${discount.toStringAsFixed(0)}%'}',
               color: PosTheme.accentBlue,
             ),
+          ],
+          // Redeemed loyalty reward (if any) — comes off before tax.
+          if (cart.loyalty > 0) ...[
+            const SizedBox(height: 4),
+            _row(
+              l10n.loyaltyRewardDiscountLabel,
+              '-${formatAmount(cart.loyalty, cur)}',
+            ),
+          ],
+          // Tax only when some is actually charged: no "Tax 0" row for an
+          // untaxed cart, and no "(X%)" — lines can each carry a different
+          // rate, so there is no single rate to print.
+          if (tax > 0) ...[
+            const SizedBox(height: 4),
+            _row(l10n.cartTax, formatAmount(tax, cur)),
           ],
           const SizedBox(height: PosTheme.spacingSm),
           Divider(height: 1, color: PosTheme.dividerColorOf(context)),
@@ -374,6 +388,11 @@ void _showDiscountDialog(
   DiscountType type = cart.discountType;
   final hasDiscount = cart.discount > 0;
   final l10n = context.l10n;
+  // The picked catalog Discount's name, if the current amount came from
+  // DiscountPickerScreen — cleared by a quick-% chip (unrelated to the
+  // catalog) and sent to CartNotifier.applyDiscount so the backend's
+  // SaleDiscount audit row (and reports) show which discount was used.
+  String? pickedReason = cart.discountReason;
 
   showDialog<void>(
     context: context,
@@ -389,25 +408,56 @@ void _showDiscountDialog(
                 Row(
                   children: [
                     Expanded(
-                      child: ChoiceChip(
-                        label: Text(
-                            l10n.cartTotalsFixedAmount(currencySymbol(currency))),
+                      child: PosFilterChip(
+                        label:
+                            l10n.cartTotalsFixedAmount(currencySymbol(currency)),
                         selected: type == DiscountType.fixed,
-                        onSelected: (_) =>
+                        onTap: () =>
                             setDialogState(() => type = DiscountType.fixed),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: ChoiceChip(
-                        label: Text(l10n.cartTotalsPercentAmount),
+                      child: PosFilterChip(
+                        label: l10n.cartTotalsPercentAmount,
                         selected: type == DiscountType.percent,
-                        onSelected: (_) =>
+                        onTap: () =>
                             setDialogState(() => type = DiscountType.percent),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: PosTheme.spacingMd),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await Navigator.of(ctx).push<Discount>(
+                      MaterialPageRoute<Discount>(
+                        builder: (_) => const DiscountPickerScreen(),
+                      ),
+                    );
+                    if (picked == null) return;
+                    type = picked.discountType == 'PERCENT'
+                        ? DiscountType.percent
+                        : DiscountType.fixed;
+                    amountCtl.text = picked.discountType == 'PERCENT'
+                        ? picked.discountValue.toStringAsFixed(0)
+                        : picked.discountValue.toStringAsFixed(2);
+                    setDialogState(() => pickedReason = picked.nameEn);
+                  },
+                  icon: const Icon(Icons.local_offer_outlined, size: 18),
+                  label: Text(l10n.cartTotalsPickFromCatalog),
+                ),
+                if (pickedReason != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      l10n.cartTotalsDiscountApplied(pickedReason!),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: PosTheme.textSecondaryOf(ctx),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: PosTheme.spacingMd),
                 TextField(
                   controller: amountCtl,
@@ -429,6 +479,7 @@ void _showDiscountDialog(
                       onPressed: () => setDialogState(() {
                         type = DiscountType.percent;
                         amountCtl.text = '10';
+                        pickedReason = null;
                       }),
                     ),
                     ActionChip(
@@ -436,6 +487,7 @@ void _showDiscountDialog(
                       onPressed: () => setDialogState(() {
                         type = DiscountType.percent;
                         amountCtl.text = '15';
+                        pickedReason = null;
                       }),
                     ),
                     ActionChip(
@@ -443,6 +495,7 @@ void _showDiscountDialog(
                       onPressed: () => setDialogState(() {
                         type = DiscountType.percent;
                         amountCtl.text = '20';
+                        pickedReason = null;
                       }),
                     ),
                   ],
@@ -469,7 +522,11 @@ void _showDiscountDialog(
                 onPressed: () {
                   final parsed = double.tryParse(amountCtl.text);
                   if (parsed != null && parsed > 0) {
-                    notifier.applyDiscount(parsed, type: type);
+                    notifier.applyDiscount(
+                      parsed,
+                      type: type,
+                      reason: pickedReason,
+                    );
                   }
                   Navigator.of(ctx).pop();
                 },

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import 'mobile_category_management_screen.dart';
+import 'mobile_discount_management_screen.dart';
 import 'mobile_item_management_screen.dart';
 import 'mobile_modifier_management_screen.dart';
 import 'mobile_table_management_screen.dart';
@@ -14,12 +17,20 @@ import 'mobile_unit_management_screen.dart';
 /// them behind one "Catalog Management" entry in the shell's More tab,
 /// mirroring the same hub-of-destinations pattern already used by
 /// `mobile_inventory_hub_screen.dart` and `mobile_settings_screen.dart`.
-class MobileCatalogManagementHubScreen extends StatelessWidget {
+///
+/// The "Discounts" destination is only shown to OWNER/MANAGER, matching the
+/// backend's `hasAnyAuthority('PERM_DISCOUNT_MANAGE') or hasAnyRole('OWNER',
+/// 'MANAGER')` guard on writes to `/api/discounts` (and source's
+/// `_pos_drawer.dart` `_itemsExpansionMenu`, which gates the same tile).
+class MobileCatalogManagementHubScreen extends ConsumerWidget {
   const MobileCatalogManagementHubScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
+    final canManageDiscounts =
+        roles.contains('OWNER') || roles.contains('MANAGER');
     final destinations = [
       (
         icon: Icons.inventory_2_outlined,
@@ -46,6 +57,12 @@ class MobileCatalogManagementHubScreen extends StatelessWidget {
         title: l10n.posDrawerTableList,
         builder: (BuildContext _) => const MobileTableManagementScreen(),
       ),
+      if (canManageDiscounts)
+        (
+          icon: Icons.percent_rounded,
+          title: l10n.posDrawerDiscounts,
+          builder: (BuildContext _) => const MobileDiscountManagementScreen(),
+        ),
     ];
 
     return Scaffold(

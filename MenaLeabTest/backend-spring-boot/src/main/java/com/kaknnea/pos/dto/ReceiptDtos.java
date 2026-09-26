@@ -18,6 +18,17 @@ public class ReceiptDtos {
         private BigDecimal lineTotal;
         private BigDecimal refundedQty;
         private String modifierSummary;
+        /** The rate this line was actually taxed at (fraction; 0 = untaxed) and the tax charged on it — frozen with the sale, never re-derived from the product. */
+        private double taxRate;
+        private BigDecimal taxAmount;
+    }
+
+    /** Everything taxed at one rate on a receipt — one row of its tax summary. */
+    @Data
+    public static class TaxBreakdownRow {
+        private double rate;
+        private BigDecimal taxable;
+        private BigDecimal tax;
     }
 
     @Data
@@ -55,6 +66,8 @@ public class ReceiptDtos {
         private List<ReceiptPayment> payments;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
+        /** Taxed lines grouped by their frozen rate, lowest first; empty when nothing was taxed. */
+        private List<TaxBreakdownRow> taxBreakdown;
         private BigDecimal discountAmount;
         private BigDecimal deliveryCharge;
         private BigDecimal otherCharge;

@@ -69,6 +69,8 @@
   "cartConfirmOrder": "Confirm Order",
   "cartSubtotal": "Subtotal",
   "cartTotal": "Total",
+  "cartSubtotal": "Subtotal",
+  "cartTax": "Tax",
   "cartRemoveItem": "Remove item",
   "cartClearAll": "Clear cart",
 

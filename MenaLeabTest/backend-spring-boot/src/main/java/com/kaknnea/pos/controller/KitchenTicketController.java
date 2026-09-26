@@ -53,8 +53,11 @@ public class KitchenTicketController {
     @GetMapping
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public List<KitchenTicketDtos.KitchenTicketResponse> list(
-            @RequestParam(required = false) List<String> status) {
-        return kitchenTicketService.list(status);
+            @RequestParam(required = false) List<String> status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        // No page/size → every match (unchanged); with either → one page.
+        return kitchenTicketService.list(status, page, size);
     }
 
     @PostMapping("/{id}/start-cooking")

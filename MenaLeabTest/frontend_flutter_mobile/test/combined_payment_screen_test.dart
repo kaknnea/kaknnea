@@ -174,6 +174,10 @@ List<Override> _overrides(
   ),
 ];
 
+/// The single-table Pay Bill's customer button — see [PaymentScreen].
+final _customerButton =
+    find.byKey(const ValueKey('payment-session-customer-button'));
+
 /// The combined payment screen stacks total + loyalty row + cash tender +
 /// action buttons; at the default 800x600 test surface the lower buttons fall
 /// off-screen (and a failure SnackBar covers the rest), so taps miss. A tall
@@ -377,7 +381,9 @@ void main() {
     );
 
     testWidgets(
-      'combined + setting ON: the attach-customer row is offered',
+      'combined + setting ON: no customer control on the payment screen '
+      'either — who is paying is settled before this screen opens '
+      '(combined_bill_customer_screen.dart)',
       (tester) async {
       _tallViewport(tester);
         await tester.pumpWidget(
@@ -394,7 +400,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Attach Customer for Loyalty'), findsOneWidget);
+        expect(find.text('Attach Customer for Loyalty'), findsNothing);
+        expect(_customerButton, findsNothing);
       },
     );
 
@@ -417,13 +424,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Attach Customer for Loyalty'), findsOneWidget);
+        // The customer button — the combined setting only ever governs
+        // combined payments.
+        expect(_customerButton, findsOneWidget);
+        expect(find.text('Select customer'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'an unreadable setting falls back to showing the row (the backend '
-      'stays the authority)',
+      'an unreadable setting changes nothing: a combined bill still has no '
+      'customer control (the backend stays the authority)',
       (tester) async {
       _tallViewport(tester);
         await tester.pumpWidget(
@@ -448,7 +458,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Attach Customer for Loyalty'), findsOneWidget);
+        expect(find.text('Attach Customer for Loyalty'), findsNothing);
+        expect(_customerButton, findsNothing);
       },
     );
   });

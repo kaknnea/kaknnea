@@ -31,8 +31,8 @@ class WaiterTicketLine {
 /// The waiter-facing lifecycle, unified across `Sale.acceptanceStatus`
 /// (SUBMITTED/ACCEPTED, before a kitchen ticket exists) and
 /// `KitchenTicket.status` (WAITING/COOKING/FINISHED/CUSTOMER_RECEIVED,
-/// once it does) — see `WaiterTicketService.listTickets` for exactly how
-/// the two backend sources are combined into this one list.
+/// once it does) — see `WaiterTicketService` for exactly how the two
+/// backend sources are combined into this one list.
 enum WaiterTicketStatus {
   submitted,
   accepted,
@@ -97,7 +97,7 @@ class WaiterTicket {
       );
 
   /// From `GET /api/pos/sales` — an order still `SUBMITTED`/`ACCEPTED`
-  /// with no kitchen ticket yet (see `WaiterTicketService.listTickets`).
+  /// with no kitchen ticket yet (see `WaiterTicketService.listAwaitingKitchen`).
   factory WaiterTicket.fromSaleJson(final Map<String, dynamic> json) =>
       WaiterTicket(
         kitchenTicketId: null,

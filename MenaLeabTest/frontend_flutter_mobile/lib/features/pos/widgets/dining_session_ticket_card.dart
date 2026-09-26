@@ -344,6 +344,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
         tableId: session.tableId,
         sessionId: session.id,
         customerId: customerId,
+        // Who owes the bill was just picked above — not changeable here.
+        customerLocked: true,
         waitingNumber: 0,
         sessionItems: _bill.items,
         sessionSubtotal: _bill.subtotal,
@@ -497,6 +499,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
       tickets: bill.tickets,
       total: bill.grandTotal,
       subtotal: bill.subtotal,
+      discountAmount: bill.discountAmount,
       taxAmount: bill.taxAmount,
       paidAmount: 0,
       invoiceNumber: 'Session #${session.id}',

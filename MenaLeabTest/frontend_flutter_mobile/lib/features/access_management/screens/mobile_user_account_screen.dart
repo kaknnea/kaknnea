@@ -162,11 +162,14 @@ class _MobileUserAccountScreenState
               return RefreshIndicator(
                 onRefresh: () => ref.read(userAccountProvider.notifier).load(),
                 child: ListView.builder(
+                  // Bottom padding widened to 96 so the last row's controls
+                  // aren't sitting under the floating add button, which
+                  // would otherwise intercept the tap.
                   padding: const EdgeInsets.fromLTRB(
                     PosTheme.spacingMd,
                     0,
                     PosTheme.spacingMd,
-                    PosTheme.spacingXxl,
+                    96,
                   ),
                   itemCount: visible.length,
                   itemBuilder: (context, i) => _UserCard(

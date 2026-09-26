@@ -120,7 +120,15 @@ class _RewardsManagementScreenState
               );
             }
             return ListView.separated(
-              padding: const EdgeInsets.all(PosTheme.spacingMd),
+              // Extra bottom padding so the last row's Switch isn't sitting
+              // under the floating add button, which would otherwise
+              // intercept the tap.
+              padding: const EdgeInsets.fromLTRB(
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                96,
+              ),
               itemCount: rewards.length,
               separatorBuilder: (_, __) =>
                   const SizedBox(height: PosTheme.spacingSm),

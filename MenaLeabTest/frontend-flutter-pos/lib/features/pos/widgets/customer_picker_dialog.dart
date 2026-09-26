@@ -32,14 +32,20 @@ class CustomerPickerResult {
 /// session credit flow (`dining_session_ticket_card.dart`) alike, so both
 /// "pick who a bill is charged/credited to" flows share one implementation
 /// instead of two independently-drifting copies.
+///
+/// [allowWalkIn] shows the "Walk-in (no customer)" action, which resolves to
+/// [CustomerPickerResult.cleared]. Pass false where removing the customer
+/// isn't possible, so the dialog doesn't offer an action that would do
+/// nothing — e.g. the payment screen's customer button for a table bill.
 Future<CustomerPickerResult?> showCustomerPickerDialog(
   BuildContext context,
-  WidgetRef ref,
-) {
+  WidgetRef ref, {
+  bool allowWalkIn = true,
+}) {
   ref.read(customerProvider.notifier).load();
   return showDialog<CustomerPickerResult>(
     context: context,
-    builder: (_) => const CustomerPickerDialog(),
+    builder: (_) => CustomerPickerDialog(allowWalkIn: allowWalkIn),
   );
 }
 
@@ -47,7 +53,11 @@ Future<CustomerPickerResult?> showCustomerPickerDialog(
 /// mutates any provider; it only pops a [CustomerPickerResult] (or `null`
 /// on cancel) for the caller to act on. See [showCustomerPickerDialog].
 class CustomerPickerDialog extends ConsumerStatefulWidget {
-  const CustomerPickerDialog({super.key});
+  const CustomerPickerDialog({super.key, this.allowWalkIn = true});
+
+  /// Whether to offer the "Walk-in (no customer)" action — see
+  /// [showCustomerPickerDialog].
+  final bool allowWalkIn;
 
   @override
   ConsumerState<CustomerPickerDialog> createState() =>
@@ -110,11 +120,12 @@ class _CustomerPickerDialogState extends ConsumerState<CustomerPickerDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context)
-              .pop(const CustomerPickerResult.cleared()),
-          child: Text(context.l10n.cartPanelWalkInNoCustomerButton),
-        ),
+        if (widget.allowWalkIn)
+          TextButton(
+            onPressed: () => Navigator.of(context)
+                .pop(const CustomerPickerResult.cleared()),
+            child: Text(context.l10n.cartPanelWalkInNoCustomerButton),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.l10n.commonCancel),

@@ -52,6 +52,9 @@ class _FakeSaleService extends SaleService {
   final List<Map<String, dynamic>> paySaleCalls = [];
   final List<_RecordedCreditSale> creditSaleCalls = [];
   bool failNextCreateSale = false;
+
+  /// What the backend prices the next created sale at (default: 10).
+  double nextSaleTotal = 10;
   int _nextId = 100;
 
   @override
@@ -67,7 +70,10 @@ class _FakeSaleService extends SaleService {
       id: _nextId++,
       invoiceNumber: 'INV-$_nextId',
       status: 'DRAFT',
-      grandTotal: (request['lines'] as List).isEmpty ? 0 : 10,
+      // The backend's own pricing of the sale: the screens under test all charge
+      // 10 — a sale priced differently makes the payment screen stop and show
+      // the backend's total instead of collecting (see paymentScreenTotalChanged).
+      grandTotal: nextSaleTotal,
       paidAmount: 0,
     );
   }
@@ -169,6 +175,41 @@ void main() {
       // returned (100), i.e. 'INV-100', not createSale's own
       // (pre-increment-confusion) 'INV-101'.
       expect(find.text('Invoice #INV-100'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'when the backend prices the sale differently than the screen asked for '
+    '(e.g. a tax setting changed elsewhere), nothing is collected — the '
+    'screen takes the backend\'s total and asks to charge again',
+    (tester) async {
+      final saleService = _FakeSaleService()..nextSaleTotal = 12;
+      await tester.pumpWidget(
+        _wrap(
+          PaymentScreen(
+            total: 10.0,
+            saleLines: const [
+              {'productId': 1, 'quantity': 2},
+            ],
+            waitingNumber: 7,
+          ),
+          [
+            saleServiceProvider.overrideWithValue(saleService),
+            cartServiceProvider.overrideWithValue(_FakeCartService()),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Pay Full Amount'));
+      await tester.pumpAndSettle();
+
+      expect(saleService.createSaleCalls, hasLength(1));
+      expect(saleService.paySaleCalls, isEmpty,
+          reason: 'never collect an amount that differs from the recorded sale');
+      expect(find.text('Payment Complete'), findsNothing);
+      expect(find.textContaining(formatAmount(12.0, 'KHR')), findsWidgets,
+          reason: 'the corrected total is shown');
     },
   );
 

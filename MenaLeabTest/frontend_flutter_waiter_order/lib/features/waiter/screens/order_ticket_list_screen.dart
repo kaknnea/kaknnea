@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/waiter_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/waiter_ticket.dart';
 import '../providers/waiter_tickets_provider.dart';
@@ -11,13 +12,14 @@ import '../providers/waiter_tickets_provider.dart';
 /// The waiter's order-ticket list — every open order, across the full
 /// submitted -> accepted -> waiting -> cooking -> finished ->
 /// customer-received pipeline (see `WaiterTicket`'s doc comment), grouped
-/// by a status filter row. The backend (`WaiterTicketService.listTickets`,
-/// itself reading `Sale.acceptanceStatus` and `KitchenTicket.status`) is
-/// the sole source of truth — this screen never invents or infers a
-/// status client-side, and every status transition it can trigger
-/// (currently just "Customer Received") goes through the same backend
-/// endpoint the Kitchen Display / POS use for their own transitions,
-/// never a local-only state change.
+/// by a status filter row and loaded a page at a time: more arrive as the
+/// waiter scrolls near the bottom (see `waiter_tickets_provider.dart`). The
+/// backend (`WaiterTicketService`, itself reading `Sale.acceptanceStatus`
+/// and `KitchenTicket.status`) is the sole source of truth — this screen
+/// never invents or infers a status client-side, and every status
+/// transition it can trigger (currently just "Customer Received") goes
+/// through the same backend endpoint the Kitchen Display / POS use for
+/// their own transitions, never a local-only state change.
 class OrderTicketListScreen extends ConsumerWidget {
   const OrderTicketListScreen({super.key, this.openStatusFilter = false});
 
@@ -31,6 +33,38 @@ class OrderTicketListScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final ticketsState = ref.watch(waiterTicketsProvider);
     final selectedStatus = ref.watch(selectedTicketStatusProvider);
+    final notifier = ref.read(waiterTicketsProvider.notifier);
+
+    final Widget body;
+    if (ticketsState.isLoading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (ticketsState.error != null) {
+      body = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${ticketsState.error}'),
+            const SizedBox(height: WaiterTheme.spacingSm),
+            OutlinedButton(
+              onPressed: notifier.load,
+              child: Text(l10n.commonRetry),
+            ),
+          ],
+        ),
+      );
+    } else if (ticketsState.tickets.isEmpty) {
+      body = Center(child: Text(l10n.ticketListEmpty));
+    } else {
+      body = RefreshIndicator(
+        onRefresh: notifier.refresh,
+        child: _PagedTicketList(
+          tickets: ticketsState.tickets,
+          hasMore: ticketsState.hasMore,
+          isLoadingMore: ticketsState.isLoadingMore,
+          onLoadMore: notifier.loadMore,
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -41,56 +75,112 @@ class OrderTicketListScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: l10n.commonRetry,
-            onPressed: () => ref.read(waiterTicketsProvider.notifier).load(),
+            onPressed: notifier.load,
           ),
         ],
       ),
       body: Column(
         children: [
           _StatusFilterBar(selected: selectedStatus),
-          Expanded(
-            child: ticketsState.when(
-              data: (final tickets) {
-                final filtered = selectedStatus == null
-                    ? tickets
-                    : tickets
-                          .where((final t) => t.status == selectedStatus)
-                          .toList();
-                if (filtered.isEmpty) {
-                  return Center(child: Text(l10n.ticketListEmpty));
-                }
-                return RefreshIndicator(
-                  onRefresh: () =>
-                      ref.read(waiterTicketsProvider.notifier).load(),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(WaiterTheme.spacingLg),
-                    itemCount: filtered.length,
-                    separatorBuilder: (final _, final _) =>
-                        const SizedBox(height: WaiterTheme.spacingSm),
-                    itemBuilder: (final context, final index) =>
-                        _TicketCard(ticket: filtered[index]),
-                  ),
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (final error, final _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('$error'),
-                    const SizedBox(height: WaiterTheme.spacingSm),
-                    OutlinedButton(
-                      onPressed: () =>
-                          ref.read(waiterTicketsProvider.notifier).load(),
-                      child: Text(l10n.commonRetry),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          Expanded(child: body),
         ],
       ),
+    );
+  }
+}
+
+/// The ticket cards, loading the next page when the waiter scrolls within
+/// 200px of the bottom — ADAPTED from `product_selection_screen.dart`'s
+/// `_ProductGrid`, which pages the same way.
+class _PagedTicketList extends StatefulWidget {
+  const _PagedTicketList({
+    required this.tickets,
+    required this.hasMore,
+    required this.isLoadingMore,
+    required this.onLoadMore,
+  });
+
+  final List<WaiterTicket> tickets;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final VoidCallback onLoadMore;
+
+  @override
+  State<_PagedTicketList> createState() => _PagedTicketListState();
+}
+
+class _PagedTicketListState extends State<_PagedTicketList> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    _loadMoreIfShort();
+  }
+
+  @override
+  void didUpdateWidget(covariant final _PagedTicketList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Only when the ticket list actually changed (a page arrived) — NOT on
+    // every isLoadingMore flip, or a failing request would be retried in a
+    // tight loop.
+    if (oldWidget.tickets.length != widget.tickets.length) {
+      _loadMoreIfShort();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  /// A page that doesn't overflow the viewport leaves nothing to scroll, so
+  /// no scroll event would ever ask for the next one — few, short cards on
+  /// a tablet fit a whole page. Check once layout is done and keep going,
+  /// page after page, until the list overflows (or there is nothing more).
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((final _) {
+      if (mounted) _onScroll();
+    });
+  }
+
+  /// Triggers loadMore when scrolled within 200px of the bottom.
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200 &&
+        widget.hasMore &&
+        !widget.isLoadingMore) {
+      widget.onLoadMore();
+    }
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    final itemCount = widget.tickets.length;
+    // One extra row for the loading indicator while more pages remain.
+    final totalCount = widget.hasMore ? itemCount + 1 : itemCount;
+    return ListView.separated(
+      controller: _scrollController,
+      // So pull-to-refresh works even when the cards don't fill the screen.
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(WaiterTheme.spacingLg),
+      itemCount: totalCount,
+      separatorBuilder: (final _, final _) =>
+          const SizedBox(height: WaiterTheme.spacingSm),
+      itemBuilder: (final context, final index) {
+        if (index >= itemCount) {
+          return const Padding(
+            padding: EdgeInsets.all(WaiterTheme.spacingLg),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _TicketCard(ticket: widget.tickets[index]);
+      },
     );
   }
 }
@@ -171,21 +261,15 @@ class _StatusFilterBar extends ConsumerWidget {
               ? l10n.ticketFilterAll
               : _statusLabel(l10n, status);
           final isSelected = selected == status;
-          return ChoiceChip(
-            label: Text(label),
-            // Explicit dark label color regardless of selection — the
-            // default Material ChoiceChip theme renders a selected chip's
-            // label in a light color that's hard to read against the pale
-            // selectedColor backgrounds used here.
-            labelStyle: TextStyle(
-              color: WaiterTheme.textPrimary,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            ),
+          return PosFilterChip(
+            label: label,
             selected: isSelected,
-            selectedColor: status == null
-                ? WaiterTheme.primaryGreenLight
-                : _statusColor(status).withValues(alpha: 0.25),
-            onSelected: (final _) =>
+            // null (the "All" chip) falls back to the app's main color;
+            // every status option keeps its own color-coding (same colors
+            // _TicketCard's status pill/left border already use) instead of
+            // all sharing one color.
+            color: status == null ? null : _statusColor(status),
+            onTap: () =>
                 ref.read(selectedTicketStatusProvider.notifier).state = status,
           );
         },

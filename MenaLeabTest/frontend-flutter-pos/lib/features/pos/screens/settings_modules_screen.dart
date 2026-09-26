@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +21,7 @@ import '../../../core/utils/lan_address.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'print_test_screen.dart';
+import '../providers/product_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/bluetooth_printer_transport.dart';
 import '../services/printing/printer_permission.dart';
@@ -86,7 +89,13 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
 
   bool _requireShiftForSales = false;
   bool _showKhqr = false;
-  bool _showTax = true;
+  bool _kitchenSendEnabled = true;
+  /// The two Tax Mode switches (`itemTaxModeEnabled`/`globalTaxModeEnabled` on
+  /// `/api/settings/tax`) — mutually exclusive (never both true), but both can
+  /// be false (no tax at all).
+  bool _itemTaxModeEnabled = true;
+  bool _globalTaxModeEnabled = false;
+  late final TextEditingController _globalTaxRateCtl;
 
   // ── Direct thermal printer config (device-local, separate from the
   // backend-persisted `printers` settings above — see PrinterConfig) ──
@@ -136,6 +145,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _printerTypeCtl = TextEditingController();
     _printerAddressCtl = TextEditingController();
     _printerFooterCtl = TextEditingController();
+    _globalTaxRateCtl = TextEditingController(text: '0');
     _marginLeftCtl = TextEditingController(text: '4.0');
     _marginRightCtl = TextEditingController(text: '4.0');
     _networkHostCtl = TextEditingController();
@@ -162,6 +172,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _printerTypeCtl.dispose();
     _printerAddressCtl.dispose();
     _printerFooterCtl.dispose();
+    _globalTaxRateCtl.dispose();
     _marginLeftCtl.dispose();
     _marginRightCtl.dispose();
     _networkHostCtl.dispose();
@@ -385,7 +396,15 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _printerFooterCtl.text = '${printers['invoiceFooter'] ?? ''}';
       _requireShiftForSales = general['requireShiftForSales'] as bool? ?? false;
       _showKhqr = general['showKhqr'] as bool? ?? false;
-      _showTax = tax['showTax'] as bool? ?? true;
+      _kitchenSendEnabled = general['kitchenSendEnabled'] as bool? ?? true;
+      // itemTaxModeEnabled/globalTaxModeEnabled are the current fields; an
+      // older backend only ever sends the legacy taxEnabled/showTax alias,
+      // which meant "per-item, on" — map that the same way the backend does.
+      final legacyOn = tax['taxEnabled'] as bool? ?? tax['showTax'] as bool? ?? true;
+      _itemTaxModeEnabled = tax['itemTaxModeEnabled'] as bool? ?? legacyOn;
+      _globalTaxModeEnabled = tax['globalTaxModeEnabled'] as bool? ?? false;
+      final globalRate = (tax['taxRate'] as num?)?.toDouble() ?? 0;
+      _globalTaxRateCtl.text = (globalRate * 100).toStringAsFixed(2);
       _paymentMethods = List<Map<String, dynamic>>.from(paymentMethods);
       _currencies = List<Map<String, dynamic>>.from(currencies);
       setState(() => _loading = false);
@@ -412,6 +431,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'receiptFooter': _receiptFooterCtl.text.trim(),
         'showKhqr': _showKhqr,
         'requireShiftForSales': _requireShiftForSales,
+        'kitchenSendEnabled': _kitchenSendEnabled,
       });
       ref.invalidate(currencyCodeProvider);
       _toast(l10n.settingsSaveGeneral);
@@ -452,15 +472,30 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     }
   }
 
-  /// Tax is per-product now (set on each item, see item_management_screen.dart)
-  /// — this no longer saves a store-wide rate, only the receipt tax-line
-  /// visibility toggle.
+  /// Saves the shop's Tax Mode: Item Tax (each product's own Taxable switch
+  /// and rate — set on the product, see item_management_screen.dart) or
+  /// Global Tax (one flat rate below, for every product). The two are
+  /// mutually exclusive — [_setItemTaxMode]/[_setGlobalTaxMode] already keep
+  /// them that way locally; both can be off (no tax at all). Only affects
+  /// sales made from now on, never completed ones.
   Future<void> _saveTax() async {
     final l10n = context.l10n;
+    final percent = double.tryParse(_globalTaxRateCtl.text.trim());
+    if (_globalTaxModeEnabled && (percent == null || percent < 0 || percent > 100)) {
+      _toast(l10n.formInvalidValue, isError: true);
+      return;
+    }
     final service = ref.read(settingsServiceProvider);
     setState(() => _savingTax = true);
     try {
-      await service.updateTax({'showTax': _showTax});
+      await service.updateTax({
+        'itemTaxModeEnabled': _itemTaxModeEnabled,
+        'globalTaxModeEnabled': _globalTaxModeEnabled,
+        if (percent != null) 'taxRate': percent / 100,
+      });
+      // Every product's effective rate depends on the mode, so reload the
+      // catalog now rather than waiting for the backend's refresh signal.
+      unawaited(ref.read(productsProvider.notifier).refresh());
       _toast(l10n.settingsTax);
     } catch (e) {
       _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
@@ -733,6 +768,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                             onChanged: (value) =>
                                 setState(() => _showKhqr = value),
                           ),
+                          SwitchListTile(
+                            value: _kitchenSendEnabled,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.settingsKitchenSendTitle),
+                            subtitle: Text(l10n.settingsKitchenSendHint),
+                            onChanged: (value) =>
+                                setState(() => _kitchenSendEnabled = value),
+                          ),
                           ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.language, size: 20),
@@ -857,16 +900,56 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         title: l10n.settingsTax,
                         icon: Icons.receipt_long_outlined,
                         children: [
-                          // Tax rate is per-product now (see
-                          // item_management_screen.dart) — this section only
-                          // controls whether the tax line prints on receipts.
+                          // Two switches that behave as a single either/or
+                          // choice — turning one on turns the other off — plus
+                          // a third state (both off) where no tax is charged
+                          // at all. Each product's own Taxable switch/rate
+                          // (item_management_screen.dart) only matters while
+                          // Item Tax is on; the rate field below only matters
+                          // while Global Tax is on.
                           SwitchListTile(
-                            value: _showTax,
+                            value: _itemTaxModeEnabled,
                             contentPadding: EdgeInsets.zero,
-                            title: Text(l10n.receiptTax),
-                            onChanged: (value) =>
-                                setState(() => _showTax = value),
+                            title: Text(l10n.settingsItemTaxTitle),
+                            subtitle: Text(l10n.settingsItemTaxHint),
+                            onChanged: (value) => setState(() {
+                              _itemTaxModeEnabled = value;
+                              if (value) _globalTaxModeEnabled = false;
+                            }),
                           ),
+                          SwitchListTile(
+                            value: _globalTaxModeEnabled,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.settingsGlobalTaxRateTitle),
+                            subtitle: Text(l10n.settingsGlobalTaxRateHint),
+                            onChanged: (value) => setState(() {
+                              _globalTaxModeEnabled = value;
+                              if (value) _itemTaxModeEnabled = false;
+                            }),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _globalTaxRateCtl,
+                            enabled: _globalTaxModeEnabled,
+                            decoration: InputDecoration(
+                              labelText: l10n.settingsGlobalTaxRateLabel,
+                              suffixText: '%',
+                              border: const OutlineInputBorder(),
+                            ),
+                            keyboardType:
+                                const TextInputType.numberWithOptions(decimal: true),
+                          ),
+                          if (!_itemTaxModeEnabled && !_globalTaxModeEnabled) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              l10n.settingsTaxModeBothOffHint,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: PosTheme.textSecondaryOf(context),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
                           _saveButton(
                               l10n.settingsSaveTax, _savingTax, _saveTax),
                         ],

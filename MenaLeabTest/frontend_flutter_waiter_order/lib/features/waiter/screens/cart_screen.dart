@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/currency_utils.dart';
 import '../../../core/config/waiter_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
@@ -81,6 +82,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   @override
   Widget build(final BuildContext context) {
     final items = ref.watch(waiterCartProvider);
+    final subtotal = ref.watch(waiterCartSubtotalProvider);
+    final tax = ref.watch(waiterCartTaxProvider);
     final total = ref.watch(waiterCartTotalProvider);
     final l10n = AppLocalizations.of(context);
 
@@ -101,15 +104,35 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Subtotal and Tax only when some tax is actually charged — never a
+              // "Tax 0" row (untaxed order, or the shop has Global Tax off).
+              if (tax > 0) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(l10n.cartSubtotal),
+                    Text(formatAmount(subtotal, watchCurrency(ref))),
+                  ],
+                ),
+                const SizedBox(height: WaiterTheme.spacingXs),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(l10n.cartTax),
+                    Text(formatAmount(tax, watchCurrency(ref))),
+                  ],
+                ),
+                const SizedBox(height: WaiterTheme.spacingSm),
+              ],
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(l10n.cartTotal, style: const TextStyle(fontSize: 16)),
                   Text(
-                    total.toStringAsFixed(2),
+                    formatAmount(total, watchCurrency(ref)),
                     style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
@@ -201,7 +224,13 @@ class _CartItemRow extends ConsumerWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(item.lineTotal.toStringAsFixed(2)),
+            Text(
+              formatAmount(item.lineTotal, watchCurrency(ref)),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             IconButton(
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.delete_outline),

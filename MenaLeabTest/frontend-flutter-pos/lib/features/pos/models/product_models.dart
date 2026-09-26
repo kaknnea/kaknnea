@@ -58,6 +58,20 @@ class Product {
   /// This product's own tax rate, as a fraction (0.08 = 8%). Every product
   /// carries its own rate now — there is no more store-wide fallback.
   final double taxRate;
+
+  /// This product's own Taxable switch. OFF keeps [taxRate] on file but the
+  /// product is never taxed.
+  final bool taxEnabled;
+
+  final double? _effectiveTaxRate;
+
+  /// The rate actually charged for this product — 0 when the Global Tax
+  /// switch or [taxEnabled] is off, otherwise [taxRate]. The backend sends
+  /// this ready-made (`effectiveTaxRate`) so no app needs the global switch
+  /// itself; without it (an older backend, hand-built test data) it falls back
+  /// to the product's own settings. Every on-screen tax preview uses this and
+  /// nothing else — never [taxRate] directly.
+  double get effectiveTaxRate => _effectiveTaxRate ?? (taxEnabled ? taxRate : 0);
   final double? resolvedPrice;
   final bool active;
   final bool sellable;
@@ -93,6 +107,8 @@ class Product {
     required this.cost,
     required this.price,
     required this.taxRate,
+    this.taxEnabled = true,
+    double? effectiveTaxRate,
     this.resolvedPrice,
     required this.active,
     this.sellable = true,
@@ -117,7 +133,7 @@ class Product {
     this.stockUnitId,
     this.stockUnitCode,
     this.modifierGroups = const [],
-  });
+  }) : _effectiveTaxRate = effectiveTaxRate;
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
         id: (json['id'] as num).toInt(),
@@ -130,6 +146,10 @@ class Product {
         cost: (json['cost'] as num?)?.toDouble() ?? 0,
         price: (json['price'] as num?)?.toDouble() ?? 0,
         taxRate: (json['taxRate'] as num?)?.toDouble() ?? 0,
+        // Older backends only sent a rate, where 0 meant "not taxed".
+        taxEnabled: json['taxEnabled'] as bool? ??
+            ((json['taxRate'] as num?)?.toDouble() ?? 0) > 0,
+        effectiveTaxRate: (json['effectiveTaxRate'] as num?)?.toDouble(),
         resolvedPrice: (json['resolvedPrice'] as num?)?.toDouble(),
         active: json['active'] as bool? ?? true,
         sellable: json['sellable'] as bool? ?? true,
@@ -175,6 +195,8 @@ class Product {
         'cost': cost,
         'price': price,
         'taxRate': taxRate,
+        'taxEnabled': taxEnabled,
+        'effectiveTaxRate': effectiveTaxRate,
         'active': active,
         'sellable': sellable,
         'purchasable': purchasable,
@@ -221,6 +243,8 @@ class Product {
     double? cost,
     double? price,
     double? taxRate,
+    bool? taxEnabled,
+    double? effectiveTaxRate,
     double? resolvedPrice,
     bool? active,
     bool? sellable,
@@ -257,6 +281,11 @@ class Product {
       cost: cost ?? this.cost,
       price: price ?? this.price,
       taxRate: taxRate ?? this.taxRate,
+      taxEnabled: taxEnabled ?? this.taxEnabled,
+      // Editing the rate or the switch invalidates a server-computed effective
+      // rate — fall back to deriving it from the new values.
+      effectiveTaxRate: effectiveTaxRate ??
+          (taxRate != null || taxEnabled != null ? null : _effectiveTaxRate),
       resolvedPrice: resolvedPrice ?? this.resolvedPrice,
       active: active ?? this.active,
       sellable: sellable ?? this.sellable,

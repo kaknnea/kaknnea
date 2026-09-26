@@ -18,6 +18,8 @@ import com.kaknnea.pos.repository.ProductRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.TableRepository;
 import com.kaknnea.pos.repository.UserRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -73,6 +75,8 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     private UserRepository userRepository;
     @Autowired
     private ShiftRepository shiftRepository;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private RestaurantTable table;
     private Product product;
@@ -394,5 +398,121 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
 
         assertEquals("AVAILABLE", tableRepository.findById(table.getId()).orElseThrow().getStatus(),
                 "the rejected order must not keep the table claimed once its only real bill is paid");
+    }
+
+    // ── the waiter app's ticket list: paged, and "still waiting for a kitchen ticket" ──
+
+    /**
+     * Accepts [saleId] and returns its new ticket's id. The persistence context
+     * is flushed and cleared afterwards: this whole test shares one Hibernate
+     * session, so the ticket created by accept() would otherwise still hold the
+     * immutable line list it was built with when the next request (each a
+     * session of its own in production) moves it along and merges it.
+     */
+    private long acceptAndGetTicketId(long saleId) throws Exception {
+        mockMvc.perform(post("/api/pos/sales/{id}/accept", saleId)).andExpect(status().isOk());
+        long ticketId = kitchenTicketRepository.findBySaleId(saleId).orElseThrow().getId();
+        entityManager.flush();
+        entityManager.clear();
+        return ticketId;
+    }
+
+    private void advance(long ticketId, String... actions) throws Exception {
+        for (String action : actions) {
+            mockMvc.perform(post("/api/pos/kitchen-tickets/{id}/{action}", ticketId, action))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    private List<Long> ticketIds(String url) throws Exception {
+        String body = mockMvc.perform(get(url))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Number> ids = JsonPath.read(body, "$[*].id");
+        return ids.stream().map(Number::longValue).toList();
+    }
+
+    /** WAITING (a), delivered (b), COOKING (c), delivered (d) — created in that order. Returns [a, b, c, d] ticket ids. */
+    private List<Long> createMixedTickets() throws Exception {
+        long a = acceptAndGetTicketId(submitSimpleQrOrder("round-p-a", product.getId(), 1));
+
+        long b = acceptAndGetTicketId(submitSimpleQrOrder("round-p-b", product.getId(), 1));
+        advance(b, "start-cooking", "finish", "customer-received");
+
+        long c = acceptAndGetTicketId(submitSimpleQrOrder("round-p-c", secondProduct.getId(), 1));
+        advance(c, "start-cooking");
+
+        long d = acceptAndGetTicketId(submitSimpleQrOrder("round-p-d", secondProduct.getId(), 1));
+        advance(d, "start-cooking", "finish", "customer-received");
+        return List.of(a, b, c, d);
+    }
+
+    @Test
+    @WithMockUser(authorities = "PERM_POS_SALE")
+    void kitchenTicketList_paged_putsTicketsInPlayFirstOldestFirst_thenDeliveredNewestFirst() throws Exception {
+        List<Long> made = createMixedTickets();
+        long a = made.get(0), b = made.get(1), c = made.get(2), d = made.get(3);
+
+        List<Long> page = ticketIds("/api/pos/kitchen-tickets?page=0&size=500");
+
+        // A ticket that has waited longest is on top and a delivered one never
+        // sits ahead of one still in play — the newest delivered is first of those.
+        assertEquals(List.of(a, c, d, b), page.stream().filter(made::contains).toList());
+    }
+
+    @Test
+    @WithMockUser(authorities = "PERM_POS_SALE")
+    void kitchenTicketList_paged_stitchesBackToTheUnpagedList_withNothingSkippedOrRepeated() throws Exception {
+        List<Long> made = createMixedTickets();
+        long a = made.get(0), b = made.get(1), c = made.get(2), d = made.get(3);
+
+        List<Long> stitched = new java.util.ArrayList<>();
+        for (int pageIndex = 0; ; pageIndex++) {
+            List<Long> page = ticketIds("/api/pos/kitchen-tickets?page=" + pageIndex + "&size=2");
+            assertTrue(page.size() <= 2, "a page must never exceed the requested size");
+            stitched.addAll(page);
+            if (page.size() < 2) {
+                break;
+            }
+        }
+
+        assertEquals(stitched.size(), new java.util.HashSet<>(stitched).size(),
+                "no ticket may appear on two pages");
+        assertEquals(new java.util.HashSet<>(ticketIds("/api/pos/kitchen-tickets")),
+                new java.util.HashSet<>(stitched),
+                "paging must reach every ticket the unpaged list returns");
+        assertEquals(List.of(a, c, d, b), stitched.stream().filter(made::contains).toList());
+    }
+
+    @Test
+    @WithMockUser(authorities = "PERM_POS_SALE")
+    void kitchenTicketList_paged_withStatusFilter_onlyReturnsThatStatus() throws Exception {
+        List<Long> made = createMixedTickets();
+        long b = made.get(1), d = made.get(3);
+
+        List<Long> delivered = ticketIds("/api/pos/kitchen-tickets?status=CUSTOMER_RECEIVED&page=0&size=500");
+
+        assertEquals(List.of(d, b), delivered.stream().filter(made::contains).toList());
+        assertFalse(delivered.contains(made.get(0)));
+        assertFalse(delivered.contains(made.get(2)));
+    }
+
+    @Test
+    @WithMockUser(authorities = "PERM_POS_SALE")
+    void awaitingKitchen_listsOnlyOpenOrdersThatHaveNoKitchenTicketYet() throws Exception {
+        long submitted = submitSimpleQrOrder("round-aw-submitted", product.getId(), 1);
+        long accepted = submitSimpleQrOrder("round-aw-accepted", product.getId(), 1);
+        long rejected = submitSimpleQrOrder("round-aw-rejected", secondProduct.getId(), 1);
+        mockMvc.perform(post("/api/pos/sales/{id}/accept", accepted)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/pos/sales/{id}/reject", rejected)).andExpect(status().isOk());
+
+        // The accepted order's acceptanceStatus stays ACCEPTED, but it has a
+        // kitchen ticket now — it shows as that ticket, not here. A rejected
+        // order is neither.
+        mockMvc.perform(get("/api/pos/sales/awaiting-kitchen"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem((int) submitted)))
+                .andExpect(jsonPath("$[*].id", not(hasItem((int) accepted))))
+                .andExpect(jsonPath("$[*].id", not(hasItem((int) rejected))));
     }
 }

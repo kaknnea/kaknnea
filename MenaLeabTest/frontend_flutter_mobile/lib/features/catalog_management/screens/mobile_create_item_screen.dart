@@ -66,6 +66,10 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
   late final TextEditingController _lowStockCtl;
   late final TextEditingController _imageUrlCtl;
   bool _uploadingImage = false;
+
+  /// This item's own Taxable switch — OFF keeps the rate on file but never taxes
+  /// the item. Sits beneath the shop's Global Tax master switch.
+  bool _taxEnabled = false;
   bool _generatingSku = false;
   bool _generatingBarcode = false;
 
@@ -97,6 +101,7 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
     _taxRateCtl = TextEditingController(
       text: p == null ? '0' : '${p.taxRateResolvedPercent}',
     );
+    _taxEnabled = p?.taxEnabled ?? false;
     _initialStockCtl = TextEditingController(text: p == null ? '0' : '${p.stock.toInt()}');
     _lowStockCtl =
         TextEditingController(text: '${p?.lowStockThreshold.toInt() ?? 5}');
@@ -239,6 +244,7 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
       purchaseUnitId: _purchaseUnitId,
       stockUnitId: _stockUnitId,
       taxRate: (double.tryParse(_taxRateCtl.text.trim()) ?? 0) / 100,
+      taxEnabled: _taxEnabled,
     );
 
     try {
@@ -502,14 +508,28 @@ class _MobileCreateItemScreenState extends ConsumerState<MobileCreateItemScreen>
               ),
             ),
             const SizedBox(height: PosTheme.spacingMd),
+            // This item's own Taxable switch and rate. The rate is only required
+            // (and only used) while Taxable is on; turning it off keeps whatever
+            // rate is typed on file. The shop's Global Tax switch (Settings → Tax)
+            // sits above both: with it off nothing is taxed.
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.itemManagementTaxable),
+              subtitle: Text(l10n.itemManagementTaxableHint),
+              value: _taxEnabled,
+              onChanged: (v) => setState(() => _taxEnabled = v),
+            ),
             TextFormField(
               controller: _taxRateCtl,
+              enabled: _taxEnabled,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: l10n.createPurchaseOrderTaxRate,
+                suffixText: '%',
                 border: const OutlineInputBorder(),
               ),
               validator: (v) {
+                if (!_taxEnabled && (v ?? '').trim().isEmpty) return null;
                 final parsed = double.tryParse((v ?? '').trim());
                 if (parsed == null || parsed < 0 || parsed > 100) {
                   return l10n.itemManagementInvalidNumber;

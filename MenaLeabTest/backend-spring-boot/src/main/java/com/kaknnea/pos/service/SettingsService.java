@@ -15,6 +15,7 @@ import com.kaknnea.pos.repository.InvoiceSettingsRepository;
 import com.kaknnea.pos.repository.PaymentMethodRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.util.SecurityUtil;
+import com.kaknnea.pos.util.TaxCalculator;
 import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -38,10 +40,16 @@ public class SettingsService {
     private final AuditService auditService;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher events;
+
+    /** Published when the effective Tax Mode changes — see {@link TaxSwitchCatalogRefresher}. */
+    public record TaxSwitchChanged(TaxCalculator.TaxMode mode) {
+    }
 
     public SettingsService(BusinessSettingsRepository repository, InvoiceSettingsRepository invoiceSettingsRepository,
             PaymentMethodRepository paymentMethodRepository, CurrencySettingRepository currencySettingRepository,
-            UnitService unitService, AuditService auditService, UserRepository userRepository, ObjectMapper objectMapper) {
+            UnitService unitService, AuditService auditService, UserRepository userRepository, ObjectMapper objectMapper,
+            ApplicationEventPublisher events) {
         this.repository = repository;
         this.invoiceSettingsRepository = invoiceSettingsRepository;
         this.paymentMethodRepository = paymentMethodRepository;
@@ -50,6 +58,7 @@ public class SettingsService {
         this.auditService = auditService;
         this.userRepository = userRepository;
         this.objectMapper = objectMapper;
+        this.events = events;
     }
 
     public SettingsDtos.SettingsResponse get() {
@@ -134,6 +143,9 @@ public class SettingsService {
             settings.setNextNumber(request.getNextNumber());
         settings.setFooter(request.getFooter());
         if (request.getShowTax() != null) {
+            // The old invoice-level "show tax" flag never affected a charge; it
+            // is now the same legacy alias updateTax accepts (see that method).
+            applyTaxMode(getOrCreateBusinessSettings(), request.getShowTax(), false);
             settings.setShowTax(request.getShowTax());
         }
         if (request.getShowKhqr() != null) {
@@ -194,7 +206,7 @@ public class SettingsService {
         resp.setPrefix(settings.getPrefix());
         resp.setNextNumber(settings.getNextNumber());
         resp.setFooter(settings.getFooter());
-        resp.setShowTax(settings.isShowTax());
+        resp.setShowTax(isTaxEnabled());
         resp.setShowKhqr(settings.isShowKhqr());
         resp.setPrinterName(settings.getPrinterName());
         resp.setPrinterType(settings.getPrinterType());
@@ -223,7 +235,13 @@ public class SettingsService {
         response.setShowKhqr(invoiceSettings.isShowKhqr());
         response.setRequireShiftForSales(businessSettings.isRequireShiftForSales());
         response.setShowDemoAccount(businessSettings.isShowDemoAccount());
+        response.setKitchenSendEnabled(businessSettings.isKitchenSendEnabled());
         return response;
+    }
+
+    /** Whether an order is currently allowed to reach the kitchen display — see {@code BusinessSettings#kitchenSendEnabled}. */
+    public boolean isKitchenSendEnabled() {
+        return getOrCreateBusinessSettings().isKitchenSendEnabled();
     }
 
     @Transactional
@@ -253,6 +271,9 @@ public class SettingsService {
         }
         if (request.getShowDemoAccount() != null) {
             businessSettings.setShowDemoAccount(request.getShowDemoAccount());
+        }
+        if (request.getKitchenSendEnabled() != null) {
+            businessSettings.setKitchenSendEnabled(request.getKitchenSendEnabled());
         }
         repository.save(businessSettings);
         invoiceSettingsRepository.save(invoiceSettings);
@@ -289,28 +310,105 @@ public class SettingsService {
         return getCompanyProfile();
     }
 
+    /** The shop's current Tax Mode and, if it's GLOBAL, the flat rate to charge — see {@code TaxCalculator.TaxContext}. */
+    public TaxCalculator.TaxContext currentTaxContext() {
+        return TaxCalculator.TaxContext.resolve(repository);
+    }
+
+    /** Legacy alias — true iff some tax is charged at all (mode != NONE). */
+    public boolean isTaxEnabled() {
+        return currentTaxContext().mode() != TaxCalculator.TaxMode.NONE;
+    }
+
     public SettingsDtos.TaxSettingsResponse getTax() {
         BusinessSettings businessSettings = getOrCreateBusinessSettings();
-        InvoiceSettings invoiceSettings = getOrCreateInvoiceSettings();
         SettingsDtos.TaxSettingsResponse response = new SettingsDtos.TaxSettingsResponse();
         response.setTaxRate(businessSettings.getTaxRate());
-        response.setShowTax(invoiceSettings.isShowTax());
+        response.setItemTaxModeEnabled(businessSettings.isItemTaxModeEnabled());
+        response.setGlobalTaxModeEnabled(businessSettings.isGlobalTaxModeEnabled());
+        // Deprecated aliases, kept so a client built before the two-mode
+        // switch existed keeps reading something sensible: "on" iff some tax
+        // is charged at all.
+        boolean anyTax = businessSettings.isItemTaxModeEnabled() || businessSettings.isGlobalTaxModeEnabled();
+        response.setTaxEnabled(anyTax);
+        response.setShowTax(anyTax);
         return response;
     }
 
+    /**
+     * Saves the shop's Tax Mode and/or the flat rate GLOBAL mode uses. Only
+     * ever affects sales priced from now on — completed sales froze their
+     * own tax (see {@code SaleLine}).
+     *
+     * <p>{@code itemTaxModeEnabled}/{@code globalTaxModeEnabled} are two
+     * independent switches in the request, matching the two toggles the UI
+     * shows — turning one on turns the other off automatically (both can be
+     * off, meaning no tax at all; both can never end up on). The deprecated
+     * {@code taxEnabled}/{@code showTax} aliases, from before this shop had
+     * two modes, are still accepted: true maps to PER_ITEM (matching what
+     * "tax enabled" always meant before GLOBAL mode existed), false to NONE.
+     */
     @Transactional
     public SettingsDtos.TaxSettingsResponse updateTax(SettingsDtos.TaxSettingsRequest request) {
-        BusinessSettings businessSettings = getOrCreateBusinessSettings();
-        InvoiceSettings invoiceSettings = getOrCreateInvoiceSettings();
+        BusinessSettings business = getOrCreateBusinessSettings();
         if (request.getTaxRate() != null) {
-            businessSettings.setTaxRate(request.getTaxRate());
+            business.setTaxRate(request.getTaxRate());
         }
-        if (request.getShowTax() != null) {
-            invoiceSettings.setShowTax(request.getShowTax());
+        Boolean itemOn = request.getItemTaxModeEnabled();
+        Boolean globalOn = request.getGlobalTaxModeEnabled();
+        if (itemOn == null && globalOn == null) {
+            Boolean legacy = request.getTaxEnabled() != null ? request.getTaxEnabled() : request.getShowTax();
+            if (legacy != null) {
+                itemOn = legacy;
+                globalOn = false;
+            }
         }
-        repository.save(businessSettings);
-        invoiceSettingsRepository.save(invoiceSettings);
+        if (itemOn != null || globalOn != null) {
+            applyTaxMode(business, itemOn, globalOn);
+        }
+        repository.save(business);
         return getTax();
+    }
+
+    /**
+     * Applies whichever of {@code itemOn}/{@code globalOn} the caller sent
+     * (a null one is left as it was), then enforces the two switches can
+     * never both end up on — turning one on turns the other off, exactly
+     * like the UI's two toggles behave, rather than trusting the client to
+     * have already done that. Every catalog client is told to refetch when
+     * the effective mode changes, because each product's {@code
+     * effectiveTaxRate} depends on it.
+     */
+    private void applyTaxMode(BusinessSettings business, Boolean itemOn, Boolean globalOn) {
+        TaxCalculator.TaxMode before = business.isGlobalTaxModeEnabled() ? TaxCalculator.TaxMode.GLOBAL
+                : business.isItemTaxModeEnabled() ? TaxCalculator.TaxMode.PER_ITEM
+                : TaxCalculator.TaxMode.NONE;
+
+        boolean newItemOn = itemOn != null ? itemOn : business.isItemTaxModeEnabled();
+        boolean newGlobalOn = globalOn != null ? globalOn : business.isGlobalTaxModeEnabled();
+        if (Boolean.TRUE.equals(itemOn)) {
+            newGlobalOn = false;
+        } else if (Boolean.TRUE.equals(globalOn)) {
+            newItemOn = false;
+        }
+        business.setItemTaxModeEnabled(newItemOn);
+        business.setGlobalTaxModeEnabled(newGlobalOn);
+        business.setTaxEnabled(newItemOn || newGlobalOn);
+
+        InvoiceSettings invoiceSettings = getOrCreateInvoiceSettings();
+        invoiceSettings.setShowTax(newItemOn || newGlobalOn);
+        invoiceSettingsRepository.save(invoiceSettings);
+
+        TaxCalculator.TaxMode after = newGlobalOn ? TaxCalculator.TaxMode.GLOBAL
+                : newItemOn ? TaxCalculator.TaxMode.PER_ITEM
+                : TaxCalculator.TaxMode.NONE;
+        if (before != after) {
+            repository.save(business);
+            var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+            auditService.log(actor, "SETTINGS_TAX_SWITCH", "BusinessSettings", String.valueOf(business.getId()),
+                    before, after);
+            events.publishEvent(new TaxSwitchChanged(after));
+        }
     }
 
     public SettingsDtos.PrinterSettingsResponse getPrinters() {

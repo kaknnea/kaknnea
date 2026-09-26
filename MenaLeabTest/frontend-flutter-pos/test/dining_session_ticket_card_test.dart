@@ -8,12 +8,15 @@ import 'package:frontend_flutter_pos/core/providers/company_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
+import 'package:frontend_flutter_pos/features/pos/models/customer_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/dining_session_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/table_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/table_selection_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/payment_screen.dart';
+import 'package:frontend_flutter_pos/features/pos/services/customer_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/dining_session_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/table_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
@@ -227,6 +230,78 @@ DiningSession _sessionWithMixedSentStatus() => const DiningSession(
         paidAmount: 0,
         balanceDue: 9.00,
         currency: 'USD',
+      ),
+    );
+
+/// Serves one customer to the customer picker the "Credit" button opens.
+class _FakeCustomerService extends CustomerService {
+  static const _customer = Customer(
+    id: 7,
+    creditLimit: 0,
+    creditBalance: 0,
+    type: 'RETAIL',
+    status: 'ACTIVE',
+    nameEn: 'Picked For Credit',
+    displayName: 'Picked For Credit',
+  );
+
+  @override
+  Future<List<Customer>> listCustomers({String query = ''}) async =>
+      [_customer];
+
+  @override
+  Future<Customer?> getCustomer(int id) async => _customer;
+
+  @override
+  Future<Customer> createCustomer(CreateCustomerRequest request) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Customer> updateCustomer(int id, CreateCustomerRequest request) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteCustomer(int id) => throw UnimplementedError();
+
+  @override
+  Future<CreditLedgerResponse> getCreditLedger(int customerId) =>
+      throw UnimplementedError();
+}
+
+/// A table session whose open bill reports [billCustomerId] — the customer of
+/// the FIRST billable ticket that has one (`DiningSessionService#buildOpenBill`
+/// skips tickets without a customer), or null while none of them has.
+DiningSession _sessionWithBillCustomer(int? billCustomerId) => DiningSession(
+      id: 50,
+      tableId: 1,
+      tableNumber: 'T1',
+      status: 'OPEN',
+      orders: const [
+        DiningSessionOrderSummary(
+          saleId: 101,
+          saleNumber: 'TKT-101',
+          status: 'HOLD',
+          orderSource: 'POS',
+          grandTotal: 5.00,
+        ),
+        DiningSessionOrderSummary(
+          saleId: 102,
+          saleNumber: 'TKT-102',
+          status: 'HOLD',
+          orderSource: 'POS',
+          grandTotal: 4.00,
+        ),
+      ],
+      openBill: DiningSessionOpenBill(
+        items: const [],
+        tickets: const [],
+        subtotal: 9.00,
+        taxAmount: 0,
+        grandTotal: 9.00,
+        paidAmount: 0,
+        balanceDue: 9.00,
+        currency: 'USD',
+        customerId: billCustomerId,
       ),
     );
 
@@ -513,6 +588,106 @@ void main() {
       expect(find.textContaining('Sent'), findsOneWidget);
     },
   );
+
+  group('Pay Bill and Credit open the payment screen', () {
+    /// The payment screen's own customer button is only for Pay Bill — see
+    /// payment_screen_session_customer_test.dart for what it does once open.
+    testWidgets(
+        'Pay Bill opens it with the customer button allowed (the first '
+        'ticket\'s customer can be replaced)', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1600, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _pumpCard(
+        tester,
+        session: _sessionWithBillCustomer(7),
+        tickets: const [],
+        onOrderTap: (_) {},
+        extraOverrides: [
+          customerServiceProvider.overrideWithValue(_FakeCustomerService()),
+        ],
+      );
+
+      await tester.tap(find.text('Pay Bill'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final screen = tester.widget<PaymentScreen>(find.byType(PaymentScreen));
+      expect(screen.sessionId, 50);
+      expect(screen.customerId, 7);
+      expect(screen.customerLocked, isFalse);
+    });
+
+    testWidgets(
+        'Credit picks the customer first and opens it with that customer '
+        'locked — no customer button on the payment screen', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1600, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _pumpCard(
+        tester,
+        session: _sessionWithBillCustomer(null),
+        tickets: const [],
+        onOrderTap: (_) {},
+        extraOverrides: [
+          customerServiceProvider.overrideWithValue(_FakeCustomerService()),
+        ],
+      );
+
+      await tester.tap(find.text('Credit'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Picked For Credit'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final screen = tester.widget<PaymentScreen>(find.byType(PaymentScreen));
+      expect(screen.sessionId, 50);
+      expect(screen.customerId, 7);
+      expect(screen.customerLocked, isTrue);
+      expect(
+          find.byKey(const ValueKey('payment-session-customer-button')),
+          findsNothing);
+    });
+  });
+
+  group('+ New Order carries the table\'s customer', () {
+    testWidgets(
+        'a new ticket starts with the customer the table\'s tickets already '
+        'have', (tester) async {
+      final container = await _pumpCard(
+        tester,
+        session: _sessionWithBillCustomer(7),
+        tickets: const [],
+        onOrderTap: (_) {},
+        tableService: _FakeTableService(_table(id: 1, tableNumber: 'T1')),
+      );
+
+      await tester.tap(find.byIcon(Icons.add_circle_outline));
+      await tester.pumpAndSettle();
+
+      expect(container.read(cartProvider).tableId, 1);
+      expect(container.read(cartProvider).customerId, 7,
+          reason: 'the new ticket defaults to the customer already on the '
+              'table, so the cashier does not have to pick them again');
+    });
+
+    testWidgets(
+        'while no ticket on the table has a customer, the new ticket starts '
+        'as a walk-in', (tester) async {
+      final container = await _pumpCard(
+        tester,
+        session: _sessionWithBillCustomer(null),
+        tickets: const [],
+        onOrderTap: (_) {},
+        tableService: _FakeTableService(_table(id: 1, tableNumber: 'T1')),
+      );
+
+      await tester.tap(find.byIcon(Icons.add_circle_outline));
+      await tester.pumpAndSettle();
+
+      expect(container.read(cartProvider).tableId, 1);
+      expect(container.read(cartProvider).customerId, isNull);
+    });
+  });
 
   group('+ New Order', () {
     testWidgets(

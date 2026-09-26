@@ -132,7 +132,7 @@ class PosDrawer extends ConsumerWidget {
                 const SizedBox(height: 4),
 
                 // Clicking Items expands its child menu.
-                _itemsExpansionMenu(context),
+                _itemsExpansionMenu(context, ref),
 
                 const SizedBox(height: 4),
 
@@ -403,7 +403,16 @@ class PosDrawer extends ConsumerWidget {
 
   // ───────────────── Items expandable menu ─────────────────
 
-  Widget _itemsExpansionMenu(BuildContext context) {
+  /// The "Discounts" sub-item (the named discount catalog — see
+  /// DiscountManagementScreen) is only shown to OWNER/MANAGER, matching the
+  /// backend's own `hasAnyAuthority('PERM_DISCOUNT_MANAGE') or
+  /// hasAnyRole('OWNER', 'MANAGER')` guard on `/api/discounts` — staff
+  /// without that role would otherwise see a tile that 403s.
+  Widget _itemsExpansionMenu(BuildContext context, WidgetRef ref) {
+    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
+    final canManageDiscounts =
+        roles.contains('OWNER') || roles.contains('MANAGER');
+
     return ExpansionTile(
       key: const PageStorageKey<String>('items-expansion-menu'),
 
@@ -473,6 +482,13 @@ class PosDrawer extends ConsumerWidget {
           title: context.l10n.posDrawerUnits,
           route: 'units',
         ),
+        if (canManageDiscounts)
+          _subNavTile(
+            context: context,
+            icon: Icons.percent_rounded,
+            title: context.l10n.posDrawerDiscounts,
+            route: 'discounts',
+          ),
       ],
     );
   }

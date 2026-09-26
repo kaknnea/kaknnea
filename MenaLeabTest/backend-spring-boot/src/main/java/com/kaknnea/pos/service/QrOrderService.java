@@ -97,6 +97,12 @@ public class QrOrderService {
                 .toList();
     }
 
+    /** The whole menu — {@link #listProducts(Integer, Integer, String, Long)} with no paging or filters. */
+    @Transactional(readOnly = true)
+    public List<QrPublicDtos.ProductResponse> listProducts() {
+        return listProducts(null, null, null, null);
+    }
+
     /**
      * Builds the customer menu from two existing sources rather than
      * recomputing stock: {@link ProductService#posCatalog} already has the
@@ -104,10 +110,14 @@ public class QrOrderService {
      * product grid uses, and the {@link Product} entities (for their
      * modifier groups, which posCatalog's DTO doesn't carry) are fetched
      * once in bulk rather than N+1.
+     *
+     * One page of it when {@code page}/{@code size} are given (the whole menu
+     * when both are null), optionally narrowed by search term and category —
+     * see {@link ProductService#posCatalog(Long, Integer, Integer, String, Long)}.
      */
     @Transactional(readOnly = true)
-    public List<QrPublicDtos.ProductResponse> listProducts() {
-        List<ProductDtos.ProductResponse> catalog = productService.posCatalog(null);
+    public List<QrPublicDtos.ProductResponse> listProducts(Integer page, Integer size, String q, Long categoryId) {
+        List<ProductDtos.ProductResponse> catalog = productService.posCatalog(null, page, size, q, categoryId);
         List<Long> ids = catalog.stream().map(ProductDtos.ProductResponse::getId).toList();
         Map<Long, Product> productsById = productRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Product::getId, p -> p));
@@ -239,6 +249,12 @@ public class QrOrderService {
      */
     int appendLines(Sale sale, List<QrPublicDtos.OrderItemRequest> items, String roundId) {
         int totalQty = 0;
+        // Read once per submission: every new line is stamped with the Global
+        // Tax switch as it is right now (lines already on the sale keep the
+        // rate they were stamped with) — see TaxCalculator#stampFromProduct.
+        TaxCalculator.TaxContext taxContext = settingsService.currentTaxContext();
+        sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
+        sale.setTaxMode(taxContext.mode().name());
         for (QrPublicDtos.OrderItemRequest item : items) {
             if (item.getQuantity() == null || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Quantity must be greater than zero");
@@ -257,7 +273,7 @@ public class QrOrderService {
             line.setQuantity(item.getQuantity());
             BigDecimal unitPrice = product.getPrice().add(modifiers.priceDelta());
             line.setUnitPrice(unitPrice);
-            line.setTaxRate(product.getTaxRate());
+            TaxCalculator.stampFromProduct(line, product, taxContext);
             line.setLineDiscount(BigDecimal.ZERO);
             line.setLineNote(item.getNote());
             line.setModifierSummary(buildModifierSummary(modifiers.selections()));
@@ -332,7 +348,7 @@ public class QrOrderService {
                 .map(SaleLine::getLineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal tax = TaxCalculator.computeLineTaxes(sale.getLines(), subtotal, BigDecimal.ZERO);
+        BigDecimal tax = TaxCalculator.applyLineTaxes(sale.getLines(), BigDecimal.ZERO);
         BigDecimal grandTotal = subtotal.add(tax).setScale(2, RoundingMode.HALF_UP);
 
         sale.setSubtotal(subtotal);
@@ -403,6 +419,7 @@ public class QrOrderService {
         response.setDescription(dto.getDescription());
         response.setImageUrl(dto.getImageUrl());
         response.setPrice(dto.getPrice());
+        response.setEffectiveTaxRate(dto.getEffectiveTaxRate());
         response.setTrackInventory(dto.isTrackInventory());
         response.setAvailableSaleQty(dto.getAvailableSaleQty());
         response.setOutOfStock(dto.isOutOfStock());

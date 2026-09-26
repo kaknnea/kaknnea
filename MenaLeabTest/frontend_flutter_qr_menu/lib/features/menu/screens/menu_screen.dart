@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,7 @@ import '../../table/widgets/status_message_view.dart';
 import '../../table/widgets/table_header.dart';
 import '../widgets/cart_bottom_bar.dart';
 import '../widgets/category_chips.dart';
+import '../widgets/paged_product_grid.dart';
 import '../widgets/product_card.dart';
 
 /// `/table/:token/menu` — table header, search, category chips, product
@@ -59,7 +62,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       currencyCode: info.currencyCode,
       currencySymbol: info.currencySymbol,
     );
-    final catalogAsync = ref.watch(catalogProvider);
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final productsState = ref.watch(menuProductsProvider);
     final cart = ref.watch(cartProvider);
     // Keeps the /ws/catalog connection alive for as long as this screen is
     // mounted — connect/disconnect itself is driven by table-session
@@ -72,17 +76,19 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       appBar: TableHeader(info: info),
       body: SafeArea(
         top: false,
-        child: catalogAsync.when(
+        child: categoriesAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => StatusMessageView(
             icon: Icons.wifi_off,
             title: l10n.tableNetworkErrorTitle,
             subtitle: l10n.errorNetwork,
-            onRetry: () => ref.invalidate(catalogProvider),
+            onRetry: () {
+              ref.invalidate(categoriesProvider);
+              unawaited(ref.read(menuProductsProvider.notifier).load());
+            },
             retryLabel: l10n.commonRetry,
           ),
-          data: (catalog) {
-            final products = ref.watch(filteredProductsProvider);
+          data: (categories) {
             return Column(
               children: [
                 if (!info.canOrder)
@@ -123,55 +129,20 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                     ),
                   ),
                 ),
-                if (catalog.categories.isNotEmpty)
+                if (categories.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: CategoryChips(categories: catalog.categories),
+                    child: CategoryChips(categories: categories),
                   ),
                 Expanded(
-                  child: products.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              catalog.products.isEmpty
-                                  ? l10n.menuEmpty
-                                  : l10n.menuNoResults,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        )
-                      : GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 200,
-                                mainAxisExtent: 210,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                              ),
-                          itemCount: products.length,
-                          itemBuilder: (context, index) {
-                            final product = products[index];
-                            final cartQty = cart.items
-                                .where((i) => i.product.id == product.id)
-                                .fold(0, (sum, i) => sum + i.quantity);
-                            return ProductCard(
-                              product: product,
-                              name: product.nameFor(isKhmer: isKhmer),
-                              formatter: formatter,
-                              cartQty: cartQty,
-                              onTap: () => showProductDetailSheet(
-                                context,
-                                product: product,
-                                formatter: formatter,
-                              ),
-                            );
-                          },
-                        ),
+                  child: _buildProducts(
+                    l10n,
+                    theme,
+                    productsState,
+                    cart,
+                    formatter,
+                    isKhmer,
+                  ),
                 ),
               ],
             );
@@ -182,10 +153,75 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           ? null
           : CartBottomBar(
               itemCount: cart.itemCount,
-              subtotal: cart.subtotal,
+              total: cart.total,
               formatter: formatter,
               onViewCart: () => context.go('/table/${widget.token}/cart'),
             ),
+    );
+  }
+
+  /// The results area: a spinner while the first page loads, a retry view
+  /// if it failed, an empty message, or the paged product grid.
+  Widget _buildProducts(
+    AppLocalizations l10n,
+    ThemeData theme,
+    MenuProductsState productsState,
+    CartState cart,
+    MoneyFormatter formatter,
+    bool isKhmer,
+  ) {
+    if (productsState.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (productsState.error != null && productsState.products.isEmpty) {
+      return StatusMessageView(
+        icon: Icons.wifi_off,
+        title: l10n.tableNetworkErrorTitle,
+        subtitle: l10n.errorNetwork,
+        onRetry: () =>
+            unawaited(ref.read(menuProductsProvider.notifier).load()),
+        retryLabel: l10n.commonRetry,
+      );
+    }
+    if (productsState.products.isEmpty) {
+      final filtered =
+          ref.read(menuSearchQueryProvider).trim().isNotEmpty ||
+          ref.read(selectedCategoryIdProvider) != null;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            filtered ? l10n.menuNoResults : l10n.menuEmpty,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+    return PagedProductGrid(
+      products: productsState.products,
+      hasMore: productsState.hasMore,
+      isLoadingMore: productsState.isLoadingMore,
+      onLoadMore: () =>
+          unawaited(ref.read(menuProductsProvider.notifier).loadMore()),
+      itemBuilder: (context, product) {
+        final cartQty = cart.items
+            .where((i) => i.product.id == product.id)
+            .fold(0, (sum, i) => sum + i.quantity);
+        return ProductCard(
+          product: product,
+          name: product.nameFor(isKhmer: isKhmer),
+          formatter: formatter,
+          cartQty: cartQty,
+          onTap: () => showProductDetailSheet(
+            context,
+            product: product,
+            formatter: formatter,
+          ),
+        );
+      },
     );
   }
 }

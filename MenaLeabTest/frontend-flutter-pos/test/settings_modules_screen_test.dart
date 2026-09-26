@@ -62,6 +62,7 @@ void main() {
     };
     fakeApi.getResponses['/api/settings/tax'] = {
       'taxRate': 0.1,
+      'taxEnabled': true,
       'showTax': true,
     };
     fakeApi.getResponses['/api/settings/printers'] = {
@@ -120,6 +121,27 @@ void main() {
   }
 
   testWidgets(
+      'Send order to kitchen defaults on, and turning it off sends kitchenSendEnabled false',
+      (tester) async {
+    await pumpScreen(tester);
+
+    final tile = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Send order to kitchen'));
+    expect(tile.value, isTrue);
+
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Send order to kitchen'));
+    await tester.tap(find.text('Save General'));
+    await tester.pumpAndSettle();
+
+    expect(
+      fakeApi.calls,
+      contains(
+        'PUT /api/settings/general {defaultLanguage: en, currency: USD, receiptFooter: General footer, showKhqr: false, requireShiftForSales: false, kitchenSendEnabled: false}',
+      ),
+    );
+  });
+
+  testWidgets(
       'printer invoice footer loads its own value, distinct from the general receipt footer',
       (tester) async {
     await pumpScreen(tester);
@@ -128,21 +150,78 @@ void main() {
     expect(find.text('Printer-only footer'), findsOneWidget);
   });
 
-  // Tax is per-product now (see item_management_screen.dart) — this screen
-  // no longer has a store-wide "Tax rate" field to test; toggling/saving
-  // "show tax on receipt" is what remains of the Tax settings card.
-  testWidgets('toggling show-tax and saving sends only showTax, no taxRate',
+  // The Tax card is now two switches that behave as a single either/or choice
+  // (turning one on turns the other off), plus a third state where both are
+  // off and nothing is taxed at all. Each item's own Taxable switch/rate live
+  // on the item — see item_management_screen.dart; the rate field here is
+  // only for Global Tax mode.
+  testWidgets(
+      'turning Item Tax on sends itemTaxModeEnabled true and turns Global Tax off',
       (tester) async {
+    fakeApi.getResponses['/api/settings/tax'] = {
+      'taxRate': 0.1,
+      'itemTaxModeEnabled': false,
+      'globalTaxModeEnabled': true,
+    };
     await pumpScreen(tester);
 
-    await tester.tap(find.widgetWithText(SwitchListTile, 'Tax'));
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Item Tax'));
     await tester.tap(find.text('Save Tax'));
     await tester.pumpAndSettle();
 
     expect(
       fakeApi.calls,
-      contains('PUT /api/settings/tax {showTax: false}'),
+      contains(
+        'PUT /api/settings/tax {itemTaxModeEnabled: true, globalTaxModeEnabled: false, taxRate: 0.1}',
+      ),
     );
+  });
+
+  testWidgets(
+      'turning Global Tax on turns Item Tax off and sends the entered rate',
+      (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Global Tax'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Global tax rate'),
+      '5',
+    );
+    await tester.tap(find.text('Save Tax'));
+    await tester.pumpAndSettle();
+
+    expect(
+      fakeApi.calls,
+      contains(
+        'PUT /api/settings/tax {itemTaxModeEnabled: false, globalTaxModeEnabled: true, taxRate: 0.05}',
+      ),
+    );
+  });
+
+  testWidgets('turning both switches off shows the "no tax charged" hint',
+      (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Item Tax'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Both off'), findsOneWidget);
+  });
+
+  testWidgets(
+      'a backend that only reports the old showTax name still loads as Item Tax on',
+      (tester) async {
+    fakeApi.getResponses['/api/settings/tax'] = {'taxRate': 0.1, 'showTax': false};
+
+    await pumpScreen(tester);
+
+    final itemTile = tester
+        .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Item Tax'));
+    final globalTile = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Global Tax'));
+    expect(itemTile.value, isFalse);
+    expect(globalTile.value, isFalse);
   });
 
   testWidgets('shows the backend error message when a save fails',

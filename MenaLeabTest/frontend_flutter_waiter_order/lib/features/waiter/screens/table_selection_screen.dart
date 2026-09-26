@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/currency_utils.dart';
 import '../../../core/config/waiter_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/active_table_session.dart';
@@ -48,9 +49,7 @@ class TableSelectionScreen extends ConsumerWidget {
       if (!context.mounted) return;
       if (session != null && session.orderCount > 0) {
         final l10n = AppLocalizations.of(context);
-        final total = session.currency != null
-            ? '${session.grandTotal.toStringAsFixed(2)} ${session.currency}'
-            : session.grandTotal.toStringAsFixed(2);
+        final total = formatAmount(session.grandTotal, session.currency);
         final proceed = await showDialog<bool>(
           context: context,
           builder: (final dialogContext) => AlertDialog(
@@ -114,7 +113,10 @@ class TableSelectionScreen extends ConsumerWidget {
                   crossAxisCount: 3,
                   mainAxisSpacing: WaiterTheme.spacingMd,
                   crossAxisSpacing: WaiterTheme.spacingMd,
-                  childAspectRatio: 1.1,
+                  // Was 1.1 — too short once a table's name wraps to 2
+                  // lines ("QR Test Table"), overflowing the tile. Taller
+                  // cells give icon + a 2-line name + status room to fit.
+                  childAspectRatio: 0.85,
                 ),
                 itemCount: tables.length,
                 itemBuilder: (final context, final index) {
@@ -194,6 +196,8 @@ class _TableTile extends StatelessWidget {
               Text(
                 table.label,
                 textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: WaiterTheme.spacingXs),

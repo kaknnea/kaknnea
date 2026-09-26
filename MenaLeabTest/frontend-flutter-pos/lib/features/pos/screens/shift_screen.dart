@@ -489,7 +489,13 @@ class _CashEventTile extends StatelessWidget {
             ),
             title: Text(event.type.label),
             subtitle: Text(event.reason),
-            trailing: Text(formatAmount(event.amount, currency)),
+            trailing: Text(
+              formatAmount(event.amount, currency),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),

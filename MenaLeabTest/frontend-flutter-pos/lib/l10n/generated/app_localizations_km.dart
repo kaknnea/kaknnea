@@ -303,6 +303,41 @@ class AppLocalizationsKm extends AppLocalizations {
   String get settingsTaxRateLabel => 'អត្រាពន្ធ';
 
   @override
+  String get itemManagementTaxable => 'ជាប់ពន្ធ';
+
+  @override
+  String get itemManagementTaxableHint =>
+      'គិតពន្ធលើទំនិញនេះតាមអត្រាខាងក្រោម។ បិទ ដើម្បីរក្សាអត្រាទុក ប៉ុន្តែមិនគិតពន្ធលើទំនិញនេះទេ។';
+
+  @override
+  String get settingsGlobalTaxTitle => 'គិតពន្ធ';
+
+  @override
+  String get settingsItemTaxTitle => 'ពន្ធតាមទំនិញ';
+
+  @override
+  String get settingsItemTaxHint =>
+      'ទំនិញនីមួយៗត្រូវបានគិតពន្ធតាមកុងតាក់ និងអត្រារបស់វាផ្ទាល់ (កំណត់នៅលើទំនិញ)។ ការបើកវានេះនឹងបិទពន្ធសកល។';
+
+  @override
+  String get settingsGlobalTaxRateTitle => 'ពន្ធសកល';
+
+  @override
+  String get settingsGlobalTaxRateHint =>
+      'ទំនិញទាំងអស់ត្រូវបានគិតពន្ធតាមអត្រាតែមួយខាងក្រោម មិនគិតពីកុងតាក់ ឬអត្រារបស់ទំនិញនីមួយៗឡើយ។ ការបើកវានេះនឹងបិទពន្ធតាមទំនិញ។';
+
+  @override
+  String get settingsGlobalTaxRateLabel => 'អត្រាពន្ធសកល';
+
+  @override
+  String get settingsTaxModeBothOffHint =>
+      'បិទទាំងពីរ៖ គ្មានពន្ធត្រូវបានគិតទេ។ វាប៉ះពាល់តែការលក់ថ្មី — ការលក់ដែលបានបញ្ចប់រក្សាពន្ធដើមរបស់វា។';
+
+  @override
+  String get settingsGlobalTaxHint =>
+      'កុងតាក់មេ។ ពេលបិទ គ្មានពន្ធត្រូវបានគិតនៅគ្រប់ទីកន្លែងទេ ទោះការកំណត់របស់ទំនិញនីមួយៗយ៉ាងណា។ វាប៉ះពាល់តែការលក់ថ្មី — ការលក់ដែលបានបញ្ចប់រក្សាពន្ធដើមរបស់វា។';
+
+  @override
   String get settingsDefaultLanguage => 'ភាសាលំនាំដើម';
 
   @override
@@ -310,6 +345,13 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get settingsRequireShiftForSales => 'តម្រូវឲ្យបើកវេនមុននឹងលក់';
+
+  @override
+  String get settingsKitchenSendTitle => 'ផ្ញើការកម្មង់ទៅផ្ទះបាយ';
+
+  @override
+  String get settingsKitchenSendHint =>
+      'បិទ៖ ការកម្មង់នៅតែអាចទទួលយក/រង់ចាំបាន ប៉ុន្តែគ្មានអ្វីទៅដល់អេក្រង់ផ្ទះបាយទេ។ បើក៖ ការកម្មង់ត្រូវបានផ្ញើដូចធម្មតា។ ការបើកឡើងវិញមិនផ្ញើឡើងវិញនូវអ្វីដែលបានរក្សាទុកនោះទេ — សូមចុច ផ្ញើទៅផ្ទះបាយ សម្រាប់វា។';
 
   @override
   String get settingsShowKhqrOnReceipts => 'បង្ហាញ KHQR លើវិក្កយបត្រ';
@@ -2485,6 +2527,11 @@ class AppLocalizationsKm extends AppLocalizations {
   String get paymentScreenTryAgain => 'សាកម្តងទៀត';
 
   @override
+  String paymentScreenTotalChanged(String total) {
+    return 'សរុបបានប្តូរទៅជា $total — សូមពិនិត្យ រួចគិតលុយម្តងទៀត។';
+  }
+
+  @override
   String paymentScreenWaitingTicketSaveFailed(Object error) {
     return 'ការទូទាត់បានជោគជ័យ ប៉ុន្តែសំបុត្ររង់ចាំមិនត្រូវបានរក្សាទុកទេ៖ $error';
   }
@@ -4139,6 +4186,59 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
+  String get posDrawerDiscounts => 'បញ្ចុះតម្លៃ';
+
+  @override
+  String get discountManagementTitle => 'បញ្ចុះតម្លៃ';
+
+  @override
+  String get discountManagementAddTooltip => 'បន្ថែមការបញ្ចុះតម្លៃ';
+
+  @override
+  String get discountManagementEmpty => 'មិនទាន់មានការបញ្ចុះតម្លៃទេ';
+
+  @override
+  String discountManagementLoadFailed(Object error) {
+    return 'ផ្ទុកការបញ្ចុះតម្លៃមិនបានសម្រេច៖ $error';
+  }
+
+  @override
+  String get discountManagementDiscountTypeLabel => 'ប្រភេទបញ្ចុះតម្លៃ';
+
+  @override
+  String get discountManagementDiscountTypeFixed => 'ចំនួនថេរ';
+
+  @override
+  String get discountManagementDiscountTypePercent => 'ភាគរយ';
+
+  @override
+  String get discountManagementDiscountValueLabel => 'តម្លៃបញ្ចុះ';
+
+  @override
+  String get discountManagementEditTitle => 'កែសម្រួលការបញ្ចុះតម្លៃ';
+
+  @override
+  String get discountManagementAddTitle => 'បន្ថែមការបញ្ចុះតម្លៃ';
+
+  @override
+  String discountManagementSaveFailed(Object error) {
+    return 'រក្សាទុកការបញ្ចុះតម្លៃមិនបានសម្រេច៖ $error';
+  }
+
+  @override
+  String get discountManagementDeleteTitle => 'លុបការបញ្ចុះតម្លៃ?';
+
+  @override
+  String discountManagementDeleteMessage(Object name) {
+    return 'សកម្មភាពនេះនឹងលុប \"$name\" ជាអចិន្ត្រៃយ៍។ សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។';
+  }
+
+  @override
+  String discountManagementDeleteFailed(Object error) {
+    return 'លុបការបញ្ចុះតម្លៃមិនបានសម្រេច៖ $error';
+  }
+
+  @override
   String get cartPanelFooterCharge => 'គិតលុយ';
 
   @override
@@ -4181,6 +4281,25 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get cartTotalsQuickSelect => 'ជ្រើសរើសរហ័ស៖';
+
+  @override
+  String get cartTotalsPickFromCatalog => 'ជ្រើសរើសពីបញ្ជីបញ្ចុះតម្លៃ';
+
+  @override
+  String cartTotalsDiscountApplied(Object name) {
+    return 'បញ្ចុះតម្លៃ៖ $name';
+  }
+
+  @override
+  String get discountPickerTitle => 'ជ្រើសរើសការបញ្ចុះតម្លៃ';
+
+  @override
+  String get discountPickerEmpty => 'មិនមានការបញ្ចុះតម្លៃសកម្មទេ';
+
+  @override
+  String discountPickerLoadFailed(Object error) {
+    return 'ផ្ទុកការបញ្ចុះតម្លៃមិនបានសម្រេច៖ $error';
+  }
 
   @override
   String get cartTotalsRemoveDiscount => 'លុប';
@@ -5221,4 +5340,31 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get changePasswordSubmitButton => 'កែប្រែពាក្យសម្ងាត់';
+
+  @override
+  String get openTicketPageStuckTicketsSectionTitle =>
+      'សំបុត្រជាប់គាំង (កំពុងដំណើរការ)';
+
+  @override
+  String get openTicketPageStuckTicketsSectionSubtitle =>
+      'សំបុត្រទាំងនេះត្រូវបានបើកនៅលើឧបករណ៍ដែលបានផ្តាច់មុនពេលបញ្ចប់។ សូមដោះលែងវាដើម្បីធ្វើឱ្យវាអាចប្រើបានម្តងទៀត។';
+
+  @override
+  String get openTicketPageReleaseAction => 'ដោះលែង';
+
+  @override
+  String get openTicketPageReleaseDialogTitle => 'ដោះលែងសំបុត្រ?';
+
+  @override
+  String get openTicketPageReleaseDialogMessage =>
+      'សកម្មភាពនេះនឹងធ្វើឱ្យសំបុត្រនេះអាចប្រើបានម្តងទៀតជាសំបុត្របើក។';
+
+  @override
+  String get openTicketPageReleaseSuccess =>
+      'សំបុត្របានដោះលែងហើយ — វាអាចប្រើបានម្តងទៀត';
+
+  @override
+  String openTicketPageReleaseFailed(Object error) {
+    return 'បរាជ័យក្នុងការដោះលែងសំបុត្រ៖ $error';
+  }
 }

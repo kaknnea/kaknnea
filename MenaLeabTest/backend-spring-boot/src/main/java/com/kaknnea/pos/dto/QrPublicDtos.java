@@ -65,6 +65,13 @@ public class QrPublicDtos {
         private String description;
         private String imageUrl;
         private BigDecimal price;
+        /**
+         * Fraction (0.08 = 8%) actually charged on this product right now — 0
+         * when it isn't taxable or the shop's Global Tax switch is off. The
+         * menu previews the order's tax from this; the backend still prices
+         * the order itself.
+         */
+        private double effectiveTaxRate;
         /** Whether this product's stock is tracked at all — untracked products are never out of stock. */
         private boolean trackInventory;
         /** Null for untracked products; otherwise the same available-to-sell quantity ProductService computes for the POS. */

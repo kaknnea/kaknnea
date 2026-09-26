@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/currency_utils.dart';
 import '../../../core/config/waiter_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/waiter_cart_item.dart';
 import '../models/waiter_product.dart';
@@ -312,6 +314,7 @@ class _ProductModifierSheetState extends ConsumerState<_ProductModifierSheet> {
                     _ModifierGroupSection(
                       group: group,
                       language: language,
+                      currencyCode: watchCurrency(ref),
                       selectedOptionIds:
                           _activeSelectionsForEditing[group.id] ?? {},
                       onToggle: (final optionId) =>
@@ -340,8 +343,11 @@ class _ProductModifierSheetState extends ConsumerState<_ProductModifierSheet> {
                       children: [
                         Text(l10n.modifierSheetLineTotal),
                         Text(
-                          lineTotal.toStringAsFixed(2),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          formatAmount(lineTotal, watchCurrency(ref)),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
@@ -467,13 +473,10 @@ class _ProductModifierSheetState extends ConsumerState<_ProductModifierSheet> {
       children: List.generate(_perUnitSelections.length, (final index) {
         final summary = _shortSummaryFor(_perUnitSelections[index], language);
         final unitLabel = l10n.modifierSheetUnitNumber(index + 1);
-        return ChoiceChip(
-          label: Text(
-            summary.isEmpty ? unitLabel : '$unitLabel · $summary',
-            style: TextStyle(color: Colors.black),
-          ),
+        return PosFilterChip(
+          label: summary.isEmpty ? unitLabel : '$unitLabel · $summary',
           selected: _activeUnitIndex == index,
-          onSelected: (final _) => setState(() => _activeUnitIndex = index),
+          onTap: () => setState(() => _activeUnitIndex = index),
         );
       }),
     );
@@ -484,12 +487,14 @@ class _ModifierGroupSection extends StatelessWidget {
   const _ModifierGroupSection({
     required this.group,
     required this.language,
+    required this.currencyCode,
     required this.selectedOptionIds,
     required this.onToggle,
   });
 
   final WaiterModifierGroup group;
   final AppLanguage language;
+  final String currencyCode;
   final Set<int> selectedOptionIds;
   final void Function(int optionId) onToggle;
 
@@ -514,7 +519,7 @@ class _ModifierGroupSection extends StatelessWidget {
               onChanged: (final _) => onToggle(option.id),
               title: Text(option.localizedName(language)),
               secondary: option.priceDelta != 0
-                  ? Text('+${option.priceDelta.toStringAsFixed(2)}')
+                  ? Text('+${formatAmount(option.priceDelta, currencyCode)}')
                   : null,
             )
           else
@@ -528,7 +533,7 @@ class _ModifierGroupSection extends StatelessWidget {
               onChanged: (final _) => onToggle(option.id),
               title: Text(option.localizedName(language)),
               secondary: option.priceDelta != 0
-                  ? Text('+${option.priceDelta.toStringAsFixed(2)}')
+                  ? Text('+${formatAmount(option.priceDelta, currencyCode)}')
                   : null,
             ),
       ],

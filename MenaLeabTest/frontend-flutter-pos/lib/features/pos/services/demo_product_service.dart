@@ -205,6 +205,7 @@ class DemoProductService extends ProductService {
       price: product.price,
       cost: product.cost,
       taxRate: product.taxRate,
+      taxEnabled: product.taxEnabled,
       stock: product.stock,
       active: product.active,
       trackInventory: product.trackInventory,

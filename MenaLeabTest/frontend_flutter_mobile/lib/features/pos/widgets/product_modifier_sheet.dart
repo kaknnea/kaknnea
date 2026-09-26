@@ -6,6 +6,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../models/cart_models.dart';
 import '../models/product_models.dart';
 import '../providers/cart_provider.dart';
@@ -490,13 +491,10 @@ class _ProductModifierSheetState extends ConsumerState<ProductModifierSheet> {
       children: List.generate(_perUnitSelections.length, (index) {
         final summary = _shortSummaryFor(_perUnitSelections[index]);
         final unitLabel = context.l10n.modifierSheetUnitNumber(index + 1);
-        return ChoiceChip(
-          label: Text(
-            summary.isEmpty ? unitLabel : '$unitLabel · $summary',
-            style: const TextStyle(fontSize: 13),
-          ),
+        return PosFilterChip(
+          label: summary.isEmpty ? unitLabel : '$unitLabel · $summary',
           selected: _activeUnitIndex == index,
-          onSelected: (_) => setState(() => _activeUnitIndex = index),
+          onTap: () => setState(() => _activeUnitIndex = index),
         );
       }),
     );

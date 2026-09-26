@@ -471,7 +471,15 @@ class _OrdersTab extends ConsumerWidget {
           return RefreshIndicator(
             onRefresh: () => ref.read(productionOrdersProvider.notifier).load(),
             child: ListView.builder(
-              padding: const EdgeInsets.all(PosTheme.spacingMd),
+              // Extra bottom padding so the last row's controls aren't
+              // sitting under the floating add button, which would
+              // otherwise intercept the tap.
+              padding: const EdgeInsets.fromLTRB(
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                96,
+              ),
               itemCount: orders.length,
               itemBuilder: (context, i) {
                 final order = orders[i];
@@ -625,7 +633,15 @@ class _RecipesTab extends ConsumerWidget {
           return RefreshIndicator(
             onRefresh: () => ref.read(recipesProvider.notifier).load(),
             child: ListView.builder(
-              padding: const EdgeInsets.all(PosTheme.spacingMd),
+              // Extra bottom padding so the last row's controls aren't
+              // sitting under the floating add button, which would
+              // otherwise intercept the tap.
+              padding: const EdgeInsets.fromLTRB(
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                96,
+              ),
               itemCount: recipes.length,
               itemBuilder: (context, i) {
                 final recipe = recipes[i];

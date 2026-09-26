@@ -1055,6 +1055,10 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   bool _sellable = true;
   bool _purchasable = false;
   bool _trackInventory = false;
+
+  /// This item's own Taxable switch. OFF keeps the rate on file but the item is
+  /// never taxed; it sits beneath the shop's Global Tax master switch.
+  bool _taxEnabled = false;
   int _categoryId = 0;
   String _productType = 'SALE_ITEM';
   bool _saving = false;
@@ -1109,6 +1113,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _sellable = p.sellable;
       _purchasable = p.purchasable;
       _trackInventory = p.trackInventory;
+      _taxEnabled = p.taxEnabled;
       _categoryId = p.categoryId;
       _productType = p.productType;
       _saleUnitId = p.saleUnitId;
@@ -1357,7 +1362,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       final service = ref.read(productServiceProvider);
       final price = double.tryParse(_priceCtl.text) ?? 0;
       final cost = double.tryParse(_costCtl.text) ?? 0;
-      final taxRatePercent = double.tryParse(_taxRateCtl.text) ?? 0;
+      // Blank is fine while Taxable is off (a rate can stay on file unused).
+      final taxRatePercent = double.tryParse(_taxRateCtl.text.trim()) ?? 0;
       final stock = int.tryParse(_initialStockCtl.text) ?? 0;
 
       final product = Product(
@@ -1374,6 +1380,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         cost: cost,
         price: price,
         taxRate: taxRatePercent / 100,
+        taxEnabled: _taxEnabled,
         active: _active,
         sellable: _sellable,
         purchasable: _purchasable,
@@ -1683,11 +1690,21 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            // Every item carries its own tax rate — there is no more
-            // store-wide fallback (see Sale.taxRate/Product.taxRate on the
-            // backend), so this is required just like Sell Price.
+            // Every item has its own Taxable switch and its own rate — there is
+            // no store-wide rate. The rate is only required (and only used)
+            // while Taxable is on; turning Taxable off keeps whatever rate is
+            // typed here on file. The shop's Global Tax switch (Settings → Tax)
+            // sits above both: with it off nothing is taxed.
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.itemManagementTaxable),
+              subtitle: Text(context.l10n.itemManagementTaxableHint),
+              value: _taxEnabled,
+              onChanged: (v) => setState(() => _taxEnabled = v),
+            ),
             TextFormField(
               controller: _taxRateCtl,
+              enabled: _taxEnabled,
               decoration: InputDecoration(
                 labelText: context.l10n.settingsTaxRateLabel,
                 suffixText: '%',
@@ -1695,6 +1712,9 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               ),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               validator: (v) {
+                if (!_taxEnabled && (v == null || v.trim().isEmpty)) {
+                  return null;
+                }
                 if (v == null || v.trim().isEmpty) {
                   return context.l10n.commonRequired;
                 }

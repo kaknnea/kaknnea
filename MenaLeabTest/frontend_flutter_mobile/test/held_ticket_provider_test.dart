@@ -54,6 +54,12 @@ class _FakeHeldTicketService extends HeldTicketService {
     store.remove(ticketId);
     return true;
   }
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required String ticketId,
+    String? reason,
+  }) async => null;
 }
 
 Product _product(int id) => Product(
@@ -207,50 +213,42 @@ void main() {
       expect(service.store['5']?['status'], 'open'); // put back, not deleted
     });
 
-    test(
-      'removing the last item of a resumed ticket auto-voids it back to '
-      'open instead of leaving it stuck in_progress — ported from '
-      'frontend-flutter-pos',
-      () async {
-        final service = _FakeHeldTicketService(
-          ApiService(),
-          _FakeCartService(),
-        );
-        final container = ProviderContainer(
-          overrides: [
-            cartServiceProvider.overrideWithValue(_FakeCartService()),
-            heldTicketServiceProvider.overrideWithValue(service),
-          ],
-        );
-        addTearDown(container.dispose);
+    test('removing the last item of a resumed ticket auto-voids it back to '
+        'open instead of leaving it stuck in_progress — ported from '
+        'frontend-flutter-pos', () async {
+      final service = _FakeHeldTicketService(ApiService(), _FakeCartService());
+      final container = ProviderContainer(
+        overrides: [
+          cartServiceProvider.overrideWithValue(_FakeCartService()),
+          heldTicketServiceProvider.overrideWithValue(service),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        final cartNotifier = container.read(cartProvider.notifier);
-        for (var i = 0; i < 20; i++) {
-          if (!cartNotifier.state.loading) break;
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
+      final cartNotifier = container.read(cartProvider.notifier);
+      for (var i = 0; i < 20; i++) {
+        if (!cartNotifier.state.loading) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
 
-        final ticket = HeldOrder(
-          id: 9,
-          status: 'open',
-          cartItems: [
-            CartItem(id: 'z', product: _product(1), qty: 1, addedAt: 0),
-          ],
-        );
-        service.store['9'] = ticket.toJson();
+      final ticket = HeldOrder(
+        id: 9,
+        status: 'open',
+        cartItems: [
+          CartItem(id: 'z', product: _product(1), qty: 1, addedAt: 0),
+        ],
+      );
+      service.store['9'] = ticket.toJson();
 
-        await container
-            .read(heldTicketProvider.notifier)
-            .restoreTicket(ticket);
-        expect(cartNotifier.state.heldTicketId, 9);
+      await container.read(heldTicketProvider.notifier).restoreTicket(ticket);
+      expect(cartNotifier.state.heldTicketId, 9);
 
-        await cartNotifier.removeItem('z');
+      await cartNotifier.removeItem('z');
 
-        expect(cartNotifier.state.items, isEmpty);
-        expect(cartNotifier.state.heldTicketId, isNull);
-        expect(service.store['9']?['status'], 'open'); // put back, not stuck
-      },
-    );
+      expect(cartNotifier.state.items, isEmpty);
+      expect(cartNotifier.state.heldTicketId, isNull);
+      expect(service.store['9']?['status'], 'open'); // put back, not stuck
+    });
 
     test('cancelResume with no resumed ticket just clears the cart', () async {
       final container = ProviderContainer(
@@ -377,9 +375,7 @@ void main() {
   // it, or the customer picked on the cart silently disappears and loyalty
   // can never apply to that ticket later.
   group('customer survives the held-ticket flow', () {
-    Future<
-      ({ProviderContainer container, _FakeHeldTicketService service})
-    >
+    Future<({ProviderContainer container, _FakeHeldTicketService service})>
     setup() async {
       final service = _FakeHeldTicketService(ApiService(), _FakeCartService());
       final container = ProviderContainer(
@@ -441,24 +437,29 @@ void main() {
       expect(t.service.store['3']?['customerId'], 7);
     });
 
-    test('cancelResume puts the ticket back with its customer intact', () async {
-      final t = await setup();
-      final ticket = HeldOrder(
-        id: 4,
-        status: 'open',
-        customerId: 7,
-        cartItems: [
-          CartItem(id: 'y', product: _product(1), qty: 1, addedAt: 0),
-        ],
-      );
-      t.service.store['4'] = ticket.toJson();
-      await t.container.read(heldTicketProvider.notifier).restoreTicket(ticket);
+    test(
+      'cancelResume puts the ticket back with its customer intact',
+      () async {
+        final t = await setup();
+        final ticket = HeldOrder(
+          id: 4,
+          status: 'open',
+          customerId: 7,
+          cartItems: [
+            CartItem(id: 'y', product: _product(1), qty: 1, addedAt: 0),
+          ],
+        );
+        t.service.store['4'] = ticket.toJson();
+        await t.container
+            .read(heldTicketProvider.notifier)
+            .restoreTicket(ticket);
 
-      await t.container.read(heldTicketProvider.notifier).cancelResume();
+        await t.container.read(heldTicketProvider.notifier).cancelResume();
 
-      expect(t.service.store['4']?['status'], 'open');
-      expect(t.service.store['4']?['customerId'], 7);
-    });
+        expect(t.service.store['4']?['status'], 'open');
+        expect(t.service.store['4']?['customerId'], 7);
+      },
+    );
 
     test('HeldOrder parses customerId from the backend response', () {
       expect(HeldOrder.fromJson({'id': 1, 'customerId': 9}).customerId, 9);

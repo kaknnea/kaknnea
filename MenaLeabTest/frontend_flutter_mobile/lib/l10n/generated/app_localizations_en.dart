@@ -476,6 +476,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTaxRateLabel => 'Tax rate';
 
   @override
+  String get itemManagementTaxable => 'Taxable';
+
+  @override
+  String get itemManagementTaxableHint =>
+      'Charge tax on this item at the rate below. Turn off to keep the rate on file but never tax this item.';
+
+  @override
+  String get settingsGlobalTaxTitle => 'Charge tax';
+
+  @override
+  String get settingsItemTaxTitle => 'Item Tax';
+
+  @override
+  String get settingsItemTaxHint =>
+      'Each product is taxed at its own Taxable switch and rate (set on the product). Turning this on turns Global Tax off.';
+
+  @override
+  String get settingsGlobalTaxRateTitle => 'Global Tax';
+
+  @override
+  String get settingsGlobalTaxRateHint =>
+      'Every product is taxed at ONE flat rate below, ignoring each product\'s own Taxable switch and rate. Turning this on turns Item Tax off.';
+
+  @override
+  String get settingsGlobalTaxRateLabel => 'Global tax rate';
+
+  @override
+  String get settingsTaxModeBothOffHint =>
+      'Both off: no tax is charged anywhere. It only affects new sales — completed sales keep the tax they were made with.';
+
+  @override
+  String get settingsGlobalTaxHint =>
+      'Master switch. When off, no tax is charged anywhere, whatever each item\'s own settings say. It only affects new sales — completed sales keep the tax they were made with.';
+
+  @override
   String get settingsDefaultLanguage => 'Default language';
 
   @override
@@ -483,6 +518,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRequireShiftForSales => 'Require shift for sales';
+
+  @override
+  String get settingsKitchenSendTitle => 'Send order to kitchen';
+
+  @override
+  String get settingsKitchenSendHint =>
+      'Off: an order can still be accepted/held, but nothing reaches the kitchen display. On: orders are sent as usual. Turning it back on doesn\'t resend what was held back — press Send to Kitchen for that.';
 
   @override
   String get settingsShowKhqrOnReceipts => 'Show KHQR on receipts';
@@ -2546,6 +2588,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentScreenTryAgain => 'Try Again';
 
   @override
+  String paymentScreenTotalChanged(String total) {
+    return 'The total changed to $total — please review it and charge again.';
+  }
+
+  @override
   String paymentScreenWaitingTicketSaveFailed(Object error) {
     return 'Payment succeeded, but waiting ticket was not saved: $error';
   }
@@ -4074,6 +4121,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cartTotalsRemoveDiscount => 'Remove';
 
   @override
+  String get posDrawerDiscounts => 'Discounts';
+
+  @override
+  String get discountManagementTitle => 'Discounts';
+
+  @override
+  String get discountManagementAddTooltip => 'Add discount';
+
+  @override
+  String get discountManagementEmpty => 'No discounts yet';
+
+  @override
+  String discountManagementLoadFailed(Object error) {
+    return 'Failed to load discounts: $error';
+  }
+
+  @override
+  String get discountManagementDiscountTypeLabel => 'Discount Type';
+
+  @override
+  String get discountManagementDiscountTypeFixed => 'Fixed Amount';
+
+  @override
+  String get discountManagementDiscountTypePercent => 'Percentage';
+
+  @override
+  String get discountManagementDiscountValueLabel => 'Discount Value';
+
+  @override
+  String get discountManagementEditTitle => 'Edit Discount';
+
+  @override
+  String get discountManagementAddTitle => 'Add Discount';
+
+  @override
+  String discountManagementSaveFailed(Object error) {
+    return 'Failed to save discount: $error';
+  }
+
+  @override
+  String get discountManagementDeleteTitle => 'Delete Discount?';
+
+  @override
+  String discountManagementDeleteMessage(Object name) {
+    return 'This will permanently delete \"$name\". This cannot be undone.';
+  }
+
+  @override
+  String discountManagementDeleteFailed(Object error) {
+    return 'Failed to delete discount: $error';
+  }
+
+  @override
+  String get cartTotalsPickFromCatalog => 'Pick from discount list';
+
+  @override
+  String cartTotalsDiscountApplied(Object name) {
+    return 'Discount: $name';
+  }
+
+  @override
+  String get discountPickerTitle => 'Select Discount';
+
+  @override
+  String get discountPickerEmpty => 'No active discounts available';
+
+  @override
+  String discountPickerLoadFailed(Object error) {
+    return 'Failed to load discounts: $error';
+  }
+
+  @override
   String get categoryTabsAllItems => 'All Items';
 
   @override
@@ -4192,6 +4311,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get heldTicketsRejectedOrderBadge => 'REJECTED';
+
+  @override
+  String get heldTicketsStuckSectionTitle => 'Stuck tickets (in progress)';
+
+  @override
+  String get heldTicketsStuckSectionSubtitle =>
+      'These tickets were checked out on a device that disconnected before finishing. Release one to make it available again.';
+
+  @override
+  String get heldTicketsReleaseAction => 'Release';
+
+  @override
+  String get heldTicketsReleaseDialogTitle => 'Release Ticket?';
+
+  @override
+  String get heldTicketsReleaseDialogMessage =>
+      'This will make the ticket available again as an open ticket.';
+
+  @override
+  String get heldTicketsReleaseSuccess =>
+      'Ticket released — it\'s available again';
+
+  @override
+  String heldTicketsReleaseFailed(Object error) {
+    return 'Failed to release ticket: $error';
+  }
 
   @override
   String get modifierSheetQuantity => 'Quantity';

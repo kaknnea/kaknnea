@@ -5,6 +5,7 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
 import '../widgets/report_list_config.dart';
@@ -50,16 +51,16 @@ class _MobileSalesByItemScreenState
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Row(
             children: [
-              ChoiceChip(
-                label: Text(l10n.salesByItemSortByRevenue),
+              PosFilterChip(
+                label: l10n.salesByItemSortByRevenue,
                 selected: _sort == 'revenue',
-                onSelected: (_) => setState(() => _sort = 'revenue'),
+                onTap: () => setState(() => _sort = 'revenue'),
               ),
               const SizedBox(width: 8),
-              ChoiceChip(
-                label: Text(l10n.salesByItemSortByQuantity),
+              PosFilterChip(
+                label: l10n.salesByItemSortByQuantity,
                 selected: _sort == 'quantity',
-                onSelected: (_) => setState(() => _sort = 'quantity'),
+                onTap: () => setState(() => _sort = 'quantity'),
               ),
             ],
           ),

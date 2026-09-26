@@ -155,7 +155,15 @@ class _MobileTransferOrdersScreenState
             onRefresh: () =>
                 ref.read(transferOrdersProvider.notifier).loadOrders(),
             child: ListView.builder(
-              padding: const EdgeInsets.all(PosTheme.spacingMd),
+              // Extra bottom padding so the last row's controls aren't
+              // sitting under the floating add button, which would
+              // otherwise intercept the tap.
+              padding: const EdgeInsets.fromLTRB(
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                96,
+              ),
               itemCount: sorted.length,
               itemBuilder: (context, i) {
                 final order = sorted[i];

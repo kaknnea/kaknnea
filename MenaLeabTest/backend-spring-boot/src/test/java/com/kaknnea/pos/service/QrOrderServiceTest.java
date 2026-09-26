@@ -66,6 +66,11 @@ class QrOrderServiceTest {
         settings.setCurrency("KHR");
         settings.setBusinessName("KAKASHI");
         lenient().when(settingsService.get()).thenReturn(settings);
+        // Matches the pre-tax-mode default (no stub -> "no tax") so these
+        // tests, which aren't about tax, keep pricing lines the same way.
+        lenient().when(settingsService.currentTaxContext())
+                .thenReturn(new com.kaknnea.pos.util.TaxCalculator.TaxContext(
+                        com.kaknnea.pos.util.TaxCalculator.TaxMode.NONE, 0));
 
         lenient().when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> {
             Sale sale = invocation.getArgument(0);
@@ -345,7 +350,7 @@ class QrOrderServiceTest {
         dto.setAvailableSaleQty(BigDecimal.valueOf(3));
         dto.setOutOfStock(false);
         dto.setLowStock(true);
-        when(productService.posCatalog(null)).thenReturn(List.of(dto));
+        when(productService.posCatalog(null, null, null, null, null)).thenReturn(List.of(dto));
         when(productRepository.findAllById(List.of(1L)))
                 .thenReturn(List.of(product(1L, BigDecimal.valueOf(7000), true, true)));
 

@@ -76,4 +76,13 @@ public class HeldTicketController {
     public void delete(@PathVariable Long id) {
         heldTicketService.softDelete(id);
     }
+
+    /** Manager/admin recovery for a ticket stuck IN_PROGRESS — see HeldTicketService#release. */
+    @PostMapping("/{id}/release")
+    @PreAuthorize("hasAuthority('PERM_HELD_TICKET_RELEASE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    public HeldTicketDtos.HeldTicketResponse release(
+            @PathVariable Long id,
+            @RequestBody(required = false) HeldTicketDtos.ReleaseRequest request) {
+        return heldTicketService.release(id, request);
+    }
 }

@@ -33,8 +33,13 @@ public class QrMenuController {
     }
 
     @GetMapping("/products")
-    public List<QrPublicDtos.ProductResponse> listProducts() {
-        return qrOrderService.listProducts();
+    public List<QrPublicDtos.ProductResponse> listProducts(@RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Long categoryId) {
+        // No page/size → the whole menu (unchanged, older builds rely on it);
+        // with either → one page. q / categoryId narrow it, and page the result.
+        return qrOrderService.listProducts(page, size, q, categoryId);
     }
 
     @PostMapping("/orders")

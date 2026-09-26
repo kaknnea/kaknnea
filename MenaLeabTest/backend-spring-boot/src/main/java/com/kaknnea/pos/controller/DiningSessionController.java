@@ -99,6 +99,20 @@ public class DiningSessionController {
      * merged), only unpaid/open bills (from {@link #openBills}) can be
      * included, and the whole request is all-or-nothing.
      */
+    /**
+     * What paying these tables' bills would cost with a reward redeemed —
+     * read-only. The reward comes off the price before tax, so the total is
+     * not simply "bill minus the reward's value"; the POS asks here instead of
+     * working it out itself, so the amount it asks the customer for is the one
+     * the backend will then record. See {@code SaleService#previewBill}.
+     */
+    @PostMapping("/bill-preview")
+    @PreAuthorize(PAY)
+    public DiningSessionDtos.BillPreviewResponse previewBill(
+            @Valid @RequestBody DiningSessionDtos.BillPreviewRequest request) {
+        return saleService.previewBill(request);
+    }
+
     @PostMapping("/pay-combined")
     @PreAuthorize(PAY)
     public DiningSessionDtos.CombinedBillReceiptResponse payCombined(

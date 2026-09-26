@@ -289,7 +289,15 @@ class _MobileTableManagementScreenState
                 return RefreshIndicator(
                   onRefresh: _refresh,
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(PosTheme.spacingMd),
+                    // Extra bottom padding so the last row's controls
+                    // aren't sitting under the floating add button, which
+                    // would otherwise intercept the tap.
+                    padding: const EdgeInsets.fromLTRB(
+                      PosTheme.spacingMd,
+                      PosTheme.spacingMd,
+                      PosTheme.spacingMd,
+                      96,
+                    ),
                     itemCount: tables.length,
                     itemBuilder: (context, i) {
                       final table = tables[i];

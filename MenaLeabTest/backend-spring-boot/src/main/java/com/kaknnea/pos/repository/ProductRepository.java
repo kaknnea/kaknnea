@@ -55,6 +55,30 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
          */
         Slice<Product> findAllByActiveTrueAndSellableTrue(Pageable pageable);
 
+        /**
+         * The same active + sellable catalog narrowed by a search term and/or
+         * one category — the waiter and QR-menu grids search and filter on the
+         * server so they can page. {@code q} must be non-null ("" matches
+         * everything); it is matched against the English and Khmer names and
+         * the description, the fields those menus have always searched. The
+         * caller supplies the sort so pages are stable across requests.
+         */
+        @Query("""
+                        select p from Product p
+                        where p.active = true and p.sellable = true
+                        and (:categoryId is null or p.category.id = :categoryId)
+                        and (
+                          :q = ''
+                          or lower(p.nameEn) like lower(concat('%', :q, '%'))
+                          or lower(p.nameKm) like lower(concat('%', :q, '%'))
+                          or lower(p.description) like lower(concat('%', :q, '%'))
+                        )
+                        """)
+        Slice<Product> findCatalog(
+                        @Param("q") String q,
+                        @Param("categoryId") Long categoryId,
+                        Pageable pageable);
+
         List<Product> findAllByActiveTrueAndTrackInventoryTrueOrderByNameEnAsc();
 
         Optional<Product> findByBarcode(String barcode);

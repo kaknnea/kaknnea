@@ -42,6 +42,12 @@ class _FakeHeldTicketService extends HeldTicketService {
   }) async => ticketData;
   @override
   Future<bool> releaseTicket({required String ticketId}) async => true;
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required String ticketId,
+    String? reason,
+  }) async => null;
 }
 
 class _FakeDiningSessionService extends DiningSessionService {
@@ -328,7 +334,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CombinedBillCustomerScreen), findsNothing);
-      expect(tester.widget<PaymentScreen>(find.byType(PaymentScreen)).customerId, 7);
+      expect(
+        tester.widget<PaymentScreen>(find.byType(PaymentScreen)).customerId,
+        7,
+      );
     },
   );
 
@@ -393,14 +402,10 @@ void main() {
     'with "Allow loyalty on combined-table payments" OFF, disagreeing '
     'customers are never asked about — the payment proceeds loyalty-blind',
     (tester) async {
-      await _pumpScreen(
-        tester,
-        [
-          _session(1, 'T1', 101, 10, customerId: 7),
-          _session(2, 'T2', 102, 15, customerId: 8),
-        ],
-        combinedLoyaltyEnabled: false,
-      );
+      await _pumpScreen(tester, [
+        _session(1, 'T1', 101, 10, customerId: 7),
+        _session(2, 'T2', 102, 15, customerId: 8),
+      ], combinedLoyaltyEnabled: false);
       await tester.tap(find.text('Combine Tables'));
       await tester.pumpAndSettle();
       await tester.tap(_unchecked.first);

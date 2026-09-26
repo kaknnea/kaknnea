@@ -73,6 +73,8 @@ class WaiterProduct {
     required this.categoryNameEn,
     required this.categoryNameKm,
     required this.modifierGroups,
+    this.imageUrl,
+    this.effectiveTaxRate = 0,
   });
 
   factory WaiterProduct.fromJson(final Map<String, dynamic> json) =>
@@ -88,6 +90,8 @@ class WaiterProduct {
             .map((final g) =>
                 WaiterModifierGroup.fromJson(g as Map<String, dynamic>))
             .toList(),
+        imageUrl: json['imageUrl'] as String?,
+        effectiveTaxRate: (json['effectiveTaxRate'] as num?)?.toDouble() ?? 0,
       );
 
   final int id;
@@ -98,4 +102,16 @@ class WaiterProduct {
   final String? categoryNameEn;
   final String? categoryNameKm;
   final List<WaiterModifierGroup> modifierGroups;
+
+  /// Absolute URL — see `ProductDtos.ProductResponse#imageUrl` on the
+  /// backend, same field POS/mobile's product grids already render. Null
+  /// or empty means no photo uploaded for this product.
+  final String? imageUrl;
+
+  /// Fraction (0.08 = 8%) actually charged on this product right now — 0 when
+  /// it isn't taxable or the shop's Global Tax switch is off (the backend
+  /// works that out per product, see `ProductDtos.ProductResponse
+  /// #effectiveTaxRate`). Different products carry different rates; the cart
+  /// previews tax from each line's own, and the backend prices the order.
+  final double effectiveTaxRate;
 }

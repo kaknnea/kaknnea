@@ -196,6 +196,49 @@ class PosCatalogPagingIntegrationTest {
                 "an absurd size is served, not rejected");
     }
 
+    // The waiter grid searches/filters on the server so it can page; q and
+    // categoryId narrow the same catalog and are paged like it.
+
+    @Test
+    void categoryId_narrowsTheCatalogToThatCategory_inNameOrder() throws Exception {
+        List<Map<String, Object>> inCategory = fetch("/api/products/pos-catalog?categoryId=" + category.getId());
+
+        assertEquals(List.of("Zz Page A", "Zz Page B", "Zz Page C", "Zz Page D", "Zz Page E", "Zz Twin", "Zz Twin"),
+                names(inCategory), "only this category's sellable products, by name (hidden/inactive excluded)");
+    }
+
+    @Test
+    void q_matchesNamesCaseInsensitively_andNeverLeaksNonCatalogProducts() throws Exception {
+        assertEquals(List.of("Zz Page A"), names(fetch("/api/products/pos-catalog?q=zz page a")));
+        // "Zz Page Hidden" / "Zz Page Inactive" match the term but are not in the catalog.
+        assertEquals(SELLABLE_NAMES, names(fetch("/api/products/pos-catalog?q=ZZ PAGE")));
+        assertTrue(fetch("/api/products/pos-catalog?q=no-such-product-xyz").isEmpty());
+    }
+
+    @Test
+    void blankQ_isNoFilter() throws Exception {
+        assertEquals(idsOf(fetch("/api/products/pos-catalog")), idsOf(fetch("/api/products/pos-catalog?q=  ")));
+    }
+
+    @Test
+    void filteredPagesAddUpToTheFilteredCatalog_withNoGapOrRepeat() throws Exception {
+        String filter = "q=zz&categoryId=" + category.getId();
+        List<Map<String, Object>> all = fetch("/api/products/pos-catalog?" + filter);
+        assertEquals(7, all.size());
+
+        List<Map<String, Object>> stitched = new ArrayList<>();
+        for (int page = 0; page < 1000; page++) {
+            List<Map<String, Object>> chunk = fetch("/api/products/pos-catalog?" + filter + "&page=" + page + "&size=3");
+            assertTrue(chunk.size() <= 3, "a page never exceeds the requested size");
+            stitched.addAll(chunk);
+            if (chunk.size() < 3) {
+                break;
+            }
+        }
+
+        assertEquals(idsOf(all), idsOf(stitched), "same products, same order, none skipped or repeated");
+    }
+
     // ------------------------------------------------------------------
 
     private List<Map<String, Object>> fetch(String url) throws Exception {

@@ -235,6 +235,10 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     expect(find.text('EACH (EACH)'), findsOneWidget);
 
+    // scrollUntilVisible can stop with the field flush against the viewport's
+    // edge, where a tap misses it — bring it fully into view first.
+    await tester.ensureVisible(find.text('EACH (EACH)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('EACH (EACH)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('BOX (BOX)').last);

@@ -48,9 +48,10 @@ class CatalogRefreshNotifier extends StateNotifier<int> {
   }
 
   void _refresh() {
-    // ProductsNotifier.load already catches its own errors into
-    // AsyncValue.error — nothing to catch here.
-    unawaited(_ref.read(productsProvider.notifier).load());
+    // ProductsNotifier.refresh already catches its own errors into its
+    // state — nothing to catch here. It re-fetches quietly (no spinner) so
+    // the waiter keeps their scroll position in the paged grid.
+    unawaited(_ref.read(productsProvider.notifier).refresh());
     state = state + 1;
   }
 

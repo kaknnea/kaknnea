@@ -40,6 +40,7 @@ import 'features/pos/screens/reservation_list_screen.dart';
 import 'features/pos/screens/item_management_screen.dart';
 import 'features/pos/screens/category_management_screen.dart';
 import 'features/pos/screens/unit_management_screen.dart';
+import 'features/pos/screens/discount_management_screen.dart';
 import 'features/inventory/screens/inventory_hub_screen.dart';
 import 'features/inventory/screens/purchase_orders_screen.dart';
 import 'features/inventory/screens/transfer_orders_screen.dart';
@@ -206,6 +207,8 @@ class PosApp extends ConsumerWidget {
         '/create-modifier': (final BuildContext context) =>
             const CreateModifier(),
         '/units': (final BuildContext context) => const UnitManagementScreen(),
+        '/discounts': (final BuildContext context) =>
+            const DiscountManagementScreen(),
         // ── Inventory Management ──
         '/inventory': (final BuildContext context) =>
             const InventoryHubScreen(),

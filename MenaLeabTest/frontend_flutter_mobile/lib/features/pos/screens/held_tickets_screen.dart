@@ -259,6 +259,66 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
     }
   }
 
+  /// Manager/admin recovery for a ticket stuck `in_progress` — see
+  /// HeldTicketNotifier#releaseInProgressTicket. Confirms first (this
+  /// forcibly takes the ticket away from whatever terminal last had it
+  /// checked out, so it's not undo-able the way tap-to-restore is), then
+  /// releases it back to HOLD and reports success/failure.
+  Future<void> _confirmAndRelease(HeldOrder ticket) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.heldTicketsReleaseDialogTitle),
+        content: Text(l10n.heldTicketsReleaseDialogMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.heldTicketsReleaseAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await ref
+        .read(heldTicketProvider.notifier)
+        .releaseInProgressTicket(ticket);
+    if (!mounted) return;
+    if (ok) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.heldTicketsReleaseSuccess)),
+      );
+    } else {
+      final error = ref.read(heldTicketProvider).error ?? '';
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.heldTicketsReleaseFailed(error)),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+    }
+  }
+
+  /// Only OWNER/MANAGER/ADMIN may force-release a stuck ticket — mirrors the
+  /// backend's own `hasAnyRole('OWNER','MANAGER','ADMIN')` guard on
+  /// `POST /api/pos/open-tickets/{id}/release`. An ordinary cashier simply
+  /// never sees the stuck-tickets section at all. Note this is a broader
+  /// set than `mobile_shell_screen.dart`'s OWNER/MANAGER-only Order Audit
+  /// Log gate — that gate mirrors a different, narrower backend permission,
+  /// not this endpoint's.
+  bool _canReleaseStuckTickets() {
+    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
+    return roles.contains('OWNER') ||
+        roles.contains('MANAGER') ||
+        roles.contains('ADMIN');
+  }
+
   /// Builds this held ticket's pre-payment bill (`isBill: true`) so the
   /// customer can carry it to the cashier — no sale exists for a held
   /// ticket yet (see `held_ticket_provider.dart`'s `holdCurrentCart`), so
@@ -266,27 +326,19 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
   /// items/company profile instead of a backend `ReceiptResponse`.
   /// `paidAmount: 0` since nothing has been charged —
   /// [ReceiptViewModel.isBill] is what actually makes every renderer print
-  /// "UNPAID" instead of "Paid: $0", not the zero amount itself. Tax is
-  /// recomputed per line from each product's own `taxRate` — a held ticket
-  /// only stores its cart items (see [HeldOrder]), not a frozen tax amount.
+  /// "UNPAID" instead of "Paid: $0", not the zero amount itself. Subtotal,
+  /// discount, tax and total come from [heldOrderTotals] — the backend's
+  /// stored figures for the ticket, never tax re-derived from the products.
   /// Returns null (after showing an error snackbar) if the build fails
   /// unexpectedly.
   Future<ReceiptViewModel?> _buildBillReceipt(HeldOrder ticket) async {
     final items = ticket.cartItems ?? const <CartItem>[];
     try {
-      final subtotal = items.fold(0.0, (sum, i) => sum + i.lineTotal);
-
-      // Tax is per-product now (each line's own `product.taxRate`, carried
-      // through from the backend's line response — see
-      // `CartItem.fromJson`), same formula as `CartState.taxAmount` with the
-      // cart-level discount term dropped: a held ticket carries no
-      // invoice-level discount of its own.
-      final taxAmount = items.fold(
-        0.0,
-        (sum, i) =>
-            sum +
-            (i.lineTotal - (i.discountAmount ?? 0) * i.qty) * i.product.taxRate,
-      );
+      // The ticket's own priced breakdown — the backend's stored figures, else
+      // the same calculation the cart uses — never tax re-derived here from the
+      // products (a resumed ticket's lines are priced as they were saved, and the
+      // cart-level discount comes off before tax).
+      final totals = heldOrderTotals(ticket);
 
       Map<String, dynamic>? company;
       try {
@@ -309,9 +361,10 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
       return ReceiptViewModel.fromCart(
         language: language,
         l10n: l10n,
-        total: subtotal + taxAmount,
-        subtotal: subtotal,
-        taxAmount: taxAmount,
+        total: totals.total,
+        subtotal: totals.subtotal + totals.itemDiscounts,
+        discountAmount: totals.itemDiscounts + totals.discount,
+        taxAmount: totals.tax,
         items: items,
         paidAmount: 0,
         invoiceNumber:
@@ -429,160 +482,177 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
               onCredit: () => _startCombinedCredit(grouped.sessions),
             )
           : null,
-      body: RefreshIndicator(
-        onRefresh: () => Future.wait([
-          ref.read(heldTicketProvider.notifier).loadHeldTickets(),
-          ref.read(diningSessionsProvider.notifier).loadOpenSessions(),
-        ]),
-        child: state.loading && tickets.isEmpty
-            ? ListView(
-                padding: const EdgeInsets.all(PosTheme.spacingMd),
-                children: const [AdminListSkeleton()],
-              )
-            : tickets.isEmpty
-            ? ListView(
-                // ListView (not Column) so pull-to-refresh still works
-                // on an empty list.
-                children: [
-                  SizedBox(
-                    height: 400,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.receipt_long_outlined,
-                            size: 18,
-                            color: PosTheme.textHintOf(context),
-                          ),
-                          const SizedBox(height: PosTheme.spacingMd),
-                          Text(
-                            l10n.heldTicketsEmpty,
-                            style: TextStyle(
-                              color: PosTheme.textSecondaryOf(context),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: PosTheme.spacingXs),
-                          Text(
-                            l10n.heldTicketsEmptyHint,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: PosTheme.textHintOf(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.all(PosTheme.spacingMd),
-                // Sessions first (a table with several open rounds is
-                // usually the more urgent thing a cashier is scanning
-                // this list for), then every standalone/walk-in ticket —
-                // see `groupHeldTicketsBySession`'s doc comment for why a
-                // ticket ever falls through to `individual` instead of
-                // being hidden.
-                itemCount: grouped.sessions.length + grouped.individual.length,
-                itemBuilder: (context, i) {
-                  if (i < grouped.sessions.length) {
-                    final session = grouped.sessions[i];
-                    final card = DiningSessionTicketCard(
-                      session: session,
-                      tickets: tickets,
-                      onOrderTap: (order) async {
-                        // Waits for the checkout before switching tabs —
-                        // same fix as the desktop POS's equivalent
-                        // (session chip in held_tickets_dialog.dart):
-                        // leaving before this finishes let a fast tap
-                        // elsewhere race the still-in-flight in_progress
-                        // write.
-                        await ref
-                            .read(heldTicketProvider.notifier)
-                            .restoreTicket(order);
-                        if (!mounted) return;
-                        ref.read(shellTabIndexProvider.notifier).state = 0;
-                      },
-                    );
-                    if (!_combineMode) return card;
-                    // Selection mode: the card's own Pay/Credit/order
-                    // actions are covered by an opaque tap target that
-                    // toggles selection instead — settling a table
-                    // individually while also mid-selecting it for a
-                    // combined payment would be confusing, so only one or
-                    // the other is ever reachable at a time.
-                    final selected = _selectedSessionIds.contains(session.id);
-                    return Stack(
+      body: Column(
+        children: [
+          if (_canReleaseStuckTickets() && state.inProgressTickets.isNotEmpty)
+            _StuckTicketsSection(
+              tickets: state.inProgressTickets,
+              onRelease: _confirmAndRelease,
+            ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => Future.wait([
+                ref.read(heldTicketProvider.notifier).loadHeldTickets(),
+                ref.read(diningSessionsProvider.notifier).loadOpenSessions(),
+              ]),
+              child: state.loading && tickets.isEmpty
+                  ? ListView(
+                      padding: const EdgeInsets.all(PosTheme.spacingMd),
+                      children: const [AdminListSkeleton()],
+                    )
+                  : tickets.isEmpty
+                  ? ListView(
+                      // ListView (not Column) so pull-to-refresh still works
+                      // on an empty list.
                       children: [
-                        Opacity(opacity: 0.5, child: card),
-                        Positioned.fill(
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(
-                                PosTheme.radiusMedium,
-                              ),
-                              onTap: () => _toggleSessionSelected(session.id),
-                              child: selected
-                                  ? Container(
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(
-                                          PosTheme.radiusMedium,
-                                        ),
-                                        border: Border.all(
-                                          color: PosTheme.primaryGreen,
-                                          width: 2,
-                                        ),
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 10,
-                          right: 10,
-                          // Decorative only — IgnorePointer lets a tap on the
-                          // checkmark itself fall through to the InkWell
-                          // beneath it (the icon is the most natural thing to
-                          // tap, and would otherwise swallow the touch).
-                          child: IgnorePointer(
-                            child: Icon(
-                              selected
-                                  ? Icons.check_circle
-                                  : Icons.radio_button_unchecked,
-                              color: selected
-                                  ? PosTheme.primaryGreen
-                                  : PosTheme.textHintOf(context),
-                              size: 26,
+                        SizedBox(
+                          height: 400,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 18,
+                                  color: PosTheme.textHintOf(context),
+                                ),
+                                const SizedBox(height: PosTheme.spacingMd),
+                                Text(
+                                  l10n.heldTicketsEmpty,
+                                  style: TextStyle(
+                                    color: PosTheme.textSecondaryOf(context),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: PosTheme.spacingXs),
+                                Text(
+                                  l10n.heldTicketsEmptyHint,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: PosTheme.textHintOf(context),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ],
-                    );
-                  }
-                  final ticket =
-                      grouped.individual[i - grouped.sessions.length];
-                  return _HeldTicketCard(
-                    ticket: ticket,
-                    onDelete: () => _confirmDelete(ticket),
-                    onPrintBill: () => _openBillPreview(ticket),
-                    onPrintNumber: () => _printWaitingNumber(ticket),
-                    onSendToKitchen: () => _sendToKitchen(ticket),
-                    onRestore: () async {
-                      // See the session card's onOrderTap above for why
-                      // this waits before switching tabs.
-                      await ref
-                          .read(heldTicketProvider.notifier)
-                          .restoreTicket(ticket);
-                      if (!mounted) return;
-                      ref.read(shellTabIndexProvider.notifier).state = 0;
-                    },
-                  );
-                },
-              ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(PosTheme.spacingMd),
+                      // Sessions first (a table with several open rounds is
+                      // usually the more urgent thing a cashier is scanning
+                      // this list for), then every standalone/walk-in ticket —
+                      // see `groupHeldTicketsBySession`'s doc comment for why a
+                      // ticket ever falls through to `individual` instead of
+                      // being hidden.
+                      itemCount:
+                          grouped.sessions.length + grouped.individual.length,
+                      itemBuilder: (context, i) {
+                        if (i < grouped.sessions.length) {
+                          final session = grouped.sessions[i];
+                          final card = DiningSessionTicketCard(
+                            session: session,
+                            tickets: tickets,
+                            onOrderTap: (order) async {
+                              // Waits for the checkout before switching tabs —
+                              // same fix as the desktop POS's equivalent
+                              // (session chip in held_tickets_dialog.dart):
+                              // leaving before this finishes let a fast tap
+                              // elsewhere race the still-in-flight in_progress
+                              // write.
+                              await ref
+                                  .read(heldTicketProvider.notifier)
+                                  .restoreTicket(order);
+                              if (!mounted) return;
+                              ref.read(shellTabIndexProvider.notifier).state =
+                                  0;
+                            },
+                          );
+                          if (!_combineMode) return card;
+                          // Selection mode: the card's own Pay/Credit/order
+                          // actions are covered by an opaque tap target that
+                          // toggles selection instead — settling a table
+                          // individually while also mid-selecting it for a
+                          // combined payment would be confusing, so only one or
+                          // the other is ever reachable at a time.
+                          final selected = _selectedSessionIds.contains(
+                            session.id,
+                          );
+                          return Stack(
+                            children: [
+                              Opacity(opacity: 0.5, child: card),
+                              Positioned.fill(
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(
+                                      PosTheme.radiusMedium,
+                                    ),
+                                    onTap: () =>
+                                        _toggleSessionSelected(session.id),
+                                    child: selected
+                                        ? Container(
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    PosTheme.radiusMedium,
+                                                  ),
+                                              border: Border.all(
+                                                color: PosTheme.primaryGreen,
+                                                width: 2,
+                                              ),
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 10,
+                                right: 10,
+                                // Decorative only — IgnorePointer lets a tap on the
+                                // checkmark itself fall through to the InkWell
+                                // beneath it (the icon is the most natural thing to
+                                // tap, and would otherwise swallow the touch).
+                                child: IgnorePointer(
+                                  child: Icon(
+                                    selected
+                                        ? Icons.check_circle
+                                        : Icons.radio_button_unchecked,
+                                    color: selected
+                                        ? PosTheme.primaryGreen
+                                        : PosTheme.textHintOf(context),
+                                    size: 26,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        final ticket =
+                            grouped.individual[i - grouped.sessions.length];
+                        return _HeldTicketCard(
+                          ticket: ticket,
+                          onDelete: () => _confirmDelete(ticket),
+                          onPrintBill: () => _openBillPreview(ticket),
+                          onPrintNumber: () => _printWaitingNumber(ticket),
+                          onSendToKitchen: () => _sendToKitchen(ticket),
+                          onRestore: () async {
+                            // See the session card's onOrderTap above for why
+                            // this waits before switching tabs.
+                            await ref
+                                .read(heldTicketProvider.notifier)
+                                .restoreTicket(ticket);
+                            if (!mounted) return;
+                            ref.read(shellTabIndexProvider.notifier).state = 0;
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1047,6 +1117,125 @@ class _KitchenStatusChip extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: _color,
         ),
+      ),
+    );
+  }
+}
+
+/// Manager/admin-only section listing tickets stuck `in_progress` (see
+/// [HeldTicketState.inProgressTickets]) with a Release action for each —
+/// the recovery path for a ticket whose terminal disappeared mid-resume.
+/// Only ever built when the current user's role passes
+/// `_HeldTicketsScreenState._canReleaseStuckTickets`, so an ordinary
+/// cashier never sees this section at all.
+class _StuckTicketsSection extends StatelessWidget {
+  const _StuckTicketsSection({required this.tickets, required this.onRelease});
+
+  final List<HeldOrder> tickets;
+  final void Function(HeldOrder ticket) onRelease;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(
+        PosTheme.spacingMd,
+        PosTheme.spacingMd,
+        PosTheme.spacingMd,
+        0,
+      ),
+      padding: const EdgeInsets.all(PosTheme.spacingMd),
+      decoration: BoxDecoration(
+        color: PosTheme.warningAmber.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        border: Border.all(color: PosTheme.warningAmber.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: PosTheme.warningAmber,
+              ),
+              const SizedBox(width: PosTheme.spacingSm),
+              Expanded(
+                child: Text(
+                  l10n.heldTicketsStuckSectionTitle,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: PosTheme.spacingXs),
+          Text(
+            l10n.heldTicketsStuckSectionSubtitle,
+            style: TextStyle(fontSize: 12, color: PosTheme.textHintOf(context)),
+          ),
+          const SizedBox(height: PosTheme.spacingSm),
+          ...tickets.map(
+            (ticket) => _StuckTicketTile(
+              ticket: ticket,
+              onRelease: () => onRelease(ticket),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StuckTicketTile extends StatelessWidget {
+  const _StuckTicketTile({required this.ticket, required this.onRelease});
+
+  final HeldOrder ticket;
+  final VoidCallback onRelease;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final itemCount = heldOrderItemCount(ticket);
+    final heldAt = parseBackendTimestamp(ticket.createdAt);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: PosTheme.spacingXs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '#${ticket.id}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (ticket.table?.displayText != null)
+                    TextSpan(text: '  ·  ${ticket.table!.displayText}'),
+                  if (itemCount > 0)
+                    TextSpan(
+                      text: '  ·  ${l10n.waitingTicketsItemsCount(itemCount)}',
+                    ),
+                  if (heldAt != null)
+                    TextSpan(text: '  ·  ${formatReceiptTime(heldAt)}'),
+                ],
+              ),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          OutlinedButton(
+            onPressed: onRelease,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: PosTheme.primaryGreen,
+              side: BorderSide(color: PosTheme.primaryGreen),
+            ),
+            child: Text(l10n.heldTicketsReleaseAction),
+          ),
+        ],
       ),
     );
   }

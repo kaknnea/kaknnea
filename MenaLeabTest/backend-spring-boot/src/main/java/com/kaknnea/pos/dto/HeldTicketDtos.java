@@ -28,6 +28,9 @@ public class HeldTicketDtos {
         /** Cart-level discount, already resolved to an absolute amount — see {@link com.kaknnea.pos.domain.Sale#getInvoiceDiscount()}. */
         private BigDecimal invoiceDiscount;
 
+        /** Human-readable label for {@link #invoiceDiscount} — e.g. a named catalog Discount's nameEn. Null for a manually-typed amount. See SaleService#persistInvoiceDiscount. */
+        private String discountReason;
+
         @Valid
         private List<LineRequest> items;
 
@@ -86,8 +89,13 @@ public class HeldTicketDtos {
         private String code;
         private String status;
         private BigDecimal total;
+        /** The ticket's own priced breakdown — {@code subtotal - invoiceDiscount + taxAmount = total}. Clients show these rather than re-deriving tax from products. */
+        private BigDecimal subtotal;
+        private BigDecimal taxAmount;
         /** Cart-level discount, already resolved to an absolute amount — see {@link com.kaknnea.pos.domain.Sale#getInvoiceDiscount()}. */
         private BigDecimal invoiceDiscount;
+        /** Human-readable label for {@link #invoiceDiscount} — read back from the sale's SaleDiscount audit row. Null for a manually-typed amount. */
+        private String discountReason;
         private String createdAt;
         private String updatedAt;
         private List<LineResponse> items;
@@ -145,6 +153,17 @@ public class HeldTicketDtos {
         private String nameEn;
         private String nameKm;
         private Double price;
+        /**
+         * This line's frozen tax — what it was actually priced with, not the
+         * product's current setting: the rate applied (0 when the Global Tax
+         * switch or the item's own switch was off), and the item's own switch
+         * at that moment. {@code effectiveTaxRate} repeats the applied rate
+         * under the name the product catalog uses, so a client reads one field
+         * for both.
+         */
+        private Double taxRate;
+        private Boolean taxEnabled;
+        private Double effectiveTaxRate;
     }
 
     @Data
@@ -221,6 +240,12 @@ public class HeldTicketDtos {
     public static class AssignResponse {
         private HeldTicketResponse ticket;
         private Long operationId;
+    }
+
+    @Data
+    public static class ReleaseRequest {
+        /** Optional free-text reason, e.g. "Staff device disconnected" — recorded on the audit entry. */
+        private String reason;
     }
 
     @Data

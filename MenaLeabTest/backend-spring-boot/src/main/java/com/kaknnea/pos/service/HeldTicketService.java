@@ -2,6 +2,7 @@ package com.kaknnea.pos.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kaknnea.pos.domain.BusinessSettings;
 import com.kaknnea.pos.domain.PredefinedTicket;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.RestaurantTable;
@@ -11,6 +12,7 @@ import com.kaknnea.pos.domain.TicketOperationLog;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.HeldTicketDtos;
 import com.kaknnea.pos.exception.ApiException;
+import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import com.kaknnea.pos.repository.CurrencySettingRepository;
 import com.kaknnea.pos.repository.PredefinedTicketRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
@@ -37,6 +39,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -56,7 +59,19 @@ public class HeldTicketService {
     private final DiningSessionService diningSessionService;
     private final CurrencySettingRepository currencySettingRepository;
     private final SaleService saleService;
+    private final AuditService auditService;
+    private final BusinessSettingsRepository businessSettingsRepository;
     private ObjectMapper objectMapper;
+
+    /**
+     * Fallback used only before any {@link BusinessSettings} row exists —
+     * same "sane number for a fresh install" role
+     * {@code LoyaltyService#defaultEarnRate} plays for the loyalty
+     * settings; the live, admin-editable value is
+     * {@link BusinessSettings#getHeldTicketStaleTimeoutMinutes()}.
+     */
+    @Value("${app.held-ticket.stale-timeout-minutes:30}")
+    private int defaultStaleTimeoutMinutes;
 
     public HeldTicketService(SaleRepository saleRepository,
             ProductRepository productRepository,
@@ -69,6 +84,8 @@ public class HeldTicketService {
             DiningSessionService diningSessionService,
             CurrencySettingRepository currencySettingRepository,
             SaleService saleService,
+            AuditService auditService,
+            BusinessSettingsRepository businessSettingsRepository,
             ObjectMapper objectMapper) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
@@ -81,11 +98,18 @@ public class HeldTicketService {
         this.diningSessionService = diningSessionService;
         this.currencySettingRepository = currencySettingRepository;
         this.saleService = saleService;
+        this.businessSettingsRepository = businessSettingsRepository;
+        this.auditService = auditService;
         this.objectMapper = objectMapper;
     }
 
     public void setObjectMapper(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
+    }
+
+    /** Test-only hook — {@code @Value} is never resolved outside a Spring context (e.g. plain Mockito unit tests). */
+    public void setDefaultStaleTimeoutMinutes(int defaultStaleTimeoutMinutes) {
+        this.defaultStaleTimeoutMinutes = defaultStaleTimeoutMinutes;
     }
 
     @Transactional
@@ -135,6 +159,14 @@ public class HeldTicketService {
         }
 
         sale.setStatus(normalizeOpenStatus(request.getStatus()));
+        // Every path that reaches this method — hold, resume, and every
+        // item/quantity/modifier edit the client persists (all of them
+        // upsert the ticket's full current cart, there's no smaller-grained
+        // endpoint) — counts as activity for the stale-ticket sweep (see
+        // Sale#lastActivityAt, HeldTicketService#autoReleaseIfStillStale).
+        // Harmless to also stamp it on a plain HOLD ticket that was never
+        // resumed; the sweep only ever looks at IN_PROGRESS rows.
+        sale.setLastActivityAt(Instant.now());
         sale.setDisplayName(request.getDisplayName());
         sale.setComment(request.getComment());
         sale.setTerminalId(request.getTerminalId());
@@ -273,7 +305,8 @@ public class HeldTicketService {
         // already do — see recalculateTotals's doc comment for why this was
         // previously skipped for held/table tickets entirely.
         saleService.persistInvoiceDiscount(saved,
-                saved.getInvoiceDiscount() == null ? BigDecimal.ZERO : saved.getInvoiceDiscount());
+                saved.getInvoiceDiscount() == null ? BigDecimal.ZERO : saved.getInvoiceDiscount(),
+                request.getDiscountReason());
         logOperation(saved, "UPSERT", null, Map.of("ticketId", saved.getId()));
         return toHeldTicketResponse(saved);
     }
@@ -287,6 +320,147 @@ public class HeldTicketService {
         saleRepository.save(sale);
         freeTableIfUnused(table, sale.getId());
         logOperation(sale, "DELETE", null, Map.of("ticketId", ticketId, "closedReason", "VOID"));
+    }
+
+    /**
+     * Manager/admin recovery for a ticket stuck IN_PROGRESS because the
+     * client that resumed it disappeared (refresh, crash, network drop,
+     * device switch) before Hold/Pay/Clear ever ran — see the held-ticket
+     * audit's "orphaned IN_PROGRESS ticket" failure scenario. Only reverses
+     * the checkout marker (IN_PROGRESS -> HOLD); lines, totals and payment
+     * state are untouched, so the ticket reappears in every terminal's Held
+     * Tickets list exactly as the disappeared client left it. Row-locked
+     * (findByIdForUpdate) so this can't race a cashier's own in-flight
+     * upsert (e.g. that same terminal reconnecting and re-holding/paying it
+     * at the same moment) into an inconsistent state.
+     */
+    @Transactional
+    public HeldTicketDtos.HeldTicketResponse release(Long ticketId, HeldTicketDtos.ReleaseRequest request) {
+        Sale sale = saleRepository.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new ApiException("Ticket not found"));
+        if (!"IN_PROGRESS".equals(sale.getStatus())) {
+            throw new ApiException(
+                    "Only an in-progress ticket can be released — this ticket is " + sale.getStatus());
+        }
+
+        String previousStatus = sale.getStatus();
+        User actor = getCurrentActor();
+        String reason = request == null ? null : request.getReason();
+
+        sale.setStatus("HOLD");
+        // Cleared, not left stale — see Sale#lastActivityAt's doc comment:
+        // it only means something while IN_PROGRESS, and a stale leftover
+        // value here would make a ticket look immediately re-eligible for
+        // the automatic sweep the instant it's next resumed.
+        sale.setLastActivityAt(null);
+        Sale saved = saleRepository.save(sale);
+
+        Map<String, Object> after = new HashMap<>(Map.of("ticketId", saved.getId(), "status", saved.getStatus()));
+        if (reason != null && !reason.isBlank()) {
+            after.put("reason", reason);
+        }
+        auditService.log(actor, "RELEASE_IN_PROGRESS_TICKET", "Sale", String.valueOf(saved.getId()),
+                Map.of("ticketId", ticketId, "status", previousStatus), after);
+        logOperation(saved, "RELEASE", null,
+                Map.of("ticketId", saved.getId(), "previousStatus", previousStatus,
+                        "reason", reason == null ? "" : reason));
+
+        return toHeldTicketResponse(saved);
+    }
+
+    /**
+     * Read-only candidate list for the scheduled sweep
+     * ({@link HeldTicketStaleReleaseScheduler}) — deliberately just IDs, not
+     * full entities: each candidate is re-verified fresh, under its own row
+     * lock, in {@link #autoReleaseIfStillStale} rather than acted on based
+     * on this snapshot, which could already be out of date by the time the
+     * sweep gets to it.
+     */
+    @Transactional
+    public List<Long> findStaleInProgressTicketIds(Instant cutoff) {
+        return saleRepository.findStaleInProgressTicketIds(cutoff);
+    }
+
+    /**
+     * The configured IN_PROGRESS staleness timeout (Settings -> POS,
+     * {@link BusinessSettings#getHeldTicketStaleTimeoutMinutes()}) — same
+     * "DB-backed with a sane fresh-install fallback" pattern
+     * {@link LoyaltyService#earnRate()} uses, so a brand-new install still
+     * gets a safe default before any settings row exists.
+     */
+    public int staleTimeoutMinutes() {
+        BusinessSettings settings = businessSettingsRepository.findFirstByOrderByIdAsc().orElse(null);
+        return settings == null ? defaultStaleTimeoutMinutes : settings.getHeldTicketStaleTimeoutMinutes();
+    }
+
+    /**
+     * Automatic counterpart to {@link #release} — recovers a ticket stuck
+     * IN_PROGRESS because the terminal that resumed it disappeared
+     * (refresh, crash, network drop, device switch, staff walked away)
+     * before Hold/Pay/Clear ever ran, instead of leaving it locked until a
+     * manager notices and releases it by hand.
+     *
+     * <p>Concurrency: [ticketId] is only ever a candidate from {@link
+     * #findStaleInProgressTicketIds}'s earlier, unlocked snapshot query —
+     * by the time this method actually runs, that snapshot may already be
+     * wrong (the cashier reconnected and re-held/edited/paid it, or a
+     * manager already released it by hand). {@code findByIdForUpdate} takes
+     * the same row lock {@link #release} does, so the two can never
+     * interleave into a half-applied state; re-checking both {@code
+     * status} and {@code lastActivityAt} again here, AFTER acquiring that
+     * lock, is what actually prevents releasing a ticket the cashier just
+     * touched — the earlier candidate query result is never trusted on its
+     * own. If the ticket is no longer IN_PROGRESS (already paid, held,
+     * voided, or already released — manually or by a previous sweep tick)
+     * this is a silent, safe no-op, not an error: exactly what "manager
+     * release and automatic cleanup happen at the same time" needs to
+     * degrade into.
+     *
+     * @return true if this call actually released the ticket; false for
+     *         any no-op (not found, already left IN_PROGRESS, or no longer
+     *         actually stale) — lets the scheduler log an accurate count
+     *         instead of just "didn't throw".
+     */
+    @Transactional
+    public boolean autoReleaseIfStillStale(Long ticketId, Instant cutoff) {
+        Sale sale = saleRepository.findByIdForUpdate(ticketId).orElse(null);
+        if (sale == null || !"IN_PROGRESS".equals(sale.getStatus())) {
+            return false;
+        }
+        Instant lastActivityAt = sale.getLastActivityAt();
+        if (lastActivityAt == null || !lastActivityAt.isBefore(cutoff)) {
+            // Touched again since the candidate query ran (or never had an
+            // activity timestamp at all, e.g. mid-resume right now) — no
+            // longer actually stale.
+            return false;
+        }
+
+        sale.setStatus("HOLD");
+        sale.setLastActivityAt(null);
+        Sale saved = saleRepository.save(sale);
+
+        auditService.log(systemActor(), "AUTO_RELEASE_STALE_TICKET", "Sale", String.valueOf(saved.getId()),
+                Map.of("ticketId", ticketId, "status", "IN_PROGRESS"),
+                Map.of("ticketId", saved.getId(), "status", saved.getStatus(),
+                        "reason", "No activity for " + staleTimeoutMinutes() + " minutes"));
+        logOperation(saved, "AUTO_RELEASE", null,
+                Map.of("ticketId", saved.getId(), "previousStatus", "IN_PROGRESS"));
+        return true;
+    }
+
+    /**
+     * Actor recorded for a scheduled (unauthenticated) action's AuditLog
+     * entry. {@code audit_logs.actor_id} is a hard {@code NOT NULL} FK in
+     * the schema (see V1__init.sql) — unlike {@code ticket_operation_log},
+     * which already allows a null actor — so a bare {@code null} here
+     * throws a {@code DataIntegrityViolationException} and rolls back the
+     * whole release inside the same transaction. Resolves to the
+     * SYSTEM_ADMIN account V95__add_system_admin_user.sql already seeds for
+     * exactly this kind of platform-level action, rather than adding a new
+     * seeding mechanism or relaxing the column.
+     */
+    private User systemActor() {
+        return userRepository.findByEmail("system.admin@kaknnea.local").orElse(null);
     }
 
     @Transactional
@@ -316,6 +490,8 @@ public class HeldTicketService {
             target.setTable(source.getTable());
             target.setDiningSession(source.getDiningSession());
             target.setTaxRate(source.getTaxRate());
+            target.setGlobalTaxEnabled(source.isGlobalTaxEnabled());
+            target.setTaxMode(source.getTaxMode());
             target.setCreditTermDays(source.getCreditTermDays());
             target.setDisplayName(targetRequest.getNewTicketName());
             target.setTerminalId(source.getTerminalId());
@@ -356,6 +532,7 @@ public class HeldTicketService {
                 moved.setQuantity(move.getQty());
                 moved.setUnitPrice(sourceLine.getUnitPrice());
                 moved.setLineDiscount(moveDiscount);
+                moved.setTaxEnabled(sourceLine.isTaxEnabled());
                 moved.setTaxRate(sourceLine.getTaxRate());
                 moved.setLineNote(sourceLine.getLineNote());
                 moved.setModifierSummary(sourceLine.getModifierSummary());
@@ -433,6 +610,7 @@ public class HeldTicketService {
                 moved.setQuantity(line.getQuantity());
                 moved.setUnitPrice(line.getUnitPrice());
                 moved.setLineDiscount(line.getLineDiscount());
+                moved.setTaxEnabled(line.isTaxEnabled());
                 moved.setTaxRate(line.getTaxRate());
                 moved.setLineNote(line.getLineNote());
                 moved.setModifierSummary(line.getModifierSummary());
@@ -604,6 +782,11 @@ public class HeldTicketService {
 
     private void syncLinesFromRequest(Sale sale, List<HeldTicketDtos.LineRequest> items) {
         List<SaleLine> updatedLines = new ArrayList<>();
+        // Every line is stamped with, and the sale records, the Global Tax
+        // switch as it is right now — see TaxCalculator#stampFromProduct.
+        TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
+        sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
+        sale.setTaxMode(taxContext.mode().name());
         for (HeldTicketDtos.LineRequest req : items) {
             Product product = productRepository.findById(req.getProduct().getId())
                     .orElseThrow(() -> new ApiException("Product not found: " + req.getProduct().getId()));
@@ -615,7 +798,7 @@ public class HeldTicketService {
                     : (req.getProduct().getPrice() != null ? req.getProduct().getPrice() : BigDecimal.ZERO);
             BigDecimal unitPrice = baseUnitPrice.add(modifierPriceDelta(req.getSelectedModifiers()));
             line.setUnitPrice(unitPrice);
-            line.setTaxRate(product.getTaxRate());
+            TaxCalculator.stampFromProduct(line, product, taxContext);
             BigDecimal discount = req.getDiscount() == null ? BigDecimal.ZERO : req.getDiscount();
             line.setLineDiscount(discount);
             line.setLineNote(req.getNote());
@@ -712,7 +895,7 @@ public class HeldTicketService {
                 .setScale(2, RoundingMode.HALF_UP);
         BigDecimal invoiceDiscount = sale.getInvoiceDiscount() == null ? BigDecimal.ZERO : sale.getInvoiceDiscount();
         BigDecimal taxable = subtotal.subtract(invoiceDiscount);
-        BigDecimal tax = TaxCalculator.computeLineTaxes(sale.getLines(), subtotal, invoiceDiscount);
+        BigDecimal tax = TaxCalculator.applyLineTaxes(sale.getLines(), invoiceDiscount);
         BigDecimal grandTotal = taxable.add(tax).setScale(2, RoundingMode.HALF_UP);
 
         sale.setSubtotal(subtotal);
@@ -738,7 +921,14 @@ public class HeldTicketService {
         response.setCode(defaultCode(sale));
         response.setStatus(sale.getStatus());
         response.setTotal(sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal());
+        response.setSubtotal(sale.getSubtotal() == null ? BigDecimal.ZERO : sale.getSubtotal());
+        response.setTaxAmount(sale.getTaxAmount() == null ? BigDecimal.ZERO : sale.getTaxAmount());
         response.setInvoiceDiscount(sale.getInvoiceDiscount() == null ? BigDecimal.ZERO : sale.getInvoiceDiscount());
+        // sale.getDiscounts() holds 0 or 1 row — persistInvoiceDiscount
+        // clears and re-adds exactly one per save — so its reason (if any)
+        // is this ticket's current discount label.
+        response.setDiscountReason(
+                sale.getDiscounts().isEmpty() ? null : sale.getDiscounts().get(0).getReason());
         response.setCreatedAt(sale.getCreatedAt() == null ? Instant.now().toString() : sale.getCreatedAt().toString());
         response.setUpdatedAt(sale.getUpdatedAt() == null
                 ? response.getCreatedAt()
@@ -791,6 +981,12 @@ public class HeldTicketService {
         // (add-to-cart, cart totals, receipts, ...); resuming a ticket must follow
         // the same rule, or the modifier surcharge would be counted twice here.
         product.setPrice(line.getProduct().getPrice() != null ? line.getProduct().getPrice().doubleValue() : 0d);
+        // The line's own frozen tax, not the product's current setting — a
+        // resumed ticket must keep pricing (and previewing) the way it was
+        // priced, and the client has no other way to learn each line's rate.
+        product.setTaxRate(line.getTaxRate());
+        product.setTaxEnabled(line.isTaxEnabled());
+        product.setEffectiveTaxRate(line.getTaxRate());
         row.setProduct(product);
         return row;
     }

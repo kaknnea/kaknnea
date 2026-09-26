@@ -60,6 +60,8 @@
   "cartTitle": "កន្ត្រក",
   "cartEmpty": "កន្ត្រករបស់អ្នកទទេ",
   "cartTotal": "សរុប",
+  "cartSubtotal": "សរុបរង",
+  "cartTax": "ពន្ធ",
   "cartSubmitOrder": "ដាក់ស្នើការកម្មង់",
   "cartOrderSubmittedTitle": "បានដាក់ស្នើការកម្មង់",
   "cartOrderSubmittedMessage": "ការកម្មង់ {number} ត្រូវបានផ្ញើទៅផ្ទះបាយដើម្បីត្រួតពិនិត្យ។",

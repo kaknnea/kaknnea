@@ -42,11 +42,17 @@ class ReceiptsScreen extends ConsumerStatefulWidget {
   final int? initialSaleId;
   final int? initialCustomerId;
   final String? initialCustomerName;
+
+  /// When set, opens straight into that single calendar day's sales (see
+  /// [ReceiptNotifier.loadSalesForDate]) instead of the current shift —
+  /// used when drilling into a Sales Summary "Daily Breakdown" row.
+  final DateTime? initialDate;
   const ReceiptsScreen({
     super.key,
     this.initialSaleId,
     this.initialCustomerId,
     this.initialCustomerName,
+    this.initialDate,
   });
   @override
   ConsumerState<ReceiptsScreen> createState() => _ReceiptsScreenState();
@@ -55,6 +61,13 @@ class ReceiptsScreen extends ConsumerStatefulWidget {
 class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   final TextEditingController _searchCtl = TextEditingController();
   bool _showAllSales = false;
+
+  /// Set from [ReceiptsScreen.initialDate] — while non-null, [_refresh] and
+  /// the AppBar title reflect that this is a single day's drill-down, not
+  /// the current shift or the (unfiltered) "All" toggle. Cleared if the
+  /// cashier explicitly switches the Shift/All segmented control, since
+  /// that's an explicit request to leave the date-filtered view.
+  DateTime? _filterDate;
 
   /// Tracks [ReceiptState.sales]' length across builds so
   /// [_loadMoreReceiptsIfShort] fires only when a page actually arrived (or
@@ -91,9 +104,14 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   @override
   void initState() {
     super.initState();
+    _filterDate = widget.initialDate;
     _listScrollCtl.addListener(_onReceiptListScroll);
     Future.microtask(() {
-      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
+      if (_filterDate != null) {
+        ref.read(receiptProvider.notifier).loadSalesForDate(_filterDate!);
+      } else {
+        ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
+      }
       if (widget.initialSaleId != null) {
         ref.read(receiptProvider.notifier).loadReceipt(widget.initialSaleId!);
       }
@@ -148,7 +166,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: true,
-        title: Text(context.l10n.navReceipts),
+        title: Text(_filterDate != null
+            ? '${context.l10n.navReceipts} — ${formatReceiptDate(_filterDate!)}'
+            : context.l10n.navReceipts),
         actions: [
           const PrintFontScaleControl(),
           IconButton(
@@ -183,7 +203,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   }
 
   void _refresh() {
-    if (_showAllSales) {
+    if (_filterDate != null) {
+      ref.read(receiptProvider.notifier).loadSalesForDate(_filterDate!);
+    } else if (_showAllSales) {
       ref.read(receiptProvider.notifier).loadAllSales(
           status:
               backendStatusQueryFor(ref.read(receiptProvider).statusFilter));
@@ -356,6 +378,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       tickets: bill.tickets,
       tableSections: bill.tableSections,
       subtotal: bill.subtotal,
+      discountAmount: bill.discountAmount,
       taxAmount: bill.taxAmount,
       total: bill.grandTotal,
       paidAmount: bill.paidAmount,
@@ -643,7 +666,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             ],
             selected: {_showAllSales},
             onSelectionChanged: (v) {
-              setState(() => _showAllSales = v.first);
+              setState(() {
+                _showAllSales = v.first;
+                _filterDate = null;
+              });
               if (v.first) {
                 ref.read(receiptProvider.notifier).loadAllSales(
                     status: backendStatusQueryFor(state.statusFilter));

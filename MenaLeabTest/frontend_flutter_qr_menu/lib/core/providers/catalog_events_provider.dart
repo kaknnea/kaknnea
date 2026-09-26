@@ -11,10 +11,11 @@ import 'table_session_provider.dart';
 /// Owns this app's connection to the public `/ws/catalog` feed: connects
 /// once the table session is resolved (no point connecting before a
 /// customer has even scanned a valid QR code), disconnects if the session
-/// resets. On every `CATALOG_UPDATED` event, invalidates [catalogProvider]
-/// so the menu silently refetches — see that provider's doc comment
-/// ("loaded once per app session") for why this didn't happen on its own
-/// before.
+/// resets. On every `CATALOG_UPDATED` event, silently refetches the menu:
+/// [categoriesProvider] is invalidated, and [MenuProductsNotifier.refresh]
+/// re-fetches the pages already loaded in one quiet request so the
+/// customer keeps their scroll position — neither would refresh on its own
+/// ("loaded once per app session").
 ///
 /// Unlike `frontend-flutter-pos`'s/`frontend_flutter_waiter_order`'s split
 /// "connection owner" + "secondary listener" providers, this app only has
@@ -30,12 +31,10 @@ class CatalogEventsNotifier extends StateNotifier<CatalogEventsConnectionState> 
       // otherwise never trigger a refresh — covers both the initial
       // connect and any later reconnect after a dropped connection.
       if (next == CatalogEventsConnectionState.connected) {
-        _ref.invalidate(catalogProvider);
+        _refreshCatalog();
       }
     });
-    _eventsSubscription = _client.events.listen((_) {
-      _ref.invalidate(catalogProvider);
-    });
+    _eventsSubscription = _client.events.listen((_) => _refreshCatalog());
   }
 
   final Ref _ref;
@@ -43,6 +42,12 @@ class CatalogEventsNotifier extends StateNotifier<CatalogEventsConnectionState> 
 
   StreamSubscription<CatalogEventsConnectionState>? _stateSubscription;
   StreamSubscription<void>? _eventsSubscription;
+
+  void _refreshCatalog() {
+    _ref.invalidate(categoriesProvider);
+    // refresh() handles its own errors into state — nothing to catch here.
+    unawaited(_ref.read(menuProductsProvider.notifier).refresh());
+  }
 
   Future<void> connect() async {
     try {

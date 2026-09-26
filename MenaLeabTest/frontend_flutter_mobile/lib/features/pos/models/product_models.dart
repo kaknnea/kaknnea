@@ -60,6 +60,20 @@ class Product {
   /// management; existing read-only call sites that never set it default
   /// to 0 and are unaffected.
   final double taxRate;
+
+  /// This product's own Taxable switch. OFF keeps [taxRate] on file but the
+  /// product is never taxed.
+  final bool taxEnabled;
+
+  final double? _effectiveTaxRate;
+
+  /// The rate actually charged for this product — 0 when the Global Tax
+  /// switch or [taxEnabled] is off, otherwise [taxRate]. The backend sends
+  /// this ready-made (`effectiveTaxRate`) so no app needs the global switch
+  /// itself; without it (an older backend, hand-built test data) it falls back
+  /// to the product's own settings. Every on-screen tax preview uses this and
+  /// nothing else — never [taxRate] directly.
+  double get effectiveTaxRate => _effectiveTaxRate ?? (taxEnabled ? taxRate : 0);
   final bool active;
   final bool sellable;
   final bool purchasable;
@@ -95,6 +109,8 @@ class Product {
     required this.price,
     this.resolvedPrice,
     this.taxRate = 0,
+    this.taxEnabled = true,
+    double? effectiveTaxRate,
     required this.active,
     this.sellable = true,
     this.purchasable = false,
@@ -118,7 +134,7 @@ class Product {
     this.stockUnitId,
     this.stockUnitCode,
     this.modifierGroups = const [],
-  });
+  }) : _effectiveTaxRate = effectiveTaxRate;
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
         id: (json['id'] as num).toInt(),
@@ -132,6 +148,10 @@ class Product {
         price: (json['price'] as num?)?.toDouble() ?? 0,
         resolvedPrice: (json['resolvedPrice'] as num?)?.toDouble(),
         taxRate: (json['taxRate'] as num?)?.toDouble() ?? 0,
+        // Older backends only sent a rate, where 0 meant "not taxed".
+        taxEnabled: json['taxEnabled'] as bool? ??
+            ((json['taxRate'] as num?)?.toDouble() ?? 0) > 0,
+        effectiveTaxRate: (json['effectiveTaxRate'] as num?)?.toDouble(),
         active: json['active'] as bool? ?? true,
         sellable: json['sellable'] as bool? ?? true,
         purchasable: json['purchasable'] as bool? ?? false,
@@ -175,6 +195,8 @@ class Product {
         'cost': cost,
         'price': price,
         'taxRate': taxRate,
+        'taxEnabled': taxEnabled,
+        'effectiveTaxRate': effectiveTaxRate,
         'active': active,
         'sellable': sellable,
         'purchasable': purchasable,

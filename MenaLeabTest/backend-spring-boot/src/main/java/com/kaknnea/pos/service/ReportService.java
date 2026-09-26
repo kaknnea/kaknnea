@@ -1270,6 +1270,20 @@ public class ReportService {
                 return row;
         }
 
+        /**
+         * The part of a sale that was actually taxed: the frozen taxable
+         * amount of each line that carried a rate. Untaxed lines (Tax OFF, or
+         * the Global switch was off) are left out, so a mixed order isn't
+         * reported as if its whole subtotal had been taxed. Read from the
+         * sale's own line snapshot, never from today's tax settings.
+         */
+        private BigDecimal taxableSalesOf(Sale sale) {
+                return sale.getLines().stream()
+                                .filter(line -> line.getTaxRate() > 0)
+                                .map(line -> safe(line.getTaxableAmount()))
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
         public ReportDtos.TaxRangeReportResponse taxRangeReport(
                         LocalDate from,
                         LocalDate to,
@@ -1301,10 +1315,8 @@ public class ReportService {
                                         List<Sale> daySales = entry.getValue();
                                         ReportDtos.TaxReportRow row = new ReportDtos.TaxReportRow();
                                         row.setDate(entry.getKey());
-                                        // Taxable sales follow the same "taxable = subtotal - discount" convention
-                                        // SaleService uses when computing taxAmount at checkout.
                                         row.setTaxableSales(daySales.stream()
-                                                        .map(sale -> safe(sale.getSubtotal()).subtract(safe(sale.getDiscountAmount())))
+                                                        .map(this::taxableSalesOf)
                                                         .reduce(BigDecimal.ZERO, BigDecimal::add));
                                         row.setTaxCollected(daySales.stream()
                                                         .map(Sale::getTaxAmount)

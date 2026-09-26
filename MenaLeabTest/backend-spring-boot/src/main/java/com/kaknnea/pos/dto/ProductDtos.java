@@ -54,9 +54,11 @@ public class ProductDtos {
         private BigDecimal cost;
         @NotNull
         private BigDecimal price;
-        /** Fraction, e.g. 0.08 for 8% — this product's own tax rate. */
+        /** Fraction, e.g. 0.08 for 8% — this product's own tax rate. Kept while {@link #taxEnabled} is false. */
         @NotNull
         private Double taxRate;
+        /** Whether this product is taxable at all. Null (a client built before the switch existed) means "taxable iff taxRate > 0". */
+        private Boolean taxEnabled;
         private boolean active = true;
         private boolean sellable = true;
         private boolean purchasable = false;
@@ -120,7 +122,17 @@ public class ProductDtos {
         private String description;
         private BigDecimal cost;
         private BigDecimal price;
+        /** This product's own configured rate (fraction); only charged while {@link #taxEnabled} and the Global Tax switch are both on. */
         private double taxRate;
+        /** This product's own Taxable switch. */
+        private boolean taxEnabled;
+        /**
+         * The rate that would actually be charged for this product right now:
+         * 0 when the Global Tax switch or {@link #taxEnabled} is off, otherwise
+         * {@link #taxRate}. Clients preview tax from this alone, so they never
+         * need the global switch themselves.
+         */
+        private double effectiveTaxRate;
         private BigDecimal resolvedPrice;
         private boolean active;
         private boolean sellable;

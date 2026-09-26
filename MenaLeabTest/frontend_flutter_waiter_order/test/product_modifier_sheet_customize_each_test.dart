@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:frontend_flutter_waiter_order/core/providers/currency_provider.dart';
 import 'package:frontend_flutter_waiter_order/features/waiter/models/waiter_product.dart';
 import 'package:frontend_flutter_waiter_order/features/waiter/providers/waiter_cart_provider.dart';
 import 'package:frontend_flutter_waiter_order/features/waiter/widgets/product_modifier_sheet.dart';
@@ -79,7 +80,15 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        // Deterministic currency for price-text assertions below — this
+        // test has no real backend to answer /api/settings/general, and
+        // the un-overridden fallback (KHR) rounds to whole numbers,
+        // which would hide the very cent-level deltas test 6 checks for.
+        currencyCodeProvider.overrideWith((final ref) async => 'USD'),
+      ],
+    );
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
@@ -304,7 +313,7 @@ void main() {
     // price (3.00 + 3.10 = 6.10), not a flat price*qty (which would be
     // 6.00) — confirms the per-unit total path, not just the final
     // per-line prices asserted below.
-    expect(find.text('6.10'), findsOneWidget);
+    expect(find.text('\$6.10'), findsOneWidget);
 
     await tester.tap(addButtonFinder());
     await tester.pumpAndSettle();

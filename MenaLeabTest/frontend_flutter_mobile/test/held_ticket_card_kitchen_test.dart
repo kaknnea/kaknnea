@@ -86,7 +86,8 @@ class _FakeSaleService extends SaleService {
 }
 
 class _FakeHeldTicketService extends HeldTicketService {
-  _FakeHeldTicketService(this.tickets) : super(ApiService(), _FakeCartService());
+  _FakeHeldTicketService(this.tickets)
+    : super(ApiService(), _FakeCartService());
   final List<Map<String, dynamic>> tickets;
 
   @override
@@ -97,6 +98,11 @@ class _FakeHeldTicketService extends HeldTicketService {
   }) async => ticketData;
   @override
   Future<bool> releaseTicket({required String ticketId}) async => true;
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required String ticketId,
+    String? reason,
+  }) async => null;
 }
 
 class _NoSessions extends DiningSessionService {
@@ -154,14 +160,19 @@ Product _product(int id, double price, {double taxRate = 0}) => Product(
   categoryId: 1,
 );
 
-CartItem _line(int id, double price, int qty, {double taxRate = 0, double? discount}) =>
-    CartItem(
-      id: 'L$id',
-      product: _product(id, price, taxRate: taxRate),
-      qty: qty,
-      addedAt: 0,
-      discountAmount: discount,
-    );
+CartItem _line(
+  int id,
+  double price,
+  int qty, {
+  double taxRate = 0,
+  double? discount,
+}) => CartItem(
+  id: 'L$id',
+  product: _product(id, price, taxRate: taxRate),
+  qty: qty,
+  addedAt: 0,
+  discountAmount: discount,
+);
 
 Map<String, dynamic> _ticket(
   int id,
@@ -176,8 +187,7 @@ Map<String, dynamic> _ticket(
   'orderSource': ?orderSource,
 };
 
-HeldOrder _held(List<CartItem> cart) =>
-    HeldOrder.fromJson(_ticket(1, cart));
+HeldOrder _held(List<CartItem> cart) => HeldOrder.fromJson(_ticket(1, cart));
 
 QrOrderEvent _kitchenEvent(int saleId, String type, String status) =>
     QrOrderEvent.fromJson({
@@ -197,7 +207,10 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    for (final n in const ['xyz.luan/audioplayers.global', 'xyz.luan/audioplayers']) {
+    for (final n in const [
+      'xyz.luan/audioplayers.global',
+      'xyz.luan/audioplayers',
+    ]) {
       m.setMockMethodCallHandler(MethodChannel(n), (call) async => null);
     }
   });
@@ -223,11 +236,13 @@ void main() {
       expect(heldOrderTotal(ticket), closeTo(27.0, 1e-9));
     });
 
-    test('a per-unit line discount reduces the taxable base', () {
-      // price 10 qty 2, discount 1/unit, tax 10%: subtotal 20; tax on
-      // (20 - 1*2) = 1.80 -> 21.80
+    test('a per-unit line discount comes off the price, so it also reduces the taxable base', () {
+      // price 10 qty 2, discount 1/unit, tax 10%: the line is 20 - 1*2 = 18;
+      // tax on that is 1.80 -> 19.80 — the same total the cart shows for it
+      // (CartState.finalTotal). The total used to keep the full 20 and add the
+      // reduced tax (21.80), so the ticket asked for more than the cart did.
       final ticket = _held([_line(1, 10, 2, taxRate: 0.10, discount: 1)]);
-      expect(heldOrderTotal(ticket), closeTo(21.8, 1e-9));
+      expect(heldOrderTotal(ticket), closeTo(19.8, 1e-9));
     });
   });
 
@@ -275,7 +290,11 @@ void main() {
 
     test('unrelated events (e.g. a new QR order) are ignored', () async {
       socket.emit(
-        QrOrderEvent.fromJson({'type': 'NEW_QR_ORDER', 'saleId': 5, 'status': 'X'}),
+        QrOrderEvent.fromJson({
+          'type': 'NEW_QR_ORDER',
+          'saleId': 5,
+          'status': 'X',
+        }),
       );
       await _settle();
       expect(container.read(kitchenTicketStatusProvider), isEmpty);
@@ -302,15 +321,17 @@ void main() {
       expect(container.read(kitchenTicketStatusProvider), isEmpty);
     });
 
-    test('a status already known from a live event is never re-fetched',
-        () async {
-      socket.emit(_kitchenEvent(5, 'KITCHEN_TICKET_CREATED', 'WAITING'));
-      await _settle();
+    test(
+      'a status already known from a live event is never re-fetched',
+      () async {
+        socket.emit(_kitchenEvent(5, 'KITCHEN_TICKET_CREATED', 'WAITING'));
+        await _settle();
 
-      await notifier.ensureLoaded(5);
+        await notifier.ensureLoaded(5);
 
-      expect(sales.statusLookups, isEmpty);
-    });
+        expect(sales.statusLookups, isEmpty);
+      },
+    );
   });
 
   group('held ticket card', () {
@@ -331,7 +352,9 @@ void main() {
         ProviderScope(
           overrides: [
             isAuthenticatedProvider.overrideWithValue(true),
-            heldTicketServiceProvider.overrideWithValue(_FakeHeldTicketService(tickets)),
+            heldTicketServiceProvider.overrideWithValue(
+              _FakeHeldTicketService(tickets),
+            ),
             diningSessionServiceProvider.overrideWithValue(_NoSessions()),
             cartServiceProvider.overrideWithValue(_FakeCartService()),
             saleServiceProvider.overrideWithValue(sales),
@@ -372,7 +395,9 @@ void main() {
 
     testWidgets('an unsent standalone ticket offers Send to Kitchen; tapping '
         'it sends THAT sale and confirms', (tester) async {
-      await pump(tester, [_ticket(42, [_line(1, 10, 1)])]);
+      await pump(tester, [
+        _ticket(42, [_line(1, 10, 1)]),
+      ]);
 
       expect(find.text('Send to Kitchen'), findsOneWidget);
       await tester.tap(find.text('Send to Kitchen'));
@@ -383,20 +408,27 @@ void main() {
     });
 
     testWidgets('a backend refusal is shown, not swallowed', (tester) async {
-      await pump(tester, [_ticket(42, [_line(1, 10, 1)])]);
+      await pump(tester, [
+        _ticket(42, [_line(1, 10, 1)]),
+      ]);
       sales.sendError = Exception('Kitchen ticket already exists');
 
       await tester.tap(find.text('Send to Kitchen'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Kitchen ticket already exists'), findsOneWidget);
+      expect(
+        find.textContaining('Kitchen ticket already exists'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a ticket that already has a kitchen ticket shows its status '
         'chip and NO send button', (tester) async {
       // Bootstrap path: the backend already knows this one.
       socket = _FakeSocket();
-      await pump(tester, [_ticket(42, [_line(1, 10, 1)])]);
+      await pump(tester, [
+        _ticket(42, [_line(1, 10, 1)]),
+      ]);
       // Live feed announces it.
       socket.emit(_kitchenEvent(42, 'KITCHEN_TICKET_CREATED', 'COOKING'));
       await tester.pumpAndSettle();
@@ -418,7 +450,9 @@ void main() {
 
     testWidgets('the status is looked up once per ticket, not on every '
         'rebuild', (tester) async {
-      await pump(tester, [_ticket(42, [_line(1, 10, 1)])]);
+      await pump(tester, [
+        _ticket(42, [_line(1, 10, 1)]),
+      ]);
       await tester.pump();
       await tester.pump();
 

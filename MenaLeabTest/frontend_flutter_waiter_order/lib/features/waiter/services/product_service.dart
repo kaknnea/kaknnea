@@ -3,25 +3,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/api_service.dart';
 import '../models/waiter_product.dart';
 
-/// `GET /api/products` — the same staff product catalog endpoint the POS
-/// app uses (permission `PERM_POS_SALE`, which the waiter's staff account
-/// already has). Not the unauthenticated `/api/public/qr/products` —
-/// that's for anonymous customers; this app is an authenticated staff app.
+/// `GET /api/products/pos-catalog` — the same staff catalog endpoint the POS
+/// sale grid pages through (permission `PERM_POS_SALE`, which the waiter's
+/// staff account already has). Not the unauthenticated
+/// `/api/public/qr/products` — that's for anonymous customers; this app is
+/// an authenticated staff app.
 class ProductService {
   ProductService(this._apiService);
   final ApiService _apiService;
 
-  /// Only active, sellable products — same filter the customer QR menu and
-  /// POS product grid apply before showing something to order.
-  Future<List<WaiterProduct>> listProducts() async {
-    final data = await _apiService.get<Map<String, dynamic>>(
-      '/api/products',
-      queryParameters: const {'size': 200},
+  /// One page of the active, sellable products — the filter the customer QR
+  /// menu and the POS grid apply before showing something to order — sorted
+  /// by name, optionally narrowed by [query] (English/Khmer name or
+  /// description) and/or [categoryId]. The endpoint answers with a plain
+  /// list, so a page shorter than [size] is how the caller knows it reached
+  /// the end.
+  Future<List<WaiterProduct>> listProducts({
+    final int page = 0,
+    final int size = 24,
+    final String? query,
+    final int? categoryId,
+  }) async {
+    final data = await _apiService.get<List<dynamic>>(
+      '/api/products/pos-catalog',
+      queryParameters: <String, dynamic>{
+        'page': page,
+        'size': size,
+        if (query != null && query.isNotEmpty) 'q': query,
+        'categoryId': ?categoryId,
+      },
     );
-    return (data['content'] as List<dynamic>)
+    return data
         .cast<Map<String, dynamic>>()
-        .where((final p) =>
-            (p['active'] as bool? ?? false) && (p['sellable'] as bool? ?? false))
         .map(WaiterProduct.fromJson)
         .toList();
   }

@@ -136,6 +136,7 @@ class DiningSessionOpenBill {
     required this.items,
     required this.tickets,
     required this.subtotal,
+    this.discountAmount = 0,
     required this.taxAmount,
     required this.grandTotal,
     required this.paidAmount,
@@ -152,6 +153,11 @@ class DiningSessionOpenBill {
   /// [BillTicketSummary]. Empty (not null) when the backend omitted it.
   final List<BillTicketSummary> tickets;
   final double subtotal;
+
+  /// Everything taken off before tax — every ticket's own discount — so
+  /// `subtotal - discountAmount + taxAmount = grandTotal`. 0 from a backend
+  /// that doesn't send it.
+  final double discountAmount;
   final double taxAmount;
   final double grandTotal;
   final double paidAmount;
@@ -176,6 +182,7 @@ class DiningSessionOpenBill {
             .toList(),
         tickets: _ticketsFromJson(json),
         subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
         taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
         grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
         paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
@@ -682,6 +689,7 @@ class BillDetailResponse {
     required this.items,
     required this.tickets,
     required this.subtotal,
+    this.discountAmount = 0,
     required this.taxAmount,
     required this.grandTotal,
     required this.paidAmount,
@@ -702,6 +710,10 @@ class BillDetailResponse {
   final List<DiningSessionBillItem> items;
   final List<BillTicketSummary> tickets;
   final double subtotal;
+
+  /// Everything taken off before tax (each ticket's discount and any redeemed
+  /// reward's share) — `subtotal - discountAmount + taxAmount = grandTotal`.
+  final double discountAmount;
   final double taxAmount;
   final double grandTotal;
   final double paidAmount;
@@ -736,6 +748,7 @@ class BillDetailResponse {
             .toList(),
         tickets: _ticketsFromJson(json),
         subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
         taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
         grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
         paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
@@ -750,5 +763,39 @@ class BillDetailResponse {
             ?.map((dynamic e) =>
                 TableBillSection.fromJson(e as Map<String, dynamic>))
             .toList(),
+      );
+}
+
+/// What paying one or more tables' bills costs, optionally with a reward
+/// redeemed — `POST /api/pos/dining-sessions/bill-preview`. A reward comes off
+/// the price before tax, so it lowers the tax too and the bill is NOT simply
+/// "total minus the reward's value"; the backend works it out so the amount
+/// asked of the customer is the amount it will record.
+/// `subtotal - discountAmount + taxAmount = grandTotal`; [balanceDue] is what is
+/// still to be paid. [rewardAmount] is the reward's share of [discountAmount].
+class BillPreview {
+  const BillPreview({
+    required this.subtotal,
+    required this.discountAmount,
+    required this.rewardAmount,
+    required this.taxAmount,
+    required this.grandTotal,
+    required this.balanceDue,
+  });
+
+  final double subtotal;
+  final double discountAmount;
+  final double rewardAmount;
+  final double taxAmount;
+  final double grandTotal;
+  final double balanceDue;
+
+  factory BillPreview.fromJson(Map<String, dynamic> json) => BillPreview(
+        subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0,
+        rewardAmount: (json['rewardAmount'] as num?)?.toDouble() ?? 0,
+        taxAmount: (json['taxAmount'] as num?)?.toDouble() ?? 0,
+        grandTotal: (json['grandTotal'] as num?)?.toDouble() ?? 0,
+        balanceDue: (json['balanceDue'] as num?)?.toDouble() ?? 0,
       );
 }

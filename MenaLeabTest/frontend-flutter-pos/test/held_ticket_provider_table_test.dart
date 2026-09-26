@@ -47,6 +47,11 @@ class RecordingHeldTicketService extends HeldTicketService {
 
   @override
   Future<bool> releaseTicket({required final String ticketId}) async => true;
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket(
+          {required final String ticketId, final String? reason}) async =>
+      null;
 }
 
 void main() {

@@ -41,8 +41,42 @@ public class BusinessSettings extends BaseEntity {
     @Column(name = "menu_base_url", length = 255)
     private String menuBaseUrl;
 
+    /**
+     * The one flat rate used for every line while {@link #globalTaxModeEnabled}
+     * is on (see {@code TaxCalculator.TaxMode#GLOBAL}) — a fraction, e.g. 0.05
+     * for 5%. Ignored while that switch is off; each product carries its own
+     * rate instead (see {@code Product.taxRate}).
+     */
     @Column(name = "tax_rate", nullable = false)
     private double taxRate;
+
+    /**
+     * Legacy master switch — superseded by {@link #itemTaxModeEnabled}/
+     * {@link #globalTaxModeEnabled} (see {@code TaxCalculator.TaxMode}), kept
+     * only so an old caller reading it doesn't break; no longer consulted
+     * when pricing a sale.
+     */
+    @Column(name = "tax_enabled", nullable = false)
+    private boolean taxEnabled = true;
+
+    /**
+     * One of the two Tax Mode switches — mutually exclusive with {@link
+     * #globalTaxModeEnabled} (enforced in {@code SettingsService}, not by the
+     * database), though both can be false (no tax charged at all). ON means
+     * each product is taxed at its own switch/rate — see {@code
+     * TaxCalculator.TaxMode#PER_ITEM}. Only new sales read it; a sale freezes
+     * the mode it saw in {@code Sale.taxMode}.
+     */
+    @Column(name = "item_tax_mode_enabled", nullable = false)
+    private boolean itemTaxModeEnabled = true;
+
+    /**
+     * The other Tax Mode switch. ON means every line is taxed at {@link
+     * #taxRate} (the one flat rate below), regardless of any product's own
+     * switch/rate — see {@code TaxCalculator.TaxMode#GLOBAL}.
+     */
+    @Column(name = "global_tax_mode_enabled", nullable = false)
+    private boolean globalTaxModeEnabled = false;
 
     @Column(name = "currency", nullable = false, length = 10)
     private String currency;
@@ -58,6 +92,20 @@ public class BusinessSettings extends BaseEntity {
 
     @Column(name = "show_demo_account", nullable = false)
     private boolean showDemoAccount = true;
+
+    /**
+     * Master switch for sending orders to the kitchen display
+     * ({@code frontend_flutter_displayscreen_kitchen}). OFF: an order can
+     * still be created/accepted/held normally, but no {@code KitchenTicket}
+     * is created for it and nothing is broadcast to the kitchen screen — see
+     * {@code KitchenTicketService}'s callers. Not having a kitchen ticket yet
+     * IS the queue: turning this back on doesn't resend anything by itself —
+     * staff press the existing Send to Kitchen action (per order or per
+     * table) once it's back on, same action that already catches up any
+     * order with no ticket yet.
+     */
+    @Column(name = "kitchen_send_enabled", nullable = false)
+    private boolean kitchenSendEnabled = true;
 
     @Column(name = "pos_layout_config", columnDefinition = "LONGTEXT")
     private String posLayoutConfig;
@@ -155,4 +203,18 @@ public class BusinessSettings extends BaseEntity {
     /** Whether a combined multi-table payment (SaleService#payCombinedDiningSessionBills) can attach/select a customer, earn points, or redeem a reward at all. False makes a combined payment loyalty-blind even if one of its tables already has a customer on it — single-table payment (payDiningSessionBill) is never affected by this. */
     @Column(name = "loyalty_combined_redeem_enabled", nullable = false)
     private boolean loyaltyCombinedRedeemEnabled = true;
+
+    /**
+     * Minutes an IN_PROGRESS held ticket (resumed into a cashier's cart)
+     * may go without any hold/resume/edit activity before the scheduled
+     * sweep (HeldTicketService#autoReleaseIfStillStale) puts it back on
+     * HOLD automatically — recovers a ticket whose resuming terminal
+     * disconnected (refresh, crash, network drop) without ever holding,
+     * paying, or clearing it. 30 minutes by default: long enough that a
+     * cashier genuinely still working a ticket (slow order, stepped away
+     * briefly) is never caught by it, short enough that a table doesn't
+     * stay invisibly locked for an entire shift.
+     */
+    @Column(name = "held_ticket_stale_timeout_minutes", nullable = false)
+    private int heldTicketStaleTimeoutMinutes = 30;
 }

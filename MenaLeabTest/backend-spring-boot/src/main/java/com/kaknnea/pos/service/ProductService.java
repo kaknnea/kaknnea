@@ -17,6 +17,7 @@ import com.kaknnea.pos.dto.ProductConversionDtos;
 import com.kaknnea.pos.dto.ProductDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.mapper.ProductMapper;
+import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import com.kaknnea.pos.repository.CartItemRepository;
 import com.kaknnea.pos.repository.CategoryRepository;
 import com.kaknnea.pos.repository.GoodsReceiptRepository;
@@ -36,6 +37,7 @@ import com.kaknnea.pos.repository.SupplierInvoiceRepository;
 import com.kaknnea.pos.repository.UnitRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.util.SecurityUtil;
+import com.kaknnea.pos.util.TaxCalculator;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -97,6 +99,16 @@ public class ProductService {
         private final CartItemRepository cartItemRepository;
         private final QrOrderBroadcastService staffBroadcastService;
         private final CatalogBroadcastService catalogBroadcastService;
+        private final BusinessSettingsRepository businessSettingsRepository;
+
+        // A catalog listing maps hundreds of products, each needing the shop's
+        // Tax Mode for its effectiveTaxRate — read it once every couple of
+        // seconds instead of once per product. Dropped immediately when the
+        // mode is flipped (see onTaxSwitchChanged).
+        private static final long TAX_CONTEXT_CACHE_MILLIS = 2_000;
+        private volatile long taxContextCheckedAt;
+        private volatile TaxCalculator.TaxContext taxContextCache =
+                        new TaxCalculator.TaxContext(TaxCalculator.TaxMode.PER_ITEM, 0);
 
         @PersistenceContext
         private EntityManager entityManager;
@@ -120,7 +132,8 @@ public class ProductService {
                         StoreRepository storeRepository,
                         CartItemRepository cartItemRepository,
                         QrOrderBroadcastService staffBroadcastService,
-                        CatalogBroadcastService catalogBroadcastService) {
+                        CatalogBroadcastService catalogBroadcastService,
+                        BusinessSettingsRepository businessSettingsRepository) {
                 this.productRepository = productRepository;
                 this.categoryRepository = categoryRepository;
                 this.productMapper = productMapper;
@@ -143,6 +156,7 @@ public class ProductService {
                 this.cartItemRepository = cartItemRepository;
                 this.staffBroadcastService = staffBroadcastService;
                 this.catalogBroadcastService = catalogBroadcastService;
+                this.businessSettingsRepository = businessSettingsRepository;
         }
 
         /**
@@ -153,6 +167,20 @@ public class ProductService {
          * seedSampleProducts (dev/demo bulk utility, not a live staff-edit
          * flow).
          */
+        private TaxCalculator.TaxContext taxContext() {
+                long now = System.currentTimeMillis();
+                if (now - taxContextCheckedAt > TAX_CONTEXT_CACHE_MILLIS) {
+                        taxContextCache = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
+                        taxContextCheckedAt = now;
+                }
+                return taxContextCache;
+        }
+
+        @org.springframework.context.event.EventListener
+        public void onTaxSwitchChanged(SettingsService.TaxSwitchChanged event) {
+                taxContextCheckedAt = 0;
+        }
+
         private void broadcastCatalogUpdated() {
                 staffBroadcastService.broadcastCatalogUpdated();
                 catalogBroadcastService.broadcastCatalogUpdated();
@@ -338,16 +366,39 @@ public class ProductService {
          */
         @Transactional(readOnly = true)
         public List<ProductDtos.ProductResponse> posCatalog(Long storeId, Integer page, Integer size) {
+                return posCatalog(storeId, page, size, null, null);
+        }
+
+        /**
+         * {@link #posCatalog(Long, Integer, Integer)} narrowed by a search term
+         * ({@code q}: English/Khmer name or description, case-insensitive) and/or
+         * one {@code categoryId} — for the waiter and QR-menu grids, which page
+         * AND search/filter on the server. Blank {@code q} and null
+         * {@code categoryId} mean "no narrowing", i.e. exactly the unfiltered
+         * behaviour above; filters without page/size return every match.
+         */
+        @Transactional(readOnly = true)
+        public List<ProductDtos.ProductResponse> posCatalog(Long storeId, Integer page, Integer size, String q,
+                        Long categoryId) {
+                String query = q == null ? "" : q.trim();
+                Sort sort = Sort.by(Sort.Order.asc("nameEn"), Sort.Order.asc("id"));
                 List<Product> products;
-                if (page == null && size == null) {
+                if (page == null && size == null && query.isEmpty() && categoryId == null) {
                         products = productRepository.findAllByActiveTrueAndSellableTrueOrderByNameEnAsc();
                 } else {
-                        int safeSize = Math.min(Math.max(size == null ? POS_CATALOG_DEFAULT_PAGE_SIZE : size, 1),
-                                        POS_CATALOG_MAX_PAGE_SIZE);
-                        int safePage = Math.max(page == null ? 0 : page, 0);
-                        products = productRepository
-                                        .findAllByActiveTrueAndSellableTrue(PageRequest.of(safePage, safeSize,
-                                                        Sort.by(Sort.Order.asc("nameEn"), Sort.Order.asc("id"))))
+                        Pageable pageable;
+                        if (page == null && size == null) {
+                                pageable = Pageable.unpaged(sort);
+                        } else {
+                                int safeSize = Math.min(
+                                                Math.max(size == null ? POS_CATALOG_DEFAULT_PAGE_SIZE : size, 1),
+                                                POS_CATALOG_MAX_PAGE_SIZE);
+                                int safePage = Math.max(page == null ? 0 : page, 0);
+                                pageable = PageRequest.of(safePage, safeSize, sort);
+                        }
+                        products = (query.isEmpty() && categoryId == null
+                                        ? productRepository.findAllByActiveTrueAndSellableTrue(pageable)
+                                        : productRepository.findCatalog(query, categoryId, pageable))
                                         .getContent();
                 }
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
@@ -579,7 +630,11 @@ public class ProductService {
                                 : request.getDescription().trim());
                 product.setCost(request.getCost());
                 product.setPrice(request.getPrice());
+                if (request.getTaxRate() < 0 || request.getTaxRate() > 1) {
+                        throw new ApiException("Tax rate must be between 0% and 100%");
+                }
                 product.setTaxRate(request.getTaxRate());
+                product.setTaxEnabled(request.getTaxEnabled() != null ? request.getTaxEnabled() : request.getTaxRate() > 0);
                 product.setActive(request.isActive());
                 product.setSellable(request.isSellable());
                 product.setPurchasable(request.isPurchasable());
@@ -759,6 +814,8 @@ public class ProductService {
 
         private ProductDtos.ProductResponse toProductResponse(Product product, Long storeId, BigDecimal reservedSaleQty) {
                 ProductDtos.ProductResponse response = productMapper.toResponse(product);
+                response.setEffectiveTaxRate(TaxCalculator.effectiveRate(
+                                taxContext(), product.isTaxEnabled(), product.getTaxRate()));
                 Unit defaultUnit = defaultUnit();
                 if (response.getSaleUnitId() == null) {
                         response.setSaleUnitId(defaultUnit.getId());

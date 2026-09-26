@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +31,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.SliceImpl;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -40,12 +43,14 @@ class KitchenTicketServiceTest {
     @Mock private SaleRepository saleRepository;
     @Mock private UserRepository userRepository;
     @Mock private QrOrderBroadcastService broadcastService;
+    @Mock private SettingsService settingsService;
 
     private KitchenTicketService service;
 
     @BeforeEach
     void setUp() {
-        service = new KitchenTicketService(kitchenTicketRepository, saleRepository, userRepository, broadcastService);
+        service = new KitchenTicketService(kitchenTicketRepository, saleRepository, userRepository, broadcastService,
+                settingsService);
     }
 
     @AfterEach
@@ -87,6 +92,33 @@ class KitchenTicketServiceTest {
         lines.add(line(product(2L, "Fried Rice", "បាយឆា"), "1", null, null, "round-1"));
         sale.setLines(lines);
         return sale;
+    }
+
+    @Test
+    void createForManualSend_refusesOutright_whileKitchenSendingIsOff() {
+        when(settingsService.isKitchenSendEnabled()).thenReturn(false);
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.createForManualSend(1L));
+
+        assertEquals("Kitchen sending is currently off", ex.getMessage());
+        verify(saleRepository, never()).findById(any());
+    }
+
+    @Test
+    void createForManualSend_delegatesToCreate_whileKitchenSendingIsOn() {
+        when(settingsService.isKitchenSendEnabled()).thenReturn(true);
+        Sale sale = acceptedOrder();
+        when(saleRepository.findById(1L)).thenReturn(Optional.of(sale));
+        when(kitchenTicketRepository.existsBySaleId(1L)).thenReturn(false);
+        when(kitchenTicketRepository.save(any(KitchenTicket.class))).thenAnswer(inv -> {
+            KitchenTicket t = inv.getArgument(0);
+            t.setId(501L);
+            return t;
+        });
+
+        KitchenTicketDtos.KitchenTicketResponse response = service.createForManualSend(1L);
+
+        assertEquals(501L, response.getId());
     }
 
     @Test
@@ -379,5 +411,56 @@ class KitchenTicketServiceTest {
 
         assertEquals(1, results.size());
         assertEquals(501L, results.get(0).getId());
+    }
+
+    @Test
+    void list_withPage_asksTheRepositoryForThatPageOnly() {
+        List<String> statuses = List.of("WAITING", "COOKING", "FINISHED", "CUSTOMER_RECEIVED");
+        when(kitchenTicketRepository.findPageByStatusIn(statuses, PageRequest.of(2, 20)))
+                .thenReturn(new SliceImpl<>(List.of(ticket(510L, "WAITING"), ticket(511L, "COOKING"))));
+
+        List<KitchenTicketDtos.KitchenTicketResponse> results = service.list(null, 2, 20);
+
+        assertEquals(List.of(510L, 511L), results.stream().map(KitchenTicketDtos.KitchenTicketResponse::getId).toList());
+        verify(kitchenTicketRepository, never()).findByStatusInOrderByCreatedAtAsc(any());
+    }
+
+    @Test
+    void list_withPageAndStatusFilter_passesBothThrough() {
+        when(kitchenTicketRepository.findPageByStatusIn(List.of("CUSTOMER_RECEIVED"), PageRequest.of(0, 24)))
+                .thenReturn(new SliceImpl<>(List.of(ticket(520L, "CUSTOMER_RECEIVED"))));
+
+        List<KitchenTicketDtos.KitchenTicketResponse> results =
+                service.list(List.of("CUSTOMER_RECEIVED"), 0, 24);
+
+        assertEquals(1, results.size());
+        assertEquals("CUSTOMER_RECEIVED", results.get(0).getStatus());
+    }
+
+    @Test
+    void list_withSizeButNoPage_startsAtThePageZero() {
+        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(0, 5))))
+                .thenReturn(new SliceImpl<>(List.of()));
+
+        assertEquals(0, service.list(null, null, 5).size());
+    }
+
+    @Test
+    void list_withPageButNoSize_usesTheDefaultPageSize() {
+        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(1, 20))))
+                .thenReturn(new SliceImpl<>(List.of()));
+
+        assertEquals(0, service.list(null, 1, null).size());
+    }
+
+    @Test
+    void list_withAbsurdPageAndSize_isClamped() {
+        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(0, 500))))
+                .thenReturn(new SliceImpl<>(List.of()));
+        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(0, 1))))
+                .thenReturn(new SliceImpl<>(List.of()));
+
+        assertEquals(0, service.list(null, -3, 100000).size());
+        assertEquals(0, service.list(null, 0, 0).size());
     }
 }

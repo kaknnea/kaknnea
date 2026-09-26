@@ -89,6 +89,8 @@
   "cartTitle": "Cart",
   "cartEmpty": "Your cart is empty",
   "cartTotal": "Total",
+  "cartSubtotal": "Subtotal",
+  "cartTax": "Tax",
   "cartSubmitOrder": "Submit Order",
   "cartOrderSubmittedTitle": "Order Submitted",
   "cartOrderSubmittedMessage": "Order {number} sent to the kitchen for review.",

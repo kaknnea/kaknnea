@@ -119,6 +119,93 @@ class QrMenuControllerIntegrationTest {
     }
 
     @Test
+    void listProducts_pagedAndFilteredByCategory_stitchesBackToTheWholeCategory() throws Exception {
+        Category category = product.getCategory();
+        saveProduct("QR Page B", "ខ", null, category, true);
+        saveProduct("QR Page A", "ក", null, category, true);
+        saveProduct("QR Page Inactive", "គ", null, category, false);
+        // A product in another category must never appear under this one.
+        Category other = new Category();
+        other.setNameEn("Other");
+        other.setNameKm("Other");
+        other.setActive(true);
+        saveProduct("QR Page Elsewhere", "ឃ", null, categoryRepository.save(other), true);
+
+        String filter = "categoryId=" + category.getId();
+        // By name: "QR Page A", "QR Page B", then "QR Test Iced Coffee ...".
+        mockMvc.perform(get("/api/public/qr/products?" + filter + "&page=0&size=2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].nameEn", is("QR Page A")))
+                .andExpect(jsonPath("$[1].nameEn", is("QR Page B")));
+        mockMvc.perform(get("/api/public/qr/products?" + filter + "&page=1&size=2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nameEn", is(product.getNameEn())));
+        mockMvc.perform(get("/api/public/qr/products?" + filter + "&page=2&size=2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        // Filter without paging: every match, unchanged contract.
+        mockMvc.perform(get("/api/public/qr/products?" + filter))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)));
+    }
+
+    @Test
+    void listProducts_search_matchesEnglishKhmerAndDescription_caseInsensitively() throws Exception {
+        Category category = product.getCategory();
+        saveProduct("Zq Lemonade", "ទឹកក្រូចឆ្មារ", "Fresh and sour", category, true);
+        saveProduct("Zq Tea", "តែ", "Served with lemon slice", category, true);
+        saveProduct("Zq Hidden Lemon", "ស្ងាត់", null, category, false);
+
+        // Scoped to this category: the seeded menu may have its own lemon items.
+        String inCategory = "&categoryId=" + category.getId();
+        mockMvc.perform(get("/api/public/qr/products?q=LEMON&page=0&size=10" + inCategory))
+                .andExpect(status().isOk())
+                // English name (Lemonade) + description (lemon slice); the inactive one stays out.
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].nameEn", is("Zq Lemonade")))
+                .andExpect(jsonPath("$[1].nameEn", is("Zq Tea")));
+        mockMvc.perform(get("/api/public/qr/products?q=ក្រូច&page=0&size=10" + inCategory))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nameEn", is("Zq Lemonade")));
+        mockMvc.perform(get("/api/public/qr/products?q=nothing-matches-this"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void listProducts_withoutParams_stillReturnsTheWholeMenu() throws Exception {
+        Category category = product.getCategory();
+        for (int i = 0; i < 25; i++) {
+            saveProduct("QR Bulk %02d".formatted(i), "x", null, category, true);
+        }
+
+        // More than any page size the apps use, and no page/size sent — older
+        // builds depend on getting everything back in one response.
+        mockMvc.perform(get("/api/public/qr/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.nameEn =~ /QR Bulk .*/)]", hasSize(25)));
+    }
+
+    private Product saveProduct(String nameEn, String nameKm, String description, Category category, boolean active) {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Product p = new Product();
+        p.setSku("QR-P-" + suffix);
+        p.setBarcode("QR-PB-" + suffix);
+        p.setNameEn(nameEn);
+        p.setNameKm(nameKm);
+        p.setDescription(description);
+        p.setPrice(new BigDecimal("1000"));
+        p.setCost(BigDecimal.ZERO);
+        p.setActive(active);
+        p.setSellable(true);
+        p.setCategory(category);
+        return productRepository.save(p);
+    }
+
+    @Test
     void listProducts_onlyReturnsActiveSellableProducts() throws Exception {
         String hiddenName = "QR Test Hidden Item " + UUID.randomUUID().toString().substring(0, 8);
         Product hidden = new Product();

@@ -9,6 +9,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
@@ -218,31 +219,15 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
             Wrap(
               spacing: 6,
               children: [
-                ChoiceChip(
-                  label: Text(context.l10n.salesByItemSortByRevenue),
+                PosFilterChip(
+                  label: context.l10n.salesByItemSortByRevenue,
                   selected: _sort == 'revenue',
-                  onSelected: (_) => _setSort('revenue'),
-                  selectedColor: PosTheme.primaryGreenLight,
-                  labelStyle: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _sort == 'revenue'
-                        ? PosTheme.primaryGreenDark
-                        : PosTheme.textSecondary,
-                  ),
+                  onTap: () => _setSort('revenue'),
                 ),
-                ChoiceChip(
-                  label: Text(context.l10n.salesByItemSortByQuantity),
+                PosFilterChip(
+                  label: context.l10n.salesByItemSortByQuantity,
                   selected: _sort == 'quantity',
-                  onSelected: (_) => _setSort('quantity'),
-                  selectedColor: PosTheme.primaryGreenLight,
-                  labelStyle: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _sort == 'quantity'
-                        ? PosTheme.primaryGreenDark
-                        : PosTheme.textSecondary,
-                  ),
+                  onTap: () => _setSort('quantity'),
                 ),
               ],
             ),

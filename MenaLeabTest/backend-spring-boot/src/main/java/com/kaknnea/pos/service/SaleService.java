@@ -139,9 +139,9 @@ public class SaleService {
     // implemented below and inside this class.
     // ...existing methods...
 
-    // Tax computation (computeLineTaxes/blendedTaxRate) lives in
-    // com.kaknnea.pos.util.TaxCalculator, shared with HeldTicketService —
-    // see that class's doc comment for why.
+    // Tax (which rate applies, per-line amounts, rounding) lives in
+    // com.kaknnea.pos.util.TaxCalculator, shared with HeldTicketService and
+    // QrOrderService — see that class's doc comment.
 
     @Transactional
     public SaleDtos.SaleResponse create(SaleDtos.SaleCreateRequest request) {
@@ -199,6 +199,9 @@ public class SaleService {
             }
         }
 
+        // Read once per sale: every line is stamped with, and the sale freezes,
+        // the Global Tax switch as it is right now.
+        final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
@@ -210,7 +213,7 @@ public class SaleService {
             line.setQuantity(lineReq.getQuantity());
             line.setUnitPrice(unitPrice);
             line.setLineDiscount(lineReq.getLineDiscount() == null ? BigDecimal.ZERO : lineReq.getLineDiscount());
-            line.setTaxRate(product.getTaxRate());
+            TaxCalculator.stampFromProduct(line, product, taxContext);
             line.setLineNote(lineReq.getNote());
             line.setModifierSummary(lineReq.getModifierSummary());
             line.setModifierData(lineReq.getModifierData());
@@ -230,12 +233,14 @@ public class SaleService {
                 .add(rewardDiscount);
         BigDecimal taxable = subtotal.subtract(discount);
         // request.getTaxRate() is vestigial — tax is per-product now (see
-        // computeLineTaxes); a stale client still sending it is harmless.
-        BigDecimal taxAmount = TaxCalculator.computeLineTaxes(lines, subtotal, discount);
+        // TaxCalculator); a stale client still sending it is harmless.
+        BigDecimal taxAmount = TaxCalculator.applyLineTaxes(lines, discount);
         BigDecimal grandTotal = taxable.add(taxAmount).add(sale.getDeliveryCharge()).add(sale.getOtherCharge());
         sale.setDiscountAmount(discount);
         sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, taxAmount));
         sale.setTaxAmount(taxAmount);
+        sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
+        sale.setTaxMode(taxContext.mode().name());
         sale.setGrandTotal(grandTotal);
         sale.setTotalAmount(grandTotal);
         sale.setPaidAmount(BigDecimal.ZERO);
@@ -250,7 +255,7 @@ public class SaleService {
         sale.setExchangeRateKhr(currentKhrExchangeRate());
 
         Sale saved = saleRepository.save(sale);
-        persistInvoiceDiscount(saved, discount);
+        persistInvoiceDiscount(saved, discount, request.getDiscountReason());
         orderAuditLogService.record(saved, saved.getDiningSession(), actor, OrderAuditLogService.SOURCE_POS_APP);
         return toResponse(saved);
     }
@@ -304,7 +309,13 @@ public class SaleService {
         sale.setAcceptedAt(Instant.now());
         sale.setAcceptedBy(currentActorOrNull());
         Sale saved = saleRepository.save(sale);
-        kitchenTicketService.create(saved.getId());
+        // Automatic send — silently skipped while kitchen sending is off (not
+        // an error: acceptance itself must still succeed). The order simply
+        // has no kitchen ticket yet, which is already the queue; staff catch
+        // it up with the existing Send to Kitchen action once it's back on.
+        if (businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isKitchenSendEnabled).orElse(true)) {
+            kitchenTicketService.create(saved.getId());
+        }
         broadcastService.broadcastOrderAccepted(saved);
         return toResponse(saved);
     }
@@ -392,6 +403,9 @@ public class SaleService {
         sale.setOtherCharge(safeAmount(request.getOtherCharge()));
         sale.setDepositAmount(safeAmount(request.getDepositAmount()));
         sale.getLines().clear();
+        // Read once per sale: every line is stamped with, and the sale freezes,
+        // the Global Tax switch as it is right now.
+        final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
@@ -403,7 +417,7 @@ public class SaleService {
             line.setQuantity(lineReq.getQuantity());
             line.setUnitPrice(unitPrice);
             line.setLineDiscount(lineReq.getLineDiscount() == null ? BigDecimal.ZERO : lineReq.getLineDiscount());
-            line.setTaxRate(product.getTaxRate());
+            TaxCalculator.stampFromProduct(line, product, taxContext);
             line.setLineNote(lineReq.getNote());
             line.setModifierSummary(lineReq.getModifierSummary());
             line.setModifierData(lineReq.getModifierData());
@@ -425,11 +439,13 @@ public class SaleService {
         BigDecimal discount = (request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount())
                 .add(rewardDiscount);
         BigDecimal taxable = subtotal.subtract(discount);
-        BigDecimal taxAmount = TaxCalculator.computeLineTaxes(lines, subtotal, discount);
+        BigDecimal taxAmount = TaxCalculator.applyLineTaxes(lines, discount);
         BigDecimal grandTotal = taxable.add(taxAmount).add(sale.getDeliveryCharge()).add(sale.getOtherCharge());
         sale.setDiscountAmount(discount);
         sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, taxAmount));
         sale.setTaxAmount(taxAmount);
+        sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
+        sale.setTaxMode(taxContext.mode().name());
         sale.setGrandTotal(grandTotal);
         sale.setTotalAmount(grandTotal);
         sale.setNote(request.getNote());
@@ -449,7 +465,7 @@ public class SaleService {
         }
 
         Sale saved = saleRepository.save(sale);
-        persistInvoiceDiscount(saved, discount);
+        persistInvoiceDiscount(saved, discount, request.getDiscountReason());
         return toResponse(saved);
     }
 
@@ -765,7 +781,8 @@ public class SaleService {
     private static final class SessionBillContext {
         private final DiningSession session;
         private final List<Sale> billableSales;
-        private final DiningSessionDtos.OpenBill bill;
+        /** Not final: {@link #refreshBill} rebuilds it after a reward re-prices one of {@link #billableSales}. */
+        private DiningSessionDtos.OpenBill bill;
 
         private SessionBillContext(DiningSession session, List<Sale> billableSales, DiningSessionDtos.OpenBill bill) {
             this.session = session;
@@ -776,6 +793,31 @@ public class SaleService {
         private String tableLabel() {
             return tableLabelOf(session);
         }
+    }
+
+    /**
+     * Rebuilds {@code ctx.bill} from the Sales as they are NOW. A bill is
+     * built before any reward is redeemed on it, and redeeming one re-prices a
+     * Sale — a reward comes off before tax, so tax falls with it — so every
+     * figure a payment or receipt takes from the bill (balance due, tax,
+     * grand total) has to come from this rebuilt copy. Subtracting the raw
+     * reward from the stale one asked the customer for more than the recorded
+     * Sales added up to.
+     */
+    private void refreshBill(SessionBillContext ctx) {
+        ctx.bill = diningSessionService.buildOpenBill(ctx.billableSales);
+    }
+
+    /** Everything taken off a bill — each ticket's own discount plus any reward — so subtotal - discount + tax = grand total. */
+    private static BigDecimal billDiscount(DiningSessionDtos.OpenBill bill) {
+        return ticketsDiscount(bill.getTickets());
+    }
+
+    private static BigDecimal ticketsDiscount(List<DiningSessionDtos.BillTicketSummary> tickets) {
+        return tickets.stream()
+                .map(DiningSessionDtos.BillTicketSummary::getDiscountAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static String tableLabelOf(DiningSession session) {
@@ -946,21 +988,92 @@ public class SaleService {
         BigDecimal discount = loyaltyService.applyReward(anchor, rewardId, billSubtotal);
         // Clamp AFTER applyReward so pointsRedeemed/redeemedReward are still
         // set from the reward's real cost — only the currency amount folded
-        // into the anchor's own totals is capped.
-        discount = discount.min(anchor.getSubtotal());
+        // into the anchor's own totals is capped, at what it can still absorb.
+        discount = discount.min(saleDiscountCapacity(anchor));
 
-        BigDecimal newDiscountAmount = safeAmount(anchor.getDiscountAmount()).add(discount);
-        BigDecimal taxable = anchor.getSubtotal().subtract(newDiscountAmount);
-        BigDecimal newTaxAmount = TaxCalculator.computeLineTaxes(anchor.getLines(), anchor.getSubtotal(), newDiscountAmount);
-        BigDecimal newGrandTotal = taxable.add(newTaxAmount).add(anchor.getDeliveryCharge()).add(anchor.getOtherCharge());
-        anchor.setDiscountAmount(newDiscountAmount);
-        anchor.setTaxAmount(newTaxAmount);
-        anchor.setTaxRate(TaxCalculator.blendedTaxRate(taxable, newTaxAmount));
-        anchor.setGrandTotal(newGrandTotal);
-        anchor.setTotalAmount(newGrandTotal);
-        saleRepository.save(anchor);
+        // Re-priced through TaxCalculator so the anchor's tax, grand total and
+        // discount move together: a reward comes off the price BEFORE tax, so
+        // it saves tax as well, and the caller must ask the customer for the
+        // re-priced bill, not the old bill minus the raw reward.
+        repriceWithDiscount(anchor, safeAmount(anchor.getDiscountAmount()).add(discount));
 
         return new BillRewardApplication(discount, anchor.getRedeemedReward().getNameEn(), anchor.getPointsRedeemed());
+    }
+
+    /**
+     * Read-only preview of what paying these sessions' bills costs when {@code
+     * request.redeemedRewardId} is redeemed — same rules as {@link
+     * #applyRewardAcrossBill} (the reward lands on the largest Sale, is capped
+     * at what that Sale can still absorb, and is priced through {@link
+     * TaxCalculator}), but nothing is attached, re-priced or saved.
+     */
+    @Transactional(readOnly = true)
+    public DiningSessionDtos.BillPreviewResponse previewBill(DiningSessionDtos.BillPreviewRequest request) {
+        List<SessionBillContext> contexts = request.getSessionIds().stream().map(this::loadPayableSessionBill).toList();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal discount = BigDecimal.ZERO;
+        BigDecimal tax = BigDecimal.ZERO;
+        BigDecimal grandTotal = BigDecimal.ZERO;
+        BigDecimal balanceDue = BigDecimal.ZERO;
+        BigDecimal rewardAmount = BigDecimal.ZERO;
+        for (SessionBillContext ctx : contexts) {
+            subtotal = subtotal.add(ctx.bill.getSubtotal());
+            discount = discount.add(billDiscount(ctx.bill));
+            tax = tax.add(ctx.bill.getTaxAmount());
+            grandTotal = grandTotal.add(ctx.bill.getGrandTotal());
+            balanceDue = balanceDue.add(ctx.bill.getBalanceDue());
+        }
+
+        if (request.getRedeemedRewardId() != null) {
+            List<Sale> billableSales = contexts.stream().flatMap(ctx -> ctx.billableSales.stream()).toList();
+            Sale anchor = billableSales.stream()
+                    .max(java.util.Comparator.comparing(Sale::getSubtotal))
+                    .orElseThrow(() -> new ApiException("Nothing to redeem this reward against"));
+            BigDecimal billSubtotal = billableSales.stream()
+                    .map(Sale::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal reward = loyaltyService.rewardValue(request.getRedeemedRewardId(), billSubtotal)
+                    .min(saleDiscountCapacity(anchor));
+
+            BigDecimal newDiscount = safeAmount(anchor.getDiscountAmount()).add(reward);
+            BigDecimal newTax = TaxCalculator.computeLineTaxes(anchor.getLines(), newDiscount).stream()
+                    .map(TaxCalculator.LineTax::tax).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal newGrand = safeAmount(anchor.getSubtotal()).subtract(newDiscount).add(newTax)
+                    .add(safeAmount(anchor.getDeliveryCharge())).add(safeAmount(anchor.getOtherCharge()));
+            BigDecimal saved = safeAmount(anchor.getGrandTotal()).subtract(newGrand);
+
+            rewardAmount = reward;
+            discount = discount.add(reward);
+            tax = tax.subtract(safeAmount(anchor.getTaxAmount())).add(newTax);
+            grandTotal = grandTotal.subtract(saved);
+            balanceDue = balanceDue.subtract(saved);
+        }
+
+        DiningSessionDtos.BillPreviewResponse response = new DiningSessionDtos.BillPreviewResponse();
+        response.setSubtotal(subtotal);
+        response.setDiscountAmount(discount);
+        response.setRewardAmount(rewardAmount);
+        response.setTaxAmount(tax);
+        response.setGrandTotal(grandTotal);
+        response.setBalanceDue(balanceDue);
+        return response;
+    }
+
+    /** How much more discount a Sale can still absorb — its subtotal less what has already been taken off. */
+    private BigDecimal saleDiscountCapacity(Sale sale) {
+        return safeAmount(sale.getSubtotal()).subtract(safeAmount(sale.getDiscountAmount())).max(BigDecimal.ZERO);
+    }
+
+    /** Re-derives a Sale's tax and totals for {@code totalDiscount}, from its lines' frozen tax rates. */
+    private void repriceWithDiscount(Sale sale, BigDecimal totalDiscount) {
+        BigDecimal taxable = safeAmount(sale.getSubtotal()).subtract(totalDiscount);
+        BigDecimal tax = TaxCalculator.applyLineTaxes(sale.getLines(), totalDiscount);
+        BigDecimal grandTotal = taxable.add(tax).add(safeAmount(sale.getDeliveryCharge())).add(safeAmount(sale.getOtherCharge()));
+        sale.setDiscountAmount(totalDiscount);
+        sale.setTaxAmount(tax);
+        sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, tax));
+        sale.setGrandTotal(grandTotal);
+        sale.setTotalAmount(grandTotal);
+        saleRepository.save(sale);
     }
 
     /** Whichever billable Sale's customer, after {@link #applyRewardAcrossBill} has had a chance to attach/reassign one — re-fetched fresh (not trusting the possibly-stale in-memory Sale) so the receipt shows the true final balance/name. Null if the bill has no customer at all — a table sale never requires one. */
@@ -1121,7 +1234,8 @@ public class SaleService {
         SessionBillContext ctx = loadPayableSessionBill(sessionId);
         BillRewardApplication reward = applyRewardAcrossBill(
                 ctx.billableSales, request.getRedeemedRewardId(), request.getCustomerId());
-        BigDecimal balanceDue = ctx.bill.getBalanceDue().subtract(reward.discountAmount);
+        refreshBill(ctx);
+        BigDecimal balanceDue = ctx.bill.getBalanceDue();
         PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
         SettlementResult settlement = settleBillableSales(ctx.billableSales, request.getPayments(), allocation.remainingByLine, true);
         String billNumber = DocumentNumberUtil.billNumber(ctx.session);
@@ -1143,8 +1257,8 @@ public class SaleService {
         receipt.setTickets(ctx.bill.getTickets());
         receipt.setSubtotal(ctx.bill.getSubtotal());
         receipt.setTaxAmount(ctx.bill.getTaxAmount());
-        receipt.setDiscountAmount(reward.discountAmount);
-        receipt.setGrandTotal(ctx.bill.getGrandTotal().subtract(reward.discountAmount));
+        receipt.setDiscountAmount(billDiscount(ctx.bill));
+        receipt.setGrandTotal(ctx.bill.getGrandTotal());
         receipt.setAmountPaid(balanceDue);
         receipt.setChangeAmount(allocation.requestTotal.subtract(balanceDue));
         receipt.setCurrency(ctx.bill.getCurrency());
@@ -1214,10 +1328,10 @@ public class SaleService {
         BillRewardApplication reward = combinedLoyaltyEnabled
                 ? applyRewardAcrossBill(allBillableSales, request.getRedeemedRewardId(), request.getCustomerId())
                 : BillRewardApplication.NONE;
+        contexts.forEach(this::refreshBill);
         BigDecimal balanceDue = contexts.stream()
                 .map(ctx -> ctx.bill.getBalanceDue())
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .subtract(reward.discountAmount);
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
 
         SettlementResult settlement = settleBillableSales(
@@ -1266,9 +1380,8 @@ public class SaleService {
         receipt.setTables(tableSections);
         receipt.setSubtotal(contexts.stream().map(ctx -> ctx.bill.getSubtotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
         receipt.setTaxAmount(contexts.stream().map(ctx -> ctx.bill.getTaxAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
-        receipt.setDiscountAmount(reward.discountAmount);
-        receipt.setGrandTotal(contexts.stream().map(ctx -> ctx.bill.getGrandTotal()).reduce(BigDecimal.ZERO, BigDecimal::add)
-                .subtract(reward.discountAmount));
+        receipt.setDiscountAmount(contexts.stream().map(ctx -> billDiscount(ctx.bill)).reduce(BigDecimal.ZERO, BigDecimal::add));
+        receipt.setGrandTotal(contexts.stream().map(ctx -> ctx.bill.getGrandTotal()).reduce(BigDecimal.ZERO, BigDecimal::add));
         receipt.setAmountPaid(balanceDue);
         receipt.setChangeAmount(allocation.requestTotal.subtract(balanceDue));
         receipt.setCurrency(contexts.get(0).bill.getCurrency());
@@ -2276,6 +2389,9 @@ public class SaleService {
         }
         sale.setEstimateExpiryDate(expiry);
 
+        // Read once per sale: every line is stamped with, and the sale freezes,
+        // the Global Tax switch as it is right now.
+        final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
@@ -2287,7 +2403,7 @@ public class SaleService {
             line.setQuantity(lineReq.getQuantity());
             line.setUnitPrice(unitPrice);
             line.setLineDiscount(lineReq.getLineDiscount() == null ? BigDecimal.ZERO : lineReq.getLineDiscount());
-            line.setTaxRate(product.getTaxRate());
+            TaxCalculator.stampFromProduct(line, product, taxContext);
             line.setLineNote(lineReq.getNote());
             line.setModifierSummary(lineReq.getModifierSummary());
             line.setModifierData(lineReq.getModifierData());
@@ -2302,12 +2418,14 @@ public class SaleService {
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount();
         BigDecimal taxable = subtotal.subtract(discount);
-        BigDecimal taxAmount = TaxCalculator.computeLineTaxes(lines, subtotal, discount);
+        BigDecimal taxAmount = TaxCalculator.applyLineTaxes(lines, discount);
         BigDecimal grandTotal = taxable.add(taxAmount).add(sale.getDeliveryCharge()).add(sale.getOtherCharge());
         sale.setSubtotal(subtotal);
         sale.setDiscountAmount(discount);
         sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, taxAmount));
         sale.setTaxAmount(taxAmount);
+        sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
+        sale.setTaxMode(taxContext.mode().name());
         sale.setGrandTotal(grandTotal);
         sale.setTotalAmount(grandTotal);
         sale.setPaidAmount(BigDecimal.ZERO);
@@ -2436,6 +2554,14 @@ public class SaleService {
             line.setUnitPrice(el.getUnitPrice());
             line.setLineDiscount(el.getLineDiscount());
             line.setLineTotal(el.getLineTotal());
+            // The estimate's frozen tax carries over as quoted — converting it
+            // must not re-price the customer against today's settings (and the
+            // sale's tax below is copied from the estimate, so the lines have
+            // to agree with it).
+            line.setTaxEnabled(el.isTaxEnabled());
+            line.setTaxRate(el.getTaxRate());
+            line.setTaxableAmount(el.getTaxableAmount());
+            line.setTaxAmount(el.getTaxAmount());
             line.setLineNote(el.getLineNote());
             line.setModifierSummary(el.getModifierSummary());
             line.setModifierData(el.getModifierData());
@@ -2448,6 +2574,8 @@ public class SaleService {
         sale.setDiscountAmount(estimate.getDiscountAmount());
         sale.setTaxRate(estimate.getTaxRate());
         sale.setTaxAmount(estimate.getTaxAmount());
+        sale.setGlobalTaxEnabled(estimate.isGlobalTaxEnabled());
+        sale.setTaxMode(estimate.getTaxMode());
         sale.setGrandTotal(estimate.getGrandTotal());
         sale.setTotalAmount(estimate.getGrandTotal());
         sale.setPaidAmount(BigDecimal.ZERO);
@@ -2567,8 +2695,11 @@ public class SaleService {
         if (sale.getDeliveryCharge().compareTo(BigDecimal.ZERO) > 0) {
             sb.append("<tr><td>Delivery</td><td>$").append(sale.getDeliveryCharge().setScale(2).toPlainString()).append("</td></tr>");
         }
-        if (sale.getTaxRate() > 0) {
-            sb.append("<tr><td>Tax (").append(String.format("%.1f", sale.getTaxRate() * 100)).append("%)</td><td>$")
+        // Only when tax was actually charged. Lines can each carry a different
+        // rate, so there is no single "Tax (X%)" to print — the blended rate on
+        // the sale is display-only.
+        if (sale.getTaxAmount().compareTo(BigDecimal.ZERO) > 0) {
+            sb.append("<tr><td>Tax</td><td>$")
               .append(sale.getTaxAmount().setScale(2).toPlainString()).append("</td></tr>");
         }
         sb.append("<tr class='grand-total'><td><strong>Total</strong></td><td><strong>$")
@@ -2583,6 +2714,11 @@ public class SaleService {
 
         sb.append("</body></html>");
         return sb.toString();
+    }
+
+    /** 0.1 -> "10", 0.075 -> "7.5" — a fraction as the percentage a receipt prints. */
+    private static String formatTaxRate(double fraction) {
+        return BigDecimal.valueOf(fraction).movePointRight(2).stripTrailingZeros().toPlainString();
     }
 
     private String escapeHtml(String value) {
@@ -2652,6 +2788,8 @@ public class SaleService {
         resp.setDiscountAmount(totalDiscountFor(sale));
         resp.setTaxRate(sale.getTaxRate());
         resp.setTaxAmount(sale.getTaxAmount());
+        resp.setGlobalTaxEnabled(sale.isGlobalTaxEnabled());
+        resp.setTaxMode(sale.getTaxMode());
         resp.setGrandTotal(sale.getGrandTotal());
         resp.setPaidAmount(sale.getPaidAmount());
         resp.setDeliveryCharge(sale.getDeliveryCharge());
@@ -2707,6 +2845,9 @@ public class SaleService {
             lr.setLineDiscount(line.getLineDiscount());
             lr.setLineTotal(line.getLineTotal());
             lr.setTaxRate(line.getTaxRate());
+            lr.setTaxEnabled(line.isTaxEnabled());
+            lr.setTaxableAmount(line.getTaxableAmount());
+            lr.setTaxAmount(line.getTaxAmount());
             lr.setNote(line.getLineNote());
             lr.setModifierSummary(line.getModifierSummary());
             lr.setModifierData(line.getModifierData());
@@ -2809,6 +2950,14 @@ public class SaleService {
                     : saleRepository.findByShiftId(shiftId, pageable)).getContent();
         }
         return sales.stream().map(this::toResponse).collect(Collectors.toList());
+    }
+
+    /** Open orders with no kitchen ticket yet — see {@link SaleRepository#findAwaitingKitchenTicket()}. */
+    @Transactional(readOnly = true)
+    public java.util.List<SaleDtos.SaleResponse> listAwaitingKitchenTicket() {
+        return saleRepository.findAwaitingKitchenTicket().stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -3041,8 +3190,12 @@ public class SaleService {
      * that method, not through {@link #create}/{@link #update}, but still
      * needs the same {@code SaleDiscount} audit row (read by the Discount
      * report) that those two already create.
+     *
+     * @param reason human-readable label (e.g. a named catalog Discount's
+     *     nameEn) for this specific application — null for a manually-typed
+     *     amount. See {@link SaleDtos.SaleCreateRequest#getDiscountReason()}.
      */
-    void persistInvoiceDiscount(Sale sale, BigDecimal discount) {
+    void persistInvoiceDiscount(Sale sale, BigDecimal discount, String reason) {
         sale.getDiscounts().clear();
         if (discount == null || discount.compareTo(BigDecimal.ZERO) <= 0)
             return;
@@ -3050,6 +3203,7 @@ public class SaleService {
         d.setSale(sale);
         d.setDiscountType("INVOICE");
         d.setAmount(discount);
+        d.setReason(reason);
         sale.getDiscounts().add(d);
         saleDiscountRepository.save(d);
     }
@@ -3074,13 +3228,32 @@ public class SaleService {
             if (lineRequest.getQuantity().compareTo(refundableQty) > 0) {
                 throw new ApiException("Refund quantity exceeds remaining sold quantity");
             }
-            BigDecimal proportionalLineTotal = line.getLineTotal()
-                    .divide(line.getQuantity(), 4, RoundingMode.HALF_UP)
-                    .multiply(lineRequest.getQuantity())
-                    .setScale(2, RoundingMode.HALF_UP);
-            total = total.add(proportionalLineTotal);
+            total = total.add(refundValueOfUnits(line, alreadyRefunded, lineRequest.getQuantity()));
         }
         return total;
+    }
+
+    /**
+     * What returning {@code quantity} more units of {@code line} pays back:
+     * the same share of what the customer actually paid for the line — its
+     * frozen taxable amount (after its part of any invoice discount or
+     * reward) plus its frozen tax. Nothing here reads the product or the
+     * Global Tax switch, so a rate changed since the sale can't change a
+     * refund.
+     *
+     * <p>Priced as the difference between the rounded value of everything
+     * returned so far and of everything returned before this call, so however
+     * a line is returned — all at once or a unit at a time — the refunds add
+     * up to exactly what the line cost.
+     */
+    private BigDecimal refundValueOfUnits(SaleLine line, BigDecimal alreadyRefunded, BigDecimal quantity) {
+        BigDecimal paidForLine = TaxCalculator.lineGross(line);
+        BigDecimal soldQuantity = line.getQuantity();
+        BigDecimal throughThisReturn = paidForLine.multiply(alreadyRefunded.add(quantity))
+                .divide(soldQuantity, 2, RoundingMode.HALF_UP);
+        BigDecimal throughEarlierReturns = paidForLine.multiply(alreadyRefunded)
+                .divide(soldQuantity, 2, RoundingMode.HALF_UP);
+        return throughThisReturn.subtract(throughEarlierReturns);
     }
 
     private BigDecimal refundedQuantityForLine(SaleLine line, Sale sale) {
@@ -3137,6 +3310,7 @@ public class SaleService {
         resp.setItems(agg.items);
         resp.setTickets(agg.tickets);
         resp.setSubtotal(agg.subtotal);
+        resp.setDiscountAmount(ticketsDiscount(agg.tickets));
         resp.setTaxAmount(agg.taxAmount);
         resp.setGrandTotal(agg.grandTotal);
         resp.setPaidAmount(agg.paidAmount);
@@ -3175,6 +3349,7 @@ public class SaleService {
         resp.setItems(agg.items);
         resp.setTickets(agg.tickets);
         resp.setSubtotal(agg.subtotal);
+        resp.setDiscountAmount(ticketsDiscount(agg.tickets));
         resp.setTaxAmount(agg.taxAmount);
         resp.setGrandTotal(agg.grandTotal);
         resp.setPaidAmount(agg.paidAmount);
@@ -3357,6 +3532,13 @@ public class SaleService {
         resp.setDeliveryNote(sale.getDeliveryNote());
         resp.setSubtotal(sale.getSubtotal());
         resp.setTaxAmount(sale.getTaxAmount());
+        resp.setTaxBreakdown(TaxCalculator.breakdownByRate(sale.getLines()).stream().map(bucket -> {
+            com.kaknnea.pos.dto.ReceiptDtos.TaxBreakdownRow row = new com.kaknnea.pos.dto.ReceiptDtos.TaxBreakdownRow();
+            row.setRate(bucket.rate());
+            row.setTaxable(bucket.taxable());
+            row.setTax(bucket.tax());
+            return row;
+        }).collect(Collectors.toList()));
         resp.setDiscountAmount(totalDiscountFor(sale));
         resp.setDeliveryCharge(sale.getDeliveryCharge());
         resp.setOtherCharge(sale.getOtherCharge());
@@ -3387,6 +3569,8 @@ public class SaleService {
             rl.setLineTotal(line.getLineTotal());
             rl.setRefundedQty(refundedQuantityForLine(line, sale));
             rl.setModifierSummary(line.getModifierSummary());
+            rl.setTaxRate(line.getTaxRate());
+            rl.setTaxAmount(line.getTaxAmount());
             return rl;
         }).collect(java.util.stream.Collectors.toList()));
         resp.setPayments(paymentRepository.findBySaleIdOrderByCreatedAtAscIdAsc(sale.getId()).stream().map(payment -> {
@@ -3598,9 +3782,18 @@ public class SaleService {
         appendLoyaltySummaryTable(html, receipt);
         if (receipt.getTaxAmount() != null && receipt.getTaxAmount().compareTo(BigDecimal.ZERO) > 0) {
             html.append("<section class='tax-summary'><div class='tax-title'>Tax summary</div>")
-                    .append("<div class='tax-head'><span>Rate</span><span>VAT</span><span>Net</span></div>")
-                    .append("<div class='tax-row'><span>Tax</span><span>").append(symbol).append(formatMoney(receipt.getTaxAmount(), currency))
-                    .append("</span><span>").append(symbol).append(formatMoney(receipt.getSubtotal(), currency)).append("</span></div></section>");
+                    .append("<div class='tax-head'><span>Rate</span><span>VAT</span><span>Net</span></div>");
+            // One row per rate actually charged, from the sale's frozen line tax
+            // — a mixed order (10% coffee, 5% beer, untaxed cake) can't be
+            // summarised as one row against the whole subtotal.
+            List<com.kaknnea.pos.dto.ReceiptDtos.TaxBreakdownRow> breakdown =
+                    receipt.getTaxBreakdown() == null ? List.of() : receipt.getTaxBreakdown();
+            for (var row : breakdown) {
+                html.append("<div class='tax-row'><span>").append(formatTaxRate(row.getRate())).append("%</span><span>")
+                        .append(symbol).append(formatMoney(row.getTax(), currency))
+                        .append("</span><span>").append(symbol).append(formatMoney(row.getTaxable(), currency)).append("</span></div>");
+            }
+            html.append("</section>");
         }
         if (receipt.getFooter() != null && !receipt.getFooter().isBlank()) {
             html.append("<div class='message'>").append(escapeHtml(receipt.getFooter())).append("</div>");

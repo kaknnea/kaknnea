@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/currency_utils.dart';
 import '../../../core/config/waiter_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
+import '../../../core/widgets/pos_filter_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/waiter_cart_item.dart';
 import '../models/waiter_category.dart';
@@ -58,12 +62,14 @@ class ProductSelectionScreen extends ConsumerWidget {
     final cartItemCount = ref.watch(waiterCartItemCountProvider);
     final cartTotal = ref.watch(waiterCartTotalProvider);
     final language = ref.watch(appLanguageProvider);
+    final currency = watchCurrency(ref);
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.productSelectionTitle(table.label))),
       body: Column(
         children: [
+          const _ProductSearchField(),
           categoriesState.maybeWhen(
             data: (final categories) => categories.isEmpty
                 ? const SizedBox.shrink()
@@ -75,39 +81,22 @@ class ProductSelectionScreen extends ConsumerWidget {
             orElse: () => const SizedBox.shrink(),
           ),
           Expanded(
-            child: productsState.when(
-              data: (final products) {
-                final filtered = selectedCategoryId == null
-                    ? products
-                    : products
-                          .where(
-                            (final p) => p.categoryId == selectedCategoryId,
-                          )
-                          .toList();
-                if (filtered.isEmpty) {
-                  return Center(child: Text(l10n.productSelectionEmpty));
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 80),
-                  itemCount: filtered.length,
-                  itemBuilder: (final context, final index) {
-                    final product = filtered[index];
-                    final categoryName = product.localizedCategoryName(
-                      language,
-                    );
-                    return ListTile(
-                      title: Text(product.localizedName(language)),
-                      subtitle: categoryName != null
-                          ? Text(categoryName)
-                          : null,
-                      trailing: Text(product.price.toStringAsFixed(2)),
-                      onTap: () => _addProduct(context, ref, product),
-                    );
-                  },
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (final error, final _) => Center(child: Text('$error')),
+            child: _ProductResults(
+              state: productsState,
+              emptyLabel: l10n.productSelectionEmpty,
+              onLoadMore: () =>
+                  unawaited(ref.read(productsProvider.notifier).loadMore()),
+              // Same "big image card" grid POS's ProductCard/
+              // product_grid.dart and the QR menu's ProductCard both use
+              // — this screen's own doc comment already promised a
+              // "product grid" to match them, which the plain ListTile
+              // row this replaced never actually delivered.
+              itemBuilder: (final context, final product) => _ProductCard(
+                product: product,
+                name: product.localizedName(language),
+                price: formatAmount(product.price, currency),
+                onTap: () => _addProduct(context, ref, product),
+              ),
             ),
           ),
         ],
@@ -124,13 +113,326 @@ class ProductSelectionScreen extends ConsumerWidget {
                     ),
                   ),
                   child: Text(
-                    '${l10n.productViewCart} ($cartItemCount) — ${cartTotal.toStringAsFixed(2)}',
+                    '${l10n.productViewCart} ($cartItemCount) — '
+                    '${formatAmount(cartTotal, currency)}',
                   ),
                 ),
               ),
             ),
     );
   }
+}
+
+/// What the results area shows for the current [WaiterProductsState]:
+/// a spinner while the first page loads, the error if it failed, an empty
+/// message, or the scrolling grid.
+class _ProductResults extends StatelessWidget {
+  const _ProductResults({
+    required this.state,
+    required this.emptyLabel,
+    required this.onLoadMore,
+    required this.itemBuilder,
+  });
+
+  final WaiterProductsState state;
+  final String emptyLabel;
+  final VoidCallback onLoadMore;
+  final Widget Function(BuildContext context, WaiterProduct product)
+      itemBuilder;
+
+  @override
+  Widget build(final BuildContext context) {
+    if (state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.error != null && state.products.isEmpty) {
+      return Center(child: Text('${state.error}'));
+    }
+    if (state.products.isEmpty) {
+      return Center(child: Text(emptyLabel));
+    }
+    return _ProductGrid(
+      products: state.products,
+      hasMore: state.hasMore,
+      isLoadingMore: state.isLoadingMore,
+      onLoadMore: onLoadMore,
+      itemBuilder: itemBuilder,
+    );
+  }
+}
+
+/// The product grid, loading its next page as the waiter scrolls near the
+/// bottom — ADAPTED from `frontend-flutter-pos/lib/features/pos/widgets/
+/// product_grid.dart`'s `ProductGrid`, which pages the same way.
+class _ProductGrid extends StatefulWidget {
+  const _ProductGrid({
+    required this.products,
+    required this.hasMore,
+    required this.isLoadingMore,
+    required this.onLoadMore,
+    required this.itemBuilder,
+  });
+
+  final List<WaiterProduct> products;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final VoidCallback onLoadMore;
+  final Widget Function(BuildContext context, WaiterProduct product)
+      itemBuilder;
+
+  @override
+  State<_ProductGrid> createState() => _ProductGridState();
+}
+
+class _ProductGridState extends State<_ProductGrid> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    _loadMoreIfShort();
+  }
+
+  @override
+  void didUpdateWidget(covariant final _ProductGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Only when the product list actually changed (a page arrived) — NOT on
+    // every isLoadingMore flip, or a failing request would be retried in a
+    // tight loop.
+    if (oldWidget.products.length != widget.products.length) {
+      _loadMoreIfShort();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  /// A page that doesn't overflow the viewport leaves nothing to scroll, so
+  /// no scroll event would ever ask for the next one — a tablet, or a grid
+  /// with many columns, shows a whole first page without scrolling. Check
+  /// once layout is done and keep going, page after page, until the grid
+  /// overflows (or there is nothing more to load).
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((final _) {
+      if (mounted) _onScroll();
+    });
+  }
+
+  /// Triggers loadMore when scrolled within 200px of the bottom.
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200 &&
+        widget.hasMore &&
+        !widget.isLoadingMore) {
+      widget.onLoadMore();
+    }
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    final itemCount = widget.products.length;
+    // One extra tile for the loading indicator while more pages remain.
+    final totalCount = widget.hasMore ? itemCount + 1 : itemCount;
+    return GridView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(
+        WaiterTheme.spacingMd,
+        WaiterTheme.spacingSm,
+        WaiterTheme.spacingMd,
+        80,
+      ),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 200,
+        mainAxisExtent: 210,
+        crossAxisSpacing: WaiterTheme.spacingMd,
+        mainAxisSpacing: WaiterTheme.spacingMd,
+      ),
+      itemCount: totalCount,
+      itemBuilder: (final context, final index) {
+        if (index >= itemCount) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return widget.itemBuilder(context, widget.products[index]);
+      },
+    );
+  }
+}
+
+/// Filters the product grid by name as the cashier types — see
+/// [searchQueryProvider]. A `TextEditingController`-owning widget of its
+/// own (rather than living inline in [ProductSelectionScreen]'s stateless
+/// `build`) so the field keeps its own cursor/focus across rebuilds
+/// triggered by unrelated state (cart changes, category taps, ...).
+class _ProductSearchField extends ConsumerStatefulWidget {
+  const _ProductSearchField();
+
+  @override
+  ConsumerState<_ProductSearchField> createState() =>
+      _ProductSearchFieldState();
+}
+
+class _ProductSearchFieldState extends ConsumerState<_ProductSearchField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: ref.read(searchQueryProvider));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    _controller.clear();
+    ref.read(searchQueryProvider.notifier).state = '';
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final hasQuery = ref.watch(searchQueryProvider).isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        WaiterTheme.spacingLg,
+        WaiterTheme.spacingSm,
+        WaiterTheme.spacingLg,
+        0,
+      ),
+      child: TextField(
+        controller: _controller,
+        onChanged: (final value) =>
+            ref.read(searchQueryProvider.notifier).state = value,
+        decoration: InputDecoration(
+          hintText: l10n.productSearchHint,
+          isDense: true,
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: hasQuery
+              ? IconButton(
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: _clear,
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// ADAPTED from `frontend-flutter-pos/lib/features/pos/widgets/
+/// product_card.dart`'s `ProductCard` (also matches the QR menu's own
+/// `ProductCard`) — same "big image area over name/price" shape, minus the
+/// stock/low-stock/cart-qty badges: `WaiterProduct` deliberately carries no
+/// stock fields (see that model's own doc comment), so there's nothing here
+/// for those badges to read.
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
+    required this.product,
+    required this.name,
+    required this.price,
+    required this.onTap,
+  });
+
+  final WaiterProduct product;
+  final String name;
+  final String price;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: WaiterTheme.backgroundCard,
+      borderRadius: BorderRadius.circular(WaiterTheme.radiusMedium),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(WaiterTheme.radiusMedium),
+        onTap: onTap,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(WaiterTheme.radiusMedium),
+            border: Border.all(color: WaiterTheme.borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Expanded (not a fixed AspectRatio) so the image always
+              // absorbs exactly the space left over after the text block
+              // below, same reasoning as the QR menu's ProductCard.
+              Expanded(child: _ProductImage(imageUrl: product.imageUrl)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: WaiterTheme.fontSizeSm,
+                        color: WaiterTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      price,
+                      style: TextStyle(
+                        fontSize: WaiterTheme.fontSizeMd,
+                        fontWeight: FontWeight.w800,
+                        color: WaiterTheme.primaryGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A product with no photo (or one that fails to load) falls back to a
+/// plain placeholder icon rather than leaving a blank tile.
+class _ProductImage extends StatelessWidget {
+  const _ProductImage({required this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    if (imageUrl == null || imageUrl!.isEmpty) return _placeholder();
+    return Image.network(
+      imageUrl!,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : _placeholder(),
+      errorBuilder: (context, error, stackTrace) => _placeholder(),
+    );
+  }
+
+  Widget _placeholder() => Container(
+        color: WaiterTheme.backgroundPage,
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.fastfood_outlined,
+          size: 32,
+          color: WaiterTheme.textHint,
+        ),
+      );
 }
 
 class _CategoryChips extends ConsumerWidget {
@@ -160,21 +462,18 @@ class _CategoryChips extends ConsumerWidget {
             const SizedBox(width: WaiterTheme.spacingSm),
         itemBuilder: (final context, final index) {
           if (index == 0) {
-            return ChoiceChip(
-              label: Text(
-                l10n.categoryAll,
-                style: TextStyle(color: Colors.black),
-              ),
+            return PosFilterChip(
+              label: l10n.categoryAll,
               selected: selectedCategoryId == null,
-              onSelected: (final _) =>
+              onTap: () =>
                   ref.read(selectedCategoryIdProvider.notifier).state = null,
             );
           }
           final category = categories[index - 1];
-          return ChoiceChip(
-            label: Text(category.localizedName(language), style: TextStyle(color: Colors.black),),
+          return PosFilterChip(
+            label: category.localizedName(language),
             selected: selectedCategoryId == category.id,
-            onSelected: (final _) =>
+            onTap: () =>
                 ref.read(selectedCategoryIdProvider.notifier).state =
                     category.id,
           );

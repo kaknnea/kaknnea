@@ -132,6 +132,16 @@ class LocalHeldService implements HeldTicketService {
     store.remove(ticketId);
     return true;
   }
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket(
+      {required final String ticketId, final String? reason}) async {
+    final ticket = store[ticketId];
+    if (ticket == null) return null;
+    final updated = Map<String, dynamic>.from(ticket)..['status'] = 'HOLD';
+    store[ticketId] = updated;
+    return updated;
+  }
 }
 
 void main() {

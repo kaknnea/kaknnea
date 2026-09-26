@@ -203,6 +203,12 @@ class CartItem {
       // for this branch — the nested-product branch above already carries
       // this via Product.fromJson).
       taxRate: (json['taxRate'] as num?)?.toDouble() ?? 0,
+      // The line's frozen tax: `taxRate` here is the rate that was actually
+      // applied to it (0 if Global Tax or the item's own switch was off), so
+      // it IS the effective rate — not the product's current setting.
+      taxEnabled: json['taxEnabled'] as bool? ??
+          ((json['taxRate'] as num?)?.toDouble() ?? 0) > 0,
+      effectiveTaxRate: (json['taxRate'] as num?)?.toDouble() ?? 0,
       stock: 0,
       active: true,
       trackInventory: false,
@@ -384,8 +390,12 @@ class HeldOrder {
     this.waitingNumber,
     this.orderSource,
     this.invoiceDiscount,
+    this.discountReason,
     this.acceptanceStatus,
     this.customerId,
+    this.serverSubtotal,
+    this.serverTaxAmount,
+    this.serverTotal,
   });
 
   final int id;
@@ -402,6 +412,11 @@ class HeldOrder {
   /// (if any) is resolved to this amount once persisted and isn't
   /// remembered as a percent past that point.
   final double? invoiceDiscount;
+
+  /// Human-readable label for [invoiceDiscount] — e.g. a named catalog
+  /// Discount's `nameEn` — read back from the sale's SaleDiscount audit row.
+  /// Null for a manually-typed amount.
+  final String? discountReason;
 
   /// Who created this ticket — `"POS"` (a cashier, the default/normal
   /// case), `"CUSTOMER"` (a customer via the table QR ordering flow), or
@@ -428,6 +443,14 @@ class HeldOrder {
   /// clear the customer (`HeldTicketService#upsert` treats an absent
   /// customerId as "no customer" and clears whatever was there).
   final int? customerId;
+
+  /// The ticket's priced breakdown as the backend computed and stored it —
+  /// `subtotal - invoiceDiscount + taxAmount = total`. Null for a ticket built
+  /// locally; see `heldOrderTotals` (which prefers these over re-deriving tax
+  /// on the client).
+  final double? serverSubtotal;
+  final double? serverTaxAmount;
+  final double? serverTotal;
 
   /// Whether this ticket was created by a customer via the table QR
   /// self-order flow, rather than entered by a cashier at the register.
@@ -460,8 +483,12 @@ class HeldOrder {
       waitingNumber: json['waitingNumber'] as int?,
       orderSource: json['orderSource'] as String?,
       invoiceDiscount: (json['invoiceDiscount'] as num?)?.toDouble(),
+      discountReason: json['discountReason'] as String?,
       acceptanceStatus: json['acceptanceStatus'] as String?,
       customerId: (json['customerId'] as num?)?.toInt(),
+      serverSubtotal: (json['subtotal'] as num?)?.toDouble(),
+      serverTaxAmount: (json['taxAmount'] as num?)?.toDouble(),
+      serverTotal: (json['total'] as num?)?.toDouble(),
     );
   }
 
@@ -486,7 +513,11 @@ class HeldOrder {
     int? waitingNumber,
     String? orderSource,
     double? invoiceDiscount,
+    String? discountReason,
     String? acceptanceStatus,
+    double? serverSubtotal,
+    double? serverTaxAmount,
+    double? serverTotal,
   }) {
     return HeldOrder(
       id: id ?? this.id,
@@ -497,7 +528,11 @@ class HeldOrder {
       waitingNumber: waitingNumber ?? this.waitingNumber,
       orderSource: orderSource ?? this.orderSource,
       invoiceDiscount: invoiceDiscount ?? this.invoiceDiscount,
+      discountReason: discountReason ?? this.discountReason,
       acceptanceStatus: acceptanceStatus ?? this.acceptanceStatus,
+      serverSubtotal: serverSubtotal ?? this.serverSubtotal,
+      serverTaxAmount: serverTaxAmount ?? this.serverTaxAmount,
+      serverTotal: serverTotal ?? this.serverTotal,
     );
   }
 }

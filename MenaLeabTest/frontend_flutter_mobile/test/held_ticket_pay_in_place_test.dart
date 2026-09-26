@@ -120,6 +120,12 @@ class _FakeHeldTicketService extends HeldTicketService {
     released.add(ticketId);
     return true;
   }
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required String ticketId,
+    String? reason,
+  }) async => null;
 }
 
 void _tall(WidgetTester tester) {

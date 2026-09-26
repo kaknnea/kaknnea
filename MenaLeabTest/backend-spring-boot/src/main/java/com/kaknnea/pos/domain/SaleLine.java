@@ -36,14 +36,31 @@ public class SaleLine {
     private BigDecimal lineTotal;
 
     /**
-     * The tax rate (fraction, e.g. 0.08) actually applied to this line at
-     * sale time — captured from the product's own rate so a later edit to
-     * that product's tax rate never retroactively changes an already-sold
-     * line. {@code taxAmount} for a line is deliberately not persisted
-     * separately; compute it on demand as {@code lineTotal * taxRate}.
+     * Frozen tax snapshot. Everything below is captured when the line is
+     * priced (see {@code TaxCalculator}) and never re-derived from the
+     * product or the global setting afterwards, so a later tax change can't
+     * move an already-priced line's bill, receipt, report or refund.
+     *
+     * <p>The item's own Taxable switch as it was at that moment.
+     */
+    @Column(name = "tax_enabled", nullable = false)
+    private boolean taxEnabled = true;
+
+    /**
+     * The rate (fraction, e.g. 0.08) actually applied: 0 when the Global
+     * Tax switch or the item's own switch was off, otherwise the item's own
+     * rate.
      */
     @Column(name = "tax_rate", nullable = false)
     private double taxRate;
+
+    /** {@code lineTotal} minus this line's share of the invoice discount/reward — the amount {@link #taxRate} was applied to. */
+    @Column(name = "taxable_amount", nullable = false, precision = 18, scale = 2)
+    private BigDecimal taxableAmount = BigDecimal.ZERO;
+
+    /** {@code taxableAmount * taxRate}, rounded half-up to 2 places; a sale's tax is the sum of these. */
+    @Column(name = "tax_amount", nullable = false, precision = 18, scale = 2)
+    private BigDecimal taxAmount = BigDecimal.ZERO;
 
     @Column(name = "refunded_quantity", nullable = false, precision = 18, scale = 2)
     private BigDecimal refundedQuantity = BigDecimal.ZERO;

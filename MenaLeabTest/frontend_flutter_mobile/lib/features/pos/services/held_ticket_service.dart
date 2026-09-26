@@ -18,15 +18,26 @@ abstract class HeldTicketService {
   final CartService cartService;
 
   HeldTicketService(final ApiService api, final CartService cartService)
-      : api = api,
-        cartService = cartService;
+    : api = api,
+      cartService = cartService;
 
   Future<List<Map<String, dynamic>>> fetchHeldTickets();
 
-  Future<Map<String, dynamic>?> holdTicket(
-      {required final Map<String, dynamic> ticketData});
+  Future<Map<String, dynamic>?> holdTicket({
+    required final Map<String, dynamic> ticketData,
+  });
 
   Future<bool> releaseTicket({required final String ticketId});
+
+  /// Manager/admin recovery for a ticket stuck `in_progress` (e.g. the
+  /// terminal that resumed it disappeared before Hold/Pay/Clear) — moves it
+  /// back to `HOLD` on the backend without touching its items. See
+  /// HeldTicketService#release on the backend. Returns the updated ticket
+  /// (including its refreshed `status`) on success, or null on failure.
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required final String ticketId,
+    final String? reason,
+  });
 }
 
 /// In-memory implementation with SharedPreferences persistence. Selected
@@ -76,8 +87,9 @@ class LocalHeldTicketService extends HeldTicketService {
   }
 
   @override
-  Future<Map<String, dynamic>?> holdTicket(
-      {required Map<String, dynamic> ticketData}) async {
+  Future<Map<String, dynamic>?> holdTicket({
+    required Map<String, dynamic> ticketData,
+  }) async {
     final providedId = ticketData['id']?.toString();
     if (providedId != null && _store.containsKey(providedId)) {
       final copy = Map<String, dynamic>.from(ticketData);
@@ -101,6 +113,19 @@ class LocalHeldTicketService extends HeldTicketService {
     await _saveToPrefs();
     return true;
   }
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required String ticketId,
+    String? reason,
+  }) async {
+    final ticket = _store[ticketId];
+    if (ticket == null) return null;
+    final updated = Map<String, dynamic>.from(ticket)..['status'] = 'HOLD';
+    _store[ticketId] = updated;
+    await _saveToPrefs();
+    return updated;
+  }
 }
 
 /// Network-backed implementation. Selected when
@@ -115,8 +140,9 @@ class ApiHeldTicketService extends HeldTicketService {
   }
 
   @override
-  Future<Map<String, dynamic>?> holdTicket(
-      {required Map<String, dynamic> ticketData}) async {
+  Future<Map<String, dynamic>?> holdTicket({
+    required Map<String, dynamic> ticketData,
+  }) async {
     return api.post<Map<String, dynamic>>(
       HeldTicketService.endpoint,
       data: ticketData,
@@ -128,15 +154,26 @@ class ApiHeldTicketService extends HeldTicketService {
     await api.delete<void>('${HeldTicketService.endpoint}/$ticketId');
     return true;
   }
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required String ticketId,
+    String? reason,
+  }) async {
+    return api.post<Map<String, dynamic>>(
+      '${HeldTicketService.endpoint}/$ticketId/release',
+      data: {if (reason != null && reason.isNotEmpty) 'reason': reason},
+    );
+  }
 }
 
 /// SWITCH POINT — `AppConfig.enableHeldTicketSync`.
 final Provider<HeldTicketService> heldTicketServiceProvider =
     Provider<HeldTicketService>((final ref) {
-  final ApiService api = ref.read(apiServiceProvider);
-  final CartService cartService = ref.read(cartServiceProvider);
-  if (AppConfig.enableHeldTicketSync) {
-    return ApiHeldTicketService(api, cartService);
-  }
-  return LocalHeldTicketService(api, cartService);
-});
+      final ApiService api = ref.read(apiServiceProvider);
+      final CartService cartService = ref.read(cartServiceProvider);
+      if (AppConfig.enableHeldTicketSync) {
+        return ApiHeldTicketService(api, cartService);
+      }
+      return LocalHeldTicketService(api, cartService);
+    });

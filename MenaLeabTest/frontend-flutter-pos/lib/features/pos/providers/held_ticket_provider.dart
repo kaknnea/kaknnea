@@ -15,11 +15,20 @@ class HeldTicketState {
   final List<HeldOrder> tickets;
   final HeldOrder? selected;
 
+  /// Tickets currently checked out `in_progress` on this or another
+  /// terminal — the ones [tickets] deliberately excludes (see
+  /// [HeldTicketNotifier.loadHeldTickets]). Only meant to be surfaced to a
+  /// manager/admin as candidates for [HeldTicketNotifier.releaseInProgressTicket]
+  /// when the terminal that resumed one disappeared without ever putting it
+  /// back on hold, paying it, or clearing it.
+  final List<HeldOrder> inProgressTickets;
+
   HeldTicketState({
     required this.loading,
     this.error,
     required this.tickets,
     this.selected,
+    this.inProgressTickets = const [],
   });
 
   factory HeldTicketState.initial() => HeldTicketState(
@@ -27,6 +36,7 @@ class HeldTicketState {
         tickets: [],
         error: null,
         selected: null,
+        inProgressTickets: const [],
       );
 
   HeldTicketState copyWith({
@@ -34,12 +44,14 @@ class HeldTicketState {
     String? error,
     List<HeldOrder>? tickets,
     HeldOrder? selected,
+    List<HeldOrder>? inProgressTickets,
   }) {
     return HeldTicketState(
       loading: loading ?? this.loading,
       error: error ?? this.error,
       tickets: tickets ?? this.tickets,
       selected: selected ?? this.selected,
+      inProgressTickets: inProgressTickets ?? this.inProgressTickets,
     );
   }
 }
@@ -60,16 +72,27 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
 
   /// Load the held tickets from backend, excluding ones currently checked
   /// out into an active cart (status [_inProgressStatus]) on this or any
-  /// other terminal.
+  /// other terminal from the normal [HeldTicketState.tickets] list — those
+  /// are instead captured separately in [HeldTicketState.inProgressTickets]
+  /// (same fetch, no extra request) so a manager/admin view can offer to
+  /// [releaseInProgressTicket] one that's been abandoned mid-resume.
   Future<void> loadHeldTickets() async {
     state = state.copyWith(loading: true, error: null);
     try {
       final raw = await service.fetchHeldTickets();
-      final tickets = raw
-          .map((e) => HeldOrder.fromJson(e as Map<String, dynamic>))
+      final all =
+          raw.map((e) => HeldOrder.fromJson(e as Map<String, dynamic>));
+      final tickets = all
           .where((t) => t.status.toLowerCase() != _inProgressStatus)
           .toList();
-      state = state.copyWith(loading: false, tickets: tickets);
+      final inProgress = all
+          .where((t) => t.status.toLowerCase() == _inProgressStatus)
+          .toList();
+      state = state.copyWith(
+        loading: false,
+        tickets: tickets,
+        inProgressTickets: inProgress,
+      );
     } catch (e) {
       state = state.copyWith(loading: false, error: e.toString());
     }
@@ -94,6 +117,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       final table = ref.read(tableSelectionProvider);
       if (table != null) {
         data['tableName'] = table.tableNumber;
+      }
+      final discountReason = ref.read(cartProvider).discountReason;
+      if (discountReason != null) {
+        data['discountReason'] = discountReason;
       }
       // Without this, HeldTicketService#upsert's `else sale.setCustomer(null)`
       // branch fires on every hold (customerId absent == null), silently
@@ -167,6 +194,8 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           'status': _inProgressStatus,
           'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
           'invoiceDiscount': ticket.invoiceDiscount ?? 0,
+          if (ticket.discountReason != null)
+            'discountReason': ticket.discountReason,
           if (ticket.table != null) 'tableName': ticket.table!.tableNumber,
           // Without this, HeldTicketService#upsert's `else
           // sale.setCustomer(null)` branch clears the ticket's customer the
@@ -197,6 +226,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         // see HeldOrder.invoiceDiscount's doc comment.
         discount: ticket.invoiceDiscount,
         discountType: DiscountType.fixed,
+        discountReason: ticket.discountReason,
       );
 
       // Mirror the ticket's table (or lack of one) into the current
@@ -227,6 +257,8 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           'status': 'open',
           'cart': cartState.items.map((e) => e.toJson()).toList(),
           'invoiceDiscount': cartState.discountAmount,
+          if (cartState.discountReason != null)
+            'discountReason': cartState.discountReason,
           // "Unchanged" per this method's doc comment — must resend
           // whatever customer the resumed cart carried, or
           // HeldTicketService#upsert clears it (absent == no customer).
@@ -238,6 +270,31 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       }
     }
     await ref.read(cartProvider.notifier).clear();
+  }
+
+  /// Manager/admin recovery for a ticket stuck `in_progress` because the
+  /// terminal that resumed it disappeared (browser refresh, crash, network
+  /// drop, device switch, staff walking away) before Hold/Pay/Clear ever
+  /// ran — see HeldTicketService#release on the backend. Moves the ticket
+  /// back to HOLD with its items untouched; does not touch this terminal's
+  /// own working cart, since the stuck ticket isn't necessarily the one
+  /// open here. Returns `true` on success.
+  Future<bool> releaseInProgressTicket(HeldOrder ticket, {String? reason}) async {
+    try {
+      final updated = await service.releaseInProgressTicket(
+        ticketId: ticket.id.toString(),
+        reason: reason,
+      );
+      if (updated == null) {
+        state = state.copyWith(error: 'Failed to release ticket #${ticket.id}');
+        return false;
+      }
+      await loadHeldTickets();
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
+    }
   }
 
   /// Cancels the ticket the active cart was resumed from (if any) — voids
@@ -317,6 +374,8 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         'status': ticket.status,
         'cart': ticket.cartItems?.map((e) => e.toJson()).toList() ?? [],
         'invoiceDiscount': ticket.invoiceDiscount ?? 0,
+        if (ticket.discountReason != null)
+          'discountReason': ticket.discountReason,
         // Re-send the ticket's existing customer — HeldTicketService#upsert
         // clears it when absent, and reassigning a table has nothing to do
         // with the customer already on this ticket.

@@ -103,9 +103,21 @@
   "settingsPairingServerAddressHelp": "Overrides the auto-detected LAN address used in the Phone Scanner and Customer Display pairing QR codes. Leave blank to auto-detect.",
   "settingsSavePairing": "Save Pairing",
   "settingsTaxRateLabel": "Tax rate",
+  "itemManagementTaxable": "Taxable",
+  "itemManagementTaxableHint": "Charge tax on this item at the rate below. Turn off to keep the rate on file but never tax this item.",
+  "settingsGlobalTaxTitle": "Charge tax",
+  "settingsItemTaxTitle": "Item Tax",
+  "settingsItemTaxHint": "Each product is taxed at its own Taxable switch and rate (set on the product). Turning this on turns Global Tax off.",
+  "settingsGlobalTaxRateTitle": "Global Tax",
+  "settingsGlobalTaxRateHint": "Every product is taxed at ONE flat rate below, ignoring each product's own Taxable switch and rate. Turning this on turns Item Tax off.",
+  "settingsGlobalTaxRateLabel": "Global tax rate",
+  "settingsTaxModeBothOffHint": "Both off: no tax is charged anywhere. It only affects new sales — completed sales keep the tax they were made with.",
+  "settingsGlobalTaxHint": "Master switch. When off, no tax is charged anywhere, whatever each item's own settings say. It only affects new sales — completed sales keep the tax they were made with.",
   "settingsDefaultLanguage": "Default language",
   "settingsReceiptFooter": "Receipt footer",
   "settingsRequireShiftForSales": "Require shift for sales",
+  "settingsKitchenSendTitle": "Send order to kitchen",
+  "settingsKitchenSendHint": "Off: an order can still be accepted/held, but nothing reaches the kitchen display. On: orders are sent as usual. Turning it back on doesn't resend what was held back — press Send to Kitchen for that.",
   "settingsShowKhqrOnReceipts": "Show KHQR on receipts",
   "printerTransportType": "Connection type",
   "printerPdfDriver": "PDF / Driver printer",
@@ -1245,6 +1257,14 @@
   "paymentScreenPrinting": "Printing…",
   "paymentScreenAutoPrintFailed": "Auto-print failed. Check the printer, then tap Print Receipt to try again.",
   "paymentScreenTryAgain": "Try Again",
+  "paymentScreenTotalChanged": "The total changed to {total} — please review it and charge again.",
+  "@paymentScreenTotalChanged": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "paymentScreenWaitingTicketSaveFailed": "Payment succeeded, but waiting ticket was not saved: {error}",
   "@paymentScreenWaitingTicketSaveFailed": {
     "placeholders": {
@@ -2577,6 +2597,49 @@
       }
     }
   },
+  "posDrawerDiscounts": "Discounts",
+  "discountManagementTitle": "Discounts",
+  "discountManagementAddTooltip": "Add discount",
+  "discountManagementEmpty": "No discounts yet",
+  "discountManagementLoadFailed": "Failed to load discounts: {error}",
+  "@discountManagementLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "discountManagementDiscountTypeLabel": "Discount Type",
+  "discountManagementDiscountTypeFixed": "Fixed Amount",
+  "discountManagementDiscountTypePercent": "Percentage",
+  "discountManagementDiscountValueLabel": "Discount Value",
+  "discountManagementEditTitle": "Edit Discount",
+  "discountManagementAddTitle": "Add Discount",
+  "discountManagementSaveFailed": "Failed to save discount: {error}",
+  "@discountManagementSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "discountManagementDeleteTitle": "Delete Discount?",
+  "discountManagementDeleteMessage": "This will permanently delete \"{name}\". This cannot be undone.",
+  "@discountManagementDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "discountManagementDeleteFailed": "Failed to delete discount: {error}",
+  "@discountManagementDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
   "cartPanelFooterCharge": "Charge",
   "cartPanelFooterHold": "Hold",
   "cartTotalsItemDiscounts": "Item Discounts",
@@ -2617,6 +2680,25 @@
   },
   "cartTotalsPercentLabel": "Percent (%)",
   "cartTotalsQuickSelect": "Quick select:",
+  "cartTotalsPickFromCatalog": "Pick from discount list",
+  "cartTotalsDiscountApplied": "Discount: {name}",
+  "@cartTotalsDiscountApplied": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "discountPickerTitle": "Select Discount",
+  "discountPickerEmpty": "No active discounts available",
+  "discountPickerLoadFailed": "Failed to load discounts: {error}",
+  "@discountPickerLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
   "cartTotalsRemoveDiscount": "Remove",
   "categoryTabsAllItems": "All Items",
   "heldTicketsCancelTitle": "Cancel ticket",
@@ -3176,5 +3258,19 @@
   "changePasswordConfirmLabel": "Confirm New Password",
   "changePasswordMismatch": "New passwords do not match",
   "changePasswordSuccess": "Password changed successfully",
-  "changePasswordSubmitButton": "Update Password"
+  "changePasswordSubmitButton": "Update Password",
+  "openTicketPageStuckTicketsSectionTitle": "Stuck tickets (in progress)",
+  "openTicketPageStuckTicketsSectionSubtitle": "These tickets were checked out on a device that disconnected before finishing. Release one to make it available again.",
+  "openTicketPageReleaseAction": "Release",
+  "openTicketPageReleaseDialogTitle": "Release Ticket?",
+  "openTicketPageReleaseDialogMessage": "This will make the ticket available again as an open ticket.",
+  "openTicketPageReleaseSuccess": "Ticket released — it's available again",
+  "openTicketPageReleaseFailed": "Failed to release ticket: {error}",
+  "@openTicketPageReleaseFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  }
 }

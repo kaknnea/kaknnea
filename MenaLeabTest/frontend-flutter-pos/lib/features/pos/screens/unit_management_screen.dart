@@ -174,7 +174,10 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.all(12),
+        // Extra bottom padding so the last row's toggle isn't sitting under
+        // the floating "Add Unit" button, which would otherwise intercept
+        // the tap.
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
         itemCount: _units.length,
         itemBuilder: (context, index) {
           final unit = _units[index];

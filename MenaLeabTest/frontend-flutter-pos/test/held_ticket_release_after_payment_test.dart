@@ -62,6 +62,11 @@ class ReleaseFailingHeldTicketService extends HeldTicketService {
   Future<bool> releaseTicket({required String ticketId}) async {
     throw Exception('simulated network failure');
   }
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket(
+          {required String ticketId, String? reason}) async =>
+      null;
 }
 
 void main() {

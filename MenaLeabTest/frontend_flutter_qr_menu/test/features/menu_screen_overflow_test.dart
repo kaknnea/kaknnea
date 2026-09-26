@@ -11,6 +11,7 @@ import 'package:frontend_flutter_qr_menu/core/models/product.dart';
 import 'package:frontend_flutter_qr_menu/core/models/table_info.dart';
 import 'package:frontend_flutter_qr_menu/core/providers/catalog_events_provider.dart';
 import 'package:frontend_flutter_qr_menu/core/providers/catalog_provider.dart';
+import 'package:frontend_flutter_qr_menu/core/providers/services_providers.dart';
 import 'package:frontend_flutter_qr_menu/core/providers/table_session_provider.dart';
 import 'package:frontend_flutter_qr_menu/core/services/api_service.dart';
 import 'package:frontend_flutter_qr_menu/core/services/qr_menu_api.dart';
@@ -22,6 +23,22 @@ class _FixedTableSessionNotifier extends TableSessionNotifier {
     : super(QrMenuApi(ApiService())) {
     state = initial;
   }
+}
+
+/// Serves [_products] from `getProducts` the way the paged endpoint does, so
+/// `menuProductsProvider` loads without a real backend.
+class _FakeQrMenuApi extends QrMenuApi {
+  _FakeQrMenuApi(this._products) : super(ApiService());
+
+  final List<Product> _products;
+
+  @override
+  Future<List<Product>> getProducts({
+    int? page,
+    int? size,
+    String? query,
+    int? categoryId,
+  }) async => _products;
 }
 
 /// Overriding `catalogEventsProvider` with this replaces its whole builder
@@ -141,10 +158,8 @@ void main() {
               ),
             ),
           ),
-          catalogProvider.overrideWith(
-            (ref) async =>
-                CatalogData(categories: _categories(), products: _products()),
-          ),
+          categoriesProvider.overrideWith((ref) async => _categories()),
+          qrMenuApiProvider.overrideWithValue(_FakeQrMenuApi(_products())),
           catalogEventsProvider.overrideWith(
             (ref) => _NoopCatalogEventsNotifier(ref),
           ),

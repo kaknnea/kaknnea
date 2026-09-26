@@ -158,13 +158,11 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
   ) async {
     final items = ticket.cartItems ?? const <CartItem>[];
     try {
-      final subtotal = items.fold(0.0, (sum, i) => sum + i.lineTotal);
-      final taxAmount = items.fold(
-          0.0,
-          (sum, i) =>
-              sum +
-              (i.lineTotal - (i.discountAmount ?? 0) * i.qty) *
-                  i.product.taxRate);
+      // The ticket's own priced breakdown — the backend's stored figures, else
+      // the same calculation the cart uses — never tax re-derived here from the
+      // products (a resumed ticket's lines are priced as they were saved, and the
+      // cart-level discount comes off before tax).
+      final totals = heldOrderTotals(ticket);
 
       Map<String, dynamic>? company;
       try {
@@ -201,9 +199,10 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
       return ReceiptViewModel.fromCart(
         language: language,
         l10n: l10n,
-        total: subtotal + taxAmount,
-        subtotal: subtotal,
-        taxAmount: taxAmount,
+        total: totals.total,
+        subtotal: totals.subtotal + totals.itemDiscounts,
+        discountAmount: totals.itemDiscounts + totals.discount,
+        taxAmount: totals.tax,
         items: items,
         paidAmount: 0,
         invoiceNumber:

@@ -182,6 +182,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get cartTotal => 'សរុប';
 
   @override
+  String get cartTax => 'ពន្ធ';
+
+  @override
   String get cartRemoveItem => 'លុបមុខម្ហូប';
 
   @override

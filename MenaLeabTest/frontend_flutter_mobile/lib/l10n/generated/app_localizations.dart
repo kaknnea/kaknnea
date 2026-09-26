@@ -1004,6 +1004,66 @@ abstract class AppLocalizations {
   /// **'Tax rate'**
   String get settingsTaxRateLabel;
 
+  /// No description provided for @itemManagementTaxable.
+  ///
+  /// In en, this message translates to:
+  /// **'Taxable'**
+  String get itemManagementTaxable;
+
+  /// No description provided for @itemManagementTaxableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Charge tax on this item at the rate below. Turn off to keep the rate on file but never tax this item.'**
+  String get itemManagementTaxableHint;
+
+  /// No description provided for @settingsGlobalTaxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Charge tax'**
+  String get settingsGlobalTaxTitle;
+
+  /// No description provided for @settingsItemTaxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Item Tax'**
+  String get settingsItemTaxTitle;
+
+  /// No description provided for @settingsItemTaxHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each product is taxed at its own Taxable switch and rate (set on the product). Turning this on turns Global Tax off.'**
+  String get settingsItemTaxHint;
+
+  /// No description provided for @settingsGlobalTaxRateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Tax'**
+  String get settingsGlobalTaxRateTitle;
+
+  /// No description provided for @settingsGlobalTaxRateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Every product is taxed at ONE flat rate below, ignoring each product\'s own Taxable switch and rate. Turning this on turns Item Tax off.'**
+  String get settingsGlobalTaxRateHint;
+
+  /// No description provided for @settingsGlobalTaxRateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Global tax rate'**
+  String get settingsGlobalTaxRateLabel;
+
+  /// No description provided for @settingsTaxModeBothOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Both off: no tax is charged anywhere. It only affects new sales — completed sales keep the tax they were made with.'**
+  String get settingsTaxModeBothOffHint;
+
+  /// No description provided for @settingsGlobalTaxHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Master switch. When off, no tax is charged anywhere, whatever each item\'s own settings say. It only affects new sales — completed sales keep the tax they were made with.'**
+  String get settingsGlobalTaxHint;
+
   /// No description provided for @settingsDefaultLanguage.
   ///
   /// In en, this message translates to:
@@ -1021,6 +1081,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Require shift for sales'**
   String get settingsRequireShiftForSales;
+
+  /// No description provided for @settingsKitchenSendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send order to kitchen'**
+  String get settingsKitchenSendTitle;
+
+  /// No description provided for @settingsKitchenSendHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: an order can still be accepted/held, but nothing reaches the kitchen display. On: orders are sent as usual. Turning it back on doesn\'t resend what was held back — press Send to Kitchen for that.'**
+  String get settingsKitchenSendHint;
 
   /// No description provided for @settingsShowKhqrOnReceipts.
   ///
@@ -4785,6 +4857,12 @@ abstract class AppLocalizations {
   /// **'Try Again'**
   String get paymentScreenTryAgain;
 
+  /// No description provided for @paymentScreenTotalChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The total changed to {total} — please review it and charge again.'**
+  String paymentScreenTotalChanged(String total);
+
   /// No description provided for @paymentScreenWaitingTicketSaveFailed.
   ///
   /// In en, this message translates to:
@@ -7337,6 +7415,126 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get cartTotalsRemoveDiscount;
 
+  /// No description provided for @posDrawerDiscounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Discounts'**
+  String get posDrawerDiscounts;
+
+  /// No description provided for @discountManagementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discounts'**
+  String get discountManagementTitle;
+
+  /// No description provided for @discountManagementAddTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add discount'**
+  String get discountManagementAddTooltip;
+
+  /// No description provided for @discountManagementEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No discounts yet'**
+  String get discountManagementEmpty;
+
+  /// No description provided for @discountManagementLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load discounts: {error}'**
+  String discountManagementLoadFailed(Object error);
+
+  /// No description provided for @discountManagementDiscountTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount Type'**
+  String get discountManagementDiscountTypeLabel;
+
+  /// No description provided for @discountManagementDiscountTypeFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Amount'**
+  String get discountManagementDiscountTypeFixed;
+
+  /// No description provided for @discountManagementDiscountTypePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage'**
+  String get discountManagementDiscountTypePercent;
+
+  /// No description provided for @discountManagementDiscountValueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount Value'**
+  String get discountManagementDiscountValueLabel;
+
+  /// No description provided for @discountManagementEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Discount'**
+  String get discountManagementEditTitle;
+
+  /// No description provided for @discountManagementAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Discount'**
+  String get discountManagementAddTitle;
+
+  /// No description provided for @discountManagementSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save discount: {error}'**
+  String discountManagementSaveFailed(Object error);
+
+  /// No description provided for @discountManagementDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Discount?'**
+  String get discountManagementDeleteTitle;
+
+  /// No description provided for @discountManagementDeleteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete \"{name}\". This cannot be undone.'**
+  String discountManagementDeleteMessage(Object name);
+
+  /// No description provided for @discountManagementDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to delete discount: {error}'**
+  String discountManagementDeleteFailed(Object error);
+
+  /// No description provided for @cartTotalsPickFromCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from discount list'**
+  String get cartTotalsPickFromCatalog;
+
+  /// No description provided for @cartTotalsDiscountApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount: {name}'**
+  String cartTotalsDiscountApplied(Object name);
+
+  /// No description provided for @discountPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Discount'**
+  String get discountPickerTitle;
+
+  /// No description provided for @discountPickerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No active discounts available'**
+  String get discountPickerEmpty;
+
+  /// No description provided for @discountPickerLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load discounts: {error}'**
+  String discountPickerLoadFailed(Object error);
+
   /// No description provided for @categoryTabsAllItems.
   ///
   /// In en, this message translates to:
@@ -7540,6 +7738,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'REJECTED'**
   String get heldTicketsRejectedOrderBadge;
+
+  /// No description provided for @heldTicketsStuckSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stuck tickets (in progress)'**
+  String get heldTicketsStuckSectionTitle;
+
+  /// No description provided for @heldTicketsStuckSectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'These tickets were checked out on a device that disconnected before finishing. Release one to make it available again.'**
+  String get heldTicketsStuckSectionSubtitle;
+
+  /// No description provided for @heldTicketsReleaseAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get heldTicketsReleaseAction;
+
+  /// No description provided for @heldTicketsReleaseDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Release Ticket?'**
+  String get heldTicketsReleaseDialogTitle;
+
+  /// No description provided for @heldTicketsReleaseDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will make the ticket available again as an open ticket.'**
+  String get heldTicketsReleaseDialogMessage;
+
+  /// No description provided for @heldTicketsReleaseSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket released — it\'s available again'**
+  String get heldTicketsReleaseSuccess;
+
+  /// No description provided for @heldTicketsReleaseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to release ticket: {error}'**
+  String heldTicketsReleaseFailed(Object error);
 
   /// No description provided for @modifierSheetQuantity.
   ///

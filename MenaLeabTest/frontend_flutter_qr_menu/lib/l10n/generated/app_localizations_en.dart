@@ -182,6 +182,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cartTotal => 'Total';
 
   @override
+  String get cartTax => 'Tax';
+
+  @override
   String get cartRemoveItem => 'Remove item';
 
   @override

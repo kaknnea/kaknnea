@@ -231,9 +231,18 @@ public class DiningSessionService {
      * momentarily has no lines) can't fail the rest of the batch — the
      * DB's unique constraint on kitchen_tickets.sale_id is what actually
      * prevents a double-send.
+     *
+     * <p>This IS the "resend" action: while {@code BusinessSettings#kitchenSendEnabled}
+     * was off, every accepted order simply never got a ticket (see {@code
+     * SaleService#accept}), so calling this once it's back on picks up
+     * everything that piled up, not just what changed since. Refuses
+     * outright while still off, rather than quietly sending nothing.
      */
     @Transactional
     public List<KitchenTicketDtos.KitchenTicketResponse> sendUnsentOrdersToKitchen(Long sessionId) {
+        if (!settingsService.isKitchenSendEnabled()) {
+            throw new ApiException("Kitchen sending is currently off");
+        }
         DiningSession session = requireSession(sessionId);
         List<Sale> sales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
         List<Sale> unsent = billableSales(sales).stream()
@@ -327,6 +336,7 @@ public class DiningSessionService {
         List<DiningSessionDtos.BillItem> items = new ArrayList<>();
         List<DiningSessionDtos.BillTicketSummary> tickets = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal discountAmount = BigDecimal.ZERO;
         BigDecimal taxAmount = BigDecimal.ZERO;
         BigDecimal grandTotal = BigDecimal.ZERO;
         BigDecimal paidAmount = BigDecimal.ZERO;
@@ -355,6 +365,7 @@ public class DiningSessionService {
                 ticketItems.add(item);
             }
             subtotal = subtotal.add(nullToZero(sale.getSubtotal()));
+            discountAmount = discountAmount.add(totalDiscountFor(sale));
             taxAmount = taxAmount.add(nullToZero(sale.getTaxAmount()));
             grandTotal = grandTotal.add(nullToZero(sale.getGrandTotal()));
             paidAmount = paidAmount.add(nullToZero(sale.getPaidAmount()));
@@ -374,6 +385,7 @@ public class DiningSessionService {
         bill.setItems(items);
         bill.setTickets(tickets);
         bill.setSubtotal(subtotal);
+        bill.setDiscountAmount(discountAmount);
         bill.setTaxAmount(taxAmount);
         bill.setGrandTotal(grandTotal);
         bill.setPaidAmount(paidAmount);

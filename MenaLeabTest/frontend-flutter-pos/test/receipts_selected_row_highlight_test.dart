@@ -41,7 +41,7 @@ class _FakeSaleService extends SaleService {
       allSales;
 
   @override
-  Future<List<SaleResponse>> listSales({String? query, String? status}) async =>
+  Future<List<SaleResponse>> listSales({String? query, String? status, DateTime? dateFrom, DateTime? dateTo}) async =>
       allSales;
 
   @override

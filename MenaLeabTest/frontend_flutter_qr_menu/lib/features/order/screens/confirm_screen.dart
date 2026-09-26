@@ -10,6 +10,7 @@ import '../../../core/providers/table_session_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../cart/widgets/order_totals.dart';
 import '../../table/widgets/table_header.dart';
 
 /// `/table/:token/confirm` — review + submit. Uses one `roundId` (uuid) per
@@ -157,20 +158,12 @@ class _ConfirmScreenState extends ConsumerState<ConfirmScreen> {
                 ),
               ),
               const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    l10n.confirmTotalLabel,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    formatter.format(cart.subtotal),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
+              OrderTotals(
+                subtotal: cart.subtotal,
+                tax: cart.taxAmount,
+                total: cart.total,
+                totalLabel: l10n.confirmTotalLabel,
+                formatter: formatter,
               ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),

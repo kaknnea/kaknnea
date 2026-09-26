@@ -93,6 +93,19 @@ class WaiterTheme {
       // font lacks the glyphs — same approach as frontend-flutter-pos.
       fontFamilyFallback: const ['NotoSansKhmer'],
 
+      // Ported from frontend-flutter-pos's PosTheme.lightTheme — hover/
+      // press/focus overlays tinted with the main color instead of
+      // Material's neutral gray default, for every widget that sets none
+      // of these itself (InkWell -> `Theme.of(context).hoverColor`/etc.,
+      // e.g. the language switch's PopupMenuButton). A widget with its own
+      // `overlayColor`/style, like the elevated/outlined/text buttons
+      // below, is unaffected. Opacities follow Material 3's own
+      // state-layer spec (hover 8%, focus 10%, pressed 10-12%).
+      hoverColor: primaryGreen.withValues(alpha: 0.08),
+      focusColor: primaryGreen.withValues(alpha: 0.10),
+      splashColor: primaryGreen.withValues(alpha: 0.12),
+      highlightColor: primaryGreen.withValues(alpha: 0.08),
+
       appBarTheme: AppBarTheme(
         backgroundColor: primaryGreen,
         foregroundColor: Colors.white,

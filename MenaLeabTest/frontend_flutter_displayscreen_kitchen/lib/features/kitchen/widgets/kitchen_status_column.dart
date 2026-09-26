@@ -177,6 +177,12 @@ class _KitchenTicketCardState extends State<_KitchenTicketCard> {
     return '${two(local.hour)}:${two(local.minute)}';
   }
 
+  /// Below this card width (the three columns squeezed side by side on a small
+  /// window or a phone) the card switches to a compact form: tighter padding
+  /// and icon-only buttons. A button with an icon AND a label needs ~120px
+  /// even with its text wrapped, so it can't be made to fit a narrower card.
+  static const double _compactCardWidth = 160;
+
   @override
   Widget build(final BuildContext context) {
     final ticket = widget.ticket;
@@ -184,104 +190,150 @@ class _KitchenTicketCardState extends State<_KitchenTicketCard> {
     final l10n = AppLocalizations.of(context);
     final time = _formatTime(ticket.createdAt);
 
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: widget.accentColor.withValues(alpha: 0.4), width: 1.5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  ticket.tableNumber != null
-                      ? l10n.ticketTable(ticket.tableNumber!)
-                      : l10n.ticketTakeaway,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                  ),
-                ),
-              ),
-              Text(
-                '#${ticket.saleNumber}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                ),
-              ),
-            ],
+    return LayoutBuilder(
+      builder: (final context, final constraints) {
+        final compact = constraints.maxWidth < _compactCardWidth;
+        return Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: widget.accentColor.withValues(alpha: 0.4), width: 1.5),
+            borderRadius: BorderRadius.circular(12),
           ),
-          if (time != null) ...[
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Icon(Icons.access_time,
-                    size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                const SizedBox(width: 4),
-                Text(
-                  time,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+          padding: EdgeInsets.all(compact ? 10 : 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // A Wrap, not a Row: on a narrow card the ticket number kept its
+              // full width and starved the table name (one letter per line)
+              // and overflowed. Here both stay on one line (name left, number
+              // right) when they fit, and the number drops to its own line
+              // when they don't.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 2,
+                children: [
+                  Text(
+                    ticket.tableNumber != null
+                        ? l10n.ticketTable(ticket.tableNumber!)
+                        : l10n.ticketTakeaway,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 20,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
-          const Divider(height: 20),
-          for (final line in ticket.lines)
-            _KitchenTicketLineRow(line: line, language: widget.language, l10n: l10n),
-          if (action != null || widget.onPrint != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (action != null)
-                  Expanded(
-                    child: SizedBox(
-                      height: 52,
-                      child: FilledButton.icon(
-                        onPressed: _isRunningAction ? null : _handleAction,
-                        icon: _isRunningAction
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Icon(action.icon, size: 22),
-                        label: Text(
-                          action.label,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  Text(
+                    '#${ticket.saleNumber}',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+              if (time != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.access_time,
+                        size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    // Flexible so the time can shrink instead of overflowing.
+                    Flexible(
+                      child: Text(
+                        time,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                  ),
-                if (action != null && widget.onPrint != null)
-                  const SizedBox(width: 8),
-                if (widget.onPrint != null)
-                  SizedBox(
-                    height: 52,
-                    child: OutlinedButton.icon(
-                      onPressed: _isPrinting ? null : _handlePrint,
-                      icon: _isPrinting
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.print, size: 22),
-                      label: Text(l10n.kitchenPrintTicket),
-                    ),
-                  ),
+                  ],
+                ),
               ],
+              const Divider(height: 20),
+              for (final line in ticket.lines)
+                _KitchenTicketLineRow(line: line, language: widget.language, l10n: l10n),
+              if (action != null || widget.onPrint != null) ...[
+                const SizedBox(height: 12),
+                // An OverflowBar, not a Row: the buttons sit side by side while
+                // they fit at their natural width, and stack one above the
+                // other when the card is too narrow for both. In a Row the
+                // action button was squeezed until its label broke ("F i") and
+                // the two still overflowed the card.
+                OverflowBar(
+                  alignment: MainAxisAlignment.start,
+                  spacing: 8,
+                  overflowSpacing: 8,
+                  overflowAlignment: OverflowBarAlignment.start,
+                  children: [
+                    if (action != null)
+                      _buildActionButton(action, compact: compact),
+                    if (widget.onPrint != null)
+                      _buildPrintButton(l10n, compact: compact),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildActionButton(final KitchenTicketAction action,
+      {required final bool compact}) {
+    final Widget icon = _isRunningAction
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(action.icon, size: 22);
+    final VoidCallback? onPressed = _isRunningAction ? null : _handleAction;
+    return SizedBox(
+      height: 52,
+      child: compact
+          // Icon only — the label is the tooltip (and the screen-reader name).
+          ? Tooltip(
+              message: action.label,
+              child: FilledButton(onPressed: onPressed, child: icon),
+            )
+          : FilledButton.icon(
+              onPressed: onPressed,
+              icon: icon,
+              label: Text(
+                action.label,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
             ),
-          ],
-        ],
-      ),
+    );
+  }
+
+  Widget _buildPrintButton(final AppLocalizations l10n,
+      {required final bool compact}) {
+    final Widget icon = _isPrinting
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.print, size: 22);
+    final VoidCallback? onPressed = _isPrinting ? null : _handlePrint;
+    return SizedBox(
+      height: 52,
+      child: compact
+          ? Tooltip(
+              message: l10n.kitchenPrintTicket,
+              child: OutlinedButton(onPressed: onPressed, child: icon),
+            )
+          : OutlinedButton.icon(
+              onPressed: onPressed,
+              icon: icon,
+              label: Text(l10n.kitchenPrintTicket),
+            ),
     );
   }
 }

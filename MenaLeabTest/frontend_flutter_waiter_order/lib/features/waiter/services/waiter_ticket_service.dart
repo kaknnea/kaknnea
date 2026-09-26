@@ -6,70 +6,63 @@ import '../models/waiter_ticket.dart';
 /// Reads the waiter's order-ticket list, combining two backend sources
 /// into one unified pipeline (see `WaiterTicket`'s doc comment):
 ///
-/// - `GET /api/pos/sales?status=HOLD` — orders not yet accepted into the
-///   kitchen's flow (`SUBMITTED`), or accepted an instant ago with no
-///   kitchen ticket row yet (`ACCEPTED`; in practice this backend always
-///   creates the kitchen ticket in the same transaction as accepting, so
-///   this bucket is typically empty — it's kept correct rather than
-///   dropped, in case that ever changes).
-/// - `GET /api/pos/kitchen-tickets?status=...` — orders already in the
-///   kitchen's WAITING/COOKING/FINISHED pipeline, or delivered
-///   (`CUSTOMER_RECEIVED`).
-///
-/// Every non-cancelled kitchen ticket status is fetched, plus CANCELLED
-/// (excluded from the merged list, but needed to correctly exclude
-/// already-ticketed sales from the "still open, no ticket yet" bucket
-/// above — otherwise a cancelled order's Sale, whose `acceptanceStatus`
-/// stays `ACCEPTED` forever, would wrongly reappear as "Accepted").
+/// - `GET /api/pos/sales/awaiting-kitchen` — open orders with no kitchen
+///   ticket yet: `SUBMITTED` (waiting for staff to accept) or `ACCEPTED` (an
+///   instant ago; in practice this backend creates the kitchen ticket in the
+///   same transaction as accepting, so that bucket is typically empty — it is
+///   kept correct rather than dropped). The backend already leaves out an
+///   order that has a ticket (whose `acceptanceStatus` stays `ACCEPTED`
+///   forever), so nothing here has to match sales against tickets. Few and
+///   short-lived, so this is one unpaged call.
+/// - `GET /api/pos/kitchen-tickets` — orders already in the kitchen's
+///   WAITING/COOKING/FINISHED pipeline, or delivered (`CUSTOMER_RECEIVED`).
+///   Delivered tickets pile up without bound, so this is read a page at a
+///   time (tickets still in play first, oldest on top; delivered ones after,
+///   newest first).
 class WaiterTicketService {
   WaiterTicketService(this._apiService);
   final ApiService _apiService;
 
-  static const _allTicketStatuses = [
+  /// Every kitchen status the list shows — CANCELLED is not one of them.
+  static const kitchenStatuses = [
     'WAITING',
     'COOKING',
     'FINISHED',
     'CUSTOMER_RECEIVED',
-    'CANCELLED',
   ];
 
-  Future<List<WaiterTicket>> listTickets() async {
-    final results = await Future.wait<List<dynamic>>([
-      _apiService.get<List<dynamic>>(
-        '/api/pos/sales',
-        queryParameters: const {'status': 'HOLD'},
-      ),
-      _apiService.get<List<dynamic>>(
-        '/api/pos/kitchen-tickets',
-        queryParameters: const {'status': _allTicketStatuses},
-      ),
-    ]);
+  /// Open orders with no kitchen ticket yet — [WaiterTicketStatus.submitted]
+  /// and [WaiterTicketStatus.accepted] rows.
+  Future<List<WaiterTicket>> listAwaitingKitchen() async {
+    final data = await _apiService.get<List<dynamic>>(
+      '/api/pos/sales/awaiting-kitchen',
+    );
+    return data
+        .cast<Map<String, dynamic>>()
+        .map(WaiterTicket.fromSaleJson)
+        .toList();
+  }
 
-    final openSales = results[0].cast<Map<String, dynamic>>();
-    final allTickets = results[1].cast<Map<String, dynamic>>();
-    final ticketedSaleIds = allTickets
-        .map((final t) => (t['saleId'] as num).toInt())
-        .toSet();
-
-    final tickets = <WaiterTicket>[];
-
-    for (final sale in openSales) {
-      final acceptanceStatus = sale['acceptanceStatus'] as String?;
-      final saleId = (sale['id'] as num).toInt();
-      if ((acceptanceStatus == 'SUBMITTED' || acceptanceStatus == 'ACCEPTED') &&
-          !ticketedSaleIds.contains(saleId)) {
-        tickets.add(WaiterTicket.fromSaleJson(sale));
-      }
-    }
-
-    for (final ticket in allTickets) {
-      if (ticket['status'] != 'CANCELLED') {
-        tickets.add(WaiterTicket.fromKitchenTicketJson(ticket));
-      }
-    }
-
-    tickets.sort((final a, final b) => (a.time ?? '').compareTo(b.time ?? ''));
-    return tickets;
+  /// One page of kitchen tickets in [statuses], in the backend's list order.
+  /// The endpoint answers with a plain list, so a page shorter than [size]
+  /// is how the caller knows it reached the end.
+  Future<List<WaiterTicket>> listKitchenTickets({
+    required final List<String> statuses,
+    final int page = 0,
+    final int size = 20,
+  }) async {
+    final data = await _apiService.get<List<dynamic>>(
+      '/api/pos/kitchen-tickets',
+      queryParameters: <String, dynamic>{
+        'status': statuses,
+        'page': page,
+        'size': size,
+      },
+    );
+    return data
+        .cast<Map<String, dynamic>>()
+        .map(WaiterTicket.fromKitchenTicketJson)
+        .toList();
   }
 
   /// FINISHED -> CUSTOMER_RECEIVED. Backend rejects (400) if the ticket

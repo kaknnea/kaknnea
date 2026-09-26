@@ -7,6 +7,8 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/hover_button_styles.dart';
+import '../../pos/screens/receipts_screen.dart';
 import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
@@ -378,6 +380,18 @@ class _SalesSummaryReportScreenState
     );
   }
 
+  /// Drills into [r]'s calendar day — pushes the same Receipts screen the
+  /// POS drawer uses, pre-filtered to just this day's sales (see
+  /// [ReceiptsScreen.initialDate]/[ReceiptNotifier.loadSalesForDate]),
+  /// where tapping a sale already shows its full item list.
+  void _openDay(SalesSummaryRow r) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReceiptsScreen(initialDate: DateTime.parse(r.date)),
+      ),
+    );
+  }
+
   Widget _rowCard(SalesSummaryRow r, String cur) {
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
@@ -386,26 +400,39 @@ class _SalesSummaryReportScreenState
         borderRadius: BorderRadius.circular(8),
         side: const BorderSide(color: PosTheme.dividerColor),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(r.date,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w600, color: PosTheme.textPrimary)),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                _chip(context.l10n.reportsOrders, '${r.orders}'),
-                const SizedBox(width: 8),
-                _chip(context.l10n.reportsGross, formatAmount(r.gross, cur)),
-                const SizedBox(width: 8),
-                _chip(context.l10n.reportsNet, formatAmount(r.net, cur),
-                    bold: true),
-              ],
-            ),
-          ],
+      // Same hover/press treatment as receipts_screen.dart's own sale-row
+      // cards: the app's main color, not Material's default translucent
+      // black overlay — see mainColorOverlay's doc comment on why an
+      // opaque Card needs this spelled out explicitly rather than relying
+      // on InkWell's own default.
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+        canRequestFocus: false,
+        onTap: () => _openDay(r),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(r.date,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: PosTheme.textPrimary)),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  _chip(context.l10n.reportsOrders, '${r.orders}'),
+                  const SizedBox(width: 8),
+                  _chip(
+                      context.l10n.reportsGross, formatAmount(r.gross, cur)),
+                  const SizedBox(width: 8),
+                  _chip(context.l10n.reportsNet, formatAmount(r.net, cur),
+                      bold: true),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

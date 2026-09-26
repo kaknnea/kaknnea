@@ -9,13 +9,13 @@ class CartBottomBar extends StatelessWidget {
   const CartBottomBar({
     super.key,
     required this.itemCount,
-    required this.subtotal,
+    required this.total,
     required this.formatter,
     required this.onViewCart,
   });
 
   final int itemCount;
-  final double subtotal;
+  final double total;
   final MoneyFormatter formatter;
   final VoidCallback onViewCart;
 
@@ -64,7 +64,7 @@ class CartBottomBar extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  formatter.format(subtotal),
+                  formatter.format(total),
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: theme.colorScheme.onPrimary,
                     fontWeight: FontWeight.w700,

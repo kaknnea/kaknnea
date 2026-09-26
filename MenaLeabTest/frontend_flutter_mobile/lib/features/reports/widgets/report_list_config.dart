@@ -43,6 +43,7 @@ class ReportListConfig<T> {
     this.chartKind = ChartKind.bar,
     this.chartValueFormatter,
     this.filterExtra,
+    this.onRowTap,
   });
 
   final String title;
@@ -102,6 +103,14 @@ class ReportListConfig<T> {
   /// chart's tooltip. Pie charts always show a %-of-total per slice
   /// regardless of this field.
   final String Function(double)? chartValueFormatter;
+
+  /// When set, each table row becomes tappable (hover + click affordance),
+  /// invoking this with that row's data — e.g. Sales Summary's Daily
+  /// Breakdown rows drilling into that day's orders (see
+  /// `mobile_sales_summary_screen.dart`). `null` (the default) leaves a
+  /// report's rows non-interactive, unchanged for every report type that
+  /// doesn't opt in.
+  final void Function(T row)? onRowTap;
 }
 
 /// Which `report_charts.dart` widget [ReportListConfig.chartBuilder]'s

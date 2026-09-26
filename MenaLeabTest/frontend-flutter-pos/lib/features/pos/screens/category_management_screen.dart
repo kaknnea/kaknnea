@@ -137,7 +137,10 @@ class _CategoryManagementScreenState
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.builder(
-                        padding: const EdgeInsets.all(12),
+                        // Extra bottom padding so the last row's toggle
+                        // isn't sitting under the floating "Add Category"
+                        // button, which would otherwise intercept the tap.
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
                         itemCount: _categories.length,
                         itemBuilder: (context, index) {
                           final cat = _categories[index];

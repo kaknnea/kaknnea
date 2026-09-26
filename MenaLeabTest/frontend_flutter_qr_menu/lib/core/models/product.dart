@@ -15,6 +15,7 @@ class Product {
     required this.availableSaleQty,
     required this.outOfStock,
     required this.lowStock,
+    this.effectiveTaxRate = 0,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
@@ -35,6 +36,7 @@ class Product {
     availableSaleQty: (json['availableSaleQty'] as num?)?.toDouble(),
     outOfStock: json['outOfStock'] as bool? ?? false,
     lowStock: json['lowStock'] as bool? ?? false,
+    effectiveTaxRate: (json['effectiveTaxRate'] as num?)?.toDouble() ?? 0,
   );
 
   final int id;
@@ -58,6 +60,11 @@ class Product {
   final double? availableSaleQty;
   final bool outOfStock;
   final bool lowStock;
+
+  /// Fraction (0.08 = 8%) actually charged on this product right now — 0 when
+  /// it isn't taxable or the shop's Global Tax switch is off. The backend works
+  /// that out; the menu only previews the order's tax from it.
+  final double effectiveTaxRate;
 
   bool get hasModifiers => modifierGroups.isNotEmpty;
 

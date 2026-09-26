@@ -37,6 +37,8 @@ public class SaleDtos {
         private BigDecimal otherCharge = BigDecimal.ZERO;
         private BigDecimal depositAmount = BigDecimal.ZERO;
         private BigDecimal invoiceDiscount = BigDecimal.ZERO;
+        /** Human-readable label for {@link #invoiceDiscount} — e.g. a named catalog Discount's nameEn — recorded on the SaleDiscount audit row. Null for a manually-typed amount. See SaleService#persistInvoiceDiscount. */
+        private String discountReason;
         /** Null clears any previously-applied reward. See LoyaltyService#applyReward. */
         private Long redeemedRewardId;
         private double taxRate = 0.0;
@@ -66,8 +68,13 @@ public class SaleDtos {
         private String displayName;
         private BigDecimal subtotal;
         private BigDecimal discountAmount;
+        /** Blended effective rate (tax / taxable) — display only; each line carries the rate it was actually taxed at. */
         private double taxRate;
         private BigDecimal taxAmount;
+        /** Legacy — superseded by {@link #taxMode}; kept true iff taxMode != "NONE". */
+        private boolean globalTaxEnabled;
+        /** Which Tax Mode this sale was priced under: "NONE", "PER_ITEM" or "GLOBAL" — frozen with the sale. */
+        private String taxMode;
         private BigDecimal grandTotal;
         private BigDecimal paidAmount;
         private Long redeemedRewardId;
@@ -131,8 +138,14 @@ public class SaleDtos {
         private BigDecimal unitPrice;
         private BigDecimal lineDiscount;
         private BigDecimal lineTotal;
-        /** Fraction (e.g. 0.08) — this line's product's own tax rate at sale time. */
+        /** Fraction (e.g. 0.08) — the rate actually applied to this line at sale time: 0 when the Global Tax switch or the item's own switch was off. Frozen with the sale. */
         private double taxRate;
+        /** The item's own Taxable switch at sale time. */
+        private boolean taxEnabled;
+        /** {@code lineTotal} less this line's share of the invoice discount/reward — the amount {@link #taxRate} was applied to. */
+        private BigDecimal taxableAmount;
+        /** This line's tax; the sale's {@code taxAmount} is the sum of these. */
+        private BigDecimal taxAmount;
         private String note;
         private String modifierSummary;
         private String modifierData;
@@ -163,13 +176,14 @@ public class SaleDtos {
         private Long redeemedRewardId;
 
         /**
-         * Attaches this customer across every billable Sale in the bill
-         * that doesn't already have one, mirroring
-         * DiningSessionDtos.SessionCreditRequest#customerId's existing
-         * reasoning: a table's open orders don't necessarily already carry
-         * a customer. Required alongside redeemedRewardId if none of the
-         * billable Sales already has a customer attached; otherwise
-         * optional. Ignored by the plain single-sale {@code pay()}.
+         * The customer this whole bill is for. When present it is attached
+         * to EVERY billable Sale in the bill, replacing whichever customer
+         * each ticket already had (see SaleService#applyRewardAcrossBill) —
+         * that is how the POS's "customer" button on a table's Pay Bill
+         * screen overrides the tickets' own customers. Omit it to leave the
+         * tickets as they are. Required alongside redeemedRewardId if none of
+         * the billable Sales already has a customer attached. Ignored by the
+         * plain single-sale {@code pay()}.
          */
         private Long customerId;
     }

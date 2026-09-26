@@ -183,8 +183,14 @@ class _MobileSuppliersScreenState extends ConsumerState<MobileSuppliersScreen> {
                   onRefresh: () =>
                       ref.read(suppliersProvider.notifier).loadSuppliers(),
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: PosTheme.spacingMd,
+                    // Extra bottom padding so the last row's controls
+                    // aren't sitting under the floating add button, which
+                    // would otherwise intercept the tap.
+                    padding: const EdgeInsets.fromLTRB(
+                      PosTheme.spacingMd,
+                      0,
+                      PosTheme.spacingMd,
+                      96,
                     ),
                     itemCount: visible.length,
                     itemBuilder: (context, i) {

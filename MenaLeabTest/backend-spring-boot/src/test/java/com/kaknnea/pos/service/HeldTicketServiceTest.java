@@ -23,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.math.BigDecimal;
@@ -66,6 +67,12 @@ class HeldTicketServiceTest {
     @Mock
     private SaleService saleService;
 
+    @Mock
+    private AuditService auditService;
+
+    @Mock
+    private com.kaknnea.pos.repository.BusinessSettingsRepository businessSettingsRepository;
+
     private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks
@@ -75,6 +82,7 @@ class HeldTicketServiceTest {
     void setUp() {
         // Inject the ObjectMapper into the HeldTicketService
         heldTicketService.setObjectMapper(objectMapper);
+        heldTicketService.setDefaultStaleTimeoutMinutes(30);
     }
 
     @Test
@@ -618,5 +626,445 @@ class HeldTicketServiceTest {
 
             assertEquals("VOID", resp.getStatus());
         }
+    }
+
+    /**
+     * End-to-end regression for the restored-empty-ticket fix: a ticket
+     * restored from VOID and resumed (see
+     * upsert_doesNotAutoVoid_aTicketThatAlreadyHadZeroLines above) still has
+     * zero lines until the cashier adds something back. Holding it once an
+     * item has been added must succeed normally — before the fix, the
+     * ticket would already have been auto-voided during resume, and this
+     * Hold would instead fail with "Only open tickets can be updated".
+     */
+    @Test
+    void upsert_holdSucceeds_afterAddingAnItemToARestoredEmptyTicket() {
+        Sale existing = new Sale();
+        existing.setId(176L);
+        existing.setStatus("IN_PROGRESS");
+        assertTrue(existing.getLines().isEmpty());
+        when(saleRepository.findById(176L)).thenReturn(Optional.of(existing));
+
+        HeldTicketDtos.ProductPayload product = new HeldTicketDtos.ProductPayload();
+        product.setId(5L);
+        product.setPrice(BigDecimal.valueOf(2.25));
+
+        HeldTicketDtos.LineRequest line = new HeldTicketDtos.LineRequest();
+        line.setQty(BigDecimal.ONE);
+        line.setProduct(product);
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setItems(List.of(line));
+
+        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            HeldTicketDtos.HeldTicketResponse resp = heldTicketService.upsert(req, 176L);
+
+            assertEquals("HOLD", resp.getStatus());
+            assertEquals(1, resp.getCart().size());
+        }
+        verify(saleRepository, never()).save(argThat(s -> "VOID".equals(s.getStatus())));
+    }
+
+    /**
+     * Manager/admin recovery for a ticket stuck IN_PROGRESS (see
+     * HeldTicketService#release's doc comment): the ticket goes back to
+     * HOLD with its lines and grand total exactly as they were — this is
+     * not a re-hold, so nothing gets recalculated or re-synced.
+     */
+    @Test
+    void release_movesInProgressTicketBackToHold_preservingLinesAndTotal() {
+        Sale existing = new Sale();
+        existing.setId(300L);
+        existing.setStatus("IN_PROGRESS");
+        Product product = new Product();
+        product.setId(5L);
+        SaleLine line = new SaleLine();
+        line.setProduct(product);
+        line.setQuantity(BigDecimal.ONE);
+        line.setUnitPrice(BigDecimal.TEN);
+        line.setLineTotal(BigDecimal.TEN);
+        existing.getLines().add(line);
+        existing.setGrandTotal(BigDecimal.TEN);
+        when(saleRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(existing));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        HeldTicketDtos.ReleaseRequest req = new HeldTicketDtos.ReleaseRequest();
+        req.setReason("Staff device disconnected");
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("managerUser");
+            when(userRepository.findByEmail("managerUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            HeldTicketDtos.HeldTicketResponse resp = heldTicketService.release(300L, req);
+
+            assertEquals("HOLD", resp.getStatus());
+            assertEquals(1, resp.getCart().size(), "the ticket's lines must survive the release untouched");
+            assertEquals(0, BigDecimal.TEN.compareTo(resp.getTotal()), "release must not recalculate totals");
+        }
+
+        verify(auditService).log(any(), eq("RELEASE_IN_PROGRESS_TICKET"), eq("Sale"), eq("300"), any(), any());
+    }
+
+    /** Records who released the ticket, its previous/new status, and the optional reason — see AuditService#log. */
+    @Test
+    void release_writesAnAuditEntryWithPreviousAndNewStatusAndReason() {
+        Sale existing = new Sale();
+        existing.setId(305L);
+        existing.setStatus("IN_PROGRESS");
+        when(saleRepository.findByIdForUpdate(305L)).thenReturn(Optional.of(existing));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        HeldTicketDtos.ReleaseRequest req = new HeldTicketDtos.ReleaseRequest();
+        req.setReason("Staff device disconnected");
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("managerUser");
+            when(userRepository.findByEmail("managerUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            heldTicketService.release(305L, req);
+        }
+
+        org.mockito.ArgumentCaptor<Object> before = org.mockito.ArgumentCaptor.forClass(Object.class);
+        org.mockito.ArgumentCaptor<Object> after = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(auditService).log(any(), eq("RELEASE_IN_PROGRESS_TICKET"), eq("Sale"), eq("305"),
+                before.capture(), after.capture());
+
+        assertEquals("IN_PROGRESS", ((java.util.Map<?, ?>) before.getValue()).get("status"));
+        assertEquals("HOLD", ((java.util.Map<?, ?>) after.getValue()).get("status"));
+        assertEquals("Staff device disconnected", ((java.util.Map<?, ?>) after.getValue()).get("reason"));
+    }
+
+    @Test
+    void release_rejectsATicketThatIsAlreadyHold() {
+        Sale existing = new Sale();
+        existing.setId(301L);
+        existing.setStatus("HOLD");
+        when(saleRepository.findByIdForUpdate(301L)).thenReturn(Optional.of(existing));
+
+        ApiException ex = assertThrows(ApiException.class, () -> heldTicketService.release(301L, null));
+        assertTrue(ex.getMessage().contains("HOLD"));
+        verify(saleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
+    }
+
+    @Test
+    void release_rejectsAVoidedTicket() {
+        Sale existing = new Sale();
+        existing.setId(302L);
+        existing.setStatus("VOID");
+        when(saleRepository.findByIdForUpdate(302L)).thenReturn(Optional.of(existing));
+
+        assertThrows(ApiException.class, () -> heldTicketService.release(302L, null));
+        verify(saleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
+    }
+
+    @Test
+    void release_rejectsAPaidTicket() {
+        Sale existing = new Sale();
+        existing.setId(303L);
+        existing.setStatus("PAID");
+        when(saleRepository.findByIdForUpdate(303L)).thenReturn(Optional.of(existing));
+
+        assertThrows(ApiException.class, () -> heldTicketService.release(303L, null));
+        verify(saleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
+    }
+
+    /**
+     * A retried/duplicate release call (e.g. a manager double-tapping
+     * "Release", or a client retry after a dropped response) must not
+     * silently re-apply or double-audit — the ticket is already HOLD after
+     * the first call succeeds, so the second call hits the same status
+     * guard as releasing any other non-IN_PROGRESS ticket.
+     */
+    @Test
+    void release_isSafeToRetry_secondCallOnAnAlreadyReleasedTicketIsRejected() {
+        Sale existing = new Sale();
+        existing.setId(304L);
+        existing.setStatus("IN_PROGRESS");
+        when(saleRepository.findByIdForUpdate(304L)).thenReturn(Optional.of(existing));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("managerUser");
+            when(userRepository.findByEmail("managerUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            HeldTicketDtos.HeldTicketResponse first = heldTicketService.release(304L, null);
+            assertEquals("HOLD", first.getStatus());
+
+            assertThrows(ApiException.class, () -> heldTicketService.release(304L, null));
+        }
+
+        verify(auditService, times(1))
+                .log(any(), eq("RELEASE_IN_PROGRESS_TICKET"), any(), any(), any(), any());
+    }
+
+    // ── Automatic stale-IN_PROGRESS-ticket recovery ─────────────────────────
+
+    @Test
+    void staleTimeoutMinutes_usesBusinessSettingsValue_whenRowExists() {
+        com.kaknnea.pos.domain.BusinessSettings settings = new com.kaknnea.pos.domain.BusinessSettings();
+        settings.setHeldTicketStaleTimeoutMinutes(45);
+        when(businessSettingsRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(settings));
+
+        assertEquals(45, heldTicketService.staleTimeoutMinutes());
+    }
+
+    /** A fresh install with no BusinessSettings row yet must still get a safe number — see LoyaltyService#earnRate's identical fallback. */
+    @Test
+    void staleTimeoutMinutes_fallsBackToConfiguredDefault_whenNoBusinessSettingsRowExists() {
+        when(businessSettingsRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.empty());
+
+        assertEquals(30, heldTicketService.staleTimeoutMinutes());
+    }
+
+    @Test
+    void findStaleInProgressTicketIds_delegatesToTheRepositoryQuery() {
+        Instant cutoff = Instant.now();
+        when(saleRepository.findStaleInProgressTicketIds(cutoff)).thenReturn(List.of(1L, 2L));
+
+        assertEquals(List.of(1L, 2L), heldTicketService.findStaleInProgressTicketIds(cutoff));
+    }
+
+    @Test
+    void autoReleaseIfStillStale_doesNothing_whenLastActivityIsRecent() {
+        Sale existing = new Sale();
+        existing.setId(400L);
+        existing.setStatus("IN_PROGRESS");
+        existing.setLastActivityAt(Instant.now().minus(java.time.Duration.ofMinutes(1)));
+        when(saleRepository.findByIdForUpdate(400L)).thenReturn(Optional.of(existing));
+
+        boolean released = heldTicketService.autoReleaseIfStillStale(
+                400L, Instant.now().minus(java.time.Duration.ofMinutes(30)));
+
+        assertFalse(released);
+        assertEquals("IN_PROGRESS", existing.getStatus());
+        verify(saleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
+    }
+
+    /**
+     * Regression test for a real bug this exact scenario caught end-to-end
+     * (HeldTicketLifecycleRegressionTest) that this Mockito-only test could
+     * not: {@code audit_logs.actor_id} is NOT NULL in the schema, so the
+     * original {@code auditService.log(null, ...)} call threw a real
+     * DataIntegrityViolationException against MySQL and rolled back the
+     * whole release — silently, since the scheduler catches and just logs
+     * per-ticket failures. Fixed by resolving the seeded SYSTEM_ADMIN
+     * account as the actor instead; this test stubs that lookup and
+     * asserts the resolved user is what actually gets passed, not just
+     * that *some* actor argument was supplied.
+     */
+    @Test
+    void autoReleaseIfStillStale_releasesToHold_whenLastActivityIsOlderThanCutoff() {
+        Sale existing = new Sale();
+        existing.setId(401L);
+        existing.setStatus("IN_PROGRESS");
+        existing.setLastActivityAt(Instant.now().minus(java.time.Duration.ofHours(1)));
+        when(saleRepository.findByIdForUpdate(401L)).thenReturn(Optional.of(existing));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+            com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+            log.setId(1L);
+            return log;
+        });
+        com.kaknnea.pos.domain.User systemAdmin = new com.kaknnea.pos.domain.User();
+        systemAdmin.setId(999L);
+        when(userRepository.findByEmail("system.admin@kaknnea.local")).thenReturn(Optional.of(systemAdmin));
+
+        boolean released = heldTicketService.autoReleaseIfStillStale(
+                401L, Instant.now().minus(java.time.Duration.ofMinutes(30)));
+
+        assertTrue(released);
+        assertEquals("HOLD", existing.getStatus());
+        assertNull(existing.getLastActivityAt(), "resume metadata must be cleared on auto-release, same as manual release");
+        verify(auditService).log(eq(systemAdmin), eq("AUTO_RELEASE_STALE_TICKET"), eq("Sale"), eq("401"), any(), any());
+    }
+
+    /** The NOT NULL constraint means a missing seed account must not silently corrupt data — it should fail loudly (and get retried on the next sweep tick), never write a broken row. */
+    @Test
+    void autoReleaseIfStillStale_propagates_whenSystemActorAccountIsMissing() {
+        Sale existing = new Sale();
+        existing.setId(406L);
+        existing.setStatus("IN_PROGRESS");
+        existing.setLastActivityAt(Instant.now().minus(java.time.Duration.ofHours(1)));
+        when(saleRepository.findByIdForUpdate(406L)).thenReturn(Optional.of(existing));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.findByEmail("system.admin@kaknnea.local")).thenReturn(Optional.empty());
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("actor_id cannot be null"))
+                .when(auditService).log(isNull(), eq("AUTO_RELEASE_STALE_TICKET"), any(), any(), any(), any());
+
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> heldTicketService.autoReleaseIfStillStale(
+                        406L, Instant.now().minus(java.time.Duration.ofMinutes(30))));
+    }
+
+    @Test
+    void autoReleaseIfStillStale_preservesLineItems() {
+        Sale existing = new Sale();
+        existing.setId(402L);
+        existing.setStatus("IN_PROGRESS");
+        existing.setLastActivityAt(Instant.now().minus(java.time.Duration.ofHours(1)));
+        SaleLine coffee = new SaleLine();
+        coffee.setLineTotal(BigDecimal.valueOf(2.5));
+        SaleLine cake = new SaleLine();
+        cake.setLineTotal(BigDecimal.valueOf(4));
+        existing.getLines().add(coffee);
+        existing.getLines().add(cake);
+        when(saleRepository.findByIdForUpdate(402L)).thenReturn(Optional.of(existing));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+            com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+            log.setId(1L);
+            return log;
+        });
+
+        boolean released = heldTicketService.autoReleaseIfStillStale(
+                402L, Instant.now().minus(java.time.Duration.ofMinutes(30)));
+
+        assertTrue(released);
+        assertEquals("HOLD", existing.getStatus());
+        assertEquals(2, existing.getLines().size(), "auto-release must never touch the ticket's line items");
+    }
+
+    /**
+     * Reproduces exactly the race the audit flagged: a stale-looking ticket
+     * (last touched an hour ago) gets genuinely edited again — upsert()
+     * must refresh lastActivityAt so a stale check against that same old
+     * cutoff no longer releases it.
+     */
+    @Test
+    void upsert_refreshesLastActivityAt_soASubsequentStaleCheckNoLongerReleasesIt() {
+        Sale existing = new Sale();
+        existing.setId(403L);
+        existing.setStatus("IN_PROGRESS");
+        existing.setLastActivityAt(Instant.now().minus(java.time.Duration.ofHours(2)));
+        when(saleRepository.findById(403L)).thenReturn(Optional.of(existing));
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("in_progress");
+        req.setItems(List.of());
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            heldTicketService.upsert(req, 403L);
+        }
+
+        assertNotNull(existing.getLastActivityAt());
+        assertTrue(existing.getLastActivityAt().isAfter(Instant.now().minus(java.time.Duration.ofMinutes(1))),
+                "upsert (resume/hold/edit) must stamp a fresh lastActivityAt");
+
+        // The sweep now runs with a cutoff that WOULD have caught this
+        // ticket under its old (2-hours-ago) timestamp — the fresh re-check
+        // inside autoReleaseIfStillStale must see the just-refreshed
+        // timestamp instead and decline to release it.
+        boolean released = heldTicketService.autoReleaseIfStillStale(
+                403L, Instant.now().minus(java.time.Duration.ofMinutes(30)));
+
+        assertFalse(released, "a ticket touched again after the sweep's candidate query must not be released");
+        assertEquals("IN_PROGRESS", existing.getStatus());
+    }
+
+    /**
+     * The exact scenario the task calls out: a manager's manual release and
+     * the scheduler's sweep reach the same ticket at nearly the same time.
+     * Whichever gets the row lock first wins; the other must see the
+     * already-changed status and silently no-op — never a duplicate
+     * transition or a thrown error from the scheduler side.
+     */
+    @Test
+    void managerRelease_thenSchedulerSweep_doesNotDoubleRelease() {
+        Sale existing = new Sale();
+        existing.setId(404L);
+        existing.setStatus("IN_PROGRESS");
+        existing.setLastActivityAt(Instant.now().minus(java.time.Duration.ofHours(1)));
+        when(saleRepository.findByIdForUpdate(404L)).thenReturn(Optional.of(existing));
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("managerUser");
+            when(userRepository.findByEmail("managerUser"))
+                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            // Manager wins the race for the row lock first.
+            HeldTicketDtos.HeldTicketResponse managerResult = heldTicketService.release(404L, null);
+            assertEquals("HOLD", managerResult.getStatus());
+
+            // Scheduler's candidate query had already captured this ticket
+            // as IN_PROGRESS+stale before the manager's release landed.
+            boolean autoReleased = heldTicketService.autoReleaseIfStillStale(
+                    404L, Instant.now().minus(java.time.Duration.ofMinutes(30)));
+            assertFalse(autoReleased, "the scheduler must not act on a ticket a manager already released");
+        }
+
+        verify(auditService, times(1)).log(any(), eq("RELEASE_IN_PROGRESS_TICKET"), any(), any(), any(), any());
+        verify(auditService, never()).log(any(), eq("AUTO_RELEASE_STALE_TICKET"), any(), any(), any(), any());
+    }
+
+    @Test
+    void autoReleaseIfStillStale_neverTouchesHoldVoidOrPaidTickets() {
+        long[] ids = {410L, 411L, 412L};
+        String[] statuses = {"HOLD", "VOID", "PAID"};
+        for (int i = 0; i < ids.length; i++) {
+            Sale existing = new Sale();
+            existing.setId(ids[i]);
+            existing.setStatus(statuses[i]);
+            existing.setLastActivityAt(Instant.now().minus(java.time.Duration.ofHours(1)));
+            when(saleRepository.findByIdForUpdate(ids[i])).thenReturn(Optional.of(existing));
+
+            boolean released = heldTicketService.autoReleaseIfStillStale(
+                    ids[i], Instant.now().minus(java.time.Duration.ofMinutes(30)));
+
+            assertFalse(released, statuses[i] + " ticket must never be touched by the sweep");
+            assertEquals(statuses[i], existing.getStatus());
+        }
+        verify(saleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
     }
 }

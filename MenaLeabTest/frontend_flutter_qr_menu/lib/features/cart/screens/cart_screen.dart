@@ -9,6 +9,7 @@ import '../../../core/utils/money_formatter.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../table/widgets/table_header.dart';
 import '../widgets/cart_line_tile.dart';
+import '../widgets/order_totals.dart';
 
 /// `/table/:token/cart` — line items with modifiers, qty adjust, remove,
 /// totals, and the path to Confirm.
@@ -128,20 +129,12 @@ class CartScreen extends ConsumerWidget {
                     minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     child: Column(
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              l10n.cartTotal,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            Text(
-                              formatter.format(cart.subtotal),
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
+                        OrderTotals(
+                          subtotal: cart.subtotal,
+                          tax: cart.taxAmount,
+                          total: cart.total,
+                          totalLabel: l10n.cartTotal,
+                          formatter: formatter,
                         ),
                         const SizedBox(height: 12),
                         Row(

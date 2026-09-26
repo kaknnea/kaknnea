@@ -73,6 +73,12 @@ class _CountingHeldTicketService extends HeldTicketService {
 
   @override
   Future<bool> releaseTicket({required String ticketId}) async => true;
+
+  @override
+  Future<Map<String, dynamic>?> releaseInProgressTicket({
+    required String ticketId,
+    String? reason,
+  }) async => null;
 }
 
 class _FakeSaleService extends SaleService {
@@ -132,7 +138,10 @@ void main() {
       'xyz.luan/audioplayers.global',
       'xyz.luan/audioplayers',
     ]) {
-      messenger.setMockMethodCallHandler(MethodChannel(name), (call) async => null);
+      messenger.setMockMethodCallHandler(
+        MethodChannel(name),
+        (call) async => null,
+      );
     }
     // Deliberately NOT removed in a tearDown: AudioPlayer.dispose() finishes
     // asynchronously after the test body, and would hit a missing plugin.
@@ -140,17 +149,20 @@ void main() {
   });
 
   group('app resume', () {
-    test('resuming while disconnected reconnects with the stored token', () async {
-      final h = _Harness();
-      addTearDown(h.dispose);
+    test(
+      'resuming while disconnected reconnects with the stored token',
+      () async {
+        final h = _Harness();
+        addTearDown(h.dispose);
 
-      h.lifecycle(AppLifecycleState.resumed);
-      await h.settle();
-      await h.settle();
+        h.lifecycle(AppLifecycleState.resumed);
+        await h.settle();
+        await h.settle();
 
-      expect(h.client.connectCalls, 1);
-      expect(h.client.lastToken, 'tok-123');
-    });
+        expect(h.client.connectCalls, 1);
+        expect(h.client.lastToken, 'tok-123');
+      },
+    );
 
     test('resuming while already connecting/connected never opens a second '
         'socket', () async {

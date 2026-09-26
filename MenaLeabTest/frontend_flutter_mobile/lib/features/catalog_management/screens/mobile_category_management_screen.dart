@@ -178,7 +178,15 @@ class _MobileCategoryManagementScreenState
             onRefresh: () =>
                 ref.read(categoriesProvider.notifier).loadCategories(),
             child: ListView.builder(
-              padding: const EdgeInsets.all(PosTheme.spacingMd),
+              // Extra bottom padding so the last row's controls aren't
+              // sitting under the floating add button, which would
+              // otherwise intercept the tap.
+              padding: const EdgeInsets.fromLTRB(
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                PosTheme.spacingMd,
+                96,
+              ),
               itemCount: categories.length,
               itemBuilder: (context, index) {
                 final cat = categories[index];

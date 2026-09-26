@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/money.dart';
+import '../../../core/utils/tax_calculator.dart';
 import '../models/cart_models.dart';
 import '../models/loyalty_models.dart';
 import '../models/product_models.dart';
@@ -36,6 +37,7 @@ class CartState {
         'items': items.map((e) => e.toJson()).toList(),
         'discount': discount,
         'discountType': discountType.index,
+        'discountReason': discountReason,
         'loyalty': loyalty,
         // 'loading': loading,
         'orderMode': orderMode.index,
@@ -58,6 +60,7 @@ class CartState {
       items: itemsRaw,
       discount: (json['discount'] as num?)?.toDouble() ?? 0,
       discountType: DiscountType.values[json['discountType'] ?? 0],
+      discountReason: json['discountReason'] as String?,
       loyalty: (json['loyalty'] as num?)?.toDouble() ?? 0,
       // loading: json['loading'] as bool? ?? false,
       loading: false,
@@ -78,6 +81,7 @@ class CartState {
     required this.items,
     this.discount = 0,
     this.discountType = DiscountType.fixed,
+    this.discountReason,
     this.loyalty = 0,
     this.loading = false,
     this.orderMode = OrderMode.dineIn,
@@ -98,6 +102,14 @@ class CartState {
   final List<CartItem> items;
   final double discount;
   final DiscountType discountType;
+
+  /// Human-readable label for [discount] — e.g. a named catalog Discount's
+  /// `nameEn`, set by [CartNotifier.applyDiscount] when picked via
+  /// `showDiscountCatalogPickerDialog`. Null for a manually-typed amount or
+  /// a quick-preset chip. Sent to the backend alongside `invoiceDiscount` so
+  /// the SaleDiscount audit row (and reports) can show which discount was
+  /// actually used, not just a number.
+  final String? discountReason;
   final double loyalty;
   final bool loading;
   final OrderMode orderMode;
@@ -145,6 +157,8 @@ class CartState {
     List<CartItem>? items,
     double? discount,
     DiscountType? discountType,
+    String? discountReason,
+    bool clearDiscountReason = false,
     double? loyalty,
     bool? loading,
     OrderMode? orderMode,
@@ -167,6 +181,9 @@ class CartState {
       items: items ?? this.items,
       discount: discount ?? this.discount,
       discountType: discountType ?? this.discountType,
+      discountReason: clearDiscountReason
+          ? null
+          : discountReason ?? this.discountReason,
       loyalty: (clearReward || clearCustomer) ? 0 : loyalty ?? this.loyalty,
       loading: loading ?? this.loading,
       orderMode: orderMode ?? this.orderMode,
@@ -236,30 +253,41 @@ class CartState {
 
   double get discountAmount => Money.toMajor(_discountMinor);
 
-  /// Tax is per-product now (see `Product.taxRate`) — summed per item at
-  /// each item's own rate, not one flat rate applied to the whole cart. The
-  /// cart-level discount is prorated across items by each item's share of
-  /// [total] before taxing, mirroring the backend's `computeLineTaxes`
-  /// exactly (see `SaleService.java`) so the on-screen total during
-  /// checkout matches what actually gets charged, not a flat blended guess.
+  /// A line's total in minor units after its own per-item discount — what a
+  /// cart-level discount and the tax are then worked out from.
+  int _itemNetMinor(CartItem item) =>
+      Money.lineTotalMinor(item.unitPrice, item.qty) -
+      Money.toMinor((item.discountAmount ?? 0) * item.qty);
+
+  /// Everything taken off before tax: the cart-level discount and any redeemed
+  /// loyalty reward. A reward comes off the price like a discount does, so the
+  /// customer is taxed on what is left — 100 with tax 10% and a 20 reward is
+  /// 80 taxable, tax 8, total 88.
+  int get _discountBeforeTaxMinor => _discountMinor + Money.toMinor(loyalty);
+
+  /// Tax per line, at each product's own effective rate (already 0 when the
+  /// Global Tax switch or the item's own switch is off), summed — never one
+  /// flat rate across the cart. Same calculation as the backend's
+  /// `TaxCalculator`, so the on-screen total during checkout is what gets
+  /// charged.
   double get taxAmount {
-    if (total <= 0) return 0;
-    double sum = 0;
-    for (final item in items) {
-      final netItemTotal =
-          item.lineTotal - (item.discountAmount ?? 0) * item.qty;
-      final share = netItemTotal / total;
-      final itemCartDiscount = discountAmount * share;
-      final taxable = netItemTotal - itemCartDiscount;
-      sum += taxable * item.product.taxRate;
-    }
-    return sum;
+    final result = TaxCalculator.compute(
+      [
+        for (final item in items)
+          TaxLine(
+            netMinor: _itemNetMinor(item),
+            rate: item.product.effectiveTaxRate,
+          ),
+      ],
+      discountMinor: _discountBeforeTaxMinor,
+    );
+    return Money.toMajor(result.taxMinor);
   }
 
-  /// Blended effective rate across all items, for display only (e.g. the
-  /// "Tax (X%)" label) — mirrors the backend's `blendedTaxRate` derivation.
+  /// Blended effective rate across all items, display only — a cart of mixed
+  /// rates has no single "the rate", so nothing should print this as "Tax (X%)".
   double get blendedTaxRate {
-    final taxable = total - discountAmount;
+    final taxable = total - discountAmount - loyalty;
     if (taxable <= 0) return 0;
     return taxAmount / taxable;
   }
@@ -481,6 +509,7 @@ class CartNotifier extends StateNotifier<CartState> {
     int? customerId,
     double? discount,
     DiscountType? discountType,
+    String? discountReason,
   }) async {
     state = state.copyWith(loading: true);
     try {
@@ -492,6 +521,8 @@ class CartNotifier extends StateNotifier<CartState> {
         customerId: customerId,
         discount: discount,
         discountType: discountType,
+        discountReason: discountReason,
+        clearDiscountReason: discountReason == null,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');
@@ -1010,16 +1041,27 @@ class CartNotifier extends StateNotifier<CartState> {
     state = state.copyWith(loading: false);
   }
 
-  /// Apply a discount (amount or percent).
+  /// Apply a discount (amount or percent). [reason] is the picked catalog
+  /// Discount's `nameEn` when applied via `showDiscountCatalogPickerDialog`
+  /// — null for a manually-typed amount or a quick-preset chip.
   void applyDiscount(final double amount,
-      {DiscountType type = DiscountType.fixed}) {
-    state = state.copyWith(discount: amount, discountType: type);
+      {DiscountType type = DiscountType.fixed, String? reason}) {
+    state = state.copyWith(
+      discount: amount,
+      discountType: type,
+      discountReason: reason,
+      clearDiscountReason: reason == null,
+    );
     persistCart();
   }
 
   /// Remove any discount.
   void clearDiscount() {
-    state = state.copyWith(discount: 0, discountType: DiscountType.fixed);
+    state = state.copyWith(
+      discount: 0,
+      discountType: DiscountType.fixed,
+      clearDiscountReason: true,
+    );
     persistCart();
   }
 

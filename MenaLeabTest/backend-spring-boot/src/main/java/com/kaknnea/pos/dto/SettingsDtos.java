@@ -109,6 +109,8 @@ public class SettingsDtos {
         private Boolean showKhqr;
         private Boolean requireShiftForSales;
         private Boolean showDemoAccount;
+        /** Master switch for sending orders to the kitchen display — see {@code BusinessSettings#kitchenSendEnabled}. */
+        private Boolean kitchenSendEnabled;
     }
 
     @Data
@@ -121,6 +123,7 @@ public class SettingsDtos {
         private boolean showKhqr;
         private boolean requireShiftForSales;
         private boolean showDemoAccount;
+        private boolean kitchenSendEnabled;
     }
 
     @Data
@@ -152,19 +155,47 @@ public class SettingsDtos {
     @Data
     public static class TaxSettingsRequest {
         /**
-         * Nullable/boxed, not primitive — tax is per-product now (see
-         * Product.taxRate), so a client that only wants to change
-         * {@code showTax} sends no taxRate at all. A primitive here would
-         * deserialize a missing field as 0.0 and silently zero out the
+         * The flat rate GLOBAL mode charges on every line — a fraction, e.g.
+         * 0.05 for 5%. Nullable/boxed, not primitive, so a client that only
+         * wants to flip a mode switch sends no rate at all; a primitive here
+         * would deserialize a missing field as 0.0 and silently zero out the
          * stored rate on every such save.
          */
         private Double taxRate;
+        /**
+         * ON: every product is taxed at its own switch/rate (see {@code
+         * Product.taxEnabled}/{@code taxRate}). Mutually exclusive with
+         * {@link #globalTaxModeEnabled} — sending this true turns that one
+         * off automatically. Both can be false (no tax charged at all).
+         */
+        private Boolean itemTaxModeEnabled;
+        /**
+         * ON: every line is taxed at {@link #taxRate}, ignoring each
+         * product's own switch/rate entirely. Mutually exclusive with {@link
+         * #itemTaxModeEnabled} — sending this true turns that one off
+         * automatically.
+         */
+        private Boolean globalTaxModeEnabled;
+        /**
+         * Deprecated alias from before the two-mode switch existed: true maps
+         * to {@link #itemTaxModeEnabled}, false means no tax at all. Ignored
+         * when either mode field above is sent.
+         */
+        private Boolean taxEnabled;
+        /** Deprecated alias of {@link #taxEnabled}. */
         private Boolean showTax;
     }
 
     @Data
     public static class TaxSettingsResponse {
         private double taxRate;
+        /** See {@link TaxSettingsRequest#itemTaxModeEnabled}. */
+        private boolean itemTaxModeEnabled;
+        /** See {@link TaxSettingsRequest#globalTaxModeEnabled}. */
+        private boolean globalTaxModeEnabled;
+        /** Deprecated alias — true iff some tax is charged at all (either mode on). */
+        private boolean taxEnabled;
+        /** Deprecated alias of {@link #taxEnabled}. */
         private boolean showTax;
     }
 

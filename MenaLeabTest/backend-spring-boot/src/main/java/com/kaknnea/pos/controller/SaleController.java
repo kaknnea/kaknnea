@@ -96,7 +96,7 @@ public class SaleController {
     @PostMapping("/{id}/kitchen-ticket")
     @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public KitchenTicketDtos.KitchenTicketResponse createKitchenTicket(@PathVariable Long id) {
-        return kitchenTicketService.create(id);
+        return kitchenTicketService.createForManualSend(id);
     }
 
     /** The kitchen ticket for this sale, or null if none has been created yet. */
@@ -217,6 +217,13 @@ public class SaleController {
         }
         // No page/size → the whole shift (unchanged); with either → one page.
         return saleService.listByShift(currentShift.getId(), status, page, size);
+    }
+
+    /** The waiter app's "Submitted"/"Accepted" orders: on hold with no kitchen ticket yet. */
+    @GetMapping("/awaiting-kitchen")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    public java.util.List<SaleDtos.SaleResponse> listAwaitingKitchenTicket() {
+        return saleService.listAwaitingKitchenTicket();
     }
 
     @GetMapping

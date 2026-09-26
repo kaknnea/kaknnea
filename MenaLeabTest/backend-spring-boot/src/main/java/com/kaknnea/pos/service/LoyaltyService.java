@@ -253,6 +253,22 @@ public class LoyaltyService {
         return rewardDiscountAmount(reward, discountBasisSubtotal);
     }
 
+    /**
+     * The currency value {@code rewardId} would take off {@code subtotal} —
+     * read-only, for previewing a bill before the reward is actually
+     * redeemed. Unlike {@link #applyReward} it attaches nothing to any sale;
+     * redemption at payment time still validates the customer's points.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal rewardValue(Long rewardId, BigDecimal subtotal) {
+        Reward reward = rewardRepository.findById(rewardId)
+                .orElseThrow(() -> new ApiException("Reward not found"));
+        if (!reward.isActive()) {
+            throw new ApiException("This reward is no longer available");
+        }
+        return rewardDiscountAmount(reward, subtotal);
+    }
+
     /** PERCENT rewards are resolved against the sale's own subtotal so the discount always matches what's printed on that receipt. */
     private BigDecimal rewardDiscountAmount(Reward reward, BigDecimal subtotal) {
         if ("PERCENT".equals(reward.getDiscountType())) {

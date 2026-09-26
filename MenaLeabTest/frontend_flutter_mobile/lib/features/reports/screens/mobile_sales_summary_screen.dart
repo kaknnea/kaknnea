@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../pos/screens/receipts_screen.dart';
 import '../models/report_models.dart';
 import '../services/report_service.dart';
 import '../widgets/report_list_config.dart';
@@ -111,6 +112,17 @@ class MobileSalesSummaryScreen extends ConsumerWidget {
         chartBuilder: (rows) => [
           for (final r in rows) (label: r.date, value: r.net),
         ],
+        // Ported from `frontend-flutter-pos`'s own Daily Breakdown row tap
+        // (`sales_summary_report_screen.dart`'s `_openDay`): drills into
+        // that single day's orders via the same Receipts screen, now able
+        // to open pre-filtered to one calendar day (see
+        // `ReceiptsScreen.initialDate`/`ReceiptNotifier.loadSalesForDate`).
+        // Tapping a sale there already shows its full item list.
+        onRowTap: (r) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ReceiptsScreen(initialDate: DateTime.parse(r.date)),
+          ),
+        ),
       ),
     );
   }

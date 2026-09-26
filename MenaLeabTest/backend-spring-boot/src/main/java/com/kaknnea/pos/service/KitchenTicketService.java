@@ -14,6 +14,7 @@ import com.kaknnea.pos.util.SecurityUtil;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,19 +28,46 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class KitchenTicketService {
+    /** Page size for {@link #list(List, Integer, Integer)} when the caller sends a page but no size. */
+    private static final int LIST_DEFAULT_PAGE_SIZE = 20;
+    /**
+     * Upper bound for one page. Generous on purpose: the waiter app re-fetches
+     * everything it has scrolled through in ONE request when a ticket changes.
+     */
+    private static final int LIST_MAX_PAGE_SIZE = 500;
+
     private final KitchenTicketRepository kitchenTicketRepository;
     private final SaleRepository saleRepository;
     private final UserRepository userRepository;
     private final QrOrderBroadcastService broadcastService;
+    private final SettingsService settingsService;
 
     public KitchenTicketService(KitchenTicketRepository kitchenTicketRepository,
             SaleRepository saleRepository,
             UserRepository userRepository,
-            QrOrderBroadcastService broadcastService) {
+            QrOrderBroadcastService broadcastService,
+            SettingsService settingsService) {
         this.kitchenTicketRepository = kitchenTicketRepository;
         this.saleRepository = saleRepository;
         this.userRepository = userRepository;
         this.broadcastService = broadcastService;
+        this.settingsService = settingsService;
+    }
+
+    /**
+     * What a staff member pressing "Send to Kitchen" (a single order, or the
+     * whole-table catch-up in {@link DiningSessionService#sendUnsentOrdersToKitchen})
+     * actually calls — unlike {@link #create}'s automatic caller ({@code
+     * SaleService#accept}, which silently skips instead), an explicit
+     * request while kitchen sending is off gets a clear refusal rather than
+     * quietly doing nothing.
+     */
+    @Transactional
+    public KitchenTicketDtos.KitchenTicketResponse createForManualSend(Long saleId) {
+        if (!settingsService.isKitchenSendEnabled()) {
+            throw new ApiException("Kitchen sending is currently off");
+        }
+        return create(saleId);
     }
 
     /**
@@ -56,6 +84,12 @@ public class KitchenTicketService {
      * {@link DiningSessionService#billableSales} already treats as
      * "implicitly approved" for billing; this mirrors that same rule for
      * kitchen-sending.
+     *
+     * <p>Deliberately not gated on {@code BusinessSettings#kitchenSendEnabled}
+     * itself — callers decide what "kitchen sending is off" should mean for
+     * them: {@link #createForManualSend} refuses outright, while {@code
+     * SaleService#accept}'s automatic call skips calling this at all rather
+     * than let acceptance itself fail.
      */
     @Transactional
     public KitchenTicketDtos.KitchenTicketResponse create(Long saleId) {
@@ -162,12 +196,34 @@ public class KitchenTicketService {
      */
     @Transactional(readOnly = true)
     public List<KitchenTicketDtos.KitchenTicketResponse> list(List<String> statuses) {
+        return list(statuses, null, null);
+    }
+
+    /**
+     * {@link #list(List)}, optionally one page at a time (the waiter's ticket
+     * list loads a first page and fetches more as the waiter scrolls). With
+     * neither {@code page} nor {@code size} it is every match, oldest first,
+     * exactly as before. With either, the order is the one described on
+     * {@link KitchenTicketRepository#findPageByStatusIn}: tickets in play
+     * first (oldest on top), delivered ones after (newest first). A page past
+     * the end is empty; a page shorter than {@code size} is the last.
+     */
+    @Transactional(readOnly = true)
+    public List<KitchenTicketDtos.KitchenTicketResponse> list(List<String> statuses, Integer page, Integer size) {
         List<String> effectiveStatuses = (statuses == null || statuses.isEmpty())
                 ? List.of("WAITING", "COOKING", "FINISHED", "CUSTOMER_RECEIVED")
                 : statuses;
-        return kitchenTicketRepository.findByStatusInOrderByCreatedAtAsc(effectiveStatuses).stream()
-                .map(this::toResponse)
-                .toList();
+        List<KitchenTicket> tickets;
+        if (page == null && size == null) {
+            tickets = kitchenTicketRepository.findByStatusInOrderByCreatedAtAsc(effectiveStatuses);
+        } else {
+            int safeSize = Math.min(Math.max(size == null ? LIST_DEFAULT_PAGE_SIZE : size, 1), LIST_MAX_PAGE_SIZE);
+            int safePage = Math.max(page == null ? 0 : page, 0);
+            tickets = kitchenTicketRepository
+                    .findPageByStatusIn(effectiveStatuses, PageRequest.of(safePage, safeSize))
+                    .getContent();
+        }
+        return tickets.stream().map(this::toResponse).toList();
     }
 
     private KitchenTicket requireTicket(Long id) {

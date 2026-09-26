@@ -10,6 +10,7 @@ import '../providers/held_ticket_provider.dart';
 import '../screens/payment_screen.dart';
 import '../services/settings_service.dart';
 import '../providers/waiting_ticket_provider.dart' as waiting;
+import 'discount_catalog_picker_dialog.dart';
 
 /// Loyverse-inspired cart totals panel.
 ///
@@ -59,11 +60,6 @@ class CartTotals extends ConsumerWidget {
           children: [
             // ── Subtotal ──
             _buildRow(context.l10n.cartSubtotal, formatAmount(subtotal, cur)),
-            const SizedBox(height: 4),
-            // ── Tax ──
-            _buildRow(
-                '${context.l10n.cartTax} (${(cart.blendedTaxRate * 100).toStringAsFixed(0)}%)',
-                formatAmount(tax, cur)),
             // ── Item-level discounts (if any) ──
             if (hasItemDiscounts) ...[
               const SizedBox(height: 4),
@@ -113,6 +109,19 @@ class CartTotals extends ConsumerWidget {
                   ),
                 ],
               ),
+            ],
+            // ── Redeemed loyalty reward (if any) ──
+            if (cart.loyalty > 0) ...[
+              const SizedBox(height: 4),
+              _buildRow(context.l10n.loyaltyRewardDiscountLabel,
+                  '-${formatAmount(cart.loyalty, cur)}'),
+            ],
+            // ── Tax — only when some is actually charged ──
+            // No "Tax 0" row for an untaxed cart, and no "(X%)": lines can
+            // each carry a different rate, so there is no single rate to print.
+            if (tax > 0) ...[
+              const SizedBox(height: 4),
+              _buildRow(context.l10n.cartTax, formatAmount(tax, cur)),
             ],
             const SizedBox(height: 4),
             // ── Divider ──
@@ -503,6 +512,12 @@ void _showDiscountDialog(
   );
   DiscountType type = cart.discountType;
   bool hasDiscount = cart.discount > 0;
+  // The picked catalog Discount's name, if the current amount came from
+  // showDiscountCatalogPickerDialog — cleared by a preset/percent-quick-pick
+  // tap (those are unrelated to the catalog) and sent to
+  // CartNotifier.applyDiscount so the backend's SaleDiscount audit row (and
+  // reports) can show which discount was actually used.
+  String? pickedReason = cart.discountReason;
   final cur = readCurrency(ref);
   List<Map<String, dynamic>> presets = _fallbackDiscountPresets();
   bool presetsFetchStarted = false;
@@ -586,7 +601,8 @@ void _showDiscountDialog(
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         labelText: type == DiscountType.fixed
-                            ? ctx.l10n.cartTotalsAmountLabel(currencySymbol(cur))
+                            ? ctx.l10n
+                                .cartTotalsAmountLabel(currencySymbol(cur))
                             : ctx.l10n.cartTotalsPercentLabel,
                         prefixIcon: type == DiscountType.fixed
                             ? SizedBox(
@@ -609,6 +625,33 @@ void _showDiscountDialog(
                         fillColor: PosTheme.backgroundPageOf(ctx),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked =
+                            await showDiscountCatalogPickerDialog(ctx);
+                        if (picked == null) return;
+                        type = picked.discountType == 'PERCENT'
+                            ? DiscountType.percent
+                            : DiscountType.fixed;
+                        amountCtl.text = picked.discountType == 'PERCENT'
+                            ? picked.discountValue.toStringAsFixed(0)
+                            : picked.discountValue.toStringAsFixed(2);
+                        setDialogState(() => pickedReason = picked.nameEn);
+                      },
+                      icon: const Icon(Icons.local_offer_outlined, size: 18),
+                      label: Text(ctx.l10n.cartTotalsPickFromCatalog),
+                    ),
+                    if (pickedReason != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          ctx.l10n.cartTotalsDiscountApplied(pickedReason!),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: PosTheme.textSecondaryOf(ctx)),
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     // Quick presets row
                     Text(ctx.l10n.cartTotalsQuickSelect,
@@ -647,7 +690,7 @@ void _showDiscountDialog(
                               type = DiscountType.fixed;
                               amountCtl.text = amt.toStringAsFixed(2);
                             }
-                            setDialogState(() {});
+                            setDialogState(() => pickedReason = null);
                           },
                         );
                       }).toList(),
@@ -670,8 +713,10 @@ void _showDiscountDialog(
                             selected: selected,
                             backgroundColor: PosTheme.backgroundPageOf(ctx),
                             selectedColor: PosTheme.accentBlue,
-                            onSelected: (_) => setDialogState(
-                                () => amountCtl.text = pct.toString()),
+                            onSelected: (_) => setDialogState(() {
+                              amountCtl.text = pct.toString();
+                              pickedReason = null;
+                            }),
                           );
                         }).toList(),
                       ),
@@ -697,7 +742,8 @@ void _showDiscountDialog(
                 onPressed: () {
                   final parsed = double.tryParse(amountCtl.text);
                   if (parsed != null && parsed > 0) {
-                    notifier.applyDiscount(parsed, type: type);
+                    notifier.applyDiscount(parsed,
+                        type: type, reason: pickedReason);
                   }
                   Navigator.of(ctx).pop();
                 },

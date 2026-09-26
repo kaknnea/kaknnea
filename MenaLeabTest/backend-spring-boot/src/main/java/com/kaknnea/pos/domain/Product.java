@@ -107,6 +107,15 @@ public class Product extends BaseEntity {
     @Column(name = "tax_rate", nullable = false)
     private double taxRate;
 
+    /**
+     * Whether this product is taxable at all. OFF keeps {@link #taxRate}
+     * stored (so switching it back on restores the rate) but the product is
+     * never taxed. See {@code TaxCalculator#effectiveRate} for how this
+     * combines with the Global Tax switch.
+     */
+    @Column(name = "tax_enabled", nullable = false)
+    private boolean taxEnabled = true;
+
     @Column(nullable = false)
     private boolean active = true;
 

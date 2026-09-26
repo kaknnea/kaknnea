@@ -65,6 +65,8 @@ public class DiningSessionDtos {
     public static class OpenBill {
         private List<BillItem> items;
         private BigDecimal subtotal;
+        /** Everything taken off the bill before tax — every ticket's own discount — so {@code subtotal - discountAmount + taxAmount = grandTotal}. */
+        private BigDecimal discountAmount;
         private BigDecimal taxAmount;
         private BigDecimal grandTotal;
         private BigDecimal paidAmount;
@@ -159,7 +161,12 @@ public class DiningSessionDtos {
         private List<BillTicketSummary> tickets;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
-        /** The reward's currency value, if one was redeemed on this bill — 0 otherwise. Already subtracted out of {@link #grandTotal}. */
+        /**
+         * Everything taken off this bill before tax — each ticket's own
+         * discount plus any redeemed reward — so {@code subtotal - discountAmount
+         * + taxAmount = grandTotal}. A reward comes off before tax, so it also
+         * lowers {@link #taxAmount}.
+         */
         private BigDecimal discountAmount;
         private BigDecimal grandTotal;
         private BigDecimal amountPaid;
@@ -225,7 +232,7 @@ public class DiningSessionDtos {
         private List<TableBillSection> tables;
         private BigDecimal subtotal;
         private BigDecimal taxAmount;
-        /** The reward's currency value, if one was redeemed on this combined bill — 0 otherwise. Already subtracted out of {@link #grandTotal}. */
+        /** Everything taken off the combined bill before tax — see {@link BillReceiptResponse#discountAmount}. */
         private BigDecimal discountAmount;
         private BigDecimal grandTotal;
         private BigDecimal amountPaid;
@@ -250,6 +257,36 @@ public class DiningSessionDtos {
          */
         private Long customerId;
         private String customerName;
+    }
+
+    /**
+     * Asks what paying these tables' bills would cost if {@code
+     * redeemedRewardId} were redeemed — see {@code SaleService#previewBill}.
+     * Nothing is saved.
+     */
+    @Data
+    public static class BillPreviewRequest {
+        @NotNull
+        private List<Long> sessionIds;
+        /** Null previews the bills as they stand, with no reward. */
+        private Long redeemedRewardId;
+    }
+
+    /**
+     * The bills' totals with the reward's effect included: a reward comes off
+     * before tax, so it lowers the tax too — {@code subtotal - discountAmount
+     * + taxAmount = grandTotal}. {@code balanceDue} is what the customer is
+     * actually asked for, and what payment is validated against.
+     */
+    @Data
+    public static class BillPreviewResponse {
+        private BigDecimal subtotal;
+        private BigDecimal discountAmount;
+        /** The redeemed reward's share of {@link #discountAmount} — 0 when no reward was asked about, or it could not absorb anything. */
+        private BigDecimal rewardAmount;
+        private BigDecimal taxAmount;
+        private BigDecimal grandTotal;
+        private BigDecimal balanceDue;
     }
 
     /**
@@ -372,6 +409,8 @@ public class DiningSessionDtos {
         private List<BillItem> items;
         private List<BillTicketSummary> tickets;
         private BigDecimal subtotal;
+        /** Everything taken off before tax (each ticket's discount, including any redeemed reward's share) — {@code subtotal - discountAmount + taxAmount = grandTotal}. */
+        private BigDecimal discountAmount;
         private BigDecimal taxAmount;
         private BigDecimal grandTotal;
         private BigDecimal paidAmount;

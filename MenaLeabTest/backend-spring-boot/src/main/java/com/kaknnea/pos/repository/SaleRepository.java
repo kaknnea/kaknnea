@@ -37,6 +37,18 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
   @Query("select s from Sale s where s.id = :id")
   Optional<Sale> findByIdForUpdate(@Param("id") Long id);
 
+  /**
+   * Candidate IDs for the stale-IN_PROGRESS-ticket sweep — see
+   * HeldTicketService#autoReleaseIfStillStale. Deliberately unlocked (no
+   * {@code @Lock} here, unlike {@link #findByIdForUpdate}) and returns bare
+   * IDs, not entities: this is just a snapshot to iterate over, and every
+   * candidate gets re-verified fresh under its own row lock before anything
+   * is actually changed, since this list can already be stale itself by
+   * the time the sweep gets to it.
+   */
+  @Query("select s.id from Sale s where s.status = 'IN_PROGRESS' and s.lastActivityAt < :cutoff")
+  List<Long> findStaleInProgressTicketIds(@Param("cutoff") Instant cutoff);
+
   @Query("SELECT s FROM Sale s WHERE s.customer.id = :customerId AND s.status = :status ORDER BY s.creditDueAt ASC NULLS LAST, s.createdAt ASC")
   List<Sale> findByCustomerIdAndStatusOrderByCreditDueAtAscCreatedAtAsc(@Param("customerId") Long customerId,
       @Param("status") String status);
@@ -277,6 +289,22 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
    * class doc comment for why that live feed has no replay of its own.
    */
   List<Sale> findAllByAcceptanceStatusOrderByCreatedAtAsc(String acceptanceStatus);
+
+  /**
+   * Open orders the waiter app shows as "Submitted"/"Accepted": still on hold,
+   * past or awaiting staff review, and with NO kitchen ticket yet. An order
+   * whose acceptanceStatus stays ACCEPTED after its kitchen ticket exists is
+   * excluded here (it shows as that ticket instead) — which is why this asks
+   * the database, rather than the app matching sales to a full ticket list.
+   */
+  @Query("""
+      select s from Sale s
+      where s.status = 'HOLD'
+        and s.acceptanceStatus in ('SUBMITTED', 'ACCEPTED')
+        and not exists (select 1 from KitchenTicket kt where kt.sale = s)
+      order by s.createdAt asc, s.id asc
+      """)
+  List<Sale> findAwaitingKitchenTicket();
 
   /**
    * How much of each product is currently claimed by still-open Sales

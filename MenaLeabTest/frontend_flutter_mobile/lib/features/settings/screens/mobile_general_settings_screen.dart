@@ -62,6 +62,7 @@ class _MobileGeneralSettingsScreenState
   String? _currency;
   bool _requireShiftForSales = false;
   bool _showKhqr = false;
+  bool _kitchenSendEnabled = true;
   bool _loaded = false;
   bool _loading = true;
   bool _saving = false;
@@ -90,6 +91,7 @@ class _MobileGeneralSettingsScreenState
       _currency = (general['currency'] as String?)?.toUpperCase();
       _requireShiftForSales = general['requireShiftForSales'] as bool? ?? false;
       _showKhqr = general['showKhqr'] as bool? ?? false;
+      _kitchenSendEnabled = general['kitchenSendEnabled'] as bool? ?? true;
       _loaded = true;
     } catch (e) {
       _error = e;
@@ -121,6 +123,7 @@ class _MobileGeneralSettingsScreenState
         'receiptFooter': currentFooter,
         'showKhqr': _showKhqr,
         'requireShiftForSales': _requireShiftForSales,
+        'kitchenSendEnabled': _kitchenSendEnabled,
       });
       ref.invalidate(currencyCodeProvider);
       if (mounted) {
@@ -279,6 +282,13 @@ class _MobileGeneralSettingsScreenState
                   title: Text(l10n.settingsShowKhqrOnReceipts),
                   value: _showKhqr,
                   onChanged: (v) => setState(() => _showKhqr = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.settingsKitchenSendTitle),
+                  subtitle: Text(l10n.settingsKitchenSendHint),
+                  value: _kitchenSendEnabled,
+                  onChanged: (v) => setState(() => _kitchenSendEnabled = v),
                 ),
                 const SizedBox(height: PosTheme.spacingLg),
                 FilledButton(

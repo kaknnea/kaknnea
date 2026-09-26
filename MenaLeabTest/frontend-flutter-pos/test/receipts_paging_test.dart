@@ -70,8 +70,10 @@ class _ShiftService extends SaleService {
   }
 
   @override
-  Future<List<SaleResponse>> listSales({String? query, String? status}) async {
-    calls.add('listSales(status=$status)');
+  Future<List<SaleResponse>> listSales({String? query, String? status, DateTime? dateFrom, DateTime? dateTo}) async {
+    calls.add(dateFrom != null
+        ? 'listSales(dateFrom=${dateFrom.toUtc().toIso8601String()}, dateTo=${dateTo!.toUtc().toIso8601String()})'
+        : 'listSales(status=$status)');
     return status == null
         ? sales
         : sales.where((s) => s.status == status).toList();
@@ -469,6 +471,36 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets(
+        'initialDate (drilling into a Sales Summary Daily Breakdown row) '
+        'loads that single day instead of the current shift', (tester) async {
+      final service = _ShiftService(3);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [saleServiceProvider.overrideWithValue(service)],
+        child: MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: ReceiptsScreen(initialDate: DateTime(2026, 9, 17)),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      // The current-shift endpoint must never be hit for a date-filtered
+      // open — only the date-ranged listSales call.
+      expect(service.calls.where((c) => c.startsWith('whole') || c.startsWith('page')), isEmpty);
+      // Expected value computed the same way (local midnight -> UTC), not
+      // hardcoded, so this doesn't depend on the test machine's timezone.
+      final expectedFrom = DateTime(2026, 9, 17).toUtc().toIso8601String();
+      final expectedTo =
+          DateTime(2026, 9, 18).toUtc().toIso8601String();
+      expect(
+        service.calls,
+        contains('listSales(dateFrom=$expectedFrom, dateTo=$expectedTo)'),
+      );
+      // AppBar reflects which day is being shown.
+      expect(find.textContaining('17/09/2026'), findsOneWidget);
     });
 
     testWidgets(

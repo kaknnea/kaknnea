@@ -413,6 +413,43 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
     }
   }
 
+  /// Every sale created on [day] (local calendar date, time-of-day ignored)
+  /// — used when drilling into a single row of the Sales Summary report's
+  /// Daily Breakdown (see `mobile_sales_summary_screen.dart`), so tapping
+  /// "2026-09-17" shows exactly that day's orders rather than the current
+  /// shift's. [day]'s local midnight through the next day's local midnight
+  /// (exclusive) is sent as UTC, matching `SaleRepository#findFiltered`'s
+  /// `createdAt >= dateFrom AND createdAt < dateTo`. Ported from
+  /// `frontend-flutter-pos`'s own copy of this method.
+  Future<void> loadSalesForDate(DateTime day) async {
+    _pagedMode = false;
+    state = state.copyWith(
+      loading: true,
+      clearError: true,
+      hasMore: false,
+      isLoadingMore: false,
+    );
+    final requestId = ++_requestId;
+    final from = DateTime(day.year, day.month, day.day);
+    final to = from.add(const Duration(days: 1));
+    try {
+      final sales = await _service.listSales(dateFrom: from, dateTo: to);
+      if (requestId != _requestId) return;
+      state = state.copyWith(
+        loading: false,
+        sales: sales,
+        clearSelectedReceipt: sales.isEmpty,
+      );
+    } catch (e) {
+      if (requestId != _requestId) return;
+      state = state.copyWith(
+        loading: false,
+        error: e.toString(),
+        clearSelectedReceipt: true,
+      );
+    }
+  }
+
   void setSearchQuery(String query) {
     final value = query.trim();
     state = state.copyWith(

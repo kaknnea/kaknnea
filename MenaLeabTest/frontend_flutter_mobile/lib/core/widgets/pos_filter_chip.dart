@@ -37,6 +37,10 @@ class PosFilterChip extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            // Centers the label when a caller stretches this chip to fill a
+            // wider box (e.g. Expanded in a segmented-style toggle) — a
+            // no-op at the chip's own natural (shrink-wrapped) size.
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: fill,
               borderRadius: BorderRadius.circular(PosTheme.radiusPill),

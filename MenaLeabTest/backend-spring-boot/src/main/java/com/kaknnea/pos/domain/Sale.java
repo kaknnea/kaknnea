@@ -75,6 +75,21 @@ public class Sale extends BaseEntity {
     @Column(name = "closed_reason", length = 255)
     private String closedReason;
 
+    /**
+     * Last time this ticket was actually touched by a hold/resume/edit —
+     * distinct from {@link #getUpdatedAt()}, which every save on this
+     * entity bumps (pay, void, restore, split/merge, ...) regardless of
+     * whether it has anything to do with staleness. Only meaningful while
+     * {@link #status} is {@code IN_PROGRESS}; the scheduled sweep in
+     * HeldTicketService#autoReleaseIfStillStale compares it against the
+     * configured timeout to recover a ticket whose resuming terminal
+     * disappeared. Cleared (null) whenever the ticket leaves IN_PROGRESS
+     * (manual or automatic release, re-hold, pay) so a later resume starts
+     * counting fresh instead of inheriting a stale-looking leftover value.
+     */
+    @Column(name = "last_activity_at")
+    private Instant lastActivityAt;
+
     @Column(name = "credit_term_days")
     private Integer creditTermDays;
 
@@ -173,11 +188,31 @@ public class Sale extends BaseEntity {
     @Column(name = "invoice_discount", nullable = false, precision = 18, scale = 2)
     private BigDecimal invoiceDiscount = BigDecimal.ZERO;
 
+    /** Blended effective rate (tax / taxable) — display only; each line carries the rate it was actually taxed at. */
     @Column(name = "tax_rate", nullable = false)
     private double taxRate;
 
     @Column(name = "tax_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal taxAmount;
+
+    /**
+     * Legacy — superseded by {@link #taxMode}; kept computed-equivalent
+     * ({@code taxMode != NONE}) so an old caller reading it still gets a
+     * sensible answer, but nothing prices or displays a sale from it anymore.
+     */
+    @Column(name = "global_tax_enabled", nullable = false)
+    private boolean globalTaxEnabled = true;
+
+    /**
+     * Which Tax Mode this sale was priced under — {@code "NONE"}, {@code
+     * "PER_ITEM"} or {@code "GLOBAL"} (see {@code TaxCalculator.TaxMode}),
+     * frozen at pricing time. Every line's own {@code taxRate}/{@code
+     * taxAmount} already fully captures what was actually charged; this is
+     * for a reader to see at a glance why (e.g. "every line the same rate"
+     * could be either PER_ITEM coincidence or GLOBAL — this says which).
+     */
+    @Column(name = "tax_mode", nullable = false, length = 20)
+    private String taxMode = "PER_ITEM";
 
     @Column(name = "grand_total", nullable = false, precision = 18, scale = 2)
     private BigDecimal grandTotal;

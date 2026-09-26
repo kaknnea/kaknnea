@@ -190,7 +190,8 @@ class CartView extends StatelessWidget {
                         : 'Reward: ${cart.redeemedRewardNameEn}',
                     '-${_money(cart.loyaltyAmount)}',
                   ),
-                _totalsRow('Tax', _money(cart.taxAmount)),
+                // Only when tax is actually charged — never a useless "Tax 0" row.
+                if (cart.taxAmount > 0) _totalsRow('Tax', _money(cart.taxAmount)),
                 const Divider(height: 24),
                 _totalsRow('Total', _money(cart.total), emphasize: true),
                 const SizedBox(height: 16),

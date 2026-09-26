@@ -16,6 +16,7 @@ import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/settings_service.dart';
+import '../utils/held_order_totals.dart';
 import '../utils/held_ticket_session_grouping.dart';
 import '../widgets/bill_preview_screen.dart';
 import '../widgets/customer_picker_dialog.dart';
@@ -190,13 +191,11 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
   Future<ReceiptViewModel?> _buildBillReceipt(HeldOrder ticket) async {
     final items = ticket.cartItems ?? const <CartItem>[];
     try {
-      final subtotal = items.fold(0.0, (sum, i) => sum + i.lineTotal);
-      final taxAmount = items.fold(
-          0.0,
-          (sum, i) =>
-              sum +
-              (i.lineTotal - (i.discountAmount ?? 0) * i.qty) *
-                  i.product.taxRate);
+      // The ticket's own priced breakdown — the backend's stored figures, else
+      // the same calculation the cart uses — never tax re-derived here from the
+      // products (a resumed ticket's lines are priced as they were saved, and the
+      // cart-level discount comes off before tax).
+      final totals = heldOrderTotals(ticket);
 
       Map<String, dynamic>? company;
       try {
@@ -219,9 +218,10 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
       return ReceiptViewModel.fromCart(
         language: language,
         l10n: l10n,
-        total: subtotal + taxAmount,
-        subtotal: subtotal,
-        taxAmount: taxAmount,
+        total: totals.total,
+        subtotal: totals.subtotal + totals.itemDiscounts,
+        discountAmount: totals.itemDiscounts + totals.discount,
+        taxAmount: totals.tax,
         items: items,
         paidAmount: 0,
         invoiceNumber:
@@ -263,6 +263,68 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
             BillPreviewScreen(receipt: receipt, ticketId: ticket.id),
       ),
     );
+  }
+
+  /// Manager/admin recovery for a ticket stuck `in_progress` — see
+  /// HeldTicketNotifier#releaseInProgressTicket. Confirms first (this
+  /// forcibly takes the ticket away from whatever terminal last had it
+  /// checked out, so it's not undo-able the way Restore-on-a-list-item is),
+  /// then releases it back to HOLD and reports success/failure.
+  Future<void> _confirmAndRelease(HeldOrder ticket) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.l10n.openTicketPageReleaseDialogTitle),
+        content: Text(context.l10n.openTicketPageReleaseDialogMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(context.l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: PosTheme.primaryGreen),
+            child: Text(context.l10n.openTicketPageReleaseAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final ok =
+        await ref.read(heldTicketProvider.notifier).releaseInProgressTicket(ticket);
+    if (!mounted) return;
+    if (ok) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.openTicketPageReleaseSuccess),
+          backgroundColor: PosTheme.primaryGreen,
+        ),
+      );
+    } else {
+      final error = ref.read(heldTicketProvider).error ?? '';
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.openTicketPageReleaseFailed(error)),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+    }
+  }
+
+  /// Only OWNER/MANAGER/ADMIN may force-release a stuck ticket — mirrors
+  /// the backend's own `hasAnyRole('OWNER','MANAGER','ADMIN')` guard on
+  /// `POST /api/pos/open-tickets/{id}/release` (see
+  /// `_receiptsExpansionMenu`'s doc comment in `_pos_drawer.dart` for the
+  /// same role-gating pattern elsewhere in this app). An ordinary cashier
+  /// simply never sees the stuck-tickets section at all.
+  bool _canReleaseStuckTickets(WidgetRef ref) {
+    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
+    return roles.contains('OWNER') ||
+        roles.contains('MANAGER') ||
+        roles.contains('ADMIN');
   }
 
   @override
@@ -359,6 +421,11 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                   ),
                 ],
               ),
+            ),
+          if (_canReleaseStuckTickets(ref) && state.inProgressTickets.isNotEmpty)
+            _StuckTicketsSection(
+              tickets: state.inProgressTickets,
+              onRelease: _confirmAndRelease,
             ),
           Expanded(
             child: state.loading
@@ -583,11 +650,10 @@ class _TicketCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final itemCount = ticket.cartItems?.length ?? 0;
-    final total = ticket.cartItems?.fold<double>(
-          0,
-          (sum, item) => sum + item.lineTotal,
-        ) ??
-        0;
+    // The shared held-ticket total (discount and tax included), so this card
+    // shows the same amount as the Held Tickets dialog and the cart it was
+    // held from.
+    final total = heldOrderTotal(ticket);
     final timeAgo = _timeAgo(context, ticket.createdAt);
     final cur = watchCurrency(ref);
 
@@ -733,21 +799,132 @@ class _TicketCard extends ConsumerWidget {
     );
   }
 
-  String? _timeAgo(BuildContext context, String? dateStr) {
-    if (dateStr == null) return null;
-    try {
-      final dt = DateTime.parse(dateStr);
-      final diff = DateTime.now().difference(dt);
-      if (diff.inMinutes < 1) return context.l10n.openTicketPageJustNow;
-      if (diff.inMinutes < 60) {
-        return context.l10n.openTicketPageMinutesAgo(diff.inMinutes);
-      }
-      if (diff.inHours < 24) {
-        return context.l10n.openTicketPageHoursAgo(diff.inHours);
-      }
-      return context.l10n.openTicketPageDaysAgo(diff.inDays);
-    } catch (_) {
-      return null;
+  String? _timeAgo(BuildContext context, String? dateStr) =>
+      ticketTimeAgo(context, dateStr);
+}
+
+/// Shared by [_TicketCard] and [_StuckTicketsSection] — relative time label
+/// ("Just now", "5m ago", ...) for a ticket's `createdAt`/last-touched
+/// timestamp.
+String? ticketTimeAgo(BuildContext context, String? dateStr) {
+  if (dateStr == null) return null;
+  try {
+    final dt = DateTime.parse(dateStr);
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return context.l10n.openTicketPageJustNow;
+    if (diff.inMinutes < 60) {
+      return context.l10n.openTicketPageMinutesAgo(diff.inMinutes);
     }
+    if (diff.inHours < 24) {
+      return context.l10n.openTicketPageHoursAgo(diff.inHours);
+    }
+    return context.l10n.openTicketPageDaysAgo(diff.inDays);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Manager/admin-only section listing tickets stuck `in_progress` (see
+/// [HeldTicketState.inProgressTickets]) with a Release action for each —
+/// the recovery path for a ticket whose terminal disappeared mid-resume.
+/// Only ever built when the current user's role passes
+/// `_OpenTicketPageState._canReleaseStuckTickets`, so an ordinary cashier
+/// never sees this section at all.
+class _StuckTicketsSection extends StatelessWidget {
+  const _StuckTicketsSection({required this.tickets, required this.onRelease});
+
+  final List<HeldOrder> tickets;
+  final void Function(HeldOrder ticket) onRelease;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: PosTheme.warningAmber.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        border: Border.all(color: PosTheme.warningAmber.withOpacity(0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded,
+                  size: 18, color: PosTheme.warningAmber),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.l10n.openTicketPageStuckTicketsSectionTitle,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.openTicketPageStuckTicketsSectionSubtitle,
+            style: TextStyle(fontSize: 12, color: PosTheme.textHint),
+          ),
+          const SizedBox(height: 8),
+          ...tickets.map((ticket) => _StuckTicketTile(
+                ticket: ticket,
+                onRelease: () => onRelease(ticket),
+              )),
+        ],
+      ),
+    );
+  }
+}
+
+class _StuckTicketTile extends StatelessWidget {
+  const _StuckTicketTile({required this.ticket, required this.onRelease});
+
+  final HeldOrder ticket;
+  final VoidCallback onRelease;
+
+  @override
+  Widget build(BuildContext context) {
+    final itemCount = ticket.cartItems?.length ?? 0;
+    final timeAgo = ticketTimeAgo(context, ticket.createdAt);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: context.l10n
+                        .openTicketPageTicketNumber(ticket.id.toString()),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (ticket.table?.displayName != null)
+                    TextSpan(text: '  ·  ${ticket.table!.displayName}'),
+                  if (itemCount > 0)
+                    TextSpan(
+                        text:
+                            '  ·  ${context.l10n.openTicketPageItemCount(itemCount)}'),
+                  if (timeAgo != null) TextSpan(text: '  ·  $timeAgo'),
+                ],
+              ),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          OutlinedButton(
+            onPressed: onRelease,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: PosTheme.primaryGreen,
+              side: BorderSide(color: PosTheme.primaryGreen),
+            ),
+            child: Text(context.l10n.openTicketPageReleaseAction),
+          ),
+        ],
+      ),
+    );
   }
 }

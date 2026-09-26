@@ -20,6 +20,7 @@ import '../services/settings_service.dart';
 import '../services/print_service.dart';
 import '../providers/cart_provider.dart';
 import '../providers/dining_session_provider.dart';
+import '../services/dining_session_service.dart';
 import '../providers/held_ticket_provider.dart';
 import '../providers/waiting_ticket_provider.dart' as waiting;
 import '../models/cart_models.dart';
@@ -30,6 +31,7 @@ import '../services/printing/receipt_view_model.dart';
 import '../utils/auto_print_runner.dart';
 import '../utils/credit_status.dart';
 import '../widgets/receipt_preview_screen.dart';
+import '../widgets/customer_picker_dialog.dart';
 import '../widgets/reward_picker_dialog.dart';
 import '../providers/customer_display_provider.dart';
 import '../providers/customer_provider.dart';
@@ -280,6 +282,14 @@ class PaymentScreen extends ConsumerStatefulWidget {
   /// already correct. Always set alongside [sessionId]/[sessionIds].
   final double? sessionSubtotal;
 
+  /// True when [customerId] was chosen deliberately BEFORE this screen opened
+  /// and must not be changed here — a table's "Credit" button picks who owes
+  /// the bill first (`DiningSessionTicketCard._openSessionCredit`), so the
+  /// customer button that a plain "Pay Bill" offers is hidden. Defaults to
+  /// false, which is Pay Bill: the customer is only the first ticket's, and
+  /// the cashier may replace it.
+  final bool customerLocked;
+
   const PaymentScreen({
     super.key,
     required this.total,
@@ -292,6 +302,7 @@ class PaymentScreen extends ConsumerStatefulWidget {
     this.sessionIds,
     this.sessionItems,
     this.sessionSubtotal,
+    this.customerLocked = false,
   });
 
   @override
@@ -337,6 +348,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   double _completedSessionSubtotal = 0;
   double _completedSessionTaxAmount = 0;
 
+  /// The single table this session settlement was for — set from
+  /// `SessionBillReceipt`/`SessionCreditReceipt.tableNumber`. Null for a
+  /// combined multi-table settlement, which shows each table's own heading
+  /// via [_completedTableSections] (`ReceiptViewModel.tableGroups`) instead
+  /// of a single top-of-receipt "Table" row.
+  String? _completedSessionTableNumber;
+
   /// Customer loyalty on a session-level bill payment — see
   /// SessionBillReceipt/CombinedBillReceipt (backend LoyaltyService,
   /// applied bill-wide by SaleService#applyRewardAcrossBill). Zero/null
@@ -377,6 +395,37 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// cleared between session payments. Null outside session mode.
   Reward? _sessionRedeemedReward;
   double _sessionLoyaltyAmount = 0;
+
+  /// A session/combined bill's tax and its discount (the tickets' own
+  /// discounts, not the reward) — session mode has no cart to price them from,
+  /// so they come from the backend's bill preview ([_refreshSessionBill]).
+  double _sessionTaxAmount = 0;
+  double _sessionDiscountAmount = 0;
+
+  /// The customer picked with the customer button on a single table's Pay
+  /// Bill (see [_canPickCustomer]). It replaces [PaymentScreen.customerId] —
+  /// the first customer found on the table's tickets — for everything on this
+  /// screen (loyalty, Pay Later, the payment itself), and once the payment
+  /// succeeds the backend re-attaches it to EVERY ticket of the bill, so it
+  /// overrides whichever customers those tickets had. Null until the cashier
+  /// picks one; leaving it null keeps the tickets' customers exactly as they
+  /// were before this button existed.
+  int? _pickedCustomerId;
+
+  /// The customer this payment is for: the one picked on this screen, else
+  /// whoever the caller passed in ([PaymentScreen.customerId]).
+  int? get _effectiveCustomerId => _pickedCustomerId ?? widget.customerId;
+
+  /// Only a single table's Pay Bill offers the customer button. A combined
+  /// multi-table payment settles who is paying before it opens this screen
+  /// (`combined_bill_customer_screen.dart`), a walk-in sale picks its
+  /// customer on the cart (`cart_panel.dart`), and a table's Credit already
+  /// chose who owes the bill before opening this screen
+  /// ([PaymentScreen.customerLocked]).
+  bool get _canPickCustomer =>
+      widget.sessionId != null &&
+      widget.sessionIds == null &&
+      !widget.customerLocked;
 
   // Cash tendered by the customer for a full-amount cash payment, converted
   // into the store's currency (`_currency`). `_displayTotal` already
@@ -566,6 +615,45 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }).catchError((_) {});
 
     _broadcastAmountDue();
+    if (_isSessionMode) _refreshSessionBill();
+  }
+
+  /// Session/combined mode has no local cart to price from, so the bill's
+  /// discount and tax — and, with [reward], what redeeming it really saves —
+  /// come from the backend. A reward comes off the price before tax, so it
+  /// lowers the tax as well: taking the reward's raw value off the tax-inclusive
+  /// total would ask the customer for more than the backend records.
+  ///
+  /// Silent when there is no preview (an offline/older backend): the screen
+  /// keeps what it already shows and the payment itself is still validated by
+  /// the backend.
+  Future<void> _refreshSessionBill({Reward? reward}) async {
+    final ids = widget.sessionIds ?? <int>[widget.sessionId!];
+    BillPreview? preview;
+    try {
+      preview = await ref
+          .read(diningSessionServiceProvider)
+          .previewBill(ids, redeemedRewardId: reward?.id);
+    } catch (_) {
+      return;
+    }
+    if (!mounted || preview == null) return;
+    // The reward was changed or cleared while this was in flight.
+    if (_sessionRedeemedReward?.id != reward?.id) return;
+
+    final BillPreview p = preview;
+    final changed = (p.balanceDue - _displayTotal).abs() > 0.004;
+    setState(() {
+      _displayTotal = p.balanceDue;
+      _sessionTaxAmount = p.taxAmount;
+      _sessionDiscountAmount =
+          (p.discountAmount - p.rewardAmount).clamp(0.0, double.infinity);
+      if (reward != null) _sessionLoyaltyAmount = p.rewardAmount;
+    });
+    if (changed) {
+      _resetSplits();
+      _broadcastAmountDue();
+    }
   }
 
   /// Tells the paired customer display the current amount due, including
@@ -713,7 +801,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// prompt) — see `cart_panel.dart`'s `_CustomerPickerDialog`, which is
   /// where `widget.customerId` actually gets set before this screen opens.
   Future<void> _startCreditSale() async {
-    if (widget.customerId == null) {
+    if (_effectiveCustomerId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text(context.l10n.paymentScreenCreditRequiresCustomer)),
@@ -899,16 +987,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final request = <String, dynamic>{
         'lines': widget.saleLines ?? [],
         'clientRef': _clientRef,
-        if (widget.customerId != null) 'customerId': widget.customerId,
+        if (_effectiveCustomerId != null) 'customerId': _effectiveCustomerId,
         if (widget.tableId != null) 'tableId': widget.tableId,
         'orderMode': _getOrderModeFromCart(),
         if (payments.isNotEmpty) 'payments': payments,
         // Tax is per-product now — the backend derives it entirely from
-        // each line's own product (see SaleService.computeLineTaxes), so
+        // each line's own product (see the backend's TaxCalculator), so
         // there's no cart-wide rate to send. The invoice discount still
         // needs to be told explicitly, same as before.
         if (cartSnapshot.discountAmount > 0)
           'invoiceDiscount': cartSnapshot.discountAmount,
+        if (cartSnapshot.discountAmount > 0 &&
+            cartSnapshot.discountReason != null)
+          'discountReason': cartSnapshot.discountReason,
         // The backend recomputes this reward's actual discount value itself
         // (LoyaltyService#applyReward) rather than trusting a client-sent
         // amount — only the id needs to travel here. cart.loyalty (already
@@ -928,6 +1019,31 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ? await saleService.updateSale(widget.heldTicketId!, request)
           : await saleService.createSale(request);
       final saleId = saleResponse.id;
+
+      // The backend has now priced the sale. If its total differs from the
+      // amount this screen has been asking the customer for — a catalog cached
+      // before a tax setting changed elsewhere, say — take the backend's number
+      // and stop: never collect an amount that differs from the sale that was
+      // recorded. Charging again re-uses the same clientRef, so it lands on
+      // this same sale.
+      if ((saleResponse.grandTotal - _displayTotal).abs() > 0.005) {
+        if (mounted) {
+          setState(() {
+            _displayTotal = saleResponse.grandTotal;
+            _isSubmitting = false;
+          });
+          _resetSplits();
+          _broadcastAmountDue();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(context.l10n.paymentScreenTotalChanged(
+                  formatAmount(saleResponse.grandTotal, _currency))),
+              backgroundColor: PosTheme.warningAmber,
+            ),
+          );
+        }
+        return;
+      }
 
       // Save cart items before clearing (for receipt preview).
       _savedSaleItems = saleItems;
@@ -993,8 +1109,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // this screen's own loyalty section) reads it via customerByIdProvider,
       // which caches its result until invalidated. Without this, the old
       // balance keeps showing everywhere until the app restarts.
-      if (widget.customerId != null) {
-        ref.invalidate(customerByIdProvider(widget.customerId!));
+      if (_effectiveCustomerId != null) {
+        ref.invalidate(customerByIdProvider(_effectiveCustomerId!));
       }
 
       // Update UI to completed state
@@ -1066,15 +1182,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           .toList();
       // The backend recomputes the reward's actual discount itself
       // (LoyaltyService#applyReward) same as the single-sale path — only
-      // the id needs to travel here. customerId lets the backend attach a
-      // freshly-picked customer to every billable Sale on the bill that
-      // doesn't already have one (see PayRequest#customerId's doc comment).
+      // the id needs to travel here. customerId is the customer this bill is
+      // for — the backend attaches it to every billable Sale on the bill,
+      // replacing whichever customers those tickets had (see
+      // PayRequest#customerId's doc comment).
       final redeemedRewardId = _sessionRedeemedReward?.id;
 
       final sessionIds = widget.sessionIds;
       if (sessionIds != null) {
         await _submitCombinedPayment(sessionIds, payments,
-            customerId: widget.customerId, redeemedRewardId: redeemedRewardId);
+            customerId: _effectiveCustomerId, redeemedRewardId: redeemedRewardId);
         return;
       }
 
@@ -1083,14 +1200,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           await ref.read(diningSessionsProvider.notifier).payOpenBill(
                 sessionId,
                 payments,
-                customerId: widget.customerId,
+                customerId: _effectiveCustomerId,
                 redeemedRewardId: redeemedRewardId,
               );
 
       if (!mounted) return;
 
-      if (widget.customerId != null) {
-        ref.invalidate(customerByIdProvider(widget.customerId!));
+      if (_effectiveCustomerId != null) {
+        ref.invalidate(customerByIdProvider(_effectiveCustomerId!));
       }
 
       setState(() {
@@ -1108,6 +1225,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         _completedSessionItems = receipt.items;
         _completedTickets = receipt.tickets;
         _completedTableSections = null;
+        _completedSessionTableNumber = receipt.tableNumber;
         _completedSessionSubtotal = receipt.subtotal;
         _completedSessionTaxAmount = receipt.taxAmount;
         _completedSessionDiscountAmount = receipt.discountAmount;
@@ -1166,8 +1284,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
     if (!mounted) return;
 
-    if (widget.customerId != null) {
-      ref.invalidate(customerByIdProvider(widget.customerId!));
+    if (_effectiveCustomerId != null) {
+      ref.invalidate(customerByIdProvider(_effectiveCustomerId!));
     }
 
     setState(() {
@@ -1185,6 +1303,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       _completedSessionItems = receipt.allItems;
       _completedTickets = null;
       _completedTableSections = receipt.tables;
+      // Multi-table: each table gets its own heading via
+      // _completedTableSections instead of one top-of-receipt Table row.
+      _completedSessionTableNumber = null;
       _completedSessionSubtotal = receipt.subtotal;
       _completedSessionTaxAmount = receipt.taxAmount;
       _completedSessionDiscountAmount = receipt.discountAmount;
@@ -1281,13 +1402,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final request = <String, dynamic>{
         'lines': widget.saleLines ?? [],
         'clientRef': _clientRef,
-        'customerId': widget.customerId,
+        'customerId': _effectiveCustomerId,
         if (widget.tableId != null) 'tableId': widget.tableId,
         'orderMode': _getOrderModeFromCart(),
         // Tax is per-product now — nothing to send (see the other
         // createSale call site's comment above).
         if (cartSnapshot.discountAmount > 0)
           'invoiceDiscount': cartSnapshot.discountAmount,
+        if (cartSnapshot.discountAmount > 0 &&
+            cartSnapshot.discountReason != null)
+          'discountReason': cartSnapshot.discountReason,
         if (cartSnapshot.redeemedRewardId != null)
           'redeemedRewardId': cartSnapshot.redeemedRewardId,
       };
@@ -1392,7 +1516,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final receipt =
           await ref.read(diningSessionsProvider.notifier).creditOpenBill(
                 sessionId,
-                customerId: widget.customerId!,
+                customerId: _effectiveCustomerId!,
                 dueDate: _isoDate(dueDate),
                 expiresAt: expiresAt != null ? _isoDate(expiresAt) : null,
                 notes: (notes != null && notes.isNotEmpty) ? notes : null,
@@ -1422,6 +1546,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         _completedSessionItems = receipt.items;
         _completedTickets = receipt.tickets;
         _completedTableSections = null;
+        _completedSessionTableNumber = receipt.tableNumber;
         _completedSessionSubtotal = receipt.subtotal;
         _completedSessionTaxAmount = receipt.taxAmount;
         _completedSessionCustomerName = receipt.customerName;
@@ -1472,7 +1597,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final receipt =
           await ref.read(diningSessionsProvider.notifier).creditCombined(
                 sessionIds,
-                customerId: widget.customerId!,
+                customerId: _effectiveCustomerId!,
                 dueDate: _isoDate(dueDate),
                 expiresAt: expiresAt != null ? _isoDate(expiresAt) : null,
                 notes: (notes != null && notes.isNotEmpty) ? notes : null,
@@ -1499,6 +1624,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         _completedSessionItems = receipt.allItems;
         _completedTickets = null;
         _completedTableSections = receipt.tables;
+        // Multi-table: each table gets its own heading via
+        // _completedTableSections instead of one top-of-receipt Table row.
+        _completedSessionTableNumber = null;
         _completedSessionSubtotal = receipt.subtotal;
         _completedSessionTaxAmount = receipt.taxAmount;
         _completedSessionCustomerName = receipt.customerName;
@@ -1675,7 +1803,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       invoiceNumber: sale.invoiceNumber,
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
       currency: sale.currency ?? _currency,
-      tableNumber: null,
+      tableNumber: _completedSessionTableNumber,
       saleDate: formatReceiptDate(DateTime.now()),
       saleTime: formatReceiptTime(DateTime.now()),
       // Same live rate the on-screen session receipt uses (see the
@@ -1832,9 +1960,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // [PaymentScreen.sessionSubtotal]'s doc comment.
     final displaySubtotal =
         _isSessionMode ? (widget.sessionSubtotal ?? 0) : cart.total;
-    final displayDiscount = _isSessionMode ? 0.0 : cart.discountAmount;
+    final displayDiscount =
+        _isSessionMode ? _sessionDiscountAmount : cart.discountAmount;
     final displayLoyalty =
         _isSessionMode ? _sessionLoyaltyAmount : cart.loyalty;
+    final displayTax = _isSessionMode ? _sessionTaxAmount : cart.taxAmount;
 
     return Row(
       children: [
@@ -1896,11 +2026,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       _calcRow(context.l10n.loyaltyRewardDiscountLabel,
                           '-${formatAmount(displayLoyalty, _currency)}',
                           valueColor: PosTheme.errorRed),
+                    // Only when tax is actually charged.
+                    if (displayTax > 0)
+                      _calcRow(context.l10n.cartTax,
+                          formatAmount(displayTax, _currency)),
                     const Divider(height: 16),
                     _calcRow(context.l10n.cartTotal,
                         formatAmount(_displayTotal, _currency),
                         bold: true, large: true),
-                    if (widget.customerId != null)
+                    if (_canPickCustomer) _buildSessionCustomerButton(),
+                    if (_effectiveCustomerId != null)
                       _buildLoyaltySection(cart, displaySubtotal),
                   ]),
                 ),
@@ -2055,6 +2190,75 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         ]),
       );
 
+  /// The customer button on a single table's Pay Bill (see
+  /// [_canPickCustomer]): shows whoever this bill is for — the first ticket's
+  /// customer unless another was picked — or "Select customer" when no ticket
+  /// has one, and opens the customer picker. Picking is optional; leaving it
+  /// alone changes nothing.
+  Widget _buildSessionCustomerButton() {
+    final lang = ref.watch(appLanguageProvider);
+    final customerId = _effectiveCustomerId;
+    final String label;
+    if (customerId == null) {
+      label = context.l10n.cartSelectCustomer;
+    } else {
+      final fallback = context.l10n.cartPanelCustomerFallback('$customerId');
+      label = ref.watch(customerByIdProvider(customerId)).when(
+            data: (customer) => customer?.localizedName(lang) ?? fallback,
+            loading: () => fallback,
+            error: (_, __) => fallback,
+          );
+    }
+    // Not once the payment has started — a reward, a card approval or a
+    // split may already be tied to whoever the bill was for.
+    final enabled = _paymentState == PaymentState.idle && !_isSubmitting;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const ValueKey('payment-session-customer-button'),
+          icon: const Icon(Icons.person_outline, size: 18),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          onPressed: enabled ? _pickSessionCustomer : null,
+          style: _outlinedActionStyle(context),
+        ),
+      ),
+    );
+  }
+
+  /// Opens the customer picker for [_buildSessionCustomerButton] and makes
+  /// the pick the customer of this bill. Cancelling changes nothing, and the
+  /// picker hides "Walk-in (no customer)" — a customer already on a ticket
+  /// can be replaced, not removed.
+  Future<void> _pickSessionCustomer() async {
+    final result =
+        await showCustomerPickerDialog(context, ref, allowWalkIn: false);
+    if (!mounted || result == null || result.customerId == null) return;
+    final picked = result.customerId!;
+    if (picked == _effectiveCustomerId) return;
+
+    // A reward redeemed for the previous customer was paid for with THEIR
+    // points and can't move to someone else — take it back off the bill
+    // (same as the "clear reward" button) before switching.
+    final hadReward = _sessionRedeemedReward != null;
+    final refund = hadReward ? _sessionLoyaltyAmount : 0.0;
+    setState(() {
+      _pickedCustomerId = picked;
+      if (hadReward) {
+        _sessionRedeemedReward = null;
+        _sessionLoyaltyAmount = 0;
+        _displayTotal += refund;
+      }
+    });
+    ref.invalidate(customerByIdProvider(picked));
+    if (hadReward) {
+      _resetSplits();
+      _broadcastAmountDue();
+      _refreshSessionBill();
+    }
+  }
+
   /// Points balance + redeem/remove-reward row, shown only once a customer
   /// is attached (checkout can't redeem points for a walk-in). Resolves the
   /// live balance via [customerByIdProvider] rather than trusting any
@@ -2069,7 +2273,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// [displaySubtotal] (not `cart.total`) is what a PERCENT reward's
   /// discount must be resolved against for this bill.
   Widget _buildLoyaltySection(CartState cart, double displaySubtotal) {
-    final customerAsync = ref.watch(customerByIdProvider(widget.customerId!));
+    final customerAsync = ref.watch(customerByIdProvider(_effectiveCustomerId!));
     final points = customerAsync.valueOrNull?.loyaltyPoints;
     final redeemedRewardId =
         _isSessionMode ? _sessionRedeemedReward?.id : cart.redeemedRewardId;
@@ -2092,14 +2296,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     _sessionLoyaltyAmount = 0;
                     _displayTotal += refund;
                   });
+                  // Replaces the estimate above with the backend's exact figure
+                  // (tax rises back when the reward comes off).
+                  _refreshSessionBill();
                 } else {
-                  // cart.loyalty is what's currently subtracted from
-                  // _displayTotal for this redemption — add it back before
-                  // clearReward() resets it to 0, then rebalance any split
-                  // rows against the corrected total.
-                  final refund = cart.loyalty;
+                  // The cart prices its own total, reward and tax included —
+                  // take it from there once the reward is cleared, then
+                  // rebalance any split rows against it.
                   ref.read(cartProvider.notifier).clearReward();
-                  setState(() => _displayTotal += refund);
+                  setState(() => _displayTotal = ref.read(cartProvider).finalTotal);
                 }
                 _resetSplits();
                 _broadcastAmountDue();
@@ -2111,7 +2316,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               onPressed: () async {
                 final result = await showRewardPickerDialog(
                   context,
-                  customerId: widget.customerId!,
+                  customerId: _effectiveCustomerId!,
                   subtotal: displaySubtotal,
                 );
                 if (result != null) {
@@ -2121,11 +2326,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       _sessionLoyaltyAmount = result.discountAmount;
                       _displayTotal -= result.discountAmount;
                     });
+                    // The reward comes off before tax, so the real saving is a
+                    // little more than its face value: the backend's exact
+                    // figure replaces the estimate above.
+                    _refreshSessionBill(reward: result.reward);
                   } else {
                     ref
                         .read(cartProvider.notifier)
                         .applyReward(result.reward, result.discountAmount);
-                    setState(() => _displayTotal -= result.discountAmount);
+                    // The cart prices its own total with the reward taken off
+                    // before tax.
+                    setState(() => _displayTotal = ref.read(cartProvider).finalTotal);
                   }
                   _resetSplits();
                   _broadcastAmountDue();
@@ -2919,6 +3130,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                               sessionItems: _completedSessionItems ?? const [],
                               sessionTickets: _completedTickets,
                               sessionTableSections: _completedTableSections,
+                              tableNumber: _completedSessionTableNumber,
                               redeemedRewardName:
                                   _completedSessionRedeemedRewardName,
                               pointsRedeemed: _completedSessionPointsRedeemed,

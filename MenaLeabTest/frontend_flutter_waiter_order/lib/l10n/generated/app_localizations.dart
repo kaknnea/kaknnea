@@ -415,6 +415,18 @@ abstract class AppLocalizations {
   /// **'Total'**
   String get cartTotal;
 
+  /// No description provided for @cartSubtotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtotal'**
+  String get cartSubtotal;
+
+  /// No description provided for @cartTax.
+  ///
+  /// In en, this message translates to:
+  /// **'Tax'**
+  String get cartTax;
+
   /// No description provided for @cartSubmitOrder.
   ///
   /// In en, this message translates to:

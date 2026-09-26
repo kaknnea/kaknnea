@@ -53,6 +53,17 @@ abstract class DiningSessionService {
     int? redeemedRewardId,
   });
 
+  /// What paying [sessionIds]' bills costs with [redeemedRewardId] redeemed
+  /// (none if null) — `POST /api/pos/dining-sessions/bill-preview`. Read-only.
+  /// Null means "no preview available" (this base class's default, for
+  /// implementations that don't talk to the backend); callers then fall back
+  /// to what they already know.
+  Future<BillPreview?> previewBill(
+    List<int> sessionIds, {
+    int? redeemedRewardId,
+  }) async =>
+      null;
+
   /// Converts session [sessionId]'s whole open bill to customer debt and
   /// closes the session — `POST /api/pos/dining-sessions/{id}/credit`.
   Future<SessionCreditReceipt> creditOpenBill(
@@ -154,6 +165,21 @@ class ApiDiningSessionService extends DiningSessionService {
       },
     );
     return SessionBillReceipt.fromJson(response);
+  }
+
+  @override
+  Future<BillPreview?> previewBill(
+    List<int> sessionIds, {
+    int? redeemedRewardId,
+  }) async {
+    final response = await api.post<Map<String, dynamic>>(
+      '$_base/bill-preview',
+      data: {
+        'sessionIds': sessionIds,
+        if (redeemedRewardId != null) 'redeemedRewardId': redeemedRewardId,
+      },
+    );
+    return BillPreview.fromJson(response);
   }
 
   @override

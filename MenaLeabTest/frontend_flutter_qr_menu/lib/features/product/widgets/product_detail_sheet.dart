@@ -481,10 +481,24 @@ class _ProductDetailSheetState extends ConsumerState<ProductDetailSheet> {
           isKhmer,
         );
         final unitLabel = l10n.modifierSheetUnitNumber(index + 1);
+        final selected = _activeUnitIndex == index;
+        final theme = Theme.of(context);
         return ChoiceChip(
           label: Text(summary.isEmpty ? unitLabel : '$unitLabel · $summary'),
-          selected: _activeUnitIndex == index,
+          selected: selected,
           onSelected: (_) => setState(() => _activeUnitIndex = index),
+          showCheckmark: false,
+          // Same explicit primary-color styling as CategoryChips'
+          // _CategoryChip, so every chip in this app looks consistent
+          // instead of this one falling back to the plain M3 default.
+          labelStyle: TextStyle(
+            color: selected
+                ? theme.colorScheme.onPrimary
+                : theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+          selectedColor: theme.colorScheme.primary,
+          backgroundColor: theme.colorScheme.surfaceContainerHighest,
         );
       }),
     );

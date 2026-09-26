@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,6 +56,10 @@ class DiningSessionServiceTest {
     void setUp() {
         service = new DiningSessionService(diningSessionRepository, saleRepository, settingsService, tableRepository,
                 kitchenTicketRepository, kitchenTicketService);
+        // Matches the pre-toggle default (kitchen sending on) so the existing
+        // sendUnsentOrdersToKitchen tests, which aren't about the toggle,
+        // keep exercising the same behavior as before it existed.
+        lenient().when(settingsService.isKitchenSendEnabled()).thenReturn(true);
     }
 
     private RestaurantTable table(long id) {
@@ -433,6 +438,16 @@ class DiningSessionServiceTest {
         KitchenTicketDtos.KitchenTicketResponse response = new KitchenTicketDtos.KitchenTicketResponse();
         response.setSaleId(saleId);
         return response;
+    }
+
+    @Test
+    void sendUnsentOrdersToKitchen_refusesOutright_whileKitchenSendingIsOff() {
+        when(settingsService.isKitchenSendEnabled()).thenReturn(false);
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.sendUnsentOrdersToKitchen(7L));
+
+        assertEquals("Kitchen sending is currently off", ex.getMessage());
+        verify(diningSessionRepository, never()).findById(any());
     }
 
     @Test

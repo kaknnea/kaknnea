@@ -28,7 +28,7 @@ class _FakeSaleService extends SaleService {
       const [];
 
   @override
-  Future<List<SaleResponse>> listSales({String? query, String? status}) async =>
+  Future<List<SaleResponse>> listSales({String? query, String? status, DateTime? dateFrom, DateTime? dateTo}) async =>
       const [];
 
   @override

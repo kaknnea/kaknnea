@@ -1,13 +1,21 @@
 package com.kaknnea.pos.controller;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kaknnea.pos.domain.BusinessSettings;
 import com.kaknnea.pos.domain.Category;
+import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.RestaurantTable;
+import com.kaknnea.pos.domain.Reward;
+import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.Shift;
 import com.kaknnea.pos.domain.User;
+import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import com.kaknnea.pos.repository.CategoryRepository;
+import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.ProductRepository;
+import com.kaknnea.pos.repository.RewardRepository;
+import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.TableRepository;
 import com.kaknnea.pos.repository.UserRepository;
@@ -60,6 +68,14 @@ class DiningSessionOpenBillIntegrationTest {
     private UserRepository userRepository;
     @Autowired
     private ShiftRepository shiftRepository;
+    @Autowired
+    private CustomerRepository customerRepository;
+    @Autowired
+    private SaleRepository saleRepository;
+    @Autowired
+    private BusinessSettingsRepository businessSettingsRepository;
+    @Autowired
+    private RewardRepository rewardRepository;
 
     private RestaurantTable table;
     private Product coffee;
@@ -482,5 +498,359 @@ class DiningSessionOpenBillIntegrationTest {
 
         mockMvc.perform(get("/api/pos/sales/{id}", order101)).andExpect(jsonPath("$.status", is("PAID")));
         mockMvc.perform(get("/api/pos/sales/{id}", order102)).andExpect(jsonPath("$.status", is("PAID")));
+    }
+
+    // --- Customer on the bill: the first ticket's, unless the cashier picks another ---
+
+    private Customer newCustomer(String name) {
+        Customer customer = new Customer();
+        customer.setCustomerCode("BILLC-" + UUID.randomUUID().toString().substring(0, 8));
+        customer.setNameEn(name);
+        customer.setNameKm(name);
+        customer.setDisplayName(name);
+        return customerRepository.save(customer);
+    }
+
+    private void attachCustomer(long saleId, Customer customer) {
+        Sale sale = saleRepository.findById(saleId).orElseThrow();
+        sale.setCustomer(customer);
+        saleRepository.saveAndFlush(sale);
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void whenTicketsHaveDifferentCustomers_theBillsCustomerIsTheFirstTicketsCustomer() throws Exception {
+        Customer first = newCustomer("First Ticket Customer");
+        Customer second = newCustomer("Second Ticket Customer");
+        long order101 = submitWaiterOrder(coffee, 2, "round-cust-1");
+        long order102 = submitWaiterOrder(cake, 1, "round-cust-2");
+        accept(order101);
+        accept(order102);
+        attachCustomer(order101, first);
+        attachCustomer(order102, second);
+
+        // This is the customer the POS's Pay Bill screen starts from.
+        mockMvc.perform(get("/api/pos/dining-sessions/active").param("tableId", String.valueOf(table.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openBill.customerId", is(first.getId().intValue())))
+                .andExpect(jsonPath("$.openBill.customerName", is("First Ticket Customer")));
+    }
+
+    /**
+     * The payment screen's customer button: the cashier picks a customer while
+     * paying a table's bill and that customer REPLACES the customer of every
+     * ticket on it — including tickets that belonged to someone else.
+     */
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void payingTheBill_withAPickedCustomer_overridesTheCustomerOnEveryTicket() throws Exception {
+        Customer first = newCustomer("First Ticket Customer");
+        Customer second = newCustomer("Second Ticket Customer");
+        Customer picked = newCustomer("Picked At Payment");
+        long order101 = submitWaiterOrder(coffee, 2, "round-pick-1"); // 5.00
+        long order102 = submitWaiterOrder(cake, 1, "round-pick-2"); // 4.00
+        accept(order101);
+        accept(order102);
+        attachCustomer(order101, first);
+        attachCustomer(order102, second);
+        long sessionId = activeSessionId();
+
+        String payBody = """
+                { "customerId": %d, "payments": [ { "method": "CASH", "amount": 9.00 } ] }
+                """.formatted(picked.getId());
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customerId", is(picked.getId().intValue())))
+                .andExpect(jsonPath("$.customerName", is("Picked At Payment")));
+
+        mockMvc.perform(get("/api/pos/sales/{id}", order101))
+                .andExpect(jsonPath("$.status", is("PAID")))
+                .andExpect(jsonPath("$.customerId", is(picked.getId().intValue())));
+        mockMvc.perform(get("/api/pos/sales/{id}", order102))
+                .andExpect(jsonPath("$.status", is("PAID")))
+                .andExpect(jsonPath("$.customerId", is(picked.getId().intValue())));
+    }
+
+    /**
+     * The other side of the button being optional: when the cashier picks
+     * nobody, the POS sends the bill's own customer (the first ticket's), and
+     * that customer ends up on every ticket — the behaviour Pay Bill has
+     * always had.
+     */
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void payingTheBill_withoutPickingAnyone_putsTheFirstTicketsCustomerOnEveryTicket() throws Exception {
+        Customer first = newCustomer("First Ticket Customer");
+        Customer second = newCustomer("Second Ticket Customer");
+        long order101 = submitWaiterOrder(coffee, 2, "round-default-1");
+        long order102 = submitWaiterOrder(cake, 1, "round-default-2");
+        accept(order101);
+        accept(order102);
+        attachCustomer(order101, first);
+        attachCustomer(order102, second);
+        long sessionId = activeSessionId();
+
+        String payBody = """
+                { "customerId": %d, "payments": [ { "method": "CASH", "amount": 9.00 } ] }
+                """.formatted(first.getId());
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customerId", is(first.getId().intValue())));
+
+        mockMvc.perform(get("/api/pos/sales/{id}", order101))
+                .andExpect(jsonPath("$.customerId", is(first.getId().intValue())));
+        mockMvc.perform(get("/api/pos/sales/{id}", order102))
+                .andExpect(jsonPath("$.customerId", is(first.getId().intValue())));
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void payingTheBill_withAnUnknownCustomer_isRejected_andLeavesEveryTicketAsItWas() throws Exception {
+        Customer first = newCustomer("First Ticket Customer");
+        Customer second = newCustomer("Second Ticket Customer");
+        long order101 = submitWaiterOrder(coffee, 2, "round-unknown-1");
+        long order102 = submitWaiterOrder(cake, 1, "round-unknown-2");
+        accept(order101);
+        accept(order102);
+        attachCustomer(order101, first);
+        attachCustomer(order102, second);
+        long sessionId = activeSessionId();
+
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"customerId\": 999999999, \"payments\": [ { \"method\": \"CASH\", \"amount\": 9.00 } ] }"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/pos/dining-sessions/{id}", sessionId))
+                .andExpect(jsonPath("$.status", is("OPEN")));
+        mockMvc.perform(get("/api/pos/sales/{id}", order101))
+                .andExpect(jsonPath("$.status", is("HOLD")))
+                .andExpect(jsonPath("$.customerId", is(first.getId().intValue())));
+        mockMvc.perform(get("/api/pos/sales/{id}", order102))
+                .andExpect(jsonPath("$.status", is("HOLD")))
+                .andExpect(jsonPath("$.customerId", is(second.getId().intValue())));
+    }
+
+    /**
+     * "If the first ticket has no customer, take the second ticket's." The
+     * bill's customer — what Pay Bill starts from and what "+ new ticket"
+     * carries forward — is the first billable ticket that HAS one, so a
+     * walk-in ticket at the front doesn't hide a customer further down.
+     */
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void whenTheFirstTicketHasNoCustomer_theBillsCustomerIsTheNextTicketsCustomer() throws Exception {
+        Customer second = newCustomer("Second Ticket Customer");
+        long order101 = submitWaiterOrder(coffee, 2, "round-skip-1"); // walk-in
+        long order102 = submitWaiterOrder(cake, 1, "round-skip-2");
+        accept(order101);
+        accept(order102);
+        attachCustomer(order102, second);
+
+        mockMvc.perform(get("/api/pos/dining-sessions/active").param("tableId", String.valueOf(table.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openBill.customerId", is(second.getId().intValue())))
+                .andExpect(jsonPath("$.openBill.customerName", is("Second Ticket Customer")));
+
+        // Paying with that customer (what the POS sends when nobody is picked
+        // on the payment screen) puts them on the walk-in ticket too.
+        long sessionId = activeSessionId();
+        String payBody = """
+                { "customerId": %d, "payments": [ { "method": "CASH", "amount": 9.00 } ] }
+                """.formatted(second.getId());
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customerId", is(second.getId().intValue())));
+        mockMvc.perform(get("/api/pos/sales/{id}", order101))
+                .andExpect(jsonPath("$.customerId", is(second.getId().intValue())));
+    }
+
+    /**
+     * The "+ new ticket" example: ticket 1 walk-in, ticket 2 walk-in, ticket 3
+     * gets a customer — from then on the table's customer is ticket 3's, so
+     * ticket 4 (opened with "+") can default to them.
+     */
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void theTablesCustomerAppearsOnceAnyTicketGetsOne_soLaterTicketsCanFollowIt() throws Exception {
+        Customer third = newCustomer("Third Ticket Customer");
+        long order1 = submitWaiterOrder(coffee, 1, "round-follow-1");
+        accept(order1);
+        mockMvc.perform(get("/api/pos/dining-sessions/active").param("tableId", String.valueOf(table.getId())))
+                .andExpect(jsonPath("$.openBill.customerId").doesNotExist());
+
+        long order2 = submitWaiterOrder(coffee, 1, "round-follow-2");
+        accept(order2);
+        mockMvc.perform(get("/api/pos/dining-sessions/active").param("tableId", String.valueOf(table.getId())))
+                .andExpect(jsonPath("$.openBill.customerId").doesNotExist());
+
+        long order3 = submitWaiterOrder(cake, 1, "round-follow-3");
+        accept(order3);
+        attachCustomer(order3, third);
+        mockMvc.perform(get("/api/pos/dining-sessions/active").param("tableId", String.valueOf(table.getId())))
+                .andExpect(jsonPath("$.openBill.customerId", is(third.getId().intValue())));
+    }
+
+    // --- Loyalty when the cashier overrides the bill's customer at payment ---
+    //
+    // Points are earned and reward points spent only at the moment the bill is
+    // paid (LoyaltyService#settlePoints, once per ticket), on whichever customer
+    // each ticket has THEN. The override runs just before that, so the picked
+    // customer gets all of it; the tickets' original customers earn and spend
+    // nothing. Earn rate is set to 1 point per currency unit so the small test
+    // amounts produce visible points.
+
+    private void loyaltyOnWithEarnRateOfOne() {
+        BusinessSettings settings = businessSettingsRepository.findFirstByOrderByIdAsc()
+                .orElseGet(BusinessSettings::new);
+        settings.setLoyaltyEnabled(true);
+        settings.setLoyaltyEarnRate(1);
+        settings.setLoyaltyMinRedeemPoints(0);
+        businessSettingsRepository.saveAndFlush(settings);
+    }
+
+    private Customer customerWithPoints(String name, int points) {
+        Customer customer = newCustomer(name);
+        customer.setLoyaltyPoints(points);
+        return customerRepository.saveAndFlush(customer);
+    }
+
+    private int pointsOf(Customer customer) {
+        return customerRepository.findById(customer.getId()).orElseThrow().getLoyaltyPoints();
+    }
+
+    /** Table with two tickets — 5.00 and 4.00 — the first for [first], the second for [second]. */
+    private long[] tableWithTwoTicketsOfDifferentCustomers(Customer first, Customer second, String round) throws Exception {
+        long order101 = submitWaiterOrder(coffee, 2, round + "-1"); // 5.00
+        long order102 = submitWaiterOrder(cake, 1, round + "-2"); // 4.00
+        accept(order101);
+        accept(order102);
+        attachCustomer(order101, first);
+        attachCustomer(order102, second);
+        return new long[] {order101, order102};
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void overridingTheCustomer_givesTheWholeBillsPointsToThePickedCustomer_andToNobodyElse() throws Exception {
+        loyaltyOnWithEarnRateOfOne();
+        Customer first = customerWithPoints("First Ticket Customer", 100);
+        Customer second = customerWithPoints("Second Ticket Customer", 200);
+        Customer picked = customerWithPoints("Picked At Payment", 50);
+        tableWithTwoTicketsOfDifferentCustomers(first, second, "round-earn");
+        long sessionId = activeSessionId();
+
+        String payBody = """
+                { "customerId": %d, "payments": [ { "method": "CASH", "amount": 9.00 } ] }
+                """.formatted(picked.getId());
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pointsEarned", is(9)))
+                .andExpect(jsonPath("$.customerId", is(picked.getId().intValue())))
+                .andExpect(jsonPath("$.customerLoyaltyPoints", is(59)));
+
+        assertEquals(59, pointsOf(picked), "the picked customer earns the whole bill: 50 + 5 + 4");
+        assertEquals(100, pointsOf(first), "the first ticket's customer earns nothing and loses nothing");
+        assertEquals(200, pointsOf(second), "the second ticket's customer earns nothing and loses nothing");
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void notPickingAnyone_givesThePointsToTheFirstTicketsCustomer_asBefore() throws Exception {
+        loyaltyOnWithEarnRateOfOne();
+        Customer first = customerWithPoints("First Ticket Customer", 100);
+        Customer second = customerWithPoints("Second Ticket Customer", 200);
+        tableWithTwoTicketsOfDifferentCustomers(first, second, "round-default-pts");
+        long sessionId = activeSessionId();
+
+        // What the POS sends when nobody is picked: the bill's own customer.
+        String payBody = """
+                { "customerId": %d, "payments": [ { "method": "CASH", "amount": 9.00 } ] }
+                """.formatted(first.getId());
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pointsEarned", is(9)));
+
+        assertEquals(109, pointsOf(first));
+        assertEquals(200, pointsOf(second), "the second ticket's customer earns nothing: their ticket moved to the first");
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void aRewardIsPaidForWithThePickedCustomersPoints_notTheTicketsCustomers() throws Exception {
+        loyaltyOnWithEarnRateOfOne();
+        Reward reward = new Reward();
+        reward.setNameEn("Test Reward 2 off");
+        reward.setPointsCost(20);
+        reward.setDiscountType("FIXED");
+        reward.setDiscountValue(new BigDecimal("2.00"));
+        reward.setActive(true);
+        reward = rewardRepository.saveAndFlush(reward);
+
+        Customer first = customerWithPoints("First Ticket Customer", 5); // could not afford it
+        Customer second = customerWithPoints("Second Ticket Customer", 200);
+        Customer picked = customerWithPoints("Picked At Payment", 50);
+        tableWithTwoTicketsOfDifferentCustomers(first, second, "round-reward");
+        long sessionId = activeSessionId();
+
+        // Bill 9.00 - 2.00 reward = 7.00 to pay.
+        String payBody = """
+                { "customerId": %d, "redeemedRewardId": %d, "payments": [ { "method": "CASH", "amount": 7.00 } ] }
+                """.formatted(picked.getId(), reward.getId());
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.redeemedRewardName", is("Test Reward 2 off")))
+                .andExpect(jsonPath("$.pointsRedeemed", is(20)))
+                .andExpect(jsonPath("$.discountAmount", is(2.00)))
+                .andExpect(jsonPath("$.grandTotal", is(7.00)))
+                // 5.00 ticket carries the reward: (5 - 2) = 3 points + 4 points for the other.
+                .andExpect(jsonPath("$.pointsEarned", is(7)));
+
+        assertEquals(37, pointsOf(picked), "50 - 20 spent on the reward + 7 earned");
+        assertEquals(5, pointsOf(first), "the first ticket's customer is not charged for the reward");
+        assertEquals(200, pointsOf(second), "the second ticket's customer is not charged for the reward");
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    void aRewardIsRejected_whenThePickedCustomerLacksThePoints_evenIfTheTicketsCustomersHaveThem() throws Exception {
+        loyaltyOnWithEarnRateOfOne();
+        Reward reward = new Reward();
+        reward.setNameEn("Test Reward 2 off");
+        reward.setPointsCost(20);
+        reward.setDiscountType("FIXED");
+        reward.setDiscountValue(new BigDecimal("2.00"));
+        reward.setActive(true);
+        reward = rewardRepository.saveAndFlush(reward);
+
+        Customer first = customerWithPoints("First Ticket Customer", 500); // plenty
+        Customer second = customerWithPoints("Second Ticket Customer", 500);
+        Customer picked = customerWithPoints("Picked At Payment", 5); // not enough
+        tableWithTwoTicketsOfDifferentCustomers(first, second, "round-reward-no");
+        long sessionId = activeSessionId();
+
+        String payBody = """
+                { "customerId": %d, "redeemedRewardId": %d, "payments": [ { "method": "CASH", "amount": 7.00 } ] }
+                """.formatted(picked.getId(), reward.getId());
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(5, pointsOf(picked));
+        assertEquals(500, pointsOf(first));
+        assertEquals(500, pointsOf(second));
     }
 }

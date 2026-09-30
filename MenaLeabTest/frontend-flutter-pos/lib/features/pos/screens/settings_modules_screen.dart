@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:printing/printing.dart';
+import 'package:pdf/pdf.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -16,6 +17,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/main_color_provider.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/printing/windows_receipt_fit.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/lan_address.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
@@ -90,6 +92,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   bool _requireShiftForSales = false;
   bool _showKhqr = false;
   bool _kitchenSendEnabled = true;
+
   /// The two Tax Mode switches (`itemTaxModeEnabled`/`globalTaxModeEnabled` on
   /// `/api/settings/tax`) — mutually exclusive (never both true), but both can
   /// be false (no tax at all).
@@ -276,7 +279,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   /// `onMethodCall` without ever calling `result.success(...)`), which would
   /// otherwise leave this dropdown stuck empty with no explanation.
   Future<List<BluetoothInfo>> _loadBluetoothDevices() async {
-    final granted = await ensurePrinterPermission(PrinterTransportType.bluetooth);
+    final granted =
+        await ensurePrinterPermission(PrinterTransportType.bluetooth);
     if (!granted) return const [];
     try {
       return await BluetoothPrinterTransport.pairedDevices()
@@ -317,13 +321,31 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         // Same PrintService.buildReceiptPdf every real receipt renders
         // through — a test print must exercise the actual PDF pipeline
         // (Khmer font, layout, ...), not just show a fake success toast.
-        final pdfBytes = await ref
-            .read(printServiceProvider)
-            .buildReceiptPdf(sample, config.paperSize, context: context);
-        await Printing.layoutPdf(
-          onLayout: (format) async => pdfBytes,
+        // Goes via printReceiptOnWindows so the test print is laid out for
+        // the page the driver really prints on (see windows_receipt_fit.dart)
+        // and therefore reproduces — and verifies — the width a real receipt
+        // gets, instead of clipping the right-hand column.
+        final windowsResult = await printReceiptOnWindows(
           name: 'receipt_test',
+          headPrintableWidthPoints:
+              printableReceiptWidthForPaper(config.paperSize.printableWidthMm),
+          buildBytes: (pageFormat) => ref
+              .read(printServiceProvider)
+              .buildReceiptPdf(sample, config.paperSize,
+                  context: context,
+                  marginLeft: pageFormat.marginLeft / PdfPageFormat.mm,
+                  marginRight: pageFormat.marginRight / PdfPageFormat.mm,
+                  forWindowsDriver: true),
         );
+        if (windowsResult == null) {
+          final pdfBytes = await ref
+              .read(printServiceProvider)
+              .buildReceiptPdf(sample, config.paperSize, context: context);
+          await Printing.layoutPdf(
+            onLayout: (format) async => pdfBytes,
+            name: 'receipt_test',
+          );
+        }
       } else {
         if (!mounted) return;
         await ref
@@ -400,7 +422,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       // itemTaxModeEnabled/globalTaxModeEnabled are the current fields; an
       // older backend only ever sends the legacy taxEnabled/showTax alias,
       // which meant "per-item, on" — map that the same way the backend does.
-      final legacyOn = tax['taxEnabled'] as bool? ?? tax['showTax'] as bool? ?? true;
+      final legacyOn =
+          tax['taxEnabled'] as bool? ?? tax['showTax'] as bool? ?? true;
       _itemTaxModeEnabled = tax['itemTaxModeEnabled'] as bool? ?? legacyOn;
       _globalTaxModeEnabled = tax['globalTaxModeEnabled'] as bool? ?? false;
       final globalRate = (tax['taxRate'] as num?)?.toDouble() ?? 0;
@@ -481,7 +504,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   Future<void> _saveTax() async {
     final l10n = context.l10n;
     final percent = double.tryParse(_globalTaxRateCtl.text.trim());
-    if (_globalTaxModeEnabled && (percent == null || percent < 0 || percent > 100)) {
+    if (_globalTaxModeEnabled &&
+        (percent == null || percent < 0 || percent > 100)) {
       _toast(l10n.formInvalidValue, isError: true);
       return;
     }
@@ -708,8 +732,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         children: [
                           ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading:
-                                const Icon(Icons.badge_outlined, size: 20),
+                            leading: const Icon(Icons.badge_outlined, size: 20),
                             title: Text(l10n.myAccountNameLabel),
                             subtitle: Text(
                                 ref.watch(currentUserProvider)?.fullName ??
@@ -717,8 +740,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                           ),
                           ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading:
-                                const Icon(Icons.email_outlined, size: 20),
+                            leading: const Icon(Icons.email_outlined, size: 20),
                             title: Text(l10n.myAccountEmailLabel),
                             subtitle: Text(
                                 ref.watch(currentUserProvider)?.email ?? '—'),
@@ -728,12 +750,11 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                             leading:
                                 const Icon(Icons.shield_outlined, size: 20),
                             title: Text(l10n.myAccountRoleLabel),
-                            subtitle: Text(
-                                ref
+                            subtitle: Text(ref
                                     .watch(currentUserProvider)
                                     ?.roles
                                     .join(', ') ??
-                                    '—'),
+                                '—'),
                           ),
                           const SizedBox(height: PosTheme.spacingSm),
                           OutlinedButton.icon(
@@ -936,10 +957,11 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                               suffixText: '%',
                               border: const OutlineInputBorder(),
                             ),
-                            keyboardType:
-                                const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                           ),
-                          if (!_itemTaxModeEnabled && !_globalTaxModeEnabled) ...[
+                          if (!_itemTaxModeEnabled &&
+                              !_globalTaxModeEnabled) ...[
                             const SizedBox(height: 8),
                             Text(
                               l10n.settingsTaxModeBothOffHint,
@@ -1274,10 +1296,10 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: devices
-                                .any((d) => d.macAdress == _bluetoothAddress)
-                            ? _bluetoothAddress
-                            : null,
+                        initialValue:
+                            devices.any((d) => d.macAdress == _bluetoothAddress)
+                                ? _bluetoothAddress
+                                : null,
                         decoration: InputDecoration(
                           labelText: l10n.printerSelectDevice,
                           helperText: !loading && devices.isEmpty
@@ -1297,8 +1319,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                     IconButton(
                       icon: const Icon(Icons.refresh),
                       tooltip: 'Refresh paired devices',
-                      onPressed: () =>
-                          setState(() => _btRefreshTick++),
+                      onPressed: () => setState(() => _btRefreshTick++),
                     ),
                   ],
                 ),

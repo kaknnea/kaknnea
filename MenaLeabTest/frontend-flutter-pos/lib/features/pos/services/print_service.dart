@@ -17,7 +17,6 @@
 // different-looking document than what the cashier saw on screen.
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
@@ -198,6 +197,11 @@ class PrintService {
         // instead of being shrunk — and clipped — by fit-to-page.
         final windowsResult = await printReceiptOnWindows(
           name: jobName,
+          // Lay the receipt out inside the configured roll's reachable print
+          // width (72mm of an 80mm roll), not the driver's reported media —
+          // see windowsReceiptPageFormat.
+          headPrintableWidthPoints:
+              printableReceiptWidthForPaper(config.paperSize.printableWidthMm),
           buildBytes: (pageFormat) => buildReceiptPdf(
             receipt,
             config.paperSize,
@@ -659,7 +663,7 @@ class PrintService {
     // windows_receipt_fit.dart.
     if (forWindowsDriver) {
       final format = rotatedReceiptPageFormat(
-          contentWidthPoints: paperSize.pageWidthMm * PdfPageFormat.mm);
+          contentWidthPoints: paperSize.printableWidthMm * PdfPageFormat.mm);
       doc.addPage(
         pw.Page(
           pageFormat: format,
@@ -779,6 +783,22 @@ class PrintService {
   /// always uses the fast native `pw.Text` path regardless of [context].
   /// Without a [context], a Khmer receipt still renders — via the older
   /// `pw.Text` path — rather than failing to produce a PDF at all.
+  /// Builds a receipt PDF for [r] on [paperSize].
+  ///
+  /// ## The page grows with the receipt
+  ///
+  /// For a Khmer receipt the content is one tall bitmap, and the page is sized
+  /// to it — a longer order gets a **taller page**, not smaller text. That is
+  /// how a roll printer behaves: the paper simply keeps feeding, exactly as the
+  /// working direct-thermal (bluetooth/usb/network) paths do, which stream raw
+  /// ESC/POS and never negotiate a page at all.
+  ///
+  /// Earlier revisions instead clamped the content to a fixed page and shrank it
+  /// to fit. That made a 13-item receipt print noticeably smaller than a 2-item
+  /// one — the wrong trade: the fix for "content too long for the page" is a
+  /// taller page, not smaller content. Where a page *must* stay inside a driver's
+  /// form, [windowsReceiptPageFormat] still bounds it — but the content is laid
+  /// out for the page it is actually given, so it is not shrunk to fit.
   Future<Uint8List> buildReceiptPdf(
     ReceiptViewModel r,
     PrinterPaperSize paperSize, {
@@ -789,21 +809,25 @@ class PrintService {
     bool forWindowsDriver = false,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
-    final format = forWindowsDriver
+    var format = forWindowsDriver
         ? rotatedReceiptPageFormat(
-            contentWidthPoints: paperSize.pageWidthMm * PdfPageFormat.mm,
+            contentWidthPoints: paperSize.printableWidthMm * PdfPageFormat.mm,
           )
         : paperSize.pdfPageFormatWithMargins(
             marginLeft: marginLeft, marginRight: marginRight);
-    // [forWindowsDriver] wraps the content in the quarter-turn rotation the
-    // Windows driver needs (see windows_receipt_fit.dart) — the same widget
-    // tree, just expressed on a landscape page. Every other transport keeps
-    // the plain upright page.
+
+    // For the bitmap path, measure the receipt first so the page can be made
+    // tall enough for it. `_pageContent` renders the same bitmap, and the
+    // renderer is deterministic, so the measurement matches what gets drawn.
+    if (r.containsKhmer && context != null && context.mounted) {
+      format = await _growPageToFitBitmap(context, r, paperSize, format,
+          scaleOffset: scaleOffset, forWindowsDriver: forWindowsDriver);
+    }
+
     final rawContent = await _pageContent(
         context, r, paperSize, format, scaleOffset,
         forWindowsDriver: forWindowsDriver);
-    final content =
-        forWindowsDriver ? fitReceiptContentForPrint(rawContent) : rawContent;
+    final content = rawContent;
 
     doc.addPage(
       pw.Page(
@@ -813,6 +837,55 @@ class PrintService {
     );
 
     return timePrintStage('receiptPdfDocSave', () => doc.save());
+  }
+
+  /// Returns [format] with its **height grown** so the receipt's bitmap fits
+  /// without being scaled down.
+  ///
+  /// Only ever grows: a short receipt keeps the page it was given. This is what
+  /// makes paper usage track the order — two items use little paper, thirteen
+  /// items use more — instead of squeezing a long order into a short page.
+  Future<PdfPageFormat> _growPageToFitBitmap(
+    BuildContext context,
+    ReceiptViewModel r,
+    PrinterPaperSize paperSize,
+    PdfPageFormat format, {
+    required double scaleOffset,
+    required bool forWindowsDriver,
+  }) async {
+    final decoded = await bitmapRenderer.renderImage(context, r, paperSize,
+        scaleOffset: scaleOffset);
+
+    // The bitmap is drawn at the printable width; its height follows from the
+    // bitmap's own aspect ratio, which is the whole point — the receipt gets
+    // the length it needs.
+    final contentWidth = forWindowsDriver
+        ? paperSize.printableWidthMm * PdfPageFormat.mm
+        : format.availableWidth;
+    if (contentWidth <= 0 || decoded.width <= 0) return format;
+
+    final contentHeight = contentWidth * decoded.height / decoded.width;
+    final verticalPadding = forWindowsDriver ? 24.0 : 0.0;
+    final neededHeight = contentHeight + verticalPadding;
+
+    if (!neededHeight.isFinite || neededHeight <= format.height) return format;
+
+    if (kDebugMode) {
+      debugPrint('[Print] receipt page grown to fit the receipt: '
+          '${(format.height / PdfPageFormat.mm).toStringAsFixed(1)}mm -> '
+          '${(neededHeight / PdfPageFormat.mm).toStringAsFixed(1)}mm '
+          '(${decoded.height}px tall raster) so the text is not shrunk');
+    }
+
+    // Preserve the page's own width and margins; only the length changes.
+    return PdfPageFormat(
+      format.width,
+      neededHeight,
+      marginLeft: format.marginLeft,
+      marginRight: format.marginRight,
+      marginTop: format.marginTop,
+      marginBottom: format.marginBottom,
+    );
   }
 
   /// Builds ONE PDF document containing every receipt in [receipts], each
@@ -850,7 +923,7 @@ class PrintService {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
     final format = forWindowsDriver
         ? rotatedReceiptPageFormat(
-            contentWidthPoints: paperSize.pageWidthMm * PdfPageFormat.mm,
+            contentWidthPoints: paperSize.printableWidthMm * PdfPageFormat.mm,
           )
         : paperSize.pdfPageFormatWithMargins(
             marginLeft: marginLeft, marginRight: marginRight);
@@ -944,25 +1017,37 @@ class PrintService {
           '${decoded.width}x${decoded.height} '
           'rawBytes=${decoded.width * decoded.height * 4}');
     }
-    final targetWidth = format.availableWidth;
+    // The receipt's printable WIDTH is its narrow axis, and on the Windows page
+    // that is the page's own width — the page is portrait and the content is
+    // upright (see windows_receipt_fit.dart), so no rotation is involved.
+    //
+    // Sized from the head's printable width rather than `format.availableWidth`
+    // so it can never be influenced by the page's proportions: an earlier
+    // landscape page made `availableWidth` the page's *length* (~291mm), which
+    // sized the bitmap to ~291 x 521mm and overflowed the 72mm-tall page
+    // entirely — a blank receipt with a single black sliver.
+    final targetWidth = forWindowsDriver
+        ? paperSize.printableWidthMm * PdfPageFormat.mm
+        : format.availableWidth;
+
+    // The receipt's height follows its own aspect ratio — a longer order is a
+    // taller image, which is what gives a roll printer more paper to feed.
+    //
+    // Deliberately NOT clamped to the page here. An earlier revision shrank the
+    // bitmap to fit a fixed page, which made a 13-item receipt print smaller
+    // than a 2-item one; the correct answer to "the content is longer than the
+    // page" is a *taller page* (see `buildReceiptPdf`'s `_growPageToFitBitmap`),
+    // so the content keeps its size. `pw.Image` would clip an overflow, so the
+    // page is grown to match this height rather than the height being reduced.
     final targetHeight = targetWidth * decoded.height / decoded.width;
-    final image = pw.Image(
+
+    // Upright, matching the page. Nothing rotates this, so its long side runs
+    // down the page exactly as the on-screen preview shows it.
+    return pw.Image(
       pw.ImageImage(decoded),
       width: targetWidth,
       height: targetHeight,
       fit: pw.BoxFit.fill,
-    );
-    // The rotated Windows page is [targetWidth] tall (because the page is on
-    // its side), so the bitmap is laid out in a box that already has that
-    // height and then turned back upright to read normally on the paper.
-    if (!forWindowsDriver) return image;
-    return pw.SizedBox(
-      width: targetWidth,
-      height: targetHeight,
-      child: pw.Transform.rotateBox(
-        angle: math.pi / 2,
-        child: image,
-      ),
     );
   }
 

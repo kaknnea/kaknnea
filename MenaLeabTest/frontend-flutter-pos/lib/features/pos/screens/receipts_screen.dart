@@ -563,6 +563,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         // normal path on every other platform.
         final windowsResult = await printReceiptOnWindows(
           name: 'receipts_batch',
+          // Size each receipt to the configured roll's reachable print width
+          // (72mm of an 80mm roll) — see windowsReceiptPageFormat.
+          headPrintableWidthPoints:
+              printableReceiptWidthForPaper(config.paperSize.printableWidthMm),
           buildBytes: (pageFormat) =>
               ref.read(printServiceProvider).buildReceiptsPdf(
                     viewModels,

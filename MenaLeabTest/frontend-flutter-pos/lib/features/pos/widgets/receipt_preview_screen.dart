@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdf/pdf.dart';
 
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
+import '../../../core/services/printing/windows_receipt_fit.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
@@ -337,9 +339,36 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       if (!context.mounted) return;
 
       if (config.transportType == PrinterTransportType.pdfDriver) {
-        // Same PrintService.buildReceiptPdf a reprint from receipts_screen.dart
-        // uses — one PDF receipt design in the app, not a second "lightweight"
-        // one that visually disagrees with what's on screen.
+        // Windows: render for the page the driver will really print on, so an
+        // 80mm receipt fills the roll's printable width instead of being
+        // clipped by fit-to-page — see windows_receipt_fit.dart. This has to
+        // go through printReceiptOnWindows (not showNativePrintDialog on a
+        // pre-built PDF) because only that path is given the driver's own
+        // page geometry inside `Printing.layoutPdf`'s layout callback.
+        final windowsResult = await printReceiptOnWindows(
+          name: 'receipt_${invoiceNumber ?? "preview"}',
+          headPrintableWidthPoints:
+              printableReceiptWidthForPaper(config.paperSize.printableWidthMm),
+          buildBytes: (pageFormat) => ref
+              .read(printServiceProvider)
+              .buildReceiptPdf(receipt, config.paperSize,
+                  context: context,
+                  marginLeft: pageFormat.marginLeft / PdfPageFormat.mm,
+                  marginRight: pageFormat.marginRight / PdfPageFormat.mm,
+                  scaleOffset: scaleOffset,
+                  forWindowsDriver: true),
+        );
+        if (windowsResult != null) {
+          if (!windowsResult && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.l10n.printerPrintFailed)),
+            );
+          }
+          return;
+        }
+
+        // Non-Windows, or the Windows path couldn't reach the driver: fall
+        // back to the ordinary PDF route.
         final pdfBytes = await ref.read(printServiceProvider).buildReceiptPdf(
             receipt, config.paperSize,
             context: context, scaleOffset: scaleOffset);

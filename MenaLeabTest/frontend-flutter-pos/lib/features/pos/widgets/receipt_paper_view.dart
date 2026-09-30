@@ -23,6 +23,165 @@ import '../services/printing/receipt_view_model.dart';
 /// of truth, which is this constant.
 const double kReceiptContentWidth = 300;
 
+/// Left margin of the receipt content, in logical pixels, for printing.
+///
+/// Minimal: the left edge only needs to not be flush. Nothing is clipped there —
+/// the head's unreachable border matters on the **right** (see
+/// [kReceiptEdgeInset]), where right-aligned amounts would otherwise lose their
+/// last character.
+///
+/// ## Deriving the value
+///
+/// One logical px is `dotWidth / kReceiptContentWidth` = 576 / 300 = 1.92 dots,
+/// at the standard 8 dots per millimetre, so 1px is ~0.26mm of paper. Reduced
+/// from 5px (~1.2mm) and then 2px (~0.5mm) on request; 1px is the smallest
+/// non-zero margin.
+const double kReceiptLeftInset = 1;
+
+/// Right margin of the receipt content, in logical pixels, for printing.
+///
+/// A thermal head cannot print the outermost few millimetres of its roll — the
+/// same mechanical border `PrinterPaperSize.printableWidthMm` models on the
+/// direct ESC/POS path (576 dots = 72mm printable of an 80mm roll, i.e. ~4mm
+/// unreachable on each side).
+///
+/// Laying the receipt out flush to the paper edge put every amount's right edge
+/// on the last reachable pixel (measured: `right=300.0` on a 300px-wide
+/// receipt), so the final character of every value was clipped — `៛16,500`
+/// printed as `៛16,5`, `SR-2026-00028` as `SR-2026-001`, `Owner User` as
+/// `Owner U`.
+///
+/// ## Deriving the value
+///
+/// The receipt is rendered at [kReceiptContentWidth] logical px and rasterized
+/// at `paperSize.dotWidth` dots, so one logical px is:
+///
+///     576 dots / 300 px = 1.92 dots
+///
+/// at the standard 8 dots per millimetre (the resolution
+/// `PrinterPaperSize.printableWidthMm` is defined against). For the head's
+/// ~4mm unreachable border that is:
+///
+///     4mm * 8 dots/mm / 1.92 dots-per-px ≈ 17 px
+///
+/// An earlier value of 6px was derived from nothing and measured only ~1.4mm on
+/// paper — not enough, and the last character still clipped. This is the
+/// computed figure.
+const double kReceiptEdgeInset = 17;
+
+/// Minimum width, in logical pixels, of the amount column.
+///
+/// Measured: the widest realistic amount (`៛150,600` at the boosted print size)
+/// needs **128px**, independent of the receipt's overall width — the *text* is
+/// a fixed size, so the space it needs does not shrink with the paper. A pure
+/// fraction was therefore the wrong model: at 240px logical a 0.44 fraction
+/// gave only 105px and clipped the number again.
+///
+/// The column is the larger of this minimum and [_amountColumnFraction] of the
+/// content width, so it is never too small on a narrow surface and still gains
+/// headroom on a wide one.
+const double _amountColumnMinWidth = 130;
+
+/// Fraction of the content width added to [_amountColumnMinWidth] for extra
+/// headroom on wider surfaces.
+const double _amountColumnFraction = 0.01;
+
+/// Minimum width of the Qty column, in logical pixels.
+///
+/// MEASURED: the `Qty` header is **33.60px** wide at the print size
+/// (`t.tableHeader` = 11.2px, NotoSans w700), and the header uses
+/// `ellipsize: false`, so a column narrower than that does not ellipsize
+/// neatly — the glyphs overflow the column instead.
+///
+/// The total column width is this plus [_qtyColumnFraction] of the content
+/// width (3px at [kReceiptContentWidth]), so **34 is the smallest safe value**:
+/// 34 + 3 = 37px > 33.60px. 30 was tried and rejected — it gives 33px, which is
+/// 0.6px *narrower* than the header, and clipped `Qty` on the printed receipt.
+///
+/// Note the header is the *tighter* case here, not the data: a 3-digit quantity
+/// like `999` measures 48px at [ReceiptTypography.itemQty], wider than this
+/// column at any of these values. That is pre-existing and is why quantities are
+/// normally single-digit; do not shrink this column to "fix" a 3-digit qty,
+/// because doing so only makes the header clip while the number still overflows.
+const double _qtyColumnMinWidth = 34;
+
+/// Fraction of the content width added to [_qtyColumnMinWidth].
+const double _qtyColumnFraction = 0.01;
+
+/// Gap between the Item name column and the Qty column, in logical pixels.
+///
+/// The item name is an `Expanded`, so this is a guaranteed minimum separation —
+/// without it a long name runs straight into the quantity. Small on purpose:
+/// this paper is only ~72mm wide, and every pixel spent on a gutter is a pixel
+/// the item name cannot use.
+///
+/// 5px (~1.2mm on paper: `5 * 576/300 / 8`). Requested explicitly as "bring 5
+/// for item" — this is the leftmost of the two gutters, so a value here pushes
+/// BOTH Qty and the amount to the right; [_qtyAmountGap] is the tighter of the
+/// two so the amount stays close to the quantity.
+const double _itemQtyGap = 5;
+
+/// Gap between the Qty column and the amount column, in logical pixels.
+const double _qtyAmountGap = 6;
+
+/// The Qty column width, in logical pixels, for a content width of
+/// [contentWidth].
+double _qtyColumnWidthFor(double contentWidth) =>
+    _qtyColumnMinWidth + contentWidth * _qtyColumnFraction;
+
+/// The amount column width, in logical pixels, for a content width of
+/// [contentWidth].
+double _amountColumnWidthFor(double contentWidth) =>
+    _amountColumnMinWidth + contentWidth * _amountColumnFraction;
+
+/// The single row layout shared by the items header and every item row.
+///
+/// Header and data **must** be built by the same function. They used to be laid
+/// out independently — the header with a bare `Spacer`, each data row with an
+/// `Expanded` — so `Qty` and `Total` sat in different places in the heading than
+/// in the numbers beneath them, and the columns did not line up on the printed
+/// receipt.
+///
+/// [leading] is the left-hand content: the `Item` heading for the header row, the
+/// product name for a data row. It takes all leftover width, so the left column
+/// stays flush with the paper's left edge while Qty and the amount sit close
+/// beside it.
+Widget _itemColumns({
+  required Widget leading,
+  required String qty,
+  required String amount,
+  required ReceiptTypography t,
+  required bool qtyBold,
+  required bool amountBold,
+  required bool header,
+}) {
+  return LayoutBuilder(
+    builder: (_, c) => Row(
+      crossAxisAlignment:
+          header ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Expanded(child: leading),
+        const SizedBox(width: _itemQtyGap),
+        _Text(qty, header ? t.tableHeader : t.itemQty,
+            bold: qtyBold,
+            width: _qtyColumnWidthFor(c.maxWidth),
+            align: TextAlign.right,
+            ellipsize: false,
+            boost: false),
+        const SizedBox(width: _qtyAmountGap),
+        // `ellipsize: false` on the amount: a truncated number on a financial
+        // document is a *wrong* number, not a cosmetic clipping.
+        _Text(amount, header ? t.tableHeader : t.itemPrice,
+            bold: amountBold,
+            width: _amountColumnWidthFor(c.maxWidth),
+            align: TextAlign.right,
+            ellipsize: false,
+            boost: false),
+      ],
+    ),
+  );
+}
+
 /// The single on-screen rendering of a [ReceiptViewModel] — used by both the
 /// post-payment [ReceiptPreviewScreen] and [ReceiptsScreen]'s reprint detail
 /// pane, so a receipt looks identical no matter where it's opened from.
@@ -197,23 +356,19 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         //  ITEMS HEADER
         // ═══════════════════════════════════════════
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _Text(labels.item, t.tableHeader,
-                bold: PrintTextRole.tableColumnHeader.isBold, boost: false),
-            const Spacer(),
-            _Text(labels.qty, t.tableHeader,
-                bold: PrintTextRole.tableColumnHeader.isBold,
-                width: 32,
-                align: TextAlign.right,
-                boost: false),
-            _Text(labels.total, t.tableHeader,
-                bold: PrintTextRole.tableColumnHeader.isBold,
-                width: 68,
-                align: TextAlign.right,
-                boost: false),
-          ],
+        // Built by the same [_itemColumns] the data rows use, so the `Qty`
+        // and `Total` headings sit exactly over their columns. They used to be
+        // laid out independently (a bare `Spacer` here, an `Expanded` in the
+        // rows) and the headings did not line up with the numbers below them.
+        _itemColumns(
+          leading: _Text(labels.item, t.tableHeader,
+              bold: PrintTextRole.tableColumnHeader.isBold, boost: false),
+          qty: labels.qty,
+          amount: labels.total,
+          t: t,
+          qtyBold: PrintTextRole.tableColumnHeader.isBold,
+          amountBold: PrintTextRole.tableColumnHeader.isBold,
+          header: true,
         ),
         const _Spacer(4),
         _solid,
@@ -451,21 +606,15 @@ class ReceiptContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-                child: _Text(line.name, t.itemName,
-                    bold: PrintTextRole.itemName.isBold, boost: false)),
-            _Text(line.qty.toStringAsFixed(0), t.itemQty,
-                bold: PrintTextRole.itemName.isBold,
-                width: 32,
-                align: TextAlign.right),
-            _Text(receipt.fmt(line.lineTotal), t.itemPrice,
-                bold: PrintTextRole.itemName.isBold,
-                width: 68,
-                align: TextAlign.right),
-          ],
+        _itemColumns(
+          leading: _Text(line.name, t.itemName,
+              bold: PrintTextRole.itemName.isBold, boost: false),
+          qty: line.qty.toStringAsFixed(0),
+          amount: receipt.fmt(line.lineTotal),
+          t: t,
+          qtyBold: PrintTextRole.itemName.isBold,
+          amountBold: PrintTextRole.itemName.isBold,
+          header: false,
         ),
         if (line.modifierAmount != 0)
           Padding(
@@ -581,7 +730,11 @@ class ReceiptContent extends StatelessWidget {
             child:
                 _Text(label, t.metadataLabel, bold: role.isBold, boost: false)),
         const SizedBox(width: 6),
-        _Text(value, t.metadataValue, bold: role.isBold, boost: false),
+        // The value never ellipsizes — truncating `Owner User` to `Owner U`
+        // or a date to `30/09/202` prints *wrong data*. The label above is the
+        // `Expanded` sibling, so a long localized label yields space first.
+        _Text(value, t.metadataValue,
+            bold: role.isBold, boost: false, ellipsize: false),
       ]),
     );
   }
@@ -612,26 +765,74 @@ class ReceiptContent extends StatelessWidget {
         Expanded(
             child: _Text(label, labelSize, bold: role.isBold, boost: false)),
         const SizedBox(width: 6),
-        _Text(value, valueSize, bold: role.isBold, color: color),
+        // Never ellipsized — a truncated total is a wrong total. The label is
+        // the `Expanded` sibling and yields space first.
+        _Text(value, valueSize,
+            bold: role.isBold, color: color, ellipsize: false),
       ]),
     );
   }
 
   // ── Divider helpers ─────────────────────────────
 
+  /// A full-width dashed rule.
+  ///
+  /// Each dash is a 4px mark followed by a 4px gap, so the run has to be
+  /// generated at an 8px pitch — one [SizedBox] per *mark*, but only every
+  /// other 4px slot carries ink. The previous version generated
+  /// `maxWidth / 8` marks of 4px, i.e. ink over just half the width, and
+  /// left them in a [Wrap] that could shrink to its children instead of
+  /// filling the row; on the printed bitmap that read as a short, ragged
+  /// rule rather than a divider under the items table.
+  ///
+  /// Sizing each mark to the full remaining slot instead — and stretching the
+  /// container to the row's full width — makes the rule span the receipt
+  /// exactly like [_solid] does, so the two dividers agree.
   Widget get _dashed => LayoutBuilder(
-        builder: (_, c) => Wrap(
-          spacing: 0,
-          runSpacing: 0,
-          children: List.generate(
-            (c.maxWidth / 8).ceil(),
-            (i) => SizedBox(
-                width: 4,
+        builder: (_, c) {
+          // A mark every 8px: 4px of ink plus a 4px gap. The final mark is
+          // clipped to whatever width is left so the rule ends flush with the
+          // content width instead of overflowing it.
+          const pitch = 8.0;
+          const markWidth = 4.0;
+          final slots = (c.maxWidth / pitch).floor();
+          final remainder = c.maxWidth - slots * pitch;
+          final children = <Widget>[
+            for (var i = 0; i < slots; i++)
+              SizedBox(
+                width: pitch,
                 height: 1,
-                child: Container(
-                    color: forPrint ? Colors.black : Colors.grey[300])),
-          ),
-        ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: markWidth,
+                    height: 1,
+                    child: ColoredBox(
+                        color: forPrint ? Colors.black : Colors.grey[300]!),
+                  ),
+                ),
+              ),
+            if (remainder > 0)
+              SizedBox(
+                width: remainder,
+                height: 1,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: remainder < markWidth ? remainder : markWidth,
+                    height: 1,
+                    child: ColoredBox(
+                        color: forPrint ? Colors.black : Colors.grey[300]!),
+                  ),
+                ),
+              ),
+          ];
+          return SizedBox(
+            width: c.maxWidth,
+            height: 1,
+            child: Row(children: children),
+          );
+        },
       );
 
   Widget get _solid =>
@@ -672,21 +873,33 @@ class _Text extends StatelessWidget {
   /// would print *larger* than before the reduction, not smaller.
   final bool boost;
 
+  /// Whether this text may be truncated with an ellipsis when it does not fit.
+  ///
+  /// Defaults to `true` (names, notes — anything where showing less is
+  /// acceptable). Pass `false` for **amounts**: a truncated number on a
+  /// financial document is a wrong number, not a cosmetic clipping, and
+  /// `maxLines: 2` can still ellipsize a single short line. A non-ellipsizing
+  /// text instead takes the width it needs, which callers accommodate by not
+  /// giving it a fixed width (see `_buildRow`'s `Flexible(flex: 0)`).
+  final bool ellipsize;
+
   const _Text(this.data, this.size,
       {this.bold = false,
       this.color,
       this.width,
       this.align = TextAlign.left,
       this.letterSpacing = 0.0,
-      this.boost = true});
+      this.boost = true,
+      this.ellipsize = true});
 
   @override
   Widget build(BuildContext context) {
     final widget = Text(
       data,
       textAlign: align,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
+      maxLines: ellipsize ? 2 : null,
+      overflow: ellipsize ? TextOverflow.ellipsis : TextOverflow.visible,
+      softWrap: ellipsize,
       style: TextStyle(
         // NotoSans, not the generic 'monospace' family this used to name:
         // 'monospace' resolves to whatever font the OS/browser happens to

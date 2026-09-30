@@ -124,10 +124,32 @@ class ReceiptBitmapRenderer {
               child: Container(
                 width: logicalWidth,
                 color: Colors.white,
-                // No horizontal padding — the receipt content uses the full
-                // printable width flush to the edges (left padding 0). This
-                // also matches the on-screen `_ReceiptPaper` card below.
-                padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+                // Asymmetric horizontal margins, so no glyph sits on the paper's
+                // outermost pixel:
+                //
+                //  * RIGHT ([kReceiptEdgeInset]) carries the head's unreachable
+                //    border. The content used to be laid out flush to both edges,
+                //    which put every amount's right edge at exactly the last
+                //    printable pixel (measured: `amount 1 right=300.0` on a
+                //    300px-wide receipt), where an 80mm thermal head cannot
+                //    reach — its outer ~4mm is mechanically non-printable, the
+                //    same border `PrinterPaperSize.printableWidthMm` already
+                //    accounts for on the ESC/POS path (72mm of an 80mm roll).
+                //    The last character of each value was therefore clipped:
+                //    `ₛ16,500` printed as `ₛ16,5`.
+                //
+                //  * LEFT ([kReceiptLeftInset]) is only breathing room. Applying
+                //    the full inset on both sides left a visible ~4mm gap before
+                //    the item names, which this 72mm-wide paper cannot spare.
+                //
+                // The vertical margin already existed for the same class of
+                // reason.
+                padding: const EdgeInsets.only(
+                  left: kReceiptLeftInset,
+                  right: kReceiptEdgeInset,
+                  top: 4,
+                  bottom: 4,
+                ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     // Confirms the child actually received the explicit

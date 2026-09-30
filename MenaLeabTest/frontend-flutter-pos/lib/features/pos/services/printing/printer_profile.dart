@@ -9,6 +9,17 @@ enum PrinterPaperSize {
 
   int get dotWidth => this == PrinterPaperSize.mm58 ? 384 : 576;
 
+  /// The width of a receipt's *printable* content, in millimetres.
+  ///
+  /// A thermal head is narrower than the roll it sits on: 8 dots/mm gives
+  /// 384 dots (48mm) of reachable print area on "58mm" stock and 576 dots
+  /// (72mm) on 80mm stock, the remainder being the mechanical non-printable
+  /// border. Anything laid out wider than this — e.g. the full 80mm roll —
+  /// has its right-hand edge (the qty/price column) cut off, because the
+  /// layout is left-anchored and the excess hangs past the last reachable
+  /// dot. Derive from [dotWidth] so there is exactly one source of truth.
+  double get printableWidthMm => dotWidth / 8;
+
   PaperSize get escPosPaperSize =>
       this == PrinterPaperSize.mm58 ? PaperSize.mm58 : PaperSize.mm80;
 }

@@ -54,10 +54,8 @@ class EscPosReceiptBuilder {
         bytes += timePrintStageSync('escposImageRasterEncode',
             () => generator.imageRaster(image, align: PosAlign.center));
       } else {
-        bytes += timePrintStageSync(
-            'escposLatinText',
-            () => _buildLatinText(
-                generator, receipt, paperSize, scaleOffset));
+        bytes += timePrintStageSync('escposLatinText',
+            () => _buildLatinText(generator, receipt, paperSize, scaleOffset));
       }
 
       // The auto-cutter blade sits a fixed mechanical distance below the
@@ -191,7 +189,8 @@ class EscPosReceiptBuilder {
       line(receipt.tableNumber!.toUpperCase(),
           align: PosAlign.center, roleSize: base.subHeader);
       if (receipt.isDineIn) {
-        line(labels.dineIn.toUpperCase(), align: PosAlign.center);
+        line((receipt.orderModeLabel ?? labels.dineIn).toUpperCase(),
+            align: PosAlign.center);
       }
       bytes += generator.hr(ch: '-');
     }
@@ -205,6 +204,14 @@ class EscPosReceiptBuilder {
     }
     if (receipt.tableNumber != null) {
       line(receipt.tableNumber!, role: PrintTextRole.cashier);
+    }
+    // Order type on every document — pre-payment bill, paid receipt and
+    // reprint alike — so the same sale reads the same way wherever it's
+    // looked at. Omitted entirely when the sale carries no order type (see
+    // [ReceiptViewModel.orderMode]).
+    if (receipt.orderModeLabel != null) {
+      row(labels.orderType, receipt.orderModeLabel!,
+          role: PrintTextRole.cashier);
     }
     bytes += generator.hr();
 
@@ -251,7 +258,8 @@ class EscPosReceiptBuilder {
     if (receipt.tableGroups != null) {
       for (final table in receipt.tableGroups!) {
         if (table != receipt.tableGroups!.first) bytes += generator.hr();
-        line('${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim());
+        line(
+            '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim());
         printTicketGroups(table.tickets);
       }
     } else if (receipt.ticketGroups != null) {
@@ -288,8 +296,7 @@ class EscPosReceiptBuilder {
     }
     if (receipt.isBill) {
       bytes += generator.hr(ch: '-');
-      line(labels.paymentStatus,
-          align: PosAlign.center, roleSize: base.totals);
+      line(labels.paymentStatus, align: PosAlign.center, roleSize: base.totals);
       line(labels.unpaid, align: PosAlign.center, roleSize: base.totals);
       line(labels.billDisclaimer, align: PosAlign.center);
       line(labels.billCashierNotice,

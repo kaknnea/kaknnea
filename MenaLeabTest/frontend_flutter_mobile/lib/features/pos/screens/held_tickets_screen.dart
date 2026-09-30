@@ -380,6 +380,11 @@ class _HeldTicketsScreenState extends ConsumerState<HeldTicketsScreen> {
         tableNumber: ticket.table?.displayText,
         isBill: true,
         isDineIn: ticket.table != null,
+        // Real order type when the ticket carries one; otherwise a ticket
+        // with a table is dine-in and one without has no known type.
+        orderMode:
+            ticket.orderMode ??
+            (ticket.table != null ? OrderMode.dineIn : null),
       );
     } catch (e) {
       debugPrint('Held ticket bill build failed: $e');

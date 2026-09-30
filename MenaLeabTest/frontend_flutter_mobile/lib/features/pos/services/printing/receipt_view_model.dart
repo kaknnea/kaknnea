@@ -87,10 +87,7 @@ class ReceiptTicketGroup {
 /// table; a single-table bill uses [ReceiptViewModel.ticketGroups] directly
 /// with no table heading.
 class ReceiptTableGroup {
-  const ReceiptTableGroup({
-    required this.tableNumber,
-    required this.tickets,
-  });
+  const ReceiptTableGroup({required this.tableNumber, required this.tickets});
 
   final String? tableNumber;
   final List<ReceiptTicketGroup> tickets;
@@ -223,6 +220,7 @@ class ReceiptViewModel {
     this.labels = ReceiptLabels.fallback,
     this.isBill = false,
     this.isDineIn = false,
+    this.orderMode,
     this.redeemedRewardName,
     this.pointsRedeemed = 0,
     this.pointsEarned = 0,
@@ -302,6 +300,21 @@ class ReceiptViewModel {
   /// cashier can identify the order at a glance. Not rendered on a normal
   /// paid receipt, whose existing (smaller) table row is unchanged.
   final bool isDineIn;
+
+  /// How this order is served — Dine In, Takeaway or Delivery. Printed as
+  /// an explicit "Order Type" row on the pre-payment bill, the paid receipt
+  /// AND a reprint from the receipts history, so the same sale is always
+  /// identifiable the same way no matter which document is in hand. Null
+  /// only for an old sale (or a session bill) that carries no order type at
+  /// all, in which case every renderer omits the row rather than guessing
+  /// "Dine In".
+  final OrderMode? orderMode;
+
+  /// [orderMode] already localized for display — resolved here rather than
+  /// in each renderer, same reasoning as [creditStatusDisplay]. Null when
+  /// [orderMode] is null, which is what the renderers key off.
+  String? get orderModeLabel =>
+      orderMode == null ? null : labels.orderModeLabel(orderMode!);
 
   /// The reward redeemed on this sale, if any — printed under the totals
   /// alongside [pointsRedeemed]/[pointsEarned]/[customerLoyaltyPoints].
@@ -399,10 +412,10 @@ class ReceiptViewModel {
   /// (nothing rendered) unless [localKhrUsdRate] is set and this bill is in
   /// KHR. See [KhrUsdExchangeDisplay].
   KhrUsdExchangeDisplay? get khrToUsdDisplay => KhrUsdExchangeDisplay.build(
-        currencyCode: currencyCode,
-        khrAmount: total,
-        rateKhrPerUsd: localKhrUsdRate,
-      );
+    currencyCode: currencyCode,
+    khrAmount: total,
+    rateKhrPerUsd: localKhrUsdRate,
+  );
 
   String fmt(double amount) => formatAmount(amount, currencyCode);
 
@@ -471,6 +484,9 @@ class ReceiptViewModel {
       cashierName: r.cashierName,
       customerName: r.customerName,
       tableNumber: r.tableNumber,
+      // Order type straight off the sale, so a reprint/PDF/thermal copy of
+      // the same sale always shows the same Dine In / Takeaway / Delivery.
+      orderMode: orderModeFromBackend(r.orderMode),
       lines: r.lines
           .map(
             (line) => ReceiptLineViewModel(
@@ -552,6 +568,7 @@ class ReceiptViewModel {
     String? paymentMethodLabel,
     bool isBill = false,
     bool isDineIn = false,
+    OrderMode? orderMode,
     String? redeemedRewardName,
     int pointsRedeemed = 0,
     int pointsEarned = 0,
@@ -569,6 +586,7 @@ class ReceiptViewModel {
       invoiceNumber: invoiceNumber ?? 'N/A',
       isBill: isBill,
       isDineIn: isDineIn,
+      orderMode: orderMode,
       redeemedRewardName: redeemedRewardName,
       pointsRedeemed: pointsRedeemed,
       pointsEarned: pointsEarned,
@@ -663,6 +681,7 @@ class ReceiptViewModel {
     String? paymentMethodLabel,
     bool isBill = false,
     bool isDineIn = false,
+    OrderMode? orderMode,
     // ── Customer loyalty (see SaleService#applyRewardAcrossBill,
     // DiningSessionDtos.BillReceiptResponse/CombinedBillReceiptResponse) —
     // all default to "nothing redeemed/earned" so a bill with no customer
@@ -685,6 +704,7 @@ class ReceiptViewModel {
       invoiceNumber: invoiceNumber ?? 'N/A',
       isBill: isBill,
       isDineIn: isDineIn,
+      orderMode: orderMode,
       redeemedRewardName: redeemedRewardName,
       pointsRedeemed: pointsRedeemed,
       pointsEarned: pointsEarned,
@@ -697,16 +717,19 @@ class ReceiptViewModel {
       lines: items.map(_sessionBillLine).toList(),
       ticketGroups:
           tableSections == null && tickets != null && tickets.isNotEmpty
-              ? tickets.map(_sessionBillTicketGroup).toList()
-              : null,
+          ? tickets.map(_sessionBillTicketGroup).toList()
+          : null,
       tableGroups: tableSections != null && tableSections.isNotEmpty
           ? tableSections
-              .map((section) => ReceiptTableGroup(
+                .map(
+                  (section) => ReceiptTableGroup(
                     tableNumber: section.tableNumber,
-                    tickets:
-                        section.tickets.map(_sessionBillTicketGroup).toList(),
-                  ))
-              .toList()
+                    tickets: section.tickets
+                        .map(_sessionBillTicketGroup)
+                        .toList(),
+                  ),
+                )
+                .toList()
           : null,
       subtotal: subtotal,
       discountAmount: discountAmount,

@@ -273,16 +273,13 @@ class CartState {
   /// `TaxCalculator`, so the on-screen total during checkout is what gets
   /// charged.
   double get taxAmount {
-    final result = TaxCalculator.compute(
-      [
-        for (final item in items)
-          TaxLine(
-            netMinor: _itemNetMinor(item),
-            rate: item.product.effectiveTaxRate,
-          ),
-      ],
-      discountMinor: _discountBeforeTaxMinor,
-    );
+    final result = TaxCalculator.compute([
+      for (final item in items)
+        TaxLine(
+          netMinor: _itemNetMinor(item),
+          rate: item.product.effectiveTaxRate,
+        ),
+    ], discountMinor: _discountBeforeTaxMinor);
     return Money.toMajor(result.taxMinor);
   }
 
@@ -445,6 +442,7 @@ class CartNotifier extends StateNotifier<CartState> {
     double? discount,
     DiscountType? discountType,
     String? discountReason,
+    OrderMode? orderMode,
   }) async {
     state = state.copyWith(loading: true);
     try {
@@ -458,6 +456,12 @@ class CartNotifier extends StateNotifier<CartState> {
         discountType: discountType,
         discountReason: discountReason,
         clearDiscountReason: discountReason == null,
+        // Restores the ticket's own order type (Dine In / Takeaway /
+        // Delivery) onto the working cart. Without this, resuming a
+        // takeaway ticket left the cart on its default Dine In, and the
+        // next hold would write that back over the ticket's real order type
+        // — silently turning a takeaway order into a dine-in one.
+        orderMode: orderMode,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');

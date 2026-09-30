@@ -306,6 +306,8 @@
   "receiptBillDisclaimer": "This is a bill for payment. It is NOT a payment receipt.",
   "receiptBillCashierNotice": "Please present this bill at the cashier.",
   "receiptDineIn": "Dine In",
+  "receiptTakeaway": "Takeaway",
+  "receiptOrderType": "Order Type",
   "dialogConfirmTitle": "Confirm",
   "dialogConfirmDeleteTitle": "Confirm Delete",
   "dialogConfirmDeleteMessage": "Are you sure you want to delete this item? This action cannot be undone.",

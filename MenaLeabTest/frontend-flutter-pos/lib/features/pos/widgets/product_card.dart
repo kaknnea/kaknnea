@@ -8,7 +8,6 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/product_models.dart';
-import '../providers/cart_provider.dart';
 
 /// Loyverse-inspired product card — polished and performant.
 ///
@@ -213,57 +212,98 @@ class _ProductCardState extends ConsumerState<ProductCard> {
               ),
 
               // ── Product info ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Product name
-                    Text(
+              // NOT a fixed-height block, and deliberately not `Flexible`:
+              // every other row in this card is a fixed height except the
+              // image, so the image carries all of the flex. Letting this
+              // section take the height it needs (with the image above
+              // shrinking via `Expanded`) is what keeps the card inside its
+              // tile — a `Flexible` here would be given the leftover space as
+              // an upper bound and then overflow it, because the row content
+              // has a natural minimum height.
+              LayoutBuilder(
+                builder: (context, infoConstraints) {
+                  // Tiles get genuinely small: a 300px-wide catalog split
+                  // into several columns leaves only a few dozen pixels per
+                  // card. Scale the type and padding down with the tile so
+                  // the name and price stay visible at every column count
+                  // instead of overflowing the card's bottom edge.
+                  const double baseWidth = 120;
+                  final double scale =
+                      (infoConstraints.maxWidth / baseWidth).clamp(0.4, 1.0);
+                  final double padH = 10 * scale;
+                  final double padV = 8 * scale;
+                  // Product name — the tile only has room for one line, so
+                  // the full name (including any part elided by the ellipsis)
+                  // is shown in a hover tooltip. Desktop/web hover opens it;
+                  // touch devices long-press.
+                  final Widget nameWidget = Tooltip(
+                    message: p.localizedName(lang),
+                    waitDuration: const Duration(milliseconds: 400),
+                    child: Text(
                       p.localizedName(lang),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 20,
+                        fontSize: 20 * scale,
                         color: PosTheme.textPrimaryOf(context),
                         height: 1.2,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    // Price + stock row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            formatAmount(p.price, watchCurrency(ref)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: PosTheme.errorRed,
-                            ),
+                  );
+                  // Price + stock row. Both sides are flexible: at a narrow
+                  // tile width a long price plus a stock count used to
+                  // overflow this Row by a fraction of a pixel, which Flutter
+                  // reports as a layout error. Letting each side shrink keeps
+                  // the row inside the tile at any column count.
+                  final Widget priceWidget = Text(
+                    formatAmount(p.price, watchCurrency(ref)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 18 * scale,
+                      fontWeight: FontWeight.w800,
+                      color: PosTheme.errorRed,
+                    ),
+                  );
+                  final Widget? stockWidget = !showStockCount
+                      ? null
+                      : Text(
+                          '${remainingStock.toInt()}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: 11 * scale,
+                            color: isLowStock
+                                ? PosTheme.warningAmber
+                                : PosTheme.textHintOf(context),
+                            fontWeight: FontWeight.w500,
                           ),
+                        );
+                  return Padding(
+                    padding:
+                        EdgeInsets.fromLTRB(padH, padV, padH, padV + 2 * scale),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        nameWidget,
+                        SizedBox(height: 6 * scale),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Flexible(child: priceWidget),
+                            if (stockWidget != null) ...<Widget>[
+                              SizedBox(width: 4 * scale),
+                              Flexible(child: stockWidget),
+                            ],
+                          ],
                         ),
-                        if (showStockCount) ...[
-                          const SizedBox(width: 4),
-                          Text(
-                            '${remainingStock.toInt()}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isLowStock
-                                  ? PosTheme.warningAmber
-                                  : PosTheme.textHintOf(context),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ],
           ),

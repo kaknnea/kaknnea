@@ -182,6 +182,14 @@ class ReceiptContent extends StatelessWidget {
         if (receipt.tableNumber != null)
           _info(labels.table, receipt.tableNumber!, t,
               role: PrintTextRole.cashier),
+        // Order type on every document — the pre-payment bill, the paid
+        // receipt, and a reprint from the receipts history — so the same
+        // sale reads the same way wherever it's looked at. Omitted entirely
+        // when the sale carries no order type (see
+        // [ReceiptViewModel.orderMode]).
+        if (receipt.orderModeLabel != null)
+          _info(labels.orderType, receipt.orderModeLabel!, t,
+              role: PrintTextRole.cashier),
         const _Spacer(5),
         _dashed,
         const _Spacer(5),
@@ -438,8 +446,8 @@ class ReceiptContent extends StatelessWidget {
 
   // ── Build helpers ────────────────────────────────
 
-  Widget _buildRow(
-      ReceiptLineViewModel line, ReceiptViewModel receipt, ReceiptTypography t) {
+  Widget _buildRow(ReceiptLineViewModel line, ReceiptViewModel receipt,
+      ReceiptTypography t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -476,8 +484,8 @@ class ReceiptContent extends StatelessWidget {
         if (line.note != null && line.note!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: _Text(line.note!, t.itemNote,
-                bold: PrintTextRole.body.isBold),
+            child:
+                _Text(line.note!, t.itemNote, bold: PrintTextRole.body.isBold),
           ),
       ],
     );
@@ -499,11 +507,8 @@ class ReceiptContent extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
             color: forPrint ? Colors.black : Colors.grey[850],
             child: _Text(
-                group.ticketNumber ?? '${labels.ticket} ${i + 1}',
-                t.itemName,
-                bold: true,
-                color: Colors.white,
-                boost: false),
+                group.ticketNumber ?? '${labels.ticket} ${i + 1}', t.itemName,
+                bold: true, color: Colors.white, boost: false),
           ),
           const _Spacer(6),
           ...List.generate(group.lines.length, (j) {
@@ -551,7 +556,8 @@ class ReceiptContent extends StatelessWidget {
               boost: false),
           if (receipt.isDineIn) ...[
             const _Spacer(2),
-            _Text(labels.dineIn.toUpperCase(), t.metadataLabel,
+            _Text((receipt.orderModeLabel ?? labels.dineIn).toUpperCase(),
+                t.metadataLabel,
                 bold: PrintTextRole.body.isBold,
                 align: TextAlign.center,
                 letterSpacing: 1.0,
@@ -572,8 +578,8 @@ class ReceiptContent extends StatelessWidget {
         // `_safeRow`). Mirrors the on-screen preview so the Khmer raster
         // receipt can't clip the value on a narrow 80mm/72mm print.
         Expanded(
-            child: _Text(label, t.metadataLabel,
-                bold: role.isBold, boost: false)),
+            child:
+                _Text(label, t.metadataLabel, bold: role.isBold, boost: false)),
         const SizedBox(width: 6),
         _Text(value, t.metadataValue, bold: role.isBold, boost: false),
       ]),

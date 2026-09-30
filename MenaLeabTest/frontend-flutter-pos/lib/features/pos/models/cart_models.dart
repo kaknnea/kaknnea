@@ -67,6 +67,41 @@ extension OrderModeExtension on OrderMode {
         return 'Delivery';
     }
   }
+
+  /// The wire value the backend stores on a Sale (`orderMode`) — see
+  /// `SaleService.createSale`'s `orderMode` field.
+  String get backendValue {
+    switch (this) {
+      case OrderMode.dineIn:
+        return 'DINE_IN';
+      case OrderMode.takeaway:
+        return 'TAKEAWAY';
+      case OrderMode.delivery:
+        return 'DELIVERY';
+    }
+  }
+}
+
+/// Parses a backend order-mode string (`DINE_IN` / `TAKEAWAY` / `DELIVERY`,
+/// case-insensitive) back into an [OrderMode].
+///
+/// Returns null for null/empty/unrecognized input on purpose: a receipt for
+/// a sale created before `orderMode` existed (or by a path that never set
+/// it) must omit its order-type row rather than silently claiming the order
+/// was Dine In.
+OrderMode? orderModeFromBackend(String? raw) {
+  switch (raw?.trim().toUpperCase()) {
+    case 'DINE_IN':
+    case 'DINEIN':
+      return OrderMode.dineIn;
+    case 'TAKEAWAY':
+    case 'TAKE_AWAY':
+      return OrderMode.takeaway;
+    case 'DELIVERY':
+      return OrderMode.delivery;
+    default:
+      return null;
+  }
 }
 
 /// Order status for held orders.
@@ -80,6 +115,7 @@ class HeldOrder {
     required this.status,
     this.cartItems,
     this.table,
+    this.orderMode,
     this.createdAt,
     this.waitingNumber,
     this.orderSource,
@@ -103,6 +139,13 @@ class HeldOrder {
 
   /// The table associated with the order.
   final RestaurantTable? table;
+
+  /// How this ticket is served (Dine In / Takeaway / Delivery), read from
+  /// the backend ticket's `orderMode`. Null for a ticket the backend never
+  /// tagged, in which case the pre-payment bill falls back to the table
+  /// presence (a table means dine-in) rather than guessing. Printed as the
+  /// bill's "Order Type" row — see `ReceiptViewModel.orderMode`.
+  final OrderMode? orderMode;
 
   /// Sequentail waiting/ queue number given to customer
   final int? waitingNumber;
@@ -182,6 +225,7 @@ class HeldOrder {
               : null),
       createdAt: json['createdAt'] as String?,
       waitingNumber: json['waitingNumber'] as int?,
+      orderMode: orderModeFromBackend(json['orderMode'] as String?),
       orderSource: json['orderSource'] as String?,
       invoiceDiscount: (json['invoiceDiscount'] as num?)?.toDouble(),
       discountReason: json['discountReason'] as String?,
@@ -202,6 +246,7 @@ class HeldOrder {
         if (table != null) 'table': table!.toJson(),
         if (createdAt != null) 'createdAt': createdAt,
         if (waitingNumber != null) 'waitingNumber': waitingNumber,
+        if (orderMode != null) 'orderMode': orderMode!.backendValue,
         if (orderSource != null) 'orderSource': orderSource,
         if (acceptanceStatus != null) 'acceptanceStatus': acceptanceStatus,
         if (customerId != null) 'customerId': customerId,
@@ -220,6 +265,7 @@ class HeldOrder {
     String? status,
     List<CartItem>? cartItems,
     RestaurantTable? table,
+    OrderMode? orderMode,
     String? createdAt,
     int? waitingNumber,
     String? orderSource,
@@ -233,6 +279,7 @@ class HeldOrder {
       status: status ?? this.status,
       cartItems: cartItems ?? this.cartItems,
       table: table ?? this.table,
+      orderMode: orderMode ?? this.orderMode,
       createdAt: createdAt ?? this.createdAt,
       waitingNumber: waitingNumber ?? this.waitingNumber,
       orderSource: orderSource ?? this.orderSource,

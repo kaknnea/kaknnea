@@ -220,6 +220,10 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         tableNumber: ticket.table?.displayText,
         isBill: true,
         isDineIn: ticket.table != null,
+        // Real order type when the ticket carries one; otherwise a ticket
+        // with a table is dine-in and one without is takeaway.
+        orderMode: ticket.orderMode ??
+            (ticket.table != null ? OrderMode.dineIn : null),
       );
     } catch (e) {
       debugPrint('Held ticket bill build failed: $e');

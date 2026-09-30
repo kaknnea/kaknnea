@@ -86,8 +86,11 @@ class PrintService {
 
   /// Print a receipt for the given [saleId]. Returns true if the print job
   /// was submitted successfully.
-  Future<bool> printReceipt(BuildContext context, int saleId,
-      {double scaleOffset = 0}) async {
+  Future<bool> printReceipt(
+    BuildContext context,
+    int saleId, {
+    double scaleOffset = 0,
+  }) async {
     try {
       final receiptJson = await _api.get<Map<String, dynamic>>(
         '/api/pos/sales/$saleId/receipt',
@@ -155,9 +158,9 @@ class PrintService {
         await Printing.layoutPdf(onLayout: (_) => pdfBytes, name: jobName);
       } else {
         if (!context.mounted) return false;
-        await _ref.read(thermalPrinterServiceProvider).printReceipt(
-            context, receipt, config,
-            scaleOffset: scaleOffset);
+        await _ref
+            .read(thermalPrinterServiceProvider)
+            .printReceipt(context, receipt, config, scaleOffset: scaleOffset);
       }
       return true;
     } catch (e) {
@@ -460,8 +463,9 @@ class PrintService {
         cashierName ?? '',
         methodLabel,
       ].any(containsKhmerText);
-      final config =
-          await _ref.read(thermalPrinterServiceProvider).loadConfig();
+      final config = await _ref
+          .read(thermalPrinterServiceProvider)
+          .loadConfig();
       if (!context.mounted) return false;
       if (config.transportType == PrinterTransportType.pdfDriver) {
         final pdfBytes = await _buildCreditPaymentPdf(
@@ -534,14 +538,21 @@ class PrintService {
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Text(label,
-                  style: pw.TextStyle(
-                      fontSize: 11, fontWeight: pw.FontWeight.bold)),
-              pw.Text(value,
-                  style: pw.TextStyle(
-                      fontSize: 11,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.black)),
+              pw.Text(
+                label,
+                style: pw.TextStyle(
+                  fontSize: 11,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.Text(
+                value,
+                style: pw.TextStyle(
+                  fontSize: 11,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.black,
+                ),
+              ),
             ],
           ),
         );
@@ -572,10 +583,14 @@ class PrintService {
         : pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text(labels.title,
-                  textAlign: pw.TextAlign.center,
-                  style: pw.TextStyle(
-                      fontSize: 16, fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                labels.title,
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                  fontSize: 16,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
               pw.SizedBox(height: ReceiptSpacing.sectionGap),
               row(labels.creditSale, creditSaleNumber),
               row(labels.customer, customerName),
@@ -584,11 +599,16 @@ class PrintService {
               pw.SizedBox(height: ReceiptSpacing.smallGap),
               pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
               pw.SizedBox(height: ReceiptSpacing.smallGap),
-              row(labels.previousBalance,
-                  formatAmount(previousBalance, currency)),
+              row(
+                labels.previousBalance,
+                formatAmount(previousBalance, currency),
+              ),
               row(labels.payment, formatAmount(amount, currency), bold: true),
-              row(labels.remaining, formatAmount(remainingBalance, currency),
-                  bold: true),
+              row(
+                labels.remaining,
+                formatAmount(remainingBalance, currency),
+                bold: true,
+              ),
               if (dueDateText != null) row(labels.dueDate, dueDateText),
               row(labels.method, methodLabel),
             ],
@@ -655,22 +675,29 @@ class PrintService {
       );
       bytes += generator.imageRaster(image, align: PosAlign.left);
     } else {
-      void line(String text,
-          {PosAlign align = PosAlign.left, bool bold = false}) {
-        bytes +=
-            generator.text(text, styles: PosStyles(align: align, bold: bold));
+      void line(
+        String text, {
+        PosAlign align = PosAlign.left,
+        bool bold = false,
+      }) {
+        bytes += generator.text(
+          text,
+          styles: PosStyles(align: align, bold: bold),
+        );
       }
 
       void row(String left, String right, {bool bold = false}) {
         bytes += generator.row([
           PosColumn(
-              text: left,
-              width: 6,
-              styles: PosStyles(bold: bold, align: PosAlign.left)),
+            text: left,
+            width: 6,
+            styles: PosStyles(bold: bold, align: PosAlign.left),
+          ),
           PosColumn(
-              text: right,
-              width: 6,
-              styles: PosStyles(bold: bold, align: PosAlign.right)),
+            text: right,
+            width: 6,
+            styles: PosStyles(bold: bold, align: PosAlign.right),
+          ),
         ]);
       }
 
@@ -761,8 +788,12 @@ class PrintService {
     double scaleOffset,
   ) async {
     if (r.containsKhmer && context != null && context.mounted) {
-      return _khmerImagePageContent(context, r, paperSize,
-          scaleOffset: scaleOffset);
+      return _khmerImagePageContent(
+        context,
+        r,
+        paperSize,
+        scaleOffset: scaleOffset,
+      );
     }
     return _receiptPageContent(r, paperSize, scaleOffset: scaleOffset);
   }
@@ -796,8 +827,12 @@ class PrintService {
     // thresholding is thermal-only), just darkened.
     final decoded = await timePrintStage(
       'receiptPdfBitmapRender',
-      () => bitmapRenderer.render(context, r, paperSize,
-          scaleOffset: scaleOffset),
+      () => bitmapRenderer.render(
+        context,
+        r,
+        paperSize,
+        scaleOffset: scaleOffset,
+      ),
     );
     if (kDebugMode) {
       debugPrint(
@@ -926,11 +961,28 @@ class PrintService {
         _metadataRow(labels.date, r.date, t, role: PrintTextRole.date),
         _metadataRow(labels.time, r.time, t, role: PrintTextRole.date),
         if (r.cashierName != null)
-          _metadataRow(labels.cashier, r.cashierName!, t,
-              role: PrintTextRole.cashier),
+          _metadataRow(
+            labels.cashier,
+            r.cashierName!,
+            t,
+            role: PrintTextRole.cashier,
+          ),
         if (r.tableNumber != null)
-          _metadataRow(labels.table, r.tableNumber!, t,
-              role: PrintTextRole.cashier),
+          _metadataRow(
+            labels.table,
+            r.tableNumber!,
+            t,
+            role: PrintTextRole.cashier,
+          ),
+        // Order type on every document — pre-payment bill, paid receipt and
+        // reprint alike (see [ReceiptViewModel.orderMode]).
+        if (r.orderModeLabel != null)
+          _metadataRow(
+            labels.orderType,
+            r.orderModeLabel!,
+            t,
+            role: PrintTextRole.cashier,
+          ),
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
         _dashedDivider(),
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
@@ -995,7 +1047,10 @@ class PrintService {
             if (table != r.tableGroups!.first) {
               yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
               yield pw.Divider(
-                  color: PdfColors.black, thickness: 0.75, height: 1);
+                color: PdfColors.black,
+                thickness: 0.75,
+                height: 1,
+              );
               yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
             }
             yield _clipped(
@@ -1024,12 +1079,20 @@ class PrintService {
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
 
         // ── Totals ──
-        _summaryRow(labels.subtotal, r.fmt(r.subtotal), t,
-            role: PrintTextRole.summaryLabelValue),
+        _summaryRow(
+          labels.subtotal,
+          r.fmt(r.subtotal),
+          t,
+          role: PrintTextRole.summaryLabelValue,
+        ),
         for (final adj in r.adjustments) ...[
           pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _summaryRow(adj.type.labelFrom(labels), r.fmtAdjustment(adj), t,
-              role: PrintTextRole.body),
+          _summaryRow(
+            adj.type.labelFrom(labels),
+            r.fmtAdjustment(adj),
+            t,
+            role: PrintTextRole.body,
+          ),
         ],
         pw.SizedBox(height: ReceiptSpacing.smallGap),
         _totalRow(labels.total, r.fmt(r.total), t),
@@ -1082,8 +1145,12 @@ class PrintService {
           _dashedDivider(),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
         ] else ...[
-          _summaryRow(labels.paid, r.fmt(r.paidAmount), t,
-              role: PrintTextRole.body),
+          _summaryRow(
+            labels.paid,
+            r.fmt(r.paidAmount),
+            t,
+            role: PrintTextRole.body,
+          ),
           if (r.changeAmount > 0) ...[
             _summaryRow(
               labels.cashReceived,
@@ -1092,8 +1159,13 @@ class PrintService {
               role: PrintTextRole.body,
             ),
             pw.SizedBox(height: ReceiptSpacing.smallGap),
-            _summaryRow(labels.change, r.fmt(r.changeAmount), t,
-                role: PrintTextRole.body, color: _green),
+            _summaryRow(
+              labels.change,
+              r.fmt(r.changeAmount),
+              t,
+              role: PrintTextRole.body,
+              color: _green,
+            ),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),
             _dashedDivider(),
             pw.SizedBox(height: ReceiptSpacing.sectionGap),
@@ -1110,13 +1182,22 @@ class PrintService {
           ),
           if (r.creditDueAt != null) ...[
             pw.SizedBox(height: ReceiptSpacing.smallGap),
-            _summaryRow(labels.dueDate, r.creditDueAt!, t,
-                role: PrintTextRole.body),
+            _summaryRow(
+              labels.dueDate,
+              r.creditDueAt!,
+              t,
+              role: PrintTextRole.body,
+            ),
           ],
           if (r.remainingBalance != null && r.remainingBalance! > 0) ...[
             pw.SizedBox(height: ReceiptSpacing.smallGap),
-            _summaryRow(labels.remaining, r.fmt(r.remainingBalance!), t,
-                role: PrintTextRole.body, color: _green),
+            _summaryRow(
+              labels.remaining,
+              r.fmt(r.remainingBalance!),
+              t,
+              role: PrintTextRole.body,
+              color: _green,
+            ),
           ],
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           _dashedDivider(),
@@ -1204,7 +1285,9 @@ class PrintService {
         _clipped(
           r.footer,
           pw.TextStyle(
-              fontSize: t.footer, fontWeight: _weightFor(PrintTextRole.footer)),
+            fontSize: t.footer,
+            fontWeight: _weightFor(PrintTextRole.footer),
+          ),
           textAlign: pw.TextAlign.center,
         ),
         if (r.website != null && r.website!.isNotEmpty) ...[
@@ -1260,7 +1343,7 @@ class PrintService {
           if (r.isDineIn) ...[
             pw.SizedBox(height: 2),
             _clipped(
-              labels.dineIn.toUpperCase(),
+              (r.orderModeLabel ?? labels.dineIn).toUpperCase(),
               pw.TextStyle(
                 fontSize: t.metadataLabel,
                 fontWeight: _weightFor(PrintTextRole.body),
@@ -1274,8 +1357,12 @@ class PrintService {
     );
   }
 
-  pw.Widget _metadataRow(String label, String value, ReceiptTypography t,
-      {PrintTextRole role = PrintTextRole.body}) {
+  pw.Widget _metadataRow(
+    String label,
+    String value,
+    ReceiptTypography t, {
+    PrintTextRole role = PrintTextRole.body,
+  }) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 1),
       child: _safeRow(
@@ -1289,10 +1376,7 @@ class PrintService {
         ),
         _clipped(
           value,
-          pw.TextStyle(
-            fontSize: t.metadataValue,
-            fontWeight: _weightFor(role),
-          ),
+          pw.TextStyle(fontSize: t.metadataValue, fontWeight: _weightFor(role)),
         ),
       ),
     );
@@ -1326,14 +1410,16 @@ class PrintService {
       _clipped(
         label,
         pw.TextStyle(
-            fontSize: t.totalLabel,
-            fontWeight: _weightFor(PrintTextRole.summaryLabelValue)),
+          fontSize: t.totalLabel,
+          fontWeight: _weightFor(PrintTextRole.summaryLabelValue),
+        ),
       ),
       _clipped(
         value,
         pw.TextStyle(
-            fontSize: t.totalValue,
-            fontWeight: _weightFor(PrintTextRole.summaryLabelValue)),
+          fontSize: t.totalValue,
+          fontWeight: _weightFor(PrintTextRole.summaryLabelValue),
+        ),
       ),
     );
   }
@@ -1354,18 +1440,20 @@ class PrintService {
     final widgets = <pw.Widget>[];
     for (var i = 0; i < groups.length; i++) {
       final group = groups[i];
-      widgets.add(pw.Container(
-        color: PdfColors.black,
-        padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-        child: _clipped(
-          group.ticketNumber ?? '${labels.ticket} ${i + 1}',
-          pw.TextStyle(
-            fontSize: t.itemName,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.white,
+      widgets.add(
+        pw.Container(
+          color: PdfColors.black,
+          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          child: _clipped(
+            group.ticketNumber ?? '${labels.ticket} ${i + 1}',
+            pw.TextStyle(
+              fontSize: t.itemName,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.white,
+            ),
           ),
         ),
-      ));
+      );
       widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
       for (final line in group.lines) {
         widgets.add(_itemRow(line, r, t));
@@ -1374,17 +1462,34 @@ class PrintService {
         }
       }
       widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
-      widgets.add(_summaryRow(labels.subtotal, r.fmt(group.subtotal), t,
-          role: PrintTextRole.summaryLabelValue));
+      widgets.add(
+        _summaryRow(
+          labels.subtotal,
+          r.fmt(group.subtotal),
+          t,
+          role: PrintTextRole.summaryLabelValue,
+        ),
+      );
       if (group.discountAmount > 0) {
         widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
-        widgets.add(_summaryRow(
-            labels.discount, '-${r.fmt(group.discountAmount)}', t,
-            role: PrintTextRole.body));
+        widgets.add(
+          _summaryRow(
+            labels.discount,
+            '-${r.fmt(group.discountAmount)}',
+            t,
+            role: PrintTextRole.body,
+          ),
+        );
       }
       widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
-      widgets.add(_summaryRow(labels.total, r.fmt(group.total), t,
-          role: PrintTextRole.summaryLabelValue));
+      widgets.add(
+        _summaryRow(
+          labels.total,
+          r.fmt(group.total),
+          t,
+          role: PrintTextRole.summaryLabelValue,
+        ),
+      );
       if (i < groups.length - 1) {
         widgets.add(pw.SizedBox(height: ReceiptSpacing.sectionGap));
         widgets.add(_dashedDivider());
@@ -1498,7 +1603,8 @@ pw.Widget _dashedDivider() => pw.Divider(
 /// `YYYY-MM-DD`, used by the credit payment receipt's due-date row on both
 /// the PDF and ESC-POS/bitmap paths — plain digits, so it never needs
 /// localization or Khmer rendering of its own.
-String _formatDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
+String _formatDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
 

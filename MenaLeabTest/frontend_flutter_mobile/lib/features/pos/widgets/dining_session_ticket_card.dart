@@ -110,7 +110,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        side: BorderSide(color: PosTheme.accentBlue.withOpacity(0.4), width: 1.2),
+        side: BorderSide(
+          color: PosTheme.accentBlue.withOpacity(0.4),
+          width: 1.2,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(PosTheme.spacingMd),
@@ -127,8 +130,11 @@ class DiningSessionTicketCard extends ConsumerWidget {
                     color: PosTheme.accentBlue.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
                   ),
-                  child: Icon(Icons.table_restaurant,
-                      color: PosTheme.accentBlue, size: 20),
+                  child: Icon(
+                    Icons.table_restaurant,
+                    color: PosTheme.accentBlue,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -138,23 +144,30 @@ class DiningSessionTicketCard extends ConsumerWidget {
                       Text(
                         context.l10n.heldTicketsSessionTitle(tableLabel),
                         style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         context.l10n.heldTicketsSessionOrdersCount(
-                            session.orders.length.toString()),
+                          session.orders.length.toString(),
+                        ),
                         style: TextStyle(
-                            fontSize: 12,
-                            color: PosTheme.textSecondaryOf(context)),
+                          fontSize: 12,
+                          color: PosTheme.textSecondaryOf(context),
+                        ),
                       ),
                       if (bill.customerName != null) ...[
                         const SizedBox(height: 2),
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.person_outline,
-                                size: 13, color: PosTheme.accentBlue),
+                            Icon(
+                              Icons.person_outline,
+                              size: 13,
+                              color: PosTheme.accentBlue,
+                            ),
                             const SizedBox(width: 3),
                             Flexible(
                               child: Text(
@@ -162,9 +175,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: PosTheme.accentBlue),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: PosTheme.accentBlue,
+                                ),
                               ),
                             ),
                           ],
@@ -176,8 +190,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
                 if (session.tableId != null) ...[
                   IconButton(
                     tooltip: context.l10n.heldTicketsSessionNewOrderTooltip,
-                    icon: Icon(Icons.add_circle_outline,
-                        color: PosTheme.primaryGreen),
+                    icon: Icon(
+                      Icons.add_circle_outline,
+                      color: PosTheme.primaryGreen,
+                    ),
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _startNewOrder(context, ref),
                   ),
@@ -234,14 +250,19 @@ class DiningSessionTicketCard extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(context.l10n.receiptTotal,
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: PosTheme.textSecondaryOf(context))),
+                Text(
+                  context.l10n.receiptTotal,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: PosTheme.textSecondaryOf(context),
+                  ),
+                ),
                 Text(
                   formatAmount(bill.grandTotal, currency),
                   style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w800),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
@@ -259,8 +280,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     icon: const Icon(Icons.payments_outlined, size: 18),
-                    label: Text(context.l10n.heldTicketsSessionPayButton,
-                        style: const TextStyle(fontSize: 13)),
+                    label: Text(
+                      context.l10n.heldTicketsSessionPayButton,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   ),
                 ),
                 const SizedBox(width: PosTheme.spacingSm),
@@ -273,8 +296,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     icon: const Icon(Icons.schedule, size: 18),
-                    label: Text(context.l10n.heldTicketsSessionCreditButton,
-                        style: const TextStyle(fontSize: 13)),
+                    label: Text(
+                      context.l10n.heldTicketsSessionCreditButton,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   ),
                 ),
               ],
@@ -290,8 +315,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ),
                 icon: const Icon(Icons.print_outlined, size: 18),
-                label: Text(context.l10n.heldTicketsPrintBill,
-                    style: const TextStyle(fontSize: 13)),
+                label: Text(
+                  context.l10n.heldTicketsPrintBill,
+                  style: const TextStyle(fontSize: 13),
+                ),
               ),
             ),
           ],
@@ -307,20 +334,22 @@ class DiningSessionTicketCard extends ConsumerWidget {
   /// [PaymentScreen.sessionId]'s doc comment for why neither applies to a
   /// session settlement.
   void _openSessionPayment(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PaymentScreen(
-        total: _bill.grandTotal,
-        tableId: session.tableId,
-        sessionId: session.id,
-        waitingNumber: 0,
-        sessionItems: _bill.items,
-        sessionSubtotal: _bill.subtotal,
-        // Whichever customer is already on one of this table's orders, if
-        // any — PaymentScreen starts with it attached (`_effectiveCustomerId`)
-        // so loyalty applies to this bill without staff re-picking them.
-        customerId: _bill.customerId,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentScreen(
+          total: _bill.grandTotal,
+          tableId: session.tableId,
+          sessionId: session.id,
+          waitingNumber: 0,
+          sessionItems: _bill.items,
+          sessionSubtotal: _bill.subtotal,
+          // Whichever customer is already on one of this table's orders, if
+          // any — PaymentScreen starts with it attached (`_effectiveCustomerId`)
+          // so loyalty applies to this bill without staff re-picking them.
+          customerId: _bill.customerId,
+        ),
       ),
-    ));
+    );
   }
 
   /// Picks a customer via [CustomerPickerScreen] (pushed in
@@ -338,19 +367,21 @@ class DiningSessionTicketCard extends ConsumerWidget {
     );
     if (customerId == null) return;
     if (!context.mounted) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PaymentScreen(
-        total: _bill.grandTotal,
-        tableId: session.tableId,
-        sessionId: session.id,
-        customerId: customerId,
-        // Who owes the bill was just picked above — not changeable here.
-        customerLocked: true,
-        waitingNumber: 0,
-        sessionItems: _bill.items,
-        sessionSubtotal: _bill.subtotal,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentScreen(
+          total: _bill.grandTotal,
+          tableId: session.tableId,
+          sessionId: session.id,
+          customerId: customerId,
+          // Who owes the bill was just picked above — not changeable here.
+          customerLocked: true,
+          waitingNumber: 0,
+          sessionItems: _bill.items,
+          sessionSubtotal: _bill.subtotal,
+        ),
       ),
-    ));
+    );
   }
 
   /// Starts a brand-new order for this table: attaches [session]'s table to
@@ -372,10 +403,14 @@ class DiningSessionTicketCard extends ConsumerWidget {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title:
-              Text(dialogContext.l10n.heldTicketsSessionNewOrderConfirmTitle),
-          content: Text(dialogContext.l10n
-              .heldTicketsSessionNewOrderConfirmBody(_tableLabel)),
+          title: Text(
+            dialogContext.l10n.heldTicketsSessionNewOrderConfirmTitle,
+          ),
+          content: Text(
+            dialogContext.l10n.heldTicketsSessionNewOrderConfirmBody(
+              _tableLabel,
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -425,7 +460,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-              context.l10n.heldTicketsSessionNewOrderFailed(e.toString())),
+            context.l10n.heldTicketsSessionNewOrderFailed(e.toString()),
+          ),
         ),
       );
     }
@@ -445,14 +481,16 @@ class DiningSessionTicketCard extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.l10n.heldTicketsSendToKitchenSuccess(sentCount)),
+          content: Text(
+            context.l10n.heldTicketsSendToKitchenSuccess(sentCount),
+          ),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -490,7 +528,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
     if (!context.mounted) return;
     final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
-    final tableLabel = session.tableNumber ?? '#${session.tableId ?? session.id}';
+    final tableLabel =
+        session.tableNumber ?? '#${session.tableId ?? session.id}';
 
     final receipt = ReceiptViewModel.fromSessionBill(
       language: ref.read(appLanguageProvider),
@@ -512,6 +551,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
       saleDate: formatReceiptDate(now),
       saleTime: formatReceiptTime(now),
       tableNumber: tableLabel,
+      // A table-session bill is always a dine-in order.
+      orderMode: OrderMode.dineIn,
       exchangeRateKhr: exchangeRateKhr,
       localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
       isBill: true,
@@ -522,7 +563,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
     if (!context.mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BillPreviewScreen(receipt: receipt, ticketId: -session.id),
+        builder: (_) =>
+            BillPreviewScreen(receipt: receipt, ticketId: -session.id),
       ),
     );
   }
@@ -592,8 +634,8 @@ class _OrderChip extends StatelessWidget {
     final color = rejected
         ? PosTheme.errorRed
         : enabled
-            ? PosTheme.primaryGreen
-            : PosTheme.textHintOf(context);
+        ? PosTheme.primaryGreen
+        : PosTheme.textHintOf(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(PosTheme.radiusPill),

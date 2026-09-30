@@ -405,8 +405,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              context.l10n.heldTicketsSessionNewOrderFailed(e.toString())),
+          content:
+              Text(context.l10n.heldTicketsSessionNewOrderFailed(e.toString())),
         ),
       );
     }
@@ -427,7 +427,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.l10n.heldTicketsSendToKitchenSuccess(sentCount)),
+          content:
+              Text(context.l10n.heldTicketsSendToKitchenSuccess(sentCount)),
         ),
       );
     } catch (e) {
@@ -473,7 +474,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
     if (!context.mounted) return;
     final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
-    final tableLabel = session.tableNumber ?? '#${session.tableId ?? session.id}';
+    final tableLabel =
+        session.tableNumber ?? '#${session.tableId ?? session.id}';
 
     final receipt = ReceiptViewModel.fromSessionBill(
       language: ref.read(appLanguageProvider),
@@ -495,6 +497,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
       saleDate: formatReceiptDate(now),
       saleTime: formatReceiptTime(now),
       tableNumber: tableLabel,
+      // A table-session bill is always a dine-in order.
+      orderMode: OrderMode.dineIn,
       exchangeRateKhr: exchangeRateKhr,
       localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
       isBill: true,
@@ -505,7 +509,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
     if (!context.mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BillPreviewScreen(receipt: receipt, ticketId: -session.id),
+        builder: (_) =>
+            BillPreviewScreen(receipt: receipt, ticketId: -session.id),
       ),
     );
   }

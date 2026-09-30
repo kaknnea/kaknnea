@@ -6,21 +6,46 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
-import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/category_management_screen.dart';
-import 'package:frontend_flutter_pos/features/pos/services/category_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
 
 import 'test_l10n_helper.dart';
 
-class _FakeCategoryService extends CategoryService {
-  _FakeCategoryService() : super(ApiService());
-
+/// The screen reads the shared `categoriesProvider`, which loads through
+/// [ProductService.getCategories] (the same `/api/categories` payload
+/// `CategoryService.list()` returns, active and inactive alike).
+class _FakeProductService extends ProductService {
   @override
-  Future<List<Category>> list() async => [
+  Future<List<Category>> getCategories() async => [
         Category(id: 1, nameEn: 'Food', nameKm: 'អាហារ', active: true),
         Category(id: 2, nameEn: 'Desserts', nameKm: 'បង្អែម', active: false),
       ];
+
+  @override
+  Future<List<Product>> getProducts(
+          {String? query,
+          int? categoryId,
+          int page = 0,
+          int size = 20}) async =>
+      const <Product>[];
+
+  @override
+  Future<List<Product>> getPopularProducts({int limit = 10}) async =>
+      const <Product>[];
+
+  @override
+  Future<List<Product>> getLowStockProducts() async => const <Product>[];
+
+  @override
+  Future<Product> createProduct(Product product) async => product;
+
+  @override
+  Future<Product> updateProduct(Product product) async => product;
+
+  @override
+  Future<void> deleteProduct(int id) async {}
 }
 
 void main() {
@@ -35,7 +60,7 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        categoryServiceProvider.overrideWithValue(_FakeCategoryService()),
+        productServiceProvider.overrideWithValue(_FakeProductService()),
       ],
       child: MaterialApp(
         localizationsDelegates: testLocalizationsDelegates,

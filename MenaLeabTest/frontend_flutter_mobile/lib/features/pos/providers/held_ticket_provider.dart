@@ -129,6 +129,11 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         // it HeldTicketService#upsert saves the ticket with NO discount
         // (absent == 0), so a discount added before Hold was lost.
         'invoiceDiscount': ref.read(cartProvider).discountAmount,
+        // The cart's own order type (the Dine In / Takeaway / Delivery chip
+        // in the cart panel). Sent on every hold so a ticket held with no
+        // table still carries it — otherwise the ticket had no order type
+        // at all, and its bill/receipt printed no order-type row.
+        'orderMode': ref.read(cartProvider).orderMode.backendValue,
         'createdAt': DateTime.now().toIso8601String(),
       };
       final table = ref.read(tableSelectionProvider);
@@ -218,6 +223,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         discount: ticket.invoiceDiscount,
         discountType: DiscountType.fixed,
         discountReason: ticket.discountReason,
+        // Carry the ticket's own order type onto the working cart, so
+        // re-holding it doesn't overwrite a takeaway/delivery ticket with
+        // the cart's default Dine In.
+        orderMode: ticket.orderMode,
       );
 
       ref.read(tableSelectionProvider.notifier).select(ticket.table);

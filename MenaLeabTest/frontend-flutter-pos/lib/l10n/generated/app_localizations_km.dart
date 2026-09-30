@@ -671,6 +671,12 @@ class AppLocalizationsKm extends AppLocalizations {
   String get receiptDineIn => 'បរិភោគនៅហាង';
 
   @override
+  String get receiptTakeaway => 'យកទៅ';
+
+  @override
+  String get receiptOrderType => 'ប្រភេទការបញ្ជាទិញ';
+
+  @override
   String receiptOrderRound(Object roundNumber) {
     return 'ការបញ្ជាទិញលើកទី $roundNumber';
   }

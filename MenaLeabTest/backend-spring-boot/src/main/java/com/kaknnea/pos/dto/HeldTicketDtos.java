@@ -14,6 +14,16 @@ public class HeldTicketDtos {
         private String code;
         private String status;
         private String tableName;
+
+        /**
+         * How this order is served — DINE_IN, TAKEAWAY or DELIVERY — stored on the
+         * ticket's Sale row (see {@link com.kaknnea.pos.domain.Sale#getOrderMode()}).
+         * Sent on every hold so a ticket held without a table still knows it was
+         * (e.g.) a takeaway, and can print that on its bill and receipt instead of
+         * leaving the order-type row blank. Blank/null leaves an existing value
+         * untouched, so an older client that doesn't send it can't wipe it.
+         */
+        private String orderMode;
         private String storeId;
         private String terminalId;
         private Long shiftId;
@@ -114,6 +124,9 @@ public class HeldTicketDtos {
         private Long assignedEmployeeId;
         private Long predefinedTicketId;
         private String closedReason;
+
+        /** How this order is served — DINE_IN, TAKEAWAY or DELIVERY. See {@link UpsertRequest#orderMode}. */
+        private String orderMode;
 
         /** "POS" (staff-entered), "CUSTOMER" (QR self-order), or "WAITER" — see Sale.orderSource. */
         private String orderSource;

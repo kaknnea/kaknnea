@@ -325,7 +325,9 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
         body: SafeArea(child: Builder(builder: (context) {
           if (!_hasLoadedOnce) {
             if (state.isLoading) {
-              return _buildSkeletonList();
+              return const Center(
+                child: CircularProgressIndicator(strokeWidth: 2),
+              );
             }
             if (state.error != null) {
               return _buildErrorState(state.error!);
@@ -402,8 +404,8 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                                 filled: true,
                                 fillColor: PosTheme.backgroundPage,
                                 border: OutlineInputBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(PosTheme.radiusMedium),
+                                  borderRadius: BorderRadius.circular(
+                                      PosTheme.radiusMedium),
                                   borderSide: BorderSide.none,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
@@ -536,11 +538,14 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                                 controller: _searchCtl,
                                 onChanged: _search,
                                 decoration: InputDecoration(
-                                  hintText: context.l10n.itemManagementSearchHint,
-                                  prefixIcon: const Icon(Icons.search, size: 20),
+                                  hintText:
+                                      context.l10n.itemManagementSearchHint,
+                                  prefixIcon:
+                                      const Icon(Icons.search, size: 20),
                                   suffixIcon: _searchCtl.text.isNotEmpty
                                       ? IconButton(
-                                          icon: const Icon(Icons.clear, size: 18),
+                                          icon:
+                                              const Icon(Icons.clear, size: 18),
                                           onPressed: () {
                                             _searchCtl.clear();
                                             _search('');
@@ -550,8 +555,8 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                                   filled: true,
                                   fillColor: PosTheme.backgroundPage,
                                   border: OutlineInputBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(PosTheme.radiusMedium),
+                                    borderRadius: BorderRadius.circular(
+                                        PosTheme.radiusMedium),
                                     borderSide: BorderSide.none,
                                   ),
                                   contentPadding: const EdgeInsets.symmetric(
@@ -1291,7 +1296,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
+        SnackBar(
+            content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
       );
     } finally {
       if (mounted) setState(() => _generatingSku = false);
@@ -1308,7 +1314,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
+        SnackBar(
+            content: Text('${context.l10n.itemManagementGenerateFailed}: $e')),
       );
     } finally {
       if (mounted) setState(() => _generatingBarcode = false);
@@ -1538,7 +1545,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                               child: SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               ),
                             )
                           : IconButton(
@@ -1566,7 +1574,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                               child: SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               ),
                             )
                           : IconButton(
@@ -1710,7 +1719,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 suffixText: '%',
                 border: const OutlineInputBorder(),
               ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               validator: (v) {
                 if (!_taxEnabled && (v == null || v.trim().isEmpty)) {
                   return null;

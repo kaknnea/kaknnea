@@ -670,6 +670,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptDineIn => 'Dine In';
 
   @override
+  String get receiptTakeaway => 'Takeaway';
+
+  @override
+  String get receiptOrderType => 'Order Type';
+
+  @override
   String receiptOrderRound(Object roundNumber) {
     return 'Order $roundNumber';
   }

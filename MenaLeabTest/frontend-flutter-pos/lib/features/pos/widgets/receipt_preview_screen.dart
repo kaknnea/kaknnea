@@ -66,6 +66,11 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   final String? saleTime;
   final String? tableNumber;
 
+  /// How this order is served (Dine In / Takeaway / Delivery) — printed as
+  /// an "Order Type" row on the bill preview, the paid receipt and a
+  /// reprint alike (see [ReceiptViewModel.orderMode]). Null omits the row.
+  final OrderMode? orderMode;
+
   /// Overrides the splits-derived paid/change amounts with the backend's
   /// authoritative values (`ReceiptResponse.paidAmount`/`.changeAmount`)
   /// once the finalized sale has loaded. Null falls back to computing from
@@ -119,6 +124,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     this.saleDate,
     this.saleTime,
     this.tableNumber,
+    this.orderMode,
     this.paidAmountOverride,
     this.changeAmountOverride,
     this.exchangeRateKhr,
@@ -163,6 +169,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         saleDate: dispDate,
         saleTime: dispTime,
         tableNumber: tableNumber,
+        orderMode: orderMode,
         exchangeRateKhr: exchangeRateKhr,
         localKhrUsdRate: localKhrUsdRate,
         discountAmount: discountAmount,
@@ -197,6 +204,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       saleDate: dispDate,
       saleTime: dispTime,
       tableNumber: tableNumber,
+      orderMode: orderMode,
       exchangeRateKhr: exchangeRateKhr,
       localKhrUsdRate: localKhrUsdRate,
       redeemedRewardName: redeemedRewardName,
@@ -345,9 +353,9 @@ class ReceiptPreviewScreen extends ConsumerWidget {
           );
         }
       } else {
-        await ref.read(thermalPrinterServiceProvider).printReceipt(
-            context, receipt, config,
-            scaleOffset: scaleOffset);
+        await ref
+            .read(thermalPrinterServiceProvider)
+            .printReceipt(context, receipt, config, scaleOffset: scaleOffset);
       }
     } catch (e) {
       debugPrint('Print failed: $e');

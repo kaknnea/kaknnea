@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/printing/print_typography.dart';
+import '../../../core/services/printing/windows_receipt_fit.dart';
 import '../../../core/utils/bounded_concurrency.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/hover_button_styles.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
+import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
 import '../providers/receipt_provider.dart';
@@ -384,6 +386,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       paidAmount: bill.paidAmount,
       invoiceNumber: bill.billNumber,
       tableNumber: bill.tableNumber,
+      // A table-session bill is always a dine-in order.
+      orderMode: OrderMode.dineIn,
       currency: bill.currency,
       saleDate: settledAt != null ? formatReceiptDate(settledAt) : '',
       saleTime: settledAt != null ? formatReceiptTime(settledAt) : '',
@@ -553,6 +557,25 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
       final scaleOffset = ref.read(printFontScaleOffsetProvider);
       if (config.transportType == PrinterTransportType.pdfDriver) {
+        // Windows: render each receipt for the page the driver will really
+        // print on, so an 80mm batch isn't shrunk and clipped by fit-to-page
+        // (see windows_receipt_fit.dart). Falls straight through to the
+        // normal path on every other platform.
+        final windowsResult = await printReceiptOnWindows(
+          name: 'receipts_batch',
+          buildBytes: (pageFormat) =>
+              ref.read(printServiceProvider).buildReceiptsPdf(
+                    viewModels,
+                    config.paperSize,
+                    context: context,
+                    scaleOffset: scaleOffset,
+                    forWindowsDriver: true,
+                  ),
+        );
+        progress.value = _PrintAllProgress(viewModels.length, viewModels.length,
+            l10n.receiptsScreenPrintingReceipts);
+        if (windowsResult != null) return;
+
         final bytes = await ref.read(printServiceProvider).buildReceiptsPdf(
             viewModels, config.paperSize,
             context: context, scaleOffset: scaleOffset);

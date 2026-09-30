@@ -15,6 +15,7 @@ import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
 import '../providers/receipt_provider.dart';
@@ -128,9 +129,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       if (_filterDate != null) {
         ref.read(receiptProvider.notifier).loadSalesForDate(_filterDate!);
       } else {
-        ref
-            .read(receiptProvider.notifier)
-            .loadActiveShiftSales(paged: true);
+        ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
       }
     });
   }
@@ -460,9 +459,11 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final displaySales = state.filteredSales;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_filterDate != null
-            ? '${context.l10n.navReceipts} — ${formatReceiptDate(_filterDate!)}'
-            : context.l10n.navReceipts),
+        title: Text(
+          _filterDate != null
+              ? '${context.l10n.navReceipts} — ${formatReceiptDate(_filterDate!)}'
+              : context.l10n.navReceipts,
+        ),
         actions: [
           const PrintFontScaleControl(),
           IconButton(
@@ -1156,6 +1157,8 @@ ReceiptViewModel billDetailViewModel(
     paidAmount: bill.paidAmount,
     invoiceNumber: bill.billNumber,
     tableNumber: bill.tableNumber,
+    // A table-session bill is always a dine-in order.
+    orderMode: OrderMode.dineIn,
     currency: bill.currency,
     saleDate: settledAt != null ? formatReceiptDate(settledAt) : '',
     saleTime: settledAt != null ? formatReceiptTime(settledAt) : '',

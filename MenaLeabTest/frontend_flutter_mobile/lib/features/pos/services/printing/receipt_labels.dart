@@ -1,4 +1,5 @@
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../models/cart_models.dart' show OrderMode;
 
 /// Ported from `frontend-flutter-pos/lib/features/pos/services/printing/
 /// receipt_labels.dart` — COPY/ADAPT NEARLY EXACTLY. Every field-label
@@ -39,6 +40,8 @@ class ReceiptLabels {
     required this.billDisclaimer,
     required this.billCashierNotice,
     required this.dineIn,
+    required this.takeaway,
+    required this.orderType,
     required this.rewardRedeemed,
     required this.pointsEarned,
     required this.updatedBalance,
@@ -81,6 +84,8 @@ class ReceiptLabels {
     billDisclaimer: l10n.receiptBillDisclaimer,
     billCashierNotice: l10n.receiptBillCashierNotice,
     dineIn: l10n.receiptDineIn,
+    takeaway: l10n.receiptTakeaway,
+    orderType: l10n.receiptOrderType,
     rewardRedeemed: l10n.loyaltyRewardRedeemedReceipt,
     pointsEarned: l10n.loyaltyPointsEarnedReceipt,
     updatedBalance: l10n.loyaltyUpdatedBalanceReceipt,
@@ -144,8 +149,27 @@ class ReceiptLabels {
   /// [billDisclaimer] on a pre-payment bill.
   final String billCashierNotice;
 
-  /// "Dine In" — shown alongside the table number on a pre-payment bill.
+  /// "Dine In" — the order type shown on a bill's table banner and on the
+  /// order-type row of every receipt (see [orderModeLabel]).
   final String dineIn;
+
+  /// "Takeaway" — see [orderModeLabel].
+  final String takeaway;
+
+  /// "Order Type" — the label beside [orderModeLabel]'s value on the
+  /// order-type row of a bill, receipt and reprint alike.
+  final String orderType;
+
+  /// The printable label for an order type, so every renderer (on-screen
+  /// preview, PDF, ESC/POS, Khmer bitmap) shows the same localized word for
+  /// the same order mode instead of each hardcoding its own. Delivery reuses
+  /// [delivery] — it is the same word the delivery-charge line already
+  /// prints, and a separate key would only risk the two drifting apart.
+  String orderModeLabel(OrderMode mode) => switch (mode) {
+    OrderMode.dineIn => dineIn,
+    OrderMode.takeaway => takeaway,
+    OrderMode.delivery => delivery,
+  };
 
   /// Customer loyalty section — only rendered when
   /// [ReceiptViewModel.hasLoyaltyActivity] is true.
@@ -199,6 +223,8 @@ class ReceiptLabels {
     billDisclaimer: 'This is a bill for payment. It is NOT a payment receipt.',
     billCashierNotice: 'Please present this bill at the cashier.',
     dineIn: 'Dine In',
+    takeaway: 'Takeaway',
+    orderType: 'Order Type',
     rewardRedeemed: 'Reward Redeemed',
     pointsEarned: 'Points Earned',
     updatedBalance: 'Updated Balance',

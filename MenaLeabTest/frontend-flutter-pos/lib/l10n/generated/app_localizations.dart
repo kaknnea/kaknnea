@@ -1382,6 +1382,18 @@ abstract class AppLocalizations {
   /// **'Dine In'**
   String get receiptDineIn;
 
+  /// No description provided for @receiptTakeaway.
+  ///
+  /// In en, this message translates to:
+  /// **'Takeaway'**
+  String get receiptTakeaway;
+
+  /// No description provided for @receiptOrderType.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Type'**
+  String get receiptOrderType;
+
   /// No description provided for @receiptOrderRound.
   ///
   /// In en, this message translates to:

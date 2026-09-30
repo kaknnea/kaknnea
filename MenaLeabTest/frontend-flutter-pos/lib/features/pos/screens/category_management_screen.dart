@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/product_models.dart';
-import '../services/category_service.dart';
+import '../providers/category_provider.dart';
 
 class CategoryManagementScreen extends ConsumerStatefulWidget {
   const CategoryManagementScreen({super.key});
@@ -23,35 +23,20 @@ class CategoryManagementScreen extends ConsumerStatefulWidget {
 
 class _CategoryManagementScreenState
     extends ConsumerState<CategoryManagementScreen> {
-  List<Category> _categories = [];
-  bool _loading = true;
-  String? _error;
-
   @override
   void initState() {
     super.initState();
-    Future.microtask(_load);
+    // Reads and writes both go through the shared categoriesProvider (see
+    // its doc comment) rather than a screen-local list — that is what makes
+    // a newly created category show up immediately on every other screen
+    // that watches it (the sale screen's filter tabs), with no manual
+    // refresh.
+    Future.microtask(
+        () => ref.read(categoriesProvider.notifier).loadCategories());
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final service = ref.read(categoryServiceProvider);
-      final list = await service.list();
-      setState(() {
-        _categories = list;
-        _loading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _loading = false;
-        _error = e.toString();
-      });
-    }
-  }
+  Future<void> _load() =>
+      ref.read(categoriesProvider.notifier).loadCategories();
 
   Future<void> _showForm({Category? category}) async {
     final result = await Navigator.of(context).push<bool>(
@@ -59,18 +44,19 @@ class _CategoryManagementScreenState
         builder: (_) => _CategoryFormScreen(category: category),
       ),
     );
-    if (result == true) _load();
+    // The form already wrote through categoriesProvider (see its _save),
+    // which reloaded the shared list — this refresh is just a belt-and-
+    // braces reconcile in case the write path ever changes.
+    if (result == true) await _load();
   }
 
   Future<void> _toggleActive(Category category) async {
     try {
-      final service = ref.read(categoryServiceProvider);
-      await service.update(category.id, {
+      await ref.read(categoriesProvider.notifier).updateCategory(category.id, {
         'nameEn': category.nameEn,
         'nameKm': category.nameKm,
         'active': !category.active,
       });
-      _load();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -86,6 +72,10 @@ class _CategoryManagementScreenState
 
   @override
   Widget build(BuildContext context) {
+    // The shared, cached category list — the same state the sale screen's
+    // filter tabs watch, so a create/update here is reflected there too.
+    final state = ref.watch(categoriesProvider);
+    final categories = state.valueOrNull ?? const <Category>[];
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.navCategories),
@@ -96,9 +86,9 @@ class _CategoryManagementScreenState
           ),
         ],
       ),
-      body: _loading
+      body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
+          : state.hasError
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -106,7 +96,7 @@ class _CategoryManagementScreenState
                       const Icon(Icons.error_outline,
                           color: PosTheme.errorRed, size: 40),
                       const SizedBox(height: 12),
-                      Text(_error!),
+                      Text('${state.error}'),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: _load,
@@ -116,7 +106,7 @@ class _CategoryManagementScreenState
                     ],
                   ),
                 )
-              : _categories.isEmpty
+              : categories.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -141,9 +131,9 @@ class _CategoryManagementScreenState
                         // isn't sitting under the floating "Add Category"
                         // button, which would otherwise intercept the tap.
                         padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-                        itemCount: _categories.length,
+                        itemCount: categories.length,
                         itemBuilder: (context, index) {
-                          final cat = _categories[index];
+                          final cat = categories[index];
                           final color = _categoryColor(cat.id);
                           return Card(
                             margin: const EdgeInsets.only(bottom: 8),
@@ -327,7 +317,6 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
     setState(() => _saving = true);
 
     try {
-      final service = ref.read(categoryServiceProvider);
       final data = {
         'nameEn': _nameEnCtl.text.trim(),
         'nameKm': _nameKmCtl.text.trim().isEmpty
@@ -336,10 +325,15 @@ class _CategoryFormScreenState extends ConsumerState<_CategoryFormScreen> {
         'active': _active,
       };
 
+      // Writes through the shared categoriesProvider so the cached list the
+      // whole POS reads is reloaded as part of the save — a newly created
+      // category is therefore visible immediately on the sale screen's
+      // filter tabs (and every other watcher) without a manual refresh.
+      final notifier = ref.read(categoriesProvider.notifier);
       if (widget.category != null) {
-        await service.update(widget.category!.id, data);
+        await notifier.updateCategory(widget.category!.id, data);
       } else {
-        await service.create(data);
+        await notifier.createCategory(data);
       }
 
       if (mounted) {

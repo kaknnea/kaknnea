@@ -80,8 +80,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     state = state.copyWith(loading: true, error: null);
     try {
       final raw = await service.fetchHeldTickets();
-      final all =
-          raw.map((e) => HeldOrder.fromJson(e as Map<String, dynamic>));
+      final all = raw.map((e) => HeldOrder.fromJson(e as Map<String, dynamic>));
       final tickets = all
           .where((t) => t.status.toLowerCase() != _inProgressStatus)
           .toList();
@@ -111,6 +110,11 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         'status': 'open',
         'cart': items.map((e) => e.toJson()).toList(),
         'invoiceDiscount': ref.read(cartProvider).discountAmount,
+        // The cart's own order type (the Dine In / Takeaway / Delivery chip
+        // in the cart panel). Sent on every hold so a ticket held with no
+        // table still carries it — otherwise the ticket had no order type
+        // at all, and its bill/receipt printed no order-type row.
+        'orderMode': ref.read(cartProvider).orderMode.backendValue,
         'createdAt': DateTime.now().toIso8601String(),
       };
       // if a table is selected, include its info in the held ticket
@@ -227,6 +231,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         discount: ticket.invoiceDiscount,
         discountType: DiscountType.fixed,
         discountReason: ticket.discountReason,
+        // Carry the ticket's own order type onto the working cart, so
+        // re-holding it doesn't overwrite a takeaway/delivery ticket with
+        // the cart's default Dine In.
+        orderMode: ticket.orderMode,
       );
 
       // Mirror the ticket's table (or lack of one) into the current
@@ -279,7 +287,8 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
   /// back to HOLD with its items untouched; does not touch this terminal's
   /// own working cart, since the stuck ticket isn't necessarily the one
   /// open here. Returns `true` on success.
-  Future<bool> releaseInProgressTicket(HeldOrder ticket, {String? reason}) async {
+  Future<bool> releaseInProgressTicket(HeldOrder ticket,
+      {String? reason}) async {
     try {
       final updated = await service.releaseInProgressTicket(
         ticketId: ticket.id.toString(),

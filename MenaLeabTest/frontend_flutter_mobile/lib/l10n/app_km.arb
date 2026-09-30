@@ -298,6 +298,8 @@
   "receiptBillDisclaimer": "នេះជាវិក្កយបត្រសម្រាប់ការទូទាត់ប្រាក់។ វាមិនមែនជាបង្កាន់ដៃទូទាត់ទេ។",
   "receiptBillCashierNotice": "សូមយកវិក្កយបត្រនេះទៅកន្លែងគិតលុយ។",
   "receiptDineIn": "បរិភោគនៅហាង",
+  "receiptTakeaway": "យកទៅ",
+  "receiptOrderType": "ប្រភេទការបញ្ជាទិញ",
   "dialogConfirmTitle": "បញ្ជាក់",
   "dialogConfirmDeleteTitle": "បញ្ជាក់ការលុប",
   "dialogConfirmDeleteMessage": "តើអ្នកប្រាកដជាចង់លុបធាតុនេះមែនទេ? សកម្មភាពនេះមិនអាចមិនធ្វើវិញបានទេ។",

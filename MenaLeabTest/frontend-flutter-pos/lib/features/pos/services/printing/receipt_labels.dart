@@ -1,4 +1,5 @@
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../models/cart_models.dart' show OrderMode;
 
 /// Every field-label string a printed receipt needs, resolved once from
 /// [AppLocalizations] and carried on [ReceiptViewModel] from then on.
@@ -57,6 +58,8 @@ class ReceiptLabels {
     required this.billDisclaimer,
     required this.billCashierNotice,
     required this.dineIn,
+    required this.takeaway,
+    required this.orderType,
     required this.orderRoundFormat,
     required this.rewardRedeemed,
     required this.pointsEarned,
@@ -99,6 +102,8 @@ class ReceiptLabels {
         billDisclaimer: l10n.receiptBillDisclaimer,
         billCashierNotice: l10n.receiptBillCashierNotice,
         dineIn: l10n.receiptDineIn,
+        takeaway: l10n.receiptTakeaway,
+        orderType: l10n.receiptOrderType,
         orderRoundFormat: l10n.receiptOrderRound,
         rewardRedeemed: l10n.loyaltyRewardRedeemedReceipt,
         pointsEarned: l10n.loyaltyPointsEarnedReceipt,
@@ -171,9 +176,27 @@ class ReceiptLabels {
   /// [billDisclaimer] on a pre-payment bill.
   final String billCashierNotice;
 
-  /// "Dine In" — shown alongside the table number on a pre-payment bill
-  /// when [ReceiptViewModel.orderModeLabel] is set.
+  /// "Dine In" — the order type shown on a bill's table banner and on the
+  /// order-type row of every receipt (see [orderModeLabel]).
   final String dineIn;
+
+  /// "Takeaway" — see [orderModeLabel].
+  final String takeaway;
+
+  /// "Order Type" — the label beside [orderModeLabel]'s value on the
+  /// order-type row of a bill, receipt and reprint alike.
+  final String orderType;
+
+  /// The printable label for an order type, so every renderer (on-screen
+  /// preview, PDF, ESC/POS, Khmer bitmap) shows the same localized word for
+  /// the same order mode instead of each hardcoding its own. Delivery reuses
+  /// [delivery] — it is the same word the delivery-charge line already
+  /// prints, and a separate key would only risk the two drifting apart.
+  String orderModeLabel(OrderMode mode) => switch (mode) {
+        OrderMode.dineIn => dineIn,
+        OrderMode.takeaway => takeaway,
+        OrderMode.delivery => delivery,
+      };
 
   /// e.g. "Order 1" — group header on a multi-round bill preview, see
   /// [ReceiptViewModel.roundGroups].
@@ -226,6 +249,8 @@ class ReceiptLabels {
     billDisclaimer: 'This is a bill for payment. It is NOT a payment receipt.',
     billCashierNotice: 'Please present this bill at the cashier.',
     dineIn: 'Dine In',
+    takeaway: 'Takeaway',
+    orderType: 'Order Type',
     creditStatus: 'Status',
     orderRoundFormat: _fallbackOrderRound,
     rewardRedeemed: 'Reward Redeemed',

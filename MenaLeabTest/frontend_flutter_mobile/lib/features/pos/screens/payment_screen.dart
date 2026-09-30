@@ -478,6 +478,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   double _savedDiscountAmount = 0;
   double _savedTaxAmount = 0;
 
+  /// How the just-completed sale was served, captured at submit time so the
+  /// post-payment receipt can print its "Order Type" row even if the
+  /// `GET /sales/{id}/receipt` fetch that normally carries `orderMode`
+  /// hasn't succeeded yet — by then the cart has already been cleared, so
+  /// reading it back from `cartProvider` would report the default.
+  OrderMode? _completedOrderMode;
+
   // Cash tendered by the customer for a full-amount cash payment, converted
   // into the store's currency (`_currency`). `_displayTotal` already
   // reflects discounts and modifier price deltas, so change is simply
@@ -682,8 +689,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     setState(() {
       _displayTotal = p.balanceDue;
       _sessionTaxAmount = p.taxAmount;
-      _sessionDiscountAmount =
-          (p.discountAmount - p.rewardAmount).clamp(0.0, double.infinity);
+      _sessionDiscountAmount = (p.discountAmount - p.rewardAmount).clamp(
+        0.0,
+        double.infinity,
+      );
       if (rewardId != null) _sessionRewardDiscountAmount = p.rewardAmount;
     });
     if (changed) _resetSplits();
@@ -985,6 +994,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       _savedSubtotal = cartSnapshot.total;
       _savedDiscountAmount = cartSnapshot.discountAmount;
       _savedTaxAmount = cartSnapshot.taxAmount;
+      _completedOrderMode = cartSnapshot.orderMode;
 
       final request = <String, dynamic>{
         'lines': widget.saleLines ?? [],
@@ -1263,6 +1273,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       _savedSubtotal = cartSnapshot.total;
       _savedDiscountAmount = cartSnapshot.discountAmount;
       _savedTaxAmount = cartSnapshot.taxAmount;
+      _completedOrderMode = cartSnapshot.orderMode;
 
       final payments = _splits
           .where((s) => s.status == SplitStatus.authorized)
@@ -1310,8 +1321,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           _resetSplits();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(context.l10n.paymentScreenTotalChanged(
-                  formatAmount(saleResponse.grandTotal, _currency))),
+              content: Text(
+                context.l10n.paymentScreenTotalChanged(
+                  formatAmount(saleResponse.grandTotal, _currency),
+                ),
+              ),
               backgroundColor: PosTheme.warningAmber,
             ),
           );
@@ -1654,6 +1668,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // has no single Sale to have frozen a rate onto.
       exchangeRateKhr: _rates['KHR']?.ratePerUsd,
       localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
+      // A session settlement always has a table, so it is dine-in unless a
+      // different mode was captured at submit time.
+      orderMode: _completedOrderMode ?? OrderMode.dineIn,
       discountAmount: _completedSessionDiscountAmount,
       redeemedRewardName: _completedSessionRedeemedRewardName,
       pointsRedeemed: _completedSessionPointsRedeemed,
@@ -2017,41 +2034,44 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       return const SizedBox.shrink();
     }
     Widget row(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: PosTheme.textSecondaryOf(context),
-                ),
-              ),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: PosTheme.textPrimaryOf(context),
-                ),
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              color: PosTheme.textSecondaryOf(context),
+            ),
           ),
-        );
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: PosTheme.textPrimaryOf(context),
+            ),
+          ),
+        ],
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: PosTheme.spacingMd),
       child: Column(
         children: [
           row(context.l10n.cartSubtotal, formatAmount(subtotal, _currency)),
           if (discount > 0)
-            row(context.l10n.cartDiscount,
-                '-${formatAmount(discount, _currency)}'),
+            row(
+              context.l10n.cartDiscount,
+              '-${formatAmount(discount, _currency)}',
+            ),
           if (reward > 0)
-            row(context.l10n.loyaltyRewardDiscountLabel,
-                '-${formatAmount(reward, _currency)}'),
-          if (tax > 0)
-            row(context.l10n.cartTax, formatAmount(tax, _currency)),
+            row(
+              context.l10n.loyaltyRewardDiscountLabel,
+              '-${formatAmount(reward, _currency)}',
+            ),
+          if (tax > 0) row(context.l10n.cartTax, formatAmount(tax, _currency)),
         ],
       ),
     );
@@ -2933,6 +2953,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           sessionTickets: _completedTickets,
                           sessionTableSections: _completedTableSections,
                           exchangeRateKhr: _rates['KHR']?.ratePerUsd,
+                          // A session settlement always has a table, so it
+                          // is dine-in unless a different mode was captured
+                          // at submit time.
+                          orderMode: _completedOrderMode ?? OrderMode.dineIn,
                           splits: _splits
                               .where((s) => s.status == SplitStatus.authorized)
                               .map(
@@ -2988,6 +3012,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           // typo, not a table number.
                           paidAmountOverride: _completedSale?.paidAmount,
                           changeAmountOverride: _changeDue,
+                          // The order type captured when the sale was
+                          // submitted — the cart is already cleared by now,
+                          // so reading it back would report the default.
+                          orderMode: _completedOrderMode,
                         ),
                 ),
               ),

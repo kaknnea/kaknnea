@@ -117,8 +117,8 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
         sessionItems: selected
             .expand((s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
             .toList(),
-        sessionSubtotal:
-            selected.fold<double>(0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
+        sessionSubtotal: selected.fold<double>(
+            0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
         customerId: resolvedCustomerId,
       ),
     ))
@@ -163,8 +163,8 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
         sessionItems: selected
             .expand((s) => s.openBill?.items ?? const <DiningSessionBillItem>[])
             .toList(),
-        sessionSubtotal:
-            selected.fold<double>(0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
+        sessionSubtotal: selected.fold<double>(
+            0, (sum, s) => sum + (s.openBill?.subtotal ?? 0)),
         customerId: result.customerId,
       ),
     ))
@@ -237,6 +237,10 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
         tableNumber: ticket.table?.displayText,
         isBill: true,
         isDineIn: ticket.table != null,
+        // Real order type when the ticket carries one; otherwise a ticket
+        // with a table is dine-in.
+        orderMode: ticket.orderMode ??
+            (ticket.table != null ? OrderMode.dineIn : null),
       );
     } catch (e) {
       debugPrint('Held ticket bill build failed: $e');
@@ -283,7 +287,8 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: PosTheme.primaryGreen),
+            style:
+                FilledButton.styleFrom(backgroundColor: PosTheme.primaryGreen),
             child: Text(context.l10n.openTicketPageReleaseAction),
           ),
         ],
@@ -293,8 +298,9 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
 
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    final ok =
-        await ref.read(heldTicketProvider.notifier).releaseInProgressTicket(ticket);
+    final ok = await ref
+        .read(heldTicketProvider.notifier)
+        .releaseInProgressTicket(ticket);
     if (!mounted) return;
     if (ok) {
       messenger.showSnackBar(
@@ -422,7 +428,8 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                 ],
               ),
             ),
-          if (_canReleaseStuckTickets(ref) && state.inProgressTickets.isNotEmpty)
+          if (_canReleaseStuckTickets(ref) &&
+              state.inProgressTickets.isNotEmpty)
             _StuckTicketsSection(
               tickets: state.inProgressTickets,
               onRelease: _confirmAndRelease,

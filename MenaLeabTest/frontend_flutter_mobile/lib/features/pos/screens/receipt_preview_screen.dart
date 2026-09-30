@@ -65,6 +65,7 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
     this.saleDate,
     this.saleTime,
     this.tableNumber,
+    this.orderMode,
     this.paidAmountOverride,
     this.changeAmountOverride,
     this.exchangeRateKhr,
@@ -111,6 +112,12 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
   final String? saleDate;
   final String? saleTime;
   final String? tableNumber;
+
+  /// How this order is served (Dine In / Takeaway / Delivery) — printed as
+  /// an "Order Type" row on the bill preview, the paid receipt and a
+  /// reprint alike (see [ReceiptViewModel.orderMode]). Null omits the row.
+  final OrderMode? orderMode;
+
   final double? paidAmountOverride;
   final double? changeAmountOverride;
   final double? exchangeRateKhr;
@@ -168,6 +175,7 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         saleDate: widget.saleDate ?? formatReceiptDate(now),
         saleTime: widget.saleTime ?? formatReceiptTime(now),
         tableNumber: widget.tableNumber,
+        orderMode: widget.orderMode,
         exchangeRateKhr: widget.exchangeRateKhr,
         localKhrUsdRate: localKhrUsdRate,
         paymentMethodLabel: splits.isNotEmpty ? splits.first.methodLabel : null,
@@ -203,6 +211,7 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
       saleDate: widget.saleDate ?? formatReceiptDate(now),
       saleTime: widget.saleTime ?? formatReceiptTime(now),
       tableNumber: widget.tableNumber,
+      orderMode: widget.orderMode,
       exchangeRateKhr: widget.exchangeRateKhr,
       localKhrUsdRate: localKhrUsdRate,
       paymentMethodLabel: splits.isNotEmpty ? splits.first.methodLabel : null,
@@ -228,10 +237,14 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         );
         return;
       }
-      final pdfBytes = await ref.read(printServiceProvider).buildReceiptPdf(
-          receipt, config.paperSize,
-          context: context,
-          scaleOffset: ref.read(printFontScaleOffsetProvider));
+      final pdfBytes = await ref
+          .read(printServiceProvider)
+          .buildReceiptPdf(
+            receipt,
+            config.paperSize,
+            context: context,
+            scaleOffset: ref.read(printFontScaleOffsetProvider),
+          );
       await Printing.layoutPdf(
         onLayout: (_) => pdfBytes,
         name: 'receipt_${receipt.invoiceNumber}',
@@ -281,7 +294,8 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
           child: ReceiptPaperView(
             receipt: receipt,
             typography: ReceiptTypography.from(
-                ReceiptFontSizes.mm80.scaled(scaleOffset)),
+              ReceiptFontSizes.mm80.scaled(scaleOffset),
+            ),
           ),
         ),
       ),

@@ -181,9 +181,8 @@ class CartState {
       items: items ?? this.items,
       discount: discount ?? this.discount,
       discountType: discountType ?? this.discountType,
-      discountReason: clearDiscountReason
-          ? null
-          : discountReason ?? this.discountReason,
+      discountReason:
+          clearDiscountReason ? null : discountReason ?? this.discountReason,
       loyalty: (clearReward || clearCustomer) ? 0 : loyalty ?? this.loyalty,
       loading: loading ?? this.loading,
       orderMode: orderMode ?? this.orderMode,
@@ -510,6 +509,7 @@ class CartNotifier extends StateNotifier<CartState> {
     double? discount,
     DiscountType? discountType,
     String? discountReason,
+    OrderMode? orderMode,
   }) async {
     state = state.copyWith(loading: true);
     try {
@@ -523,6 +523,12 @@ class CartNotifier extends StateNotifier<CartState> {
         discountType: discountType,
         discountReason: discountReason,
         clearDiscountReason: discountReason == null,
+        // Restores the ticket's own order type (Dine In / Takeaway /
+        // Delivery) onto the working cart. Without this, resuming a
+        // takeaway ticket left the cart on its default Dine In, and the
+        // next hold would write that back over the ticket's real order type
+        // — silently turning a takeaway order into a dine-in one.
+        orderMode: orderMode,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');

@@ -54,8 +54,12 @@ class EscPosReceiptBuilder {
       if (receipt.containsKhmer || !_nativeTextIsAsciiSafe(receipt)) {
         final image = await timePrintStage(
           'escposBitmapRender',
-          () => bitmapRenderer.render(context, receipt, paperSize,
-              scaleOffset: scaleOffset),
+          () => bitmapRenderer.render(
+            context,
+            receipt,
+            paperSize,
+            scaleOffset: scaleOffset,
+          ),
         );
         bytes += timePrintStageSync(
           'escposImageRasterEncode',
@@ -143,11 +147,12 @@ class EscPosReceiptBuilder {
       bytes += generator.text(
         text,
         styles: PosStyles(
-            align: align,
-            bold: role.isBold,
-            reverse: reverse,
-            height: size,
-            width: size),
+          align: align,
+          bold: role.isBold,
+          reverse: reverse,
+          height: size,
+          width: size,
+        ),
       );
     }
 
@@ -163,16 +168,21 @@ class EscPosReceiptBuilder {
           text: left,
           width: 8,
           styles: PosStyles(
-              bold: role.isBold, align: PosAlign.left, height: size, width: size),
+            bold: role.isBold,
+            align: PosAlign.left,
+            height: size,
+            width: size,
+          ),
         ),
         PosColumn(
           text: right,
           width: 4,
           styles: PosStyles(
-              bold: role.isBold,
-              align: PosAlign.right,
-              height: size,
-              width: size),
+            bold: role.isBold,
+            align: PosAlign.right,
+            height: size,
+            width: size,
+          ),
         ),
       ]);
     }
@@ -180,22 +190,33 @@ class EscPosReceiptBuilder {
     final labels = receipt.labels;
 
     if (receipt.isBill) {
-      line(labels.billHeaderTitle,
-          align: PosAlign.center, roleSize: base.subHeader);
+      line(
+        labels.billHeaderTitle,
+        align: PosAlign.center,
+        roleSize: base.subHeader,
+      );
     }
-    line(receipt.businessName,
-        align: PosAlign.center, role: PrintTextRole.brand, roleSize: base.header);
+    line(
+      receipt.businessName,
+      align: PosAlign.center,
+      role: PrintTextRole.brand,
+      roleSize: base.header,
+    );
     if (receipt.address != null && receipt.address!.isNotEmpty) {
-      line(receipt.address!,
-          align: PosAlign.center,
-          role: PrintTextRole.address,
-          roleSize: base.subHeader);
+      line(
+        receipt.address!,
+        align: PosAlign.center,
+        role: PrintTextRole.address,
+        roleSize: base.subHeader,
+      );
     }
     if (receipt.phone != null && receipt.phone!.isNotEmpty) {
-      line(labels.telFormat(receipt.phone!),
-          align: PosAlign.center,
-          role: PrintTextRole.address,
-          roleSize: base.subHeader);
+      line(
+        labels.telFormat(receipt.phone!),
+        align: PosAlign.center,
+        role: PrintTextRole.address,
+        roleSize: base.subHeader,
+      );
     }
     bytes += generator.hr();
     if (receipt.isBill && receipt.tableNumber != null) {
@@ -205,7 +226,10 @@ class EscPosReceiptBuilder {
         roleSize: base.subHeader,
       );
       if (receipt.isDineIn) {
-        line(labels.dineIn.toUpperCase(), align: PosAlign.center);
+        line(
+          (receipt.orderModeLabel ?? labels.dineIn).toUpperCase(),
+          align: PosAlign.center,
+        );
       }
       bytes += generator.hr(ch: '-');
     }
@@ -219,6 +243,17 @@ class EscPosReceiptBuilder {
     }
     if (receipt.tableNumber != null) {
       line(receipt.tableNumber!, role: PrintTextRole.cashier);
+    }
+    // Order type on every document — pre-payment bill, paid receipt and
+    // reprint alike — so the same sale reads the same way wherever it's
+    // looked at. Omitted entirely when the sale carries no order type (see
+    // [ReceiptViewModel.orderMode]).
+    if (receipt.orderModeLabel != null) {
+      row(
+        labels.orderType,
+        receipt.orderModeLabel!,
+        role: PrintTextRole.cashier,
+      );
     }
     bytes += generator.hr();
 
@@ -247,19 +282,32 @@ class EscPosReceiptBuilder {
     void printTicketGroups(List<ReceiptTicketGroup> groups) {
       for (var i = 0; i < groups.length; i++) {
         final group = groups[i];
-        line(' ${group.ticketNumber ?? '${labels.ticket} ${i + 1}'} ',
-            reverse: true);
+        line(
+          ' ${group.ticketNumber ?? '${labels.ticket} ${i + 1}'} ',
+          reverse: true,
+        );
         for (final l in group.lines) {
           printLine(l);
         }
-        row(labels.subtotal, receipt.fmt(group.subtotal),
-            role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
+        row(
+          labels.subtotal,
+          receipt.fmt(group.subtotal),
+          role: PrintTextRole.summaryLabelValue,
+          roleSize: base.totals,
+        );
         if (group.discountAmount > 0) {
-          row(labels.discount, '-${receipt.fmt(group.discountAmount)}',
-              roleSize: base.totals);
+          row(
+            labels.discount,
+            '-${receipt.fmt(group.discountAmount)}',
+            roleSize: base.totals,
+          );
         }
-        row(labels.total, receipt.fmt(group.total),
-            role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
+        row(
+          labels.total,
+          receipt.fmt(group.total),
+          role: PrintTextRole.summaryLabelValue,
+          roleSize: base.totals,
+        );
         if (i < groups.length - 1) bytes += generator.hr(ch: '-');
       }
     }
@@ -267,7 +315,9 @@ class EscPosReceiptBuilder {
     if (receipt.tableGroups != null) {
       for (final table in receipt.tableGroups!) {
         if (table != receipt.tableGroups!.first) bytes += generator.hr();
-        line('${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim());
+        line(
+          '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim(),
+        );
         printTicketGroups(table.tickets);
       }
     } else if (receipt.ticketGroups != null) {
@@ -279,19 +329,30 @@ class EscPosReceiptBuilder {
     }
     bytes += generator.hr(ch: '-');
 
-    row(labels.subtotal, receipt.fmt(receipt.subtotal),
-        role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
+    row(
+      labels.subtotal,
+      receipt.fmt(receipt.subtotal),
+      role: PrintTextRole.summaryLabelValue,
+      roleSize: base.totals,
+    );
     // Iterate the shared adjustments list (discount/delivery/other/tax) —
     // checking discountAmount/taxAmount directly would silently drop a
     // delivery or other/service charge from thermal output, unlike the
     // PDF/on-screen preview.
     for (final adj in receipt.adjustments) {
-      row(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj),
-          roleSize: base.totals);
+      row(
+        adj.type.labelFrom(labels),
+        receipt.fmtAdjustment(adj),
+        roleSize: base.totals,
+      );
     }
     bytes += generator.hr();
-    row(labels.total.toUpperCase(), receipt.fmt(receipt.total),
-        role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
+    row(
+      labels.total.toUpperCase(),
+      receipt.fmt(receipt.total),
+      role: PrintTextRole.summaryLabelValue,
+      roleSize: base.totals,
+    );
 
     if (receipt.showExchangeRate) {
       row(
@@ -312,12 +373,18 @@ class EscPosReceiptBuilder {
       line(labels.paymentStatus, align: PosAlign.center, roleSize: base.totals);
       line(labels.unpaid, align: PosAlign.center, roleSize: base.totals);
       line(labels.billDisclaimer, align: PosAlign.center);
-      line(labels.billCashierNotice,
-          align: PosAlign.center, roleSize: base.totals);
+      line(
+        labels.billCashierNotice,
+        align: PosAlign.center,
+        roleSize: base.totals,
+      );
     } else {
       if (receipt.paidAmount > 0) {
-        row(labels.paid, receipt.fmt(receipt.paidAmount),
-            roleSize: base.totals);
+        row(
+          labels.paid,
+          receipt.fmt(receipt.paidAmount),
+          roleSize: base.totals,
+        );
       }
       if (receipt.changeAmount > 0) {
         // Cash Received (= paidAmount + changeAmount) makes Change legible
@@ -329,20 +396,28 @@ class EscPosReceiptBuilder {
           receipt.fmt(receipt.paidAmount + receipt.changeAmount),
           roleSize: base.totals,
         );
-        row(labels.change, receipt.fmt(receipt.changeAmount),
-            roleSize: base.totals);
+        row(
+          labels.change,
+          receipt.fmt(receipt.changeAmount),
+          roleSize: base.totals,
+        );
       }
       if (receipt.paymentMethodLabel != null) {
-        row(labels.paymentMethod, receipt.paymentMethodLabel!,
-            roleSize: base.totals);
+        row(
+          labels.paymentMethod,
+          receipt.paymentMethodLabel!,
+          roleSize: base.totals,
+        );
       }
     }
     // Credit ("pay later") sale — status, due date and what's still owed.
     // Never printed for a sale that was never a credit sale.
     if (receipt.creditStatus != null) {
       bytes += generator.hr(ch: '-');
-      row(labels.creditStatus,
-          receipt.creditStatusDisplay ?? receipt.creditStatus!);
+      row(
+        labels.creditStatus,
+        receipt.creditStatusDisplay ?? receipt.creditStatus!,
+      );
       if (receipt.creditDueAt != null) {
         row(labels.dueDate, receipt.creditDueAt!);
       }
@@ -355,10 +430,16 @@ class EscPosReceiptBuilder {
     if (receipt.khrToUsdDisplay != null) {
       bytes += generator.hr(ch: '-');
       line(labels.exchangeRate, align: PosAlign.center, roleSize: base.totals);
-      line(receipt.khrToUsdDisplay!.rateLine,
-          align: PosAlign.center, roleSize: base.totals);
-      line(receipt.khrToUsdDisplay!.totalLine,
-          align: PosAlign.center, roleSize: base.totals);
+      line(
+        receipt.khrToUsdDisplay!.rateLine,
+        align: PosAlign.center,
+        roleSize: base.totals,
+      );
+      line(
+        receipt.khrToUsdDisplay!.totalLine,
+        align: PosAlign.center,
+        roleSize: base.totals,
+      );
     }
     // Customer loyalty — printed only once there's something to show (see
     // ReceiptViewModel.hasLoyaltyActivity), so a walk-in/no-customer sale's
@@ -367,28 +448,42 @@ class EscPosReceiptBuilder {
     if (receipt.hasLoyaltyActivity) {
       bytes += generator.hr(ch: '-');
       if (receipt.redeemedRewardName != null && receipt.pointsRedeemed > 0) {
-        row(labels.rewardRedeemed,
-            '${receipt.redeemedRewardName} (-${receipt.pointsRedeemed})',
-            roleSize: base.totals);
+        row(
+          labels.rewardRedeemed,
+          '${receipt.redeemedRewardName} (-${receipt.pointsRedeemed})',
+          roleSize: base.totals,
+        );
       }
       if (receipt.pointsEarned > 0) {
-        row(labels.pointsEarned, '+${receipt.pointsEarned}',
-            roleSize: base.totals);
+        row(
+          labels.pointsEarned,
+          '+${receipt.pointsEarned}',
+          roleSize: base.totals,
+        );
       }
-      row(labels.updatedBalance, '${receipt.customerLoyaltyPoints}',
-          roleSize: base.totals);
+      row(
+        labels.updatedBalance,
+        '${receipt.customerLoyaltyPoints}',
+        roleSize: base.totals,
+      );
     }
     bytes += generator.hr();
-    line(receipt.footer,
-        align: PosAlign.center, role: PrintTextRole.footer, roleSize: base.footer);
+    line(
+      receipt.footer,
+      align: PosAlign.center,
+      role: PrintTextRole.footer,
+      roleSize: base.footer,
+    );
     // Settings → Company Profile's "Website" field — same source as the
     // PDF/preview footer (ReceiptViewModel.website); never printed at all
     // when unset, never a hardcoded placeholder.
     if (receipt.website != null && receipt.website!.isNotEmpty) {
-      line(receipt.website!,
-          align: PosAlign.center,
-          role: PrintTextRole.footer,
-          roleSize: base.footer);
+      line(
+        receipt.website!,
+        align: PosAlign.center,
+        role: PrintTextRole.footer,
+        roleSize: base.footer,
+      );
     }
     return bytes;
   }

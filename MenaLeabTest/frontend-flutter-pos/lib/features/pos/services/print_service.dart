@@ -17,6 +17,7 @@
 // different-looking document than what the cashier saw on screen.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
@@ -33,6 +34,7 @@ import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/printing/print_typography.dart';
+import '../../../core/services/printing/windows_receipt_fit.dart';
 import '../../../core/utils/khmer_text.dart';
 import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -191,6 +193,23 @@ class PrintService {
           await _ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!context.mounted) return false;
       if (config.transportType == PrinterTransportType.pdfDriver) {
+        // Windows: render for the page the driver will actually print on
+        // (see windows_receipt_fit.dart) so an 80mm receipt fills the roll
+        // instead of being shrunk — and clipped — by fit-to-page.
+        final windowsResult = await printReceiptOnWindows(
+          name: jobName,
+          buildBytes: (pageFormat) => buildReceiptPdf(
+            receipt,
+            config.paperSize,
+            context: context,
+            marginLeft: pageFormat.marginLeft / PdfPageFormat.mm,
+            marginRight: pageFormat.marginRight / PdfPageFormat.mm,
+            scaleOffset: scaleOffset,
+            forWindowsDriver: true,
+          ),
+        );
+        if (windowsResult != null) return windowsResult;
+
         final pdfBytes = await buildReceiptPdf(
           receipt,
           config.paperSize,
@@ -202,9 +221,9 @@ class PrintService {
         await showNativePrintDialog(pdfBytes, name: jobName);
       } else {
         if (!context.mounted) return false;
-        await _ref.read(thermalPrinterServiceProvider).printReceipt(
-            context, receipt, config,
-            scaleOffset: scaleOffset);
+        await _ref
+            .read(thermalPrinterServiceProvider)
+            .printReceipt(context, receipt, config, scaleOffset: scaleOffset);
       }
       return true;
     } catch (e) {
@@ -484,6 +503,28 @@ class PrintService {
           await _ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!context.mounted) return false;
       if (config.transportType == PrinterTransportType.pdfDriver) {
+        // Windows: render for the driver's real page (windows_receipt_fit.dart).
+        final windowsResult = await printReceiptOnWindows(
+          name: 'credit_payment_$creditSaleNumber',
+          buildBytes: (pageFormat) => _buildCreditPaymentPdf(
+            context,
+            config.paperSize,
+            hasKhmer: hasKhmer,
+            labels: labels,
+            creditSaleNumber: creditSaleNumber,
+            customerName: customerName,
+            amount: amount,
+            previousBalance: previousBalance,
+            remainingBalance: remainingBalance,
+            dueDateText: dueDateText,
+            methodLabel: methodLabel,
+            cashierName: cashierName,
+            currency: currency,
+            forWindowsDriver: true,
+          ),
+        );
+        if (windowsResult != null) return windowsResult;
+
         final pdfBytes = await _buildCreditPaymentPdf(
           context,
           config.paperSize,
@@ -543,6 +584,7 @@ class PrintService {
     required String methodLabel,
     String? cashierName,
     required String currency,
+    bool forWindowsDriver = false,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
     // Every row on this thermal receipt is bold (700) — regular-weight
@@ -613,9 +655,22 @@ class PrintService {
               row(labels.method, methodLabel),
             ],
           );
-    doc.addPage(
-      pw.Page(pageFormat: paperSize.pdfPageFormat, build: (_) => content),
-    );
+    // Same Windows paper-size fit as the main receipt PDF — see
+    // windows_receipt_fit.dart.
+    if (forWindowsDriver) {
+      final format = rotatedReceiptPageFormat(
+          contentWidthPoints: paperSize.pageWidthMm * PdfPageFormat.mm);
+      doc.addPage(
+        pw.Page(
+          pageFormat: format,
+          build: (_) => fitReceiptContentForPrint(content),
+        ),
+      );
+    } else {
+      doc.addPage(
+        pw.Page(pageFormat: paperSize.pdfPageFormat, build: (_) => content),
+      );
+    }
     return doc.save();
   }
 
@@ -731,12 +786,24 @@ class PrintService {
     double? marginLeft,
     double? marginRight,
     double scaleOffset = 0,
+    bool forWindowsDriver = false,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
-    final format = paperSize.pdfPageFormatWithMargins(
-        marginLeft: marginLeft, marginRight: marginRight);
+    final format = forWindowsDriver
+        ? rotatedReceiptPageFormat(
+            contentWidthPoints: paperSize.pageWidthMm * PdfPageFormat.mm,
+          )
+        : paperSize.pdfPageFormatWithMargins(
+            marginLeft: marginLeft, marginRight: marginRight);
+    // [forWindowsDriver] wraps the content in the quarter-turn rotation the
+    // Windows driver needs (see windows_receipt_fit.dart) — the same widget
+    // tree, just expressed on a landscape page. Every other transport keeps
+    // the plain upright page.
+    final rawContent = await _pageContent(
+        context, r, paperSize, format, scaleOffset,
+        forWindowsDriver: forWindowsDriver);
     final content =
-        await _pageContent(context, r, paperSize, format, scaleOffset);
+        forWindowsDriver ? fitReceiptContentForPrint(rawContent) : rawContent;
 
     doc.addPage(
       pw.Page(
@@ -778,15 +845,25 @@ class PrintService {
     double? marginLeft,
     double? marginRight,
     double scaleOffset = 0,
+    bool forWindowsDriver = false,
   }) async {
     final doc = pw.Document(theme: await KhmerPdfFont.loadTheme());
-    final format = paperSize.pdfPageFormatWithMargins(
-        marginLeft: marginLeft, marginRight: marginRight);
+    final format = forWindowsDriver
+        ? rotatedReceiptPageFormat(
+            contentWidthPoints: paperSize.pageWidthMm * PdfPageFormat.mm,
+          )
+        : paperSize.pdfPageFormatWithMargins(
+            marginLeft: marginLeft, marginRight: marginRight);
 
     await timePrintStage('receiptsPdfContentTotal', () async {
       for (final r in receipts) {
-        final content =
-            await _pageContent(context, r, paperSize, format, scaleOffset);
+        final rawContent = await _pageContent(
+            context, r, paperSize, format, scaleOffset,
+            forWindowsDriver: forWindowsDriver);
+        // Rotated only for the Windows driver — see windows_receipt_fit.dart.
+        final content = forWindowsDriver
+            ? fitReceiptContentForPrint(rawContent)
+            : rawContent;
         doc.addPage(
           pw.Page(
             pageFormat: format,
@@ -801,16 +878,21 @@ class PrintService {
 
   /// [context] present and [r] Khmer → Flutter-rendered bitmap embedded as
   /// a `pw.Image`. Otherwise → the existing `pw.Text`-based layout.
+  ///
+  /// [forWindowsDriver] sizes the embedded Khmer bitmap against the rotated
+  /// (landscape) page and rotates the raster back upright — see
+  /// `windows_receipt_fit.dart`.
   Future<pw.Widget> _pageContent(
     BuildContext? context,
     ReceiptViewModel r,
     PrinterPaperSize paperSize,
     PdfPageFormat format,
-    double scaleOffset,
-  ) async {
+    double scaleOffset, {
+    bool forWindowsDriver = false,
+  }) async {
     if (r.containsKhmer && context != null && context.mounted) {
       return _khmerImagePageContent(context, r, paperSize, format,
-          scaleOffset: scaleOffset);
+          scaleOffset: scaleOffset, forWindowsDriver: forWindowsDriver);
     }
     return _receiptPageContent(r, paperSize, scaleOffset: scaleOffset);
   }
@@ -841,6 +923,7 @@ class PrintService {
     PrinterPaperSize paperSize,
     PdfPageFormat format, {
     double scaleOffset = 0,
+    bool forWindowsDriver = false,
   }) async {
     // render() (not renderImage()) — same contrast/gamma darkening pass
     // the thermal path already gets (see ReceiptBitmapRenderer
@@ -863,11 +946,23 @@ class PrintService {
     }
     final targetWidth = format.availableWidth;
     final targetHeight = targetWidth * decoded.height / decoded.width;
-    return pw.Image(
+    final image = pw.Image(
       pw.ImageImage(decoded),
       width: targetWidth,
       height: targetHeight,
       fit: pw.BoxFit.fill,
+    );
+    // The rotated Windows page is [targetWidth] tall (because the page is on
+    // its side), so the bitmap is laid out in a box that already has that
+    // height and then turned back upright to read normally on the paper.
+    if (!forWindowsDriver) return image;
+    return pw.SizedBox(
+      width: targetWidth,
+      height: targetHeight,
+      child: pw.Transform.rotateBox(
+        angle: math.pi / 2,
+        child: image,
+      ),
     );
   }
 
@@ -961,8 +1056,8 @@ class PrintService {
         ],
 
         // ── Invoice metadata ──
-        _metadataRow(r.isBill ? labels.ticket : labels.invoiceNumber,
-            r.invoiceNumber, t,
+        _metadataRow(
+            r.isBill ? labels.ticket : labels.invoiceNumber, r.invoiceNumber, t,
             role: PrintTextRole.invoiceNumber),
         _metadataRow(labels.date, r.date, t, role: PrintTextRole.date),
         _metadataRow(labels.time, r.time, t, role: PrintTextRole.date),
@@ -971,6 +1066,11 @@ class PrintService {
               role: PrintTextRole.cashier),
         if (r.tableNumber != null)
           _metadataRow(labels.table, r.tableNumber!, t,
+              role: PrintTextRole.cashier),
+        // Order type on every document — pre-payment bill, paid receipt and
+        // reprint alike (see [ReceiptViewModel.orderMode]).
+        if (r.orderModeLabel != null)
+          _metadataRow(labels.orderType, r.orderModeLabel!, t,
               role: PrintTextRole.cashier),
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
         _dashedDivider(),
@@ -1024,12 +1124,15 @@ class PrintService {
           ...r.tableGroups!.expand((table) sync* {
             if (table != r.tableGroups!.first) {
               yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
-              yield pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1);
+              yield pw.Divider(
+                  color: PdfColors.black, thickness: 0.75, height: 1);
               yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
             }
             yield _clipped(
-                '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim(),
-                pw.TextStyle(fontSize: t.itemName, fontWeight: pw.FontWeight.bold));
+                '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'
+                    .trim(),
+                pw.TextStyle(
+                    fontSize: t.itemName, fontWeight: pw.FontWeight.bold));
             yield pw.SizedBox(height: ReceiptSpacing.smallGap);
             yield* _ticketGroupsPdf(table.tickets, labels, r, t);
           })
@@ -1205,7 +1308,8 @@ class PrintService {
         _clipped(
             r.footer,
             pw.TextStyle(
-                fontSize: t.footer, fontWeight: _weightFor(PrintTextRole.footer)),
+                fontSize: t.footer,
+                fontWeight: _weightFor(PrintTextRole.footer)),
             textAlign: pw.TextAlign.center),
         // Settings → Company Profile's "Website" field — never a hardcoded
         // placeholder, and never rendered at all when unset.
@@ -1253,7 +1357,7 @@ class PrintService {
           if (r.isDineIn) ...[
             pw.SizedBox(height: 2),
             _clipped(
-                labels.dineIn.toUpperCase(),
+                (r.orderModeLabel ?? labels.dineIn).toUpperCase(),
                 pw.TextStyle(
                     fontSize: t.metadataLabel,
                     fontWeight: _weightFor(PrintTextRole.body),
@@ -1292,8 +1396,7 @@ class PrintService {
     PdfColor? color,
   }) {
     return _safeRow(
-      _clipped(
-          label,
+      _clipped(label,
           pw.TextStyle(fontSize: t.summaryLabel, fontWeight: _weightFor(role))),
       _clipped(
           value,
@@ -1313,11 +1416,13 @@ class PrintService {
   // [summaryValue] unscaled.
   pw.Widget _subtotalRow(String label, String value, ReceiptTypography t) {
     return _safeRow(
-      _clipped(label,
+      _clipped(
+          label,
           pw.TextStyle(
               fontSize: t.summaryLabel,
               fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
-      _clipped(value,
+      _clipped(
+          value,
           pw.TextStyle(
               fontSize: t.totalValue,
               fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
@@ -1402,15 +1507,14 @@ class PrintService {
   /// [ReceiptViewModel.tableGroups]. Pure black ink throughout (a
   /// black-background tag with white text, never a grey fill) so the
   /// hierarchy survives an actual black-and-white thermal print.
-  List<pw.Widget> _ticketGroupsPdf(
-      List<ReceiptTicketGroup> groups, ReceiptLabels labels, ReceiptViewModel r, ReceiptTypography t) {
+  List<pw.Widget> _ticketGroupsPdf(List<ReceiptTicketGroup> groups,
+      ReceiptLabels labels, ReceiptViewModel r, ReceiptTypography t) {
     final widgets = <pw.Widget>[];
     for (var i = 0; i < groups.length; i++) {
       final group = groups[i];
       widgets.add(pw.Container(
         color: PdfColors.black,
-        padding:
-            const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1),
         child: _clipped(
             group.ticketNumber ?? '${labels.ticket} ${i + 1}',
             pw.TextStyle(

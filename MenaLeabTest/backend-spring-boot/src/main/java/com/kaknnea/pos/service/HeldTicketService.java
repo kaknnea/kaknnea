@@ -170,6 +170,14 @@ public class HeldTicketService {
         sale.setDisplayName(request.getDisplayName());
         sale.setComment(request.getComment());
         sale.setTerminalId(request.getTerminalId());
+        // Only overwritten when the client actually sends one — a blank
+        // orderMode must not wipe whatever a QR/waiter ticket (or an
+        // earlier hold) already recorded. Without this a ticket held with
+        // no table had no order type at all, so its bill/receipt printed
+        // no Dine In / Takeaway / Delivery row.
+        if (request.getOrderMode() != null && !request.getOrderMode().isBlank()) {
+            sale.setOrderMode(request.getOrderMode());
+        }
 
         if (request.getCashierId() != null) {
             User cashier = userRepository.findById(request.getCashierId())
@@ -937,6 +945,7 @@ public class HeldTicketService {
         response.setItems(lines);
         response.setCart(lines);
         response.setTableName(sale.getTable() == null ? null : sale.getTable().getTableNumber());
+        response.setOrderMode(sale.getOrderMode());
         response.setStoreId(sale.getPredefinedTicket() == null ? null : sale.getPredefinedTicket().getStoreId());
         response.setTerminalId(sale.getTerminalId() != null
                 ? sale.getTerminalId()

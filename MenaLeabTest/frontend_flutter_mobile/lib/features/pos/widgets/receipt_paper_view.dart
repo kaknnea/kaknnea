@@ -142,13 +142,19 @@ class ReceiptContent extends StatelessWidget {
         const _Spacer(6),
         if (receipt.address != null && receipt.address!.isNotEmpty)
           Center(
-            child: _Text(receipt.address!, t.businessInfo,
-                bold: PrintTextRole.address.isBold),
+            child: _Text(
+              receipt.address!,
+              t.businessInfo,
+              bold: PrintTextRole.address.isBold,
+            ),
           ),
         if (receipt.phone != null && receipt.phone!.isNotEmpty)
           Center(
-            child: _Text(labels.telFormat(receipt.phone!), t.businessInfo,
-                bold: PrintTextRole.address.isBold),
+            child: _Text(
+              labels.telFormat(receipt.phone!),
+              t.businessInfo,
+              bold: PrintTextRole.address.isBold,
+            ),
           ),
         const _Spacer(3),
         _dashed,
@@ -176,14 +182,38 @@ class ReceiptContent extends StatelessWidget {
         _info(labels.date, receipt.date, t, role: PrintTextRole.date),
         _info(labels.time, receipt.time, t, role: PrintTextRole.date),
         if (receipt.cashierName != null)
-          _info(labels.cashier, receipt.cashierName!, t,
-              role: PrintTextRole.cashier),
+          _info(
+            labels.cashier,
+            receipt.cashierName!,
+            t,
+            role: PrintTextRole.cashier,
+          ),
         if (receipt.customerName != null)
-          _info(labels.customer, receipt.customerName!, t,
-              role: PrintTextRole.cashier),
+          _info(
+            labels.customer,
+            receipt.customerName!,
+            t,
+            role: PrintTextRole.cashier,
+          ),
         if (receipt.tableNumber != null)
-          _info(labels.table, receipt.tableNumber!, t,
-              role: PrintTextRole.cashier),
+          _info(
+            labels.table,
+            receipt.tableNumber!,
+            t,
+            role: PrintTextRole.cashier,
+          ),
+        // Order type on every document — the pre-payment bill, the paid
+        // receipt, and a reprint from the receipts history — so the same
+        // sale reads the same way wherever it's looked at. Omitted entirely
+        // when the sale carries no order type (see
+        // [ReceiptViewModel.orderMode]).
+        if (receipt.orderModeLabel != null)
+          _info(
+            labels.orderType,
+            receipt.orderModeLabel!,
+            t,
+            role: PrintTextRole.cashier,
+          ),
         const _Spacer(5),
         _dashed,
         const _Spacer(5),
@@ -194,8 +224,11 @@ class ReceiptContent extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _Text(labels.item, t.tableHeader,
-                bold: PrintTextRole.tableColumnHeader.isBold),
+            _Text(
+              labels.item,
+              t.tableHeader,
+              bold: PrintTextRole.tableColumnHeader.isBold,
+            ),
             const Spacer(),
             _Text(
               labels.qty,
@@ -224,8 +257,11 @@ class ReceiptContent extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Center(
-              child: _Text(labels.emptyCart, t.itemName,
-                  bold: PrintTextRole.itemName.isBold),
+              child: _Text(
+                labels.emptyCart,
+                t.itemName,
+                bold: PrintTextRole.itemName.isBold,
+              ),
             ),
           )
         else if (receipt.tableGroups != null)
@@ -299,12 +335,20 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         //  TOTALS
         // ═══════════════════════════════════════════
-        _total(labels.subtotal, receipt.fmt(receipt.subtotal), t,
-            role: PrintTextRole.summaryLabelValue),
+        _total(
+          labels.subtotal,
+          receipt.fmt(receipt.subtotal),
+          t,
+          role: PrintTextRole.summaryLabelValue,
+        ),
         for (final adj in receipt.adjustments) ...[
           const _Spacer(3),
-          _total(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj), t,
-              role: PrintTextRole.body),
+          _total(
+            adj.type.labelFrom(labels),
+            receipt.fmtAdjustment(adj),
+            t,
+            role: PrintTextRole.body,
+          ),
         ],
         const _Spacer(3),
         _total(
@@ -323,8 +367,11 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         if (receipt.isBill) ...[
           Center(
-            child: _Text(labels.paymentStatus, t.summaryLabel,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              labels.paymentStatus,
+              t.summaryLabel,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
           const _Spacer(4),
           Center(
@@ -337,8 +384,11 @@ class ReceiptContent extends StatelessWidget {
           ),
           const _Spacer(8),
           Center(
-            child: _Text(labels.billDisclaimer, t.itemNote,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              labels.billDisclaimer,
+              t.itemNote,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
           const _Spacer(4),
           Center(
@@ -353,8 +403,12 @@ class ReceiptContent extends StatelessWidget {
           _dashed,
           const _Spacer(5),
         ] else ...[
-          _total(labels.paid, receipt.fmt(receipt.paidAmount), t,
-              role: PrintTextRole.body),
+          _total(
+            labels.paid,
+            receipt.fmt(receipt.paidAmount),
+            t,
+            role: PrintTextRole.body,
+          ),
           const _Spacer(3),
           // Cash Received/Change only make sense together — showing Change
           // alone next to a Paid amount that already equals the Total reads
@@ -387,13 +441,19 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         if (receipt.showExchangeRate) ...[
           Center(
-            child: _Text('─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─', t.metadataLabel,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              '─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─',
+              t.metadataLabel,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
           const _Spacer(8),
           Center(
-            child: _Text(labels.exchangeRate, t.metadataLabel,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              labels.exchangeRate,
+              t.metadataLabel,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
           const _Spacer(4),
           Center(
@@ -425,18 +485,27 @@ class ReceiptContent extends StatelessWidget {
           _dashed,
           const _Spacer(8),
           Center(
-            child: _Text(labels.exchangeRate, t.metadataLabel,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              labels.exchangeRate,
+              t.metadataLabel,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
           const _Spacer(4),
           Center(
-            child: _Text(receipt.khrToUsdDisplay!.rateLine, t.summaryValue,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              receipt.khrToUsdDisplay!.rateLine,
+              t.summaryValue,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
           const _Spacer(4),
           Center(
-            child: _Text(receipt.khrToUsdDisplay!.totalLine, t.summaryValue,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              receipt.khrToUsdDisplay!.totalLine,
+              t.summaryValue,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
           const _Spacer(10),
           _solid,
@@ -448,20 +517,29 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         const _Spacer(12),
         Center(
-          child: _Text(receipt.footer, t.footer,
-              bold: PrintTextRole.footer.isBold),
+          child: _Text(
+            receipt.footer,
+            t.footer,
+            bold: PrintTextRole.footer.isBold,
+          ),
         ),
         if (receipt.website != null && receipt.website!.isNotEmpty) ...[
           const _Spacer(4),
           Center(
-            child: _Text(receipt.website!, t.footerSmall,
-                bold: PrintTextRole.footer.isBold),
+            child: _Text(
+              receipt.website!,
+              t.footerSmall,
+              bold: PrintTextRole.footer.isBold,
+            ),
           ),
         ],
         const _Spacer(2),
         Center(
-          child: _Text(labels.poweredBy, t.footerSmall,
-              bold: PrintTextRole.footer.isBold),
+          child: _Text(
+            labels.poweredBy,
+            t.footerSmall,
+            bold: PrintTextRole.footer.isBold,
+          ),
         ),
         const _Spacer(20),
       ],
@@ -539,7 +617,10 @@ class ReceiptContent extends StatelessWidget {
   }
 
   Widget _buildRow(
-      ReceiptLineViewModel line, ReceiptViewModel receipt, ReceiptTypography t) {
+    ReceiptLineViewModel line,
+    ReceiptViewModel receipt,
+    ReceiptTypography t,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -547,8 +628,11 @@ class ReceiptContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _Text(line.name, t.itemName,
-                  bold: PrintTextRole.itemName.isBold),
+              child: _Text(
+                line.name,
+                t.itemName,
+                bold: PrintTextRole.itemName.isBold,
+              ),
             ),
             _Text(
               line.qty.toStringAsFixed(0),
@@ -578,14 +662,20 @@ class ReceiptContent extends StatelessWidget {
         if (line.modifierSummary != null && line.modifierSummary!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: _Text(line.modifierSummary!, t.itemNote,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              line.modifierSummary!,
+              t.itemNote,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
         if (line.note != null && line.note!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: _Text(line.note!, t.itemNote,
-                bold: PrintTextRole.body.isBold),
+            child: _Text(
+              line.note!,
+              t.itemNote,
+              bold: PrintTextRole.body.isBold,
+            ),
           ),
       ],
     );
@@ -596,7 +686,10 @@ class ReceiptContent extends StatelessWidget {
   /// has for the table, so the cashier can spot which table an order
   /// belongs to at a glance.
   Widget _billTableBanner(
-      ReceiptViewModel receipt, ReceiptLabels labels, ReceiptTypography t) {
+    ReceiptViewModel receipt,
+    ReceiptLabels labels,
+    ReceiptTypography t,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -616,7 +709,7 @@ class ReceiptContent extends StatelessWidget {
           if (receipt.isDineIn) ...[
             const _Spacer(2),
             _Text(
-              labels.dineIn.toUpperCase(),
+              (receipt.orderModeLabel ?? labels.dineIn).toUpperCase(),
               t.metadataLabel,
               bold: PrintTextRole.body.isBold,
               align: TextAlign.center,
@@ -628,8 +721,12 @@ class ReceiptContent extends StatelessWidget {
     );
   }
 
-  Widget _info(String label, String value, ReceiptTypography t,
-      {PrintTextRole role = PrintTextRole.body}) {
+  Widget _info(
+    String label,
+    String value,
+    ReceiptTypography t, {
+    PrintTextRole role = PrintTextRole.body,
+  }) {
     // Expanded label so a long localized label shrinks/ellipsizes instead
     // of pushing the value off the right edge — needed now that the base
     // font sizes are large enough for ordinary label/value pairs to

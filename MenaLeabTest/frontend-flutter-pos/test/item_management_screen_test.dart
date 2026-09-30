@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/item_management_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
-import 'package:frontend_flutter_pos/features/pos/widgets/product_grid.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/product_service.dart';
@@ -117,8 +116,10 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();
 
-    // after load the grid should appear
-    expect(find.byType(ProductGrid), findsOneWidget);
+    // After load the screen lists the products in rows (the admin list views
+    // items as a paginated list, not the POS product grid), showing the
+    // loading and empty states through the item rows themselves.
+    expect(find.byType(ListView), findsWidgets);
     expect(find.text('Sample Product'), findsNWidgets(2));
   });
 
@@ -149,8 +150,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // initially empty
-    expect(find.byType(ProductGrid), findsNothing);
+    // initially empty — the list shows its "no items" row, not product rows.
+    expect(find.text('Sample Product'), findsNothing);
 
     // open dialog
     await tester.tap(find.byIcon(Icons.add));

@@ -387,6 +387,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   bool _isSubmitting = false;
   String _currency = 'KHR';
 
+  /// How the just-completed sale was served, captured at submit time so the
+  /// post-payment receipt can print its "Order Type" row even if the
+  /// `GET /sales/{id}/receipt` fetch that normally carries `orderMode`
+  /// hasn't succeeded yet — by then the cart has already been cleared, so
+  /// reading it back from `cartProvider` would report the default.
+  OrderMode? _completedOrderMode;
+
   /// The reward redeemed against a session/combined bill, tracked locally
   /// rather than on `cartProvider` — session mode has no live local cart
   /// (see [PaymentScreen.sessionItems]'s doc comment), so piggybacking on
@@ -1191,7 +1198,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final sessionIds = widget.sessionIds;
       if (sessionIds != null) {
         await _submitCombinedPayment(sessionIds, payments,
-            customerId: _effectiveCustomerId, redeemedRewardId: redeemedRewardId);
+            customerId: _effectiveCustomerId,
+            redeemedRewardId: redeemedRewardId);
         return;
       }
 
@@ -1396,6 +1404,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final CartState cartSnapshot = ref.read(cartProvider);
       final List<CartItem> saleItems = List<CartItem>.from(cartSnapshot.items);
       final OrderMode saleOrderMode = cartSnapshot.orderMode;
+      _completedOrderMode = saleOrderMode;
+      _completedOrderMode = saleOrderMode;
 
       final saleService = ref.read(saleServiceProvider);
 
@@ -1804,6 +1814,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
       currency: sale.currency ?? _currency,
       tableNumber: _completedSessionTableNumber,
+      // A session settlement always has a table, so it is dine-in unless a
+      // different mode was captured at submit time (see _completedOrderMode).
+      orderMode: _completedOrderMode ?? OrderMode.dineIn,
       saleDate: formatReceiptDate(DateTime.now()),
       saleTime: formatReceiptTime(DateTime.now()),
       // Same live rate the on-screen session receipt uses (see the
@@ -2273,7 +2286,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// [displaySubtotal] (not `cart.total`) is what a PERCENT reward's
   /// discount must be resolved against for this bill.
   Widget _buildLoyaltySection(CartState cart, double displaySubtotal) {
-    final customerAsync = ref.watch(customerByIdProvider(_effectiveCustomerId!));
+    final customerAsync =
+        ref.watch(customerByIdProvider(_effectiveCustomerId!));
     final points = customerAsync.valueOrNull?.loyaltyPoints;
     final redeemedRewardId =
         _isSessionMode ? _sessionRedeemedReward?.id : cart.redeemedRewardId;
@@ -2304,7 +2318,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   // take it from there once the reward is cleared, then
                   // rebalance any split rows against it.
                   ref.read(cartProvider.notifier).clearReward();
-                  setState(() => _displayTotal = ref.read(cartProvider).finalTotal);
+                  setState(
+                      () => _displayTotal = ref.read(cartProvider).finalTotal);
                 }
                 _resetSplits();
                 _broadcastAmountDue();
@@ -2336,7 +2351,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                         .applyReward(result.reward, result.discountAmount);
                     // The cart prices its own total with the reward taken off
                     // before tax.
-                    setState(() => _displayTotal = ref.read(cartProvider).finalTotal);
+                    setState(() =>
+                        _displayTotal = ref.read(cartProvider).finalTotal);
                   }
                   _resetSplits();
                   _broadcastAmountDue();
@@ -2388,78 +2404,99 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(context.l10n.paymentScreenCashReceived,
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: PosTheme.textSecondaryOf(context))),
+                      // Flexible so a long localized label (or a narrow
+                      // window) shrinks/ellipsizes instead of pushing the
+                      // currency pills off the right edge of the panel.
+                      Flexible(
+                        child: Text(context.l10n.paymentScreenCashReceived,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: PosTheme.textSecondaryOf(context))),
+                      ),
                       // Paid in $ or paid in ៛ — whichever the customer
-                      // actually handed over.
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: (_rates.keys.toList()
-                              ..sort((a, b) => a == _currency ? -1 : 1))
-                            .map((code) {
-                          final selected = code == _tenderCurrency;
-                          return Padding(
-                            padding: const EdgeInsets.only(left: 14),
-                            // Own hover state: the pill's fill is an opaque
-                            // Container, which would hide an InkWell's tint.
-                            child: HoverBuilder(
-                              builder: (context, hovered) {
-                                // Selected is already the solid main color,
-                                // so hover darkens it; unselected picks up a
-                                // main-color tint, border and label.
-                                final fill = selected
-                                    ? (hovered
-                                        ? Color.alphaBlend(
-                                            Colors.black
-                                                .withValues(alpha: 0.08),
-                                            PosTheme.primaryGreen)
-                                        : PosTheme.primaryGreen)
-                                    : (hovered
-                                        ? Color.alphaBlend(
-                                            PosTheme.primaryGreen
-                                                .withValues(alpha: 0.10),
-                                            Colors.white)
-                                        : Colors.white);
-                                return GestureDetector(
-                                  onTap: () => _setTenderCurrency(code),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 150),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 24, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      color: fill,
-                                      borderRadius: BorderRadius.circular(
-                                          PosTheme.radiusPill),
-                                      border: Border.all(
-                                          width: selected ? 2 : 1,
-                                          color: selected
-                                              ? fill
-                                              : hovered
-                                                  ? PosTheme.primaryGreen
-                                                  : PosTheme.borderColorOf(
-                                                      context)),
-                                    ),
-                                    child: Text(
-                                      '${_rates[code]?.symbol ?? code} $code',
-                                      style: TextStyle(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.w700,
-                                          color: selected
-                                              ? Colors.white
-                                              : hovered
-                                                  ? PosTheme.primaryGreen
-                                                  : PosTheme.textSecondaryOf(
-                                                      context)),
-                                    ),
+                      // actually handed over. Horizontally scrollable so a
+                      // narrow window can still reach every pill instead of
+                      // overflowing the row.
+                      Flexible(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            reverse: true,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: (_rates.keys.toList()
+                                    ..sort((a, b) => a == _currency ? -1 : 1))
+                                  .map((code) {
+                                final selected = code == _tenderCurrency;
+                                return Padding(
+                                  padding: const EdgeInsets.only(left: 14),
+                                  // Own hover state: the pill's fill is an opaque
+                                  // Container, which would hide an InkWell's tint.
+                                  child: HoverBuilder(
+                                    builder: (context, hovered) {
+                                      // Selected is already the solid main color,
+                                      // so hover darkens it; unselected picks up a
+                                      // main-color tint, border and label.
+                                      final fill = selected
+                                          ? (hovered
+                                              ? Color.alphaBlend(
+                                                  Colors.black
+                                                      .withValues(alpha: 0.08),
+                                                  PosTheme.primaryGreen)
+                                              : PosTheme.primaryGreen)
+                                          : (hovered
+                                              ? Color.alphaBlend(
+                                                  PosTheme.primaryGreen
+                                                      .withValues(alpha: 0.10),
+                                                  Colors.white)
+                                              : Colors.white);
+                                      return GestureDetector(
+                                        onTap: () => _setTenderCurrency(code),
+                                        child: AnimatedContainer(
+                                          duration:
+                                              const Duration(milliseconds: 150),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 24, vertical: 10),
+                                          decoration: BoxDecoration(
+                                            color: fill,
+                                            borderRadius: BorderRadius.circular(
+                                                PosTheme.radiusPill),
+                                            border: Border.all(
+                                                width: selected ? 2 : 1,
+                                                color: selected
+                                                    ? fill
+                                                    : hovered
+                                                        ? PosTheme.primaryGreen
+                                                        : PosTheme
+                                                            .borderColorOf(
+                                                                context)),
+                                          ),
+                                          child: Text(
+                                            '${_rates[code]?.symbol ?? code} $code',
+                                            style: TextStyle(
+                                                fontSize: 28,
+                                                fontWeight: FontWeight.w700,
+                                                color: selected
+                                                    ? Colors.white
+                                                    : hovered
+                                                        ? PosTheme.primaryGreen
+                                                        : PosTheme
+                                                            .textSecondaryOf(
+                                                                context)),
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 );
-                              },
+                              }).toList(),
                             ),
-                          );
-                        }).toList(),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -3131,6 +3168,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                               sessionTickets: _completedTickets,
                               sessionTableSections: _completedTableSections,
                               tableNumber: _completedSessionTableNumber,
+                              // A session settlement always has a table, so
+                              // it is dine-in unless a different mode was
+                              // captured at submit time.
+                              orderMode: _completedOrderMode ??
+                                  (_completedSessionTableNumber != null
+                                      ? OrderMode.dineIn
+                                      : null),
                               redeemedRewardName:
                                   _completedSessionRedeemedRewardName,
                               pointsRedeemed: _completedSessionPointsRedeemed,
@@ -3211,6 +3255,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             saleDate: saleDate,
                             saleTime: saleTime,
                             tableNumber: r?.tableNumber,
+                            // Prefer the order type off the backend receipt;
+                            // fall back to what was captured when the sale
+                            // was submitted, so the row still prints if the
+                            // receipt fetch hasn't returned yet.
+                            orderMode: orderModeFromBackend(r?.orderMode) ??
+                                _completedOrderMode,
                             // Prefer the rate frozen onto the sale itself;
                             // only fall back to the live Settings rate if
                             // the receipt fetch failed outright.

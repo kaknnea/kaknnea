@@ -31,12 +31,12 @@ class SelectedModifier {
   final double priceDelta;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'groupId': groupId,
-        'groupName': groupName,
-        'optionId': optionId,
-        'optionName': optionName,
-        'priceDelta': priceDelta,
-      };
+    'groupId': groupId,
+    'groupName': groupName,
+    'optionId': optionId,
+    'optionName': optionName,
+    'priceDelta': priceDelta,
+  };
 
   factory SelectedModifier.fromJson(Map<String, dynamic> json) =>
       SelectedModifier(
@@ -62,6 +62,41 @@ extension OrderModeExtension on OrderMode {
       case OrderMode.delivery:
         return 'Delivery';
     }
+  }
+
+  /// The wire value the backend stores on a Sale (`orderMode`) — see
+  /// `SaleService.createSale`'s `orderMode` field.
+  String get backendValue {
+    switch (this) {
+      case OrderMode.dineIn:
+        return 'DINE_IN';
+      case OrderMode.takeaway:
+        return 'TAKEAWAY';
+      case OrderMode.delivery:
+        return 'DELIVERY';
+    }
+  }
+}
+
+/// Parses a backend order-mode string (`DINE_IN` / `TAKEAWAY` / `DELIVERY`,
+/// case-insensitive) back into an [OrderMode].
+///
+/// Returns null for null/empty/unrecognized input on purpose: a receipt for
+/// a sale created before `orderMode` existed (or by a path that never set
+/// it) must omit its order-type row rather than silently claiming the order
+/// was Dine In.
+OrderMode? orderModeFromBackend(String? raw) {
+  switch (raw?.trim().toUpperCase()) {
+    case 'DINE_IN':
+    case 'DINEIN':
+      return OrderMode.dineIn;
+    case 'TAKEAWAY':
+    case 'TAKE_AWAY':
+      return OrderMode.takeaway;
+    case 'DELIVERY':
+      return OrderMode.delivery;
+    default:
+      return null;
   }
 }
 
@@ -138,10 +173,9 @@ class CartItem {
   /// both" stay one line while "Ice Latte, cup 1 Sugar 50% / cup 2 Sugar
   /// 100%" becomes two.
   String get selectionKey {
-    final ids = selectedModifiers
-        .map((m) => '${m.groupId}:${m.optionId}')
-        .toList()
-      ..sort();
+    final ids =
+        selectedModifiers.map((m) => '${m.groupId}:${m.optionId}').toList()
+          ..sort();
     return '${product.id}|${ids.join(',')}|${note ?? ''}|${discountAmount ?? ''}';
   }
 
@@ -181,10 +215,12 @@ class CartItem {
         discountAmount: (json['discountAmount'] as num?)?.toDouble(),
         selectedModifiers: json['selectedModifiers'] is List
             ? (json['selectedModifiers'] as List<dynamic>)
-                .whereType<Map>()
-                .map((e) =>
-                    SelectedModifier.fromJson(Map<String, dynamic>.from(e)))
-                .toList()
+                  .whereType<Map>()
+                  .map(
+                    (e) =>
+                        SelectedModifier.fromJson(Map<String, dynamic>.from(e)),
+                  )
+                  .toList()
             : const [],
         roundId: json['roundId'] as String?,
       );
@@ -206,7 +242,8 @@ class CartItem {
       // The line's frozen tax: `taxRate` here is the rate that was actually
       // applied to it (0 if Global Tax or the item's own switch was off), so
       // it IS the effective rate — not the product's current setting.
-      taxEnabled: json['taxEnabled'] as bool? ??
+      taxEnabled:
+          json['taxEnabled'] as bool? ??
           ((json['taxRate'] as num?)?.toDouble() ?? 0) > 0,
       effectiveTaxRate: (json['taxRate'] as num?)?.toDouble() ?? 0,
       stock: 0,
@@ -229,34 +266,29 @@ class CartItem {
   /// Local shape — used by the OFFLINE cart snapshot and by
   /// `LocalCartService`.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'product': product.toJson(),
-        'qty': qty,
-        'addedAt': addedAt,
-        if (note != null) 'note': note,
-        if (discountAmount != null) 'discountAmount': discountAmount,
-        if (selectedModifiers.isNotEmpty)
-          'selectedModifiers':
-              selectedModifiers.map((m) => m.toJson()).toList(),
-        if (roundId != null) 'roundId': roundId,
-      };
+    'id': id,
+    'product': product.toJson(),
+    'qty': qty,
+    'addedAt': addedAt,
+    if (note != null) 'note': note,
+    if (discountAmount != null) 'discountAmount': discountAmount,
+    if (selectedModifiers.isNotEmpty)
+      'selectedModifiers': selectedModifiers.map((m) => m.toJson()).toList(),
+    if (roundId != null) 'roundId': roundId,
+  };
 
   /// Minimal representation suitable for API requests (`ApiCartService`).
   Map<String, dynamic> toApiJson() => <String, dynamic>{
-        'productId': product.id,
-        'quantity': qty,
-        if (note != null) 'note': note,
-        if (discountAmount != null && discountAmount! > 0)
-          'lineDiscount': discountAmount,
-      };
+    'productId': product.id,
+    'quantity': qty,
+    if (note != null) 'note': note,
+    if (discountAmount != null && discountAmount! > 0)
+      'lineDiscount': discountAmount,
+  };
 }
 
 /// Status of a [WaitingTicket] on the queue board.
-enum WaitingTicketStatus {
-  held,
-  paid,
-  ready,
-}
+enum WaitingTicketStatus { held, paid, ready }
 
 extension WaitingTicketStatusExtension on WaitingTicketStatus {
   String get label {
@@ -344,9 +376,10 @@ class WaitingTicket {
       orderId: rawOrderId == null
           ? null
           : rawOrderId is int
-              ? rawOrderId
-              : int.tryParse(rawOrderId.toString()),
-      waitingNumber: (json['waitingNumber'] as num?)?.toInt() ??
+          ? rawOrderId
+          : int.tryParse(rawOrderId.toString()),
+      waitingNumber:
+          (json['waitingNumber'] as num?)?.toInt() ??
           int.tryParse(json['waitingNumber']?.toString() ?? '') ??
           0,
       items: (json['items'] as List<dynamic>? ?? <dynamic>[])
@@ -354,8 +387,9 @@ class WaitingTicket {
             (dynamic item) => CartItem.fromJson(item as Map<String, dynamic>),
           )
           .toList(),
-      orderMode: OrderMode.values[
-          (json['orderMode'] as num?)?.toInt() ?? OrderMode.dineIn.index],
+      orderMode:
+          OrderMode.values[(json['orderMode'] as num?)?.toInt() ??
+              OrderMode.dineIn.index],
       status: WaitingTicketStatusExtension.fromString(
         json['status']?.toString(),
       ),
@@ -386,6 +420,7 @@ class HeldOrder {
     required this.status,
     this.cartItems,
     this.table,
+    this.orderMode,
     this.createdAt,
     this.waitingNumber,
     this.orderSource,
@@ -402,6 +437,14 @@ class HeldOrder {
   final String status;
   final List<CartItem>? cartItems;
   final RestaurantTable? table;
+
+  /// How this ticket is served (Dine In / Takeaway / Delivery), read from
+  /// the backend ticket's `orderMode`. Null for a ticket the backend never
+  /// tagged, in which case the pre-payment bill falls back to the table
+  /// presence (a table means dine-in) rather than guessing. Printed as the
+  /// bill's "Order Type" row — see `ReceiptViewModel.orderMode`.
+  final OrderMode? orderMode;
+
   final int? waitingNumber;
   final String? createdAt;
 
@@ -468,19 +511,22 @@ class HeldOrder {
       status: json['status'] as String? ?? 'open',
       cartItems: json['cart'] != null
           ? (json['cart'] as List<dynamic>)
-              .map((dynamic e) => CartItem.fromJson(e as Map<String, dynamic>))
-              .toList()
+                .map(
+                  (dynamic e) => CartItem.fromJson(e as Map<String, dynamic>),
+                )
+                .toList()
           : null,
       table: json['table'] != null
           ? RestaurantTable.fromJson(json['table'] as Map<String, dynamic>)
           : (json['tableName'] != null
-              ? RestaurantTable.sample().copyWith(
-                  tableNumber: json['tableName'] as String,
-                  displayName: 'Table ${json['tableName'] as String}',
-                )
-              : null),
+                ? RestaurantTable.sample().copyWith(
+                    tableNumber: json['tableName'] as String,
+                    displayName: 'Table ${json['tableName'] as String}',
+                  )
+                : null),
       createdAt: json['createdAt'] as String?,
       waitingNumber: json['waitingNumber'] as int?,
+      orderMode: orderModeFromBackend(json['orderMode'] as String?),
       orderSource: json['orderSource'] as String?,
       invoiceDiscount: (json['invoiceDiscount'] as num?)?.toDouble(),
       discountReason: json['discountReason'] as String?,
@@ -493,22 +539,24 @@ class HeldOrder {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'status': status,
-        if (cartItems != null)
-          'cart': cartItems!.map((CartItem e) => e.toJson()).toList(),
-        if (table != null) 'table': table!.toJson(),
-        if (createdAt != null) 'createdAt': createdAt,
-        if (waitingNumber != null) 'waitingNumber': waitingNumber,
-        if (orderSource != null) 'orderSource': orderSource,
-        if (acceptanceStatus != null) 'acceptanceStatus': acceptanceStatus,
-      };
+    'id': id,
+    'status': status,
+    if (cartItems != null)
+      'cart': cartItems!.map((CartItem e) => e.toJson()).toList(),
+    if (table != null) 'table': table!.toJson(),
+    if (createdAt != null) 'createdAt': createdAt,
+    if (waitingNumber != null) 'waitingNumber': waitingNumber,
+    if (orderMode != null) 'orderMode': orderMode!.backendValue,
+    if (orderSource != null) 'orderSource': orderSource,
+    if (acceptanceStatus != null) 'acceptanceStatus': acceptanceStatus,
+  };
 
   HeldOrder copyWith({
     int? id,
     String? status,
     List<CartItem>? cartItems,
     RestaurantTable? table,
+    OrderMode? orderMode,
     String? createdAt,
     int? waitingNumber,
     String? orderSource,
@@ -524,6 +572,7 @@ class HeldOrder {
       status: status ?? this.status,
       cartItems: cartItems ?? this.cartItems,
       table: table ?? this.table,
+      orderMode: orderMode ?? this.orderMode,
       createdAt: createdAt ?? this.createdAt,
       waitingNumber: waitingNumber ?? this.waitingNumber,
       orderSource: orderSource ?? this.orderSource,

@@ -1298,6 +1298,12 @@ abstract class AppLocalizations {
   /// **'Total'**
   String get receiptTotal;
 
+  /// Label for the USD equivalent of a KHR sale, printed directly under the Paid row on a receipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Total \$'**
+  String get receiptTotalUsd;
+
   /// No description provided for @receiptPaid.
   ///
   /// In en, this message translates to:
@@ -7877,6 +7883,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Credit'**
   String get heldTicketsSessionCreditButton;
+
+  /// Button on a table-session card that prints one separate bill per ticket in the session, instead of one combined bill for the whole table.
+  ///
+  /// In en, this message translates to:
+  /// **'Print Each Ticket'**
+  String get heldTicketsPrintEachButton;
+
+  /// Tooltip on the small print button inside a single order chip on a table-session card.
+  ///
+  /// In en, this message translates to:
+  /// **'Print bill for ticket {label}'**
+  String heldTicketsPrintOneTooltip(Object label);
+
+  /// Success message after printing a single order's bill from a table session.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed bill for {label}'**
+  String heldTicketsPrintOneSuccess(Object label);
+
+  /// Shown when Print Each Ticket is pressed on a session with no tickets.
+  ///
+  /// In en, this message translates to:
+  /// **'This session has no tickets to print.'**
+  String get heldTicketsNoTicketsToPrint;
+
+  /// Success message after printing one bill per ticket.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed {count} ticket bill(s)'**
+  String heldTicketsPrintEachSuccess(Object count);
+
+  /// Shown when printing one bill per ticket fails partway through, so the cashier knows which ticket still needs printing.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed {done} of {total} ticket bills — stopped at {ticket}. Check the printer and print the rest again.'**
+  String heldTicketsPrintEachFailed(Object done, Object total, Object ticket);
 
   /// No description provided for @heldTicketsSessionNewOrderTooltip.
   ///

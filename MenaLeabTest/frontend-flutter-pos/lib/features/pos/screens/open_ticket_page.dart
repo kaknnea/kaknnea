@@ -237,6 +237,11 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
         tableNumber: ticket.table?.displayText,
         isBill: true,
         isDineIn: ticket.table != null,
+        // The minimal picking slip — table, ticket number, order status and
+        // item/qtys only, with no prices. Kept identical to
+        // `held_tickets_dialog.dart`'s `_buildBillReceipt`, so the same
+        // ticket's print is the same document whichever screen printed it.
+        isTicketSlip: true,
         // Real order type when the ticket carries one; otherwise a ticket
         // with a table is dine-in.
         orderMode: ticket.orderMode ??

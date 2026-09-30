@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
@@ -1793,6 +1794,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Future<void> _autoPrintSessionIfEnabled(BuildContext context) =>
       _runAutoPrint(context, () => _printSessionReceipt(context));
 
+  /// The business identity (name/address/phone/website) for a printed
+  /// session receipt, or null when it cannot be read.
+  ///
+  /// Best-effort on purpose: a missing profile must not stop a receipt from
+  /// printing. `companyProfileProvider` already falls back to the
+  /// authenticated `/settings/business` endpoint, so a cashier without
+  /// `SETTINGS_MANAGE` still gets the real name/address/phone rather than the
+  /// app name.
+  Future<Map<String, dynamic>?> _companyProfile() async {
+    try {
+      return await ref.read(companyProfileProvider.future);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> _printSessionReceipt(BuildContext context) async {
     final items = _completedSessionItems;
     final sale = _completedSale;
@@ -1800,6 +1817,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     if (items == null || sale == null) return true;
     final language = ref.read(appLanguageProvider);
     final l10n = AppLocalizations.of(context);
+    // The business identity for the printed header. A session settlement has
+    // no single Sale to have carried it (unlike a per-sale receipt, whose
+    // backend `ReceiptResponse` supplies name/address/phone), so it must come
+    // from the company profile — without it this receipt printed the
+    // hardcoded app name with no address or phone under it.
+    final company = await _companyProfile();
+    if (!mounted) return false;
     final viewModel = ReceiptViewModel.fromSessionBill(
       language: language,
       l10n: l10n,
@@ -1812,6 +1836,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       paidAmount: sale.paidAmount,
       invoiceNumber: sale.invoiceNumber,
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
+      businessName: company?['businessName'] as String?,
+      businessAddress: company?['address'] as String?,
+      businessPhone: company?['phone'] as String?,
+      website: company?['website'] as String?,
       currency: sale.currency ?? _currency,
       tableNumber: _completedSessionTableNumber,
       // A session settlement always has a table, so it is dine-in unless a

@@ -23,6 +23,23 @@ class SettingsService {
     return _api.get<Map<String, dynamic>>('/api/settings/company-profile');
   }
 
+  /// The business identity — name, address, phone — readable by ANY signed-in
+  /// user (`isAuthenticated()` on the backend), unlike [getCompanyProfile]
+  /// which requires `PERM_SETTINGS_MANAGE`.
+  ///
+  /// This exists because a cashier printing a bill does not hold that
+  /// permission: `/settings/company-profile` came back 403, the failure was
+  /// swallowed by the caller's `catch`, and every receipt they printed showed
+  /// the hardcoded app name with no address or phone — and therefore never
+  /// reflected a later business-name change either.
+  ///
+  /// Same underlying `BusinessSettings` row as [getCompanyProfile]; it just
+  /// exposes fewer fields (no website/menuBaseUrl), which is exactly what a
+  /// receipt header needs.
+  Future<Map<String, dynamic>> getBusinessSettings() async {
+    return _api.get<Map<String, dynamic>>('/api/settings/business');
+  }
+
   Future<Map<String, dynamic>> updateCompanyProfile(
     Map<String, dynamic> request,
   ) async {
@@ -152,7 +169,25 @@ final settingsServiceProvider = Provider<SettingsService>((ref) {
 
 /// POS operational settings (sale screen layout, grid columns, etc).
 /// Invalidate after `updatePosLayout`/`updatePosSettings` to refresh consumers.
-final posSettingsProvider =
-    FutureProvider<Map<String, dynamic>>((ref) async {
+final posSettingsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   return ref.read(settingsServiceProvider).getPosSettings();
+});
+
+/// The "send orders to kitchen" switch from Settings → General.
+///
+/// `kitchenSendEnabled` lives on `/api/settings/general` (not
+/// [posSettingsProvider]'s `/api/settings/pos`), so it needs its own provider
+/// rather than reading general settings inline at every call site.
+///
+/// When this is **off**, the store has no kitchen display to send to, so every
+/// "Send to Kitchen" button is hidden rather than left visible-but-inert — a
+/// dead button that silently does nothing when pressed is worse than no button.
+///
+/// Defaults to `true` (send enabled) whenever the value can't be read — matching
+/// the setting's own default in `settings_modules_screen.dart` and the backend's
+/// `BusinessSettings.kitchenSendEnabled`, so a transient fetch failure never
+/// hides a control the store actually uses.
+final kitchenSendEnabledProvider = FutureProvider<bool>((ref) async {
+  final general = await ref.read(settingsServiceProvider).getGeneral();
+  return general['kitchenSendEnabled'] as bool? ?? true;
 });

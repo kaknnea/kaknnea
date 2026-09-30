@@ -164,6 +164,114 @@ class EscPosReceiptBuilder {
 
     final labels = receipt.labels;
 
+    // ── COMPACT PRE-PAYMENT TICKET SLIP ──
+    // Only the table, ticket number, order status and the item/qty lines —
+    // see [ReceiptViewModel.isTicketSlip]. Every section further down
+    // (business details, date/time/cashier, prices, totals, payment status,
+    // disclaimer, exchange rate, footer) is deliberately skipped, so this
+    // returns before any of it is emitted.
+    //
+    // Inlined rather than extracted into a helper because the `line`/`row`
+    // closures above capture `bytes`/`generator`/`sizeFor` from this scope.
+    if (receipt.isTicketSlip) {
+      if (receipt.tableNumber != null && receipt.tableNumber!.isNotEmpty) {
+        line(receipt.tableNumber!.toUpperCase(),
+            align: PosAlign.center,
+            roleSize: base.header,
+            role: PrintTextRole.brand);
+      }
+      line(receipt.invoiceNumber, align: PosAlign.center, roleSize: base.body);
+      if (receipt.orderModeLabel != null) {
+        line(receipt.orderModeLabel!, align: PosAlign.center);
+      }
+      bytes += generator.hr();
+      // Item / Qty only — no price column. `qty` is right-aligned in its own
+      // column using the same 8/4 split the full bill's rows use, so the
+      // quantities line up under the `Qty` heading.
+      //
+      // A session slip spans several tickets, so each group is labelled with
+      // its own number and gets its own Item/Qty heading; a single ticket
+      // prints one heading with no redundant number label.
+      void heading() {
+        row(labels.item, labels.qty);
+        bytes += generator.hr(ch: '-');
+      }
+
+      void item(String name, String qty, List<String> extras) {
+        row(name, qty);
+        for (final extra in extras) {
+          line(extra);
+        }
+      }
+
+      final tableGroups = receipt.tableGroups;
+      final ticketGroups = receipt.ticketGroups;
+
+      if (tableGroups != null && tableGroups.isNotEmpty) {
+        for (var ti = 0; ti < tableGroups.length; ti++) {
+          if (ti > 0) bytes += generator.hr();
+          final tableNumber = tableGroups[ti].tableNumber;
+          if (tableNumber != null && tableNumber.isNotEmpty) {
+            line('${labels.table.toUpperCase()}  $tableNumber',
+                roleSize: base.body);
+          }
+          for (var gi = 0; gi < tableGroups[ti].tickets.length; gi++) {
+            final group = tableGroups[ti].tickets[gi];
+            if (group.ticketNumber != null && group.ticketNumber!.isNotEmpty) {
+              line(group.ticketNumber!, roleSize: base.body);
+            }
+            heading();
+            for (final l in group.lines) {
+              item(
+                l.name,
+                l.qty.toStringAsFixed(0),
+                [
+                  if (l.modifierSummary != null &&
+                      l.modifierSummary!.isNotEmpty)
+                    l.modifierSummary!,
+                  if (l.note != null && l.note!.isNotEmpty) l.note!,
+                ],
+              );
+            }
+          }
+        }
+      } else if (ticketGroups != null && ticketGroups.isNotEmpty) {
+        for (var gi = 0; gi < ticketGroups.length; gi++) {
+          final group = ticketGroups[gi];
+          if (gi > 0) bytes += generator.hr();
+          if (group.ticketNumber != null && group.ticketNumber!.isNotEmpty) {
+            line(group.ticketNumber!, roleSize: base.body);
+          }
+          heading();
+          for (final l in group.lines) {
+            item(
+              l.name,
+              l.qty.toStringAsFixed(0),
+              [
+                if (l.modifierSummary != null && l.modifierSummary!.isNotEmpty)
+                  l.modifierSummary!,
+                if (l.note != null && l.note!.isNotEmpty) l.note!,
+              ],
+            );
+          }
+        }
+      } else {
+        heading();
+        for (final l in receipt.lines) {
+          item(
+            l.name,
+            l.qty.toStringAsFixed(0),
+            [
+              if (l.modifierSummary != null && l.modifierSummary!.isNotEmpty)
+                l.modifierSummary!,
+              if (l.note != null && l.note!.isNotEmpty) l.note!,
+            ],
+          );
+        }
+      }
+      return bytes;
+    }
+
     if (receipt.isBill) {
       line(labels.billHeaderTitle,
           align: PosAlign.center, roleSize: base.subHeader);
@@ -229,8 +337,8 @@ class EscPosReceiptBuilder {
     }
 
     // One block per [ReceiptTicketGroup] — a reverse-video (white-on-black)
-    // ticket-number tag, its lines, then its own Subtotal/Discount/Total,
-    // dashed rule between tickets. See
+    // ticket-number tag then its lines. No per-ticket Subtotal/Total — the
+    // only money on the document is the order's grand total below. See
     // `ReceiptContent._buildTicketGroups` (on-screen widget) for the
     // matching layout this mirrors. `reverse: true` is the actual thermal-
     // printer equivalent of a black-fill tag — a real inverted print, not
@@ -243,14 +351,6 @@ class EscPosReceiptBuilder {
         for (final l in group.lines) {
           printLine(l);
         }
-        row(labels.subtotal, receipt.fmt(group.subtotal),
-            role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
-        if (group.discountAmount > 0) {
-          row(labels.discount, '-${receipt.fmt(group.discountAmount)}',
-              roleSize: base.totals);
-        }
-        row(labels.total, receipt.fmt(group.total),
-            role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
         if (i < groups.length - 1) bytes += generator.hr(ch: '-');
       }
     }
@@ -271,12 +371,9 @@ class EscPosReceiptBuilder {
     }
     bytes += generator.hr(ch: '-');
 
-    row(labels.subtotal, receipt.fmt(receipt.subtotal),
-        role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
-    // Iterate the shared adjustments list (discount/delivery/other/tax) —
-    // previously this only ever checked discountAmount/taxAmount directly,
-    // so a receipt with a delivery or other/service charge silently never
-    // showed that line on thermal output, unlike the PDF/on-screen preview.
+    // No Subtotal row — the Total below is the only amount on the document.
+    // Adjustments (discount/tax/charges) are still listed, because without
+    // them the Total would not be reconcilable.
     for (final adj in receipt.adjustments) {
       row(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj),
           roleSize: base.totals);
@@ -285,15 +382,6 @@ class EscPosReceiptBuilder {
     row(labels.total.toUpperCase(), receipt.fmt(receipt.total),
         role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
 
-    if (receipt.showExchangeRate) {
-      row(
-          labels.exchangeRate,
-          labels.exchangeRateValueFormat(
-              ReceiptViewModel.khrGroup(receipt.exchangeRateKhr!)),
-          roleSize: base.totals);
-      row(labels.totalRiel, '${ReceiptViewModel.khrGroup(receipt.khrTotal)} ៛',
-          roleSize: base.totals);
-    }
     if (receipt.isBill) {
       bytes += generator.hr(ch: '-');
       line(labels.paymentStatus, align: PosAlign.center, roleSize: base.totals);
@@ -305,6 +393,13 @@ class EscPosReceiptBuilder {
       if (receipt.paidAmount > 0) {
         row(labels.paid, receipt.fmt(receipt.paidAmount),
             roleSize: base.totals);
+        // The USD equivalent of a KHR sale, directly under Paid — the bare
+        // "1$ = 4050៛" rate line used to print at the bottom and answered
+        // nothing on its own. See `ReceiptContent`'s PAYMENT section.
+        if (receipt.khrToUsdDisplay != null) {
+          row(labels.totalUsd, receipt.khrToUsdDisplay!.usdAmountText,
+              roleSize: base.totals);
+        }
       }
       if (receipt.changeAmount > 0) {
         // Cash Received (= paidAmount + changeAmount) makes Change legible —
@@ -333,16 +428,11 @@ class EscPosReceiptBuilder {
         row(labels.remaining, receipt.fmt(receipt.remainingBalance!));
       }
     }
-    // KHR bill → informational USD equivalent, from the live rate saved in
-    // Settings — see ReceiptViewModel.khrToUsdDisplay.
-    if (receipt.khrToUsdDisplay != null) {
-      bytes += generator.hr(ch: '-');
-      line(labels.exchangeRate, align: PosAlign.center, roleSize: base.totals);
-      line(receipt.khrToUsdDisplay!.rateLine,
-          align: PosAlign.center, roleSize: base.totals);
-      line(receipt.khrToUsdDisplay!.totalLine,
-          align: PosAlign.center, roleSize: base.totals);
-    }
+    // Exchange rate: REMOVED. Both the USD→KHR pair and the KHR→USD pair
+    // used to print here. A bare rate answers nothing — only the figure it
+    // produces does, and that is now the single "Total $" row under Paid
+    // (see the payment block above). `showExchangeRate`/`khrToUsdDisplay`
+    // are still populated; only their rendering was removed.
     // Customer loyalty — printed only once there's something to show (see
     // ReceiptViewModel.hasLoyaltyActivity), so a walk-in/no-customer sale's
     // receipt is completely unaffected by this feature.

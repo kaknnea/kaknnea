@@ -403,6 +403,18 @@ class CartTotals extends ConsumerWidget {
                           return <String, dynamic>{
                             'productId': item.product.id,
                             'quantity': item.qty,
+                            // Send the price the cashier was actually shown.
+                            //
+                            // Omitting it let the backend fall back to the
+                            // product's own base price and reject a legitimate
+                            // $0 item with "No price configured for product"
+                            // (the cart displays $0 for e.g. a free Paper Cup,
+                            // but the sale then refused to complete). The cart's
+                            // price already includes every modifier surcharge,
+                            // so this is the same figure the totals are built
+                            // from — sending it keeps the charged amount and the
+                            // displayed amount identical by construction.
+                            'unitPrice': item.unitPrice,
                             if (item.note != null) 'note': item.note,
                             if (item.discountAmount != null &&
                                 item.discountAmount! > 0)

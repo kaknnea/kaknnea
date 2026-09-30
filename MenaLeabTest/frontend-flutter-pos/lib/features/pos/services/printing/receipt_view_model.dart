@@ -160,6 +160,10 @@ class KhrUsdExchangeDisplay {
   /// "Total $ = 10.00$"
   String get totalLine => 'Total \$ = ${usdAmount.toStringAsFixed(2)}\$';
 
+  /// "10.00$" — just the amount, for the row under Paid where the label is
+  /// supplied separately (see `ReceiptLabels.totalUsd`).
+  String get usdAmountText => '${usdAmount.toStringAsFixed(2)}\$';
+
   static String _fmtRate(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
@@ -232,6 +236,7 @@ class ReceiptViewModel {
     this.remainingBalance,
     this.isBill = false,
     this.isDineIn = false,
+    this.isTicketSlip = false,
     this.orderMode,
     this.redeemedRewardName,
     this.pointsRedeemed = 0,
@@ -329,6 +334,22 @@ class ReceiptViewModel {
   /// cashier can identify the order at a glance. Not rendered on a normal
   /// paid receipt, whose existing (smaller) table row is unchanged.
   final bool isDineIn;
+
+  /// True for the COMPACT pre-payment bill: only the table, the ticket
+  /// number, the order status (Dine In / Takeaway / Delivery) and the
+  /// item/qty lines — no prices, no totals, no payment status, no banner or
+  /// disclaimer.
+  ///
+  /// This is a *picking slip*, not a demand for money: it exists so the
+  /// kitchen or a runner can see which table and which ticket an order
+  /// belongs to and what is on it, without a price being shown or implied.
+  /// Because it carries no amount due it must never be handed to a customer
+  /// as a bill — that is why it drops [labels.billDisclaimer] and the
+  /// "UNPAID" notice rather than printing them next to a missing total.
+  ///
+  /// Only meaningful together with [isBill]; ignored on a paid receipt, whose
+  /// totals are the whole point of the document.
+  final bool isTicketSlip;
 
   /// How this order is served — Dine In, Takeaway or Delivery. Printed as
   /// an explicit "Order Type" row on the pre-payment bill, the paid receipt
@@ -615,6 +636,7 @@ class ReceiptViewModel {
     String? paymentMethodLabel,
     bool isBill = false,
     bool isDineIn = false,
+    bool isTicketSlip = false,
     OrderMode? orderMode,
     String? redeemedRewardName,
     int pointsRedeemed = 0,
@@ -632,6 +654,7 @@ class ReceiptViewModel {
       invoiceNumber: invoiceNumber ?? 'N/A',
       isBill: isBill,
       isDineIn: isDineIn,
+      isTicketSlip: isTicketSlip,
       orderMode: orderMode,
       redeemedRewardName: redeemedRewardName,
       pointsRedeemed: pointsRedeemed,
@@ -740,6 +763,12 @@ class ReceiptViewModel {
     int pointsEarned = 0,
     int? customerLoyaltyPoints,
     String? customerName,
+
+    /// Renders the compact pre-payment ticket slip instead of the full bill —
+    /// see [isTicketSlip]. Used for one ticket's picking slip out of a table
+    /// session, where only the table, ticket number, order status and
+    /// item/qtys belong.
+    bool isTicketSlip = false,
   }) {
     return ReceiptViewModel(
       language: language,
@@ -756,6 +785,7 @@ class ReceiptViewModel {
       customerName: customerName,
       isBill: isBill,
       isDineIn: isDineIn,
+      isTicketSlip: isTicketSlip,
       orderMode: orderMode,
       date: saleDate ?? '',
       time: saleTime ?? '',

@@ -8,6 +8,7 @@ import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/hover_card.dart';
@@ -19,6 +20,8 @@ import '../providers/dining_session_provider.dart';
 import '../providers/table_selection_provider.dart';
 import '../screens/payment_screen.dart';
 import '../services/dining_session_service.dart';
+import '../services/print_service.dart';
+import '../services/settings_service.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/table_service.dart';
 import '../utils/held_ticket_session_grouping.dart';
@@ -94,6 +97,14 @@ class DiningSessionTicketCard extends ConsumerWidget {
     final bill = _bill;
     final tableLabel = _tableLabel;
     final unsentCount = _unsentCount;
+    // Settings → General's "send orders to kitchen" switch. When the store has
+    // no kitchen display, the whole control is hidden rather than shown
+    // disabled — see [kitchenSendEnabledProvider]. Read with `valueOrNull` so
+    // the button doesn't flash in/out while the setting first loads; the
+    // provider's own default is `true`, so an unreadable setting keeps the
+    // button rather than hiding one the store relies on.
+    final kitchenSendEnabled =
+        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? true;
 
     return HoverCard(
       margin: const EdgeInsets.only(bottom: 10),
@@ -178,13 +189,23 @@ class DiningSessionTicketCard extends ConsumerWidget {
 
             // ── Individual order chips — "where the combined bill came
             // from" — each tappable to resume it individually when still
-            // open. ──
+            // open, and each carrying its OWN print button so a single
+            // order can be billed without printing the whole table's. ──
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: session.orders.map((order) {
                 final match = heldOrderForSale(tickets, order.saleId);
                 final label = '#${order.saleNumber ?? order.saleId}';
+                // The billable slice for this order, matched by Sale id — the
+                // session's `tickets` are the authoritative per-order items,
+                // and an order that isn't billable there simply has no print
+                // button. Matched by id rather than by position because
+                // `session.orders` (UI order, includes rejected orders) and
+                // `bill.tickets` (billable orders only) are different lists.
+                final billable = bill.tickets
+                    .where((t) => t.saleId == order.saleId)
+                    .firstOrNull;
                 return _OrderChip(
                   label: label,
                   status: order.status,
@@ -192,14 +213,26 @@ class DiningSessionTicketCard extends ConsumerWidget {
                   unsent: !order.sentToKitchen && !order.isRejected,
                   rejected: order.isRejected,
                   onTap: match == null ? null : () => onOrderTap(match),
+                  onPrint: billable == null
+                      ? null
+                      : () => _printSingleTicketBill(
+                            context,
+                            ref,
+                            billable,
+                            displayLabel: label,
+                          ),
                 );
               }).toList(),
             ),
             const SizedBox(height: 10),
 
             // ── Send to Kitchen — only the orders with no kitchen ticket
-            // yet (see _unsentCount); never resends the whole session. ──
-            if (unsentCount > 0) ...[
+            // yet (see _unsentCount); never resends the whole session.
+            //
+            // Hidden entirely when Settings → General's "send orders to
+            // kitchen" switch is off: there is no kitchen display to send to,
+            // and a button that silently does nothing is worse than none. ──
+            if (kitchenSendEnabled && unsentCount > 0) ...[
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -282,6 +315,29 @@ class DiningSessionTicketCard extends ConsumerWidget {
                     style: const TextStyle(fontSize: 13)),
               ),
             ),
+
+            // ── Print one bill PER TICKET ──
+            // Only meaningful when the session actually holds more than one
+            // order: with a single ticket this would print the same bill the
+            // button above already prints, so it is hidden rather than
+            // duplicating the action.
+            if (bill.tickets.length > 1) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _printEachTicketBill(context, ref),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PosTheme.textPrimaryOf(context),
+                    side: BorderSide(color: PosTheme.borderColorOf(context)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                  label: Text(context.l10n.heldTicketsPrintEachButton,
+                      style: const TextStyle(fontSize: 13)),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -447,35 +503,19 @@ class DiningSessionTicketCard extends ConsumerWidget {
   /// sentinel so [BillPreviewScreen]'s bill-printed-badge tracking
   /// (`billPrintStatusProvider`, keyed by positive Sale ids) can never
   /// collide with a real Sale id.
+  ///
+  /// This is the COMBINED bill — one document for the whole table session.
+  /// For a session holding several tickets, [_printEachTicketBill] prints one
+  /// separate bill per ticket instead.
   Future<void> _openSessionBillPreview(
     BuildContext context,
     WidgetRef ref,
   ) async {
     final bill = _bill;
-    Map<String, dynamic>? company;
-    try {
-      company = await ref.read(companyProfileProvider.future);
-    } catch (_) {
-      // No company profile yet — fromSessionBill falls back to the app
-      // name and omits address/phone/website, same as the per-ticket path.
-    }
-    // Live Settings rate — a session's combined bill has no single finalized
-    // Sale to freeze a rate onto (it may span several), so this always shows
-    // today's rate, same as the per-ticket bill preview in
-    // held_tickets_dialog.dart. Falls back to null (omits the riel line)
-    // rather than showing a stale/wrong rate if this fetch fails.
-    double? exchangeRateKhr;
-    try {
-      final rates = await ref.read(tenderCurrenciesProvider.future);
-      exchangeRateKhr = rates['KHR']?.ratePerUsd;
-    } catch (_) {
-      // See above.
-    }
+    final ctx = await _billContext(ref);
     if (!context.mounted) return;
     final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
-    final tableLabel =
-        session.tableNumber ?? '#${session.tableId ?? session.id}';
 
     final receipt = ReceiptViewModel.fromSessionBill(
       language: ref.read(appLanguageProvider),
@@ -489,20 +529,25 @@ class DiningSessionTicketCard extends ConsumerWidget {
       paidAmount: 0,
       invoiceNumber: 'Session #${session.id}',
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
-      businessName: company?['businessName'] as String?,
-      businessAddress: company?['address'] as String?,
-      businessPhone: company?['phone'] as String?,
-      website: company?['website'] as String?,
+      businessName: ctx.company?['businessName'] as String?,
+      businessAddress: ctx.company?['address'] as String?,
+      businessPhone: ctx.company?['phone'] as String?,
+      website: ctx.company?['website'] as String?,
       currency: bill.currency ?? readCurrency(ref),
       saleDate: formatReceiptDate(now),
       saleTime: formatReceiptTime(now),
-      tableNumber: tableLabel,
+      tableNumber: _tableLabel,
       // A table-session bill is always a dine-in order.
       orderMode: OrderMode.dineIn,
-      exchangeRateKhr: exchangeRateKhr,
+      exchangeRateKhr: ctx.exchangeRateKhr,
       localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
       isBill: true,
       isDineIn: true,
+      // The minimal picking slip — table, session/ticket number, order status
+      // and item/qtys only, with no prices. A session slip labels each ticket
+      // it holds (see `_ticketSlip`), so a multi-order table still reads as
+      // separate orders rather than one merged list of items.
+      isTicketSlip: true,
       customerName: bill.customerName,
     );
 
@@ -514,6 +559,223 @@ class DiningSessionTicketCard extends ConsumerWidget {
       ),
     );
   }
+
+  /// Company profile + today's KHR rate, shared by every bill this card
+  /// builds so the combined bill and the per-ticket bills can never disagree
+  /// about the business name, address, or exchange rate.
+  ///
+  /// Both lookups are best-effort: a missing company profile falls back to the
+  /// app name (and omits address/phone/website), and a failed rate fetch omits
+  /// the riel line rather than showing a stale or wrong rate. Neither failure
+  /// should stop a bill from printing.
+  Future<_BillContext> _billContext(WidgetRef ref) async {
+    Map<String, dynamic>? company;
+    try {
+      company = await ref.read(companyProfileProvider.future);
+    } catch (_) {
+      // See above — omitted rather than failing the print.
+    }
+    double? exchangeRateKhr;
+    try {
+      final rates = await ref.read(tenderCurrenciesProvider.future);
+      exchangeRateKhr = rates['KHR']?.ratePerUsd;
+    } catch (_) {
+      // See above.
+    }
+    return _BillContext(company: company, exchangeRateKhr: exchangeRateKhr);
+  }
+
+  /// Builds one **compact pre-payment ticket slip** for a single [ticket] of
+  /// this session — the table, the ticket's own number, the order status, and
+  /// that ticket's item/qty lines. Nothing else.
+  ///
+  /// `isTicketSlip: true` is what selects the minimal layout
+  /// (see [ReceiptViewModel.isTicketSlip]): no business name/address/phone, no
+  /// date/time/cashier, no unit prices, no line totals, no subtotal/total, no
+  /// "UNPAID" notice, no banner, no disclaimer, no exchange rate, no footer.
+  ///
+  /// Deliberately does NOT pass `tickets: [ticket]`: a one-ticket group would
+  /// draw a bold ticket-number banner *and* repeat the same number in the info
+  /// block, and neither belongs on a slip whose whole point is minimalism.
+  ///
+  /// The price/total fields below are still populated because
+  /// [ReceiptViewModel] requires them — the slip layout simply never renders
+  /// them. Leaving them out would mean a second, near-identical factory just
+  /// to hold zeros.
+  ReceiptViewModel _ticketBillReceipt(
+    WidgetRef ref,
+    AppLocalizations l10n,
+    _BillContext ctx,
+    BillTicketSummary ticket,
+    DateTime now,
+  ) {
+    final bill = _bill;
+    return ReceiptViewModel.fromSessionBill(
+      language: ref.read(appLanguageProvider),
+      l10n: l10n,
+      // The ticket's OWN items, never the session's — this is what keeps one
+      // ticket's bill free of every other ticket's lines.
+      items: ticket.items,
+      subtotal: ticket.subtotal,
+      total: ticket.grandTotal,
+      discountAmount: ticket.discountAmount,
+      taxAmount: ticket.taxAmount,
+      paidAmount: 0,
+      // The order's own invoice number (e.g. "TKT-2026-00038"), falling back
+      // to its Sale id so the document is never unlabelled.
+      invoiceNumber: ticket.saleNumber ??
+          (ticket.saleId != null
+              ? '#${ticket.saleId}'
+              : 'Session #${session.id}'),
+      cashierName: ref.read(currentUserProvider)?.fullName ?? '',
+      businessName: ctx.company?['businessName'] as String?,
+      businessAddress: ctx.company?['address'] as String?,
+      businessPhone: ctx.company?['phone'] as String?,
+      website: ctx.company?['website'] as String?,
+      currency: bill.currency ?? readCurrency(ref),
+      saleDate: formatReceiptDate(now),
+      saleTime: formatReceiptTime(now),
+      tableNumber: _tableLabel,
+      orderMode: OrderMode.dineIn,
+      exchangeRateKhr: ctx.exchangeRateKhr,
+      localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
+      isBill: true,
+      isDineIn: true,
+      // The minimal layout — see this method's doc comment.
+      isTicketSlip: true,
+      customerName: bill.customerName,
+    );
+  }
+
+  /// Prints ONE ticket's bill — the action behind each order chip's print
+  /// button.
+  ///
+  /// Orders arrive one at a time, so a table session accumulates tickets over
+  /// an evening. By the time there are three, the cashier usually wants to bill
+  /// a *particular* order (the one whose diner is leaving) rather than all of
+  /// them — printing all three would hand out bills for food that has only just
+  /// been ordered.
+  ///
+  /// [invoiceNumber] is accepted so the printed bill matches the chip the
+  /// cashier tapped, rather than being renumbered by display order; the
+  /// fallback keeps a ticket with no sale number printable.
+  Future<void> _printSingleTicketBill(
+    BuildContext context,
+    WidgetRef ref,
+    BillTicketSummary ticket, {
+    required String displayLabel,
+  }) async {
+    final ctx = await _billContext(ref);
+    if (!context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+
+    final receipt = _ticketBillReceipt(ref, l10n, ctx, ticket, DateTime.now());
+    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+          context,
+          receipt,
+          jobName: 'bill_session${session.id}_$displayLabel',
+          scaleOffset: ref.read(printFontScaleOffsetProvider),
+        );
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      ok
+          ? SnackBar(
+              content: Text(l10n.heldTicketsPrintOneSuccess(displayLabel)))
+          : SnackBar(
+              content: Text(l10n.printerPrintFailed),
+              backgroundColor: PosTheme.errorRed,
+            ),
+    );
+  }
+
+  /// "Print Each Ticket": prints one bill per ticket in this session, one
+  /// after another.
+  ///
+  /// A session can hold several orders (the card shows "N orders"), and the
+  /// combined bill puts them all on one document. Sometimes every order needs
+  /// its own piece of paper, each showing only the table session, that
+  /// ticket's number, and its own items/qtys. This is that action.
+  ///
+  /// For billing ONE specific order, each order chip has its own print button
+  /// (see [_printSingleTicketBill]) — use that when only one diner is leaving,
+  /// rather than this all-tickets run.
+  ///
+  /// Prints directly rather than through [BillPreviewScreen], which previews a
+  /// *single* document; previewing N bills would mean N preview screens. Each
+  /// job still goes through the same printer pipeline as any other bill.
+  ///
+  /// **Sequential, never parallel.** Two concurrent jobs on one thermal
+  /// printer interleave their ESC/POS bytes into a single unreadable stream —
+  /// one printer means one job at a time. It stops at the first failure and
+  /// reports how far it got, so a paper-out or jam mid-run leaves the cashier
+  /// knowing exactly which ticket still needs reprinting, instead of silently
+  /// dropping the remainder.
+  Future<void> _printEachTicketBill(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final tickets = _bill.tickets;
+    if (tickets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.heldTicketsNoTicketsToPrint)),
+      );
+      return;
+    }
+
+    final ctx = await _billContext(ref);
+    if (!context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final printer = ref.read(printServiceProvider);
+    final scaleOffset = ref.read(printFontScaleOffsetProvider);
+    final now = DateTime.now();
+
+    var printed = 0;
+    for (var i = 0; i < tickets.length; i++) {
+      if (!context.mounted) return;
+      final ticket = tickets[i];
+      final receipt = _ticketBillReceipt(ref, l10n, ctx, ticket, now);
+      final label = ticket.saleNumber ?? '#${ticket.saleId ?? i + 1}';
+
+      // The job name carries the ticket number, so a spooler holding several
+      // queued bills stays readable and the failing ticket is identifiable
+      // from the print queue alone.
+      final ok = await printer.printReceiptViewModel(
+        context,
+        receipt,
+        jobName: 'bill_session${session.id}_$label',
+        scaleOffset: scaleOffset,
+      );
+      if (!ok || !context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.heldTicketsPrintEachFailed(
+                printed, tickets.length, label)),
+            backgroundColor: PosTheme.errorRed,
+            duration: const Duration(seconds: 6),
+          ),
+        );
+        return;
+      }
+      printed++;
+    }
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.heldTicketsPrintEachSuccess(printed))),
+    );
+  }
+}
+
+/// Company profile + today's KHR rate, shared by every bill
+/// [DiningSessionTicketCard] builds, so the combined bill and the per-ticket
+/// bills can never disagree about the business name, address, or exchange
+/// rate.
+class _BillContext {
+  const _BillContext({required this.company, required this.exchangeRateKhr});
+
+  final Map<String, dynamic>? company;
+  final double? exchangeRateKhr;
 }
 
 class _SessionBadge extends StatelessWidget {
@@ -551,6 +813,7 @@ class _OrderChip extends StatelessWidget {
     required this.status,
     required this.enabled,
     required this.onTap,
+    this.onPrint,
     this.unsent = false,
     this.rejected = false,
   });
@@ -559,6 +822,16 @@ class _OrderChip extends StatelessWidget {
   final String status;
   final bool enabled;
   final VoidCallback? onTap;
+
+  /// Prints THIS order's bill on its own. Null when the order has nothing
+  /// billable (e.g. it was rejected, so the backend's own `billableSales`
+  /// excluded it) — the print affordance is then omitted rather than shown
+  /// dead.
+  ///
+  /// A separate control from [onTap] on purpose: tapping the chip *resumes*
+  /// the order for editing, which is destructive to the cashier's current
+  /// cart, while printing is a read-only action they may want repeatedly.
+  final VoidCallback? onPrint;
 
   /// True when this order has no kitchen ticket yet — renders a small
   /// "NEW" badge so the operator can see at a glance which order(s) the
@@ -637,6 +910,29 @@ class _OrderChip extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                     letterSpacing: 0.3,
+                  ),
+                ),
+              ),
+            ],
+
+            // ── Print just THIS order's bill. ──
+            // Sits inside the chip so the ticket it prints is unambiguous:
+            // the button is physically attached to the order it bills. The
+            // tooltip names the ticket for the same reason.
+            if (onPrint != null) ...[
+              const SizedBox(width: 4),
+              Tooltip(
+                message: context.l10n.heldTicketsPrintOneTooltip(label),
+                child: InkWell(
+                  onTap: onPrint,
+                  borderRadius: BorderRadius.circular(PosTheme.radiusPill),
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(
+                      Icons.print_outlined,
+                      size: 14,
+                      color: PosTheme.textSecondaryOf(context),
+                    ),
                   ),
                 ),
               ),

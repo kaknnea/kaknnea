@@ -626,6 +626,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptTotal => 'Total';
 
   @override
+  String get receiptTotalUsd => 'Total \$';
+
+  @override
   String get receiptPaid => 'Paid';
 
   @override
@@ -4390,6 +4393,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get heldTicketsSessionCreditButton => 'Credit';
+
+  @override
+  String get heldTicketsPrintEachButton => 'Print Each Ticket';
+
+  @override
+  String heldTicketsPrintOneTooltip(Object label) {
+    return 'Print bill for ticket $label';
+  }
+
+  @override
+  String heldTicketsPrintOneSuccess(Object label) {
+    return 'Printed bill for $label';
+  }
+
+  @override
+  String get heldTicketsNoTicketsToPrint =>
+      'This session has no tickets to print.';
+
+  @override
+  String heldTicketsPrintEachSuccess(Object count) {
+    return 'Printed $count ticket bill(s)';
+  }
+
+  @override
+  String heldTicketsPrintEachFailed(Object done, Object total, Object ticket) {
+    return 'Printed $done of $total ticket bills — stopped at $ticket. Check the printer and print the rest again.';
+  }
 
   @override
   String get heldTicketsSessionNewOrderTooltip => 'New order for this table';

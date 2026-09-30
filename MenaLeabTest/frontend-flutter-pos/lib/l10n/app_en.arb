@@ -214,6 +214,10 @@
   "receiptOtherCharge": "Other Charge",
   "receiptTax": "Tax",
   "receiptTotal": "Total",
+  "receiptTotalUsd": "Total $",
+  "@receiptTotalUsd": {
+    "description": "Label for the USD equivalent of a KHR sale, printed directly under the Paid row on a receipt."
+  },
   "receiptPaid": "Paid",
   "receiptChange": "Change",
   "receiptPaymentMethod": "Payment Method",
@@ -2777,6 +2781,56 @@
   },
   "heldTicketsSessionPayButton": "Pay Bill",
   "heldTicketsSessionCreditButton": "Credit",
+  "heldTicketsPrintEachButton": "Print Each Ticket",
+  "@heldTicketsPrintEachButton": {
+    "description": "Button on a table-session card that prints one separate bill per ticket in the session, instead of one combined bill for the whole table."
+  },
+  "heldTicketsPrintOneTooltip": "Print bill for ticket {label}",
+  "@heldTicketsPrintOneTooltip": {
+    "description": "Tooltip on the small print button inside a single order chip on a table-session card.",
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsPrintOneSuccess": "Printed bill for {label}",
+  "@heldTicketsPrintOneSuccess": {
+    "description": "Success message after printing a single order's bill from a table session.",
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsNoTicketsToPrint": "This session has no tickets to print.",
+  "@heldTicketsNoTicketsToPrint": {
+    "description": "Shown when Print Each Ticket is pressed on a session with no tickets."
+  },
+  "heldTicketsPrintEachSuccess": "Printed {count} ticket bill(s)",
+  "@heldTicketsPrintEachSuccess": {
+    "description": "Success message after printing one bill per ticket.",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "heldTicketsPrintEachFailed": "Printed {done} of {total} ticket bills — stopped at {ticket}. Check the printer and print the rest again.",
+  "@heldTicketsPrintEachFailed": {
+    "description": "Shown when printing one bill per ticket fails partway through, so the cashier knows which ticket still needs printing.",
+    "placeholders": {
+      "done": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      },
+      "ticket": {
+        "type": "Object"
+      }
+    }
+  },
   "heldTicketsSessionNewOrderTooltip": "New order for this table",
   "heldTicketsSessionNewOrderConfirmTitle": "Start a new order?",
   "heldTicketsSessionNewOrderConfirmBody": "Your current cart has items that haven't been held or sent yet. Starting a new order for {table} will clear them. Continue?",

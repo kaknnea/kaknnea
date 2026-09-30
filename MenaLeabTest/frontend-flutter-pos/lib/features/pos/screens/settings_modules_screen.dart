@@ -457,6 +457,11 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'kitchenSendEnabled': _kitchenSendEnabled,
       });
       ref.invalidate(currencyCodeProvider);
+      // The "send orders to kitchen" switch lives in this same payload, so a
+      // cached read would leave the POS's Send to Kitchen buttons visible until
+      // the next app restart. Invalidating makes the change take effect
+      // immediately, the same way currencyCodeProvider does.
+      ref.invalidate(kitchenSendEnabledProvider);
       _toast(l10n.settingsSaveGeneral);
     } catch (e) {
       _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);

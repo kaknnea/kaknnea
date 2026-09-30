@@ -38,6 +38,7 @@ class ReceiptLabels {
     required this.tax,
     required this.total,
     required this.paid,
+    required this.totalUsd,
     required this.cashReceived,
     required this.change,
     required this.paymentMethod,
@@ -99,6 +100,7 @@ class ReceiptLabels {
         billHeaderTitle: l10n.receiptBillHeaderTitle,
         paymentStatus: l10n.receiptPaymentStatus,
         unpaid: l10n.receiptUnpaid,
+        totalUsd: l10n.receiptTotalUsd,
         billDisclaimer: l10n.receiptBillDisclaimer,
         billCashierNotice: l10n.receiptBillCashierNotice,
         dineIn: l10n.receiptDineIn,
@@ -125,6 +127,9 @@ class ReceiptLabels {
   final String tax;
   final String total;
   final String paid;
+
+  /// "Total $" — the USD equivalent of a KHR sale, printed under the Paid row.
+  final String totalUsd;
   final String cashReceived;
   final String change;
   final String paymentMethod;
@@ -235,6 +240,9 @@ class ReceiptLabels {
     paymentMethod: 'Payment Method',
     exchangeRate: 'Exchange rate',
     totalRiel: 'Total (Riel)',
+    // Escaped `\$` — in a single-quoted Dart string a bare `$` would start an
+    // interpolation and fail to compile.
+    totalUsd: 'Total \$',
     poweredBy: 'Powered by KAKNNEA',
     thankYou: 'Thank you for your purchase!',
     emptyCart: 'Cart is empty',

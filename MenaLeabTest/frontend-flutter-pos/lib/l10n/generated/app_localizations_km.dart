@@ -627,6 +627,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get receiptTotal => 'សរុប';
 
   @override
+  String get receiptTotalUsd => 'សរុប \$';
+
+  @override
   String get receiptPaid => 'បានបង់';
 
   @override
@@ -4402,6 +4405,33 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get heldTicketsSessionCreditButton => 'ឥណទាន';
+
+  @override
+  String get heldTicketsPrintEachButton => 'បោះពុម្ពម្តងមួយសំបុត្រ';
+
+  @override
+  String heldTicketsPrintOneTooltip(Object label) {
+    return 'បោះពុម្ពវិក្កយបត្រសម្រាប់សំបុត្រ $label';
+  }
+
+  @override
+  String heldTicketsPrintOneSuccess(Object label) {
+    return 'បានបោះពុម្ពវិក្កយបត្រសម្រាប់ $label';
+  }
+
+  @override
+  String get heldTicketsNoTicketsToPrint =>
+      'វេននេះគ្មានសំបុត្រសម្រាប់បោះពុម្ពទេ។';
+
+  @override
+  String heldTicketsPrintEachSuccess(Object count) {
+    return 'បានបោះពុម្ពវិក្កយបត្រ $count សំបុត្រ';
+  }
+
+  @override
+  String heldTicketsPrintEachFailed(Object done, Object total, Object ticket) {
+    return 'បានបោះពុម្ព $done/$total សំបុត្រ — ឈប់នៅ $ticket។ សូមពិនិត្យម៉ាស៊ីនបោះពុម្ព រួចបោះពុម្ពដែលនៅសល់ម្តងទៀត។';
+  }
 
   @override
   String get heldTicketsSessionNewOrderTooltip => 'ការកម្មង់ថ្មីសម្រាប់តុនេះ';

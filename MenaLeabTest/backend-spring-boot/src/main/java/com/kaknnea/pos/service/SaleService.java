@@ -2979,11 +2979,24 @@ public class SaleService {
      * Resolve the unit price for a sale line.
      * Priority: 1) explicit unitPrice from request, 2) price list match by customer type, 3) product base price.
      * Also enforces minimum order quantity when a price list rule applies.
+     *
+     * <p>An explicit price is honoured even when it is <b>zero</b>: a product the
+     * store gives away (a free paper cup, a promo item) is legitimately priced at
+     * 0, and the POS sends the price it displayed. Previously only a positive
+     * value counted as an override, so an explicit 0 fell through to the base
+     * price — and when the product's own stored price was also 0 or null the sale
+     * was rejected with "No price configured for product", even though the
+     * cashier had a completed, correctly-priced cart on screen.
+     *
+     * <p>A <b>null</b> request price still means "not supplied" and resolves from
+     * the price list / base price as before, so this does not change the meaning
+     * of omitting the field.
      */
     private BigDecimal resolveUnitPrice(SaleDtos.SaleLineRequest lineReq, Product product, Customer customer) {
         BigDecimal requested = lineReq.getUnitPrice();
-        if (requested != null && requested.compareTo(BigDecimal.ZERO) > 0) {
-            return requested; // explicit override — skip price list
+        if (requested != null) {
+            // Non-negative explicit price — including 0 — is authoritative.
+            return requested.max(BigDecimal.ZERO); // explicit override — skip price list
         }
         if (customer != null) {
             PriceListService.PriceResolution resolution =

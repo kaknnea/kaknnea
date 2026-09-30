@@ -1083,11 +1083,215 @@ class PrintService {
     );
   }
 
+  /// The compact pre-payment ticket slip for the `pw.Text` PDF path — only the
+  /// table, ticket number, order status and the item/qty lines.
+  ///
+  /// The `pw.Text` counterpart to `ReceiptContent._ticketSlip`. Item and Qty
+  /// alone, with no price column: qty is a fixed-width right-aligned cell so
+  /// the numbers line up under the `Qty` heading exactly as they do on the
+  /// full bill.
+  pw.Widget _ticketSlipPageContent(
+      ReceiptViewModel r, ReceiptTypography t, ReceiptLabels labels) {
+    final itemStyle = pw.TextStyle(
+        fontSize: t.itemName,
+        fontWeight: _weightFor(PrintTextRole.itemName),
+        color: PdfColors.black);
+    final qtyStyle = pw.TextStyle(
+        fontSize: t.itemQty,
+        fontWeight: _weightFor(PrintTextRole.itemName),
+        color: PdfColors.black);
+    final headStyle = pw.TextStyle(
+        fontSize: t.tableHeader,
+        fontWeight: _weightFor(PrintTextRole.tableColumnHeader),
+        color: _greyDark);
+
+    pw.Widget itemRow(
+            {required String name, required String qty, bool header = false}) =>
+        pw.Row(children: [
+          pw.Expanded(
+              child: _clipped(
+                  header ? labels.item : name, header ? headStyle : itemStyle)),
+          pw.SizedBox(width: 64),
+          pw.SizedBox(
+              // The same qty column width `ReceiptPaperView`'s
+              // `_qtyColumnWidthFor` uses (34 + 1% of the 300px content
+              // width), inlined because that helper is private to that file.
+              // Kept in step manually: `test/receipt_amount_truncation_test.dart`
+              // fails if the `Qty` header stops fitting the shared column, and
+              // this slip uses the same number so a qty lines up with the
+              // printed widget path either way.
+              width: 34 + 300 * 0.01,
+              child: _clipped(
+                  header ? labels.qty : qty, header ? headStyle : qtyStyle,
+                  textAlign: pw.TextAlign.right)),
+        ]);
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.SizedBox(height: ReceiptSpacing.sectionGap),
+
+        // ── Table (leads the slip) ──
+        if (r.tableNumber != null && r.tableNumber!.isNotEmpty) ...[
+          _clipped(
+              r.tableNumber!.toUpperCase(),
+              pw.TextStyle(
+                  fontSize: t.businessTitle,
+                  fontWeight: _weightFor(PrintTextRole.brand),
+                  color: PdfColors.black),
+              textAlign: pw.TextAlign.center),
+          pw.SizedBox(height: ReceiptSpacing.smallGap),
+        ],
+
+        // ── Ticket number ──
+        _clipped(
+            r.invoiceNumber,
+            pw.TextStyle(
+                fontSize: t.businessInfo,
+                fontWeight: _weightFor(PrintTextRole.body),
+                color: PdfColors.black),
+            textAlign: pw.TextAlign.center),
+
+        // ── Order status, when the order carries one ──
+        if (r.orderModeLabel != null)
+          _clipped(
+              r.orderModeLabel!,
+              pw.TextStyle(
+                  fontSize: t.businessInfo,
+                  fontWeight: _weightFor(PrintTextRole.body),
+                  color: PdfColors.black),
+              textAlign: pw.TextAlign.center),
+
+        pw.SizedBox(height: ReceiptSpacing.dividerGap),
+        pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
+        pw.SizedBox(height: ReceiptSpacing.dividerGap),
+
+        ..._ticketSlipItemBlocks(r, labels, t, itemRow, itemStyle),
+
+        pw.SizedBox(height: ReceiptSpacing.sectionGap),
+      ],
+    );
+  }
+
+  /// The item blocks for a ticket slip — one `Item/Qty` heading per ticket.
+  ///
+  /// A session slip spans several tickets, so each group is labelled with its
+  /// own number; a single ticket prints one heading with no redundant number
+  /// label (the number is already at the top of the slip).
+  ///
+  /// Split out of [_ticketSlipPageContent] to keep that method readable. The
+  /// Flutter widget path (`ReceiptContent._ticketSlip`) and ESC/POS
+  /// (`EscPosReceiptBuilder._buildLatinText`) branch the same way — all three
+  /// must agree on what a multi-ticket slip looks like.
+  List<pw.Widget> _ticketSlipItemBlocks(
+    ReceiptViewModel r,
+    ReceiptLabels labels,
+    ReceiptTypography t,
+    pw.Widget Function({required String name, required String qty, bool header})
+        itemRow,
+    pw.TextStyle itemStyle,
+  ) {
+    final smallGap = pw.SizedBox(height: ReceiptSpacing.smallGap);
+    final dividerGap = pw.SizedBox(height: ReceiptSpacing.dividerGap);
+    final rule = pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1);
+
+    pw.Widget heading() => pw.Column(children: [
+          itemRow(name: '', qty: '', header: true),
+          smallGap,
+          rule,
+          dividerGap,
+        ]);
+
+    List<pw.Widget> lineWidgets(ReceiptLineViewModel line, bool isLast) => [
+          itemRow(name: line.name, qty: line.qty.toStringAsFixed(0)),
+          // Modifiers/notes are part of WHAT was ordered, so unlike prices
+          // they belong on a picking slip.
+          if (line.modifierSummary != null && line.modifierSummary!.isNotEmpty)
+            _clipped(
+                line.modifierSummary!,
+                pw.TextStyle(
+                    fontSize: t.itemNote,
+                    fontWeight: _weightFor(PrintTextRole.body),
+                    color: _grey)),
+          if (line.note != null && line.note!.isNotEmpty)
+            _clipped(
+                line.note!,
+                pw.TextStyle(
+                    fontSize: t.itemNote,
+                    fontWeight: _weightFor(PrintTextRole.body),
+                    color: _grey)),
+          if (!isLast) smallGap,
+        ];
+
+    List<pw.Widget> groupWidgets(ReceiptTicketGroup group, bool first) => [
+          if (!first) ...[smallGap, rule, smallGap],
+          if (group.ticketNumber != null && group.ticketNumber!.isNotEmpty) ...[
+            _clipped(
+                group.ticketNumber!,
+                pw.TextStyle(
+                    fontSize: t.itemName,
+                    fontWeight: _weightFor(PrintTextRole.itemName),
+                    color: PdfColors.black)),
+            smallGap,
+          ],
+          heading(),
+          ...group.lines.expand((l) => lineWidgets(l, l == group.lines.last)),
+        ];
+
+    final tableGroups = r.tableGroups;
+    if (tableGroups != null && tableGroups.isNotEmpty) {
+      return [
+        for (var ti = 0; ti < tableGroups.length; ti++) ...[
+          if (ti > 0) ...[smallGap, rule, smallGap],
+          if (tableGroups[ti].tableNumber != null &&
+              tableGroups[ti].tableNumber!.isNotEmpty) ...[
+            _clipped(
+                '${labels.table.toUpperCase()}  ${tableGroups[ti].tableNumber}',
+                pw.TextStyle(
+                    fontSize: t.itemName,
+                    fontWeight: _weightFor(PrintTextRole.itemName),
+                    color: PdfColors.black)),
+            smallGap,
+          ],
+          for (var gi = 0; gi < tableGroups[ti].tickets.length; gi++)
+            ...groupWidgets(tableGroups[ti].tickets[gi], gi == 0),
+        ],
+      ];
+    }
+
+    final ticketGroups = r.ticketGroups;
+    if (ticketGroups != null && ticketGroups.isNotEmpty) {
+      return [
+        for (var gi = 0; gi < ticketGroups.length; gi++)
+          ...groupWidgets(ticketGroups[gi], gi == 0),
+      ];
+    }
+
+    if (r.lines.isEmpty) {
+      return [
+        _clipped(labels.emptyCart, itemStyle, textAlign: pw.TextAlign.center),
+      ];
+    }
+
+    return [
+      heading(),
+      ...r.lines.expand((l) => lineWidgets(l, l == r.lines.last)),
+    ];
+  }
+
   pw.Widget _receiptPageContent(ReceiptViewModel r, PrinterPaperSize paperSize,
       {double scaleOffset = 0}) {
     final t =
         paperSize.receiptTypography(scaleOffset: scaleOffset, forPrint: true);
     final labels = r.labels;
+
+    // ── COMPACT PRE-PAYMENT TICKET SLIP ──
+    // Only the table, ticket number, order status and the item/qty lines —
+    // see [ReceiptViewModel.isTicketSlip]. This path is the non-Khmer text
+    // fallback (the Khmer/bitmap path renders the shared Flutter widget, which
+    // carries the same layout itself), so it needs its own minimal branch.
+    if (r.isTicketSlip) return _ticketSlipPageContent(r, t, labels);
+
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
@@ -1236,11 +1440,14 @@ class PrintService {
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
 
         // ── Totals ──
-        _subtotalRow(labels.subtotal, r.fmt(r.subtotal), t),
+        // No Subtotal row: the Total below is the only amount on the document,
+        // so there is nothing for a Subtotal to be a step towards. Adjustments
+        // (discount/tax/charges) are still listed, because without them the
+        // Total would not be reconcilable.
         for (final adj in r.adjustments) ...[
-          pw.SizedBox(height: ReceiptSpacing.smallGap),
           _summaryRow(adj.type.labelFrom(labels), r.fmtAdjustment(adj), t,
               role: PrintTextRole.body),
+          pw.SizedBox(height: ReceiptSpacing.smallGap),
         ],
         pw.SizedBox(height: ReceiptSpacing.smallGap),
         _totalRow(labels.total, r.fmt(r.total), t),
@@ -1287,6 +1494,14 @@ class PrintService {
         ] else ...[
           _summaryRow(labels.paid, r.fmt(r.paidAmount), t,
               role: PrintTextRole.body),
+          // The USD equivalent of a KHR sale, directly under Paid — the bare
+          // "1$ = 4050៛" rate line used to print at the bottom and answered
+          // nothing on its own. See `ReceiptContent`'s PAYMENT section.
+          if (r.khrToUsdDisplay != null) ...[
+            pw.SizedBox(height: ReceiptSpacing.smallGap),
+            _summaryRow(labels.totalUsd, r.khrToUsdDisplay!.usdAmountText, t,
+                role: PrintTextRole.body),
+          ],
           if (r.changeAmount > 0) ...[
             // Cash Received (= paidAmount + changeAmount, what the customer
             // actually handed over) makes Change legible — Paid alone is the
@@ -1325,68 +1540,12 @@ class PrintService {
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
         ],
 
-        // ── Exchange rate (KHR bill → informational USD equivalent, from
-        // the live rate saved in Settings — see
-        // ReceiptViewModel.khrToUsdDisplay) ──
-        if (r.khrToUsdDisplay != null) ...[
-          _dashedDivider(),
-          pw.SizedBox(height: ReceiptSpacing.dividerGap),
-          _clipped(
-              labels.exchangeRate,
-              pw.TextStyle(
-                  fontSize: t.metadataLabel,
-                  fontWeight: _weightFor(PrintTextRole.body),
-                  color: _greyDark),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _clipped(
-              r.khrToUsdDisplay!.rateLine,
-              pw.TextStyle(
-                  fontSize: t.summaryValue,
-                  fontWeight: _weightFor(PrintTextRole.body)),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _clipped(
-              r.khrToUsdDisplay!.totalLine,
-              pw.TextStyle(
-                  fontSize: t.summaryValue,
-                  fontWeight: _weightFor(PrintTextRole.body)),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.sectionGap),
-          pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
-          pw.SizedBox(height: ReceiptSpacing.sectionGap),
-        ],
-
-        // ── Exchange rate ──
-        if (r.showExchangeRate) ...[
-          _dashedDivider(),
-          pw.SizedBox(height: ReceiptSpacing.dividerGap),
-          _clipped(
-              labels.exchangeRate,
-              pw.TextStyle(
-                  fontSize: t.metadataLabel,
-                  fontWeight: _weightFor(PrintTextRole.body),
-                  color: _greyDark),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _clipped(
-              labels.exchangeRateValueFormat(
-                  ReceiptViewModel.khrGroup(r.exchangeRateKhr!)),
-              pw.TextStyle(
-                  fontSize: t.summaryValue,
-                  fontWeight: _weightFor(PrintTextRole.body)),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _clipped(
-              '${labels.totalRiel}:  ${ReceiptViewModel.khrGroup(r.khrTotal)} ៛',
-              pw.TextStyle(
-                  fontSize: t.summaryValue,
-                  fontWeight: _weightFor(PrintTextRole.body)),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.sectionGap),
-          pw.Divider(color: PdfColors.black, thickness: 0.75, height: 1),
-          pw.SizedBox(height: ReceiptSpacing.sectionGap),
-        ],
+        // ── Exchange rate: REMOVED ──
+        // Both blocks used to print here (the KHR→USD pair and the USD→KHR
+        // pair). A bare rate answers nothing — only the figure it produces
+        // does, and that is now the single "Total $" row under Paid (see the
+        // PAYMENT section above). `khrToUsdDisplay`/`showExchangeRate` are
+        // still populated; only their rendering here was removed.
 
         // ── Footer ──
         pw.SizedBox(height: ReceiptSpacing.footerGap),
@@ -1492,27 +1651,10 @@ class PrintService {
     );
   }
 
-  // Subtotal is always Bold per the spec's "Summary Labels/Values (Subtotal,
-  // Grand Total)" rule — the one summary row that's never passed a role.
-  // Value reads [ReceiptTypography.totalValue] (the same field the grand
-  // Total row's value uses), not [summaryValue] — on print, Subtotal/Total
-  // values are intentionally smaller than every other summary row's
-  // (Paid/Change/Cash Received/adjustments/credit), which stay on
-  // [summaryValue] unscaled.
-  pw.Widget _subtotalRow(String label, String value, ReceiptTypography t) {
-    return _safeRow(
-      _clipped(
-          label,
-          pw.TextStyle(
-              fontSize: t.summaryLabel,
-              fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
-      _clipped(
-          value,
-          pw.TextStyle(
-              fontSize: t.totalValue,
-              fontWeight: _weightFor(PrintTextRole.summaryLabelValue))),
-    );
-  }
+  // REMOVED: `_subtotalRow`. Nothing renders a Subtotal any more — the Total
+  // below the adjustments is the only amount on the document (per-ticket
+  // subtotals and the order subtotal were both dropped), so a row builder for
+  // a row that never appears was dead code.
 
   pw.Widget _totalRow(String label, String value, ReceiptTypography t) {
     return _safeRow(
@@ -1614,16 +1756,9 @@ class PrintService {
           widgets.add(pw.SizedBox(height: ReceiptSpacing.rowGap));
         }
       }
-      widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
-      widgets.add(_subtotalRow(labels.subtotal, r.fmt(group.subtotal), t));
-      if (group.discountAmount > 0) {
-        widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
-        widgets.add(_summaryRow(
-            labels.discount, '-${r.fmt(group.discountAmount)}', t,
-            role: PrintTextRole.body));
-      }
-      widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
-      widgets.add(_subtotalRow(labels.total, r.fmt(group.total), t));
+      // No per-ticket Subtotal/Total: the only money on the document is the
+      // order's grand total below, so a guest reading their own ticket's block
+      // is not shown a second amount that could be mistaken for what they owe.
       if (i < groups.length - 1) {
         widgets.add(pw.SizedBox(height: ReceiptSpacing.sectionGap));
         widgets.add(_dashedDivider());

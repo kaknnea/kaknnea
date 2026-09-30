@@ -9,6 +9,7 @@ import '../../../core/services/printing/windows_receipt_fit.dart';
 import '../../../core/utils/bounded_concurrency.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
+import '../../../core/providers/company_provider.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/hover_button_styles.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
@@ -282,12 +283,12 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         }
         return;
       }
-      if (!mounted) return;
       final vm = _billViewModel(
         detail,
         language: ref.read(appLanguageProvider),
         l10n: l10n,
         khrRate: ref.read(khrUsdExchangeRateProvider),
+        company: await _companyProfile(),
       );
       final ok = await ref.read(printServiceProvider).printReceiptViewModel(
             context,
@@ -335,6 +336,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         language: ref.read(appLanguageProvider),
         l10n: l10n,
         khrRate: ref.read(khrUsdExchangeRateProvider),
+        company: await _companyProfile(),
       );
       final ok = await ref.read(printServiceProvider).printReceiptViewModel(
             context,
@@ -365,11 +367,19 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   /// Passes [BillDetailResponse.tableSections] straight through when
   /// present (a combined multi-table bill), so it renders grouped by table
   /// exactly like it originally printed — see [ReceiptViewModel.tableGroups].
+  ///
+  /// [company] is the store profile (name/address/phone/website). A bill has no
+  /// backend `ReceiptResponse` behind it — `BillDetailResponse` carries the
+  /// money and the items but not the business identity — so without this the
+  /// header printed the hardcoded app name with no address or phone beneath it,
+  /// and never reflected a later business-name change. Best-effort: a null
+  /// profile just means the fallback name, never a failure to print.
   ReceiptViewModel _billViewModel(
     BillDetailResponse bill, {
     required AppLanguage language,
     required AppLocalizations l10n,
     required double? khrRate,
+    Map<String, dynamic>? company,
   }) {
     final settledAt =
         parseBackendTimestamp(bill.isCredit ? bill.creditedAt : bill.paidAt);
@@ -385,6 +395,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       total: bill.grandTotal,
       paidAmount: bill.paidAmount,
       invoiceNumber: bill.billNumber,
+      businessName: company?['businessName'] as String?,
+      businessAddress: company?['address'] as String?,
+      businessPhone: company?['phone'] as String?,
+      website: company?['website'] as String?,
       tableNumber: bill.tableNumber,
       // A table-session bill is always a dine-in order.
       orderMode: OrderMode.dineIn,
@@ -394,6 +408,19 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       localKhrUsdRate: khrRate,
       customerName: bill.customerName,
     );
+  }
+
+  /// The store profile, or null when it cannot be read.
+  ///
+  /// Best-effort: a bill must still print without it. The provider itself falls
+  /// back to the authenticated `/settings/business` endpoint, so this works for
+  /// a cashier who lacks `SETTINGS_MANAGE`.
+  Future<Map<String, dynamic>?> _companyProfile() async {
+    try {
+      return await ref.read(companyProfileProvider.future);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Exports a single receipt to a shareable PDF file, via the exact same
@@ -1744,11 +1771,17 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   Widget _buildBillView(BillDetailResponse bill) {
     final language = ref.watch(appLanguageProvider);
     final l10n = context.l10n;
+    // `watch` + `valueOrNull`, not `await`: this is a build method, so it must
+    // not suspend. The profile is already cached by the time a bill is opened
+    // from the list, and a miss simply leaves the header on its fallback name
+    // for this frame rather than showing nothing.
+    final company = ref.watch(companyProfileProvider).valueOrNull;
     final vm = _billViewModel(
       bill,
       language: language,
       l10n: l10n,
       khrRate: ref.watch(khrUsdExchangeRateProvider),
+      company: company,
     );
     final scaleOffset = ref.watch(printFontScaleOffsetProvider);
     final status = bill.isCredit ? 'CREDIT' : 'PAID';

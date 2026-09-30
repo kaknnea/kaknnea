@@ -220,6 +220,11 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         tableNumber: ticket.table?.displayText,
         isBill: true,
         isDineIn: ticket.table != null,
+        // The minimal picking slip — table, ticket number, order status and
+        // item/qtys only, with no prices. This is the "Print Bill" action on
+        // a held ticket, so every pre-payment ticket print is one consistent
+        // document rather than one having prices and another not.
+        isTicketSlip: true,
         // Real order type when the ticket carries one; otherwise a ticket
         // with a table is dine-in and one without is takeaway.
         orderMode: ticket.orderMode ??
@@ -419,6 +424,14 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
     final state = ref.watch(heldTicketProvider);
     final printedIds = ref.watch(billPrintStatusProvider);
     final kitchenStatuses = ref.watch(kitchenTicketStatusProvider);
+    // Settings → General's "send orders to kitchen" switch. When the store has
+    // no kitchen display, the Send to Kitchen buttons are hidden rather than
+    // left visible-but-inert — see [kitchenSendEnabledProvider]. `valueOrNull`
+    // keeps the button from flashing while the setting first loads, and the
+    // provider's own default of `true` means an unreadable setting keeps the
+    // control rather than hiding one the store relies on.
+    final kitchenSendEnabled =
+        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? true;
     final currency = readCurrency(ref);
     // Table-associated tickets group into one card per open dining session
     // ("Table 1: #101/#102/#103" -> one card) — walk-in tickets (and any
@@ -799,8 +812,13 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                               // same eligibility the backend itself enforces
                               // (KitchenTicketService#create). A ticket held
                               // without a table selected always lands here,
-                              // since it never joins a session. ──
-                              if (kitchenStatus == null &&
+                              // since it never joins a session.
+                              //
+                              // Also hidden when Settings → General's "send
+                              // orders to kitchen" switch is off — no kitchen
+                              // display means no use for the button.
+                              if (kitchenSendEnabled &&
+                                  kitchenStatus == null &&
                                   !ticket.isRejected &&
                                   ticket.acceptanceStatus != 'SUBMITTED') ...[
                                 SizedBox(

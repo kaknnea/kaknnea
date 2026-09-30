@@ -146,6 +146,12 @@ double _amountColumnWidthFor(double contentWidth) =>
 /// product name for a data row. It takes all leftover width, so the left column
 /// stays flush with the paper's left edge while Qty and the amount sit close
 /// beside it.
+///
+/// [showAmount] is false only for the compact ticket slip
+/// ([ReceiptViewModel.isTicketSlip]), which has no prices at all. The qty
+/// column keeps its width and alignment either way — dropping the amount must
+/// not quietly move the qty, which is the whole reason the two are laid out by
+/// one function.
 Widget _itemColumns({
   required Widget leading,
   required String qty,
@@ -154,6 +160,7 @@ Widget _itemColumns({
   required bool qtyBold,
   required bool amountBold,
   required bool header,
+  bool showAmount = true,
 }) {
   return LayoutBuilder(
     builder: (_, c) => Row(
@@ -168,15 +175,17 @@ Widget _itemColumns({
             align: TextAlign.right,
             ellipsize: false,
             boost: false),
-        const SizedBox(width: _qtyAmountGap),
-        // `ellipsize: false` on the amount: a truncated number on a financial
-        // document is a *wrong* number, not a cosmetic clipping.
-        _Text(amount, header ? t.tableHeader : t.itemPrice,
-            bold: amountBold,
-            width: _amountColumnWidthFor(c.maxWidth),
-            align: TextAlign.right,
-            ellipsize: false,
-            boost: false),
+        if (showAmount) ...[
+          const SizedBox(width: _qtyAmountGap),
+          // `ellipsize: false` on the amount: a truncated number on a
+          // financial document is a *wrong* number, not a cosmetic clipping.
+          _Text(amount, header ? t.tableHeader : t.itemPrice,
+              bold: amountBold,
+              width: _amountColumnWidthFor(c.maxWidth),
+              align: TextAlign.right,
+              ellipsize: false,
+              boost: false),
+        ],
       ],
     ),
   );
@@ -277,6 +286,15 @@ class ReceiptContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = receipt.labels;
     final t = typography;
+
+    // ── COMPACT PRE-PAYMENT TICKET SLIP ──
+    // Only the five things that identify the order and what is on it: the
+    // table, the ticket number, the order status, and the item/qty lines.
+    // Nothing else — no business details, no prices, no totals, no payment
+    // status, no banner, no disclaimer. See
+    // [ReceiptViewModel.isTicketSlip] for why this exists.
+    if (receipt.isTicketSlip) return _ticketSlip(labels, t);
+
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -448,14 +466,16 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         //  TOTALS
         // ═══════════════════════════════════════════
-        _total(labels.subtotal, receipt.fmt(receipt.subtotal), t,
-            role: PrintTextRole.summaryLabelValue),
+        // No Subtotal row: the Total below is the only amount on the
+        // document, so there is nothing for a Subtotal to be an intermediate
+        // step towards. Adjustments (discount/tax/charges) are still listed,
+        // because without them the Total would not be reconcilable.
         for (final adj in receipt.adjustments) ...[
-          const _Spacer(3),
           _total(adj.type.labelFrom(labels), receipt.fmtAdjustment(adj), t,
               role: PrintTextRole.body),
+          const _Spacer(3),
         ],
-        // A solid rule above the grand Total separates it from the Subtotal
+        // A solid rule above the grand Total separates it from the items
         // (a hallmark of polished POS receipts) so the Total clearly stands
         // out as the final amount due.
         const _Spacer(6),
@@ -496,7 +516,22 @@ class ReceiptContent extends StatelessWidget {
         ] else ...[
           _total(labels.paid, receipt.fmt(receipt.paidAmount), t,
               role: PrintTextRole.body),
-          const _Spacer(3),
+
+          // ── "Total $ = 13.95$" — the USD equivalent of a KHR sale, shown
+          // directly UNDER the Paid row so the conversion sits with the amount
+          // it describes.
+          //
+          // This used to be a separate "Exchange rate" block further down
+          // (rate line + total line), which the user asked to remove — leaving
+          // a bare "1$ = 4050៛" with no statement of what it converted. Keeping
+          // only the resulting dollar total, next to Paid, is what actually
+          // answers "what did this cost in dollars".
+          if (receipt.khrToUsdDisplay != null) ...[
+            const _Spacer(3),
+            _total(labels.totalUsd, receipt.khrToUsdDisplay!.usdAmountText, t,
+                role: PrintTextRole.body),
+          ],
+
           // Cash Received/Change only make sense together — showing Change
           // alone next to a Paid amount that already equals the Total
           // (paidAmount is the amount APPLIED to the sale, never more) reads
@@ -504,6 +539,7 @@ class ReceiptContent extends StatelessWidget {
           // + changeAmount, i.e. what the customer actually handed over)
           // makes the arithmetic legible: Cash Received - Change = Paid.
           if (receipt.changeAmount > 0) ...[
+            const _Spacer(3),
             _total(labels.cashReceived,
                 receipt.fmt(receipt.paidAmount + receipt.changeAmount), t,
                 role: PrintTextRole.body),
@@ -517,57 +553,22 @@ class ReceiptContent extends StatelessWidget {
         ],
 
         // ═══════════════════════════════════════════
-        //  EXCHANGE RATE (KHR bill → informational USD equivalent, from
-        //  the live rate saved in Settings — see
-        //  ReceiptViewModel.khrToUsdDisplay)
+        //  EXCHANGE RATE — REMOVED
         // ═══════════════════════════════════════════
-        if (receipt.khrToUsdDisplay != null) ...[
-          _dashed,
-          const _Spacer(8),
-          Center(
-              child: _Text(labels.exchangeRate, t.metadataLabel,
-                  bold: PrintTextRole.body.isBold, boost: false)),
-          const _Spacer(4),
-          Center(
-              child: _Text(receipt.khrToUsdDisplay!.rateLine, t.summaryValue,
-                  bold: PrintTextRole.body.isBold)),
-          const _Spacer(4),
-          Center(
-              child: _Text(receipt.khrToUsdDisplay!.totalLine, t.summaryValue,
-                  bold: PrintTextRole.body.isBold)),
-          const _Spacer(10),
-          _solid,
-          const _Spacer(10),
-        ],
-
-        // ═══════════════════════════════════════════
-        //  EXCHANGE RATE
-        // ═══════════════════════════════════════════
-        if (receipt.showExchangeRate) ...[
-          Center(
-              child: _Text('─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─', t.metadataLabel,
-                  bold: PrintTextRole.body.isBold, boost: false)),
-          const _Spacer(8),
-          Center(
-              child: _Text(labels.exchangeRate, t.metadataLabel,
-                  bold: PrintTextRole.body.isBold, boost: false)),
-          const _Spacer(4),
-          Center(
-              child: _Text(
-                  labels.exchangeRateValueFormat(
-                      ReceiptViewModel.khrGroup(receipt.exchangeRateKhr!)),
-                  t.summaryValue,
-                  bold: PrintTextRole.body.isBold)),
-          const _Spacer(4),
-          Center(
-              child: _Text(
-                  '${labels.totalRiel}:  ${ReceiptViewModel.khrGroup(receipt.khrTotal)} ៛',
-                  t.summaryValue,
-                  bold: PrintTextRole.body.isBold)),
-          const _Spacer(10),
-          _solid,
-          const _Spacer(10),
-        ],
+        // Both exchange-rate blocks used to print here: the KHR→USD pair
+        // ("Exchange rate / 1$ = 4050៛ / Total $ = 13.95$") and the USD→KHR
+        // pair ("Exchange rate / 1 USD = 4050 KHR / Total (Riel): ... ៛").
+        //
+        // A bare rate on its own answers nothing — the cashier does not need
+        // to see the arithmetic, only the figure it produces. So the USD
+        // equivalent is now a single "Total $" row directly under Paid (see
+        // the PAYMENT section above), and the USD→KHR conversion is dropped
+        // entirely: a customer paying in dollars does not need the riel total
+        // printed back at them, and it was the longest block on the receipt.
+        //
+        // `ReceiptViewModel.khrToUsdDisplay` / `showExchangeRate` are still
+        // populated — only their rendering here was removed, so the values
+        // remain available should they ever be wanted again.
 
         // ═══════════════════════════════════════════
         //  FOOTER
@@ -600,6 +601,267 @@ class ReceiptContent extends StatelessWidget {
   }
 
   // ── Build helpers ────────────────────────────────
+
+  /// The compact pre-payment ticket slip — **only** the table, the ticket
+  /// number, the order status, and the item/qty lines.
+  ///
+  /// Deliberately minimal, and deliberately without prices. A picking slip
+  /// tells the kitchen or a runner *which* order this is and *what* is on it;
+  /// an amount due is not part of that question, and printing one would turn
+  /// this into a bill the customer owes against. Every other section the full
+  /// bill renders (business name/address/phone, date, time, cashier, customer,
+  /// unit prices, line totals, subtotal/discount/tax/total, the "UNPAID"
+  /// notice, the bill banner, the disclaimer, the exchange rate and the
+  /// footer) is intentionally absent.
+  ///
+  /// Reuses [_itemColumns] and [_info] so this slip stays structurally
+  /// consistent with every other document — the Item/Qty column alignment is
+  /// the same fix that made the full bill line up, not a second layout to
+  /// keep in step.
+  ///
+  /// The `Item`/`Qty` header row is rendered because a bare list of
+  /// numbers beside names is ambiguous, and the item is `Expanded` so a long
+  /// name takes the space instead of pushing the qty off the paper.
+  Widget _ticketSlip(ReceiptLabels labels, ReceiptTypography t) {
+    final table = receipt.tableNumber;
+
+    // ── Item/Qty heading, shared by every block below. Rendered once per
+    // ticket group (a session slip can hold several) so each block is
+    // self-describing. ──
+    Widget itemHeader() => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _itemColumns(
+              leading: _Text(labels.item, t.tableHeader,
+                  bold: PrintTextRole.tableColumnHeader.isBold, boost: false),
+              qty: labels.qty,
+              amount: '',
+              t: t,
+              qtyBold: PrintTextRole.tableColumnHeader.isBold,
+              amountBold: false,
+              header: true,
+              showAmount: false,
+            ),
+            const _Spacer(4),
+            _solid,
+            const _Spacer(6),
+          ],
+        );
+
+    /// One line, with its modifiers/notes. Those are part of WHAT was ordered,
+    /// so unlike prices they belong on a picking slip — the kitchen needs to
+    /// know "no sugar" even though it is not being billed here.
+    Widget itemRow(ReceiptLineViewModel line, {required bool isLast}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _itemColumns(
+              leading: _Text(line.name, t.itemName,
+                  bold: PrintTextRole.itemName.isBold, boost: false),
+              qty: line.qty.toStringAsFixed(0),
+              // No amount — see this method's doc comment.
+              amount: '',
+              t: t,
+              qtyBold: PrintTextRole.itemName.isBold,
+              amountBold: false,
+              header: false,
+              showAmount: false,
+            ),
+            if (line.modifierSummary != null &&
+                line.modifierSummary!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: _Text(line.modifierSummary!, t.itemNote,
+                    bold: PrintTextRole.body.isBold),
+              ),
+            if (line.note != null && line.note!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: _Text(line.note!, t.itemNote,
+                    bold: PrintTextRole.body.isBold),
+              ),
+            if (!isLast) const _Spacer(6),
+          ],
+        );
+
+    /// The item list for one ticket — its own lines only.
+    ///
+    /// A session slip (`tableGroups`/`ticketGroups` present) is really several
+    /// tickets on one sheet, so each group gets its own `Item/Qty` heading and
+    /// a bold ticket-number line, with no prices anywhere. A single ticket
+    /// (`lines` only) prints one heading and no redundant number label, because
+    /// the ticket number is already at the top of the slip.
+    List<Widget> ticketBlocks() {
+      final tableGroups = receipt.tableGroups;
+      final ticketGroups = receipt.ticketGroups;
+
+      if (tableGroups != null && tableGroups.isNotEmpty) {
+        return [
+          for (var ti = 0; ti < tableGroups.length; ti++) ...[
+            if (ti > 0) ...[const _Spacer(6), _solid, const _Spacer(6)],
+            if (tableGroups[ti].tableNumber != null &&
+                tableGroups[ti].tableNumber!.isNotEmpty) ...[
+              _Text(
+                  '${labels.table.toUpperCase()}  ${tableGroups[ti].tableNumber}',
+                  t.itemName,
+                  bold: true,
+                  boost: false),
+              const _Spacer(6),
+            ],
+            for (var gi = 0; gi < tableGroups[ti].tickets.length; gi++) ...[
+              if (gi > 0) const _Spacer(8),
+              ..._oneGroup(tableGroups[ti].tickets[gi], labels, t,
+                  numberStyle: t.itemName),
+            ],
+          ],
+        ];
+      }
+
+      if (ticketGroups != null && ticketGroups.isNotEmpty) {
+        return [
+          for (var gi = 0; gi < ticketGroups.length; gi++) ...[
+            if (gi > 0) ...[const _Spacer(6), _solid, const _Spacer(6)],
+            ..._oneGroup(ticketGroups[gi], labels, t, numberStyle: t.itemName),
+          ],
+        ];
+      }
+
+      if (receipt.lines.isEmpty) {
+        return [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+                child: _Text(labels.emptyCart, t.itemName,
+                    bold: PrintTextRole.itemName.isBold, boost: false)),
+          ),
+        ];
+      }
+
+      return [
+        itemHeader(),
+        ...List.generate(
+            receipt.lines.length,
+            (i) => itemRow(receipt.lines[i],
+                isLast: i == receipt.lines.length - 1)),
+      ];
+    }
+
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Spacer(14),
+
+        // ── Table — the most important thing on the slip, so it leads and
+        // carries the most weight. ──
+        if (table != null && table.isNotEmpty) ...[
+          Center(
+              child: _Text(table.toUpperCase(), t.businessTitle,
+                  bold: true, align: TextAlign.center, letterSpacing: 1.5)),
+          const _Spacer(8),
+        ],
+
+        // ── Ticket number. ──
+        Center(
+            child: _Text(receipt.invoiceNumber, t.businessInfo,
+                bold: PrintTextRole.body.isBold,
+                align: TextAlign.center,
+                letterSpacing: 0.5,
+                boost: false)),
+
+        // ── Order status (Dine In / Takeaway / Delivery), when the order
+        // carries one. Omitted rather than guessed when it does not. ──
+        if (receipt.orderModeLabel != null) ...[
+          const _Spacer(3),
+          Center(
+              child: _Text(receipt.orderModeLabel!, t.businessInfo,
+                  bold: PrintTextRole.body.isBold,
+                  align: TextAlign.center,
+                  boost: false)),
+        ],
+
+        const _Spacer(8),
+        _dashed,
+        const _Spacer(8),
+
+        ...ticketBlocks(),
+
+        const _Spacer(14),
+      ],
+    );
+    return forPrint ? PrintKhmerBoost(child: column) : column;
+  }
+
+  /// One ticket group's slice of a session slip — its bold ticket-number line
+  /// (only when the group actually carries a number) followed by its items.
+  /// No prices, matching the rest of the slip.
+  List<Widget> _oneGroup(
+    ReceiptTicketGroup group,
+    ReceiptLabels labels,
+    ReceiptTypography t, {
+    required double numberStyle,
+  }) {
+    final lines = group.lines;
+    return [
+      if (group.ticketNumber != null && group.ticketNumber!.isNotEmpty) ...[
+        _Text(group.ticketNumber!, numberStyle, bold: true, boost: false),
+        const _Spacer(6),
+      ],
+      if (lines.isEmpty)
+        _Text(labels.emptyCart, t.itemName,
+            bold: PrintTextRole.itemName.isBold, boost: false)
+      else ...[
+        // A compact Item/Qty heading per group, so a slip holding several
+        // tickets keeps its columns readable rather than becoming one
+        // ambiguous run of numbers.
+        _itemColumns(
+          leading: _Text(labels.item, t.tableHeader,
+              bold: PrintTextRole.tableColumnHeader.isBold, boost: false),
+          qty: labels.qty,
+          amount: '',
+          t: t,
+          qtyBold: PrintTextRole.tableColumnHeader.isBold,
+          amountBold: false,
+          header: true,
+          showAmount: false,
+        ),
+        const _Spacer(4),
+        _solid,
+        const _Spacer(6),
+        ...List.generate(lines.length, (i) {
+          final line = lines[i];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _itemColumns(
+                leading: _Text(line.name, t.itemName,
+                    bold: PrintTextRole.itemName.isBold, boost: false),
+                qty: line.qty.toStringAsFixed(0),
+                amount: '',
+                t: t,
+                qtyBold: PrintTextRole.itemName.isBold,
+                amountBold: false,
+                header: false,
+                showAmount: false,
+              ),
+              if (line.modifierSummary != null &&
+                  line.modifierSummary!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: _Text(line.modifierSummary!, t.itemNote,
+                      bold: PrintTextRole.body.isBold),
+                ),
+              if (line.note != null && line.note!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: _Text(line.note!, t.itemNote,
+                      bold: PrintTextRole.body.isBold),
+                ),
+              if (i != lines.length - 1) const _Spacer(6),
+            ],
+          );
+        }),
+      ],
+    ];
+  }
 
   Widget _buildRow(ReceiptLineViewModel line, ReceiptViewModel receipt,
       ReceiptTypography t) {
@@ -640,10 +902,14 @@ class ReceiptContent extends StatelessWidget {
     );
   }
 
-  /// One block per [ReceiptTicketGroup] — a bold ticket-number tag, its own
-  /// lines, then its own Subtotal/Discount/Total, with a dashed divider
-  /// between tickets (solid only between tables, drawn by the caller). See
-  /// [ReceiptViewModel.ticketGroups]/[ReceiptViewModel.tableGroups].
+  /// One block per [ReceiptTicketGroup] — a bold ticket-number tag then its
+  /// own lines.
+  ///
+  /// Each ticket deliberately prints **no Subtotal/Total of its own**: the
+  /// only money on the document is the order's grand total below, so a guest
+  /// reading their own ticket's block is not shown a second, per-ticket amount
+  /// that could be mistaken for what they owe. The ticket number is still the
+  /// block's heading, so an item can always still be traced to its order.
   List<Widget> _buildTicketGroups(List<ReceiptTicketGroup> groups,
       ReceiptLabels labels, ReceiptViewModel receipt, ReceiptTypography t) {
     return List.generate(groups.length, (i) {
@@ -669,14 +935,6 @@ class ReceiptContent extends StatelessWidget {
               ],
             );
           }),
-          const _Spacer(6),
-          _total(labels.subtotal, receipt.fmt(group.subtotal), t,
-              role: PrintTextRole.summaryLabelValue),
-          if (group.discountAmount > 0)
-            _total(labels.discount, '-${receipt.fmt(group.discountAmount)}', t,
-                role: PrintTextRole.body),
-          _total(labels.total, receipt.fmt(group.total), t,
-              role: PrintTextRole.summaryLabelValue),
           if (!isLast) ...[const _Spacer(5), _dashed, const _Spacer(5)],
         ],
       );

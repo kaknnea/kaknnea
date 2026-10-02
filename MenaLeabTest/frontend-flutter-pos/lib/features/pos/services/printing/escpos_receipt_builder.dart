@@ -186,20 +186,37 @@ class EscPosReceiptBuilder {
         line(receipt.orderModeLabel!, align: PosAlign.center);
       }
       bytes += generator.hr();
-      // Item / Qty only — no price column. `qty` is right-aligned in its own
-      // column using the same 8/4 split the full bill's rows use, so the
-      // quantities line up under the `Qty` heading.
-      //
+      // Item / Qty only — no price column. `qty` is right-aligned by manual
+      // padding into a single `line()`, deliberately NOT `generator.row()`/
+      // `PosColumn`: a `PosColumn`'s boundaries are fixed to a share of the
+      // *physical* paper width, but its character budget shrinks with the
+      // font-size multiplier (`esc_pos_utils_plus`'s `Generator
+      // ._getCharWidth`) — at a large enough print-scale setting, the narrow
+      // Qty column's budget collapses toward zero and the library silently
+      // defers/drops its content instead of rendering it. This only ever
+      // showed up on an all-Latin ticket slip (Khmer always renders through
+      // the bitmap path instead, which has no column math to break — see
+      // this class's own doc comment), which nothing printed until the
+      // single-item "fire to kitchen" button made an all-English slip
+      // possible. A manually padded string has no *column* to overflow —
+      // only the whole line, which the printer firmware hard-wraps rather
+      // than silently loses.
+      const qtyColChars = 6;
+      final nameColChars =
+          (paperSize == PrinterPaperSize.mm58 ? 32 : 48) - qtyColChars;
+      String twoCol(String left, String right) =>
+          left.padRight(nameColChars) + right.padLeft(qtyColChars);
+
       // A session slip spans several tickets, so each group is labelled with
       // its own number and gets its own Item/Qty heading; a single ticket
       // prints one heading with no redundant number label.
       void heading() {
-        row(labels.item, labels.qty);
+        line(twoCol(labels.item, labels.qty));
         bytes += generator.hr(ch: '-');
       }
 
       void item(String name, String qty, List<String> extras) {
-        row(name, qty);
+        line(twoCol(name, qty));
         for (final extra in extras) {
           line(extra);
         }

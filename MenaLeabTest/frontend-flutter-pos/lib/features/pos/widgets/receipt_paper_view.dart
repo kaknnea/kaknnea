@@ -315,7 +315,7 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         //  HEADER
         // ═══════════════════════════════════════════
-        if (!receipt.isBill) const _Spacer(20),
+        if (!receipt.isBill) const _Spacer(12),
         Center(
             child: _Text(receipt.businessName, t.businessTitle,
                 bold: PrintTextRole.brand.isBold, letterSpacing: 1.5)),
@@ -590,7 +590,7 @@ class ReceiptContent extends StatelessWidget {
         Center(
             child: _Text(labels.poweredBy, t.footerSmall,
                 bold: PrintTextRole.footer.isBold, boost: false)),
-        const _Spacer(20),
+        const _Spacer(12),
       ],
     );
     // Printer-only Khmer legibility boost (+kPrintKhmerSizeBoostPx per Khmer text element,

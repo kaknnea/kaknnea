@@ -3077,6 +3077,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   Divider(color: PosTheme.dividerColorOf(context)),
                   const SizedBox(height: 8),
 
+                  ..._completedItemsSection(),
+
                   // Total
                   _receiptRow(context.l10n.cartTotal,
                       formatAmount(_displayTotal, _currency),
@@ -3186,8 +3188,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                         // that method's doc comment).
                         if (_isSessionMode) {
                           final sale = _completedSale;
+                          // No Sale to carry the business identity (unlike the
+                          // per-sale branch below, whose receipt response has
+                          // it), so read it from the company profile — the
+                          // same source _printSessionReceipt uses. Without it
+                          // the preview fell back to the app name.
+                          final company = await _companyProfile();
+                          if (!mounted) return;
                           Navigator.of(context).push(MaterialPageRoute(
                             builder: (_) => ReceiptPreviewScreen(
+                              businessName: company?['businessName'] as String?,
+                              businessAddress: company?['address'] as String?,
+                              businessPhone: company?['phone'] as String?,
+                              website: company?['website'] as String?,
                               total: sale?.grandTotal ?? _displayTotal,
                               subtotal: _completedSessionSubtotal,
                               taxAmount: _completedSessionTaxAmount,
@@ -3376,6 +3389,85 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         ],
       ),
     );
+  }
+
+  /// What was just paid for, as Item / Qty / Price / Total rows — a walk-in
+  /// sale's cart lines, or a table settlement's bill lines (single or
+  /// combined). Empty when nothing is known, so the card simply omits it.
+  List<Widget> _completedItemsSection() {
+    final language = ref.read(appLanguageProvider);
+    final rows = <({String name, double qty, double price, double total})>[
+      if (_isSessionMode)
+        for (final i in _completedSessionItems ?? const <DiningSessionBillItem>[])
+          (
+            name: i.productNameEn ?? '',
+            qty: i.quantity,
+            price: i.unitPrice,
+            total: i.lineTotal,
+          )
+      else
+        for (final i in _savedSaleItems)
+          (
+            name: i.product.localizedName(language),
+            qty: i.qty.toDouble(),
+            // lineTotal / qty, so Price x Qty always equals the Total column
+            // even when modifiers adjust the line.
+            price: i.qty > 0 ? i.lineTotal / i.qty : i.product.price,
+            total: i.lineTotal,
+          ),
+    ];
+    if (rows.isEmpty) return const [];
+
+    final l10n = context.l10n;
+    TextStyle style({bool header = false}) => TextStyle(
+          fontSize: header ? 12 : 14,
+          fontWeight: header ? FontWeight.w600 : FontWeight.w500,
+          color: header
+              ? PosTheme.textSecondaryOf(context)
+              : PosTheme.textPrimaryOf(context),
+        );
+    Widget line(String name, String qty, String price, String total,
+        {bool header = false}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+                flex: 5,
+                child: Text(name, style: style(header: header))),
+            SizedBox(
+                width: 44,
+                child: Text(qty,
+                    textAlign: TextAlign.center, style: style(header: header))),
+            Expanded(
+                flex: 3,
+                child: Text(price,
+                    textAlign: TextAlign.right, style: style(header: header))),
+            Expanded(
+                flex: 3,
+                child: Text(total,
+                    textAlign: TextAlign.right, style: style(header: header))),
+          ],
+        ),
+      );
+    }
+
+    String qtyText(double q) =>
+        q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toString();
+
+    return [
+      line(l10n.receiptItem, l10n.receiptQty, l10n.receiptPrice,
+          l10n.receiptTotal,
+          header: true),
+      Divider(color: PosTheme.dividerColorOf(context)),
+      for (final r in rows)
+        line(r.name, qtyText(r.qty), formatAmount(r.price, _currency),
+            formatAmount(r.total, _currency)),
+      const SizedBox(height: 4),
+      Divider(color: PosTheme.dividerColorOf(context)),
+      const SizedBox(height: 8),
+    ];
   }
 
   Widget _receiptRow(String label, String value,

@@ -31,6 +31,7 @@ class ReceiptLabels {
     required this.table,
     required this.item,
     required this.qty,
+    required this.price,
     required this.subtotal,
     required this.discount,
     required this.delivery,
@@ -76,6 +77,7 @@ class ReceiptLabels {
         table: l10n.receiptTable,
         item: l10n.receiptItem,
         qty: l10n.receiptQty,
+        price: l10n.receiptPrice,
         subtotal: l10n.receiptSubtotal,
         discount: l10n.receiptDiscount,
         delivery: l10n.receiptDelivery,
@@ -120,6 +122,7 @@ class ReceiptLabels {
   final String table;
   final String item;
   final String qty;
+  final String price;
   final String subtotal;
   final String discount;
   final String delivery;
@@ -228,6 +231,7 @@ class ReceiptLabels {
     table: 'Table',
     item: 'Item',
     qty: 'Qty',
+    price: 'Price',
     subtotal: 'Subtotal',
     discount: 'Discount',
     delivery: 'Delivery',

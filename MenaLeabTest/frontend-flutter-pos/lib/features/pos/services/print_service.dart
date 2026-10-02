@@ -50,6 +50,12 @@ import 'printing/receipt_view_model.dart';
 import 'printing/thermal_printer_service.dart';
 import 'printing/ticket_line_widgets.dart';
 
+/// Price and Total column widths (PDF points) of the `pw.Text` receipt's item
+/// table. Narrower than the old single 64pt total column so a Price column
+/// fits beside it on a 72mm roll without crushing the item name.
+const double _pdfPriceColumnWidth = 46;
+const double _pdfTotalColumnWidth = 52;
+
 // Printer output must be pure black — light greys (0xFF999999 / 0xFF666666)
 // print faint-to-invisible on real thermal/driver printers, even though
 // they read fine as a screen hierarchy. Matches the equivalent flattening
@@ -1395,7 +1401,16 @@ class PrintService {
                         color: _greyDark),
                     textAlign: pw.TextAlign.right)),
             pw.SizedBox(
-                width: 64,
+                width: _pdfPriceColumnWidth,
+                child: _clipped(
+                    labels.price,
+                    pw.TextStyle(
+                        fontSize: t.tableHeader,
+                        fontWeight: _weightFor(PrintTextRole.tableColumnHeader),
+                        color: _greyDark),
+                    textAlign: pw.TextAlign.right)),
+            pw.SizedBox(
+                width: _pdfTotalColumnWidth,
                 child: _clipped(
                     labels.total,
                     pw.TextStyle(
@@ -1687,7 +1702,15 @@ class PrintService {
                         fontWeight: _weightFor(PrintTextRole.itemName)),
                     textAlign: pw.TextAlign.right)),
             pw.SizedBox(
-                width: 64,
+                width: _pdfPriceColumnWidth,
+                child: _clipped(
+                    r.fmt(line.qty > 0 ? line.lineTotal / line.qty : line.unitPrice),
+                    pw.TextStyle(
+                        fontSize: t.itemPrice,
+                        fontWeight: _weightFor(PrintTextRole.itemName)),
+                    textAlign: pw.TextAlign.right)),
+            pw.SizedBox(
+                width: _pdfTotalColumnWidth,
                 child: _clipped(
                     r.fmt(line.lineTotal),
                     pw.TextStyle(

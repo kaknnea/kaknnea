@@ -134,6 +134,94 @@ double _qtyColumnWidthFor(double contentWidth) =>
 double _amountColumnWidthFor(double contentWidth) =>
     _amountColumnMinWidth + contentWidth * _amountColumnFraction;
 
+/// Unit price shown in the Price column: the line total divided by the
+/// quantity, so Price x Qty always equals the Total column even when a
+/// modifier adjusts the line.
+double _linePrice(ReceiptLineViewModel l) =>
+    l.qty > 0 ? l.lineTotal / l.qty : l.unitPrice;
+
+/// Widths of the Price and Total columns for one receipt, in logical pixels.
+///
+/// Measured from the receipt's own numbers rather than a fixed worst case:
+/// the old fixed amount column ([_amountColumnMinWidth], 130px) leaves no room
+/// for a second money column on a 72mm roll. Header and every row read the
+/// same pair through [of], which is what keeps them aligned.
+class _ItemColumnWidths extends InheritedWidget {
+  const _ItemColumnWidths(
+      {required this.price,
+      required this.amount,
+      required this.showPrice,
+      required super.child});
+
+  final double price;
+  final double amount;
+
+  /// False when the measured money columns would leave the item name less than
+  /// [_minNameColumnWidth]; the receipt then prints without the Price column
+  /// rather than shrinking a number or crushing the name.
+  final bool showPrice;
+
+  static _ItemColumnWidths? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ItemColumnWidths>();
+
+  @override
+  bool updateShouldNotify(_ItemColumnWidths old) =>
+      price != old.price ||
+      amount != old.amount ||
+      showPrice != old.showPrice;
+
+  static (double price, double amount) measure({
+    required ReceiptViewModel receipt,
+    required ReceiptTypography t,
+    required bool boostKhmer,
+  }) {
+    final labels = receipt.labels;
+    final lines = <ReceiptLineViewModel>[
+      ...receipt.lines,
+      for (final g in receipt.ticketGroups ?? const <ReceiptTicketGroup>[])
+        ...g.lines,
+      for (final g in receipt.roundGroups ?? const <ReceiptRoundGroup>[])
+        ...g.lines,
+    ];
+
+    double width(String text, double size, {required bool bold}) {
+      final boosted =
+          boostKhmer && containsKhmerText(text) ? size + kPrintKhmerSizeBoostPx : size;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: 'NotoSans',
+            fontFamilyFallback: const ['NotoSansKhmer'],
+            fontSize: boosted,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      return painter.width;
+    }
+
+    final rowBold = PrintTextRole.itemName.isBold;
+    final headBold = PrintTextRole.tableColumnHeader.isBold;
+    var price = width(labels.price, t.tableHeader, bold: headBold);
+    var amount = width(labels.total, t.tableHeader, bold: headBold);
+    for (final l in lines) {
+      final p = width(receipt.fmt(_linePrice(l)), t.itemPrice, bold: rowBold);
+      final a = width(receipt.fmt(l.lineTotal), t.itemPrice, bold: rowBold);
+      if (p > price) price = p;
+      if (a > amount) amount = a;
+    }
+    // +2px: glyph side bearings the painter's advance width does not include.
+    return (price.ceilToDouble() + 2, amount.ceilToDouble() + 2);
+  }
+}
+
+/// Smallest item-name column, in logical pixels, that still lets a Price column
+/// be shown. Money columns are never shrunk (a truncated number is a wrong
+/// number), so below this the Price column is dropped for that receipt.
+const double _minNameColumnWidth = 80;
+
 /// The single row layout shared by the items header and every item row.
 ///
 /// Header and data **must** be built by the same function. They used to be laid
@@ -152,6 +240,9 @@ double _amountColumnWidthFor(double contentWidth) =>
 /// column keeps its width and alignment either way — dropping the amount must
 /// not quietly move the qty, which is the whole reason the two are laid out by
 /// one function.
+///
+/// [price], when non-null, adds a unit-price column between Qty and the amount.
+/// Its width and the amount's come from [_ItemColumnWidths].
 Widget _itemColumns({
   required Widget leading,
   required String qty,
@@ -161,33 +252,53 @@ Widget _itemColumns({
   required bool amountBold,
   required bool header,
   bool showAmount = true,
+  String? price,
+  bool priceBold = false,
 }) {
   return LayoutBuilder(
-    builder: (_, c) => Row(
-      crossAxisAlignment:
-          header ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      children: [
-        Expanded(child: leading),
-        const SizedBox(width: _itemQtyGap),
-        _Text(qty, header ? t.tableHeader : t.itemQty,
-            bold: qtyBold,
-            width: _qtyColumnWidthFor(c.maxWidth),
-            align: TextAlign.right,
-            ellipsize: false,
-            boost: false),
-        if (showAmount) ...[
-          const SizedBox(width: _qtyAmountGap),
-          // `ellipsize: false` on the amount: a truncated number on a
-          // financial document is a *wrong* number, not a cosmetic clipping.
-          _Text(amount, header ? t.tableHeader : t.itemPrice,
-              bold: amountBold,
-              width: _amountColumnWidthFor(c.maxWidth),
+    builder: (context, c) {
+      final qtyWidth = _qtyColumnWidthFor(c.maxWidth);
+      final measured = _ItemColumnWidths.of(context);
+      final withPrice = price != null && (measured?.showPrice ?? false);
+      final priceWidth = measured?.price ?? 0;
+      final amountWidth = withPrice
+          ? measured!.amount
+          : _amountColumnWidthFor(c.maxWidth);
+      return Row(
+        crossAxisAlignment:
+            header ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Expanded(child: leading),
+          const SizedBox(width: _itemQtyGap),
+          _Text(qty, header ? t.tableHeader : t.itemQty,
+              bold: qtyBold,
+              width: qtyWidth,
               align: TextAlign.right,
               ellipsize: false,
               boost: false),
+          if (withPrice) ...[
+            const SizedBox(width: _qtyAmountGap),
+            _Text(price, header ? t.tableHeader : t.itemPrice,
+                bold: priceBold,
+                width: priceWidth,
+                align: TextAlign.right,
+                ellipsize: false,
+                boost: false),
+          ],
+          if (showAmount) ...[
+            const SizedBox(width: _qtyAmountGap),
+            // `ellipsize: false` on the amount: a truncated number on a
+            // financial document is a *wrong* number, not a cosmetic clipping.
+            _Text(amount, header ? t.tableHeader : t.itemPrice,
+                bold: amountBold,
+                width: amountWidth,
+                align: TextAlign.right,
+                ellipsize: false,
+                boost: false),
+          ],
         ],
-      ],
-    ),
+      );
+    },
   );
 }
 
@@ -382,6 +493,8 @@ class ReceiptContent extends StatelessWidget {
           leading: _Text(labels.item, t.tableHeader,
               bold: PrintTextRole.tableColumnHeader.isBold, boost: false),
           qty: labels.qty,
+          price: labels.price,
+          priceBold: PrintTextRole.tableColumnHeader.isBold,
           amount: labels.total,
           t: t,
           qtyBold: PrintTextRole.tableColumnHeader.isBold,
@@ -579,7 +692,23 @@ class ReceiptContent extends StatelessWidget {
     // never applied to English/numeric text or the on-screen preview) —
     // see core/utils/print_khmer_boost.dart. Only wrapped when [forPrint],
     // matching the divider/border/status-color `forPrint` handling above.
-    return forPrint ? PrintKhmerBoost(child: column) : column;
+    final (priceWidth, amountWidth) = _ItemColumnWidths.measure(
+      receipt: receipt,
+      t: t,
+      boostKhmer: forPrint || PrintKhmerBoost.of(context),
+    );
+    final body = LayoutBuilder(builder: (context, c) {
+      final fixed =
+          _qtyColumnWidthFor(c.maxWidth) + _itemQtyGap + _qtyAmountGap * 2;
+      final nameRoom = c.maxWidth - fixed - priceWidth - amountWidth;
+      return _ItemColumnWidths(
+        price: priceWidth,
+        amount: amountWidth,
+        showPrice: nameRoom >= _minNameColumnWidth,
+        child: column,
+      );
+    });
+    return forPrint ? PrintKhmerBoost(child: body) : body;
   }
 
   // ── Build helpers ────────────────────────────────
@@ -859,9 +988,14 @@ class ReceiptContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _itemColumns(
+          // Three lines, not two: the Price column narrows the name, and the
+          // size suffix (e.g. "ចានធំ"/"ចានតូច") sits at the end, so a 2-line
+          // cut-off would drop exactly the part that tells items apart.
           leading: _Text(line.name, t.itemName,
-              bold: PrintTextRole.itemName.isBold, boost: false),
+              bold: PrintTextRole.itemName.isBold, boost: false, maxLines: 3),
           qty: line.qty.toStringAsFixed(0),
+          price: receipt.fmt(_linePrice(line)),
+          priceBold: PrintTextRole.itemName.isBold,
           amount: receipt.fmt(line.lineTotal),
           t: t,
           qtyBold: PrintTextRole.itemName.isBold,

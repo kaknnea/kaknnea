@@ -315,7 +315,7 @@ class ReceiptContent extends StatelessWidget {
         // ═══════════════════════════════════════════
         //  HEADER
         // ═══════════════════════════════════════════
-        if (!receipt.isBill) const _Spacer(12),
+        if (!receipt.isBill) const _Spacer(8),
         Center(
             child: _Text(receipt.businessName, t.businessTitle,
                 bold: PrintTextRole.brand.isBold, letterSpacing: 1.5)),
@@ -572,7 +572,7 @@ class ReceiptContent extends StatelessWidget {
         Center(
             child: _Text(labels.poweredBy, t.footerSmall,
                 bold: PrintTextRole.footer.isBold, boost: false)),
-        const _Spacer(12),
+        const _Spacer(8),
       ],
     );
     // Printer-only Khmer legibility boost (+kPrintKhmerSizeBoostPx per Khmer text element,
@@ -730,7 +730,7 @@ class ReceiptContent extends StatelessWidget {
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Spacer(14),
+        const _Spacer(8),
 
         // ── Table — the most important thing on the slip, so it leads and
         // carries the most weight. ──
@@ -770,7 +770,7 @@ class ReceiptContent extends StatelessWidget {
 
         ...ticketBlocks(),
 
-        const _Spacer(14),
+        const _Spacer(8),
       ],
     );
     return forPrint ? PrintKhmerBoost(child: column) : column;

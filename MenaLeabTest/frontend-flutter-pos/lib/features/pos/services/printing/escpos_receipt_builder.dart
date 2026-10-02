@@ -77,18 +77,23 @@ class EscPosReceiptBuilder {
       // print head — paper fed less than that gap after the last printed row
       // hasn't cleared the cutter yet, so the cut lands on/through the
       // still-unexposed tail of the receipt instead of below it.
-      // `generator.cut()` already adds 5 lines of its own; 2 more here (7
-      // combined) gives reduced-but-still-safe cutter clearance. This was
-      // misdiagnosed a few rounds deep as needing much more feed (verified
-      // insufficient up to ~112mm of raw dot-based feed) — the real cause
-      // turned out to be [PrinterTransport.drain] tearing the connection down
-      // before the printer had mechanically finished the job at all, which no
-      // amount of feed distance could fix since the feed/cut bytes
-      // themselves, being last in the stream, were what was getting dropped.
-      // See drain's doc comment. If the blade ever cuts through the last
-      // printed line on real hardware, raise this back toward 4 rather than
-      // chasing it with more feed.
-      bytes += generator.feed(2);
+      // `generator.cut()` (`esc_pos_utils_plus`) always feeds 5 lines of its
+      // own before cutting — that's the printer package's own fixed safety
+      // margin, not something this call site adds on top of. No feed is
+      // added here anymore: 5 lines was already enough clearance on its own,
+      // so the +2 this file used to add before `cut()` was pure excess blank
+      // paper. If the blade ever cuts through the last printed line on real
+      // hardware, that fixed 5-line margin is the one thing to revisit next —
+      // it can only be shrunk by bypassing `generator.cut()` and issuing the
+      // raw `GS V 0` cut command directly with a smaller feed, since the
+      // package doesn't expose a way to configure it. This was misdiagnosed
+      // a few rounds deep as needing much more feed (verified insufficient
+      // up to ~112mm of raw dot-based feed) — the real cause turned out to be
+      // [PrinterTransport.drain] tearing the connection down before the
+      // printer had mechanically finished the job at all, which no amount of
+      // feed distance could fix since the feed/cut bytes themselves, being
+      // last in the stream, were what was getting dropped. See drain's doc
+      // comment.
       bytes += generator.cut();
       return bytes;
     });

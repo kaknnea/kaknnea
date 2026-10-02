@@ -416,12 +416,12 @@ class ReceiptContent extends StatelessWidget {
                     bold: true,
                     boost: false),
                 const _Spacer(6),
-                ..._buildTicketGroups(table.tickets, labels, receipt, t),
+                ..._buildTicketGroups(table.tickets, receipt, t),
               ],
             );
           })
         else if (receipt.ticketGroups != null)
-          ..._buildTicketGroups(receipt.ticketGroups!, labels, receipt, t)
+          ..._buildTicketGroups(receipt.ticketGroups!, receipt, t)
         else if (receipt.roundGroups != null)
           ...List.generate(receipt.roundGroups!.length, (i) {
             final group = receipt.roundGroups![i];
@@ -914,22 +914,14 @@ class ReceiptContent extends StatelessWidget {
   /// reading their own ticket's block is not shown a second, per-ticket amount
   /// that could be mistaken for what they owe. The ticket number is still the
   /// block's heading, so an item can always still be traced to its order.
-  List<Widget> _buildTicketGroups(List<ReceiptTicketGroup> groups,
-      ReceiptLabels labels, ReceiptViewModel receipt, ReceiptTypography t) {
+  List<Widget> _buildTicketGroups(
+      List<ReceiptTicketGroup> groups, ReceiptViewModel receipt, ReceiptTypography t) {
     return List.generate(groups.length, (i) {
       final group = groups[i];
       final isLast = i == groups.length - 1;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            color: forPrint ? Colors.black : Colors.grey[850],
-            child: _Text(
-                group.ticketNumber ?? '${labels.ticket} ${i + 1}', t.itemName,
-                bold: true, color: Colors.white, boost: false),
-          ),
-          const _Spacer(6),
           ...List.generate(group.lines.length, (j) {
             final isLastLine = j == group.lines.length - 1;
             return Column(

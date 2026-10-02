@@ -1423,10 +1423,10 @@ class PrintService {
                 pw.TextStyle(
                     fontSize: t.itemName, fontWeight: pw.FontWeight.bold));
             yield pw.SizedBox(height: ReceiptSpacing.smallGap);
-            yield* _ticketGroupsPdf(table.tickets, labels, r, t);
+            yield* _ticketGroupsPdf(table.tickets, r, t);
           })
         else if (r.ticketGroups != null)
-          ..._ticketGroupsPdf(r.ticketGroups!, labels, r, t)
+          ..._ticketGroupsPdf(r.ticketGroups!, r, t)
         else
           ...r.lines.expand((line) sync* {
             yield _itemRow(line, r, t);
@@ -1734,22 +1734,11 @@ class PrintService {
   /// [ReceiptViewModel.tableGroups]. Pure black ink throughout (a
   /// black-background tag with white text, never a grey fill) so the
   /// hierarchy survives an actual black-and-white thermal print.
-  List<pw.Widget> _ticketGroupsPdf(List<ReceiptTicketGroup> groups,
-      ReceiptLabels labels, ReceiptViewModel r, ReceiptTypography t) {
+  List<pw.Widget> _ticketGroupsPdf(
+      List<ReceiptTicketGroup> groups, ReceiptViewModel r, ReceiptTypography t) {
     final widgets = <pw.Widget>[];
     for (var i = 0; i < groups.length; i++) {
       final group = groups[i];
-      widgets.add(pw.Container(
-        color: PdfColors.black,
-        padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-        child: _clipped(
-            group.ticketNumber ?? '${labels.ticket} ${i + 1}',
-            pw.TextStyle(
-                fontSize: t.itemName,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.white)),
-      ));
-      widgets.add(pw.SizedBox(height: ReceiptSpacing.smallGap));
       for (final line in group.lines) {
         widgets.add(_itemRow(line, r, t));
         if (line != group.lines.last) {

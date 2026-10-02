@@ -102,15 +102,18 @@ void main() {
   });
 
   group('per-ticket Subtotal/Total are gone', () {
-    testWidgets('a ticket group shows its items but NOT a Subtotal or Total',
-        (tester) async {
+    testWidgets(
+        'a ticket group shows its items but NOT a ticket-number banner, '
+        'Subtotal or Total', (tester) async {
       final r = _paidReceipt();
       await _pump(tester, r);
 
-      // The ticket headings and their items are still there, so a line can
-      // still be traced to its order.
-      expect(find.text('TKT-2026-00037'), findsOneWidget);
-      expect(find.text('TKT-2026-00038'), findsOneWidget);
+      // The per-ticket banner (the black "TKT-xxxx" tag above each group's
+      // items) is gone — a combined bill's items from every order now print
+      // as one list, with no label separating one order's lines from
+      // another's. The items themselves are still there.
+      expect(find.text('TKT-2026-00037'), findsNothing);
+      expect(find.text('TKT-2026-00038'), findsNothing);
       expect(find.text('ABC Cola'), findsWidgets);
 
       // The per-ticket amounts must NOT appear as TOTALS.

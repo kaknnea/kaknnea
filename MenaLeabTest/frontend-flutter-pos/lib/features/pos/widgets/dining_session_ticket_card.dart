@@ -15,8 +15,10 @@ import '../../../core/widgets/hover_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
+import '../models/table_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/dining_session_provider.dart';
+import '../providers/held_ticket_provider.dart';
 import '../providers/pos_ui_prefs_provider.dart';
 import '../providers/table_selection_provider.dart';
 import '../screens/payment_screen.dart';
@@ -47,6 +49,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
     required this.session,
     required this.tickets,
     required this.onOrderTap,
+    this.onMoved,
   });
 
   /// The session to render — must have a non-null [DiningSession.openBill]
@@ -65,6 +68,12 @@ class DiningSessionTicketCard extends ConsumerWidget {
   /// ticket (already settled/void) — that chip renders as a plain,
   /// non-interactive row instead.
   final void Function(HeldOrder order) onOrderTap;
+
+  /// Called after the whole tab was moved to another table, so a host that
+  /// keeps this card on screen (e.g. the table picker's bottom sheet, which
+  /// still holds the old table's session) can close/refresh itself. The
+  /// open-sessions and held-tickets lists are already refreshed here.
+  final VoidCallback? onMoved;
 
   DiningSessionOpenBill get _bill =>
       session.openBill ??
@@ -321,6 +330,23 @@ class DiningSessionTicketCard extends ConsumerWidget {
               ),
             ),
 
+            // ── Move the whole tab to another (free) table ──
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _moveTable(context, ref),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: PosTheme.textPrimaryOf(context),
+                  side: BorderSide(color: PosTheme.borderColorOf(context)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+                icon: const Icon(Icons.swap_horiz, size: 18),
+                label: Text(context.l10n.heldTicketsMoveTableButton,
+                    style: const TextStyle(fontSize: 13)),
+              ),
+            ),
+
             // ── Print one bill PER TICKET ──
             // Only meaningful when the session actually holds more than one
             // order: with a single ticket this would print the same bill the
@@ -470,6 +496,40 @@ class DiningSessionTicketCard extends ConsumerWidget {
               Text(context.l10n.heldTicketsSessionNewOrderFailed(e.toString())),
         ),
       );
+    }
+  }
+
+  /// Lets the cashier pick a free table and moves this session's whole tab
+  /// there (`DiningSessionService.moveTable`). The server is the judge of
+  /// whether the move is allowed; its message is shown as-is when it refuses.
+  Future<void> _moveTable(BuildContext context, WidgetRef ref) async {
+    final RestaurantTable? target = await showDialog<RestaurantTable>(
+      context: context,
+      builder: (_) => _MoveTableDialog(
+        fromLabel: _tableLabel,
+        currentTableId: session.tableId,
+      ),
+    );
+    if (target == null || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    try {
+      await ref
+          .read(diningSessionServiceProvider)
+          .moveTable(session.id, target.id);
+      await ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+      await ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      messenger.showSnackBar(SnackBar(
+        content:
+            Text(l10n.moveTableSuccess(_tableLabel, target.displayText)),
+      ));
+      onMoved?.call();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(e.toString()),
+        backgroundColor: PosTheme.errorRed,
+      ));
     }
   }
 
@@ -945,6 +1005,82 @@ class _OrderChip extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Pops with the chosen free [RestaurantTable] (or null on cancel).
+///
+/// Loads the table list itself rather than reading the shared `tableProvider`,
+/// which the table picker screen owns and re-searches. Only active tables that
+/// are AVAILABLE are offered — the same condition the backend enforces.
+class _MoveTableDialog extends ConsumerStatefulWidget {
+  const _MoveTableDialog({required this.fromLabel, required this.currentTableId});
+
+  final String fromLabel;
+  final int? currentTableId;
+
+  @override
+  ConsumerState<_MoveTableDialog> createState() => _MoveTableDialogState();
+}
+
+class _MoveTableDialogState extends ConsumerState<_MoveTableDialog> {
+  late final Future<List<RestaurantTable>> _tables = _load();
+
+  Future<List<RestaurantTable>> _load() async {
+    final page = await ref
+        .read(tableServiceProvider)
+        .searchTables(isActive: true, size: 1000);
+    return page.content
+        .where((t) =>
+            t.status == 'AVAILABLE' && t.isActive && t.id != widget.currentTableId)
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.moveTableDialogTitle(widget.fromLabel)),
+      content: SizedBox(
+        width: 360,
+        child: FutureBuilder<List<RestaurantTable>>(
+          future: _tables,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const SizedBox(
+                  height: 80, child: Center(child: CircularProgressIndicator()));
+            }
+            if (snapshot.hasError) {
+              return Text(snapshot.error.toString());
+            }
+            final tables = snapshot.data ?? const <RestaurantTable>[];
+            if (tables.isEmpty) {
+              return Text(l10n.moveTableNoFreeTables);
+            }
+            return SingleChildScrollView(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final t in tables)
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).pop(t),
+                      icon: const Icon(Icons.table_restaurant, size: 18),
+                      label: Text(t.displayText),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+      ],
     );
   }
 }

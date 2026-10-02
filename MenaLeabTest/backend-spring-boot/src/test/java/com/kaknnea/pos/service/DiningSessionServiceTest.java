@@ -543,4 +543,150 @@ class DiningSessionServiceTest {
         assertEquals(1, sent.size());
         assertEquals(102L, sent.get(0).getSaleId());
     }
+
+    // ── moveTable ──
+
+    private RestaurantTable tableWithStatus(long id, String number, String status) {
+        RestaurantTable t = table(id);
+        t.setTableNumber(number);
+        t.setStatus(status);
+        return t;
+    }
+
+    private DiningSession openSessionOn(long sessionId, RestaurantTable table) {
+        DiningSession session = new DiningSession();
+        session.setId(sessionId);
+        session.setTable(table);
+        session.setStatus("OPEN");
+        when(diningSessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
+        return session;
+    }
+
+    private Sale saleWithStatus(long id, String status, RestaurantTable table) {
+        Sale sale = new Sale();
+        sale.setId(id);
+        sale.setStatus(status);
+        sale.setTable(table);
+        return sale;
+    }
+
+    private void stubLocks(RestaurantTable... tables) {
+        for (RestaurantTable t : tables) {
+            when(tableRepository.findByIdForUpdate(t.getId())).thenReturn(Optional.of(t));
+        }
+    }
+
+    @Test
+    void moveTable_movesSessionAndOpenOrders_freesOldTable_occupiesNewOne() {
+        stubCurrency();
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        RestaurantTable a2 = tableWithStatus(2L, "A2", "AVAILABLE");
+        DiningSession session = openSessionOn(7L, a1);
+        Sale held = saleWithStatus(101L, "HOLD", a1);
+        Sale paid = saleWithStatus(102L, "PAID", a1);
+        stubLocks(a1, a2);
+        when(diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(2L, "OPEN")).thenReturn(Optional.empty());
+        when(saleRepository.countActiveByTableIdExcluding(2L, null)).thenReturn(0L);
+        when(saleRepository.findByDiningSessionIdOrderByIdAsc(7L)).thenReturn(List.of(held, paid));
+        when(saleRepository.countActiveByTableIdExcluding(1L, null)).thenReturn(0L);
+        when(diningSessionRepository.saveAndFlush(any(DiningSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        DiningSessionDtos.DiningSessionResponse response = service.moveTable(7L, 2L);
+
+        assertSame(a2, session.getTable());
+        assertSame(a2, held.getTable(), "an open order follows the tab");
+        assertSame(a1, paid.getTable(), "an already-paid order stays where it was served");
+        assertEquals("AVAILABLE", a1.getStatus());
+        assertEquals("OCCUPIED", a2.getStatus());
+        assertEquals(2L, response.getTableId());
+    }
+
+    @Test
+    void moveTable_targetOccupied_throwsAndChangesNothing() {
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        RestaurantTable a2 = tableWithStatus(2L, "A2", "OCCUPIED");
+        DiningSession session = openSessionOn(7L, a1);
+        stubLocks(a1, a2);
+
+        ApiException e = assertThrows(ApiException.class, () -> service.moveTable(7L, 2L));
+
+        assertEquals("Table A2 is already in use", e.getMessage());
+        assertSame(a1, session.getTable());
+        assertEquals("OCCUPIED", a1.getStatus());
+        verify(diningSessionRepository, never()).saveAndFlush(any(DiningSession.class));
+    }
+
+    @Test
+    void moveTable_targetHasAnOpenSession_throws() {
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        RestaurantTable a2 = tableWithStatus(2L, "A2", "AVAILABLE");
+        openSessionOn(7L, a1);
+        stubLocks(a1, a2);
+        when(diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(2L, "OPEN"))
+                .thenReturn(Optional.of(new DiningSession()));
+
+        assertThrows(ApiException.class, () -> service.moveTable(7L, 2L));
+        verify(diningSessionRepository, never()).saveAndFlush(any(DiningSession.class));
+    }
+
+    @Test
+    void moveTable_targetClaimedByAnOpenOrder_throws() {
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        RestaurantTable a2 = tableWithStatus(2L, "A2", "AVAILABLE");
+        openSessionOn(7L, a1);
+        stubLocks(a1, a2);
+        when(diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(2L, "OPEN")).thenReturn(Optional.empty());
+        when(saleRepository.countActiveByTableIdExcluding(2L, null)).thenReturn(1L);
+
+        assertThrows(ApiException.class, () -> service.moveTable(7L, 2L));
+    }
+
+    @Test
+    void moveTable_targetReservedOrOutOfOrder_throws() {
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        RestaurantTable a2 = tableWithStatus(2L, "A2", "OUT_OF_ORDER");
+        openSessionOn(7L, a1);
+        stubLocks(a1, a2);
+        when(diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(2L, "OPEN")).thenReturn(Optional.empty());
+        when(saleRepository.countActiveByTableIdExcluding(2L, null)).thenReturn(0L);
+
+        ApiException e = assertThrows(ApiException.class, () -> service.moveTable(7L, 2L));
+
+        assertEquals("Table A2 is not available", e.getMessage());
+    }
+
+    @Test
+    void moveTable_anOrderIsCheckedOutInACart_throws() {
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        RestaurantTable a2 = tableWithStatus(2L, "A2", "AVAILABLE");
+        DiningSession session = openSessionOn(7L, a1);
+        stubLocks(a1, a2);
+        when(diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(2L, "OPEN")).thenReturn(Optional.empty());
+        when(saleRepository.countActiveByTableIdExcluding(2L, null)).thenReturn(0L);
+        Sale inCart = saleWithStatus(101L, "IN_PROGRESS", a1);
+        when(saleRepository.findByDiningSessionIdOrderByIdAsc(7L)).thenReturn(List.of(inCart));
+
+        assertThrows(ApiException.class, () -> service.moveTable(7L, 2L));
+
+        assertSame(a1, session.getTable());
+        assertSame(a1, inCart.getTable());
+        assertEquals("AVAILABLE", a2.getStatus());
+    }
+
+    @Test
+    void moveTable_toTheSameTable_throws() {
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        openSessionOn(7L, a1);
+
+        assertThrows(ApiException.class, () -> service.moveTable(7L, 1L));
+    }
+
+    @Test
+    void moveTable_closedSession_throws() {
+        RestaurantTable a1 = tableWithStatus(1L, "A1", "OCCUPIED");
+        DiningSession session = openSessionOn(7L, a1);
+        session.setStatus("CLOSED");
+
+        assertThrows(ApiException.class, () -> service.moveTable(7L, 2L));
+    }
 }

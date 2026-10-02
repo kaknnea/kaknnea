@@ -110,6 +110,12 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
           child: DiningSessionTicketCard(
             session: activeSession,
             tickets: tickets,
+            // The sheet still shows the old table's session after a move, so
+            // close it and refresh the table list underneath.
+            onMoved: () {
+              Navigator.of(sheetContext).pop();
+              ref.read(tableProvider.notifier).search();
+            },
             onOrderTap: (order) async {
               if (resuming) return;
               resuming = true;

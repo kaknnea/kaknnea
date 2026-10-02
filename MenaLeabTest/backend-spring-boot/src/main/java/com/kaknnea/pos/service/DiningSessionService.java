@@ -179,6 +179,72 @@ public class DiningSessionService {
     }
 
     /**
+     * Moves a table's whole open tab to another table — the customer changes
+     * seats. Every order still on the bill (HOLD/DRAFT) and the session itself
+     * follow to the new table, so the items, totals and ticket number are kept
+     * and nothing becomes a new order; the old table is freed and the new one
+     * occupied. Orders already paid stay where they were served.
+     *
+     * <p>Refused, with nothing changed, when the target isn't a free table
+     * (in use, reserved, out of order, or has any open order of its own) —
+     * merging two bills is a different operation — or when an order of this
+     * tab is currently checked out into a cashier's cart (IN_PROGRESS): that
+     * cart still names the old table and would silently move the order back
+     * the next time it is held.
+     */
+    @Transactional
+    public DiningSessionDtos.DiningSessionResponse moveTable(Long id, Long targetTableId) {
+        DiningSession session = requireSession(id);
+        if (!OPEN.equals(session.getStatus())) {
+            throw new ApiException("Dining session is already closed");
+        }
+        RestaurantTable source = session.getTable();
+        if (source.getId().equals(targetTableId)) {
+            throw new ApiException("The order is already on this table");
+        }
+
+        // Both rows locked in id order so two concurrent moves can't deadlock.
+        RestaurantTable target = null;
+        for (Long tableId : List.of(source.getId(), targetTableId).stream().sorted().toList()) {
+            RestaurantTable locked = tableRepository.findByIdForUpdate(tableId)
+                    .orElseThrow(() -> new ApiException("Table not found"));
+            if (tableId.equals(targetTableId)) {
+                target = locked;
+            }
+        }
+
+        if ("OCCUPIED".equals(target.getStatus())
+                || diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(targetTableId, OPEN).isPresent()
+                || saleRepository.countActiveByTableIdExcluding(targetTableId, null) > 0) {
+            throw new ApiException("Table " + target.getTableNumber() + " is already in use");
+        }
+        if (!"AVAILABLE".equals(target.getStatus())) {
+            throw new ApiException("Table " + target.getTableNumber() + " is not available");
+        }
+
+        List<Sale> sales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
+        if (sales.stream().anyMatch(s -> "IN_PROGRESS".equals(s.getStatus()))) {
+            throw new ApiException("An order on this table is open in a cashier's cart. "
+                    + "Put it back on hold or finish it, then move the table");
+        }
+        List<Sale> movable = sales.stream()
+                .filter(s -> "HOLD".equals(s.getStatus()) || "DRAFT".equals(s.getStatus()))
+                .toList();
+        for (Sale sale : movable) {
+            sale.setTable(target);
+        }
+        saleRepository.saveAll(movable);
+
+        session.setTable(target);
+        DiningSession saved = diningSessionRepository.saveAndFlush(session);
+
+        target.setStatus("OCCUPIED");
+        tableRepository.save(target);
+        freeTableIfNoOtherOpenSession(source);
+        return toResponse(saved);
+    }
+
+    /**
      * Releases {@code table} back to AVAILABLE once its session has just
      * closed — mirrors {@code HeldTicketService#freeTableIfUnused}'s
      * convention (only ever flips OCCUPIED -&gt; AVAILABLE, leaves

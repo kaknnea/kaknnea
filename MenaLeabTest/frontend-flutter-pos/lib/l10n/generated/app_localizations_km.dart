@@ -5423,4 +5423,20 @@ class AppLocalizationsKm extends AppLocalizations {
   String openTicketPageReleaseFailed(Object error) {
     return 'បរាជ័យក្នុងការដោះលែងសំបុត្រ៖ $error';
   }
+
+  @override
+  String get heldTicketsMoveTableButton => 'ប្តូរតុ';
+
+  @override
+  String moveTableDialogTitle(Object table) {
+    return 'ប្តូរ $table ទៅតុមួយណា?';
+  }
+
+  @override
+  String get moveTableNoFreeTables => 'មិនមានតុទំនេរទេ';
+
+  @override
+  String moveTableSuccess(Object from, Object to) {
+    return 'បានប្តូរ $from ទៅ $to';
+  }
 }

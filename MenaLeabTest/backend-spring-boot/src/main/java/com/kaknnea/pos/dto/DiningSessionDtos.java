@@ -9,6 +9,13 @@ import java.util.List;
 
 public class DiningSessionDtos {
 
+    /** Body of {@code POST /api/pos/dining-sessions/{id}/move-table}. */
+    @Data
+    public static class MoveTableRequest {
+        @NotNull
+        private Long targetTableId;
+    }
+
     @Data
     public static class DiningSessionResponse {
         private Long id;

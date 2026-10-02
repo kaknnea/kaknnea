@@ -9707,6 +9707,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to release ticket: {error}'**
   String openTicketPageReleaseFailed(Object error);
+
+  /// No description provided for @heldTicketsMoveTableButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Table'**
+  String get heldTicketsMoveTableButton;
+
+  /// No description provided for @moveTableDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {table} to which table?'**
+  String moveTableDialogTitle(Object table);
+
+  /// No description provided for @moveTableNoFreeTables.
+  ///
+  /// In en, this message translates to:
+  /// **'No free tables available'**
+  String get moveTableNoFreeTables;
+
+  /// No description provided for @moveTableSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {from} to {to}'**
+  String moveTableSuccess(Object from, Object to);
 }
 
 class _AppLocalizationsDelegate

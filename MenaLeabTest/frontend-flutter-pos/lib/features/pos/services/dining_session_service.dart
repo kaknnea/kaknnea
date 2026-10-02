@@ -111,6 +111,14 @@ abstract class DiningSessionService {
   /// number of orders actually sent by this call, for a confirmation
   /// snackbar.
   Future<int> sendToKitchen(int sessionId);
+
+  /// Moves [sessionId]'s whole open tab (every unpaid order on it) to the free
+  /// table [targetTableId] — `POST /api/pos/dining-sessions/{id}/move-table`.
+  /// The backend refuses (message in the thrown error) when the target is in
+  /// use or an order of the tab is checked out into a cart. Returns the
+  /// session as it now stands, on its new table.
+  Future<DiningSession> moveTable(int sessionId, int targetTableId) =>
+      throw UnimplementedError('moveTable');
 }
 
 class ApiDiningSessionService extends DiningSessionService {
@@ -247,6 +255,15 @@ class ApiDiningSessionService extends DiningSessionService {
     final response =
         await api.post<List<dynamic>>('$_base/$sessionId/send-to-kitchen');
     return response.length;
+  }
+
+  @override
+  Future<DiningSession> moveTable(int sessionId, int targetTableId) async {
+    final response = await api.post<Map<String, dynamic>>(
+      '$_base/$sessionId/move-table',
+      data: {'targetTableId': targetTableId},
+    );
+    return DiningSession.fromJson(response);
   }
 }
 

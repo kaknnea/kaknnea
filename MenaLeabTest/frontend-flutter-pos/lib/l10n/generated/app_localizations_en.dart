@@ -5406,4 +5406,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String openTicketPageReleaseFailed(Object error) {
     return 'Failed to release ticket: $error';
   }
+
+  @override
+  String get heldTicketsMoveTableButton => 'Move Table';
+
+  @override
+  String moveTableDialogTitle(Object table) {
+    return 'Move $table to which table?';
+  }
+
+  @override
+  String get moveTableNoFreeTables => 'No free tables available';
+
+  @override
+  String moveTableSuccess(Object from, Object to) {
+    return 'Moved $from to $to';
+  }
 }

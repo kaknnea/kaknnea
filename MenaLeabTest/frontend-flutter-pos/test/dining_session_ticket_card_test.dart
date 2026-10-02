@@ -87,6 +87,47 @@ class _FakeTableService extends TableService {
       throw UnimplementedError();
 }
 
+/// Serves a fixed list of tables to the Move Table picker.
+class _ManyTablesService extends TableService {
+  _ManyTablesService(this.tables) : super(_UnusedApiService());
+
+  final List<RestaurantTable> tables;
+
+  @override
+  Future<TablePage> searchTables({
+    String? search,
+    String? status,
+    String? section,
+    bool? isActive,
+    int page = 0,
+    int size = 20,
+    String? sortBy,
+  }) async =>
+      TablePage(
+          content: tables,
+          number: 0,
+          size: size,
+          totalElements: tables.length,
+          totalPages: 1);
+
+  @override
+  Future<TableStats> getStats() => throw UnimplementedError();
+  @override
+  Future<RestaurantTable> createTable(TableCreateRequest request) =>
+      throw UnimplementedError();
+  @override
+  Future<RestaurantTable> updateTable(int id, TableUpdateRequest request) =>
+      throw UnimplementedError();
+  @override
+  Future<void> deleteTable(int id) => throw UnimplementedError();
+  @override
+  Future<Map<String, dynamic>> getOrCreateQrToken(int id) =>
+      throw UnimplementedError();
+  @override
+  Future<Map<String, dynamic>> regenerateQrToken(int id) =>
+      throw UnimplementedError();
+}
+
 RestaurantTable _table({required int id, required String tableNumber}) =>
     RestaurantTable(
       id: id,
@@ -114,6 +155,15 @@ class _FakeDiningSessionService extends DiningSessionService {
 
   final List<int> sendToKitchenCalls = [];
   int sendToKitchenResult = 1;
+  final List<(int sessionId, int tableId)> moveTableCalls = [];
+  String? moveTableError;
+
+  @override
+  Future<DiningSession> moveTable(int sessionId, int targetTableId) async {
+    moveTableCalls.add((sessionId, targetTableId));
+    if (moveTableError != null) throw Exception(moveTableError);
+    return _sessionWithThreeOrders();
+  }
 
   @override
   Future<int> sendToKitchen(int sessionId) async {
@@ -323,6 +373,7 @@ Future<ProviderContainer> _pumpCard(
   required void Function(HeldOrder) onOrderTap,
   DiningSessionService? diningSessionService,
   TableService? tableService,
+  VoidCallback? onMoved,
   List<Override> extraOverrides = const [],
 }) async {
   final container = ProviderContainer(
@@ -369,6 +420,7 @@ Future<ProviderContainer> _pumpCard(
               session: session,
               tickets: tickets,
               onOrderTap: onOrderTap,
+              onMoved: onMoved,
             ),
           ),
         ),
@@ -882,6 +934,126 @@ void main() {
       expect(find.text('1 USD = 4,100 KHR'), findsOneWidget);
       // $11.50 * 4,100 = 47,150 riel.
       expect(find.textContaining('47,150'), findsOneWidget);
+    });
+  });
+
+  group('Move Table', () {
+    RestaurantTable tableWith(int id, String number, String status,
+            {bool active = true}) =>
+        RestaurantTable(
+          id: id,
+          tableNumber: number,
+          displayName: number,
+          status: status,
+          capacity: 4,
+          isActive: active,
+          createdAt: DateTime(2026, 1, 1),
+          updatedAt: DateTime(2026, 1, 1),
+        );
+
+    final tables = [
+      tableWith(1, 'T1', 'OCCUPIED'), // this session's own table
+      tableWith(2, 'A2', 'AVAILABLE'),
+      tableWith(3, 'A3', 'OCCUPIED'),
+      tableWith(4, 'A4', 'RESERVED'),
+      tableWith(5, 'A5', 'AVAILABLE', active: false),
+      tableWith(6, 'A6', 'AVAILABLE'),
+    ];
+
+    Future<_FakeDiningSessionService> pump(WidgetTester tester,
+        {VoidCallback? onMoved}) async {
+      final service = _FakeDiningSessionService();
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: const [],
+        onOrderTap: (_) {},
+        diningSessionService: service,
+        tableService: _ManyTablesService(tables),
+        onMoved: onMoved,
+      );
+      return service;
+    }
+
+    testWidgets('the card has a Move Table button', (tester) async {
+      await pump(tester);
+
+      expect(find.text('Move Table'), findsOneWidget);
+    });
+
+    testWidgets('offers only free, active tables — never the current one',
+        (tester) async {
+      await pump(tester);
+
+      await tester.tap(find.text('Move Table'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('A2'), findsOneWidget);
+      expect(find.text('A6'), findsOneWidget);
+      expect(find.text('T1'), findsNothing, reason: 'its own table');
+      expect(find.text('A3'), findsNothing, reason: 'occupied');
+      expect(find.text('A4'), findsNothing, reason: 'reserved');
+      expect(find.text('A5'), findsNothing, reason: 'inactive');
+    });
+
+    testWidgets('picking a table moves the session and reports it',
+        (tester) async {
+      var moved = false;
+      final service = await pump(tester, onMoved: () => moved = true);
+
+      await tester.tap(find.text('Move Table'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A2'));
+      await tester.pumpAndSettle();
+
+      expect(service.moveTableCalls, [(50, 2)]);
+      expect(moved, isTrue);
+      expect(find.text('Moved T1 to A2'), findsOneWidget);
+    });
+
+    testWidgets('cancelling moves nothing', (tester) async {
+      var moved = false;
+      final service = await pump(tester, onMoved: () => moved = true);
+
+      await tester.tap(find.text('Move Table'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(service.moveTableCalls, isEmpty);
+      expect(moved, isFalse);
+    });
+
+    testWidgets('a refusal from the server is shown and nothing is reported',
+        (tester) async {
+      var moved = false;
+      final service = await pump(tester, onMoved: () => moved = true);
+      service.moveTableError = 'Table A2 is already in use';
+
+      await tester.tap(find.text('Move Table'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A2'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Table A2 is already in use'), findsOneWidget);
+      expect(moved, isFalse);
+    });
+
+    testWidgets('says so when no table is free', (tester) async {
+      final service = _FakeDiningSessionService();
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: const [],
+        onOrderTap: (_) {},
+        diningSessionService: service,
+        tableService: _ManyTablesService([tableWith(1, 'T1', 'OCCUPIED')]),
+      );
+
+      await tester.tap(find.text('Move Table'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No free tables available'), findsOneWidget);
     });
   });
 }

@@ -1725,5 +1725,26 @@
   "openTicketPageReleaseDialogTitle": "ដោះលែងសំបុត្រ?",
   "openTicketPageReleaseDialogMessage": "សកម្មភាពនេះនឹងធ្វើឱ្យសំបុត្រនេះអាចប្រើបានម្តងទៀតជាសំបុត្របើក។",
   "openTicketPageReleaseSuccess": "សំបុត្របានដោះលែងហើយ — វាអាចប្រើបានម្តងទៀត",
-  "openTicketPageReleaseFailed": "បរាជ័យក្នុងការដោះលែងសំបុត្រ៖ {error}"
+  "openTicketPageReleaseFailed": "បរាជ័យក្នុងការដោះលែងសំបុត្រ៖ {error}",
+  "heldTicketsMoveTableButton": "ប្តូរតុ",
+  "moveTableDialogTitle": "ប្តូរ {table} ទៅតុមួយណា?",
+  "@moveTableDialogTitle": {
+    "placeholders": {
+      "table": {
+        "type": "Object"
+      }
+    }
+  },
+  "moveTableNoFreeTables": "មិនមានតុទំនេរទេ",
+  "moveTableSuccess": "បានប្តូរ {from} ទៅ {to}",
+  "@moveTableSuccess": {
+    "placeholders": {
+      "from": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      }
+    }
+  }
 }

@@ -158,6 +158,17 @@ void main() {
       expect(sentCount, 0);
     });
 
+    test('moveTable calls POST /api/pos/dining-sessions/{id}/move-table with the target table and returns the moved session', () async {
+      fakeApi.whenPost('/api/pos/dining-sessions/501/move-table',
+          _sessionJson(id: 501, tableNumber: 'A2', status: 'OPEN'));
+
+      final moved = await service.moveTable(501, 7);
+
+      expect(fakeApi.calls, ['POST /api/pos/dining-sessions/501/move-table']);
+      expect(fakeApi.postBodies.single, {'targetTableId': 7});
+      expect(moved.tableNumber, 'A2');
+    });
+
     test('payOpenBill calls POST /api/pos/dining-sessions/{id}/pay with the payments, never a per-Sale endpoint', () async {
       fakeApi.whenPost('/api/pos/dining-sessions/501/pay', {
         'billNumber': 'BILL-501',

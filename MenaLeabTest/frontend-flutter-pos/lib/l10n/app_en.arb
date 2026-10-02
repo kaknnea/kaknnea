@@ -3340,5 +3340,26 @@
         "type": "Object"
       }
     }
+  },
+  "heldTicketsMoveTableButton": "Move Table",
+  "moveTableDialogTitle": "Move {table} to which table?",
+  "@moveTableDialogTitle": {
+    "placeholders": {
+      "table": {
+        "type": "Object"
+      }
+    }
+  },
+  "moveTableNoFreeTables": "No free tables available",
+  "moveTableSuccess": "Moved {from} to {to}",
+  "@moveTableSuccess": {
+    "placeholders": {
+      "from": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      }
+    }
   }
 }

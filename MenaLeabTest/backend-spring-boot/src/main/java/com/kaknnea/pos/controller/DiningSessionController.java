@@ -70,6 +70,17 @@ public class DiningSessionController {
         return diningSessionService.getResponseById(id);
     }
 
+    /**
+     * Moves this session's whole open tab to another, free table — see
+     * {@link DiningSessionService#moveTable}.
+     */
+    @PostMapping("/{id}/move-table")
+    @PreAuthorize(MANAGE)
+    public DiningSessionDtos.DiningSessionResponse moveTable(
+            @PathVariable Long id, @Valid @RequestBody DiningSessionDtos.MoveTableRequest request) {
+        return diningSessionService.moveTable(id, request.getTargetTableId());
+    }
+
     @PostMapping("/{id}/close")
     @PreAuthorize(MANAGE)
     public DiningSessionDtos.DiningSessionResponse close(@PathVariable Long id) {

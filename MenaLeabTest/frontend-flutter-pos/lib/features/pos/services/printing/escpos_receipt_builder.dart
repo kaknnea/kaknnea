@@ -9,6 +9,17 @@ import 'printer_profile.dart';
 import 'receipt_bitmap_renderer.dart';
 import 'receipt_view_model.dart';
 
+/// Blank lines fed before the cutter fires. The auto-cutter blade sits a fixed
+/// distance below the print head, so the last printed row has to be fed past
+/// it first; raise this by one if a blade ever clips the last line.
+const int kThermalCutFeedLines = 2;
+
+/// Feed + full cut, replacing `generator.cut()`, which always feeds a
+/// hardcoded 5 lines first (~19mm of blank paper) and can't be configured.
+/// `GS V 0` is the exact command that method sends.
+List<int> thermalCutBytes(Generator generator) =>
+    [...generator.feed(kThermalCutFeedLines), 0x1D, 0x56, 0x30];
+
 /// Builds the raw ESC/POS byte stream for a [ReceiptViewModel], ready to
 /// hand to any [PrinterTransport].
 ///
@@ -77,24 +88,14 @@ class EscPosReceiptBuilder {
       // print head — paper fed less than that gap after the last printed row
       // hasn't cleared the cutter yet, so the cut lands on/through the
       // still-unexposed tail of the receipt instead of below it.
-      // `generator.cut()` (`esc_pos_utils_plus`) always feeds 5 lines of its
-      // own before cutting — that's the printer package's own fixed safety
-      // margin, not something this call site adds on top of. No feed is
-      // added here anymore: 5 lines was already enough clearance on its own,
-      // so the +2 this file used to add before `cut()` was pure excess blank
-      // paper. If the blade ever cuts through the last printed line on real
-      // hardware, that fixed 5-line margin is the one thing to revisit next —
-      // it can only be shrunk by bypassing `generator.cut()` and issuing the
-      // raw `GS V 0` cut command directly with a smaller feed, since the
-      // package doesn't expose a way to configure it. This was misdiagnosed
-      // a few rounds deep as needing much more feed (verified insufficient
-      // up to ~112mm of raw dot-based feed) — the real cause turned out to be
-      // [PrinterTransport.drain] tearing the connection down before the
-      // printer had mechanically finished the job at all, which no amount of
-      // feed distance could fix since the feed/cut bytes themselves, being
-      // last in the stream, were what was getting dropped. See drain's doc
-      // comment.
-      bytes += generator.cut();
+      // `generator.cut()` (`esc_pos_utils_plus`) hardcodes a 5-line feed, so
+      // it is bypassed: [thermalCutBytes] feeds [kThermalCutFeedLines] and
+      // sends the same `GS V 0`. A cut that clips the last line has been
+      // misdiagnosed here before as needing far more feed — the real cause
+      // was [PrinterTransport.drain] closing the connection before the
+      // printer finished, dropping the feed/cut bytes at the end of the
+      // stream. See drain's doc comment.
+      bytes += thermalCutBytes(generator);
       return bytes;
     });
   }

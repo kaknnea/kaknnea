@@ -210,11 +210,13 @@ class ReceiptBitmapRenderer {
                 numChannels: 4,
                 order: img.ChannelOrder.rgba,
               ));
+      final trimmed = trimVerticalWhitespace(decoded);
       if (kDebugMode) {
         debugPrint(
-            '[ReceiptLayout] mode=raster paper=${paperSize.name} outputPixels=${width}x$height');
+            '[ReceiptLayout] mode=raster paper=${paperSize.name} outputPixels=${width}x$height'
+            '${trimmed.height == height ? '' : ' trimmedTo=${trimmed.width}x${trimmed.height}'}');
       }
-      return decoded;
+      return trimmed;
     } finally {
       entry.remove();
     }
@@ -302,6 +304,51 @@ class ReceiptBitmapRenderer {
       }
     }
     return image;
+  }
+
+  /// Crops blank (all-white) rows off the top and bottom of [image], keeping
+  /// [marginPx] of white above the first inked row and below the last one.
+  ///
+  /// The widget tree carries its own top/bottom spacers and the renderer adds
+  /// an inset on top of that — all of it ends up as blank paper before the
+  /// header and after the footer. Trimming to the real ink bounds makes the
+  /// printed margin a single known value instead of the sum of every spacer.
+  /// Width is never touched. Applied inside [renderWidgetImage], so the PDF
+  /// page-sizing measurement and the image actually drawn always agree.
+  ///
+  /// Returns [image] unchanged when it has no ink at all.
+  static img.Image trimVerticalWhitespace(img.Image image,
+      {int marginPx = 8, int whiteAbove = 250}) {
+    bool rowHasInk(int y) {
+      for (var x = 0; x < image.width; x++) {
+        final p = image.getPixel(x, y);
+        if ((p.r + p.g + p.b) / 3 < whiteAbove) return true;
+      }
+      return false;
+    }
+
+    var first = -1;
+    for (var y = 0; y < image.height; y++) {
+      if (rowHasInk(y)) {
+        first = y;
+        break;
+      }
+    }
+    if (first < 0) return image;
+    var last = first;
+    for (var y = image.height - 1; y > first; y--) {
+      if (rowHasInk(y)) {
+        last = y;
+        break;
+      }
+    }
+
+    final top = (first - marginPx).clamp(0, image.height - 1);
+    final bottom = (last + marginPx).clamp(0, image.height - 1);
+    final newHeight = bottom - top + 1;
+    if (top == 0 && newHeight == image.height) return image;
+    return img.copyCrop(image,
+        x: 0, y: top, width: image.width, height: newHeight);
   }
 
   /// Pads [image] on the right with solid white pixels until its width is a

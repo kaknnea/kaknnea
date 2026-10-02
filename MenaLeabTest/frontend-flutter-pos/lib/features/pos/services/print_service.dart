@@ -39,6 +39,7 @@ import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/receipt_models.dart';
 import '../screens/payment_screen.dart' show PaymentMethodX;
+import 'printing/escpos_receipt_builder.dart' show thermalCutBytes;
 import 'printing/khmer_pdf_font.dart';
 import 'printing/printer_pdf_format.dart';
 import 'printing/printer_profile.dart';
@@ -435,8 +436,7 @@ class PrintService {
       }
     }
 
-    bytes += generator.feed(2);
-    bytes += generator.cut();
+    bytes += thermalCutBytes(generator);
     return bytes;
   }
 
@@ -762,8 +762,7 @@ class PrintService {
       row(labels.method, methodLabel);
     }
 
-    bytes += generator.feed(2);
-    bytes += generator.cut();
+    bytes += thermalCutBytes(generator);
     return bytes;
   }
 
@@ -864,17 +863,27 @@ class PrintService {
         : format.availableWidth;
     if (contentWidth <= 0 || decoded.width <= 0) return format;
 
-    final contentHeight = contentWidth * decoded.height / decoded.width;
-    final verticalPadding = forWindowsDriver ? 24.0 : 0.0;
-    final neededHeight = contentHeight + verticalPadding;
+    // Windows driver page: exactly the bitmap's height — no extra padding and
+    // no minimum length. The bitmap already carries its own small top/bottom
+    // margin (see ReceiptBitmapRenderer.trimVerticalWhitespace), so any
+    // further paper is blank space before the cut. A short slip used to be
+    // padded up to the default page length (80.5mm) plus 24pt. Other page
+    // formats (open-ended rolls, formats with their own margins) still only
+    // ever grow.
+    final neededHeight = contentWidth * decoded.height / decoded.width;
 
-    if (!neededHeight.isFinite || neededHeight <= format.height) return format;
+    if (!neededHeight.isFinite || neededHeight <= 0) return format;
+    if (forWindowsDriver
+        ? (neededHeight - format.height).abs() < 0.01
+        : neededHeight <= format.height) {
+      return format;
+    }
 
     if (kDebugMode) {
-      debugPrint('[Print] receipt page grown to fit the receipt: '
+      debugPrint('[Print] receipt page sized to the receipt: '
           '${(format.height / PdfPageFormat.mm).toStringAsFixed(1)}mm -> '
           '${(neededHeight / PdfPageFormat.mm).toStringAsFixed(1)}mm '
-          '(${decoded.height}px tall raster) so the text is not shrunk');
+          '(${decoded.height}px tall raster)');
     }
 
     // Preserve the page's own width and margins; only the length changes.

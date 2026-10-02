@@ -117,8 +117,11 @@ pw.Widget fitReceiptContentForPrint(
   pw.Widget content, {
   double edgePaddingPoints = 12,
 }) {
+  // Horizontal only: the side padding keeps the qty/price column off the
+  // head's dead border. Vertical padding just adds blank paper above the
+  // header and below the footer.
   return pw.Padding(
-    padding: pw.EdgeInsets.all(edgePaddingPoints),
+    padding: pw.EdgeInsets.symmetric(horizontal: edgePaddingPoints),
     child: content,
   );
 }

@@ -319,4 +319,51 @@ void main() {
       expect(find.text(_slip().labels.qty), findsNWidgets(2));
     });
   });
+
+  group('an item name with no spaces to wrap at', () {
+    // Reported from real hardware: a single unbroken run of characters with
+    // nowhere to naturally break (a long SKU-like name, or a repeated
+    // character like "aaaaaaaaaaaaaaaaaaa") printed with the Qty column
+    // missing entirely — while a Khmer name, also one unbroken "word" by the
+    // same definition, printed fine. Both go through the same bitmap
+    // renderer; the difference was the item name wrapping across the
+    // `_Text` widget's default 2 lines. Fixed by capping the ticket slip's
+    // item name to a single line, same as its fixed-height Qty column
+    // neighbor — see `_Text.maxLines`.
+    ReceiptViewModel longNameSlip() => ReceiptViewModel(
+          language: AppLanguage.en,
+          businessName: 'KAKNNEA POS',
+          invoiceNumber: 'TKT-2026-00099',
+          date: '30/09/2026',
+          time: '16:21:56',
+          tableNumber: 'T1',
+          orderMode: OrderMode.dineIn,
+          lines: const [
+            ReceiptLineViewModel(
+                name: 'aaaaaaaaaaaaaaaaaaa', qty: 1, unitPrice: 1, lineTotal: 1),
+          ],
+          subtotal: 1,
+          total: 1,
+          footer: 'Thank you',
+          isBill: true,
+          isDineIn: true,
+          isTicketSlip: true,
+          labels: ReceiptLabels.fromL10n(_l10n),
+        );
+
+    testWidgets('still shows the Qty value next to it', (tester) async {
+      await _pump(tester, longNameSlip());
+
+      expect(find.textContaining('aaaaaaaaaaaaaaaaaaa'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget,
+          reason: 'the quantity must survive a name with no wrap point');
+    });
+
+    testWidgets('the name itself is capped to a single line', (tester) async {
+      await _pump(tester, longNameSlip());
+
+      final nameFinder = find.textContaining('aaaaaaaaaaaaaaaaaaa');
+      expect(tester.widget<Text>(nameFinder).maxLines, 1);
+    });
+  });
 }

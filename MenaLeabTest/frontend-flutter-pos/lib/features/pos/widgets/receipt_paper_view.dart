@@ -638,7 +638,9 @@ class ReceiptContent extends StatelessWidget {
           children: [
             _itemColumns(
               leading: _Text(line.name, t.itemName,
-                  bold: PrintTextRole.itemName.isBold, boost: false),
+                  bold: PrintTextRole.itemName.isBold,
+                  boost: false,
+                  maxLines: 1),
               qty: line.qty.toStringAsFixed(0),
               // No amount — see this method's doc comment.
               amount: '',
@@ -819,7 +821,9 @@ class ReceiptContent extends StatelessWidget {
             children: [
               _itemColumns(
                 leading: _Text(line.name, t.itemName,
-                    bold: PrintTextRole.itemName.isBold, boost: false),
+                    bold: PrintTextRole.itemName.isBold,
+                    boost: false,
+                    maxLines: 1),
                 qty: line.qty.toStringAsFixed(0),
                 amount: '',
                 t: t,
@@ -1119,6 +1123,17 @@ class _Text extends StatelessWidget {
   /// giving it a fixed width (see `_buildRow`'s `Flexible(flex: 0)`).
   final bool ellipsize;
 
+  /// How many lines [ellipsize] gets before truncating. Defaults to `2`
+  /// (the original behavior). Pass `1` for a name that sits in a single
+  /// fixed-height row next to another column (e.g. the ticket slip's
+  /// Item/Qty row) — a name with no spaces to wrap at (a long SKU-like
+  /// string, or a single long word) has nowhere safe to break across two
+  /// lines, and this app has seen that produce unreliable layout in the
+  /// off-screen rasterizer specifically (the on-screen preview is fine;
+  /// whatever's fragile is in the raster pass). One line sidesteps the
+  /// wrapping decision entirely — long names simply ellipsize instead.
+  final int maxLines;
+
   const _Text(this.data, this.size,
       {this.bold = false,
       this.color,
@@ -1126,14 +1141,15 @@ class _Text extends StatelessWidget {
       this.align = TextAlign.left,
       this.letterSpacing = 0.0,
       this.boost = true,
-      this.ellipsize = true});
+      this.ellipsize = true,
+      this.maxLines = 2});
 
   @override
   Widget build(BuildContext context) {
     final widget = Text(
       data,
       textAlign: align,
-      maxLines: ellipsize ? 2 : null,
+      maxLines: ellipsize ? maxLines : null,
       overflow: ellipsize ? TextOverflow.ellipsis : TextOverflow.visible,
       softWrap: ellipsize,
       style: TextStyle(

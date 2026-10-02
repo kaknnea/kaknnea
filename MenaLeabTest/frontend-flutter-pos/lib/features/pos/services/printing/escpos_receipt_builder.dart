@@ -20,26 +20,31 @@ const int kThermalCutFeedLines = 4;
 /// is printed, to cut the 10-15mm the cutter blade sits below the print head
 /// (that stretch of paper is otherwise blank at the top of every receipt).
 ///
-/// At 203 DPI, 8 dots = 1mm. Calibration: 40 ≈ 5mm, 64 ≈ 8mm, 80 ≈ 10mm,
-/// 96 ≈ 12mm (current). 0 turns the command off completely — set it to 0 to
-/// revert instantly if paper jams, slips, or fails to feed.
+/// At 203 DPI, 8 dots = 1mm. Calibration: 40 ≈ 5mm, 64 ≈ 8mm (current), 80 ≈
+/// 10mm. 0 turns the command off completely — set it to 0 to revert instantly
+/// if paper jams, slips, or fails to feed.
+///
+/// Changing this to 96 together with a partial cut ([kThermalCutCommand]
+/// `1D 56 01 00`) made the ZKP8008 print a whole receipt as garbage text over
+/// Windows raw printing; 64 with the full cut works. Which of the two caused it
+/// was not isolated, so change them one at a time and test each.
 ///
 /// Not every printer implements `ESC j` as a reverse feed (some ignore it,
 /// some feed FORWARD instead), and most thermal mechanisms can only retract a
 /// little. If a receipt gets MORE blank paper at the top, set this to 0.
 /// Only the raw ESC/POS transports (Bluetooth/USB/network/Windows raw) send it;
 /// the PDF-driver path has no such command.
-const int kReverseFeedDots = 96;
+const int kReverseFeedDots = 64;
 
 /// `ESC j n` — print and reverse feed [dots] dots, or nothing when [dots] is
 /// 0 or less. [dots] is clamped to the command's 0-255 range.
 List<int> reverseFeedBytes(int dots) =>
     dots <= 0 ? const [] : [0x1B, 0x6A, dots > 255 ? 255 : dots];
 
-/// `GS V 1` (partial cut) followed by a NUL, which every ESC/POS printer
-/// ignores. A partial cut leaves a small uncut hinge, so tickets stay joined
-/// until torn off.
-const List<int> kThermalCutCommand = [0x1D, 0x56, 0x01, 0x00];
+/// `GS V 0` — full cut, the command this printer is known to print correctly
+/// with. A partial cut with a trailing NUL (`1D 56 01 00`) was tried and the
+/// next job printed as garbage text.
+const List<int> kThermalCutCommand = [0x1D, 0x56, 0x30];
 
 /// Forward feed of [kThermalCutFeedLines] lines, then the cut — replacing
 /// `generator.cut()`, which always feeds a hardcoded 5 lines and can't be

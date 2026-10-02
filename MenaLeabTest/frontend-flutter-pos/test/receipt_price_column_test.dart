@@ -201,13 +201,13 @@ void main() {
             ReceiptLineViewModel(
                 name: 'Long product name ភេសជ្ជៈដបធំ',
                 qty: 12,
-                unitPrice: 999999,
-                lineTotal: 11999988),
+                unitPrice: 99999999,
+                lineTotal: 1199999988),
           ]),
           asPrinted: true);
 
       expect(find.text('Price'), findsNothing);
-      expect(find.text('៛11,999,988'), findsWidgets,
+      expect(find.text('៛1,199,999,988'), findsWidgets,
           reason: 'the line total (and grand total) must still be printed');
       expect(find.text('Total'), findsWidgets);
     });

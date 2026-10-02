@@ -125,11 +125,12 @@ class ReceiptTypography {
   ///    not their labels' other summary rows (Paid/Change/Cash Received/
   ///    adjustments/credit), which stay on [summaryValue], unscaled — print
   ///    at [ReceiptPrintScale.totalValue] (20% smaller).
-  ///  - The item name column prints at [ReceiptPrintScale.itemName] (10%
+  ///  - The item name column prints at [ReceiptPrintScale.itemName] and the
+  ///    Qty/Price/Total values at [ReceiptPrintScale.itemValues] (both 20%
   ///    smaller).
-  ///  - Everything else — business title, item qty/total, non-Subtotal/
-  ///    Total summary VALUES, the main "Thank you" footer line — is
-  ///    unchanged from [from].
+  ///  - Everything else — business title, non-Subtotal/Total summary
+  ///    VALUES, the main "Thank you" footer line — is unchanged from
+  ///    [from].
   /// Never used for the on-screen preview itself; only opted into by the
   /// print pipeline via [PrinterPaperSizeReceiptTypography.receiptTypography]
   /// `forPrint: true`.
@@ -140,8 +141,8 @@ class ReceiptTypography {
         metadataValue: f.body * ReceiptPrintScale.metadataLabel,
         tableHeader: f.tableColumn * ReceiptPrintScale.tableColumn,
         itemName: f.body * ReceiptPrintScale.itemName,
-        itemQty: f.body,
-        itemPrice: f.body,
+        itemQty: f.body * ReceiptPrintScale.itemValues,
+        itemPrice: f.body * ReceiptPrintScale.itemValues,
         itemNote: f.body,
         summaryLabel: f.totals * ReceiptPrintScale.summaryLabel,
         summaryValue: f.totals,
@@ -175,8 +176,13 @@ class ReceiptPrintScale {
   /// Paid/Change) stays deliberately unscaled.
   static const double summaryLabel = 0.7;
 
-  /// Line-item name column. 90% of base (a 10% reduction).
-  static const double itemName = 0.9;
+  /// Line-item name column. 80% of base (a 20% reduction).
+  static const double itemName = 0.8;
+
+  /// Line-item Qty, Price and line-Total values
+  /// ([ReceiptTypography.itemQty]/[ReceiptTypography.itemPrice]). 80% of base,
+  /// matching [itemName] so a row reads as one size.
+  static const double itemValues = 0.8;
 
   /// Metadata row — both LABEL and VALUE sides (Invoice No./Date/Time/
   /// Cashier). 70% of base.

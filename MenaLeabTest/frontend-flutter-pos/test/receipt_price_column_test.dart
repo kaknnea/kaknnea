@@ -173,6 +173,40 @@ void main() {
     });
   });
 
+  group('item name column', () {
+    testWidgets('is limited so the money columns get the space',
+        (tester) async {
+      await _pump(
+          tester,
+          _receipt(const [
+            ReceiptLineViewModel(
+                name: 'ABC Cola', qty: 1, unitPrice: 25000, lineTotal: 25000),
+            ReceiptLineViewModel(
+                name: 'ABC Water', qty: 1, unitPrice: 28000, lineTotal: 28000),
+          ]),
+          asPrinted: true);
+
+      // The Qty column starts right after the name column (5px gap).
+      final nameWidth = tester.getTopLeft(find.text('Qty')).dx - 5;
+      expect(nameWidth, lessThanOrEqualTo(282 * 0.35 + 1));
+    });
+
+    testWidgets('Total gets a wider column than Price', (tester) async {
+      await _pump(
+          tester,
+          _receipt(const [
+            ReceiptLineViewModel(
+                name: 'ABC Cola', qty: 1, unitPrice: 25000, lineTotal: 25000),
+            ReceiptLineViewModel(
+                name: 'ABC Water', qty: 1, unitPrice: 28000, lineTotal: 28000),
+          ]),
+          asPrinted: true);
+
+      expect(tester.getSize(find.text('Total').first).width,
+          greaterThan(tester.getSize(find.text('Price')).width));
+    });
+  });
+
   group('at real print size', () {
     testWidgets('a typical receipt still gets the Price column',
         (tester) async {

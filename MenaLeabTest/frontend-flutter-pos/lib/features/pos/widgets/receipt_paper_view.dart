@@ -217,6 +217,17 @@ class _ItemColumnWidths extends InheritedWidget {
   }
 }
 
+/// Share of the receipt width the item-name column is limited to when a Price
+/// column is shown. Whatever the name would otherwise take beyond this is
+/// handed to the money columns ([_totalColumnShareOfSpare] of it to Total, the
+/// rest to Price) so the numbers have breathing room instead of sitting tight
+/// against each other beside a wide, mostly empty name column.
+const double _nameColumnShare = 0.35;
+
+/// Fraction of the freed space that goes to the Total column; Price gets the
+/// remainder.
+const double _totalColumnShareOfSpare = 0.65;
+
 /// Smallest item-name column, in logical pixels, that still lets a Price column
 /// be shown. Money columns are never shrunk (a truncated number is a wrong
 /// number), so below this the Price column is dropped for that receipt.
@@ -701,10 +712,21 @@ class ReceiptContent extends StatelessWidget {
       final fixed =
           _qtyColumnWidthFor(c.maxWidth) + _itemQtyGap + _qtyAmountGap * 2;
       final nameRoom = c.maxWidth - fixed - priceWidth - amountWidth;
+      final showPrice = nameRoom >= _minNameColumnWidth;
+      var price = priceWidth;
+      var amount = amountWidth;
+      if (showPrice) {
+        final spare = nameRoom -
+            (c.maxWidth * _nameColumnShare).clamp(_minNameColumnWidth, c.maxWidth);
+        if (spare > 0) {
+          amount += spare * _totalColumnShareOfSpare;
+          price += spare * (1 - _totalColumnShareOfSpare);
+        }
+      }
       return _ItemColumnWidths(
-        price: priceWidth,
-        amount: amountWidth,
-        showPrice: nameRoom >= _minNameColumnWidth,
+        price: price,
+        amount: amount,
+        showPrice: showPrice,
         child: column,
       );
     });

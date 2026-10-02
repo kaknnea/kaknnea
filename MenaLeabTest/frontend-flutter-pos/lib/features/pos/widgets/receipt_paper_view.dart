@@ -337,7 +337,7 @@ class ReceiptContent extends StatelessWidget {
         //  cashier can identify the order at a glance, separate from the
         //  smaller plain metadata row every receipt already has.
         // ═══════════════════════════════════════════
-        if (receipt.isBill && receipt.tableNumber != null) ...[
+        if (receipt.isBill && receipt.tableDisplayValue != null) ...[
           _billTableBanner(receipt, labels, t),
           const _Spacer(10),
         ],
@@ -356,8 +356,8 @@ class ReceiptContent extends StatelessWidget {
         if (receipt.customerName != null)
           _info(labels.customer, receipt.customerName!, t,
               role: PrintTextRole.cashier),
-        if (receipt.tableNumber != null)
-          _info(labels.table, receipt.tableNumber!, t,
+        if (receipt.tableDisplayValue != null)
+          _info(labels.table, receipt.tableDisplayValue!, t,
               role: PrintTextRole.cashier),
         // Order type on every document — the pre-payment bill, the paid
         // receipt, and a reprint from the receipts history — so the same
@@ -402,24 +402,6 @@ class ReceiptContent extends StatelessWidget {
                 child: _Text(labels.emptyCart, t.itemName,
                     bold: PrintTextRole.itemName.isBold, boost: false)),
           )
-        else if (receipt.tableGroups != null)
-          ...List.generate(receipt.tableGroups!.length, (i) {
-            final table = receipt.tableGroups![i];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (i > 0) ...[const _Spacer(5), _solid, const _Spacer(5)],
-                _Text(
-                    '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'
-                        .trim(),
-                    t.itemName,
-                    bold: true,
-                    boost: false),
-                const _Spacer(6),
-                ..._buildTicketGroups(table.tickets, receipt, t),
-              ],
-            );
-          })
         else if (receipt.ticketGroups != null)
           ..._buildTicketGroups(receipt.ticketGroups!, receipt, t)
         else if (receipt.roundGroups != null)
@@ -952,7 +934,7 @@ class ReceiptContent extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _Text(receipt.tableNumber!.toUpperCase(), t.businessInfo,
+          _Text(receipt.tableDisplayValue!.toUpperCase(), t.businessInfo,
               bold: PrintTextRole.body.isBold,
               align: TextAlign.center,
               letterSpacing: 1.0,

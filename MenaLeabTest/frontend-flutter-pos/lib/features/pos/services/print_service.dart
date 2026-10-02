@@ -1339,7 +1339,7 @@ class PrintService {
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
 
         // ── Table / order type (pre-payment bill only) ──
-        if (r.isBill && r.tableNumber != null) ...[
+        if (r.isBill && r.tableDisplayValue != null) ...[
           _billTableBanner(r, labels, t),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
         ],
@@ -1353,8 +1353,8 @@ class PrintService {
         if (r.cashierName != null)
           _metadataRow(labels.cashier, r.cashierName!, t,
               role: PrintTextRole.cashier),
-        if (r.tableNumber != null)
-          _metadataRow(labels.table, r.tableNumber!, t,
+        if (r.tableDisplayValue != null)
+          _metadataRow(labels.table, r.tableDisplayValue!, t,
               role: PrintTextRole.cashier),
         // Order type on every document — pre-payment bill, paid receipt and
         // reprint alike (see [ReceiptViewModel.orderMode]).
@@ -1409,22 +1409,6 @@ class PrintService {
                   fontWeight: _weightFor(PrintTextRole.itemName),
                   color: _grey),
               textAlign: pw.TextAlign.center)
-        else if (r.tableGroups != null)
-          ...r.tableGroups!.expand((table) sync* {
-            if (table != r.tableGroups!.first) {
-              yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
-              yield pw.Divider(
-                  color: PdfColors.black, thickness: 0.75, height: 1);
-              yield pw.SizedBox(height: ReceiptSpacing.sectionGap);
-            }
-            yield _clipped(
-                '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'
-                    .trim(),
-                pw.TextStyle(
-                    fontSize: t.itemName, fontWeight: pw.FontWeight.bold));
-            yield pw.SizedBox(height: ReceiptSpacing.smallGap);
-            yield* _ticketGroupsPdf(table.tickets, r, t);
-          })
         else if (r.ticketGroups != null)
           ..._ticketGroupsPdf(r.ticketGroups!, r, t)
         else
@@ -1593,7 +1577,7 @@ class PrintService {
       child: pw.Column(
         children: [
           _clipped(
-              r.tableNumber!.toUpperCase(),
+              r.tableDisplayValue!.toUpperCase(),
               pw.TextStyle(
                   fontSize: t.businessInfo,
                   fontWeight: _weightFor(PrintTextRole.body)),

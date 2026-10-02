@@ -294,8 +294,8 @@ class EscPosReceiptBuilder {
           roleSize: base.subHeader);
     }
     bytes += generator.hr();
-    if (receipt.isBill && receipt.tableNumber != null) {
-      line(receipt.tableNumber!.toUpperCase(),
+    if (receipt.isBill && receipt.tableDisplayValue != null) {
+      line(receipt.tableDisplayValue!.toUpperCase(),
           align: PosAlign.center, roleSize: base.subHeader);
       if (receipt.isDineIn) {
         line((receipt.orderModeLabel ?? labels.dineIn).toUpperCase(),
@@ -311,8 +311,8 @@ class EscPosReceiptBuilder {
     if (receipt.customerName != null) {
       line(receipt.customerName!, role: PrintTextRole.cashier);
     }
-    if (receipt.tableNumber != null) {
-      line(receipt.tableNumber!, role: PrintTextRole.cashier);
+    if (receipt.tableDisplayValue != null) {
+      line(receipt.tableDisplayValue!, role: PrintTextRole.cashier);
     }
     // Order type on every document — pre-payment bill, paid receipt and
     // reprint alike — so the same sale reads the same way wherever it's
@@ -337,18 +337,14 @@ class EscPosReceiptBuilder {
       if (l.note != null) line('  ${l.note}', role: PrintTextRole.body);
     }
 
-    // One block per [ReceiptTicketGroup] — a reverse-video (white-on-black)
-    // ticket-number tag then its lines. No per-ticket Subtotal/Total — the
-    // only money on the document is the order's grand total below. See
-    // `ReceiptContent._buildTicketGroups` (on-screen widget) for the
-    // matching layout this mirrors. `reverse: true` is the actual thermal-
-    // printer equivalent of a black-fill tag — a real inverted print, not
-    // a simulated grey box — so it stays pure black-and-white ink.
+    // One block per [ReceiptTicketGroup] — its lines, with a dashed divider
+    // between groups (no ticket-number banner — see
+    // `ReceiptContent._buildTicketGroups`, the matching on-screen/PDF
+    // layout this mirrors). No per-ticket Subtotal/Total either — the only
+    // money on the document is the order's grand total below.
     void printTicketGroups(List<ReceiptTicketGroup> groups) {
       for (var i = 0; i < groups.length; i++) {
         final group = groups[i];
-        line(' ${group.ticketNumber ?? '${labels.ticket} ${i + 1}'} ',
-            reverse: true);
         for (final l in group.lines) {
           printLine(l);
         }
@@ -356,14 +352,7 @@ class EscPosReceiptBuilder {
       }
     }
 
-    if (receipt.tableGroups != null) {
-      for (final table in receipt.tableGroups!) {
-        if (table != receipt.tableGroups!.first) bytes += generator.hr();
-        line(
-            '${labels.table.toUpperCase()}  ${table.tableNumber ?? ''}'.trim());
-        printTicketGroups(table.tickets);
-      }
-    } else if (receipt.ticketGroups != null) {
+    if (receipt.ticketGroups != null) {
       printTicketGroups(receipt.ticketGroups!);
     } else {
       for (final l in receipt.lines) {

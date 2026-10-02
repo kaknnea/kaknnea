@@ -211,6 +211,7 @@ class ReceiptViewModel {
     this.cashierName,
     this.customerName,
     this.tableNumber,
+    this.combinedTableNumbers,
     required this.lines,
     this.ticketGroups,
     this.tableGroups,
@@ -259,19 +260,39 @@ class ReceiptViewModel {
   final String? cashierName;
   final String? customerName;
   final String? tableNumber;
+
+  /// Every table a combined MULTI-table bill settles together, e.g.
+  /// `["B1", "B2", "O1"]` — set only by [fromSessionBill]'s `tableSections`
+  /// on a priced (non-[isTicketSlip]) document, where [lines] is already the
+  /// cross-table MERGED list (see that factory). Null everywhere else,
+  /// including a single-table bill, which uses the plain [tableNumber] row
+  /// instead — read [tableDisplayValue] rather than this field directly.
+  final List<String>? combinedTableNumbers;
   final List<ReceiptLineViewModel> lines;
+
+  /// What the "Table" metadata row shows: every table on a combined
+  /// multi-table bill ([combinedTableNumbers], joined), or the single
+  /// [tableNumber] otherwise. One place for this so the three renderers
+  /// (on-screen, PDF, ESC/POS) can never disagree about which field wins.
+  String? get tableDisplayValue => combinedTableNumbers != null &&
+          combinedTableNumbers!.isNotEmpty
+      ? combinedTableNumbers!.join(', ')
+      : tableNumber;
 
   /// Set only on a combined "Pay Bill" receipt for a SINGLE table — [lines]
   /// grouped by underlying order, each with its own Subtotal/Discount/Total
   /// (see [ReceiptTicketGroup]). Null renders [lines] flat (or via
-  /// [roundGroups]), same as before this existed. Mutually exclusive with
-  /// [tableGroups] — a multi-table bill sets that instead, nesting ticket
-  /// groups one level deeper under each table.
+  /// [roundGroups]), same as before this existed.
   final List<ReceiptTicketGroup>? ticketGroups;
 
-  /// Set only on a combined MULTI-table "Pay Bill" receipt — each table's
-  /// own [ReceiptTicketGroup]s under a table heading. Takes precedence over
-  /// [ticketGroups]/[roundGroups] in every renderer when non-null.
+  /// Set only on a multi-table **ticket slip** (the no-prices kitchen
+  /// picking slip for several tables closing together) — each table's own
+  /// [ReceiptTicketGroup]s under a table heading, so the kitchen can still
+  /// tell which items came from which table and order. A priced multi-table
+  /// bill never sets this — see [combinedTableNumbers]/[lines] instead,
+  /// which merge identical items across tables rather than keeping every
+  /// table/order distinguishable, since nothing here needs to be traced back
+  /// once the document only shows a combined total.
   final List<ReceiptTableGroup>? tableGroups;
 
   final double subtotal;
@@ -770,6 +791,16 @@ class ReceiptViewModel {
     /// item/qtys belong.
     bool isTicketSlip = false,
   }) {
+    // A priced multi-table bill (every case except the kitchen ticket slip)
+    // merges identical items across tables and drops the per-table/per-ticket
+    // breakdown entirely — see [combinedTableNumbers] and [_mergeTableItems].
+    // The ticket slip keeps the full table/ticket breakdown: it has no prices
+    // to merge away and the kitchen still needs to know which table ordered
+    // what.
+    final isPricedMultiTable = tableSections != null &&
+        tableSections.isNotEmpty &&
+        !isTicketSlip;
+
     return ReceiptViewModel(
       language: language,
       businessName: businessName ?? l10n.appName,
@@ -791,12 +822,24 @@ class ReceiptViewModel {
       time: saleTime ?? '',
       cashierName: cashierName.isNotEmpty ? cashierName : null,
       tableNumber: tableNumber,
-      lines: items.map(_sessionBillLine).toList(),
+      combinedTableNumbers: isPricedMultiTable
+          ? {
+              for (final section in tableSections)
+                if (section.tableNumber != null &&
+                    section.tableNumber!.isNotEmpty)
+                  section.tableNumber!,
+            }.toList()
+          : null,
+      lines: isPricedMultiTable
+          ? _mergeTableItems(tableSections.expand((s) => s.items))
+          : items.map(_sessionBillLine).toList(),
       ticketGroups:
           tableSections == null && tickets != null && tickets.isNotEmpty
               ? tickets.map(_sessionBillTicketGroup).toList()
               : null,
-      tableGroups: tableSections != null && tableSections.isNotEmpty
+      tableGroups: tableSections != null &&
+              tableSections.isNotEmpty &&
+              isTicketSlip
           ? tableSections
               .map((section) => ReceiptTableGroup(
                     tableNumber: section.tableNumber,
@@ -837,6 +880,46 @@ ReceiptLineViewModel _sessionBillLine(DiningSessionBillItem item) =>
       modifierSummary: item.modifierSummary,
       note: item.note,
     );
+
+/// Merges a priced multi-table bill's [items] (every table's own items,
+/// already concatenated) into one flat, order-preserving list — two items
+/// combine into a single line with their quantities and totals summed when
+/// they are otherwise indistinguishable on paper: same product, same unit
+/// price, same modifiers, same note. An item with no [DiningSessionBillItem
+/// .productId] (the backend omits it in some older rows) never merges with
+/// anything else, not even another productId-less item — name alone isn't a
+/// reliable match key, since two differently-priced items can share a
+/// display name.
+///
+/// This is what lets "Table B1: Fried Rice x1" and "Table B2: Fried Rice x1"
+/// print as one "Fried Rice x2" line instead of two separate ones once the
+/// per-table breakdown is gone — see [ReceiptViewModel.combinedTableNumbers].
+List<ReceiptLineViewModel> _mergeTableItems(
+    Iterable<DiningSessionBillItem> items) {
+  final merged = <Object, ReceiptLineViewModel>{};
+  var unkeyedIndex = 0;
+  for (final item in items) {
+    final line = _sessionBillLine(item);
+    final key = item.productId == null
+        ? unkeyedIndex++
+        : (item.productId, line.unitPrice, line.modifierSummary, line.note);
+    final existing = merged[key];
+    merged[key] = existing == null
+        ? line
+        : ReceiptLineViewModel(
+            name: existing.name,
+            qty: existing.qty + line.qty,
+            unitPrice: existing.unitPrice,
+            lineTotal: existing.lineTotal + line.lineTotal,
+            basePrice: existing.basePrice,
+            modifierAmount: existing.modifierAmount,
+            modifierSummary: existing.modifierSummary,
+            note: existing.note,
+            roundId: existing.roundId,
+          );
+  }
+  return merged.values.toList();
+}
 
 /// Strips the "TKT-" prefix `BillTicketSummary.saleNumber` always carries
 /// (it's the backend's raw order-numbering scheme) before it goes on the

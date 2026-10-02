@@ -652,6 +652,9 @@ public class SaleService {
             throw new ApiException("Cannot pay credit sale");
         }
         if ("PAID".equals(sale.getStatus()) || sale.getPaidAmount().compareTo(sale.getGrandTotal()) >= 0) {
+            if (closeSessionIfSettled && "PAID".equals(sale.getStatus())) {
+                closeSessionIfFullySettled(sale);
+            }
             return toResponse(sale);
         }
         validateSaleStockAvailable(sale);
@@ -762,19 +765,33 @@ public class SaleService {
      */
     private void closeSessionIfFullySettled(Sale sale) {
         DiningSession session = sale.getDiningSession();
-        if (session == null || !"OPEN".equals(session.getStatus())) {
-            return;
+        if (session != null && "OPEN".equals(session.getStatus())) {
+            List<Sale> sessionSales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
+            // Same "still claims the table" statuses as
+            // SaleRepository#countActiveByTableIdExcluding (HOLD/IN_PROGRESS/
+            // DRAFT) — billableSales alone only sees HOLD, so a sibling order
+            // checked out into a cart (IN_PROGRESS) or mid-charge (DRAFT)
+            // looked settled and the session closed under it, after which
+            // that sibling's own payment hit the not-OPEN guard and never
+            // freed the table.
+            boolean anotherOrderStillOpen = sessionSales.stream()
+                    .anyMatch(s -> !s.getId().equals(sale.getId()) && isStillOpenOrder(s));
+            if (!anotherOrderStillOpen) {
+                try {
+                    diningSessionService.closeSession(session.getId());
+                } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
+                    // Already closed by a concurrent session-level pay/credit (or another
+                    // per-Sale settlement racing this one) — nothing left to do.
+                }
+            }
         }
-        List<Sale> sessionSales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
-        if (!diningSessionService.billableSales(sessionSales).isEmpty()) {
-            return;
-        }
-        try {
-            diningSessionService.closeSession(session.getId());
-        } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
-            // Already closed by a concurrent session-level pay/credit (or another
-            // per-Sale settlement racing this one) — nothing left to do.
-        }
+        // Also self-heals a table left OCCUPIED by an already-closed session.
+        diningSessionService.freeTableIfNoOtherOpenSession(sale.getTable());
+    }
+
+    private static boolean isStillOpenOrder(Sale s) {
+        return ("HOLD".equals(s.getStatus()) || "IN_PROGRESS".equals(s.getStatus()) || "DRAFT".equals(s.getStatus()))
+                && !"REJECTED".equals(s.getAcceptanceStatus());
     }
 
     /** One session's still-open bill, validated as payable and gathered once — shared by the single- and combined-table payment flows below. */

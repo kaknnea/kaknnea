@@ -202,7 +202,7 @@ public class DiningSessionService {
      * available, then Hold fails with 'already in use by another open
      * ticket'."
      */
-    private void freeTableIfNoOtherOpenSession(RestaurantTable table) {
+    void freeTableIfNoOtherOpenSession(RestaurantTable table) {
         if (table == null || !"OCCUPIED".equals(table.getStatus())) {
             return;
         }

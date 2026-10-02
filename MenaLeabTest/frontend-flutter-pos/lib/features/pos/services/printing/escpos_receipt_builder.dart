@@ -10,35 +10,42 @@ import 'receipt_bitmap_renderer.dart';
 import 'receipt_view_model.dart';
 
 /// Blank lines fed before the cutter fires. The auto-cutter blade sits a fixed
-/// distance below the print head, so the last printed row has to be fed past
-/// it first; raise this by one if a blade ever clips the last line.
-const int kThermalCutFeedLines = 2;
+/// distance below the print head (~15mm), so the last printed row has to be
+/// fed past it first. 2 lines (~7.5mm) was too few: the blade sliced through
+/// the last item row and its top reappeared on the next ticket. 4 lines
+/// (~15mm) clears it; lower it only if the cut stops clipping text sooner.
+const int kThermalCutFeedLines = 4;
 
 /// Dots of paper to pull BACK into the printer (`ESC j n`) before the receipt
 /// is printed, to cut the 10-15mm the cutter blade sits below the print head
 /// (that stretch of paper is otherwise blank at the top of every receipt).
 ///
-/// At 203 DPI, 8 dots = 1mm. Calibration: 40 ≈ 5mm, 64 ≈ 8mm (starting
-/// point), 80 ≈ 10mm (maximum safe). 0 turns the command off completely — set
-/// it to 0 to revert instantly if paper jams, slips, or fails to feed.
+/// At 203 DPI, 8 dots = 1mm. Calibration: 40 ≈ 5mm, 64 ≈ 8mm, 80 ≈ 10mm,
+/// 96 ≈ 12mm (current). 0 turns the command off completely — set it to 0 to
+/// revert instantly if paper jams, slips, or fails to feed.
 ///
 /// Not every printer implements `ESC j` as a reverse feed (some ignore it,
 /// some feed FORWARD instead), and most thermal mechanisms can only retract a
 /// little. If a receipt gets MORE blank paper at the top, set this to 0.
 /// Only the raw ESC/POS transports (Bluetooth/USB/network/Windows raw) send it;
 /// the PDF-driver path has no such command.
-const int kReverseFeedDots = 64;
+const int kReverseFeedDots = 96;
 
 /// `ESC j n` — print and reverse feed [dots] dots, or nothing when [dots] is
 /// 0 or less. [dots] is clamped to the command's 0-255 range.
 List<int> reverseFeedBytes(int dots) =>
     dots <= 0 ? const [] : [0x1B, 0x6A, dots > 255 ? 255 : dots];
 
-/// Feed + full cut, replacing `generator.cut()`, which always feeds a
-/// hardcoded 5 lines first (~19mm of blank paper) and can't be configured.
-/// `GS V 0` is the exact command that method sends.
+/// `GS V 1` (partial cut) followed by a NUL, which every ESC/POS printer
+/// ignores. A partial cut leaves a small uncut hinge, so tickets stay joined
+/// until torn off.
+const List<int> kThermalCutCommand = [0x1D, 0x56, 0x01, 0x00];
+
+/// Forward feed of [kThermalCutFeedLines] lines, then the cut — replacing
+/// `generator.cut()`, which always feeds a hardcoded 5 lines and can't be
+/// configured. The feed is what carries the last printed row past the blade.
 List<int> thermalCutBytes(Generator generator) =>
-    [...generator.feed(kThermalCutFeedLines), 0x1D, 0x56, 0x30];
+    [...generator.feed(kThermalCutFeedLines), ...kThermalCutCommand];
 
 /// Builds the raw ESC/POS byte stream for a [ReceiptViewModel], ready to
 /// hand to any [PrinterTransport].

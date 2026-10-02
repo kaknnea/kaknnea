@@ -25,7 +25,6 @@ class _FakeBitmapRenderer extends ReceiptBitmapRenderer {
       img.Image(width: paperSize.dotWidth, height: 24);
 }
 
-const _cutCommand = [0x1D, 0x56, 0x30];
 
 bool _endsWith(List<int> bytes, List<int> tail) {
   if (bytes.length < tail.length) return false;
@@ -56,8 +55,11 @@ void main() {
 
       final bytes = thermalCutBytes(generator);
 
-      expect(bytes, [...generator.feed(kThermalCutFeedLines), ..._cutCommand]);
-      expect(kThermalCutFeedLines, lessThanOrEqualTo(2));
+      expect(bytes,
+          [...generator.feed(kThermalCutFeedLines), ...kThermalCutCommand]);
+      expect(kThermalCutCommand, [0x1D, 0x56, 0x01, 0x00]);
+      // ~15mm: enough for the last row to clear the blade (2 lines sliced it).
+      expect(kThermalCutFeedLines, greaterThanOrEqualTo(4));
     });
 
     test('is shorter than the library cut(), which feeds 5 lines', () async {
@@ -200,7 +202,7 @@ void main() {
     }
 
     test('reverseFeedBytes is ESC j n', () {
-      expect(reverseFeedBytes(64), [0x1B, 0x6A, 64]);
+      expect(reverseFeedBytes(96), [0x1B, 0x6A, 96]);
     });
 
     test('0 or less sends nothing, and the value is clamped to one byte', () {
@@ -209,8 +211,8 @@ void main() {
       expect(reverseFeedBytes(999), [0x1B, 0x6A, 255]);
     });
 
-    test('starts at 64 dots (~8mm)', () {
-      expect(kReverseFeedDots, 64);
+    test('is 96 dots (~12mm)', () {
+      expect(kReverseFeedDots, 96);
     });
 
     testWidgets('is sent after the reset and before the raster image',
@@ -219,7 +221,7 @@ void main() {
           tester, EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer()));
 
       final reset = indexOfSequence(bytes, [0x1B, 0x40]);
-      final reverse = indexOfSequence(bytes, [0x1B, 0x6A, 64]);
+      final reverse = indexOfSequence(bytes, [0x1B, 0x6A, 96]);
       final raster = indexOfSequence(bytes, [0x1D, 0x76, 0x30]);
       expect(reverse, greaterThan(reset));
       expect(reverse, lessThan(raster));

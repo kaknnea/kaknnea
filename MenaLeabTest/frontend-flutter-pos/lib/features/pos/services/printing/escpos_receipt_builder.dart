@@ -46,7 +46,22 @@ class EscPosReceiptBuilder {
       var bytes = <int>[];
       bytes += generator.reset();
 
-      if (receipt.containsKhmer || !_nativeTextIsAsciiSafe(receipt)) {
+      // Ticket slips always rasterize, even a pure-Latin one — see this
+      // class's own doc comment for why the fast native-text path exists at
+      // all (it's a throughput optimization for a full itemized receipt,
+      // potentially many lines, printed often). A ticket slip is the
+      // opposite: a handful of lines, printed occasionally, where the only
+      // thing that matters is that it comes out right. Real hardware has
+      // shown the native path unreliable for it in two unrelated ways — a
+      // `generator.row()`/`PosColumn` width bug that dropped the Qty column
+      // on an all-English slip, and (separately) a Latin-1 encoding mismatch
+      // that printed an item name as garbled placeholder glyphs instead of
+      // throwing or falling back. Both are specific to the raw-text path;
+      // the bitmap path (real Flutter text shaping → raster) has had neither
+      // problem anywhere else in this app, so the slip always takes it.
+      if (receipt.isTicketSlip ||
+          receipt.containsKhmer ||
+          !_nativeTextIsAsciiSafe(receipt)) {
         final image = await timePrintStage(
             'escposBitmapRender',
             () => bitmapRenderer.render(context, receipt, paperSize,

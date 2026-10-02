@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../providers/pos_ui_prefs_provider.dart';
 import '../services/settings_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
@@ -350,6 +351,28 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                               Text(context.l10n.posSettingsScreenPinSubtitle),
                           onChanged: (v) =>
                               setState(() => _requirePinForPos = v),
+                        ),
+                      ],
+                    ),
+                    // ── Table Sessions ──
+                    // The one section here that is *not* backend-backed: it is
+                    // a per-terminal display preference, saved the moment it is
+                    // toggled (see pos_ui_prefs_provider.dart) and therefore
+                    // not part of this screen's "Save" payload.
+                    _SectionCard(
+                      title: context.l10n.posSettingsScreenTableSessions,
+                      icon: Icons.table_restaurant_outlined,
+                      children: [
+                        SwitchListTile(
+                          value: ref.watch(showTableSessionNewOrderProvider),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                              context.l10n.posSettingsScreenShowNewOrderButton),
+                          subtitle: Text(context
+                              .l10n.posSettingsScreenShowNewOrderButtonHint),
+                          onChanged: (v) => ref
+                              .read(showTableSessionNewOrderProvider.notifier)
+                              .set(v),
                         ),
                       ],
                     ),

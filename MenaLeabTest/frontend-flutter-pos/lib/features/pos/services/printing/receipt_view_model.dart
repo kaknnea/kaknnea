@@ -838,9 +838,19 @@ ReceiptLineViewModel _sessionBillLine(DiningSessionBillItem item) =>
       note: item.note,
     );
 
+/// Strips the "TKT-" prefix `BillTicketSummary.saleNumber` always carries
+/// (it's the backend's raw order-numbering scheme) before it goes on the
+/// per-ticket banner — the banner already sits directly above that ticket's
+/// own lines, so the number alone (e.g. "2026-00022") identifies it without
+/// repeating a prefix that reads as a stray word on the printed/previewed
+/// bill. Left untouched when it doesn't start with "TKT" (future-proof
+/// against the backend ever using a different scheme here).
+String? _ticketBannerNumber(String? saleNumber) =>
+    saleNumber?.replaceFirst(RegExp(r'^TKT-?', caseSensitive: false), '');
+
 ReceiptTicketGroup _sessionBillTicketGroup(BillTicketSummary ticket) =>
     ReceiptTicketGroup(
-      ticketNumber: ticket.saleNumber,
+      ticketNumber: _ticketBannerNumber(ticket.saleNumber),
       lines: ticket.items.map(_sessionBillLine).toList(),
       subtotal: ticket.subtotal,
       discountAmount: ticket.discountAmount,

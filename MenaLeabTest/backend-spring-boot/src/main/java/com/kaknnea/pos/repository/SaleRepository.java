@@ -252,16 +252,30 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
    * table stuck OCCUPIED/"IN USE" forever, even after every other order on
    * it has been paid and its dining session closed, since nothing else
    * ever changes that rejected Sale's status away from HOLD.
+   *
+   * <p>DRAFT is deliberately NOT counted: it only exists for the moment
+   * between tapping Charge and finishing payment, so an abandoned one (app
+   * closed, payment cancelled) must never lock the table. See
+   * {@link #findAbandonedDraftIds}.
    */
   @Query("""
       select count(s) from Sale s
       where s.table.id = :tableId
         and (:excludeSaleId is null or s.id <> :excludeSaleId)
-        and s.status in ('HOLD','IN_PROGRESS','DRAFT')
+        and s.status in ('HOLD','IN_PROGRESS')
         and (s.acceptanceStatus is null or s.acceptanceStatus <> 'REJECTED')
       """)
   long countActiveByTableIdExcluding(@Param("tableId") Long tableId,
       @Param("excludeSaleId") Long excludeSaleId);
+
+  /** Unpaid DRAFT sales untouched since [cutoff] — candidates for the abandoned-draft sweep. */
+  @Query("""
+      select s.id from Sale s
+      where s.status = 'DRAFT'
+        and coalesce(s.paidAmount, 0) = 0
+        and coalesce(s.updatedAt, s.createdAt) < :cutoff
+      """)
+  List<Long> findAbandonedDraftIds(@Param("cutoff") Instant cutoff);
 
   @Query("""
       select s from Sale s

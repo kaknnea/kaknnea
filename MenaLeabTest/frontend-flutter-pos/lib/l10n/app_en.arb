@@ -1879,7 +1879,10 @@
   "posSettingsScreenSecurity": "Security",
   "posSettingsScreenShowBarcodes": "Show barcodes",
   "posSettingsScreenShowCustomerInfo": "Show customer info",
+  "posSettingsScreenShowNewOrderButton": "Show \"New order\" button on table sessions",
+  "posSettingsScreenShowNewOrderButtonHint": "The + button on an occupied table's Held Tickets card that starts another order for that table. Off by default; this device only.",
   "posSettingsScreenStockAlerts": "Stock Alerts",
+  "posSettingsScreenTableSessions": "Table Sessions",
   "receiptsScreenBaseWithUnit": "Base: {amount}/{unit}",
   "@receiptsScreenBaseWithUnit": {
     "placeholders": {
@@ -2478,6 +2481,15 @@
     }
   },
   "cartItemsListModifierLink": "Modifier",
+  "cartItemsListPrintItemTooltip": "Print this item to the kitchen now",
+  "cartItemsListPrintItemSuccess": "Printed {name}",
+  "@cartItemsListPrintItemSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
   "cartPanelCancelTicketTitle": "Cancel ticket",
   "cartPanelCancelTicketMessage": "Are you sure you want to cancel Ticket #{ticketId}? This cannot be undone.",
   "@cartPanelCancelTicketMessage": {

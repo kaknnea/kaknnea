@@ -3381,7 +3381,18 @@ class AppLocalizationsKm extends AppLocalizations {
   String get posSettingsScreenShowCustomerInfo => 'បង្ហាញព័ត៌មានអតិថិជន';
 
   @override
+  String get posSettingsScreenShowNewOrderButton =>
+      'បង្ហាញប៊ូតុង \"ការកម្មង់ថ្មី\" លើវគ្គតុ';
+
+  @override
+  String get posSettingsScreenShowNewOrderButtonHint =>
+      'ប៊ូតុង + លើកាតវិក្កយបត្ររួមរបស់តុដែលកំពុងប្រើ សម្រាប់ចាប់ផ្តើមការកម្មង់ថ្មីសម្រាប់តុនោះ។ លំនាំដើមបិទ; អនុវត្តតែលើឧបករណ៍នេះប៉ុណ្ណោះ។';
+
+  @override
   String get posSettingsScreenStockAlerts => 'ការជូនដំណឹងស្តុក';
+
+  @override
+  String get posSettingsScreenTableSessions => 'វគ្គតុ';
 
   @override
   String receiptsScreenBaseWithUnit(Object amount, Object unit) {
@@ -4045,6 +4056,15 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get cartItemsListModifierLink => 'ជម្រើសបន្ថែម';
+
+  @override
+  String get cartItemsListPrintItemTooltip =>
+      'បោះពុម្ពមុខម្ហូបនេះទៅផ្ទះបាយឥឡូវនេះ';
+
+  @override
+  String cartItemsListPrintItemSuccess(Object name) {
+    return 'បានបោះពុម្ព $name';
+  }
 
   @override
   String get cartPanelCancelTicketTitle => 'បោះបង់បញ្ជីទិញ';

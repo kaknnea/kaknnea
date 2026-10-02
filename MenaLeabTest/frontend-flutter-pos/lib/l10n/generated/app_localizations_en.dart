@@ -3370,7 +3370,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posSettingsScreenShowCustomerInfo => 'Show customer info';
 
   @override
+  String get posSettingsScreenShowNewOrderButton =>
+      'Show \"New order\" button on table sessions';
+
+  @override
+  String get posSettingsScreenShowNewOrderButtonHint =>
+      'The + button on an occupied table\'s Held Tickets card that starts another order for that table. Off by default; this device only.';
+
+  @override
   String get posSettingsScreenStockAlerts => 'Stock Alerts';
+
+  @override
+  String get posSettingsScreenTableSessions => 'Table Sessions';
 
   @override
   String receiptsScreenBaseWithUnit(Object amount, Object unit) {
@@ -4035,6 +4046,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cartItemsListModifierLink => 'Modifier';
+
+  @override
+  String get cartItemsListPrintItemTooltip =>
+      'Print this item to the kitchen now';
+
+  @override
+  String cartItemsListPrintItemSuccess(Object name) {
+    return 'Printed $name';
+  }
 
   @override
   String get cartPanelCancelTicketTitle => 'Cancel ticket';

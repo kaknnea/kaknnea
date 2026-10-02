@@ -759,13 +759,17 @@ class ReceiptContent extends StatelessWidget {
           const _Spacer(8),
         ],
 
-        // ── Ticket number. ──
-        Center(
-            child: _Text(receipt.invoiceNumber, t.businessInfo,
-                bold: PrintTextRole.body.isBold,
-                align: TextAlign.center,
-                letterSpacing: 0.5,
-                boost: false)),
+        // ── Ticket number — omitted when there isn't a real one yet (e.g. a
+        // single-item docket fired straight from the still-open cart, before
+        // the order has been held/submitted and assigned a number). ──
+        if (receipt.invoiceNumber.isNotEmpty) ...[
+          Center(
+              child: _Text(receipt.invoiceNumber, t.businessInfo,
+                  bold: PrintTextRole.body.isBold,
+                  align: TextAlign.center,
+                  letterSpacing: 0.5,
+                  boost: false)),
+        ],
 
         // ── Order status (Dine In / Takeaway / Delivery), when the order
         // carries one. Omitted rather than guessed when it does not. ──

@@ -17,6 +17,7 @@ import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/dining_session_provider.dart';
+import '../providers/pos_ui_prefs_provider.dart';
 import '../providers/table_selection_provider.dart';
 import '../screens/payment_screen.dart';
 import '../services/dining_session_service.dart';
@@ -105,6 +106,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
     // button rather than hiding one the store relies on.
     final kitchenSendEnabled =
         ref.watch(kitchenSendEnabledProvider).valueOrNull ?? true;
+    // Settings → POS Settings' "Show 'New order' button on table sessions"
+    // switch (device-local, defaults off — see
+    // [showTableSessionNewOrderProvider]'s doc comment).
+    final showNewOrderButton = ref.watch(showTableSessionNewOrderProvider);
 
     return HoverCard(
       margin: const EdgeInsets.only(bottom: 10),
@@ -172,7 +177,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (session.tableId != null) ...[
+                if (session.tableId != null && showNewOrderButton) ...[
                   IconButton(
                     tooltip: context.l10n.heldTicketsSessionNewOrderTooltip,
                     icon: Icon(Icons.add_circle_outline,

@@ -5,12 +5,69 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
+import '../providers/cart_provider.dart';
+import '../providers/table_selection_provider.dart';
+import '../services/print_service.dart';
+import '../services/printing/receipt_view_model.dart';
 import 'held_tickets_dialog.dart';
 import 'product_modifier_sheet.dart';
 import 'qty_stepper.dart';
+
+/// Fires [item] to the kitchen on its own, as a single-item picking slip —
+/// for the item that needs to start cooking now, before the rest of the
+/// order is finished and held/submitted. Reuses the same minimal
+/// "ticket slip" layout (table, order status, item/qty/modifiers/note, no
+/// prices — see [ReceiptViewModel.isTicketSlip]) every other picking slip in
+/// this app uses, built straight from the live, not-yet-held cart rather
+/// than a backend Sale, since one doesn't exist yet for an in-progress order.
+///
+/// The slip carries no ticket number (there is no Sale to number it after) —
+/// `receipt_paper_view.dart`'s ticket-slip layout omits that line entirely
+/// when [ReceiptViewModel.invoiceNumber] is empty.
+Future<void> _printItem(
+    BuildContext context, WidgetRef ref, CartItem item) async {
+  final l10n = AppLocalizations.of(context);
+  final language = ref.read(appLanguageProvider);
+  final cartState = ref.read(cartProvider);
+  final table = ref.read(tableSelectionProvider)?.tableNumber;
+
+  final receipt = ReceiptViewModel.fromCart(
+    language: language,
+    l10n: l10n,
+    items: [item],
+    total: item.lineTotal,
+    subtotal: item.lineTotal,
+    paidAmount: 0,
+    invoiceNumber: '',
+    tableNumber: table,
+    orderMode: cartState.orderMode,
+    isBill: true,
+    isDineIn: cartState.orderMode == OrderMode.dineIn,
+    isTicketSlip: true,
+  );
+
+  final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+        context,
+        receipt,
+        jobName: 'item_${item.id}',
+        scaleOffset: ref.read(printFontScaleOffsetProvider),
+      );
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(ok
+          ? context.l10n.cartItemsListPrintItemSuccess(
+              item.product.localizedName(language))
+          : context.l10n.printerPrintFailed),
+      backgroundColor: ok ? null : PosTheme.errorRed,
+    ),
+  );
+}
 
 /// Cart items list — card-style tiles with swipe-to-delete, tap-to-edit.
 class CartItemsList extends ConsumerWidget {
@@ -142,7 +199,8 @@ class CartItemsList extends ConsumerWidget {
                 item: items[index],
                 notifier: notifier,
                 currency: cur,
-                lang: lang),
+                lang: lang,
+                onPrint: (context) => _printItem(context, ref, items[index])),
           ),
         ),
       ],
@@ -217,11 +275,16 @@ class _CartItemCard extends StatelessWidget {
       {required this.item,
       required this.notifier,
       required this.currency,
-      required this.lang});
+      required this.lang,
+      required this.onPrint});
   final CartItem item;
   final dynamic notifier;
   final String currency;
   final AppLanguage lang;
+
+  /// Fires this one item to the kitchen on its own — see [_printItem]'s doc
+  /// comment for why this exists separately from the cart's own Hold/Charge.
+  final void Function(BuildContext context) onPrint;
 
   Future<void> _editModifiers(BuildContext context) async {
     final result = await showModalBottomSheet<CartItem>(
@@ -557,6 +620,19 @@ class _CartItemCard extends StatelessWidget {
                       SizedBox(width: 8),
                     ],
                     Spacer(),
+                    Tooltip(
+                      message: context.l10n.cartItemsListPrintItemTooltip,
+                      child: InkWell(
+                        onTap: () => onPrint(context),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(Icons.print_outlined,
+                              size: 18, color: PosTheme.textSecondaryOf(context)),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 4),
                     Tooltip(
                       message: context.l10n.cartRemove,
                       child: InkWell(

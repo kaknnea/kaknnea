@@ -6192,11 +6192,29 @@ abstract class AppLocalizations {
   /// **'Show customer info'**
   String get posSettingsScreenShowCustomerInfo;
 
+  /// No description provided for @posSettingsScreenShowNewOrderButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Show \"New order\" button on table sessions'**
+  String get posSettingsScreenShowNewOrderButton;
+
+  /// No description provided for @posSettingsScreenShowNewOrderButtonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The + button on an occupied table\'s Held Tickets card that starts another order for that table. Off by default; this device only.'**
+  String get posSettingsScreenShowNewOrderButtonHint;
+
   /// No description provided for @posSettingsScreenStockAlerts.
   ///
   /// In en, this message translates to:
   /// **'Stock Alerts'**
   String get posSettingsScreenStockAlerts;
+
+  /// No description provided for @posSettingsScreenTableSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Table Sessions'**
+  String get posSettingsScreenTableSessions;
 
   /// No description provided for @receiptsScreenBaseWithUnit.
   ///
@@ -7283,6 +7301,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Modifier'**
   String get cartItemsListModifierLink;
+
+  /// No description provided for @cartItemsListPrintItemTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Print this item to the kitchen now'**
+  String get cartItemsListPrintItemTooltip;
+
+  /// No description provided for @cartItemsListPrintItemSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed {name}'**
+  String cartItemsListPrintItemSuccess(Object name);
 
   /// No description provided for @cartPanelCancelTicketTitle.
   ///

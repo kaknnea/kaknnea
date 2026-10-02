@@ -98,6 +98,25 @@ void main() {
     expect(find.byIcon(Icons.delete_outline), findsNWidgets(2));
     // Only the item that actually has modifier groups gets the icon.
     expect(find.byIcon(Icons.tune), findsOneWidget);
+    // Every row gets the print-to-kitchen icon, regardless of modifiers.
+    expect(find.byIcon(Icons.print_outlined), findsNWidgets(2));
+  });
+
+  testWidgets('print icon tooltip is localized', (tester) async {
+    final notifier = _FakeCartNotifier();
+    final item = _cartItem(_productWithoutModifiers(), 'item-99');
+
+    await tester.pumpWidget(
+        _wrap(CartItemsList(items: [item], notifier: notifier)));
+    await tester.pumpAndSettle();
+
+    final tooltipFinder = find.ancestor(
+      of: find.byIcon(Icons.print_outlined),
+      matching: find.byType(Tooltip),
+    );
+    expect(tooltipFinder, findsOneWidget);
+    expect(tester.widget<Tooltip>(tooltipFinder).message,
+        'Print this item to the kitchen now');
   });
 
   testWidgets('delete icon tooltip is localized and calls removeItem',

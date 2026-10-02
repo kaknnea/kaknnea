@@ -768,12 +768,11 @@ public class SaleService {
         if (session != null && "OPEN".equals(session.getStatus())) {
             List<Sale> sessionSales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
             // Same "still claims the table" statuses as
-            // SaleRepository#countActiveByTableIdExcluding (HOLD/IN_PROGRESS/
-            // DRAFT) — billableSales alone only sees HOLD, so a sibling order
-            // checked out into a cart (IN_PROGRESS) or mid-charge (DRAFT)
-            // looked settled and the session closed under it, after which
-            // that sibling's own payment hit the not-OPEN guard and never
-            // freed the table.
+            // SaleRepository#countActiveByTableIdExcluding (HOLD/IN_PROGRESS)
+            // — billableSales alone only sees HOLD, so a sibling order
+            // checked out into a cart (IN_PROGRESS) looked settled and the
+            // session closed under it, after which that sibling's own
+            // payment hit the not-OPEN guard and never freed the table.
             boolean anotherOrderStillOpen = sessionSales.stream()
                     .anyMatch(s -> !s.getId().equals(sale.getId()) && isStillOpenOrder(s));
             if (!anotherOrderStillOpen) {
@@ -790,7 +789,7 @@ public class SaleService {
     }
 
     private static boolean isStillOpenOrder(Sale s) {
-        return ("HOLD".equals(s.getStatus()) || "IN_PROGRESS".equals(s.getStatus()) || "DRAFT".equals(s.getStatus()))
+        return ("HOLD".equals(s.getStatus()) || "IN_PROGRESS".equals(s.getStatus()))
                 && !"REJECTED".equals(s.getAcceptanceStatus());
     }
 

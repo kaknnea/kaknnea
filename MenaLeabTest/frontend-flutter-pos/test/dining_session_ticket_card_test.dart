@@ -13,6 +13,7 @@ import 'package:frontend_flutter_pos/features/pos/models/dining_session_models.d
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/table_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
+import 'package:frontend_flutter_pos/features/pos/providers/pos_ui_prefs_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/table_selection_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/payment_screen.dart';
@@ -304,6 +305,13 @@ DiningSession _sessionWithBillCustomer(int? billCustomerId) => DiningSession(
         customerId: billCustomerId,
       ),
     );
+
+/// Forces the Held Tickets "+ New Order" button on regardless of the
+/// device-local default (see [showTableSessionNewOrderProvider]'s doc
+/// comment, off by default) — every test that actually taps the button needs
+/// this; the default-hidden behavior itself is covered separately below.
+final _newOrderButtonShown = showTableSessionNewOrderProvider
+    .overrideWith((ref) => ShowTableSessionNewOrderNotifier()..state = true);
 
 /// Returns the [ProviderContainer] backing the pumped widget so a test can
 /// inspect provider state afterward (e.g. `cartProvider`'s tableId) — plain
@@ -649,6 +657,34 @@ void main() {
     });
   });
 
+  group('+ New Order button visibility (Settings → POS Settings)', () {
+    testWidgets(
+        'hidden by default — showTableSessionNewOrderProvider starts off',
+        (tester) async {
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: const [],
+        onOrderTap: (_) {},
+      );
+
+      expect(find.byIcon(Icons.add_circle_outline), findsNothing);
+    });
+
+    testWidgets('shown once the device-local preference is switched on',
+        (tester) async {
+      await _pumpCard(
+        tester,
+        session: _sessionWithThreeOrders(),
+        tickets: const [],
+        onOrderTap: (_) {},
+        extraOverrides: [_newOrderButtonShown],
+      );
+
+      expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
+    });
+  });
+
   group('+ New Order carries the table\'s customer', () {
     testWidgets(
         'a new ticket starts with the customer the table\'s tickets already '
@@ -659,6 +695,7 @@ void main() {
         tickets: const [],
         onOrderTap: (_) {},
         tableService: _FakeTableService(_table(id: 1, tableNumber: 'T1')),
+        extraOverrides: [_newOrderButtonShown],
       );
 
       await tester.tap(find.byIcon(Icons.add_circle_outline));
@@ -679,6 +716,7 @@ void main() {
         tickets: const [],
         onOrderTap: (_) {},
         tableService: _FakeTableService(_table(id: 1, tableNumber: 'T1')),
+        extraOverrides: [_newOrderButtonShown],
       );
 
       await tester.tap(find.byIcon(Icons.add_circle_outline));
@@ -705,6 +743,7 @@ void main() {
         ],
         onOrderTap: (_) {},
         tableService: fakeTableService,
+        extraOverrides: [_newOrderButtonShown],
       );
 
       await tester.tap(find.byIcon(Icons.add_circle_outline));
@@ -728,6 +767,7 @@ void main() {
         tickets: const [],
         onOrderTap: (_) {},
         tableService: fakeTableService,
+        extraOverrides: [_newOrderButtonShown],
       );
       container.read(cartProvider.notifier).addItem(CartItem(
             id: 'walkin-item',
@@ -758,6 +798,7 @@ void main() {
         tickets: const [],
         onOrderTap: (_) {},
         tableService: fakeTableService,
+        extraOverrides: [_newOrderButtonShown],
       );
       container.read(cartProvider.notifier).addItem(CartItem(
             id: 'walkin-item',
@@ -788,6 +829,7 @@ void main() {
         tickets: const [],
         onOrderTap: (_) {},
         tableService: fakeTableService,
+        extraOverrides: [_newOrderButtonShown],
       );
       container.read(cartProvider.notifier).addItem(CartItem(
             id: 'walkin-item',

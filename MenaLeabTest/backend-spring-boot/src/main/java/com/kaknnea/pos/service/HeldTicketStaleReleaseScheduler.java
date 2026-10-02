@@ -71,4 +71,27 @@ public class HeldTicketStaleReleaseScheduler {
         log.info("Stale-ticket sweep: {} candidate(s) checked, {} released after {}-minute timeout",
                 candidates.size(), released, timeoutMinutes);
     }
+
+    private static final Duration ABANDONED_DRAFT_TIMEOUT = Duration.ofMinutes(30);
+
+    /** Voids unpaid DRAFT sales left behind by a cancelled/abandoned Charge so they stop showing as ghost tickets. */
+    @Scheduled(cron = "0 */5 * * * ?")
+    public void voidAbandonedDrafts() {
+        Instant cutoff = Instant.now().minus(ABANDONED_DRAFT_TIMEOUT);
+        List<Long> candidates = heldTicketService.findAbandonedDraftIds(cutoff);
+        if (candidates.isEmpty()) {
+            return;
+        }
+        int voided = 0;
+        for (Long saleId : candidates) {
+            try {
+                if (heldTicketService.autoVoidAbandonedDraft(saleId, cutoff)) {
+                    voided++;
+                }
+            } catch (Exception e) {
+                log.warn("Abandoned-draft sweep failed for sale #{}: {}", saleId, e.getMessage());
+            }
+        }
+        log.info("Abandoned-draft sweep: {} candidate(s) checked, {} voided", candidates.size(), voided);
+    }
 }

@@ -456,6 +456,47 @@ public class HeldTicketService {
         return true;
     }
 
+    @Transactional
+    public List<Long> findAbandonedDraftIds(Instant cutoff) {
+        return saleRepository.findAbandonedDraftIds(cutoff);
+    }
+
+    /**
+     * Voids an unpaid DRAFT sale that was created by tapping Charge but never
+     * paid (payment cancelled, app closed, network drop) and frees its table
+     * if nothing else holds it. Re-verified under a row lock — the candidate
+     * list may be stale, e.g. the cashier finished paying it meanwhile.
+     *
+     * @return true if this call voided the sale; false for any safe no-op.
+     */
+    @Transactional
+    public boolean autoVoidAbandonedDraft(Long saleId, Instant cutoff) {
+        Sale sale = saleRepository.findByIdForUpdate(saleId).orElse(null);
+        if (sale == null || !"DRAFT".equals(sale.getStatus())) {
+            return false;
+        }
+        if (sale.getPaidAmount() != null && sale.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+            return false;
+        }
+        Instant lastTouched = sale.getUpdatedAt() != null ? sale.getUpdatedAt() : sale.getCreatedAt();
+        if (lastTouched == null || !lastTouched.isBefore(cutoff)) {
+            return false;
+        }
+
+        RestaurantTable table = sale.getTable();
+        sale.setStatus("VOID");
+        sale.setClosedReason("VOID");
+        sale.setNote("Voided automatically: unpaid draft abandoned at checkout");
+        Sale saved = saleRepository.save(sale);
+        freeTableIfUnused(table, saved.getId());
+
+        auditService.log(systemActor(), "AUTO_VOID_ABANDONED_DRAFT", "Sale", String.valueOf(saved.getId()),
+                Map.of("ticketId", saleId, "status", "DRAFT"),
+                Map.of("ticketId", saved.getId(), "status", saved.getStatus()));
+        logOperation(saved, "AUTO_VOID", null, Map.of("ticketId", saved.getId(), "previousStatus", "DRAFT"));
+        return true;
+    }
+
     /**
      * Actor recorded for a scheduled (unauthenticated) action's AuditLog
      * entry. {@code audit_logs.actor_id} is a hard {@code NOT NULL} FK in

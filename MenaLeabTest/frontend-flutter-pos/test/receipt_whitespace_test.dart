@@ -155,4 +155,83 @@ void main() {
       expect(trimmed.getPixel(3, 2).r, 0);
     });
   });
+
+  group('reverse feed (ESC j)', () {
+    Future<List<int>> build(WidgetTester tester, EscPosReceiptBuilder builder) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(builder: (context) {
+          ctx = context;
+          return const SizedBox();
+        }),
+      ));
+      final receipt = ReceiptViewModel(
+        language: AppLanguage.en,
+        businessName: 'KAKNNEA POS',
+        invoiceNumber: 'TKT-1',
+        date: '',
+        time: '',
+        currencyCode: 'USD',
+        lines: const [
+          ReceiptLineViewModel(
+              name: 'anchor', qty: 1, unitPrice: 4000, lineTotal: 4000),
+        ],
+        subtotal: 4000,
+        total: 4000,
+        footer: 'Thank you',
+        isTicketSlip: true,
+      );
+      return (await tester.runAsync(
+          () => builder.build(ctx, receipt, PrinterPaperSize.mm80)))!;
+    }
+
+    int indexOfSequence(List<int> bytes, List<int> seq) {
+      for (var i = 0; i <= bytes.length - seq.length; i++) {
+        var match = true;
+        for (var j = 0; j < seq.length; j++) {
+          if (bytes[i + j] != seq[j]) {
+            match = false;
+            break;
+          }
+        }
+        if (match) return i;
+      }
+      return -1;
+    }
+
+    test('reverseFeedBytes is ESC j n', () {
+      expect(reverseFeedBytes(64), [0x1B, 0x6A, 64]);
+    });
+
+    test('0 or less sends nothing, and the value is clamped to one byte', () {
+      expect(reverseFeedBytes(0), isEmpty);
+      expect(reverseFeedBytes(-5), isEmpty);
+      expect(reverseFeedBytes(999), [0x1B, 0x6A, 255]);
+    });
+
+    test('starts at 64 dots (~8mm)', () {
+      expect(kReverseFeedDots, 64);
+    });
+
+    testWidgets('is sent after the reset and before the raster image',
+        (tester) async {
+      final bytes = await build(
+          tester, EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer()));
+
+      final reset = indexOfSequence(bytes, [0x1B, 0x40]);
+      final reverse = indexOfSequence(bytes, [0x1B, 0x6A, 64]);
+      final raster = indexOfSequence(bytes, [0x1D, 0x76, 0x30]);
+      expect(reverse, greaterThan(reset));
+      expect(reverse, lessThan(raster));
+    });
+
+    testWidgets('reverseFeedDots: 0 removes it completely', (tester) async {
+      final bytes = await build(
+          tester,
+          EscPosReceiptBuilder(
+              bitmapRenderer: _FakeBitmapRenderer(), reverseFeedDots: 0));
+
+      expect(indexOfSequence(bytes, [0x1B, 0x6A]), -1);
+    });
+  });
 }

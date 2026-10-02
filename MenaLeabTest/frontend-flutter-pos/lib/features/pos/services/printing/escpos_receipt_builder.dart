@@ -14,6 +14,26 @@ import 'receipt_view_model.dart';
 /// it first; raise this by one if a blade ever clips the last line.
 const int kThermalCutFeedLines = 2;
 
+/// Dots of paper to pull BACK into the printer (`ESC j n`) before the receipt
+/// is printed, to cut the 10-15mm the cutter blade sits below the print head
+/// (that stretch of paper is otherwise blank at the top of every receipt).
+///
+/// At 203 DPI, 8 dots = 1mm. Calibration: 40 ≈ 5mm, 64 ≈ 8mm (starting
+/// point), 80 ≈ 10mm (maximum safe). 0 turns the command off completely — set
+/// it to 0 to revert instantly if paper jams, slips, or fails to feed.
+///
+/// Not every printer implements `ESC j` as a reverse feed (some ignore it,
+/// some feed FORWARD instead), and most thermal mechanisms can only retract a
+/// little. If a receipt gets MORE blank paper at the top, set this to 0.
+/// Only the raw ESC/POS transports (Bluetooth/USB/network/Windows raw) send it;
+/// the PDF-driver path has no such command.
+const int kReverseFeedDots = 64;
+
+/// `ESC j n` — print and reverse feed [dots] dots, or nothing when [dots] is
+/// 0 or less. [dots] is clamped to the command's 0-255 range.
+List<int> reverseFeedBytes(int dots) =>
+    dots <= 0 ? const [] : [0x1B, 0x6A, dots > 255 ? 255 : dots];
+
 /// Feed + full cut, replacing `generator.cut()`, which always feeds a
 /// hardcoded 5 lines first (~19mm of blank paper) and can't be configured.
 /// `GS V 0` is the exact command that method sends.
@@ -33,9 +53,13 @@ List<int> thermalCutBytes(Generator generator) =>
 class EscPosReceiptBuilder {
   const EscPosReceiptBuilder({
     this.bitmapRenderer = const ReceiptBitmapRenderer(),
+    this.reverseFeedDots = kReverseFeedDots,
   });
 
   final ReceiptBitmapRenderer bitmapRenderer;
+
+  /// See [kReverseFeedDots]; 0 disables the reverse feed.
+  final int reverseFeedDots;
 
   /// Builds the full print job. [context] is only used when the receipt
   /// needs bitmap rendering (see [ReceiptBitmapRenderer.render]).
@@ -56,6 +80,8 @@ class EscPosReceiptBuilder {
       final generator = Generator(paperSize.escPosPaperSize, profile);
       var bytes = <int>[];
       bytes += generator.reset();
+      // After the reset (which would not undo it) and before any print data.
+      bytes += reverseFeedBytes(reverseFeedDots);
 
       // Ticket slips always rasterize, even a pure-Latin one — see this
       // class's own doc comment for why the fast native-text path exists at

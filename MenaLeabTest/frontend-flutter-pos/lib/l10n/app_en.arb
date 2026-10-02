@@ -3361,5 +3361,12 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "printerWindowsRaw": "Windows printer (raw ESC/POS)",
+  "printerWindowsPrinterName": "Windows printer",
+  "printerWindowsRawHint": "Sends the receipt straight to the printer with no page size, so the driver cannot add blank paper. Pick the printer exactly as it is named in Windows.",
+  "printerWindowsNoPrinters": "No printers found",
+  "posSettingsScreenDisplay": "Display",
+  "posSettingsScreenShowLanguageButton": "Show language button on the POS screen",
+  "posSettingsScreenShowLanguageButtonHint": "Adds the language switch to the POS top bar. Off by default; the language can still be changed in Settings."
 }

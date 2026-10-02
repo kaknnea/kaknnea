@@ -50,3 +50,36 @@ class ShowTableSessionNewOrderNotifier extends StateNotifier<bool> {
     await prefs.setBool(_showTableSessionNewOrderKey, value);
   }
 }
+
+const _showLanguageSwitcherKey = 'pos_show_language_switcher';
+
+/// Whether the POS screen's app bar shows the language button.
+///
+/// Defaults to **false**: a shop normally runs in one language, so the button
+/// stays hidden until Settings → POS Settings turns it on. The language itself
+/// can still be changed from Settings regardless of this switch.
+final showLanguageSwitcherProvider =
+    StateNotifierProvider<ShowLanguageSwitcherNotifier, bool>(
+  (ref) => ShowLanguageSwitcherNotifier(),
+);
+
+class ShowLanguageSwitcherNotifier extends StateNotifier<bool> {
+  ShowLanguageSwitcherNotifier() : super(false) {
+    _loadPreference();
+  }
+
+  Future<void> _loadPreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final saved = prefs.getBool(_showLanguageSwitcherKey);
+    if (saved != null) state = saved;
+  }
+
+  /// Sets and persists the preference immediately (device-local, never sent
+  /// to the server — see this file's header).
+  Future<void> set(bool value) async {
+    state = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_showLanguageSwitcherKey, value);
+  }
+}

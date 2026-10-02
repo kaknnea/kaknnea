@@ -249,9 +249,10 @@ class TableCreateRequest {
 }
 
 /// Request payload to update an existing restaurant table.
-/// The table number itself cannot be changed after creation (backend
-/// constraint — TableUpdateRequest has no tableNumber field).
+/// [tableNumber], when set, renames the table; it must stay unique (the
+/// backend refuses a number another table already has).
 class TableUpdateRequest {
+  final String? tableNumber;
   final String? displayName;
   final int capacity;
   final String? section;
@@ -260,6 +261,7 @@ class TableUpdateRequest {
   final bool? isActive;
 
   TableUpdateRequest({
+    this.tableNumber,
     this.displayName,
     required this.capacity,
     this.section,
@@ -269,6 +271,7 @@ class TableUpdateRequest {
   });
 
   Map<String, dynamic> toJson() => {
+        if (tableNumber != null) 'tableNumber': tableNumber,
         if (displayName != null) 'displayName': displayName,
         'capacity': capacity,
         if (section != null) 'section': section,

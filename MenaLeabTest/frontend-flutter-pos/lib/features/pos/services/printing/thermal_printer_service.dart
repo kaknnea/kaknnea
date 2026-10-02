@@ -13,6 +13,7 @@ import 'printer_profile.dart';
 import 'printer_transport.dart';
 import 'receipt_view_model.dart';
 import 'usb_printer_transport.dart';
+import 'windows_raw_printer_transport.dart';
 
 const _printerConfigPrefKey = 'thermal_printer_config';
 
@@ -77,6 +78,12 @@ class ThermalPrinterService {
           throw StateError('No printer IP address configured');
         }
         return NetworkPrinterTransport(host, port: config.networkPort);
+      case PrinterTransportType.windowsRaw:
+        final name = config.windowsPrinterName;
+        if (name == null || name.isEmpty) {
+          throw StateError('No Windows printer selected');
+        }
+        return WindowsRawPrinterTransport(name);
       case PrinterTransportType.pdfDriver:
         throw StateError(
           'pdfDriver is handled by PrintService, not ThermalPrinterService',

@@ -892,7 +892,11 @@ class PrintService {
           '(${decoded.height}px tall raster)');
     }
 
-    // Preserve the page's own width and margins; only the length changes.
+    // Preserve the page's own width and margins; only the length changes. A
+    // Windows driver page never gets margins (they would only be blank paper).
+    if (forWindowsDriver) {
+      return PdfPageFormat(format.width, neededHeight, marginAll: 0);
+    }
     return PdfPageFormat(
       format.width,
       neededHeight,

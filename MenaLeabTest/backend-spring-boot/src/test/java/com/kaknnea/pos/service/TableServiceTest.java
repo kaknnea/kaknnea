@@ -92,4 +92,72 @@ class TableServiceTest {
         assertNotNull(response.getQrToken());
         verify(tableRepository, times(2)).existsByQrToken(anyString());
     }
+
+    // ── update: renaming ──
+
+    private TableDtos.TableUpdateRequest update(String tableNumber) {
+        TableDtos.TableUpdateRequest request = new TableDtos.TableUpdateRequest();
+        request.setTableNumber(tableNumber);
+        return request;
+    }
+
+    @Test
+    void update_renamesTheTable() {
+        RestaurantTable table = table(1L);
+        when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
+        when(tableRepository.findByTableNumber("A1")).thenReturn(Optional.empty());
+
+        TableDtos.TableResponse response = tableService.update(1L, update("  A1  "));
+
+        assertEquals("A1", table.getTableNumber(), "trimmed");
+        assertEquals("A1", response.getTableNumber());
+    }
+
+    @Test
+    void update_withoutATableNumber_leavesItAlone() {
+        RestaurantTable table = table(1L);
+        when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
+
+        tableService.update(1L, update(null));
+
+        assertEquals("T05", table.getTableNumber());
+        verify(tableRepository, never()).findByTableNumber(anyString());
+    }
+
+    @Test
+    void update_refusesANumberAnotherTableAlreadyHas() {
+        RestaurantTable table = table(1L);
+        RestaurantTable other = table(2L);
+        other.setTableNumber("A1");
+        when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
+        when(tableRepository.findByTableNumber("A1")).thenReturn(Optional.of(other));
+
+        assertThrows(com.kaknnea.pos.exception.ApiException.class,
+                () -> tableService.update(1L, update("A1")));
+
+        assertEquals("T05", table.getTableNumber());
+        verify(tableRepository, never()).save(any(RestaurantTable.class));
+    }
+
+    @Test
+    void update_savingItsOwnNumberAgainIsFine() {
+        RestaurantTable table = table(1L);
+        when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
+
+        tableService.update(1L, update("T05"));
+
+        assertEquals("T05", table.getTableNumber());
+        verify(tableRepository, never()).findByTableNumber(anyString());
+    }
+
+    @Test
+    void update_refusesABlankNumber() {
+        RestaurantTable table = table(1L);
+        when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
+
+        assertThrows(com.kaknnea.pos.exception.ApiException.class,
+                () -> tableService.update(1L, update("   ")));
+
+        assertEquals("T05", table.getTableNumber());
+    }
 }

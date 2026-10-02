@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/features/pos/models/table_models.dart';
@@ -75,6 +76,7 @@ class _CreateTableState extends ConsumerState<CreateTable> {
 
       if (_isEditing) {
         final request = TableUpdateRequest(
+          tableNumber: _tableNumberCtl.text.trim(),
           displayName: _displayNameCtl.text.trim().isEmpty
               ? null
               : _displayNameCtl.text.trim(),
@@ -164,14 +166,11 @@ class _CreateTableState extends ConsumerState<CreateTable> {
           children: [
             TextFormField(
               controller: _tableNumberCtl,
-              enabled: !_isEditing,
+              inputFormatters: [LengthLimitingTextInputFormatter(20)],
               decoration: InputDecoration(
                 labelText: context.l10n.createTableNumberLabel,
                 hintText: context.l10n.createTableNumberHint,
                 border: const OutlineInputBorder(),
-                helperText: _isEditing
-                    ? context.l10n.createTableNumberLockedHint
-                    : null,
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
                   ? context.l10n.commonRequired

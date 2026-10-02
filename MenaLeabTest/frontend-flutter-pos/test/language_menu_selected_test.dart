@@ -60,8 +60,13 @@ class _FakeProductService extends ProductService {
   Future<void> deleteProduct(int id) async {}
 }
 
-Future<void> _pump(WidgetTester tester) async {
-  SharedPreferences.setMockInitialValues({});
+/// Pins English (Khmer is the app default) and, unless [showSwitcher] is false,
+/// turns the language button on (it is hidden by default).
+Future<void> _pump(WidgetTester tester, {bool showSwitcher = true}) async {
+  SharedPreferences.setMockInitialValues({
+    'app_language': 'en',
+    if (showSwitcher) 'pos_show_language_switcher': true,
+  });
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -106,7 +111,7 @@ void main() {
   tearDown(() => PosTheme.applyMainColor(const Color(0xFF009688)));
 
   testWidgets(
-      'the active language (English, the default) has a SOLID main-color '
+      'the active language (English, here the saved choice) has a SOLID main-color '
       'background — not the translucent hover tint', (tester) async {
     await _pump(tester);
     await _openLanguageMenu(tester);
@@ -190,5 +195,18 @@ void main() {
           .padding,
       EdgeInsets.zero,
     );
+  });
+
+  testWidgets('the language button is hidden by default', (tester) async {
+    await _pump(tester, showSwitcher: false);
+
+    expect(find.byKey(const Key('language_switcher')), findsNothing);
+  });
+
+  testWidgets('the language button shows once it is turned on in settings',
+      (tester) async {
+    await _pump(tester);
+
+    expect(find.byKey(const Key('language_switcher')), findsOneWidget);
   });
 }

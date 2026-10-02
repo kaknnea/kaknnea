@@ -46,6 +46,9 @@ dependencies:
   esc_pos_utils_plus: ^2.0.4
   print_bluetooth_thermal: ^1.2.1
   flutter_pos_printer_platform_image_3: ^1.2.4
+  # Raw ESC/POS through the Windows print spooler (windows_raw_printer_transport.dart)
+  win32: ^5.13.0
+  ffi: ^2.1.0
   image: ^4.3.0
 
   # Scanner

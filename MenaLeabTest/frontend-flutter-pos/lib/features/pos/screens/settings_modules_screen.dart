@@ -107,6 +107,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _marginLeftCtl;
   late final TextEditingController _marginRightCtl;
   String? _bluetoothAddress;
+  String? _windowsPrinterName;
 
   // Bumped to re-run [_loadBluetoothDevices] (e.g. after the user pairs a
   // thermal printer in OS Bluetooth settings and taps refresh) — the
@@ -196,6 +197,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _marginLeftCtl.text = _fmtMargin(config.marginLeft);
       _marginRightCtl.text = _fmtMargin(config.marginRight);
       _bluetoothAddress = config.bluetoothAddress;
+      _windowsPrinterName = config.windowsPrinterName;
       _networkHostCtl.text = config.networkHost ?? '';
       _networkPortCtl.text = '${config.networkPort}';
       _usbVendorCtl.text = config.usbVendorId?.toString() ?? '';
@@ -227,6 +229,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
             ? null
             : _networkHostCtl.text.trim(),
         networkPort: int.tryParse(_networkPortCtl.text.trim()) ?? 9100,
+        windowsPrinterName: _windowsPrinterName,
       );
       await ref.read(thermalPrinterServiceProvider).saveConfig(config);
       _toast(l10n.settingsPrinters);
@@ -315,6 +318,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
             ? null
             : _networkHostCtl.text.trim(),
         networkPort: int.tryParse(_networkPortCtl.text.trim()) ?? 9100,
+        windowsPrinterName: _windowsPrinterName,
       );
       final sample = _sampleReceipt(language, l10n);
       if (config.transportType == PrinterTransportType.pdfDriver) {
@@ -1211,6 +1215,50 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     );
   }
 
+  /// Picker for [PrinterTransportType.windowsRaw]: the printers Windows has
+  /// installed, plus the saved one even if it is not currently listed.
+  Widget _windowsPrinterPicker(AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
+      child: FutureBuilder<List<Printer>>(
+        future: Printing.listPrinters(),
+        builder: (context, snapshot) {
+          final names = <String>{
+            if (_windowsPrinterName != null && _windowsPrinterName!.isNotEmpty)
+              _windowsPrinterName!,
+            ...?snapshot.data?.map((p) => p.name),
+          }.toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _windowsPrinterName,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: l10n.printerWindowsPrinterName,
+                  helperText: names.isEmpty &&
+                          snapshot.connectionState == ConnectionState.done
+                      ? l10n.printerWindowsNoPrinters
+                      : null,
+                ),
+                items: [
+                  for (final name in names)
+                    DropdownMenuItem(value: name, child: Text(name)),
+                ],
+                onChanged: (value) =>
+                    setState(() => _windowsPrinterName = value),
+              ),
+              const SizedBox(height: PosTheme.spacingSm),
+              Text(l10n.printerWindowsRawHint,
+                  style: TextStyle(
+                      fontSize: 12, color: PosTheme.textSecondaryOf(context))),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   /// Direct thermal printer configuration (req. 10-13): which transport to
   /// use for raw ESC/POS printing — Bluetooth, USB or Network — plus paper
   /// width. Kept separate from the backend `printers` fields above, which
@@ -1239,6 +1287,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               value: PrinterTransportType.network,
               child: Text(l10n.printerNetwork),
             ),
+            // Windows spooler only; kept visible when already chosen so a saved
+            // setting is never silently hidden.
+            if (isWindowsReceiptPlatform ||
+                _transportType == PrinterTransportType.windowsRaw)
+              DropdownMenuItem(
+                value: PrinterTransportType.windowsRaw,
+                child: Text(l10n.printerWindowsRaw),
+              ),
           ],
           onChanged: (value) =>
               setState(() => _transportType = value ?? _transportType),
@@ -1331,6 +1387,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               );
             },
           ),
+        if (_transportType == PrinterTransportType.windowsRaw)
+          _windowsPrinterPicker(l10n),
         if (_transportType == PrinterTransportType.usb) ...[
           _textField(_usbVendorCtl, 'Vendor ID',
               keyboardType: TextInputType.number),

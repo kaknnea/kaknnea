@@ -9,6 +9,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../providers/pos_ui_prefs_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/product_provider.dart';
 import '../providers/category_provider.dart';
@@ -464,31 +465,33 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
         const PhoneScannerReceiverButton(),
         // Customer display pairing icon
         const CustomerDisplayStatusButton(),
-        Builder(builder: (context) {
-          final currentLanguage = ref.watch(appLanguageProvider);
-          return PopupMenuButton<AppLanguage>(
-            key: const Key('language_switcher'),
-            tooltip: l10n.languageLabel,
-            icon: const Icon(Icons.language, color: Colors.white),
-            initialValue: currentLanguage,
-            onSelected: (language) =>
-                ref.read(appLanguageProvider.notifier).setLanguage(language),
-            itemBuilder: (context) => [
-              _languageMenuItem(
-                context: context,
-                value: AppLanguage.en,
-                label: l10n.languageEnglish,
-                current: currentLanguage,
-              ),
-              _languageMenuItem(
-                context: context,
-                value: AppLanguage.km,
-                label: l10n.languageKhmer,
-                current: currentLanguage,
-              ),
-            ],
-          );
-        }),
+        // Hidden unless Settings → POS Settings turns it on.
+        if (ref.watch(showLanguageSwitcherProvider))
+          Builder(builder: (context) {
+            final currentLanguage = ref.watch(appLanguageProvider);
+            return PopupMenuButton<AppLanguage>(
+              key: const Key('language_switcher'),
+              tooltip: l10n.languageLabel,
+              icon: const Icon(Icons.language, color: Colors.white),
+              initialValue: currentLanguage,
+              onSelected: (language) =>
+                  ref.read(appLanguageProvider.notifier).setLanguage(language),
+              itemBuilder: (context) => [
+                _languageMenuItem(
+                  context: context,
+                  value: AppLanguage.en,
+                  label: l10n.languageEnglish,
+                  current: currentLanguage,
+                ),
+                _languageMenuItem(
+                  context: context,
+                  value: AppLanguage.km,
+                  label: l10n.languageKhmer,
+                  current: currentLanguage,
+                ),
+              ],
+            );
+          }),
         // IconButton(
         //   icon: const Icon(
         //     Icons.settings_outlined,

@@ -5422,4 +5422,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String moveTableSuccess(Object from, Object to) {
     return 'Moved $from to $to';
   }
+
+  @override
+  String get printerWindowsRaw => 'Windows printer (raw ESC/POS)';
+
+  @override
+  String get printerWindowsPrinterName => 'Windows printer';
+
+  @override
+  String get printerWindowsRawHint =>
+      'Sends the receipt straight to the printer with no page size, so the driver cannot add blank paper. Pick the printer exactly as it is named in Windows.';
+
+  @override
+  String get printerWindowsNoPrinters => 'No printers found';
+
+  @override
+  String get posSettingsScreenDisplay => 'Display';
+
+  @override
+  String get posSettingsScreenShowLanguageButton =>
+      'Show language button on the POS screen';
+
+  @override
+  String get posSettingsScreenShowLanguageButtonHint =>
+      'Adds the language switch to the POS top bar. Off by default; the language can still be changed in Settings.';
 }

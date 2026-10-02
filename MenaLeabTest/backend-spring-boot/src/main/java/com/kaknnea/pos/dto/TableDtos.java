@@ -2,6 +2,7 @@ package com.kaknnea.pos.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.util.List;
@@ -20,6 +21,9 @@ public class TableDtos {
 
     @Data
     public static class TableUpdateRequest {
+        /** Optional: renames the table. Omitted/null leaves the number as it is. */
+        @Size(max = 20)
+        private String tableNumber;
         private String displayName;
         @NotNull
         private Integer capacity = 4;

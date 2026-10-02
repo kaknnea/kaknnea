@@ -27,7 +27,13 @@ extension AppLanguageX on AppLanguage {
 // in SharedPreferences under `_languagePreferenceKey`, unrelated to
 // AppConfig's ONLINE/OFFLINE service switches.
 class AppLanguageNotifier extends StateNotifier<AppLanguage> {
-  AppLanguageNotifier() : super(AppLanguage.en) {
+  /// The language used until one has been chosen — Khmer. Only tests change
+  /// it (test/flutter_test_config.dart keeps the suite in English, which most
+  /// widget tests assert on).
+  @visibleForTesting
+  static AppLanguage defaultLanguage = AppLanguage.km;
+
+  AppLanguageNotifier() : super(defaultLanguage) {
     _loadPreference();
   }
 
@@ -35,11 +41,12 @@ class AppLanguageNotifier extends StateNotifier<AppLanguage> {
   Future<void> _loadPreference() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String? saved = prefs.getString(_languagePreferenceKey);
-    if (saved == AppLanguage.km.name) {
-      state = AppLanguage.km;
-      return;
-    }
-    state = AppLanguage.en;
+    // A fresh install (nothing saved yet) keeps [defaultLanguage], Khmer.
+    state = switch (saved) {
+      'en' => AppLanguage.en,
+      'km' => AppLanguage.km,
+      _ => defaultLanguage,
+    };
   }
 
   /// Persists the chosen language so it survives restarts.

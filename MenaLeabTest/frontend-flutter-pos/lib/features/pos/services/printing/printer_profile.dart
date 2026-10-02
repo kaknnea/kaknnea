@@ -34,6 +34,11 @@ enum PrinterTransportType {
   bluetooth,
   usb,
   network,
+
+  /// Raw ESC/POS bytes to a printer installed in Windows, via the print
+  /// spooler's RAW datatype — no PDF page, so the driver's paper-form length
+  /// can't add blank paper. See `windows_raw_printer_transport.dart`.
+  windowsRaw,
 }
 
 /// A saved printer configuration, persisted in Settings.
@@ -48,6 +53,7 @@ class PrinterConfig {
     this.usbProductId,
     this.networkHost,
     this.networkPort = 9100,
+    this.windowsPrinterName,
   });
 
   final PrinterTransportType transportType;
@@ -66,6 +72,9 @@ class PrinterConfig {
   final String? networkHost;
   final int networkPort;
 
+  /// Windows printer name for [PrinterTransportType.windowsRaw].
+  final String? windowsPrinterName;
+
   factory PrinterConfig.fromJson(Map<String, dynamic> json) => PrinterConfig(
         transportType: PrinterTransportType.values.firstWhere(
           (t) => t.name == json['transportType'],
@@ -82,6 +91,7 @@ class PrinterConfig {
         usbProductId: (json['usbProductId'] as num?)?.toInt(),
         networkHost: json['networkHost'] as String?,
         networkPort: (json['networkPort'] as num?)?.toInt() ?? 9100,
+        windowsPrinterName: json['windowsPrinterName'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -94,6 +104,7 @@ class PrinterConfig {
         if (usbProductId != null) 'usbProductId': usbProductId,
         if (networkHost != null) 'networkHost': networkHost,
         'networkPort': networkPort,
+        if (windowsPrinterName != null) 'windowsPrinterName': windowsPrinterName,
       };
 
   PrinterConfig copyWith({
@@ -106,6 +117,7 @@ class PrinterConfig {
     int? usbProductId,
     String? networkHost,
     int? networkPort,
+    String? windowsPrinterName,
   }) =>
       PrinterConfig(
         transportType: transportType ?? this.transportType,
@@ -117,6 +129,7 @@ class PrinterConfig {
         usbProductId: usbProductId ?? this.usbProductId,
         networkHost: networkHost ?? this.networkHost,
         networkPort: networkPort ?? this.networkPort,
+        windowsPrinterName: windowsPrinterName ?? this.windowsPrinterName,
       );
 
   static const defaultConfig = PrinterConfig(

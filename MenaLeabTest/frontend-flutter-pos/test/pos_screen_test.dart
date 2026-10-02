@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
@@ -145,6 +146,9 @@ class LocalHeldService implements HeldTicketService {
 }
 
 void main() {
+  // English pinned: Khmer is the app default, and these tests find English text.
+  setUp(() => SharedPreferences.setMockInitialValues({'app_language': 'en'}));
+
   testWidgets('simulate scan button adds first product to cart',
       (final WidgetTester tester) async {
     // create provider container with known single product

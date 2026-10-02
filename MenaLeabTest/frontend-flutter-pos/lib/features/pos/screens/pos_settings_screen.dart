@@ -359,6 +359,24 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                     // a per-terminal display preference, saved the moment it is
                     // toggled (see pos_ui_prefs_provider.dart) and therefore
                     // not part of this screen's "Save" payload.
+                    // ── Display (device-local, saved immediately) ──
+                    _SectionCard(
+                      title: context.l10n.posSettingsScreenDisplay,
+                      icon: Icons.visibility_outlined,
+                      children: [
+                        SwitchListTile(
+                          value: ref.watch(showLanguageSwitcherProvider),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                              context.l10n.posSettingsScreenShowLanguageButton),
+                          subtitle: Text(context
+                              .l10n.posSettingsScreenShowLanguageButtonHint),
+                          onChanged: (v) => ref
+                              .read(showLanguageSwitcherProvider.notifier)
+                              .set(v),
+                        ),
+                      ],
+                    ),
                     _SectionCard(
                       title: context.l10n.posSettingsScreenTableSessions,
                       icon: Icons.table_restaurant_outlined,

@@ -39,7 +39,7 @@ void main() {
   // (see cart_provider.dart's restoreCart/persistCart), so the plugin needs a
   // mock or every cart interaction in this test fails with
   // MissingPluginException before the grid's wiring can be exercised.
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'app_language': 'en'}));
 
   testWidgets('ProductGrid adjusts columns based on width',
       (WidgetTester tester) async {

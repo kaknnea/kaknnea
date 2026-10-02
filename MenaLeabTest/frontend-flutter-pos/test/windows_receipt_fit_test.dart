@@ -18,6 +18,17 @@ import 'package:pdf/pdf.dart';
 /// only 576 dots = 72mm, so a page whose short edge is the full 80mm roll
 /// must be narrowed to that printable width, not merely scaled by 0.97.
 void main() {
+  group('Windows receipt pages carry no margins of their own', () {
+    test('rotatedReceiptPageFormat', () {
+      final format = rotatedReceiptPageFormat();
+
+      expect(format.marginTop, 0);
+      expect(format.marginBottom, 0);
+      expect(format.marginLeft, 0);
+      expect(format.marginRight, 0);
+    });
+  });
+
   group('rotatedReceiptPageFormat', () {
     test('keeps the receipt length on X and width on Y', () {
       final format = rotatedReceiptPageFormat(

@@ -114,6 +114,19 @@ public class TableService {
 
         String before = table.toString();
 
+        if (request.getTableNumber() != null) {
+            String number = request.getTableNumber().trim();
+            if (number.isEmpty()) {
+                throw new ApiException("Table number is required");
+            }
+            if (!number.equals(table.getTableNumber())) {
+                if (tableRepository.findByTableNumber(number)
+                        .filter(other -> !other.getId().equals(id)).isPresent()) {
+                    throw new ApiException("Table number already exists: " + number);
+                }
+                table.setTableNumber(number);
+            }
+        }
         if (request.getDisplayName() != null)
             table.setDisplayName(request.getDisplayName());
         if (request.getCapacity() != null)

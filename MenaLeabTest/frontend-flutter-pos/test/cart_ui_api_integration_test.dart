@@ -94,7 +94,7 @@ void main() {
 
   setUp(() async {
     // ensure SharedPreferences doesn't interfere
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_language': 'en'});
   });
 
   testWidgets('tapping product triggers API calls when using ApiCartService',

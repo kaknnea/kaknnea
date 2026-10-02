@@ -5439,4 +5439,28 @@ class AppLocalizationsKm extends AppLocalizations {
   String moveTableSuccess(Object from, Object to) {
     return 'បានប្តូរ $from ទៅ $to';
   }
+
+  @override
+  String get printerWindowsRaw => 'ម៉ាស៊ីនបោះពុម្ព Windows (raw ESC/POS)';
+
+  @override
+  String get printerWindowsPrinterName => 'ម៉ាស៊ីនបោះពុម្ព Windows';
+
+  @override
+  String get printerWindowsRawHint =>
+      'ផ្ញើបង្កាន់ដៃទៅម៉ាស៊ីនបោះពុម្ពដោយផ្ទាល់ ដោយគ្មានទំហំទំព័រ ដូច្នេះ driver មិនអាចបន្ថែមក្រដាសទទេបានទេ។ សូមជ្រើសរើសឈ្មោះដូចក្នុង Windows។';
+
+  @override
+  String get printerWindowsNoPrinters => 'រកមិនឃើញម៉ាស៊ីនបោះពុម្ពទេ';
+
+  @override
+  String get posSettingsScreenDisplay => 'ការបង្ហាញ';
+
+  @override
+  String get posSettingsScreenShowLanguageButton =>
+      'បង្ហាញប៊ូតុងប្តូរភាសានៅលើអេក្រង់ POS';
+
+  @override
+  String get posSettingsScreenShowLanguageButtonHint =>
+      'បន្ថែមប៊ូតុងប្តូរភាសានៅរបារខាងលើ POS។ បិទតាមលំនាំដើម ហើយនៅតែអាចប្តូរភាសាក្នុងការកំណត់។';
 }

@@ -37,7 +37,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    // English pinned: Khmer is the app default, and these tests find English text.
+    SharedPreferences.setMockInitialValues({'app_language': 'en'});
     // Reset process-global PosTheme state between tests.
     PosTheme.applyMainColor(const Color(0xFF009688));
   });

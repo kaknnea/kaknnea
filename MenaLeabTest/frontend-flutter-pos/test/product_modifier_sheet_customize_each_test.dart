@@ -81,7 +81,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    // English pinned: Khmer is the app default, and these tests find English text.
+    SharedPreferences.setMockInitialValues(<String, Object>{'app_language': 'en'});
   });
 
   /// Pumps the sheet inside a host `MaterialApp`+`Scaffold` with a button

@@ -148,6 +148,9 @@ PdfPageFormat rotatedReceiptPageFormat({
   return PdfPageFormat(
     heightPoints,
     contentWidthPoints + edgePaddingPoints * 2,
+    // Explicit, not just the default: any page margin is extra blank paper
+    // above/below the receipt.
+    marginAll: 0,
   );
 }
 
@@ -269,6 +272,7 @@ PdfPageFormat windowsReceiptPageFormat(
   return PdfPageFormat(
     printable,
     math.max(1.0, usableLength),
+    marginAll: 0,
   );
 }
 

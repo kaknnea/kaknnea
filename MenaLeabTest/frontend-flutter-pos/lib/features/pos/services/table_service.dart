@@ -227,6 +227,7 @@ class LocalTableService extends TableService {
     final index = _tables.indexWhere((t) => t.id == id);
     if (index == -1) throw Exception('Table not found');
     final updated = _tables[index].copyWith(
+      tableNumber: request.tableNumber,
       displayName: request.displayName,
       capacity: request.capacity,
       section: request.section,

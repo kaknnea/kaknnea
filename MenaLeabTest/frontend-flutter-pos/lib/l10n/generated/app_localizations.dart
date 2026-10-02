@@ -9731,6 +9731,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Moved {from} to {to}'**
   String moveTableSuccess(Object from, Object to);
+
+  /// No description provided for @printerWindowsRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows printer (raw ESC/POS)'**
+  String get printerWindowsRaw;
+
+  /// No description provided for @printerWindowsPrinterName.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows printer'**
+  String get printerWindowsPrinterName;
+
+  /// No description provided for @printerWindowsRawHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends the receipt straight to the printer with no page size, so the driver cannot add blank paper. Pick the printer exactly as it is named in Windows.'**
+  String get printerWindowsRawHint;
+
+  /// No description provided for @printerWindowsNoPrinters.
+  ///
+  /// In en, this message translates to:
+  /// **'No printers found'**
+  String get printerWindowsNoPrinters;
+
+  /// No description provided for @posSettingsScreenDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get posSettingsScreenDisplay;
+
+  /// No description provided for @posSettingsScreenShowLanguageButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Show language button on the POS screen'**
+  String get posSettingsScreenShowLanguageButton;
+
+  /// No description provided for @posSettingsScreenShowLanguageButtonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds the language switch to the POS top bar. Off by default; the language can still be changed in Settings.'**
+  String get posSettingsScreenShowLanguageButtonHint;
 }
 
 class _AppLocalizationsDelegate

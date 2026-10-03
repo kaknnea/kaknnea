@@ -236,6 +236,7 @@ class ReceiptViewModel {
     this.creditStatusDisplay,
     this.remainingBalance,
     this.isBill = false,
+    this.showUnpaidNotice = true,
     this.isDineIn = false,
     this.isTicketSlip = false,
     this.orderMode,
@@ -349,6 +350,11 @@ class ReceiptViewModel {
   /// notice instead of printing e.g. "Paid: ៛0", which reads as if ៛0 was
   /// already settled rather than nothing having been paid at all.
   final bool isBill;
+
+  /// Whether a bill prints the "Payment Status / UNPAID / not a payment
+  /// receipt" block. The checkout screen's bill turns it off and keeps just
+  /// the Paid row.
+  final bool showUnpaidNotice;
 
   /// True when this order has a table (dine-in) — used on a pre-payment
   /// bill ([isBill]) to show a prominent "TABLE T05 / DINE IN" block so the
@@ -656,6 +662,7 @@ class ReceiptViewModel {
     double? localKhrUsdRate,
     String? paymentMethodLabel,
     bool isBill = false,
+    bool showUnpaidNotice = true,
     bool isDineIn = false,
     bool isTicketSlip = false,
     OrderMode? orderMode,
@@ -674,6 +681,7 @@ class ReceiptViewModel {
       website: website,
       invoiceNumber: invoiceNumber ?? 'N/A',
       isBill: isBill,
+      showUnpaidNotice: showUnpaidNotice,
       isDineIn: isDineIn,
       isTicketSlip: isTicketSlip,
       orderMode: orderMode,

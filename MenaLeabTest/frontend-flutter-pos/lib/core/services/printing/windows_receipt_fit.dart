@@ -57,6 +57,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import 'windows_dialog_foreground_stub.dart'
+    if (dart.library.io) 'windows_dialog_foreground_io.dart';
+
 /// Length the receipt page is given, in PDF points.
 ///
 /// This is the length the page asks for up front, not a cap on the receipt: a
@@ -314,6 +317,8 @@ Future<bool?> printReceiptOnWindows({
 }) async {
   if (!isWindowsReceiptPlatform) return null;
   try {
+    // The driver's Print Setup dialog can open behind the full-screen app.
+    unawaited(raiseOwnPrintDialog());
     await Printing.layoutPdf(
       onLayout: (format) => buildBytes(windowsReceiptPageFormat(
         format,

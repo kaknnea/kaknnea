@@ -449,12 +449,23 @@ class EscPosReceiptBuilder {
         role: PrintTextRole.summaryLabelValue, roleSize: base.totals);
 
     if (receipt.isBill) {
+      if (!receipt.isTicketSlip) {
+        row(labels.paid, receipt.fmt(receipt.paidAmount),
+            roleSize: base.totals);
+        if (receipt.khrToUsdDisplay != null) {
+          row(labels.totalUsd, receipt.khrToUsdDisplay!.usdAmountText,
+              roleSize: base.totals);
+        }
+      }
       bytes += generator.hr(ch: '-');
-      line(labels.paymentStatus, align: PosAlign.center, roleSize: base.totals);
-      line(labels.unpaid, align: PosAlign.center, roleSize: base.totals);
-      line(labels.billDisclaimer, align: PosAlign.center);
-      line(labels.billCashierNotice,
-          align: PosAlign.center, roleSize: base.totals);
+      if (receipt.showUnpaidNotice) {
+        line(labels.paymentStatus,
+            align: PosAlign.center, roleSize: base.totals);
+        line(labels.unpaid, align: PosAlign.center, roleSize: base.totals);
+        line(labels.billDisclaimer, align: PosAlign.center);
+        line(labels.billCashierNotice,
+            align: PosAlign.center, roleSize: base.totals);
+      }
     } else {
       if (receipt.paidAmount > 0) {
         row(labels.paid, receipt.fmt(receipt.paidAmount),

@@ -34,6 +34,8 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/services/printing/windows_receipt_fit.dart';
+import '../../../core/services/printing/windows_dialog_foreground_stub.dart'
+    if (dart.library.io) '../../../core/services/printing/windows_dialog_foreground_io.dart';
 import '../../../core/utils/khmer_text.dart';
 import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -96,6 +98,8 @@ class PrintService {
       return _openPdfWithDefaultViewer(bytes, name: name);
     }
     try {
+      // Windows: keep the Print Setup dialog in front of the app.
+      unawaited(raiseOwnPrintDialog());
       await Printing.layoutPdf(
         onLayout: (_) => bytes,
         name: name,
@@ -1469,6 +1473,17 @@ class PrintService {
 
         // ── Payment (or UNPAID status, for a pre-payment bill) ──
         if (r.isBill) ...[
+          if (!r.isTicketSlip) ...[
+            _summaryRow(labels.paid, r.fmt(r.paidAmount), t,
+                role: PrintTextRole.body),
+            pw.SizedBox(height: ReceiptSpacing.smallGap),
+            if (r.khrToUsdDisplay != null) ...[
+              _summaryRow(labels.totalUsd, r.khrToUsdDisplay!.usdAmountText, t,
+                  role: PrintTextRole.body),
+              pw.SizedBox(height: ReceiptSpacing.smallGap),
+            ],
+          ],
+          if (r.showUnpaidNotice) ...[
           _clipped(
               labels.paymentStatus,
               pw.TextStyle(
@@ -1500,6 +1515,7 @@ class PrintService {
                   fontWeight: _weightFor(PrintTextRole.body),
                   color: PdfColors.black),
               textAlign: pw.TextAlign.center),
+          ],
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           _dashedDivider(),
           pw.SizedBox(height: ReceiptSpacing.sectionGap),

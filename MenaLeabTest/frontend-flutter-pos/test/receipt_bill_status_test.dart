@@ -88,13 +88,36 @@ void main() {
           reason: '"UNPAID" must appear on a pre-payment bill');
       expect(text.contains(labels.billCashierNotice), isTrue);
       expect(text.contains(labels.billDisclaimer), isTrue);
-      expect(text.contains(labels.paid), isFalse,
-          reason:
-              'a bill must never print the "Paid" label — even paired with '
-              '៛0 that reads as if payment already happened');
+      expect(text.contains(labels.paid), isTrue,
+          reason: 'a bill shows a Paid row (with a zero amount) above UNPAID');
       expect(text.contains('TABLE T05'.toUpperCase()), isTrue,
           reason: 'table must be shown in a prominent uppercase block');
       expect(text.contains(labels.dineIn.toUpperCase()), isTrue);
+    });
+
+    testWidgets(
+        'a checkout bill (showUnpaidNotice: false) keeps the Paid row but '
+        'drops the UNPAID/notice block', (tester) async {
+      final receipt = ReceiptViewModel.fromCart(
+        language: AppLanguage.en,
+        l10n: l10n,
+        total: 29000,
+        subtotal: 29000,
+        items: const [],
+        paidAmount: 0,
+        invoiceNumber: '',
+        currency: 'USD',
+        isBill: true,
+        showUnpaidNotice: false,
+      );
+      final text = await renderText(tester, receipt);
+      final labels = receipt.labels;
+
+      expect(text.contains(labels.paid), isTrue);
+      expect(text.contains(labels.unpaid), isFalse);
+      expect(text.contains(labels.paymentStatus), isFalse);
+      expect(text.contains(labels.billDisclaimer), isFalse);
+      expect(text.contains(labels.billCashierNotice), isFalse);
     });
 
     testWidgets(

@@ -10,6 +10,8 @@ import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
+import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
@@ -23,6 +25,7 @@ import '../providers/cart_provider.dart';
 import '../providers/dining_session_provider.dart';
 import '../services/dining_session_service.dart';
 import '../providers/held_ticket_provider.dart';
+import '../providers/table_selection_provider.dart';
 import '../providers/waiting_ticket_provider.dart' as waiting;
 import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
@@ -1867,6 +1870,62 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         );
   }
 
+  /// Prints the not-yet-paid bill of the live cart from the checkout screen.
+  /// Same document as every other pre-payment bill (`isBill`), whose Paid row
+  /// shows 0 since nothing has been charged yet.
+  Future<void> _printBillBeforePayment() async {
+    final cart = ref.read(cartProvider);
+    if (cart.items.isEmpty) return;
+    final language = ref.read(appLanguageProvider);
+    final l10n = AppLocalizations.of(context);
+    final company = await _companyProfile();
+    if (!mounted) return;
+    final now = DateTime.now();
+    final receipt = ReceiptViewModel.fromCart(
+      language: language,
+      l10n: l10n,
+      items: cart.items,
+      subtotal: cart.total,
+      discountAmount: cart.discountAmount + cart.loyalty,
+      taxAmount: cart.taxAmount,
+      total: _displayTotal,
+      paidAmount: 0,
+      invoiceNumber: '',
+      cashierName: ref.read(currentUserProvider)?.fullName ?? '',
+      businessName: company?['businessName'] as String?,
+      businessAddress: company?['address'] as String?,
+      businessPhone: company?['phone'] as String?,
+      website: company?['website'] as String?,
+      currency: _currency,
+      saleDate: formatReceiptDate(now),
+      saleTime: formatReceiptTime(now),
+      tableNumber: ref.read(tableSelectionProvider)?.tableNumber,
+      orderMode: cart.orderMode,
+      isBill: true,
+      showUnpaidNotice: false,
+      // Settings' display rate, else the checkout's own KHR tender rate, so
+      // the Total $ row still shows when no display rate was saved.
+      localKhrUsdRate: ref.read(khrUsdExchangeRateProvider) ??
+          _rates['KHR']?.ratePerUsd,
+      isDineIn: cart.orderMode == OrderMode.dineIn,
+    );
+    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+          context,
+          receipt,
+          jobName: 'checkout_bill',
+          scaleOffset: ref.read(printFontScaleOffsetProvider),
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok
+            ? context.l10n.heldTicketsPrintBill
+            : context.l10n.printerPrintFailed),
+        backgroundColor: ok ? null : PosTheme.errorRed,
+      ),
+    );
+  }
+
   /// Show dialog to edit a split's amount.
   Future<void> _showAmountEditor(int index) async {
     final split = _splits[index];
@@ -2731,6 +2790,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ),
               ),
             ),
+            if (!_isSessionMode) ...[
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.print, size: 22),
+                    label: Text(context.l10n.heldTicketsPrintBill,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700)),
+                    onPressed: _printBillBeforePayment,
+                    style: _outlinedActionStyle(context),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
           ]),
         ),

@@ -599,6 +599,17 @@ class ReceiptContent extends StatelessWidget {
         //  PAYMENT  (or UNPAID status, for a pre-payment bill)
         // ═══════════════════════════════════════════
         if (receipt.isBill) ...[
+          if (!receipt.isTicketSlip) ...[
+            _total(labels.paid, receipt.fmt(receipt.paidAmount), t,
+                role: PrintTextRole.body),
+            if (receipt.khrToUsdDisplay != null) ...[
+              const _Spacer(3),
+              _total(labels.totalUsd, receipt.khrToUsdDisplay!.usdAmountText, t,
+                  role: PrintTextRole.body),
+            ],
+            const _Spacer(4),
+          ],
+          if (receipt.showUnpaidNotice) ...[
           Center(
               child: _Text(labels.paymentStatus, t.summaryLabel,
                   bold: PrintTextRole.body.isBold, boost: false)),
@@ -616,6 +627,7 @@ class ReceiptContent extends StatelessWidget {
                   bold: PrintTextRole.body.isBold,
                   color: _amberForContext,
                   boost: false)),
+          ],
           const _Spacer(5),
           _dashed,
           const _Spacer(5),

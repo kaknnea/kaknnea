@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
@@ -81,6 +82,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _receiptFooterCtl;
   late final TextEditingController _businessNameCtl;
   late final TextEditingController _addressCtl;
+  late final TextEditingController _logoUrlCtl;
+  bool _uploadingLogo = false;
   late final TextEditingController _phoneCtl;
   late final TextEditingController _websiteCtl;
   late final TextEditingController _menuBaseUrlCtl;
@@ -91,7 +94,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
 
   bool _requireShiftForSales = false;
   bool _showKhqr = false;
-  bool _kitchenSendEnabled = true;
 
   /// The two Tax Mode switches (`itemTaxModeEnabled`/`globalTaxModeEnabled` on
   /// `/api/settings/tax`) — mutually exclusive (never both true), but both can
@@ -142,6 +144,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _receiptFooterCtl = TextEditingController();
     _businessNameCtl = TextEditingController();
     _addressCtl = TextEditingController();
+    _logoUrlCtl = TextEditingController();
     _phoneCtl = TextEditingController();
     _websiteCtl = TextEditingController();
     _menuBaseUrlCtl = TextEditingController();
@@ -169,6 +172,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _receiptFooterCtl.dispose();
     _businessNameCtl.dispose();
     _addressCtl.dispose();
+    _logoUrlCtl.dispose();
     _phoneCtl.dispose();
     _websiteCtl.dispose();
     _menuBaseUrlCtl.dispose();
@@ -413,6 +417,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _receiptFooterCtl.text = '${general['receiptFooter'] ?? ''}';
       _businessNameCtl.text = '${company['businessName'] ?? ''}';
       _addressCtl.text = '${company['address'] ?? ''}';
+      _logoUrlCtl.text = '${company['logoUrl'] ?? ''}';
       _phoneCtl.text = '${company['phone'] ?? ''}';
       _websiteCtl.text = '${company['website'] ?? ''}';
       _menuBaseUrlCtl.text = '${company['menuBaseUrl'] ?? ''}';
@@ -422,7 +427,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _printerFooterCtl.text = '${printers['invoiceFooter'] ?? ''}';
       _requireShiftForSales = general['requireShiftForSales'] as bool? ?? false;
       _showKhqr = general['showKhqr'] as bool? ?? false;
-      _kitchenSendEnabled = general['kitchenSendEnabled'] as bool? ?? true;
       // itemTaxModeEnabled/globalTaxModeEnabled are the current fields; an
       // older backend only ever sends the legacy taxEnabled/showTax alias,
       // which meant "per-item, on" — map that the same way the backend does.
@@ -458,19 +462,41 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'receiptFooter': _receiptFooterCtl.text.trim(),
         'showKhqr': _showKhqr,
         'requireShiftForSales': _requireShiftForSales,
-        'kitchenSendEnabled': _kitchenSendEnabled,
       });
       ref.invalidate(currencyCodeProvider);
-      // The "send orders to kitchen" switch lives in this same payload, so a
-      // cached read would leave the POS's Send to Kitchen buttons visible until
-      // the next app restart. Invalidating makes the change take effect
-      // immediately, the same way currencyCodeProvider does.
-      ref.invalidate(kitchenSendEnabledProvider);
       _toast(l10n.settingsSaveGeneral);
     } catch (e) {
       _toast(e is ApiException ? e.message : l10n.errorGeneric, isError: true);
     } finally {
       if (mounted) setState(() => _savingGeneral = false);
+    }
+  }
+
+  /// Same flow as a product's image: pick from the gallery, upload to
+  /// `POST /api/media/upload`, keep the returned URL in [_logoUrlCtl]. It is
+  /// saved with the rest of the company profile.
+  Future<void> _uploadLogoFromDevice() async {
+    final picked = await ImagePicker()
+        .pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingLogo = true);
+    try {
+      final result = await ref.read(apiServiceProvider).uploadFile(
+            '/api/media/upload',
+            bytes: await picked.readAsBytes(),
+            filename: picked.name,
+          );
+      final url = result['url'] as String?;
+      if (url != null && url.isNotEmpty && mounted) {
+        setState(() => _logoUrlCtl.text = url);
+      }
+    } catch (e) {
+      if (mounted) {
+        _toast('${context.l10n.itemManagementImageUploadFailed}: $e',
+            isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
     }
   }
 
@@ -485,6 +511,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     try {
       await service.updateCompanyProfile({
         'businessName': _businessNameCtl.text.trim(),
+        'logoUrl': _logoUrlCtl.text.trim(),
         'address': _addressCtl.text.trim(),
         'phone': _phoneCtl.text.trim(),
         'website': _websiteCtl.text.trim(),
@@ -798,14 +825,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                             onChanged: (value) =>
                                 setState(() => _showKhqr = value),
                           ),
-                          SwitchListTile(
-                            value: _kitchenSendEnabled,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l10n.settingsKitchenSendTitle),
-                            subtitle: Text(l10n.settingsKitchenSendHint),
-                            onChanged: (value) =>
-                                setState(() => _kitchenSendEnabled = value),
-                          ),
                           ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.language, size: 20),
@@ -902,6 +921,32 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         icon: Icons.storefront_outlined,
                         children: [
                           _textField(_businessNameCtl, l10n.formName),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _textField(
+                                  _logoUrlCtl,
+                                  l10n.itemManagementImageUrlLabel,
+                                  keyboardType: TextInputType.url,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton.outlined(
+                                tooltip: l10n.itemManagementUploadImage,
+                                onPressed: _uploadingLogo
+                                    ? null
+                                    : _uploadLogoFromDevice,
+                                icon: _uploadingLogo
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2),
+                                      )
+                                    : const Icon(Icons.upload, size: 20),
+                              ),
+                            ],
+                          ),
                           _textField(_addressCtl, l10n.formAddress),
                           _textField(
                             _phoneCtl,

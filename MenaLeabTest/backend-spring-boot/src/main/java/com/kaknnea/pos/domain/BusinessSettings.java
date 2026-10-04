@@ -105,7 +105,7 @@ public class BusinessSettings extends BaseEntity {
      * order with no ticket yet.
      */
     @Column(name = "kitchen_send_enabled", nullable = false)
-    private boolean kitchenSendEnabled = true;
+    private boolean kitchenSendEnabled = false;
 
     @Column(name = "pos_layout_config", columnDefinition = "LONGTEXT")
     private String posLayoutConfig;

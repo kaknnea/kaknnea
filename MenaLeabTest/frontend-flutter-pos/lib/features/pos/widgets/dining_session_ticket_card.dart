@@ -110,11 +110,10 @@ class DiningSessionTicketCard extends ConsumerWidget {
     // Settings → General's "send orders to kitchen" switch. When the store has
     // no kitchen display, the whole control is hidden rather than shown
     // disabled — see [kitchenSendEnabledProvider]. Read with `valueOrNull` so
-    // the button doesn't flash in/out while the setting first loads; the
-    // provider's own default is `true`, so an unreadable setting keeps the
-    // button rather than hiding one the store relies on.
+    // the button doesn't flash in/out while the setting first loads. The
+    // "NEW" order badge follows the same switch.
     final kitchenSendEnabled =
-        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? true;
+        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? false;
     // Settings → POS Settings' "Show 'New order' button on table sessions"
     // switch (device-local, defaults off — see
     // [showTableSessionNewOrderProvider]'s doc comment).
@@ -224,7 +223,9 @@ class DiningSessionTicketCard extends ConsumerWidget {
                   label: label,
                   status: order.status,
                   enabled: match != null,
-                  unsent: !order.sentToKitchen && !order.isRejected,
+                  unsent: kitchenSendEnabled &&
+                      !order.sentToKitchen &&
+                      !order.isRejected,
                   rejected: order.isRejected,
                   onTap: match == null ? null : () => onOrderTap(match),
                   onPrint: billable == null

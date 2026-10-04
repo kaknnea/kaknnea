@@ -1131,10 +1131,15 @@ class PrintService {
     pw.Widget itemRow(
             {required String name, required String qty, bool header = false}) =>
         pw.Row(children: [
+          // ClipRect: an unbroken long name has nowhere to wrap, and
+          // `pw.Text`'s own clip does not stop it painting over the Qty cell.
           pw.Expanded(
-              child: _clipped(
-                  header ? labels.item : name, header ? headStyle : itemStyle)),
-          pw.SizedBox(width: 64),
+              child: pw.ClipRect(
+                  child: _clipped(header ? labels.item : name,
+                      header ? headStyle : itemStyle))),
+          // Same 5pt gap as `ReceiptPaperView._itemQtyGap`. It was 64, which
+          // starved the name column and pushed Qty off a 58mm slip.
+          pw.SizedBox(width: 5),
           pw.SizedBox(
               // The same qty column width `ReceiptPaperView`'s
               // `_qtyColumnWidthFor` uses (34 + 1% of the 300px content

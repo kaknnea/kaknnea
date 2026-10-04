@@ -275,10 +275,10 @@ class ReceiptViewModel {
   /// multi-table bill ([combinedTableNumbers], joined), or the single
   /// [tableNumber] otherwise. One place for this so the three renderers
   /// (on-screen, PDF, ESC/POS) can never disagree about which field wins.
-  String? get tableDisplayValue => combinedTableNumbers != null &&
-          combinedTableNumbers!.isNotEmpty
-      ? combinedTableNumbers!.join(', ')
-      : tableNumber;
+  String? get tableDisplayValue =>
+      combinedTableNumbers != null && combinedTableNumbers!.isNotEmpty
+          ? combinedTableNumbers!.join(', ')
+          : tableNumber;
 
   /// Set only on a combined "Pay Bill" receipt for a SINGLE table — [lines]
   /// grouped by underlying order, each with its own Subtotal/Discount/Total
@@ -454,6 +454,17 @@ class ReceiptViewModel {
         paymentMethodLabel,
         creditStatusDisplay,
         for (final l in lines) ...[l.name, l.modifierSummary, l.note],
+        // Session/combined slips render from these groups, not [lines].
+        for (final g in [
+          ...?ticketGroups,
+          for (final tg in tableGroups ?? const <ReceiptTableGroup>[])
+            ...tg.tickets,
+        ]) ...[
+          g.ticketNumber,
+          for (final l in g.lines) ...[l.name, l.modifierSummary, l.note],
+        ],
+        for (final tg in tableGroups ?? const <ReceiptTableGroup>[])
+          tg.tableNumber,
       ].whereType<String>().join();
 
   /// Groups [lines] by [ReceiptLineViewModel.roundId] (preserving order of
@@ -805,9 +816,8 @@ class ReceiptViewModel {
     // The ticket slip keeps the full table/ticket breakdown: it has no prices
     // to merge away and the kitchen still needs to know which table ordered
     // what.
-    final isPricedMultiTable = tableSections != null &&
-        tableSections.isNotEmpty &&
-        !isTicketSlip;
+    final isPricedMultiTable =
+        tableSections != null && tableSections.isNotEmpty && !isTicketSlip;
 
     return ReceiptViewModel(
       language: language,

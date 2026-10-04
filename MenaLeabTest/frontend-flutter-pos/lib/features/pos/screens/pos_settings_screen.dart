@@ -49,6 +49,8 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
 
   // Kitchen Display
   bool _enableKitchenDisplay = false;
+  // Lives on /api/settings/general, not /pos — see [kitchenSendEnabledProvider].
+  bool _kitchenSendEnabled = false;
   late final TextEditingController _kitchenPrinterNameCtl;
 
   // Stock Alert
@@ -89,6 +91,8 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
       final service = ref.read(settingsServiceProvider);
       final pos = await service.getPosSettings();
       final discount = await service.getDiscountPresets();
+      final general = await service.getGeneral();
+      _kitchenSendEnabled = general['kitchenSendEnabled'] as bool? ?? false;
 
       _saleScreenLayout = pos['saleScreenLayout'] as String? ?? 'GRID';
       _productGridColumns = pos['productGridColumns'] as int? ?? 4;
@@ -153,7 +157,9 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
             int.tryParse(_loyaltyMinRedeemPointsCtl.text.trim()) ?? 0,
         'loyaltyCombinedRedeemEnabled': _loyaltyCombinedRedeemEnabled,
       });
+      await service.updateGeneral({'kitchenSendEnabled': _kitchenSendEnabled});
       ref.invalidate(posSettingsProvider);
+      ref.invalidate(kitchenSendEnabledProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.posSettingsScreenSaved)),
@@ -399,6 +405,14 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                       title: context.l10n.posSettingsScreenKitchenDisplay,
                       icon: Icons.dining_outlined,
                       children: [
+                        SwitchListTile(
+                          value: _kitchenSendEnabled,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(context.l10n.settingsKitchenSendTitle),
+                          subtitle: Text(context.l10n.settingsKitchenSendHint),
+                          onChanged: (v) =>
+                              setState(() => _kitchenSendEnabled = v),
+                        ),
                         SwitchListTile(
                           value: _enableKitchenDisplay,
                           contentPadding: EdgeInsets.zero,

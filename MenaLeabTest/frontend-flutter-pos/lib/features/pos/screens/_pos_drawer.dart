@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -12,6 +15,51 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../reports/models/report_models.dart';
 import '../../reports/services/report_service.dart';
 import '../services/settings_service.dart';
+
+/// The drawer header's round badge: the company logo from Settings → Company
+/// Profile when one is set (a `data:` URI, an absolute URL, or a server-relative
+/// path like `/media/logo.png`), otherwise — or if it fails to load — the
+/// default register icon.
+class _CompanyLogoAvatar extends StatelessWidget {
+  const _CompanyLogoAvatar({required this.logoUrl});
+
+  final String? logoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Icon(
+      Icons.point_of_sale,
+      color: PosTheme.primaryGreen,
+      size: 28,
+    );
+    final image = _image(fallback);
+    return CircleAvatar(
+      radius: 22,
+      backgroundColor: Colors.white,
+      child: image == null ? fallback : ClipOval(child: image),
+    );
+  }
+
+  Widget? _image(Widget fallback) {
+    final raw = logoUrl?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    Widget error(BuildContext _, Object __, StackTrace? ___) => fallback;
+    const size = 44.0;
+    if (raw.startsWith('data:')) {
+      final comma = raw.indexOf(',');
+      if (comma == -1) return null;
+      try {
+        return Image.memory(base64Decode(raw.substring(comma + 1)),
+            width: size, height: size, fit: BoxFit.cover, errorBuilder: error);
+      } catch (_) {
+        return null;
+      }
+    }
+    final url = raw.startsWith('/') ? '${AppConfig.baseUrl}$raw' : raw;
+    return Image.network(url,
+        width: size, height: size, fit: BoxFit.cover, errorBuilder: error);
+  }
+}
 
 /// POS navigation drawer.
 class PosDrawer extends ConsumerWidget {
@@ -45,14 +93,10 @@ class PosDrawer extends ConsumerWidget {
                     color: Colors.white24,
                     shape: BoxShape.circle,
                   ),
-                  child: CircleAvatar(
-                    radius: 22,
-                    backgroundColor: Colors.white,
-                    child: Icon(
-                      Icons.point_of_sale,
-                      color: PosTheme.primaryGreen,
-                      size: 28,
-                    ),
+                  child: _CompanyLogoAvatar(
+                    logoUrl: ref
+                        .watch(companyProfileProvider)
+                        .valueOrNull?['logoUrl'] as String?,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -296,8 +340,8 @@ class PosDrawer extends ConsumerWidget {
 
       await Printing.layoutPdf(onLayout: (_) => pdfBytes, name: 'receipts');
     } catch (e) {
-      messenger
-          .showSnackBar(SnackBar(content: Text('${l10n.printerPrintFailed}: $e')));
+      messenger.showSnackBar(
+          SnackBar(content: Text('${l10n.printerPrintFailed}: $e')));
     }
   }
 

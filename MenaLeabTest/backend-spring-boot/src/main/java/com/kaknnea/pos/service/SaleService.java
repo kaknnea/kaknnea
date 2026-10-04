@@ -313,7 +313,7 @@ public class SaleService {
         // an error: acceptance itself must still succeed). The order simply
         // has no kitchen ticket yet, which is already the queue; staff catch
         // it up with the existing Send to Kitchen action once it's back on.
-        if (businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isKitchenSendEnabled).orElse(true)) {
+        if (businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isKitchenSendEnabled).orElse(false)) {
             kitchenTicketService.create(saved.getId());
         }
         broadcastService.broadcastOrderAccepted(saved);

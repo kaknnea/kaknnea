@@ -431,7 +431,7 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
     // provider's own default of `true` means an unreadable setting keeps the
     // control rather than hiding one the store relies on.
     final kitchenSendEnabled =
-        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? true;
+        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? false;
     final currency = readCurrency(ref);
     // Table-associated tickets group into one card per open dining session
     // ("Table 1: #101/#102/#103" -> one card) — walk-in tickets (and any

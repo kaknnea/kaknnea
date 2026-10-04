@@ -173,7 +173,7 @@ final posSettingsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   return ref.read(settingsServiceProvider).getPosSettings();
 });
 
-/// The "send orders to kitchen" switch from Settings → General.
+/// The "send orders to kitchen" switch from Settings → POS Settings.
 ///
 /// `kitchenSendEnabled` lives on `/api/settings/general` (not
 /// [posSettingsProvider]'s `/api/settings/pos`), so it needs its own provider
@@ -183,11 +183,9 @@ final posSettingsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
 /// "Send to Kitchen" button is hidden rather than left visible-but-inert — a
 /// dead button that silently does nothing when pressed is worse than no button.
 ///
-/// Defaults to `true` (send enabled) whenever the value can't be read — matching
-/// the setting's own default in `settings_modules_screen.dart` and the backend's
-/// `BusinessSettings.kitchenSendEnabled`, so a transient fetch failure never
-/// hides a control the store actually uses.
+/// Defaults to `false` (send off) whenever the value can't be read — matching
+/// the backend's `BusinessSettings.kitchenSendEnabled` default.
 final kitchenSendEnabledProvider = FutureProvider<bool>((ref) async {
   final general = await ref.read(settingsServiceProvider).getGeneral();
-  return general['kitchenSendEnabled'] as bool? ?? true;
+  return general['kitchenSendEnabled'] as bool? ?? false;
 });

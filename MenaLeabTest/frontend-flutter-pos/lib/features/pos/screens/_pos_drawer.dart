@@ -262,13 +262,10 @@ class _Header extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 48, 16, 20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [PosTheme.primaryGreen, PosTheme.primaryGreenDark],
-        ),
-      ),
+      // Solid color, not a LinearGradient: on some client Windows GPUs/drivers
+      // the gradient painted nothing, leaving a white header with invisible
+      // white text.
+      color: PosTheme.primaryGreen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

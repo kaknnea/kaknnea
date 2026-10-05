@@ -2,19 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
-import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
-import '../../reports/models/report_models.dart';
-import '../../reports/services/report_service.dart';
-import '../services/settings_service.dart';
+import 'drawer_shell.dart';
 
 /// The drawer header's round badge: the company logo from Settings → Company
 /// Profile when one is set (a `data:` URI, an absolute URL, or a server-relative
@@ -61,986 +55,424 @@ class _CompanyLogoAvatar extends StatelessWidget {
   }
 }
 
-/// POS navigation drawer.
+/// One tappable menu entry; [route] is the named route without the slash.
+class _Entry {
+  const _Entry(this.icon, this.title, this.route);
+
+  final IconData icon;
+  final String title;
+  final String route;
+}
+
+/// A collapsible group of [_Entry]s (Reports, Items, …).
+class _Group {
+  const _Group(this.id, this.icon, this.title, this.entries);
+
+  final String id;
+  final IconData icon;
+  final String title;
+  final List<_Entry> entries;
+}
+
+/// POS navigation drawer. It is opened from the POS app bar or, on every other
+/// page, from [DrawerShell]'s menu icon or an edge swipe. Picking an entry
+/// shows that page and leaves the drawer open.
 class PosDrawer extends ConsumerWidget {
   const PosDrawer({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Drawer(
-      child: Column(
-        children: [
-          // ───────────────── Header ─────────────────
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 48, 16, 20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  PosTheme.primaryGreen,
-                  PosTheme.primaryGreenDark,
-                ],
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Colors.white24,
-                    shape: BoxShape.circle,
-                  ),
-                  child: _CompanyLogoAvatar(
-                    logoUrl: ref
-                        .watch(companyProfileProvider)
-                        .valueOrNull?['logoUrl'] as String?,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  // Live business name from Settings → Company Profile —
-                  // see core/providers/company_provider.dart. Falls back
-                  // to the generic app name while loading/offline/unset.
-                  watchCompanyName(ref,
-                      fallback:
-                          '${context.l10n.appName} ${context.l10n.navPos}'),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.greenAccent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      context.l10n.posDrawerOnlineStatus,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.85),
-                        fontSize: 15,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // ───────────────── Navigation ─────────────────
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                const SizedBox(height: 8),
-
-                _navTile(
-                  icon: Icons.dashboard_rounded,
-                  title: context.l10n.posDrawerRegister,
-                  route: 'pos',
-                  context: context,
-                ),
-
-                _navTile(
-                  icon: Icons.history_rounded,
-                  title: context.l10n.posDrawerHeldTickets,
-                  route: 'open-tickets',
-                  context: context,
-                ),
-
-                // Clicking Inventory Management expands its child menu.
-                _inventoryManagementExpansionMenu(context),
-
-                const SizedBox(height: 4),
-
-                // Clicking Receipts expands its child menu (Order Audit
-                // Log is owner/manager-only — see _receiptsExpansionMenu).
-                _receiptsExpansionMenu(context, ref),
-
-                // Clicking Reports expands its child menu.
-                _reportsExpansionMenu(context),
-
-                const SizedBox(height: 4),
-
-                // Clicking Items expands its child menu.
-                _itemsExpansionMenu(context, ref),
-
-                const SizedBox(height: 4),
-
-                _employeesExpansionMenu(context),
-
-                const SizedBox(height: 8),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Divider(
-                    color: PosTheme.dividerColorOf(context),
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                // Clicking Customers expands its child menu.
-                _customersExpansionMenu(context),
-
-                // _navTile(icon: Icons.emoji_people_sharp, title: 'Employees', route: '', context: context)
-
-                // Clicking Tables expands its child menu.
-                _tablesExpansionMenu(context),
-
-                _navTile(
-                  icon: Icons.event_seat_rounded,
-                  title: context.l10n.navReservations,
-                  route: 'reservations',
-                  context: context,
-                ),
-
-                // Clicking Shifts expands its child menu.
-                _shiftsExpansionMenu(context),
-
-                const SizedBox(height: 8),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Divider(
-                    color: PosTheme.dividerColorOf(context),
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                _navTile(
-                  icon: Icons.settings_outlined,
-                  title: context.l10n.navSettings,
-                  route: 'settings',
-                  context: context,
-                ),
-
-                _logoutTile(context, ref),
-              ],
-            ),
-          ),
-
-          // ───────────────── Footer ─────────────────
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: PosTheme.dividerColorOf(context),
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.store_outlined,
-                  size: 18,
-                  color: PosTheme.textHintOf(context),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.posDrawerStoreName,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: PosTheme.textHintOf(context),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  'v1.0',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: PosTheme.textHintOf(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ───────────────── Quick print (Receipts) ─────────────────
-
-  /// Print shortcut on the Receipts drawer tile: prints today's receipts as
-  /// an A4 PDF directly, without navigating into the full Receipts screen
-  /// first. Walks every backend page for the query (see report_service.dart
-  /// `fetchAllPages`) instead of trusting a single page of results, for the
-  /// same reason SalesReportScreen's own print button does — a report with
-  /// more receipts than one backend page must never silently drop rows.
-  Future<void> _quickPrintReceipts(BuildContext context, WidgetRef ref) async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    final now = DateTime.now();
-    String fmt(DateTime d) =>
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-    final today = fmt(now);
-
-    try {
-      final svc = ref.read(reportServiceProvider);
-      final company =
-          await ref.read(settingsServiceProvider).getCompanyProfile();
-      final cur = readCurrency(ref);
-
-      SalesReportSummary? summary;
-      final allSales = await fetchAllPages<SalesDetail>(
-        fetchPage: (page) async {
-          final pageData = await svc.salesReport(
-            from: today,
-            to: today,
-            page: page,
-            size: reportPrintPageSize,
-          );
-          summary ??= pageData.summary;
-          return (pageData.sales, pageData.salesMeta);
-        },
-      );
-
-      final rows = allSales
-          .map((sale) => [
-                sale.saleNumber ?? '#${sale.saleId}',
-                sale.saleDate ?? '',
-                sale.cashierName ?? '',
-                sale.paymentMethod ?? '',
-                formatAmount(sale.netAmount, cur),
-              ])
-          .toList();
-
-      final pdfBytes = await A4ReportPdf.build(
-        title: l10n.navReceipts,
-        subtitle: today,
-        businessName: '${company['businessName'] ?? ''}',
-        businessAddress: '${company['address'] ?? ''}',
-        businessPhone: '${company['phone'] ?? ''}',
-        columns: const ['Receipt #', 'Date', 'Cashier', 'Payment', 'Net'],
-        rows: rows,
-        columnAlignments: const {4: pw.Alignment.centerRight},
-        summary: summary == null
-            ? const []
-            : [MapEntry('Transactions', '${summary!.totalSalesCount}')],
-        generatedAt: now,
-        generatedLabel: l10n.reportPdfGeneratedLabel,
-        pageLabel: l10n.reportPdfPageLabel,
-      );
-
-      await Printing.layoutPdf(onLayout: (_) => pdfBytes, name: 'receipts');
-    } catch (e) {
-      messenger.showSnackBar(
-          SnackBar(content: Text('${l10n.printerPrintFailed}: $e')));
+  /// Show [route] without closing the drawer, so the user can keep browsing.
+  /// Inside [DrawerShell] the shell swaps its page. On the POS screen the shell
+  /// is pushed on top while the POS drawer stays open underneath it (that
+  /// drawer is part of the POS route, not a route of its own), and the shell's
+  /// own drawer starts open to match.
+  static void _go(BuildContext context, String route) {
+    final navigator = Navigator.of(context);
+    final shell = DrawerShellScope.maybeOf(context);
+    if (shell == null) {
+      if (route == 'pos') {
+        Scaffold.of(context).closeDrawer();
+      } else {
+        navigator.pushNamed('/$route');
+      }
+    } else if (route == 'pos') {
+      // Back to POS, then close its drawer, which was left open underneath.
+      Route<dynamic>? first;
+      navigator.popUntil((r) {
+        if (r.isFirst) first = r;
+        return r.isFirst;
+      });
+      if (first?.willHandlePopInternally ?? false) navigator.pop();
+    } else {
+      shell.show('/$route');
     }
   }
 
-  // ───────────────── Reports expandable menu ─────────────────
-
-  Widget _reportsExpansionMenu(BuildContext context) {
-    return ExpansionTile(
-      key: const PageStorageKey<String>('reports-expansion-menu'),
-
-      // Reports is collapsed when first displayed.
-      initiallyExpanded: false,
-
-      leading: Icon(
-        Icons.trending_up_rounded,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-
-      title: Text(
-        context.l10n.navReports,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
-        ),
-      ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-          context: context,
-          icon: Icons.date_range_rounded,
-          title: context.l10n.reportsSalesSummary,
-          route: 'report-sales-summary',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.inventory_rounded,
-          title: context.l10n.reportsSalesByItem,
-          route: 'report-sales-by-item',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.category_rounded,
-          title: context.l10n.reportsSalesByCategory,
-          route: 'report-sales-by-category',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.person_rounded,
-          title: context.l10n.posDrawerSalesByCashier,
-          route: 'report-sales-by-employee',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.payment_rounded,
-          title: context.l10n.reportsSalesByPaymentType,
-          route: 'report-sales-by-payment-type',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.receipt_long_rounded,
-          title: context.l10n.navReceipts,
-          route: 'report-receipts',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.tune_rounded,
-          title: context.l10n.posDrawerSalesByModifier,
-          route: 'report-sales-by-modifier',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.discount_rounded,
-          title: context.l10n.reportsDiscounts,
-          route: 'report-discounts',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.request_quote_rounded,
-          title: context.l10n.reportsTaxes,
-          route: 'report-taxes',
-        ),
-      ],
-    );
-  }
-
-  // ───────────────── Items expandable menu ─────────────────
-
-  /// The "Discounts" sub-item (the named discount catalog — see
-  /// DiscountManagementScreen) is only shown to OWNER/MANAGER, matching the
-  /// backend's own `hasAnyAuthority('PERM_DISCOUNT_MANAGE') or
-  /// hasAnyRole('OWNER', 'MANAGER')` guard on `/api/discounts` — staff
-  /// without that role would otherwise see a tile that 403s.
-  Widget _itemsExpansionMenu(BuildContext context, WidgetRef ref) {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    // Owner/Manager-only entries mirror the backend's own role guards, so
+    // staff never see a tile that would 403.
     final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
-    final canManageDiscounts =
-        roles.contains('OWNER') || roles.contains('MANAGER');
+    final isManager = roles.contains('OWNER') || roles.contains('MANAGER');
 
-    return ExpansionTile(
-      key: const PageStorageKey<String>('items-expansion-menu'),
-
-      // Items is collapsed when first displayed.
-      initiallyExpanded: false,
-
-      leading: Icon(
-        Icons.sell_rounded,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-
-      title: Text(
-        context.l10n.navItems,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
-        ),
-      ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-          context: context,
-          icon: Icons.list_alt_rounded,
-          title: context.l10n.posDrawerItemList,
-          route: 'items',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.add_box_outlined,
-          title: context.l10n.posDrawerAddItem,
-          route: 'add-item',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.category_outlined,
-          title: context.l10n.navCategories,
-          route: 'categories',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.tune_rounded,
-          title: context.l10n.posDrawerModifiers,
-          route: 'modifiers',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.straighten_rounded,
-          title: context.l10n.posDrawerUnits,
-          route: 'units',
-        ),
-        if (canManageDiscounts)
-          _subNavTile(
-            context: context,
-            icon: Icons.percent_rounded,
-            title: context.l10n.posDrawerDiscounts,
-            route: 'discounts',
-          ),
+    final inventory = _Group(
+      'inventory-management',
+      Icons.inventory_2_rounded,
+      l10n.posDrawerInventoryManagement,
+      [
+        _Entry(Icons.search_rounded, l10n.posDrawerStockLookup, 'inventory'),
+        _Entry(Icons.shopping_cart_outlined, l10n.posDrawerPurchaseOrders,
+            'purchase-orders'),
+        _Entry(Icons.swap_horiz_rounded, l10n.posDrawerTransferOrders,
+            'transfer-orders'),
+        _Entry(Icons.tune_rounded, l10n.posDrawerStockAdjustments,
+            'stock-adjustments'),
+        _Entry(Icons.playlist_add_check_rounded, l10n.posDrawerInventoryCounts,
+            'inventory-counts'),
+        _Entry(Icons.precision_manufacturing_outlined,
+            l10n.posDrawerProductions, 'productions'),
+        _Entry(Icons.local_shipping_outlined, l10n.posDrawerSuppliers,
+            'suppliers'),
+        _Entry(Icons.history_rounded, l10n.posDrawerInventoryHistory,
+            'inventory-history'),
+        _Entry(Icons.attach_money_rounded, l10n.posDrawerInventoryValuation,
+            'inventory-valuation'),
       ],
     );
-  }
-  //  ───────────────── Customers expandable menu ─────────────────
+    final receipts =
+        _Group('receipts', Icons.receipt_long_rounded, l10n.navReceipts, [
+      _Entry(Icons.receipt_long_rounded, l10n.navReceipts, 'receipts'),
+      if (isManager)
+        _Entry(Icons.fact_check_outlined, l10n.posDrawerOrderAuditLog,
+            'order-audit-log'),
+    ]);
+    final reports =
+        _Group('reports', Icons.trending_up_rounded, l10n.navReports, [
+      _Entry(Icons.date_range_rounded, l10n.reportsSalesSummary,
+          'report-sales-summary'),
+      _Entry(Icons.inventory_rounded, l10n.reportsSalesByItem,
+          'report-sales-by-item'),
+      _Entry(Icons.category_rounded, l10n.reportsSalesByCategory,
+          'report-sales-by-category'),
+      _Entry(Icons.person_rounded, l10n.posDrawerSalesByCashier,
+          'report-sales-by-employee'),
+      _Entry(Icons.payment_rounded, l10n.reportsSalesByPaymentType,
+          'report-sales-by-payment-type'),
+      _Entry(Icons.receipt_long_rounded, l10n.navReceipts, 'report-receipts'),
+      _Entry(Icons.tune_rounded, l10n.posDrawerSalesByModifier,
+          'report-sales-by-modifier'),
+      _Entry(Icons.discount_rounded, l10n.reportsDiscounts, 'report-discounts'),
+      _Entry(Icons.request_quote_rounded, l10n.reportsTaxes, 'report-taxes'),
+    ]);
+    final items = _Group('items', Icons.sell_rounded, l10n.navItems, [
+      _Entry(Icons.list_alt_rounded, l10n.posDrawerItemList, 'items'),
+      _Entry(Icons.add_box_outlined, l10n.posDrawerAddItem, 'add-item'),
+      _Entry(Icons.category_outlined, l10n.navCategories, 'categories'),
+      _Entry(Icons.tune_rounded, l10n.posDrawerModifiers, 'modifiers'),
+      _Entry(Icons.straighten_rounded, l10n.posDrawerUnits, 'units'),
+      if (isManager)
+        _Entry(Icons.percent_rounded, l10n.posDrawerDiscounts, 'discounts'),
+    ]);
+    final employees =
+        _Group('employees', Icons.assignment_ind, l10n.posDrawerEmployees, [
+      _Entry(Icons.toc_rounded, l10n.posDrawerEmployeesList, 'employeelist'),
+      _Entry(Icons.account_box, l10n.posDrawerUserAccount, 'useraccount'),
+      _Entry(Icons.accessibility_new, l10n.posDrawerRole, 'accessRole'),
+      _Entry(Icons.paste_rounded, l10n.posDrawerPermission, 'permission'),
+    ]);
+    final customers =
+        _Group('customers', Icons.people_outline_rounded, l10n.navCustomers, [
+      _Entry(Icons.list_alt_rounded, l10n.posDrawerCustomerList, 'customers'),
+      _Entry(Icons.person_add_alt_1_rounded, l10n.posDrawerAddCustomer,
+          'add-customer'),
+    ]);
+    final tables =
+        _Group('tables', Icons.table_restaurant_rounded, l10n.navTables, [
+      _Entry(Icons.list_alt_rounded, l10n.posDrawerTableList, 'tables'),
+      _Entry(Icons.add_box_outlined, l10n.posDrawerAddTable, 'add-table'),
+    ]);
+    final shifts = _Group('shifts', Icons.schedule_rounded, l10n.navShifts, [
+      _Entry(Icons.lock_open_rounded, l10n.posDrawerManageShift, 'shifts'),
+      _Entry(
+          Icons.history_rounded, l10n.posDrawerShiftHistory, 'shift-history'),
+    ]);
 
-  Widget _customersExpansionMenu(BuildContext context) {
-    return ExpansionTile(
-      key: const PageStorageKey<String>('customers-expansion-menu'),
-      initiallyExpanded: false,
-      leading: Icon(
-        Icons.people_outline_rounded,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-      title: Text(
-        context.l10n.navCustomers,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
+    const gap = SizedBox(height: 8);
+    final divider = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Divider(color: PosTheme.dividerColorOf(context)),
+    );
+
+    return PageStorage(
+      bucket: drawerStorageBucket,
+      child: Drawer(
+        child: Column(
+          children: [
+            const _Header(),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  gap,
+                  _NavTile(
+                    _Entry(
+                        Icons.dashboard_rounded, l10n.posDrawerRegister, 'pos'),
+                  ),
+                  _NavTile(
+                    _Entry(Icons.history_rounded, l10n.posDrawerHeldTickets,
+                        'open-tickets'),
+                  ),
+                  _GroupTile(inventory),
+                  _GroupTile(receipts),
+                  _GroupTile(reports),
+                  _GroupTile(items),
+                  _GroupTile(employees),
+                  divider,
+                  _GroupTile(customers),
+                  _GroupTile(tables),
+                  _NavTile(
+                    _Entry(Icons.event_seat_rounded, l10n.navReservations,
+                        'reservations'),
+                  ),
+                  _GroupTile(shifts),
+                  divider,
+                  _NavTile(
+                    _Entry(
+                        Icons.settings_outlined, l10n.navSettings, 'settings'),
+                  ),
+                  const _LogoutTile(),
+                ],
+              ),
+            ),
+            const _Footer(),
+          ],
         ),
       ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-          context: context,
-          icon: Icons.list_alt_rounded,
-          title: context.l10n.posDrawerCustomerList,
-          route: 'customers',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.person_add_alt_1_rounded,
-          title: context.l10n.posDrawerAddCustomer,
-          route: 'add-customer',
-        ),
-      ],
     );
   }
+}
 
-  //  ───────────────── Tables expandable menu ─────────────────
+// ───────────────── Header / footer ─────────────────
 
-  Widget _tablesExpansionMenu(BuildContext context) {
-    return ExpansionTile(
-      key: const PageStorageKey<String>('tables-expansion-menu'),
-      initiallyExpanded: false,
-      leading: Icon(
-        Icons.table_restaurant_rounded,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-      title: Text(
-        context.l10n.navTables,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
+class _Header extends ConsumerWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 48, 16, 20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [PosTheme.primaryGreen, PosTheme.primaryGreenDark],
         ),
       ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-          context: context,
-          icon: Icons.list_alt_rounded,
-          title: context.l10n.posDrawerTableList,
-          route: 'tables',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.add_box_outlined,
-          title: context.l10n.posDrawerAddTable,
-          route: 'add-table',
-        ),
-      ],
-    );
-  }
-
-  //  ───────────────── Receipts expandable menu ─────────────────
-
-  /// The "Order Audit Log" sub-item (who placed each order — see
-  /// OrderAuditLogScreen) is only shown to OWNER/MANAGER, matching the
-  /// backend's own `hasRole('OWNER') or hasRole('MANAGER')` guard on
-  /// GET /api/pos/order-audit-log — staff without that role would otherwise
-  /// see a tile that 403s.
-  Widget _receiptsExpansionMenu(BuildContext context, WidgetRef ref) {
-    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
-    final canViewOrderAuditLog =
-        roles.contains('OWNER') || roles.contains('MANAGER');
-
-    return ExpansionTile(
-      key: const PageStorageKey<String>('receipts-expansion-menu'),
-      initiallyExpanded: false,
-      leading: Icon(
-        Icons.receipt_long_rounded,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-      title: Text(
-        context.l10n.navReceipts,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
-        ),
-      ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-          context: context,
-          icon: Icons.receipt_long_rounded,
-          title: context.l10n.navReceipts,
-          route: 'receipts',
-        ),
-        if (canViewOrderAuditLog)
-          _subNavTile(
-            context: context,
-            icon: Icons.fact_check_outlined,
-            title: context.l10n.posDrawerOrderAuditLog,
-            route: 'order-audit-log',
-          ),
-      ],
-    );
-  }
-
-  //  ───────────────── Shifts expandable menu ─────────────────
-
-  Widget _shiftsExpansionMenu(BuildContext context) {
-    return ExpansionTile(
-      key: const PageStorageKey<String>('shifts-expansion-menu'),
-      initiallyExpanded: false,
-      leading: Icon(
-        Icons.schedule_rounded,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-      title: Text(
-        context.l10n.navShifts,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
-        ),
-      ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-          context: context,
-          icon: Icons.lock_open_rounded,
-          title: context.l10n.posDrawerManageShift,
-          route: 'shifts',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.history_rounded,
-          title: context.l10n.posDrawerShiftHistory,
-          route: 'shift-history',
-        ),
-      ],
-    );
-  }
-
-  //  ───────────────── Inventory Management expandable menu ─────────────────
-
-  Widget _inventoryManagementExpansionMenu(BuildContext context) {
-    return ExpansionTile(
-      key: const PageStorageKey<String>('inventory-management-expansion-menu'),
-      initiallyExpanded: false,
-      leading: Icon(
-        Icons.inventory_2_rounded,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-      title: Text(
-        context.l10n.posDrawerInventoryManagement,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
-        ),
-      ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-          context: context,
-          icon: Icons.search_rounded,
-          title: context.l10n.posDrawerStockLookup,
-          route: 'inventory',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.shopping_cart_outlined,
-          title: context.l10n.posDrawerPurchaseOrders,
-          route: 'purchase-orders',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.swap_horiz_rounded,
-          title: context.l10n.posDrawerTransferOrders,
-          route: 'transfer-orders',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.tune_rounded,
-          title: context.l10n.posDrawerStockAdjustments,
-          route: 'stock-adjustments',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.playlist_add_check_rounded,
-          title: context.l10n.posDrawerInventoryCounts,
-          route: 'inventory-counts',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.precision_manufacturing_outlined,
-          title: context.l10n.posDrawerProductions,
-          route: 'productions',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.local_shipping_outlined,
-          title: context.l10n.posDrawerSuppliers,
-          route: 'suppliers',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.history_rounded,
-          title: context.l10n.posDrawerInventoryHistory,
-          route: 'inventory-history',
-        ),
-        _subNavTile(
-          context: context,
-          icon: Icons.attach_money_rounded,
-          title: context.l10n.posDrawerInventoryValuation,
-          route: 'inventory-valuation',
-        ),
-      ],
-    );
-  }
-
-  //  ───────────────── Employees expandable menu ─────────────────
-
-  Widget _employeesExpansionMenu(BuildContext context) {
-    return ExpansionTile(
-      key: const PageStorageKey<String>('employees-expansion-menu'),
-      initiallyExpanded: false,
-      leading: Icon(
-        Icons.assignment_ind,
-        color: PosTheme.textPrimaryOf(context),
-        size: 24,
-      ),
-      title: Text(
-        context.l10n.posDrawerEmployees,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: PosTheme.textPrimaryOf(context),
-        ),
-      ),
-
-      iconColor: PosTheme.primaryGreen,
-      collapsedIconColor: PosTheme.textHintOf(context),
-
-      tilePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-
-      childrenPadding: const EdgeInsets.only(
-        left: 20,
-        right: 4,
-        bottom: 8,
-      ),
-
-      // Removes the default borders.
-      shape: const Border(),
-      collapsedShape: const Border(),
-
-      children: [
-        _subNavTile(
-            icon: Icons.toc_rounded,
-            title: context.l10n.posDrawerEmployeesList,
-            route: 'employeelist',
-            context: context),
-        _subNavTile(
-            context: context,
-            icon: Icons.account_box,
-            title: context.l10n.posDrawerUserAccount,
-            route: 'useraccount'),
-        _subNavTile(
-            context: context,
-            icon: Icons.accessibility_new,
-            title: context.l10n.posDrawerRole,
-            route: 'accessRole'),
-        _subNavTile(
-            context: context,
-            icon: Icons.paste_rounded,
-            title: context.l10n.posDrawerPermission,
-            route: 'permission'),
-      ],
-    );
-  }
-
-  // ───────────────── Normal navigation item ─────────────────
-
-  Widget _navTile({
-    required IconData icon,
-    required String title,
-    required String route,
-    required BuildContext context,
-    Color? color,
-    Widget? trailingAction,
-  }) {
-    final tileColor = color ?? PosTheme.textPrimaryOf(context);
-
-    return ListTile(
-      leading: Icon(
-        icon,
-        color: tileColor,
-        size: 24,
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: tileColor,
-        ),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (trailingAction != null) trailingAction,
-          Icon(
-            Icons.chevron_right,
-            size: 20,
-            color: PosTheme.textHintOf(context),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: const BoxDecoration(
+              color: Colors.white24,
+              shape: BoxShape.circle,
+            ),
+            child: _CompanyLogoAvatar(
+              logoUrl: ref.watch(companyProfileProvider).valueOrNull?['logoUrl']
+                  as String?,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            // Live business name from Settings → Company Profile — see
+            // core/providers/company_provider.dart. Falls back to the generic
+            // app name while loading/offline/unset.
+            watchCompanyName(ref,
+                fallback: '${context.l10n.appName} ${context.l10n.navPos}'),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Colors.greenAccent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                context.l10n.posDrawerOnlineStatus,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.85),
+                  fontSize: 15,
+                ),
+              ),
+            ],
           ),
         ],
       ),
-      onTap: () {
-        final navigator = Navigator.of(context);
-
-        // Close the drawer.
-        navigator.pop();
-
-        if (route.isNotEmpty) {
-          navigator.pushNamed('/$route');
-        }
-      },
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
-      horizontalTitleGap: 12,
-      dense: true,
     );
   }
+}
 
-  // child navigation item
+class _Footer extends StatelessWidget {
+  const _Footer();
 
-  Widget _subNavTile({
-    required BuildContext context,
-    required IconData icon,
-    required String title,
-    required String route,
-  }) {
-    return ListTile(
-      leading: Icon(
-        icon,
-        size: 21,
-        color: PosTheme.textHintOf(context),
+  @override
+  Widget build(BuildContext context) {
+    final hint = PosTheme.textHintOf(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: PosTheme.dividerColorOf(context)),
+        ),
       ),
+      child: Row(
+        children: [
+          Icon(Icons.store_outlined, size: 18, color: hint),
+          const SizedBox(width: 8),
+          Text(
+            context.l10n.posDrawerStoreName,
+            style: TextStyle(fontSize: 14, color: hint),
+          ),
+          const Spacer(),
+          Text('v1.0', style: TextStyle(fontSize: 13, color: hint)),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────── Tiles ─────────────────
+
+/// The entry for the page being shown. Outside [DrawerShell] that is the POS
+/// screen, i.e. Register.
+bool _isCurrent(BuildContext context, String route) =>
+    (DrawerShellScope.maybeOf(context)?.route ?? '/pos') == '/$route';
+
+/// Active-entry highlight: the brand green at 80% opacity, with white content.
+Color _activeFill() => PosTheme.primaryGreen.withValues(alpha: 0.8);
+
+/// Top-level entry.
+class _NavTile extends StatelessWidget {
+  const _NavTile(this.entry);
+
+  final _Entry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _isCurrent(context, entry.route);
+    final color = selected ? Colors.white : PosTheme.textPrimaryOf(context);
+    return ListTile(
+      leading: Icon(entry.icon, color: color, size: 24),
       title: Text(
-        title,
+        entry.title,
         style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w400,
-          color: PosTheme.textPrimaryOf(context),
+          fontSize: 17,
+          fontWeight: FontWeight.w500,
+          color: color,
         ),
       ),
       trailing: Icon(
         Icons.chevron_right,
-        size: 18,
-        color: PosTheme.textHintOf(context),
+        size: 20,
+        color: selected ? Colors.white : PosTheme.textHintOf(context),
       ),
+      selected: selected,
+      selectedTileColor: _activeFill(),
+      onTap: () => PosDrawer._go(context, entry.route),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      horizontalTitleGap: 12,
       dense: true,
-      horizontalTitleGap: 10,
-      contentPadding: const EdgeInsets.only(
-        left: 20,
-        right: 16,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
-      // onTap: () {
-      //   final navigator = Navigator.of(context);
-
-      //   // Close the drawer.
-      //   navigator.pop();
-
-      //   // Navigate to the selected child page.
-      //   navigator.pushNamed('/$route');
-      // },
-
-      onTap: () async {
-        final navigator = Navigator.of(context);
-
-        // Do not close the drawer here.
-        await navigator.pushNamed('/$route');
-
-        // After pressing Back, the previous drawer remains open.
-      },
     );
   }
+}
 
-  // ───────────────── Logout ─────────────────
+/// Entry inside a [_GroupTile].
+class _SubTile extends StatelessWidget {
+  const _SubTile(this.entry);
 
-  Widget _logoutTile(
-    BuildContext context,
-    WidgetRef ref,
-  ) {
+  final _Entry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _isCurrent(context, entry.route);
+    final hint = selected ? Colors.white : PosTheme.textHintOf(context);
+    return ListTile(
+      leading: Icon(entry.icon, size: 21, color: hint),
+      title: Text(
+        entry.title,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w400,
+          color: selected ? Colors.white : PosTheme.textPrimaryOf(context),
+        ),
+      ),
+      trailing: Icon(Icons.chevron_right, size: 18, color: hint),
+      selected: selected,
+      selectedTileColor: _activeFill(),
+      onTap: () => PosDrawer._go(context, entry.route),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      contentPadding: const EdgeInsets.only(left: 20, right: 16),
+      horizontalTitleGap: 10,
+      dense: true,
+    );
+  }
+}
+
+/// Collapsible group. Expanded state is kept by [drawerStorageBucket], so it
+/// survives the drawer being rebuilt on another page.
+class _GroupTile extends StatelessWidget {
+  const _GroupTile(this.group);
+
+  final _Group group;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      key: PageStorageKey<String>('${group.id}-expansion-menu'),
+      leading: Icon(
+        group.icon,
+        color: PosTheme.textPrimaryOf(context),
+        size: 24,
+      ),
+      title: Text(
+        group.title,
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w500,
+          color: PosTheme.textPrimaryOf(context),
+        ),
+      ),
+      iconColor: PosTheme.primaryGreen,
+      collapsedIconColor: PosTheme.textHintOf(context),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+      childrenPadding: const EdgeInsets.only(left: 20, right: 4, bottom: 8),
+      // Removes the default borders.
+      shape: const Border(),
+      collapsedShape: const Border(),
+      children: [for (final e in group.entries) _SubTile(e)],
+    );
+  }
+}
+
+class _LogoutTile extends ConsumerWidget {
+  const _LogoutTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     return ListTile(
       leading: const Icon(
         Icons.logout_rounded,
@@ -1066,55 +498,33 @@ class PosDrawer extends ConsumerWidget {
 
         final confirmed = await showDialog<bool>(
           context: context,
-          builder: (dialogContext) {
-            return AlertDialog(
-              title: Text(context.l10n.authLogout),
-              content: Text(
-                context.l10n.posDrawerLogoutConfirm,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(context.l10n.authLogout),
+            content: Text(context.l10n.posDrawerLogoutConfirm),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(context.l10n.commonCancel),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop(false);
-                  },
-                  child: Text(context.l10n.commonCancel),
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: PosTheme.errorRed,
+                  foregroundColor: Colors.white,
                 ),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop(true);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: PosTheme.errorRed,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text(context.l10n.authLogout),
-                ),
-              ],
-            );
-          },
+                child: Text(context.l10n.authLogout),
+              ),
+            ],
+          ),
         );
-
-        if (confirmed != true) {
-          return;
-        }
+        if (confirmed != true) return;
 
         await authNotifier.logout();
-
-        if (!navigator.mounted) {
-          return;
-        }
-
-        navigator.pushNamedAndRemoveUntil(
-          '/login',
-          (route) => false,
-        );
+        if (!navigator.mounted) return;
+        navigator.pushNamedAndRemoveUntil('/login', (route) => false);
       },
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       horizontalTitleGap: 12,
       dense: true,
     );

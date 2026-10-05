@@ -63,6 +63,7 @@ import 'features/reports/screens/taxes_screen.dart';
 import 'features/pos/services/printing/khmer_pdf_font.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'dart:async';
+import 'features/pos/screens/drawer_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -173,88 +174,21 @@ class PosApp extends ConsumerWidget {
       routes: <String, WidgetBuilder>{
         '/login': (context) => const LoginScreen(),
         '/pos': (final BuildContext context) => const PosScreen(),
-        '/settings': (final BuildContext context) =>
-            const SettingsModulesScreen(),
-        '/pos-settings': (final BuildContext context) =>
-            const PosSettingsScreen(),
-        '/customers': (final BuildContext context) =>
-            const CustomerManagementScreen(),
-        '/rewards': (final BuildContext context) =>
-            const RewardsManagementScreen(),
-        '/add-customer': (final BuildContext context) =>
-            const CustomerFormScreen(),
-        '/open-tickets': (final BuildContext context) => const OpenTicketPage(),
-        '/receipts': (final BuildContext context) => const ReceiptsScreen(),
-        '/order-audit-log': (final BuildContext context) =>
-            const OrderAuditLogScreen(),
-        '/shifts': (final BuildContext context) => const ShiftScreen(),
-        '/shift-history': (final BuildContext context) =>
-            const ShiftHistoryScreen(),
-        '/tables': (final BuildContext context) =>
-            const TableManagementScreen(),
-        '/add-table': (final BuildContext context) => const CreateTable(),
-        '/reservations': (final BuildContext context) =>
-            const ReservationListScreen(),
-        // ── Item management (full CRUD) ──
-        '/items': (final BuildContext context) => const ItemManagementScreen(),
-        '/add-item': (final BuildContext context) => const ProductFormScreen(
-              isEdit: false,
-            ),
-        '/categories': (final BuildContext context) =>
-            const CategoryManagementScreen(),
-        '/modifiers': (final BuildContext context) =>
-            const ModifierManagement(),
-        '/create-modifier': (final BuildContext context) =>
-            const CreateModifier(),
-        '/units': (final BuildContext context) => const UnitManagementScreen(),
-        '/discounts': (final BuildContext context) =>
-            const DiscountManagementScreen(),
-        // ── Inventory Management ──
-        '/inventory': (final BuildContext context) =>
-            const InventoryHubScreen(),
-        '/purchase-orders': (final BuildContext context) =>
-            const PurchaseOrdersScreen(),
-        '/transfer-orders': (final BuildContext context) =>
-            const TransferOrdersScreen(),
-        '/stock-adjustments': (final BuildContext context) =>
-            const StockAdjustmentsScreen(),
-        '/inventory-counts': (final BuildContext context) =>
-            const InventoryCountsScreen(),
-        '/productions': (final BuildContext context) =>
-            const ProductionsScreen(),
-        '/suppliers': (final BuildContext context) => const SuppliersScreen(),
-        '/inventory-history': (final BuildContext context) =>
-            const InventoryHistoryScreen(),
-        '/inventory-valuation': (final BuildContext context) =>
-            const InventoryValuationScreen(),
-        // ── Reports ──
-        '/reports': (final BuildContext context) => const ReportsHubScreen(),
-        '/report-sales-summary': (final BuildContext context) =>
-            const SalesSummaryReportScreen(),
-        '/report-sales-by-item': (final BuildContext context) =>
-            const SalesByItemScreen(),
-        '/report-sales-by-category': (final BuildContext context) =>
-            const CategoryPerformanceScreen(),
-        '/report-sales-by-employee': (final BuildContext context) =>
-            const CashierPerformanceScreen(),
-        '/report-sales-by-payment-type': (final BuildContext context) =>
-            const PaymentMixScreen(),
-        '/report-receipts': (final BuildContext context) =>
-            const SalesReportScreen(),
-        '/report-sales-by-modifier': (final BuildContext context) =>
-            const SalesByModifierScreen(),
-        '/report-discounts': (final BuildContext context) =>
-            const DiscountsScreen(),
-        '/report-taxes': (final BuildContext context) => const TaxesScreen(),
-
-        // --- employee ---
-        '/employeelist': (final BuildContext context) =>
-            const EmployeeManagementScreen(),
-        '/useraccount': (final BuildContext context) =>
-            const UserAccountScreen(),
-        '/accessRole': (final BuildContext context) =>
-            const RoleManagementScreen(),
-        '/permission': (final BuildContext context) => const PermissionScreen(),
+      },
+      // Every other page opens inside DrawerShell, which gives it the drawer.
+      onGenerateRoute: (settings) {
+        final builder = _shellRoutes[settings.name];
+        if (builder == null) return null;
+        return PageRouteBuilder<void>(
+          settings: settings,
+          // No transition: the shell's drawer starts open over the POS drawer.
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (context, _, __) => DrawerShell(
+            initialRoute: settings.name!,
+            routes: _shellRoutes,
+          ),
+        );
       },
       // home: const PhoneScannerScreen(),
       home: authState.maybeWhen(
@@ -265,3 +199,74 @@ class PosApp extends ConsumerWidget {
     );
   }
 }
+
+final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
+  '/settings': (final BuildContext context) => const SettingsModulesScreen(),
+  '/pos-settings': (final BuildContext context) => const PosSettingsScreen(),
+  '/customers': (final BuildContext context) =>
+      const CustomerManagementScreen(),
+  '/rewards': (final BuildContext context) => const RewardsManagementScreen(),
+  '/add-customer': (final BuildContext context) => const CustomerFormScreen(),
+  '/open-tickets': (final BuildContext context) => const OpenTicketPage(),
+  '/receipts': (final BuildContext context) => const ReceiptsScreen(),
+  '/order-audit-log': (final BuildContext context) =>
+      const OrderAuditLogScreen(),
+  '/shifts': (final BuildContext context) => const ShiftScreen(),
+  '/shift-history': (final BuildContext context) => const ShiftHistoryScreen(),
+  '/tables': (final BuildContext context) => const TableManagementScreen(),
+  '/add-table': (final BuildContext context) => const CreateTable(),
+  '/reservations': (final BuildContext context) =>
+      const ReservationListScreen(),
+  // ── Item management (full CRUD) ──
+  '/items': (final BuildContext context) => const ItemManagementScreen(),
+  '/add-item': (final BuildContext context) => const ProductFormScreen(
+        isEdit: false,
+      ),
+  '/categories': (final BuildContext context) =>
+      const CategoryManagementScreen(),
+  '/modifiers': (final BuildContext context) => const ModifierManagement(),
+  '/create-modifier': (final BuildContext context) => const CreateModifier(),
+  '/units': (final BuildContext context) => const UnitManagementScreen(),
+  '/discounts': (final BuildContext context) =>
+      const DiscountManagementScreen(),
+  // ── Inventory Management ──
+  '/inventory': (final BuildContext context) => const InventoryHubScreen(),
+  '/purchase-orders': (final BuildContext context) =>
+      const PurchaseOrdersScreen(),
+  '/transfer-orders': (final BuildContext context) =>
+      const TransferOrdersScreen(),
+  '/stock-adjustments': (final BuildContext context) =>
+      const StockAdjustmentsScreen(),
+  '/inventory-counts': (final BuildContext context) =>
+      const InventoryCountsScreen(),
+  '/productions': (final BuildContext context) => const ProductionsScreen(),
+  '/suppliers': (final BuildContext context) => const SuppliersScreen(),
+  '/inventory-history': (final BuildContext context) =>
+      const InventoryHistoryScreen(),
+  '/inventory-valuation': (final BuildContext context) =>
+      const InventoryValuationScreen(),
+  // ── Reports ──
+  '/reports': (final BuildContext context) => const ReportsHubScreen(),
+  '/report-sales-summary': (final BuildContext context) =>
+      const SalesSummaryReportScreen(),
+  '/report-sales-by-item': (final BuildContext context) =>
+      const SalesByItemScreen(),
+  '/report-sales-by-category': (final BuildContext context) =>
+      const CategoryPerformanceScreen(),
+  '/report-sales-by-employee': (final BuildContext context) =>
+      const CashierPerformanceScreen(),
+  '/report-sales-by-payment-type': (final BuildContext context) =>
+      const PaymentMixScreen(),
+  '/report-receipts': (final BuildContext context) => const SalesReportScreen(),
+  '/report-sales-by-modifier': (final BuildContext context) =>
+      const SalesByModifierScreen(),
+  '/report-discounts': (final BuildContext context) => const DiscountsScreen(),
+  '/report-taxes': (final BuildContext context) => const TaxesScreen(),
+
+  // --- employee ---
+  '/employeelist': (final BuildContext context) =>
+      const EmployeeManagementScreen(),
+  '/useraccount': (final BuildContext context) => const UserAccountScreen(),
+  '/accessRole': (final BuildContext context) => const RoleManagementScreen(),
+  '/permission': (final BuildContext context) => const PermissionScreen(),
+};

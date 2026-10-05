@@ -1,3 +1,4 @@
+import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +12,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
+import '../../../core/widgets/hover_button_styles.dart';
 import '../../../core/widgets/hover_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
@@ -522,8 +524,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
       await ref.read(diningSessionsProvider.notifier).loadOpenSessions();
       await ref.read(heldTicketProvider.notifier).loadHeldTickets();
       messenger.showSnackBar(SnackBar(
-        content:
-            Text(l10n.moveTableSuccess(_tableLabel, target.displayText)),
+        content: Text(l10n.moveTableSuccess(_tableLabel, target.displayText)),
       ));
       onMoved?.call();
     } catch (e) {
@@ -1016,7 +1017,8 @@ class _OrderChip extends StatelessWidget {
 /// which the table picker screen owns and re-searches. Only active tables that
 /// are AVAILABLE are offered — the same condition the backend enforces.
 class _MoveTableDialog extends ConsumerStatefulWidget {
-  const _MoveTableDialog({required this.fromLabel, required this.currentTableId});
+  const _MoveTableDialog(
+      {required this.fromLabel, required this.currentTableId});
 
   final String fromLabel;
   final int? currentTableId;
@@ -1034,7 +1036,9 @@ class _MoveTableDialogState extends ConsumerState<_MoveTableDialog> {
         .searchTables(isActive: true, size: 1000);
     return page.content
         .where((t) =>
-            t.status == 'AVAILABLE' && t.isActive && t.id != widget.currentTableId)
+            t.status == 'AVAILABLE' &&
+            t.isActive &&
+            t.id != widget.currentTableId)
         .toList();
   }
 
@@ -1042,15 +1046,22 @@ class _MoveTableDialogState extends ConsumerState<_MoveTableDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(l10n.moveTableDialogTitle(widget.fromLabel)),
+      clipBehavior: Clip.antiAlias,
+      titlePadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      title: DialogHeader(
+        icon: Icons.swap_horiz,
+        title: l10n.moveTableDialogTitle(widget.fromLabel),
+      ),
       content: SizedBox(
-        width: 360,
+        width: 420,
         child: FutureBuilder<List<RestaurantTable>>(
           future: _tables,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const SizedBox(
-                  height: 80, child: Center(child: CircularProgressIndicator()));
+                  height: 80,
+                  child: Center(child: CircularProgressIndicator()));
             }
             if (snapshot.hasError) {
               return Text(snapshot.error.toString());
@@ -1065,9 +1076,29 @@ class _MoveTableDialogState extends ConsumerState<_MoveTableDialog> {
                 runSpacing: 8,
                 children: [
                   for (final t in tables)
+                    // Text and icon are 4 px larger than the default (14 to 18,
+                    // 18 to 22) so a table is easier to hit.
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).pop(t),
-                      icon: const Icon(Icons.table_restaurant, size: 18),
+                      style: OutlinedButton.styleFrom(
+                        textStyle: const TextStyle(fontSize: 18),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                      ).copyWith(
+                        // Hover/press/focus: green tint, green border and
+                        // green text, like the other POS buttons.
+                        overlayColor: mainColorOverlay(PosTheme.primaryGreen),
+                        side: mainColorHoverSide(PosTheme.borderColor),
+                        foregroundColor:
+                            WidgetStateProperty.resolveWith((states) {
+                          return states.contains(WidgetState.hovered) ||
+                                  states.contains(WidgetState.pressed) ||
+                                  states.contains(WidgetState.focused)
+                              ? PosTheme.primaryGreen
+                              : null;
+                        }),
+                      ),
+                      icon: const Icon(Icons.table_restaurant, size: 22),
                       label: Text(t.displayText),
                     ),
                 ],

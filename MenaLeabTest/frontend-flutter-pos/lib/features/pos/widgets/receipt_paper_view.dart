@@ -166,9 +166,7 @@ class _ItemColumnWidths extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_ItemColumnWidths old) =>
-      price != old.price ||
-      amount != old.amount ||
-      showPrice != old.showPrice;
+      price != old.price || amount != old.amount || showPrice != old.showPrice;
 
   static (double price, double amount) measure({
     required ReceiptViewModel receipt,
@@ -185,8 +183,9 @@ class _ItemColumnWidths extends InheritedWidget {
     ];
 
     double width(String text, double size, {required bool bold}) {
-      final boosted =
-          boostKhmer && containsKhmerText(text) ? size + kPrintKhmerSizeBoostPx : size;
+      final boosted = boostKhmer && containsKhmerText(text)
+          ? size + kPrintKhmerSizeBoostPx
+          : size;
       final painter = TextPainter(
         text: TextSpan(
           text: text,
@@ -272,9 +271,8 @@ Widget _itemColumns({
       final measured = _ItemColumnWidths.of(context);
       final withPrice = price != null && (measured?.showPrice ?? false);
       final priceWidth = measured?.price ?? 0;
-      final amountWidth = withPrice
-          ? measured!.amount
-          : _amountColumnWidthFor(c.maxWidth);
+      final amountWidth =
+          withPrice ? measured!.amount : _amountColumnWidthFor(c.maxWidth);
       return Row(
         crossAxisAlignment:
             header ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -610,23 +608,23 @@ class ReceiptContent extends StatelessWidget {
             const _Spacer(4),
           ],
           if (receipt.showUnpaidNotice) ...[
-          Center(
-              child: _Text(labels.paymentStatus, t.summaryLabel,
-                  bold: PrintTextRole.body.isBold, boost: false)),
-          const _Spacer(4),
-          Center(
-              child: _Text(labels.unpaid, t.totalValue,
-                  bold: PrintTextRole.body.isBold, color: _amberForContext)),
-          const _Spacer(8),
-          Center(
-              child: _Text(labels.billDisclaimer, t.itemNote,
-                  bold: PrintTextRole.body.isBold)),
-          const _Spacer(4),
-          Center(
-              child: _Text(labels.billCashierNotice, t.summaryLabel,
-                  bold: PrintTextRole.body.isBold,
-                  color: _amberForContext,
-                  boost: false)),
+            Center(
+                child: _Text(labels.paymentStatus, t.summaryLabel,
+                    bold: PrintTextRole.body.isBold, boost: false)),
+            const _Spacer(4),
+            Center(
+                child: _Text(labels.unpaid, t.totalValue,
+                    bold: PrintTextRole.body.isBold, color: _amberForContext)),
+            const _Spacer(8),
+            Center(
+                child: _Text(labels.billDisclaimer, t.itemNote,
+                    bold: PrintTextRole.body.isBold)),
+            const _Spacer(4),
+            Center(
+                child: _Text(labels.billCashierNotice, t.summaryLabel,
+                    bold: PrintTextRole.body.isBold,
+                    color: _amberForContext,
+                    boost: false)),
           ],
           const _Spacer(5),
           _dashed,
@@ -729,7 +727,8 @@ class ReceiptContent extends StatelessWidget {
       var amount = amountWidth;
       if (showPrice) {
         final spare = nameRoom -
-            (c.maxWidth * _nameColumnShare).clamp(_minNameColumnWidth, c.maxWidth);
+            (c.maxWidth * _nameColumnShare)
+                .clamp(_minNameColumnWidth, c.maxWidth);
         if (spare > 0) {
           amount += spare * _totalColumnShareOfSpare;
           price += spare * (1 - _totalColumnShareOfSpare);
@@ -1068,8 +1067,8 @@ class ReceiptContent extends StatelessWidget {
   /// reading their own ticket's block is not shown a second, per-ticket amount
   /// that could be mistaken for what they owe. The ticket number is still the
   /// block's heading, so an item can always still be traced to its order.
-  List<Widget> _buildTicketGroups(
-      List<ReceiptTicketGroup> groups, ReceiptViewModel receipt, ReceiptTypography t) {
+  List<Widget> _buildTicketGroups(List<ReceiptTicketGroup> groups,
+      ReceiptViewModel receipt, ReceiptTypography t) {
     return List.generate(groups.length, (i) {
       final group = groups[i];
       final isLast = i == groups.length - 1;

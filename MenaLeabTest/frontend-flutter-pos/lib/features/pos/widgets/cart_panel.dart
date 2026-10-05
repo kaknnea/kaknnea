@@ -197,133 +197,139 @@ class CartPanel extends ConsumerWidget {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Fixed receipt icon
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.16),
-              borderRadius: BorderRadius.circular(
-                PosTheme.radiusMedium,
-              ),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.18),
-              ),
-            ),
-            child: const Icon(
-              Icons.receipt_long_rounded,
-              color: Colors.white,
-              size: 19,
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          // Fixed ticket button
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(
-                PosTheme.radiusSmall,
-              ),
-              onTap: () {
-                ref.invalidate(
-                  waiting.waitingTicketsProvider,
-                );
-
-                showDialog<void>(
-                  context: context,
-                  builder: (_) => const WaitingTicketsDialog(),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 6,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      context.l10n.cartPanelTicketLabel,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: Colors.white,
-                      size: 19,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          // Scrollable middle section
-          Expanded(
-            child: _ScrollableChipRow(
-              children: [
-                _ItemCountChip(
-                  count: cart.items.length,
-                ),
-                const SizedBox(width: 7),
-                _OrderModeChip(
-                  mode: cart.orderMode,
-                  onChanged: notifier.setOrderMode,
-                ),
-                const SizedBox(width: 7),
-                const _TableChip(),
-                const SizedBox(width: 7),
-                _CustomerChip(
-                  customerId: cart.customerId,
-                ),
-                if (cart.waitingNumber != null) ...[
-                  const SizedBox(width: 7),
-                  _WaitingNumberChip(
-                    number: cart.waitingNumber!,
+          Row(
+            children: [
+              // Fixed receipt icon
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.16),
+                  borderRadius: BorderRadius.circular(
+                    PosTheme.radiusMedium,
                   ),
-                ],
-              ],
-            ),
-          ),
-
-          const SizedBox(width: 6),
-
-          // Fixed clear button
-          IconButton(
-            tooltip: context.l10n.cartActionsClearCart,
-            onPressed: cart.items.isNotEmpty && !cart.loading
-                ? () => _handleClearPressed(context, ref, cart)
-                : null,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(36, 36),
-              fixedSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-              foregroundColor: Colors.white,
-              disabledForegroundColor: Colors.white.withOpacity(0.35),
-              backgroundColor: cart.items.isNotEmpty
-                  ? Colors.white.withOpacity(0.14)
-                  : Colors.transparent,
-              disabledBackgroundColor: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(
-                  PosTheme.radiusMedium,
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.18),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_rounded,
+                  color: Colors.white,
+                  size: 19,
                 ),
               ),
-            ),
-            icon: const Icon(
-              Icons.delete_sweep_outlined,
-              size: 21,
-            ),
+
+              const SizedBox(width: 8),
+
+              // Fixed ticket button
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(
+                    PosTheme.radiusSmall,
+                  ),
+                  onTap: () {
+                    ref.invalidate(
+                      waiting.waitingTicketsProvider,
+                    );
+
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) => const WaitingTicketsDialog(),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          context.l10n.cartPanelTicketLabel,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(width: 8),
+
+              const Spacer(),
+
+              const SizedBox(width: 6),
+
+              // Fixed clear button
+              IconButton(
+                tooltip: context.l10n.cartActionsClearCart,
+                onPressed: cart.items.isNotEmpty && !cart.loading
+                    ? () => _handleClearPressed(context, ref, cart)
+                    : null,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(36, 36),
+                  fixedSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
+                  foregroundColor: Colors.white,
+                  disabledForegroundColor: Colors.white.withOpacity(0.35),
+                  backgroundColor: cart.items.isNotEmpty
+                      ? Colors.white.withOpacity(0.14)
+                      : Colors.transparent,
+                  disabledBackgroundColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      PosTheme.radiusMedium,
+                    ),
+                  ),
+                ),
+                icon: const Icon(
+                  Icons.delete_sweep_outlined,
+                  size: 21,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Own full-width row: next to the title the chips had so little room
+          // that Dine In / Table / Customer were cut off in a narrow panel.
+          _ScrollableChipRow(
+            children: [
+              _ItemCountChip(
+                count: cart.items.length,
+              ),
+              const SizedBox(width: 7),
+              _OrderModeChip(
+                mode: cart.orderMode,
+                onChanged: notifier.setOrderMode,
+              ),
+              const SizedBox(width: 7),
+              const _TableChip(),
+              const SizedBox(width: 7),
+              _CustomerChip(
+                customerId: cart.customerId,
+              ),
+              if (cart.waitingNumber != null) ...[
+                const SizedBox(width: 7),
+                _WaitingNumberChip(
+                  number: cart.waitingNumber!,
+                ),
+              ],
+            ],
           ),
         ],
       ),
@@ -346,7 +352,7 @@ class _ItemCountChip extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(
         minWidth: 30,
-        minHeight: 25,
+        minHeight: 34,
       ),
       padding: const EdgeInsets.symmetric(
         horizontal: 9,
@@ -370,7 +376,7 @@ class _ItemCountChip extends StatelessWidget {
           color: isEmpty
               ? Colors.white.withOpacity(0.75)
               : PosTheme.primaryGreenDark,
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -424,7 +430,7 @@ class _OrderModeChip extends StatelessWidget {
         onTap: () => onChanged(nextMode),
         child: Container(
           constraints: const BoxConstraints(
-            minHeight: 25,
+            minHeight: 34,
           ),
           padding: const EdgeInsets.symmetric(
             horizontal: 9,
@@ -444,7 +450,7 @@ class _OrderModeChip extends StatelessWidget {
             children: [
               Icon(
                 modeIcon,
-                size: 13,
+                size: 17,
                 color: Colors.white,
               ),
               const SizedBox(width: 4),
@@ -454,7 +460,7 @@ class _OrderModeChip extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -480,7 +486,7 @@ class _WaitingNumberChip extends StatelessWidget {
 
     return Container(
       constraints: const BoxConstraints(
-        minHeight: 25,
+        minHeight: 34,
       ),
       padding: const EdgeInsets.symmetric(
         horizontal: 9,
@@ -500,7 +506,7 @@ class _WaitingNumberChip extends StatelessWidget {
         children: [
           const Icon(
             Icons.confirmation_number_outlined,
-            size: 13,
+            size: 17,
             color: Colors.white,
           ),
           const SizedBox(width: 4),
@@ -509,7 +515,7 @@ class _WaitingNumberChip extends StatelessWidget {
             maxLines: 1,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -557,8 +563,8 @@ class _CustomerChip extends ConsumerWidget {
           }
         },
         child: Container(
-          constraints: const BoxConstraints(minHeight: 25),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.15),
             borderRadius: BorderRadius.circular(PosTheme.radiusPill),
@@ -567,17 +573,17 @@ class _CustomerChip extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.person_outline, size: 13, color: Colors.white),
+              const Icon(Icons.person_outline, size: 17, color: Colors.white),
               const SizedBox(width: 4),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 100),
+                constraints: const BoxConstraints(maxWidth: 140),
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 10,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -613,8 +619,8 @@ class _TableChip extends ConsumerWidget {
           );
         },
         child: Container(
-          constraints: const BoxConstraints(minHeight: 25),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(PosTheme.radiusPill),
@@ -624,17 +630,17 @@ class _TableChip extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.table_restaurant_outlined,
-                  size: 13, color: Colors.white),
+                  size: 17, color: Colors.white),
               const SizedBox(width: 4),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 100),
+                constraints: const BoxConstraints(maxWidth: 140),
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 10,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -646,7 +652,6 @@ class _TableChip extends ConsumerWidget {
     );
   }
 }
-
 
 /// Horizontally scrollable row of header chips.
 ///

@@ -1,3 +1,4 @@
+import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,8 +45,13 @@ class RewardPickerDialog extends ConsumerWidget {
     final currency = watchCurrency(ref);
 
     return AlertDialog(
-      title: Text(context.l10n.loyaltyRedeemRewardTitle),
-      contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      clipBehavior: Clip.antiAlias,
+      titlePadding: EdgeInsets.zero,
+      title: DialogHeader(
+        icon: Icons.card_giftcard_outlined,
+        title: context.l10n.loyaltyRedeemRewardTitle,
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       content: SizedBox(
         width: 360,
         height: 360,

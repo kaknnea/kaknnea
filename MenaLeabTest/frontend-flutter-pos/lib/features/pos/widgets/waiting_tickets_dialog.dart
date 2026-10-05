@@ -1,3 +1,4 @@
+import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,39 +15,19 @@ class WaitingTicketsDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ticketsAsync =
-        ref.watch(waitingTicketsProvider);
+    final ticketsAsync = ref.watch(waitingTicketsProvider);
 
     return Dialog(
+      clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: 650,
         height: 550,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.confirmation_number_outlined,
-                    color: PosTheme.primaryGreen,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    context.l10n.waitingTicketsTitle,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () =>
-                        Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
+            DialogHeader(
+              icon: Icons.confirmation_number_outlined,
+              title: context.l10n.waitingTicketsTitle,
+              onClose: () => Navigator.of(context).pop(),
             ),
             const Divider(height: 1),
             Expanded(
@@ -74,11 +55,9 @@ class WaitingTicketsDialog extends ConsumerWidget {
                   return ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: tickets.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: 10),
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, int index) {
-                      final WaitingTicket ticket =
-                          tickets[index];
+                      final WaitingTicket ticket = tickets[index];
 
                       return _WaitingTicketTile(
                         ticket: ticket,
@@ -104,9 +83,7 @@ class _WaitingTicketTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String number = ticket.waitingNumber
-        .toString()
-        .padLeft(3, '0');
+    final String number = ticket.waitingNumber.toString().padLeft(3, '0');
 
     final int quantity = ticket.items.fold<int>(
       0,
@@ -144,8 +121,7 @@ class _WaitingTicketTile extends ConsumerWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '${ticket.orderMode.label} • '

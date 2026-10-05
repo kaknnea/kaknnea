@@ -1,3 +1,4 @@
+import '../../../core/widgets/dialog_header.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -89,14 +90,18 @@ class _CustomerPickerDialogState extends ConsumerState<CustomerPickerDialog> {
     // Shrink to fit whatever room is left above the on-screen keyboard
     // (and on short viewports) instead of a fixed height that can overflow
     // once the search field's autofocus opens the keyboard.
-    final maxContentHeight = (mediaQuery.size.height -
-            mediaQuery.viewInsets.bottom -
-            180)
-        .clamp(160.0, 420.0);
+    final maxContentHeight =
+        (mediaQuery.size.height - mediaQuery.viewInsets.bottom - 180)
+            .clamp(160.0, 420.0);
 
     return AlertDialog(
-      title: Text(context.l10n.cartSelectCustomer),
-      contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      clipBehavior: Clip.antiAlias,
+      titlePadding: EdgeInsets.zero,
+      title: DialogHeader(
+        icon: Icons.person_search_outlined,
+        title: context.l10n.cartSelectCustomer,
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       content: SizedBox(
         width: 360,
         height: maxContentHeight,
@@ -122,8 +127,8 @@ class _CustomerPickerDialogState extends ConsumerState<CustomerPickerDialog> {
       actions: [
         if (widget.allowWalkIn)
           TextButton(
-            onPressed: () => Navigator.of(context)
-                .pop(const CustomerPickerResult.cleared()),
+            onPressed: () =>
+                Navigator.of(context).pop(const CustomerPickerResult.cleared()),
             child: Text(context.l10n.cartPanelWalkInNoCustomerButton),
           ),
         TextButton(

@@ -19,6 +19,7 @@ import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/payment_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/services/customer_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/dining_session_service.dart';
+import 'package:frontend_flutter_pos/features/pos/services/settings_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/table_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/dining_session_ticket_card.dart';
@@ -383,6 +384,9 @@ Future<ProviderContainer> _pumpCard(
     // "$11.50" assertion flaky/wrong for reasons unrelated to this widget.
     overrides: [
       currencyCodeProvider.overrideWith((ref) async => 'USD'),
+      // The kitchen switch now defaults to OFF; these tests are about the
+      // switched-on behaviour. A test can still override it via extraOverrides.
+      kitchenSendEnabledProvider.overrideWith((ref) async => true),
       if (diningSessionService != null)
         diningSessionServiceProvider.overrideWithValue(diningSessionService),
       if (tableService != null)
@@ -451,9 +455,8 @@ void main() {
         onOrderTap: (_) {},
       );
 
-      Color borderColor() => ((tester
-              .widget<Card>(find.byType(Card))
-              .shape! as RoundedRectangleBorder)
+      Color borderColor() => ((tester.widget<Card>(find.byType(Card)).shape!
+              as RoundedRectangleBorder)
           .side
           .color);
       expect(borderColor(), isNot(orange));
@@ -703,8 +706,7 @@ void main() {
       expect(screen.sessionId, 50);
       expect(screen.customerId, 7);
       expect(screen.customerLocked, isTrue);
-      expect(
-          find.byKey(const ValueKey('payment-session-customer-button')),
+      expect(find.byKey(const ValueKey('payment-session-customer-button')),
           findsNothing);
     });
   });
@@ -994,6 +996,39 @@ void main() {
       expect(find.text('A3'), findsNothing, reason: 'occupied');
       expect(find.text('A4'), findsNothing, reason: 'reserved');
       expect(find.text('A5'), findsNothing, reason: 'inactive');
+    });
+
+    testWidgets('a table button turns green when the mouse hovers over it',
+        (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Move Table'));
+      await tester.pumpAndSettle();
+
+      final button = find.ancestor(
+          of: find.text('A2'), matching: find.byType(OutlinedButton));
+      Color? textColor() =>
+          tester.widget<Text>(find.text('A2')).style?.color ??
+          DefaultTextStyle.of(tester.element(find.text('A2'))).style.color;
+
+      final before = textColor();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(button));
+      await tester.pumpAndSettle();
+
+      // The button resolves its colours from its hover state.
+      final style = tester.widget<OutlinedButton>(button).style!;
+      expect(
+        style.foregroundColor!.resolve({WidgetState.hovered}),
+        PosTheme.primaryGreen,
+      );
+      expect(style.foregroundColor!.resolve(<WidgetState>{}), isNull);
+      expect(
+        style.side!.resolve({WidgetState.hovered})!.color,
+        PosTheme.primaryGreen,
+      );
+      expect(before, isNot(PosTheme.primaryGreen));
     });
 
     testWidgets('picking a table moves the session and reports it',

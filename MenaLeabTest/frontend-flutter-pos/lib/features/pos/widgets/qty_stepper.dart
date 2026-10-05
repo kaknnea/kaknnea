@@ -29,7 +29,8 @@ class QtyStepper extends StatelessWidget {
         children: [
           InkWell(
             onTap: quantity > 1 ? onDecrement : null,
-            borderRadius: BorderRadius.horizontal(left: Radius.circular(PosTheme.radiusSmall)),
+            borderRadius: BorderRadius.horizontal(
+                left: Radius.circular(PosTheme.radiusSmall)),
             child: Container(
               width: 32,
               height: 32,
@@ -57,7 +58,8 @@ class QtyStepper extends StatelessWidget {
           ),
           InkWell(
             onTap: onIncrement,
-            borderRadius: BorderRadius.horizontal(right: Radius.circular(PosTheme.radiusSmall)),
+            borderRadius: BorderRadius.horizontal(
+                right: Radius.circular(PosTheme.radiusSmall)),
             child: Container(
               width: 32,
               height: 32,

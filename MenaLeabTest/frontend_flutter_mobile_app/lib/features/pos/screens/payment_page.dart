@@ -1,0 +1,601 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/config/currency_utils.dart';
+import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/currency_provider.dart';
+import '../../../core/utils/l10n_extensions.dart';
+import '../models/cart_models.dart';
+import '../models/payment_models.dart';
+import '../providers/cart_provider.dart';
+import '../providers/customer_provider.dart';
+import '../providers/dining_session_provider.dart';
+import '../providers/held_ticket_provider.dart';
+import '../models/dining_session_models.dart';
+import '../services/print_actions.dart';
+import '../services/sale_service.dart';
+import '../utils/auto_print_runner.dart';
+
+/// Phone payment: amount due, a payment method, cash received with quick
+/// amounts and change, then Charge. Two modes:
+///   * a cart sale (optionally from a held ticket), via `createSale`/`paySale`
+///   * a table session's whole open bill, via `payOpenBill` ([sessionId] set)
+///
+/// Not ported yet: split payments, credit (pay later) sales, loyalty rewards,
+/// combined multi-table bills. Receipt printing is wired in stage 08.
+class PaymentPage extends ConsumerStatefulWidget {
+  const PaymentPage({
+    super.key,
+    required this.total,
+    this.saleLines,
+    this.customerId,
+    this.tableId,
+    this.waitingNumber = 0,
+    this.heldTicketId,
+    this.sessionId,
+  });
+
+  final double total;
+  final List<Map<String, dynamic>>? saleLines;
+  final int? customerId;
+  final int? tableId;
+  final int waitingNumber;
+  final int? heldTicketId;
+  final int? sessionId;
+
+  @override
+  ConsumerState<PaymentPage> createState() => _PaymentPageState();
+}
+
+enum _Phase { idle, submitting, completed }
+
+class _PaymentPageState extends ConsumerState<PaymentPage> {
+  _Phase _phase = _Phase.idle;
+  PaymentMethod _method = PaymentMethod.cash;
+  late double _total = widget.total;
+  late final String _clientRef = const Uuid().v4();
+
+  String _currency = 'KHR';
+  String _tender = 'KHR';
+  Map<String, TenderCurrency> _rates = const {
+    'USD': TenderCurrency(code: 'USD', symbol: r'$', ratePerUsd: 1),
+    'KHR': TenderCurrency(code: 'KHR', symbol: '៛', ratePerUsd: 4100),
+  };
+  final _cashCtl = TextEditingController();
+  double? _received; // in the store currency
+
+  SaleResponse? _sale;
+  SessionBillReceipt? _sessionReceipt;
+  bool _printing = false;
+  double _change = 0;
+
+  bool get _isSession => widget.sessionId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _currency = readCurrency(ref);
+    _tender = _currency;
+    ref
+        .read(tenderCurrenciesProvider.future)
+        .then((rates) {
+          if (mounted && rates.isNotEmpty) setState(() => _rates = rates);
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _cashCtl.dispose();
+    super.dispose();
+  }
+
+  double _convert(double amount, String from, String to) {
+    final fromRate = _rates[from]?.ratePerUsd ?? 1;
+    final toRate = _rates[to]?.ratePerUsd ?? 1;
+    return amount / fromRate * toRate;
+  }
+
+  List<double> get _quick => _tender == 'KHR'
+      ? const [1000, 5000, 10000, 20000, 50000, 100000]
+      : const [1, 5, 10, 20, 50, 100];
+
+  void _setReceivedRaw(double? raw) => setState(() {
+    _received = raw == null ? null : _convert(raw, _tender, _currency);
+  });
+
+  double get _short {
+    final r = _received;
+    if (r == null) return _total;
+    final d = _total - r;
+    return d > 0.005 ? d : 0;
+  }
+
+  bool get _canCharge =>
+      _phase == _Phase.idle &&
+      _total > 0 &&
+      (_method != PaymentMethod.cash || _short == 0);
+
+  /// Cash may be tendered above the total; the backend records the tendered
+  /// amount and works out the change.
+  List<Map<String, dynamic>> _payments() {
+    final tendered = _method == PaymentMethod.cash ? _received : null;
+    final amount = (tendered != null && tendered > _total) ? tendered : _total;
+    return [
+      {'method': _method.code, 'amount': amount},
+    ];
+  }
+
+  String _orderMode() {
+    switch (ref.read(cartProvider).orderMode) {
+      case OrderMode.dineIn:
+        return 'DINE_IN';
+      case OrderMode.takeaway:
+        return 'TAKEAWAY';
+      case OrderMode.delivery:
+        return 'DELIVERY';
+    }
+  }
+
+  Future<void> _charge() async {
+    if (!_canCharge) return;
+    setState(() => _phase = _Phase.submitting);
+    final change = _method == PaymentMethod.cash && _received != null
+        ? (_received! - _total).clamp(0, double.infinity).toDouble()
+        : 0.0;
+    try {
+      if (_isSession) {
+        await _paySession(change);
+      } else {
+        await _payCart(change);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _phase = _Phase.idle);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.paymentScreenSaleFailed('$e')),
+          backgroundColor: PosTheme.errorRed,
+          action: SnackBarAction(
+            label: context.l10n.commonRetry,
+            textColor: Colors.white,
+            onPressed: _charge,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _paySession(double change) async {
+    final id = widget.sessionId!;
+    final receipt = await ref
+        .read(diningSessionsProvider.notifier)
+        .payOpenBill(id, _payments(), customerId: widget.customerId);
+    if (!mounted) return;
+    if (widget.customerId != null) {
+      ref.invalidate(customerByIdProvider(widget.customerId!));
+    }
+    setState(() {
+      _sale = SaleResponse(
+        id: id,
+        invoiceNumber: receipt.billNumber,
+        status: 'PAID',
+        grandTotal: receipt.grandTotal,
+        paidAmount: receipt.amountPaid,
+        currency: receipt.currency,
+        createdAt: receipt.paidAt,
+      );
+      _change = receipt.changeAmount;
+      _sessionReceipt = receipt;
+      _phase = _Phase.completed;
+    });
+    unawaited(_autoPrint());
+  }
+
+  Future<void> _payCart(double change) async {
+    final cart = ref.read(cartProvider);
+    final saleItems = List<CartItem>.from(cart.items);
+    final orderMode = cart.orderMode;
+    final saleService = ref.read(saleServiceProvider);
+    final payments = _payments();
+
+    final request = <String, dynamic>{
+      'lines': widget.saleLines ?? [],
+      'clientRef': _clientRef,
+      if (widget.customerId != null) 'customerId': widget.customerId,
+      if (widget.tableId != null) 'tableId': widget.tableId,
+      'orderMode': _orderMode(),
+      'payments': payments,
+      if (cart.discountAmount > 0) 'invoiceDiscount': cart.discountAmount,
+      if (cart.discountAmount > 0 && cart.discountReason != null)
+        'discountReason': cart.discountReason,
+      if (cart.redeemedRewardId != null)
+        'redeemedRewardId': cart.redeemedRewardId,
+    };
+
+    final created = widget.heldTicketId != null
+        ? await saleService.updateSale(widget.heldTicketId!, request)
+        : await saleService.createSale(request);
+
+    // The server computes the real total. If it differs from what the cashier
+    // was shown, stop and let them review it before any money is taken.
+    if ((created.grandTotal - _total).abs() > 0.005) {
+      if (!mounted) return;
+      setState(() {
+        _total = created.grandTotal;
+        _received = null;
+        _cashCtl.clear();
+        _phase = _Phase.idle;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.l10n.paymentScreenTotalChanged(
+              formatAmount(created.grandTotal, _currency),
+            ),
+          ),
+          backgroundColor: PosTheme.warningAmber,
+        ),
+      );
+      return;
+    }
+
+    final paid = await saleService.paySale(created.id, payments);
+    if (!mounted) return;
+
+    if (widget.heldTicketId != null) {
+      await ref
+          .read(heldTicketProvider.notifier)
+          .markTicketPaid(widget.heldTicketId!);
+    }
+    try {
+      await ref
+          .read(waitingNumberServiceProvider)
+          .saveWaitingTicket(
+            waitingNumber: widget.waitingNumber,
+            items: saleItems,
+            orderMode: orderMode,
+            status: WaitingTicketStatus.paid,
+            total: _total,
+            orderId: created.id,
+          );
+      ref.invalidate(waitingTicketsProvider);
+    } catch (e) {
+      // Payment already succeeded; the waiting ticket is a convenience.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.paymentScreenWaitingTicketSaveFailed('$e'),
+            ),
+            backgroundColor: PosTheme.warningAmber,
+          ),
+        );
+      }
+    }
+    await ref.read(cartProvider.notifier).clear(releaseWaitingNumber: false);
+    if (widget.customerId != null) {
+      ref.invalidate(customerByIdProvider(widget.customerId!));
+    }
+    if (!mounted) return;
+    setState(() {
+      _sale = paid;
+      _change = change;
+      _phase = _Phase.completed;
+    });
+    unawaited(_autoPrint());
+  }
+
+  Future<PrintResult> _printNow() {
+    final session = _sessionReceipt;
+    final actions = ref.read(printActionsProvider);
+    return session != null
+        ? actions.printPaidSession(context, session)
+        : actions.printSale(context, _sale!.id);
+  }
+
+  /// Prints by hand from the done screen; shows exactly what went wrong.
+  Future<void> _printReceipt() async {
+    if (_printing) return;
+    setState(() => _printing = true);
+    final result = await _printNow();
+    if (!mounted) return;
+    setState(() => _printing = false);
+    showPrintResult(context, result);
+  }
+
+  /// Prints straight after payment when Settings → POS Settings has
+  /// auto-print on. Failing never undoes the sale: it only says why.
+  Future<void> _autoPrint() async {
+    if (!mounted) return;
+    PrintResult? result;
+    final outcome = await runAutoPrint(
+      isEnabled: ref.read(printActionsProvider).autoPrintEnabled,
+      attemptPrint: () async {
+        if (!mounted) return false;
+        result = await _printNow();
+        return result!.ok;
+      },
+      onPrintStarted: () {
+        if (mounted) setState(() => _printing = true);
+      },
+    );
+    if (!mounted) return;
+    setState(() => _printing = false);
+    if (outcome == AutoPrintOutcome.failed) {
+      showPrintResult(
+        context,
+        result ?? const PrintResult.failed(PrintFailure.other),
+      );
+    }
+  }
+
+  void _finish() => Navigator.of(context).popUntil((r) => r.isFirst);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (_phase == _Phase.completed) return _completed(context);
+
+    final busy = _phase == _Phase.submitting;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.paymentScreenTotalDue)),
+      body: AbsorbPointer(
+        absorbing: busy,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Center(
+              child: Column(
+                children: [
+                  Text(
+                    l10n.paymentScreenTotalDue,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  Text(
+                    formatAmount(_total, _currency),
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (_rates.containsKey('USD') &&
+                      _rates.containsKey('KHR') &&
+                      _currency != 'USD' &&
+                      _currency != 'KHR')
+                    const SizedBox.shrink()
+                  else if (_rates.containsKey('USD') &&
+                      _rates.containsKey('KHR'))
+                    Text(
+                      '≈ ${formatAmount(_convert(_total, _currency, _currency == 'USD' ? 'KHR' : 'USD'), _currency == 'USD' ? 'KHR' : 'USD')}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final m in PaymentMethod.values)
+                  ChoiceChip(
+                    avatar: Icon(m.icon, size: 18),
+                    label: Text(m.label(l10n)),
+                    selected: _method == m,
+                    onSelected: (_) => setState(() => _method = m),
+                  ),
+              ],
+            ),
+            if (_method == PaymentMethod.cash) ...[
+              const SizedBox(height: 20),
+              if (_rates.containsKey('USD') && _rates.containsKey('KHR'))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'USD', label: Text(r'$ USD')),
+                      ButtonSegment(value: 'KHR', label: Text('៛ KHR')),
+                    ],
+                    selected: {_tender == 'USD' ? 'USD' : 'KHR'},
+                    onSelectionChanged: (s) => setState(() {
+                      _tender = s.first;
+                      _received = null;
+                      _cashCtl.clear();
+                    }),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _cashCtl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                onChanged: (t) => _setReceivedRaw(double.tryParse(t)),
+                decoration: InputDecoration(
+                  labelText: l10n.paymentScreenCashReceived,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(
+                    label: Text(l10n.paymentScreenExact),
+                    onPressed: () {
+                      final exact = _convert(_total, _currency, _tender);
+                      _cashCtl.text = exact == exact.roundToDouble()
+                          ? exact.toStringAsFixed(0)
+                          : exact.toStringAsFixed(2);
+                      _setReceivedRaw(double.tryParse(_cashCtl.text));
+                    },
+                  ),
+                  for (final a in _quick)
+                    ActionChip(
+                      label: Text(formatAmount(a, _tender)),
+                      onPressed: () {
+                        _cashCtl.text = a.toStringAsFixed(0);
+                        _setReceivedRaw(a);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_received != null)
+                _short > 0
+                    ? Text(
+                        '${l10n.paymentScreenShort}: ${formatAmount(_short, _currency)}',
+                        style: const TextStyle(
+                          color: PosTheme.errorRed,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    : Text(
+                        '${l10n.cartChange}: ${formatAmount(_received! - _total, _currency)}',
+                        style: TextStyle(
+                          color: PosTheme.primaryGreen,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+            ],
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              backgroundColor: PosTheme.primaryGreen,
+            ),
+            onPressed: _canCharge ? _charge : null,
+            child: busy
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(l10n.paymentScreenSubmitting),
+                    ],
+                  )
+                : Text(
+                    '${l10n.paymentScreenCharge} ${formatAmount(_total, _currency)}',
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _completed(BuildContext context) {
+    final l10n = context.l10n;
+    final sale = _sale!;
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                const Spacer(),
+                Icon(
+                  Icons.check_circle,
+                  size: 88,
+                  color: PosTheme.primaryGreen,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.paymentScreenPaymentComplete,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (sale.invoiceNumber != null)
+                  Text(l10n.paymentScreenInvoiceNumber(sale.invoiceNumber!)),
+                if (!_isSession && widget.waitingNumber > 0)
+                  Text(
+                    l10n.paymentScreenWaitingNumber(
+                      widget.waitingNumber.toString().padLeft(3, '0'),
+                    ),
+                  ),
+                const SizedBox(height: 20),
+                _line(l10n.cartTotal, formatAmount(sale.grandTotal, _currency)),
+                _line(
+                  l10n.paymentScreenPayments,
+                  formatAmount(sale.paidAmount, _currency),
+                ),
+                if (_change > 0)
+                  _line(
+                    l10n.cartChange,
+                    formatAmount(_change, _currency),
+                    bold: true,
+                  ),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: _printing ? null : _printReceipt,
+                  icon: _printing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.print_outlined),
+                  label: Text(l10n.paymentScreenPrintReceipt),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _finish,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    backgroundColor: PosTheme.primaryGreen,
+                  ),
+                  child: Text(l10n.paymentScreenNewSale),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _line(String label, String value, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label),
+        Text(
+          value,
+          style: TextStyle(
+            fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+            fontSize: bold ? 20 : 16,
+          ),
+        ),
+      ],
+    ),
+  );
+}

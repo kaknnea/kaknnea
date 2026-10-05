@@ -17,6 +17,7 @@ import '../../../core/utils/l10n_extensions.dart';
 class PosStatusBar extends StatelessWidget {
   final String shiftStatus;
   final String staffName;
+
   /// Purely a display flag — see the class doc comment above.
   final bool online;
   final VoidCallback? onMenuToggle;
@@ -45,7 +46,8 @@ class PosStatusBar extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                icon: Icon(Icons.menu, color: PosTheme.textSecondaryOf(context)),
+                icon:
+                    Icon(Icons.menu, color: PosTheme.textSecondaryOf(context)),
                 tooltip: context.l10n.statusBarToggleMenu,
                 onPressed: onMenuToggle,
                 visualDensity: VisualDensity.compact,
@@ -76,7 +78,9 @@ class PosStatusBar extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                online ? context.l10n.statusBarOnline : context.l10n.statusBarOffline,
+                online
+                    ? context.l10n.statusBarOnline
+                    : context.l10n.statusBarOffline,
                 style: TextStyle(
                   fontSize: 11,
                   color: online ? PosTheme.primaryGreen : PosTheme.errorRed,
@@ -88,7 +92,8 @@ class PosStatusBar extends StatelessWidget {
             children: [
               _actionButton(Icons.attach_money, context.l10n.cartCash),
               const SizedBox(width: 4),
-              _actionButton(Icons.bar_chart, context.l10n.statusBarTransactions),
+              _actionButton(
+                  Icons.bar_chart, context.l10n.statusBarTransactions),
               const SizedBox(width: 4),
               _actionButton(Icons.description, context.l10n.statusBarBills),
             ],

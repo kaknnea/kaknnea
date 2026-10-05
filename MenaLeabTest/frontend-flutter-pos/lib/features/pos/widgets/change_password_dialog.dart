@@ -30,8 +30,7 @@ class _ChangePasswordDialog extends ConsumerStatefulWidget {
       _ChangePasswordDialogState();
 }
 
-class _ChangePasswordDialogState
-    extends ConsumerState<_ChangePasswordDialog> {
+class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   final _currentCtl = TextEditingController();
   final _newCtl = TextEditingController();
   final _confirmCtl = TextEditingController();

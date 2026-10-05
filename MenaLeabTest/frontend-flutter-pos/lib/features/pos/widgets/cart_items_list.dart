@@ -628,7 +628,8 @@ class _CartItemCard extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.all(4),
                           child: Icon(Icons.print_outlined,
-                              size: 18, color: PosTheme.textSecondaryOf(context)),
+                              size: 18,
+                              color: PosTheme.textSecondaryOf(context)),
                         ),
                       ),
                     ),

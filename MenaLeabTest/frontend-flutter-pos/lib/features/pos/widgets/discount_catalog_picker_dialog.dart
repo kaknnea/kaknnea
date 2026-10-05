@@ -1,3 +1,4 @@
+import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -27,7 +28,12 @@ class DiscountCatalogPickerDialog extends ConsumerWidget {
     final discountsAsync = ref.watch(discountsProvider);
 
     return AlertDialog(
-      title: Text(context.l10n.discountPickerTitle),
+      clipBehavior: Clip.antiAlias,
+      titlePadding: EdgeInsets.zero,
+      title: DialogHeader(
+        icon: Icons.local_offer_outlined,
+        title: context.l10n.discountPickerTitle,
+      ),
       contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       content: SizedBox(
         width: 360,

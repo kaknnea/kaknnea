@@ -1,3 +1,4 @@
+import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -460,30 +461,14 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PosTheme.radiusLarge),
       ),
-      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      clipBehavior: Clip.antiAlias,
+      titlePadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: PosTheme.primaryGreenLight,
-              borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-            ),
-            child: Icon(Icons.history, color: PosTheme.primaryGreen, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              context.l10n.heldTicketsTitle,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                color: PosTheme.textPrimaryOf(context),
-              ),
-            ),
-          ),
+      title: DialogHeader(
+        icon: Icons.history,
+        title: context.l10n.heldTicketsTitle,
+        actions: [
           if (!_combineMode && grouped.sessions.length >= 2)
             IconButton(
               tooltip: context.l10n.openTicketPageCombineTables,

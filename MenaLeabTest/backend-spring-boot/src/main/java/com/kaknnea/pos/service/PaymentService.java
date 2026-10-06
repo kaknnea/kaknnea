@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.*;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.dto.CreditCollectionDtos;
 import com.kaknnea.pos.dto.PaymentDtos;
 import com.kaknnea.pos.repository.*;
@@ -261,6 +262,16 @@ public class PaymentService {
         if (!payment.isRefundable()) {
             throw new RuntimeException("Payment cannot be refunded in status: " + payment.getStatus());
         }
+        // A payment on a sale must be refunded through the sale (POST /api/pos/sales/{id}/refund): that is the
+        // only path that also corrects the sale's paid amount, stock, customer balance and the reports. Marking
+        // just the payment refunded here would leave all of those, and the profit report, disagreeing.
+        if (payment.getSale() != null) {
+            throw new com.kaknnea.pos.exception.ApiException(
+                    "This payment belongs to a sale — refund the sale instead (POST /api/pos/sales/{id}/refund)");
+        }
+        if (request.getRefundAmount().compareTo(payment.getAmount()) > 0) {
+            throw new com.kaknnea.pos.exception.ApiException("Refund amount exceeds the payment amount");
+        }
 
         try {
             // Create refund transaction
@@ -349,8 +360,8 @@ public class PaymentService {
 
     // Get payment statistics
     public PaymentDtos.PaymentListResponse getDailyPayments() {
-        LocalDateTime startOfDay = LocalDateTime.now().withHour(0).withMinute(0).withSecond(0);
-        LocalDateTime endOfDay = LocalDateTime.now().withHour(23).withMinute(59).withSecond(59);
+        LocalDateTime startOfDay = BusinessTime.startOfDayStored(BusinessTime.today());
+        LocalDateTime endOfDay = BusinessTime.endExclusiveStored(BusinessTime.today()).minusNanos(1);
 
         List<Payment> payments = paymentRepository.findByStatusAndDateRange(
                 Payment.PaymentStatus.COMPLETED,

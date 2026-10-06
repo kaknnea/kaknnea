@@ -1363,7 +1363,11 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
     if (!mounted) return;
 
     final history = (_ledger?.entries ?? const <CreditLedgerEntry>[])
-        .where((e) => e.entryType == 'COLLECTION' && e.saleId == saleId)
+        .where(
+          (e) =>
+              (e.entryType == 'COLLECTION' || e.entryType == 'CREDIT_RETURN') &&
+              e.saleId == saleId,
+        )
         .toList(); // already newest-first, per the backend's ledger ordering
 
     final cur = watchCurrency(ref);
@@ -1452,10 +1456,13 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              formatReceiptDate(
-                                parseBackendTimestamp(h.createdAt) ??
-                                    DateTime.now(),
-                              ),
+                              (h.entryType == 'CREDIT_RETURN'
+                                      ? '${dialogCtx.l10n.customerManagementReturnedGoods} · '
+                                      : '') +
+                                  formatReceiptDate(
+                                    parseBackendTimestamp(h.createdAt) ??
+                                        DateTime.now(),
+                                  ),
                               style: const TextStyle(fontSize: 12),
                             ),
                             Text(

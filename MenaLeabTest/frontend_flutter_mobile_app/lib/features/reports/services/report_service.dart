@@ -87,6 +87,33 @@ abstract class ReportService {
     required String to,
   });
 
+  /// Purchase orders and goods receipts (count + value) for a date range.
+  Future<PurchaseSummaryReport> purchaseSummary({
+    required String from,
+    required String to,
+  });
+
+  /// Sales revenue, other income, cost of goods sold, expenses and profit for
+  /// a date range. Purchases are not part of it — see [purchaseCost].
+  Future<ProfitLossReport> profitLoss({
+    required String from,
+    required String to,
+    bool includeDailyPurchases = true,
+  });
+
+  /// Cost of goods sold per sale line, from the cost frozen at the sale.
+  Future<CogsReport> cogs({required String from, required String to});
+
+  /// Sales revenue and other income, kept apart.
+  Future<IncomeReport> income({required String from, required String to});
+
+  /// What purchasing cost, per supplier and per day.
+  Future<PurchaseCostReport> purchaseCost({
+    required String from,
+    required String to,
+    CostBasis costBasis = CostBasis.billed,
+  });
+
   /// Inventory valuation
   Future<Map<String, dynamic>> inventoryValuation(int? storeId);
 
@@ -348,6 +375,69 @@ class ApiReportService extends ReportService {
         .cast<Map<String, dynamic>>()
         .map((e) => StockMovementRow.fromJson(e))
         .toList();
+  }
+
+  @override
+  Future<PurchaseSummaryReport> purchaseSummary({
+    required String from,
+    required String to,
+  }) async {
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/purchase-summary',
+      queryParameters: {'from': from, 'to': to},
+    );
+    return PurchaseSummaryReport.fromJson(resp);
+  }
+
+  @override
+  Future<ProfitLossReport> profitLoss({
+    required String from,
+    required String to,
+    bool includeDailyPurchases = true,
+  }) async {
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/profit-loss',
+      queryParameters: {
+        'from': from,
+        'to': to,
+        'includeDailyPurchases': includeDailyPurchases,
+      },
+    );
+    return ProfitLossReport.fromJson(resp);
+  }
+
+  @override
+  Future<CogsReport> cogs({required String from, required String to}) async {
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/cogs',
+      queryParameters: {'from': from, 'to': to},
+    );
+    return CogsReport.fromJson(resp);
+  }
+
+  @override
+  Future<IncomeReport> income({
+    required String from,
+    required String to,
+  }) async {
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/income',
+      queryParameters: {'from': from, 'to': to},
+    );
+    return IncomeReport.fromJson(resp);
+  }
+
+  @override
+  Future<PurchaseCostReport> purchaseCost({
+    required String from,
+    required String to,
+    CostBasis costBasis = CostBasis.billed,
+  }) async {
+    final resp = await _api.get<Map<String, dynamic>>(
+      '/api/reports/purchase-cost',
+      queryParameters: {'from': from, 'to': to, 'costBasis': costBasis.api},
+    );
+    return PurchaseCostReport.fromJson(resp);
   }
 
   @override

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.OtherIncome;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.domain.OtherIncomeCategory;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.OtherIncomeDtos;
@@ -132,7 +133,7 @@ public class OtherIncomeService {
 
     @Transactional(readOnly = true)
     public OtherIncomeDtos.Summary summary() {
-        YearMonth thisMonth = YearMonth.now();
+        YearMonth thisMonth = YearMonth.from(BusinessTime.today());
         YearMonth lastMonth = thisMonth.minusMonths(1);
         OtherIncomeDtos.Summary summary = new OtherIncomeDtos.Summary();
         summary.setTotalThisMonth(incomeRepository.sumAmountByDateRange(thisMonth.atDay(1), thisMonth.atEndOfMonth()));

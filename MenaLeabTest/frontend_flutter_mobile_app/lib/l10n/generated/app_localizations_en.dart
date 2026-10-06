@@ -3205,6 +3205,247 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posDrawerInventoryValuation => 'Inventory Valuation';
 
   @override
+  String get posDrawerDailyPurchases => 'Daily Purchases';
+
+  @override
+  String get dailyPurchasesShowAll => 'Show all';
+
+  @override
+  String get dailyPurchasesCountLabel => 'Purchases';
+
+  @override
+  String get dailyPurchasesAdd => 'Add Purchase';
+
+  @override
+  String get dailyPurchasesEdit => 'Edit Purchase';
+
+  @override
+  String get dailyPurchasesDate => 'Date';
+
+  @override
+  String get dailyPurchasesItemName => 'Item name';
+
+  @override
+  String get dailyPurchasesQuantity => 'Qty';
+
+  @override
+  String get dailyPurchasesUnit => 'Unit';
+
+  @override
+  String get dailyPurchasesUnitPrice => 'Price';
+
+  @override
+  String get dailyPurchasesTotalPrice => 'Total price';
+
+  @override
+  String get dailyPurchasesNote => 'Note (optional)';
+
+  @override
+  String get dailyPurchasesEmpty => 'No purchases for this period';
+
+  @override
+  String get dailyPurchasesTotalSpent => 'Total spent';
+
+  @override
+  String dailyPurchasesCount(int count) {
+    return '$count purchases';
+  }
+
+  @override
+  String get dailyPurchasesDeleteTitle => 'Delete this purchase?';
+
+  @override
+  String dailyPurchasesDeleteConfirm(String item) {
+    return '$item will be removed from the list and the totals.';
+  }
+
+  @override
+  String get dailyPurchasesSaved => 'Purchase saved';
+
+  @override
+  String get dailyPurchasesNameRequired => 'Enter the item name';
+
+  @override
+  String get dailyPurchasesQtyInvalid => 'Enter a quantity above 0';
+
+  @override
+  String get dailyPurchasesPriceInvalid => 'Enter a price (0 or more)';
+
+  @override
+  String get posDrawerInventorySummary => 'Inventory Summary';
+
+  @override
+  String get inventorySummaryPurchaseOrders => 'Purchase Orders';
+
+  @override
+  String get inventorySummaryOrderedValue => 'Ordered value';
+
+  @override
+  String get inventorySummaryGoodsReceived => 'Goods Received';
+
+  @override
+  String get inventorySummaryReceivedValue => 'Received value';
+
+  @override
+  String get inventorySummaryStockIn => 'Stock in';
+
+  @override
+  String get inventorySummaryStockOut => 'Stock out';
+
+  @override
+  String get inventorySummaryNetChange => 'Net change';
+
+  @override
+  String get inventorySummaryMovements => 'Movements';
+
+  @override
+  String get inventorySummaryByType => 'By movement type';
+
+  @override
+  String get inventorySummaryByDay => 'Purchases by day';
+
+  @override
+  String get inventorySummaryOrders => 'Orders';
+
+  @override
+  String get inventorySummaryReceipts => 'Receipts';
+
+  @override
+  String get reportsHubProfitCostSection => 'Profit & Costs';
+
+  @override
+  String get reportsProfitLossTitle => 'Profit & Loss';
+
+  @override
+  String get reportsProfitLossSubtitle =>
+      'Income, costs and profit for a period';
+
+  @override
+  String get reportsPurchaseCostTitle => 'Purchase Cost';
+
+  @override
+  String get reportsPurchaseCostSubtitle =>
+      'What purchasing cost, by supplier and by day';
+
+  @override
+  String get costBasisLabel => 'Supplier cost counted as';
+
+  @override
+  String get costBasisBilled => 'Billed';
+
+  @override
+  String get costBasisReceived => 'Received';
+
+  @override
+  String get costBasisHint =>
+      'Billed = what suppliers invoiced. Received = goods that arrived. Only one is counted.';
+
+  @override
+  String get profitIncome => 'Income';
+
+  @override
+  String get profitSales => 'Sales';
+
+  @override
+  String get profitOtherIncome => 'Other income';
+
+  @override
+  String get profitSupplierCost => 'Supplier cost';
+
+  @override
+  String get profitIncludeDailyPurchases => 'Include Daily Purchases';
+
+  @override
+  String get profitDailyPurchasesOn => 'ON';
+
+  @override
+  String get profitDailyPurchasesOff => 'OFF';
+
+  @override
+  String get profitDailyPurchasesIncluded => 'Daily Purchases: Included';
+
+  @override
+  String get profitDailyPurchasesExcluded => 'Daily Purchases: Excluded';
+
+  @override
+  String get profitDailyPurchasesHint =>
+      'Turn OFF if a product\'s cost already covers the same ingredients you also enter as Daily Purchases; otherwise that cost is counted twice and net profit is understated.';
+
+  @override
+  String get profitDailyPurchases => 'Daily purchases';
+
+  @override
+  String get profitDirectCost => 'Direct cost';
+
+  @override
+  String get profitGrossProfit => 'Gross profit';
+
+  @override
+  String get profitExpenses => 'Operating expenses';
+
+  @override
+  String get profitNetProfit => 'Net profit';
+
+  @override
+  String get profitMargin => 'Margin';
+
+  @override
+  String get profitByDay => 'By day';
+
+  @override
+  String get profitNoData => 'Nothing recorded for this period';
+
+  @override
+  String get purchaseCostBilled => 'Billed';
+
+  @override
+  String get purchaseCostPaid => 'Paid';
+
+  @override
+  String get purchaseCostOutstanding => 'Outstanding';
+
+  @override
+  String get purchaseCostCounted => 'Counted as cost';
+
+  @override
+  String get purchaseCostBySupplier => 'By supplier';
+
+  @override
+  String get purchaseCostByDay => 'By day';
+
+  @override
+  String get purchaseCostTotal => 'Total purchase cost';
+
+  @override
+  String get purchaseCostSupplier => 'Supplier';
+
+  @override
+  String get purchaseCostSupplierTotal => 'Supplier total';
+
+  @override
+  String get inventorySummaryModeSupplier => 'Supplier';
+
+  @override
+  String get inventorySummaryModeSupplierDaily => 'Supplier + Daily purchases';
+
+  @override
+  String get inventorySummaryDailyPurchases => 'Daily Purchases';
+
+  @override
+  String get inventorySummaryDailyTotal => 'Total';
+
+  @override
+  String get inventorySummaryTotalPurchases => 'Total purchases';
+
+  @override
+  String inventorySummaryTotalPurchasesSub(String supplier, String daily) {
+    return 'Received $supplier + Daily $daily';
+  }
+
+  @override
+  String get inventorySummaryDaily => 'Daily';
+
+  @override
   String get posDrawerItemList => 'Item List';
 
   @override
@@ -3549,6 +3790,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String receiptsScreenRefundAlreadyRefundedLine(Object amount) {
     return 'Already refunded: $amount';
   }
+
+  @override
+  String get receiptsScreenRefundAmountOnlyNotice =>
+      'Amount Refund: refunds money only. Inventory and cost of goods sold (COGS) are not returned.';
 
   @override
   String receiptsScreenRefundAmountLine(Object amount) {
@@ -5626,4 +5871,233 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileReportPrintA4 => 'Print A4';
+
+  @override
+  String get profitSalesRevenue => 'Sales revenue';
+
+  @override
+  String get profitTotalIncome => 'Total income';
+
+  @override
+  String get profitCogs => 'Cost of goods sold';
+
+  @override
+  String get profitTaxMemo => 'Tax collected (not revenue)';
+
+  @override
+  String get profitRefunds => 'Refunds';
+
+  @override
+  String get profitPayroll => 'Payroll';
+
+  @override
+  String get profitEmployeeExpenses => 'Employee expenses';
+
+  @override
+  String get profitGrossMargin => 'Gross margin';
+
+  @override
+  String get profitNetMargin => 'Net margin';
+
+  @override
+  String get profitExpensesByCategory => 'Expenses by category';
+
+  @override
+  String get profitCostNote =>
+      'Cost of goods sold is the weighted-average cost frozen on each sale line when it was sold. Buying stock is not a cost until it is sold.';
+
+  @override
+  String profitCostIncomplete(int count, String amount) {
+    return '$count sale lines have no recorded cost, so cost of goods sold is incomplete and gross profit is overstated by up to $amount.';
+  }
+
+  @override
+  String get profitDailyPurchasesToggle => 'Count daily purchases as expenses';
+
+  @override
+  String get reportsCogsTitle => 'Cost of goods sold';
+
+  @override
+  String get reportsCogsSubtitle =>
+      'What the items you sold cost, from each sale\'s own cost';
+
+  @override
+  String get reportsIncomeTitle => 'Income';
+
+  @override
+  String get reportsIncomeSubtitle =>
+      'Sales revenue and other income, kept apart';
+
+  @override
+  String get cogsUnitCost => 'Unit cost';
+
+  @override
+  String get cogsCostUnknown => 'Cost not recorded';
+
+  @override
+  String get cogsRevenue => 'Revenue';
+
+  @override
+  String get cogsProfit => 'Profit';
+
+  @override
+  String get cogsReturned => 'returned';
+
+  @override
+  String get incomeCashReceived => 'Cash received on these sales';
+
+  @override
+  String get incomeOwed => 'Still owed by customers';
+
+  @override
+  String get incomeByChannel => 'By channel';
+
+  @override
+  String get incomeEntries => 'Entries';
+
+  @override
+  String get incomeChannelPOS => 'POS';
+
+  @override
+  String get incomeChannelQR => 'QR menu';
+
+  @override
+  String get incomeChannelWaiter => 'Waiter';
+
+  @override
+  String get incomeChannelOther => 'Other income';
+
+  @override
+  String get incomeNote =>
+      'Revenue is counted when the sale is made. A customer paying a credit sale later is cash received, not new revenue. Tax is not revenue.';
+
+  @override
+  String get financeExpensesTitle => 'Expenses';
+
+  @override
+  String get financeExpensesSubtitle =>
+      'Rent, electricity, salaries, marketing and other costs';
+
+  @override
+  String get financeOtherIncomeTitle => 'Other income';
+
+  @override
+  String get financeOtherIncomeSubtitle => 'Money earned outside sales';
+
+  @override
+  String get financeAddExpense => 'Add expense';
+
+  @override
+  String get financeEditExpense => 'Edit expense';
+
+  @override
+  String get financeAddIncome => 'Add other income';
+
+  @override
+  String get financeEditIncome => 'Edit other income';
+
+  @override
+  String get financeCategory => 'Category';
+
+  @override
+  String get financeAmount => 'Amount';
+
+  @override
+  String get financeDescription => 'Description';
+
+  @override
+  String get financeReference => 'Reference';
+
+  @override
+  String get financePaymentMethod => 'Payment method';
+
+  @override
+  String get financeDate => 'Date';
+
+  @override
+  String get financePayer => 'Received from';
+
+  @override
+  String get financeNote => 'Note';
+
+  @override
+  String get financeStatus => 'Status';
+
+  @override
+  String get financeStatusApproved => 'Approved';
+
+  @override
+  String get financeStatusDraft => 'Draft';
+
+  @override
+  String get financeNoEntries => 'Nothing recorded for this period';
+
+  @override
+  String get financeTotal => 'Total';
+
+  @override
+  String financeCount(int count) {
+    return '$count entries';
+  }
+
+  @override
+  String get financeDeleteTitle => 'Delete this entry?';
+
+  @override
+  String financeDeleteMessage(String item) {
+    return '$item will be removed from the list and the reports.';
+  }
+
+  @override
+  String get financeNewCategory => 'New category';
+
+  @override
+  String get financeCategoryNameEn => 'Name (English)';
+
+  @override
+  String get financeCategoryNameKm => 'Name (Khmer)';
+
+  @override
+  String get financeNoCategories => 'Add a category first';
+
+  @override
+  String get financeRequired => 'Required';
+
+  @override
+  String get financeInvalidAmount => 'Enter an amount';
+
+  @override
+  String get financeSaved => 'Saved';
+
+  @override
+  String get financeDeleted => 'Deleted';
+
+  @override
+  String get profitExpensesRecorded => 'Recorded expenses';
+
+  @override
+  String get incomeCollectionsTitle =>
+      'Customer cash received (by payment date)';
+
+  @override
+  String get incomeImmediatePayments => 'Paid at the time of sale';
+
+  @override
+  String get incomeCreditRepayments => 'Credit repayments — cash, not income';
+
+  @override
+  String get incomeRefundsPaid => 'Refunds paid out';
+
+  @override
+  String get incomeNetCash => 'Net cash from customers';
+
+  @override
+  String get incomeReceivableNow => 'Customers owe now';
+
+  @override
+  String get incomeCreditSales =>
+      'Credit sales this period (already in revenue)';
+
+  @override
+  String get customerManagementReturnedGoods => 'Goods returned';
 }

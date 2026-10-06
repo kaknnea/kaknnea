@@ -1,6 +1,11 @@
 package com.kaknnea.pos.controller;
 
+import com.kaknnea.pos.dto.FinancialReportDtos;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.dto.ReportDtos;
+import com.kaknnea.pos.service.CostBasis;
+import com.kaknnea.pos.service.FinancialReportService;
+import com.kaknnea.pos.service.PurchaseCostReportService;
 import com.kaknnea.pos.service.ReportService;
 import com.kaknnea.pos.service.InventoryService;
 import org.springframework.data.domain.Page;
@@ -16,10 +21,15 @@ import java.util.Map;
 public class ReportController {
     private final ReportService reportService;
     private final InventoryService inventoryService;
+    private final PurchaseCostReportService purchaseCostReportService;
+    private final FinancialReportService financialReportService;
 
-    public ReportController(ReportService reportService, InventoryService inventoryService) {
+    public ReportController(ReportService reportService, InventoryService inventoryService,
+            PurchaseCostReportService purchaseCostReportService, FinancialReportService financialReportService) {
+        this.financialReportService = financialReportService;
         this.reportService = reportService;
         this.inventoryService = inventoryService;
+        this.purchaseCostReportService = purchaseCostReportService;
     }
 
     @GetMapping("/daily")
@@ -33,7 +43,7 @@ public class ReportController {
     @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
     public byte[] dailyZReportPdf(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        LocalDate reportDate = date != null ? date : LocalDate.now();
+        LocalDate reportDate = date != null ? date : BusinessTime.today();
         return reportService.dailyZReportPdf(reportDate);
     }
 
@@ -156,12 +166,64 @@ public class ReportController {
         return reportService.expenseReport(from, to, categoryId, status, method);
     }
 
+    /**
+     * Profit &amp; Loss: sales revenue (tax excluded, net of refunds) + other income, minus COGS
+     * (historical cost snapshots), minus operating expenses. Purchases are not in it — see
+     * {@code /purchase-cost}. [includeDailyPurchases] (default true) expenses daily purchases.
+     */
     @GetMapping("/profit-loss")
     @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
-    public ReportDtos.ProfitLossReportResponse profitLossReport(
+    public FinancialReportDtos.ProfitLossResponse profitLossReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "true") boolean includeDailyPurchases) {
+        return financialReportService.profitLoss(from, to, includeDailyPurchases);
+    }
+
+    /** Cost of goods sold per sale line, from the cost frozen when the sale was made. */
+    @GetMapping("/cogs")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public FinancialReportDtos.CogsReportResponse cogsReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long storeId,
+            @RequestParam(required = false) String channel) {
+        return financialReportService.cogs(from, to, productId, categoryId, storeId, channel);
+    }
+
+    /** Sales revenue and other income, kept apart, with channel (POS / QR / WAITER) and cash-vs-owed. */
+    @GetMapping("/income")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public FinancialReportDtos.IncomeReportResponse incomeReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String channel) {
+        return financialReportService.income(from, to, channel);
+    }
+
+    /** Revenue, COGS, gross profit and margin by day, product, category, channel and store. */
+    @GetMapping("/gross-profit")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public FinancialReportDtos.GrossProfitResponse grossProfitReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return reportService.profitLossReport(from, to);
+        return financialReportService.grossProfit(from, to);
+    }
+
+    /**
+     * What purchasing cost: per supplier (ordered, received, billed, paid,
+     * outstanding), per day, and in total, with the day-to-day purchases (no
+     * supplier) added in. [costBasis] is BILLED (default) or RECEIVED.
+     */
+    @GetMapping("/purchase-cost")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW') or hasRole('OWNER') or hasRole('MANAGER')")
+    public ReportDtos.PurchaseCostReportResponse purchaseCost(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String costBasis) {
+        return purchaseCostReportService.purchaseCost(from, to, CostBasis.parse(costBasis));
     }
 
     @GetMapping(value = "/daily.csv", produces = "text/csv")

@@ -50,6 +50,8 @@ import 'features/inventory/screens/productions_screen.dart';
 import 'features/inventory/screens/suppliers_screen.dart';
 import 'features/inventory/screens/inventory_history_screen.dart';
 import 'features/inventory/screens/inventory_valuation_screen.dart';
+import 'features/inventory/screens/inventory_summary_screen.dart';
+import 'features/inventory/screens/daily_purchases_screen.dart';
 import 'features/reports/screens/reports_hub_screen.dart';
 import 'features/reports/screens/sales_summary_report_screen.dart';
 import 'features/reports/screens/sales_by_item_screen.dart';
@@ -58,7 +60,13 @@ import 'features/reports/screens/cashier_performance_screen.dart';
 import 'features/reports/screens/payment_mix_screen.dart';
 import 'features/reports/screens/sales_report_screen.dart';
 import 'features/reports/screens/sales_by_modifier_screen.dart';
+import 'features/finance/models/finance_models.dart';
+import 'features/finance/screens/finance_entries_screen.dart';
+import 'features/reports/screens/cogs_report_screen.dart';
 import 'features/reports/screens/discounts_screen.dart';
+import 'features/reports/screens/income_report_screen.dart';
+import 'features/reports/screens/profit_loss_screen.dart';
+import 'features/reports/screens/purchase_cost_screen.dart';
 import 'features/reports/screens/taxes_screen.dart';
 import 'features/pos/services/printing/khmer_pdf_font.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
@@ -245,6 +253,10 @@ final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
       const InventoryHistoryScreen(),
   '/inventory-valuation': (final BuildContext context) =>
       const InventoryValuationScreen(),
+  '/inventory-summary': (final BuildContext context) =>
+      const InventorySummaryScreen(),
+  '/daily-purchases': (final BuildContext context) =>
+      const DailyPurchasesScreen(),
   // ── Reports ──
   '/reports': (final BuildContext context) => const ReportsHubScreen(),
   '/report-sales-summary': (final BuildContext context) =>
@@ -262,6 +274,17 @@ final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
       const SalesByModifierScreen(),
   '/report-discounts': (final BuildContext context) => const DiscountsScreen(),
   '/report-taxes': (final BuildContext context) => const TaxesScreen(),
+  // ── Profit & costs (Owner / Manager; the backend enforces it too) ──
+  '/report-profit-loss': (final BuildContext context) =>
+      const ProfitLossScreen(),
+  '/report-income': (final BuildContext context) => const IncomeReportScreen(),
+  '/report-cogs': (final BuildContext context) => const CogsReportScreen(),
+  '/report-purchase-cost': (final BuildContext context) =>
+      const PurchaseCostScreen(),
+  '/expenses': (final BuildContext context) =>
+      const FinanceEntriesScreen(kind: FinanceKind.expense),
+  '/other-income': (final BuildContext context) =>
+      const FinanceEntriesScreen(kind: FinanceKind.income),
 
   // --- employee ---
   '/employeelist': (final BuildContext context) =>

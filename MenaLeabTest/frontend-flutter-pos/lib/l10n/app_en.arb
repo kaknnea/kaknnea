@@ -1810,6 +1810,71 @@
   "posDrawerInventoryHistory": "Inventory History",
   "posDrawerInventoryManagement": "Inventory Management",
   "posDrawerInventoryValuation": "Inventory Valuation",
+  "posDrawerDailyPurchases": "Daily Purchases",
+  "dailyPurchasesShowAll": "Show all",
+  "dailyPurchasesCountLabel": "Purchases",
+  "dailyPurchasesAdd": "Add Purchase",
+  "dailyPurchasesEdit": "Edit Purchase",
+  "dailyPurchasesDate": "Date",
+  "dailyPurchasesItemName": "Item name",
+  "dailyPurchasesQuantity": "Qty",
+  "dailyPurchasesUnit": "Unit",
+  "dailyPurchasesUnitPrice": "Price",
+  "dailyPurchasesTotalPrice": "Total price",
+  "dailyPurchasesNote": "Note (optional)",
+  "dailyPurchasesEmpty": "No purchases for this period",
+  "dailyPurchasesTotalSpent": "Total spent",
+  "dailyPurchasesCount": "{count} purchases",
+  "@dailyPurchasesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyPurchasesDeleteTitle": "Delete this purchase?",
+  "dailyPurchasesDeleteConfirm": "{item} will be removed from the list and the totals.",
+  "@dailyPurchasesDeleteConfirm": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "dailyPurchasesSaved": "Purchase saved",
+  "dailyPurchasesNameRequired": "Enter the item name",
+  "dailyPurchasesQtyInvalid": "Enter a quantity above 0",
+  "dailyPurchasesPriceInvalid": "Enter a price (0 or more)",
+  "posDrawerInventorySummary": "Inventory Summary",
+  "inventorySummaryPurchaseOrders": "Purchase Orders",
+  "inventorySummaryOrderedValue": "Ordered value",
+  "inventorySummaryGoodsReceived": "Goods Received",
+  "inventorySummaryReceivedValue": "Received value",
+  "inventorySummaryStockIn": "Stock in",
+  "inventorySummaryStockOut": "Stock out",
+  "inventorySummaryNetChange": "Net change",
+  "inventorySummaryMovements": "Movements",
+  "inventorySummaryByType": "By movement type",
+  "inventorySummaryByDay": "Purchases by day",
+  "inventorySummaryOrders": "Orders",
+  "inventorySummaryReceipts": "Receipts",
+  "inventorySummaryModeSupplier": "Supplier",
+  "inventorySummaryModeSupplierDaily": "Supplier + Daily purchases",
+  "inventorySummaryDailyPurchases": "Daily Purchases",
+  "inventorySummaryDailyTotal": "Total",
+  "inventorySummaryTotalPurchases": "Total purchases",
+  "inventorySummaryTotalPurchasesSub": "Received {supplier} + Daily {daily}",
+  "@inventorySummaryTotalPurchasesSub": {
+    "placeholders": {
+      "supplier": {
+        "type": "String"
+      },
+      "daily": {
+        "type": "String"
+      }
+    }
+  },
+  "inventorySummaryDaily": "Daily",
   "posDrawerItemList": "Item List",
   "posDrawerLogoutConfirm": "Are you sure you want to logout?",
   "posDrawerModifiers": "Modifiers",
@@ -2035,6 +2100,7 @@
       }
     }
   },
+  "receiptsScreenRefundAmountOnlyNotice": "Amount Refund: refunds money only. Inventory and cost of goods sold (COGS) are not returned.",
   "receiptsScreenRefundAmountLine": "Refund amount: {amount}",
   "@receiptsScreenRefundAmountLine": {
     "placeholders": {
@@ -3368,5 +3434,151 @@
   "printerWindowsNoPrinters": "No printers found",
   "posSettingsScreenDisplay": "Display",
   "posSettingsScreenShowLanguageButton": "Show language button on the POS screen",
-  "posSettingsScreenShowLanguageButtonHint": "Adds the language switch to the POS top bar. Off by default; the language can still be changed in Settings."
+  "posSettingsScreenShowLanguageButtonHint": "Adds the language switch to the POS top bar. Off by default; the language can still be changed in Settings.",
+  "cogsCostUnknown": "Cost not recorded",
+  "cogsProfit": "Profit",
+  "cogsReturned": "returned",
+  "cogsRevenue": "Revenue",
+  "cogsUnitCost": "Unit cost",
+  "costBasisBilled": "Billed",
+  "costBasisHint": "Billed = what suppliers invoiced. Received = goods that arrived. Only one is counted.",
+  "costBasisLabel": "Supplier cost counted as",
+  "costBasisReceived": "Received",
+  "financeAddExpense": "Add expense",
+  "financeAddIncome": "Add other income",
+  "financeAmount": "Amount",
+  "financeCategory": "Category",
+  "financeCategoryNameEn": "Name (English)",
+  "financeCategoryNameKm": "Name (Khmer)",
+  "financeCount": "{count} entries",
+  "@financeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "financeDate": "Date",
+  "financeDeleteMessage": "{item} will be removed from the list and the reports.",
+  "@financeDeleteMessage": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "financeDeleteTitle": "Delete this entry?",
+  "financeDeleted": "Deleted",
+  "financeDescription": "Description",
+  "financeEditExpense": "Edit expense",
+  "financeEditIncome": "Edit other income",
+  "financeExpensesTitle": "Expenses",
+  "financeInvalidAmount": "Enter an amount",
+  "financeNewCategory": "New category",
+  "financeNoCategories": "Add a category first",
+  "financeNoEntries": "Nothing recorded for this period",
+  "financeNote": "Note",
+  "financeOtherIncomeTitle": "Other income",
+  "financePayer": "Received from",
+  "financePaymentMethod": "Payment method",
+  "financeReference": "Reference",
+  "financeRequired": "Required",
+  "financeSaved": "Saved",
+  "financeStatusDraft": "Draft",
+  "financeTotal": "Total",
+  "incomeByChannel": "By channel",
+  "incomeCashReceived": "Cash received on these sales",
+  "incomeChannelOther": "Other income",
+  "incomeChannelPOS": "POS",
+  "incomeChannelQR": "QR menu",
+  "incomeChannelWaiter": "Waiter",
+  "incomeCollectionsTitle": "Customer cash received (by payment date)",
+  "incomeCreditRepayments": "Credit repayments — cash, not income",
+  "incomeCreditSales": "Credit sales this period (already in revenue)",
+  "incomeEntries": "Entries",
+  "incomeImmediatePayments": "Paid at the time of sale",
+  "incomeNetCash": "Net cash from customers",
+  "incomeNote": "Revenue is counted when the sale is made. A customer paying a credit sale later is cash received, not new revenue. Tax is not revenue.",
+  "incomeOwed": "Still owed by customers",
+  "incomeReceivableNow": "Customers owe now",
+  "incomeRefundsPaid": "Refunds paid out",
+  "profitByDay": "By day",
+  "profitCogs": "Cost of goods sold",
+  "profitCostIncomplete": "{count} sale lines have no recorded cost, so cost of goods sold is incomplete and gross profit is overstated by up to {amount}.",
+  "@profitCostIncomplete": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "profitCostNote": "Cost of goods sold is the weighted-average cost frozen on each sale line when it was sold. Buying stock is not a cost until it is sold.",
+  "profitIncludeDailyPurchases": "Include Daily Purchases",
+  "profitDailyPurchasesOn": "ON",
+  "profitDailyPurchasesOff": "OFF",
+  "profitDailyPurchasesIncluded": "Daily Purchases: Included",
+  "profitDailyPurchasesExcluded": "Daily Purchases: Excluded",
+  "profitDailyPurchasesHint": "Turn OFF if a product's cost already covers the same ingredients you also enter as Daily Purchases; otherwise that cost is counted twice and net profit is understated.",
+  "profitDailyPurchases": "Daily purchases",
+  "profitEmployeeExpenses": "Employee expenses",
+  "profitExpenses": "Operating expenses",
+  "profitExpensesByCategory": "Expenses by category",
+  "profitExpensesRecorded": "Recorded expenses",
+  "profitGrossMargin": "Gross margin",
+  "profitGrossProfit": "Gross profit",
+  "profitNetMargin": "Net margin",
+  "profitNetProfit": "Net profit",
+  "profitNoData": "Nothing recorded for this period",
+  "profitOtherIncome": "Other income",
+  "profitPayroll": "Payroll",
+  "profitRefunds": "Refunds",
+  "profitSalesRevenue": "Sales revenue",
+  "profitSupplierCost": "Supplier cost",
+  "profitTaxMemo": "Tax collected (not revenue)",
+  "profitTotalIncome": "Total income",
+  "purchaseCostBilled": "Billed",
+  "purchaseCostByDay": "By day",
+  "purchaseCostBySupplier": "By supplier",
+  "purchaseCostCounted": "Counted as cost",
+  "purchaseCostOutstanding": "Outstanding",
+  "purchaseCostPaid": "Paid",
+  "purchaseCostSupplier": "Supplier",
+  "purchaseCostSupplierTotal": "Supplier total",
+  "purchaseCostTotal": "Total purchase cost",
+  "reportsCogsTitle": "Cost of goods sold",
+  "reportsIncomeTitle": "Income",
+  "reportsProfitLossTitle": "Profit & Loss",
+  "reportsPurchaseCostTitle": "Purchase Cost",
+  "customerManagementReturnedGoods": "Goods returned",
+  "financeMenuGroup": "Profit & costs",
+  "reportsHubProfitCostSection": "Profit & Costs",
+  "reportsPurchaseCostSubtitle": "What purchasing cost, by supplier and by day",
+  "reportsProfitLossSubtitle": "Income, costs and profit for a period",
+  "reportsIncomeSubtitle": "Sales revenue and other income, kept apart",
+  "reportsCogsSubtitle": "What the items you sold cost, from each sale's own cost",
+  "financeExpensesSubtitle": "Rent, electricity, salaries, marketing and other costs",
+  "financeOtherIncomeSubtitle": "Money earned outside sales",
+  "profitMargin": "Margin",
+  "creditCollectionTitle": "Collect customer payment",
+  "creditCollectionAmount": "Amount received",
+  "creditCollectionPayAll": "All",
+  "creditCollectionNote": "Cash received against existing debt, oldest first. It is not new sales income.",
+  "creditCollectionAppliedTitle": "How it will be applied",
+  "creditCollectionOpeningBalance": "Opening balance",
+  "creditCollectionAfter": "Owed afterwards",
+  "creditCollectionConfirm": "Collect",
+  "creditCollectionExceeds": "More than the customer owes ({amount})",
+  "creditCollectionDone": "Payment collected",
+  "creditCollectionButton": "Collect payment",
+  "@creditCollectionExceeds": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeStatus": "Status"
 }

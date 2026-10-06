@@ -5873,6 +5873,468 @@ abstract class AppLocalizations {
   /// **'Inventory Valuation'**
   String get posDrawerInventoryValuation;
 
+  /// No description provided for @posDrawerDailyPurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Purchases'**
+  String get posDrawerDailyPurchases;
+
+  /// No description provided for @dailyPurchasesShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get dailyPurchasesShowAll;
+
+  /// No description provided for @dailyPurchasesCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases'**
+  String get dailyPurchasesCountLabel;
+
+  /// No description provided for @dailyPurchasesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Purchase'**
+  String get dailyPurchasesAdd;
+
+  /// No description provided for @dailyPurchasesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Purchase'**
+  String get dailyPurchasesEdit;
+
+  /// No description provided for @dailyPurchasesDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dailyPurchasesDate;
+
+  /// No description provided for @dailyPurchasesItemName.
+  ///
+  /// In en, this message translates to:
+  /// **'Item name'**
+  String get dailyPurchasesItemName;
+
+  /// No description provided for @dailyPurchasesQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Qty'**
+  String get dailyPurchasesQuantity;
+
+  /// No description provided for @dailyPurchasesUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get dailyPurchasesUnit;
+
+  /// No description provided for @dailyPurchasesUnitPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Price'**
+  String get dailyPurchasesUnitPrice;
+
+  /// No description provided for @dailyPurchasesTotalPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Total price'**
+  String get dailyPurchasesTotalPrice;
+
+  /// No description provided for @dailyPurchasesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get dailyPurchasesNote;
+
+  /// No description provided for @dailyPurchasesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No purchases for this period'**
+  String get dailyPurchasesEmpty;
+
+  /// No description provided for @dailyPurchasesTotalSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'Total spent'**
+  String get dailyPurchasesTotalSpent;
+
+  /// No description provided for @dailyPurchasesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} purchases'**
+  String dailyPurchasesCount(int count);
+
+  /// No description provided for @dailyPurchasesDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this purchase?'**
+  String get dailyPurchasesDeleteTitle;
+
+  /// No description provided for @dailyPurchasesDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{item} will be removed from the list and the totals.'**
+  String dailyPurchasesDeleteConfirm(String item);
+
+  /// No description provided for @dailyPurchasesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase saved'**
+  String get dailyPurchasesSaved;
+
+  /// No description provided for @dailyPurchasesNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the item name'**
+  String get dailyPurchasesNameRequired;
+
+  /// No description provided for @dailyPurchasesQtyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a quantity above 0'**
+  String get dailyPurchasesQtyInvalid;
+
+  /// No description provided for @dailyPurchasesPriceInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a price (0 or more)'**
+  String get dailyPurchasesPriceInvalid;
+
+  /// No description provided for @posDrawerInventorySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Inventory Summary'**
+  String get posDrawerInventorySummary;
+
+  /// No description provided for @inventorySummaryPurchaseOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase Orders'**
+  String get inventorySummaryPurchaseOrders;
+
+  /// No description provided for @inventorySummaryOrderedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Ordered value'**
+  String get inventorySummaryOrderedValue;
+
+  /// No description provided for @inventorySummaryGoodsReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Goods Received'**
+  String get inventorySummaryGoodsReceived;
+
+  /// No description provided for @inventorySummaryReceivedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Received value'**
+  String get inventorySummaryReceivedValue;
+
+  /// No description provided for @inventorySummaryStockIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock in'**
+  String get inventorySummaryStockIn;
+
+  /// No description provided for @inventorySummaryStockOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock out'**
+  String get inventorySummaryStockOut;
+
+  /// No description provided for @inventorySummaryNetChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Net change'**
+  String get inventorySummaryNetChange;
+
+  /// No description provided for @inventorySummaryMovements.
+  ///
+  /// In en, this message translates to:
+  /// **'Movements'**
+  String get inventorySummaryMovements;
+
+  /// No description provided for @inventorySummaryByType.
+  ///
+  /// In en, this message translates to:
+  /// **'By movement type'**
+  String get inventorySummaryByType;
+
+  /// No description provided for @inventorySummaryByDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases by day'**
+  String get inventorySummaryByDay;
+
+  /// No description provided for @inventorySummaryOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get inventorySummaryOrders;
+
+  /// No description provided for @inventorySummaryReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts'**
+  String get inventorySummaryReceipts;
+
+  /// No description provided for @reportsHubProfitCostSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Profit & Costs'**
+  String get reportsHubProfitCostSection;
+
+  /// No description provided for @reportsProfitLossTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Profit & Loss'**
+  String get reportsProfitLossTitle;
+
+  /// No description provided for @reportsProfitLossSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Income, costs and profit for a period'**
+  String get reportsProfitLossSubtitle;
+
+  /// No description provided for @reportsPurchaseCostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase Cost'**
+  String get reportsPurchaseCostTitle;
+
+  /// No description provided for @reportsPurchaseCostSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What purchasing cost, by supplier and by day'**
+  String get reportsPurchaseCostSubtitle;
+
+  /// No description provided for @costBasisLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier cost counted as'**
+  String get costBasisLabel;
+
+  /// No description provided for @costBasisBilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed'**
+  String get costBasisBilled;
+
+  /// No description provided for @costBasisReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get costBasisReceived;
+
+  /// No description provided for @costBasisHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed = what suppliers invoiced. Received = goods that arrived. Only one is counted.'**
+  String get costBasisHint;
+
+  /// No description provided for @profitIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get profitIncome;
+
+  /// No description provided for @profitSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales'**
+  String get profitSales;
+
+  /// No description provided for @profitOtherIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Other income'**
+  String get profitOtherIncome;
+
+  /// No description provided for @profitSupplierCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier cost'**
+  String get profitSupplierCost;
+
+  /// No description provided for @profitIncludeDailyPurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Daily Purchases'**
+  String get profitIncludeDailyPurchases;
+
+  /// No description provided for @profitDailyPurchasesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'ON'**
+  String get profitDailyPurchasesOn;
+
+  /// No description provided for @profitDailyPurchasesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'OFF'**
+  String get profitDailyPurchasesOff;
+
+  /// No description provided for @profitDailyPurchasesIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Purchases: Included'**
+  String get profitDailyPurchasesIncluded;
+
+  /// No description provided for @profitDailyPurchasesExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Purchases: Excluded'**
+  String get profitDailyPurchasesExcluded;
+
+  /// No description provided for @profitDailyPurchasesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn OFF if a product\'s cost already covers the same ingredients you also enter as Daily Purchases; otherwise that cost is counted twice and net profit is understated.'**
+  String get profitDailyPurchasesHint;
+
+  /// No description provided for @profitDailyPurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily purchases'**
+  String get profitDailyPurchases;
+
+  /// No description provided for @profitDirectCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct cost'**
+  String get profitDirectCost;
+
+  /// No description provided for @profitGrossProfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Gross profit'**
+  String get profitGrossProfit;
+
+  /// No description provided for @profitExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Operating expenses'**
+  String get profitExpenses;
+
+  /// No description provided for @profitNetProfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Net profit'**
+  String get profitNetProfit;
+
+  /// No description provided for @profitMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Margin'**
+  String get profitMargin;
+
+  /// No description provided for @profitByDay.
+  ///
+  /// In en, this message translates to:
+  /// **'By day'**
+  String get profitByDay;
+
+  /// No description provided for @profitNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded for this period'**
+  String get profitNoData;
+
+  /// No description provided for @purchaseCostBilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed'**
+  String get purchaseCostBilled;
+
+  /// No description provided for @purchaseCostPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get purchaseCostPaid;
+
+  /// No description provided for @purchaseCostOutstanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding'**
+  String get purchaseCostOutstanding;
+
+  /// No description provided for @purchaseCostCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted as cost'**
+  String get purchaseCostCounted;
+
+  /// No description provided for @purchaseCostBySupplier.
+  ///
+  /// In en, this message translates to:
+  /// **'By supplier'**
+  String get purchaseCostBySupplier;
+
+  /// No description provided for @purchaseCostByDay.
+  ///
+  /// In en, this message translates to:
+  /// **'By day'**
+  String get purchaseCostByDay;
+
+  /// No description provided for @purchaseCostTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total purchase cost'**
+  String get purchaseCostTotal;
+
+  /// No description provided for @purchaseCostSupplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier'**
+  String get purchaseCostSupplier;
+
+  /// No description provided for @purchaseCostSupplierTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier total'**
+  String get purchaseCostSupplierTotal;
+
+  /// No description provided for @inventorySummaryModeSupplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier'**
+  String get inventorySummaryModeSupplier;
+
+  /// No description provided for @inventorySummaryModeSupplierDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier + Daily purchases'**
+  String get inventorySummaryModeSupplierDaily;
+
+  /// No description provided for @inventorySummaryDailyPurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Purchases'**
+  String get inventorySummaryDailyPurchases;
+
+  /// No description provided for @inventorySummaryDailyTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get inventorySummaryDailyTotal;
+
+  /// No description provided for @inventorySummaryTotalPurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Total purchases'**
+  String get inventorySummaryTotalPurchases;
+
+  /// No description provided for @inventorySummaryTotalPurchasesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Received {supplier} + Daily {daily}'**
+  String inventorySummaryTotalPurchasesSub(String supplier, String daily);
+
+  /// No description provided for @inventorySummaryDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get inventorySummaryDaily;
+
   /// No description provided for @posDrawerItemList.
   ///
   /// In en, this message translates to:
@@ -6478,6 +6940,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Already refunded: {amount}'**
   String receiptsScreenRefundAlreadyRefundedLine(Object amount);
+
+  /// No description provided for @receiptsScreenRefundAmountOnlyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount Refund: refunds money only. Inventory and cost of goods sold (COGS) are not returned.'**
+  String get receiptsScreenRefundAmountOnlyNotice;
 
   /// No description provided for @receiptsScreenRefundAmountLine.
   ///
@@ -10078,6 +10546,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Print A4'**
   String get mobileReportPrintA4;
+
+  /// No description provided for @profitSalesRevenue.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales revenue'**
+  String get profitSalesRevenue;
+
+  /// No description provided for @profitTotalIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Total income'**
+  String get profitTotalIncome;
+
+  /// No description provided for @profitCogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost of goods sold'**
+  String get profitCogs;
+
+  /// No description provided for @profitTaxMemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tax collected (not revenue)'**
+  String get profitTaxMemo;
+
+  /// No description provided for @profitRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds'**
+  String get profitRefunds;
+
+  /// No description provided for @profitPayroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll'**
+  String get profitPayroll;
+
+  /// No description provided for @profitEmployeeExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Employee expenses'**
+  String get profitEmployeeExpenses;
+
+  /// No description provided for @profitGrossMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Gross margin'**
+  String get profitGrossMargin;
+
+  /// No description provided for @profitNetMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Net margin'**
+  String get profitNetMargin;
+
+  /// No description provided for @profitExpensesByCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses by category'**
+  String get profitExpensesByCategory;
+
+  /// No description provided for @profitCostNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost of goods sold is the weighted-average cost frozen on each sale line when it was sold. Buying stock is not a cost until it is sold.'**
+  String get profitCostNote;
+
+  /// No description provided for @profitCostIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} sale lines have no recorded cost, so cost of goods sold is incomplete and gross profit is overstated by up to {amount}.'**
+  String profitCostIncomplete(int count, String amount);
+
+  /// No description provided for @profitDailyPurchasesToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Count daily purchases as expenses'**
+  String get profitDailyPurchasesToggle;
+
+  /// No description provided for @reportsCogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost of goods sold'**
+  String get reportsCogsTitle;
+
+  /// No description provided for @reportsCogsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What the items you sold cost, from each sale\'s own cost'**
+  String get reportsCogsSubtitle;
+
+  /// No description provided for @reportsIncomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get reportsIncomeTitle;
+
+  /// No description provided for @reportsIncomeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales revenue and other income, kept apart'**
+  String get reportsIncomeSubtitle;
+
+  /// No description provided for @cogsUnitCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit cost'**
+  String get cogsUnitCost;
+
+  /// No description provided for @cogsCostUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost not recorded'**
+  String get cogsCostUnknown;
+
+  /// No description provided for @cogsRevenue.
+  ///
+  /// In en, this message translates to:
+  /// **'Revenue'**
+  String get cogsRevenue;
+
+  /// No description provided for @cogsProfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Profit'**
+  String get cogsProfit;
+
+  /// No description provided for @cogsReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'returned'**
+  String get cogsReturned;
+
+  /// No description provided for @incomeCashReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash received on these sales'**
+  String get incomeCashReceived;
+
+  /// No description provided for @incomeOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'Still owed by customers'**
+  String get incomeOwed;
+
+  /// No description provided for @incomeByChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'By channel'**
+  String get incomeByChannel;
+
+  /// No description provided for @incomeEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get incomeEntries;
+
+  /// No description provided for @incomeChannelPOS.
+  ///
+  /// In en, this message translates to:
+  /// **'POS'**
+  String get incomeChannelPOS;
+
+  /// No description provided for @incomeChannelQR.
+  ///
+  /// In en, this message translates to:
+  /// **'QR menu'**
+  String get incomeChannelQR;
+
+  /// No description provided for @incomeChannelWaiter.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiter'**
+  String get incomeChannelWaiter;
+
+  /// No description provided for @incomeChannelOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other income'**
+  String get incomeChannelOther;
+
+  /// No description provided for @incomeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Revenue is counted when the sale is made. A customer paying a credit sale later is cash received, not new revenue. Tax is not revenue.'**
+  String get incomeNote;
+
+  /// No description provided for @financeExpensesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get financeExpensesTitle;
+
+  /// No description provided for @financeExpensesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rent, electricity, salaries, marketing and other costs'**
+  String get financeExpensesSubtitle;
+
+  /// No description provided for @financeOtherIncomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Other income'**
+  String get financeOtherIncomeTitle;
+
+  /// No description provided for @financeOtherIncomeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Money earned outside sales'**
+  String get financeOtherIncomeSubtitle;
+
+  /// No description provided for @financeAddExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Add expense'**
+  String get financeAddExpense;
+
+  /// No description provided for @financeEditExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit expense'**
+  String get financeEditExpense;
+
+  /// No description provided for @financeAddIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Add other income'**
+  String get financeAddIncome;
+
+  /// No description provided for @financeEditIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit other income'**
+  String get financeEditIncome;
+
+  /// No description provided for @financeCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get financeCategory;
+
+  /// No description provided for @financeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get financeAmount;
+
+  /// No description provided for @financeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get financeDescription;
+
+  /// No description provided for @financeReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference'**
+  String get financeReference;
+
+  /// No description provided for @financePaymentMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method'**
+  String get financePaymentMethod;
+
+  /// No description provided for @financeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get financeDate;
+
+  /// No description provided for @financePayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Received from'**
+  String get financePayer;
+
+  /// No description provided for @financeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get financeNote;
+
+  /// No description provided for @financeStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get financeStatus;
+
+  /// No description provided for @financeStatusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get financeStatusApproved;
+
+  /// No description provided for @financeStatusDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get financeStatusDraft;
+
+  /// No description provided for @financeNoEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded for this period'**
+  String get financeNoEntries;
+
+  /// No description provided for @financeTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get financeTotal;
+
+  /// No description provided for @financeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} entries'**
+  String financeCount(int count);
+
+  /// No description provided for @financeDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this entry?'**
+  String get financeDeleteTitle;
+
+  /// No description provided for @financeDeleteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{item} will be removed from the list and the reports.'**
+  String financeDeleteMessage(String item);
+
+  /// No description provided for @financeNewCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'New category'**
+  String get financeNewCategory;
+
+  /// No description provided for @financeCategoryNameEn.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (English)'**
+  String get financeCategoryNameEn;
+
+  /// No description provided for @financeCategoryNameKm.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (Khmer)'**
+  String get financeCategoryNameKm;
+
+  /// No description provided for @financeNoCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a category first'**
+  String get financeNoCategories;
+
+  /// No description provided for @financeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get financeRequired;
+
+  /// No description provided for @financeInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount'**
+  String get financeInvalidAmount;
+
+  /// No description provided for @financeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get financeSaved;
+
+  /// No description provided for @financeDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get financeDeleted;
+
+  /// No description provided for @profitExpensesRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded expenses'**
+  String get profitExpensesRecorded;
+
+  /// No description provided for @incomeCollectionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer cash received (by payment date)'**
+  String get incomeCollectionsTitle;
+
+  /// No description provided for @incomeImmediatePayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid at the time of sale'**
+  String get incomeImmediatePayments;
+
+  /// No description provided for @incomeCreditRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit repayments — cash, not income'**
+  String get incomeCreditRepayments;
+
+  /// No description provided for @incomeRefundsPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds paid out'**
+  String get incomeRefundsPaid;
+
+  /// No description provided for @incomeNetCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Net cash from customers'**
+  String get incomeNetCash;
+
+  /// No description provided for @incomeReceivableNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Customers owe now'**
+  String get incomeReceivableNow;
+
+  /// No description provided for @incomeCreditSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit sales this period (already in revenue)'**
+  String get incomeCreditSales;
+
+  /// No description provided for @customerManagementReturnedGoods.
+  ///
+  /// In en, this message translates to:
+  /// **'Goods returned'**
+  String get customerManagementReturnedGoods;
 }
 
 class _AppLocalizationsDelegate

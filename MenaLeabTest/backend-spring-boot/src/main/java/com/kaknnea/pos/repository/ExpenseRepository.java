@@ -16,6 +16,8 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     List<Expense> findAllByActiveTrueAndExpenseDateBetween(LocalDate from, LocalDate to, Sort sort);
 
+    List<Expense> findAllByActiveTrueAndReferenceIgnoreCase(String reference);
+
     List<Expense> findAllByActiveTrueAndCategoryId(Long categoryId, Sort sort);
 
     List<Expense> findAllByActiveTrueAndStatus(String status, Sort sort);

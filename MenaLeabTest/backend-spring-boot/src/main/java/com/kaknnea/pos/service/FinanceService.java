@@ -1,10 +1,12 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Sale;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.domain.SupplierPayment;
 import com.kaknnea.pos.domain.PurchaseReturn;
 import com.kaknnea.pos.domain.SupplierInvoice;
 import com.kaknnea.pos.dto.FinanceDtos;
+import com.kaknnea.pos.repository.CustomerCreditAllocationRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.PurchaseReturnRepository;
 import com.kaknnea.pos.repository.SaleRepository;
@@ -32,18 +34,21 @@ public class FinanceService {
     private final PurchaseReturnRepository purchaseReturnRepository;
     private final SaleRepository saleRepository;
     private final CustomerRepository customerRepository;
+    private final CustomerCreditAllocationRepository allocationRepository;
 
     public FinanceService(
             SupplierInvoiceRepository supplierInvoiceRepository,
             SupplierPaymentRepository supplierPaymentRepository,
             PurchaseReturnRepository purchaseReturnRepository,
             SaleRepository saleRepository,
-            CustomerRepository customerRepository) {
+            CustomerRepository customerRepository,
+            CustomerCreditAllocationRepository allocationRepository) {
         this.supplierInvoiceRepository = supplierInvoiceRepository;
         this.supplierPaymentRepository = supplierPaymentRepository;
         this.purchaseReturnRepository = purchaseReturnRepository;
         this.saleRepository = saleRepository;
         this.customerRepository = customerRepository;
+        this.allocationRepository = allocationRepository;
     }
 
     @Transactional(readOnly = true)
@@ -67,7 +72,19 @@ public class FinanceService {
         response.setInvoiceCount(Math.toIntExact(Math.min(Integer.MAX_VALUE, saleRepository.countOpenReceivables())));
         response.setTotalOutstanding(saleRepository.sumOpenReceivableOutstanding());
         response.setTotalCreditLimit(customerRepository.sumCreditLimit());
-        response.setInvoices(sales.stream().map(this::toReceivableRow).toList());
+        java.util.Map<Long, Instant> lastPayment = new java.util.HashMap<>();
+        if (!sales.isEmpty()) {
+            for (Object[] row : allocationRepository.findLastRepaymentAtBySaleIds(
+                    sales.stream().map(Sale::getId).toList())) {
+                lastPayment.put((Long) row[0], (Instant) row[1]);
+            }
+        }
+        response.setInvoices(sales.stream().map(sale -> {
+            FinanceDtos.ReceivableRow row = toReceivableRow(sale);
+            Instant at = lastPayment.get(sale.getId());
+            row.setLastPaymentAt(at == null ? null : at.toString());
+            return row;
+        }).toList());
         response.setAging(buildReceivableAging(response.getInvoices()));
         return response;
     }
@@ -140,7 +157,7 @@ public class FinanceService {
         row.setTotalAmount(invoice.getTotalAmount());
         row.setPaidAmount(invoice.getPaidAmount());
         row.setOutstandingAmount(invoice.getOutstandingAmount());
-        row.setAgeDays(invoice.getInvoiceDate() == null ? 0 : (int) ChronoUnit.DAYS.between(invoice.getInvoiceDate(), LocalDate.now()));
+        row.setAgeDays(invoice.getInvoiceDate() == null ? 0 : (int) ChronoUnit.DAYS.between(invoice.getInvoiceDate(), BusinessTime.today()));
         return row;
     }
 
@@ -156,9 +173,10 @@ public class FinanceService {
         row.setGrandTotal(sale.getGrandTotal());
         row.setPaidAmount(sale.getPaidAmount());
         row.setOutstandingAmount(sale.getGrandTotal().subtract(sale.getPaidAmount()));
+        row.setReturnedAmount(sale.getCreditReturnAmount());
         Instant dueAt = sale.getCreditDueAt() != null ? sale.getCreditDueAt() : sale.getCreatedAt();
-        LocalDate dueDate = dueAt == null ? LocalDate.now() : LocalDate.ofInstant(dueAt, ZoneId.systemDefault());
-        row.setAgeDays((int) ChronoUnit.DAYS.between(dueDate, LocalDate.now()));
+        LocalDate dueDate = dueAt == null ? BusinessTime.today() : LocalDate.ofInstant(dueAt, BusinessTime.ZONE);
+        row.setAgeDays((int) ChronoUnit.DAYS.between(dueDate, BusinessTime.today()));
         return row;
     }
 

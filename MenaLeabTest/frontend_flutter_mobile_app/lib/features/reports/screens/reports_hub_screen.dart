@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/financial_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../core/services/printing/a4_report_pdf.dart';
@@ -23,6 +25,12 @@ import 'sales_by_item_screen.dart';
 import 'sales_by_modifier_screen.dart';
 import 'discounts_screen.dart';
 import 'taxes_screen.dart';
+import '../../finance/models/finance_models.dart';
+import '../../finance/screens/finance_entries_screen.dart';
+import 'cogs_report_screen.dart';
+import 'income_report_screen.dart';
+import 'profit_loss_screen.dart';
+import 'purchase_cost_screen.dart';
 import '../widgets/report_skeleton.dart';
 
 /// Reports hub — Loyverse-inspired main reports menu with categorized cards.
@@ -31,6 +39,9 @@ class ReportsHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canViewFinancial = FinancialAccess.canViewFinancialReports(
+      ref.watch(currentUserProvider),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.reportsTitle),
@@ -182,7 +193,72 @@ class ReportsHubScreen extends ConsumerWidget {
             color: const Color(0xFF6A1B9A),
             onTap: () => _push(context, const StockMovementScreen()),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+
+          // ── Profit & Costs section (REPORTS_VIEW: Owner / Manager / Accountant) ──
+          if (canViewFinancial) ...[
+            _sectionHeader(
+              context,
+              context.l10n.reportsHubProfitCostSection,
+              Icons.account_balance_wallet_outlined,
+            ),
+            const SizedBox(height: 8),
+            _reportCard(
+              context,
+              icon: Icons.trending_up_rounded,
+              title: context.l10n.reportsProfitLossTitle,
+              subtitle: context.l10n.reportsProfitLossSubtitle,
+              color: const Color(0xFF00695C),
+              onTap: () => _push(context, const ProfitLossScreen()),
+            ),
+            _reportCard(
+              context,
+              icon: Icons.point_of_sale_rounded,
+              title: context.l10n.reportsIncomeTitle,
+              subtitle: context.l10n.reportsIncomeSubtitle,
+              color: const Color(0xFF2E7D32),
+              onTap: () => _push(context, const IncomeReportScreen()),
+            ),
+            _reportCard(
+              context,
+              icon: Icons.inventory_2_outlined,
+              title: context.l10n.reportsCogsTitle,
+              subtitle: context.l10n.reportsCogsSubtitle,
+              color: const Color(0xFFEF6C00),
+              onTap: () => _push(context, const CogsReportScreen()),
+            ),
+            _reportCard(
+              context,
+              icon: Icons.receipt_long_outlined,
+              title: context.l10n.financeExpensesTitle,
+              subtitle: context.l10n.financeExpensesSubtitle,
+              color: const Color(0xFFC62828),
+              onTap: () => _push(
+                context,
+                const FinanceEntriesScreen(kind: FinanceKind.expense),
+              ),
+            ),
+            _reportCard(
+              context,
+              icon: Icons.savings_outlined,
+              title: context.l10n.financeOtherIncomeTitle,
+              subtitle: context.l10n.financeOtherIncomeSubtitle,
+              color: const Color(0xFF558B2F),
+              onTap: () => _push(
+                context,
+                const FinanceEntriesScreen(kind: FinanceKind.income),
+              ),
+            ),
+            _reportCard(
+              context,
+              icon: Icons.local_shipping_outlined,
+              title: context.l10n.reportsPurchaseCostTitle,
+              subtitle: context.l10n.reportsPurchaseCostSubtitle,
+              color: const Color(0xFF0277BD),
+              onTap: () => _push(context, const PurchaseCostScreen()),
+            ),
+            const SizedBox(height: 24),
+          ],
         ],
       ),
     );

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.repository;
 
 import com.kaknnea.pos.domain.PurchaseReturn;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,4 +14,7 @@ public interface PurchaseReturnRepository extends JpaRepository<PurchaseReturn, 
             order by r.createdAt desc, r.id desc
             """)
     List<PurchaseReturn> findRecentForLedger(Pageable pageable);
+
+    /** Purchase returns dated within [from, to] (by return date), for the purchase-cost report. */
+    List<PurchaseReturn> findAllByReturnDateBetween(LocalDate from, LocalDate to);
 }

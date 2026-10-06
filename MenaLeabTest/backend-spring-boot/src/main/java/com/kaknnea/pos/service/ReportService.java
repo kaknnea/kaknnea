@@ -58,7 +58,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
@@ -74,8 +73,7 @@ import java.util.stream.Collectors;
 public class ReportService {
         // Include the key invoice statuses so reports show the same invoices visible in the UI
         private static final java.util.Set<String> REPORT_STATUSES = java.util.Set.of("PAID", "CREDIT");
-        private static final java.util.Set<String> PROFIT_LOSS_STATUSES = java.util.Set.of("PAID", "CREDIT");
-        private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Phnom_Penh");
+                private static final ZoneId REPORT_ZONE = com.kaknnea.pos.util.BusinessTime.ZONE;
         private static final ObjectMapper MODIFIER_JSON_MAPPER = new ObjectMapper()
                         .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         private final SaleRepository saleRepository;
@@ -98,6 +96,11 @@ public class ReportService {
         private final InventorySnapshotRepository inventorySnapshotRepository;
         private final StockItemRepository stockItemRepository;
         private final PayrollRunRepository payrollRunRepository;
+        private final com.kaknnea.pos.repository.DailyPurchaseRepository dailyPurchaseRepository;
+
+        /** Optional (field-injected): tells credit repayments apart from sale payments in the cash view. */
+        @org.springframework.beans.factory.annotation.Autowired(required = false)
+        private com.kaknnea.pos.repository.CustomerCreditAllocationRepository creditAllocationRepository;
 
         public ReportService(SaleRepository saleRepository, PurchaseRepository purchaseRepository,
                         PurchaseOrderRepository purchaseOrderRepository,
@@ -115,7 +118,8 @@ public class ReportService {
                         LoginAuditRepository loginAuditRepository,
                         InventorySnapshotRepository inventorySnapshotRepository,
                         StockItemRepository stockItemRepository,
-                        PayrollRunRepository payrollRunRepository) {
+                        PayrollRunRepository payrollRunRepository,
+                        com.kaknnea.pos.repository.DailyPurchaseRepository dailyPurchaseRepository) {
                 this.saleRepository = saleRepository;
                 this.purchaseRepository = purchaseRepository;
                 this.purchaseOrderRepository = purchaseOrderRepository;
@@ -130,6 +134,7 @@ public class ReportService {
                 this.shiftRepository = shiftRepository;
                 this.businessSettingsRepository = businessSettingsRepository;
                 this.pdfService = pdfService;
+                this.dailyPurchaseRepository = dailyPurchaseRepository;
                 this.eodSnapshotRepository = eodSnapshotRepository;
                 this.auditLogRepository = auditLogRepository;
                 this.loginAuditRepository = loginAuditRepository;
@@ -139,8 +144,8 @@ public class ReportService {
         }
 
         public ReportDtos.DailyReportResponse dailyReport(LocalDate date) {
-                var start = date.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(date);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(date);
                 List<Sale> sales = filterSalesByRange(start, end);
 
                 BigDecimal gross = sales.stream().map(Sale::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -196,17 +201,8 @@ public class ReportService {
                 resp.setSummary(summary);
                 resp.setTopProducts(topProducts);
                 resp.setCashiers(cashiers);
-                Map<String, List<Payment>> byMethod = sales.stream()
-                                .flatMap(s -> s.getPayments().stream())
-                                .collect(Collectors.groupingBy(Payment::getMethod));
-                List<ReportDtos.PaymentBreakdown> payments = byMethod.entrySet().stream().map(entry -> {
-                        ReportDtos.PaymentBreakdown pb = new ReportDtos.PaymentBreakdown();
-                        pb.setMethod(entry.getKey());
-                        pb.setTotal(entry.getValue().stream().map(Payment::getAmount).reduce(BigDecimal.ZERO,
-                                        BigDecimal::add));
-                        pb.setCount(entry.getValue().size());
-                        return pb;
-                }).collect(Collectors.toList());
+                // What each method kept: cash handed over minus the change given back (see PaymentNetting).
+                List<ReportDtos.PaymentBreakdown> payments = PaymentNetting.breakdown(sales);
                 resp.setPayments(payments);
                 resp.setShifts(shiftSummariesByRange(start, end));
                 return resp;
@@ -247,23 +243,14 @@ public class ReportService {
                                 .filter(sale -> matchesHourRange(sale, fromHour, toHour))
                                 .filter(sale -> matchesEmployee(sale, employeeId))
                                 .toList();
-                Map<String, List<Payment>> byMethod = rangeSales.stream()
-                                .flatMap(s -> s.getPayments().stream())
-                                .collect(Collectors.groupingBy(Payment::getMethod));
-                List<ReportDtos.PaymentBreakdown> rows = byMethod.entrySet().stream().map(entry -> {
-                        ReportDtos.PaymentBreakdown pb = new ReportDtos.PaymentBreakdown();
-                        pb.setMethod(entry.getKey());
-                        pb.setTotal(entry.getValue().stream().map(Payment::getAmount)
-                                        .reduce(BigDecimal.ZERO, BigDecimal::add));
-                        pb.setCount(entry.getValue().size());
-                        return pb;
-                }).collect(Collectors.toList());
+                // What each method kept: cash handed over minus the change given back (see PaymentNetting).
+                List<ReportDtos.PaymentBreakdown> rows = PaymentNetting.breakdown(rangeSales);
                 return paginate(rows, page, size);
         }
 
         public ReportDtos.TaxReport taxReport(LocalDate date) {
-                var start = date.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(date);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(date);
                 BigDecimal tax = filterSalesByRange(start, end).stream()
                                 .map(Sale::getTaxAmount)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -284,11 +271,11 @@ public class ReportService {
         }
 
         public List<ReportDtos.MonthlySales> monthlySales(int year) {
-                Instant start = LocalDate.of(year, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC);
-                Instant end = LocalDate.of(year + 1, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                Instant start = com.kaknnea.pos.util.BusinessTime.startOfDay(LocalDate.of(year, 1, 1));
+                Instant end = com.kaknnea.pos.util.BusinessTime.startOfDay(LocalDate.of(year + 1, 1, 1));
                 return saleRepository.findReportSalesByCreatedAt(start, end, REPORT_STATUSES).stream()
                                 .collect(Collectors.groupingBy(
-                                                s -> YearMonth.from(s.getCreatedAt().atZone(ZoneId.of("UTC")))))
+                                                s -> YearMonth.from(s.getCreatedAt().atZone(REPORT_ZONE))))
                                 .entrySet().stream().map(entry -> {
                                         BigDecimal total = entry.getValue().stream().map(Sale::getGrandTotal).reduce(
                                                         BigDecimal.ZERO,
@@ -480,19 +467,32 @@ public class ReportService {
                 String normalizedMethod = normalizeFilter(method);
                 String normalizedDirection = normalizeDirection(direction);
 
-                Instant startInstant = from.atStartOfDay().toInstant(ZoneOffset.UTC);
-                Instant endInstant = to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-                LocalDateTime startDateTime = LocalDateTime.ofInstant(startInstant, ZoneOffset.UTC);
-                LocalDateTime endDateTime = LocalDateTime.ofInstant(endInstant, ZoneOffset.UTC);
+                Instant startInstant = com.kaknnea.pos.util.BusinessTime.startOfDay(from);
+                Instant endInstant = com.kaknnea.pos.util.BusinessTime.endExclusive(to);
+                LocalDateTime startDateTime = com.kaknnea.pos.util.BusinessTime.startOfDayStored(from);
+                LocalDateTime endDateTime = com.kaknnea.pos.util.BusinessTime.endExclusiveStored(to);
 
-                List<ReportDtos.PaymentMovementRow> incomingRows = supplierId != null
+                List<Payment> incomingPayments = supplierId != null
                                 ? List.of()
                                 : paymentRepository.findReportPayments(Payment.PaymentStatus.COMPLETED, startDateTime, endDateTime).stream()
                                 .filter(payment -> payment.getStatus() == Payment.PaymentStatus.COMPLETED)
                                 .filter(payment -> storeId == null || matchesStore(resolvePaymentStore(payment), storeId))
                                 .filter(payment -> customerId == null || matchesPaymentCustomer(payment, customerId))
                                 .filter(payment -> matchesMethod(resolveCustomerPaymentMethod(payment), normalizedMethod))
-                                .map(this::toIncomingPaymentRow)
+                                .toList();
+                // A payment that settles earlier credit sales is cash received, not a sale: say so.
+                java.util.Set<Long> debtSettlingPayments = incomingPayments.isEmpty() || creditAllocationRepository == null
+                                ? java.util.Set.of()
+                                : new java.util.HashSet<>(creditAllocationRepository.findPaymentIdsWithAllocations(
+                                                incomingPayments.stream().map(Payment::getId).toList()));
+                List<ReportDtos.PaymentMovementRow> incomingRows = incomingPayments.stream()
+                                .map(payment -> {
+                                        ReportDtos.PaymentMovementRow row = toIncomingPaymentRow(payment);
+                                        if (debtSettlingPayments.contains(payment.getId())) {
+                                                row.setSourceType("CUSTOMER_COLLECTION");
+                                        }
+                                        return row;
+                                })
                                 .filter(row -> matchesDirection(row.getDirection(), normalizedDirection))
                                 .toList();
 
@@ -680,6 +680,13 @@ public class ReportService {
                                 .toList();
 
                 ReportDtos.ExpenseReportResponse response = new ReportDtos.ExpenseReportResponse();
+                response.setByPaymentMethod(expensePeriodSummary(filtered,
+                                expense -> safeText(expense.getPaymentMethod()).isBlank() ? "UNKNOWN"
+                                                : safeText(expense.getPaymentMethod()).trim().toUpperCase(),
+                                true));
+                response.setByDay(expensePeriodSummary(filtered, expense -> expense.getExpenseDate().toString(), false));
+                response.setByMonth(expensePeriodSummary(filtered,
+                                expense -> java.time.YearMonth.from(expense.getExpenseDate()).toString(), false));
                 response.setFromDate(from);
                 response.setToDate(to);
                 response.setSelectedCategoryId(categoryId);
@@ -689,184 +696,6 @@ public class ReportService {
                 response.setMethods(methodOptions);
                 response.setRows(rows);
                 response.setByCategory(byCategory);
-                response.setTotals(totals);
-                return response;
-        }
-
-        public ReportDtos.ProfitLossReportResponse profitLossReport(LocalDate from, LocalDate to) {
-                if (from == null || to == null) {
-                        throw new ApiException("From and to dates are required");
-                }
-                if (to.isBefore(from)) {
-                        throw new ApiException("Date To cannot be earlier than Date From");
-                }
-
-                List<Sale> sales = filterSalesByInvoiceDateRange(from, to).stream()
-                                .filter(sale -> PROFIT_LOSS_STATUSES.contains(safeText(sale.getStatus()).toUpperCase()))
-                                .sorted(Comparator.comparing(Sale::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
-                                                .thenComparing(Sale::getId, Comparator.nullsLast(Comparator.reverseOrder())))
-                                .toList();
-
-                List<Expense> approvedExpenses = expenseRepository.findAllByActiveTrueAndExpenseDateBetween(
-                                from,
-                                to,
-                                org.springframework.data.domain.Sort.by(
-                                                org.springframework.data.domain.Sort.Direction.DESC,
-                                                "expenseDate",
-                                                "id"))
-                                .stream()
-                                .filter(expense -> "APPROVED".equalsIgnoreCase(safeText(expense.getStatus())))
-                                .toList();
-
-                List<OtherIncome> approvedOtherIncomes = otherIncomeRepository.findAllByActiveTrueAndIncomeDateBetween(
-                                from,
-                                to,
-                                org.springframework.data.domain.Sort.by(
-                                                org.springframework.data.domain.Sort.Direction.DESC,
-                                                "incomeDate",
-                                                "id"))
-                                .stream()
-                                .filter(income -> "APPROVED".equalsIgnoreCase(safeText(income.getStatus())))
-                                .toList();
-
-                List<com.kaknnea.pos.domain.SupplierInvoice> supplierInvoices = supplierInvoiceRepository.findReportInvoices(from, to).stream()
-                                .filter(invoice -> !java.util.Set.of("DRAFT", "VOID", "CANCELLED")
-                                                .contains(safeText(invoice.getStatus()).toUpperCase()))
-                                .toList();
-
-                List<PayrollRun> payrollRuns = payrollRunRepository.findAllByActiveTrue(
-                                org.springframework.data.domain.Sort.by(
-                                                org.springframework.data.domain.Sort.Direction.DESC,
-                                                "payDate",
-                                                "id"))
-                                .stream()
-                                .filter(run -> matchesRange(run.getPayDate(), from, to))
-                                .filter(run -> java.util.Set.of("APPROVED", "PAID")
-                                                .contains(safeText(run.getStatus()).toUpperCase()))
-                                .toList();
-
-                List<ReportDtos.ProfitLossInvoiceRow> invoiceRows = sales.stream()
-                                .map(this::toProfitLossInvoiceRow)
-                                .toList();
-
-                List<ReportDtos.ProfitLossExpenseRow> expenseRows = approvedExpenses.stream()
-                                .map(this::toProfitLossExpenseRow)
-                                .collect(Collectors.toCollection(ArrayList::new));
-                payrollRuns.stream()
-                                .map(this::toProfitLossPayrollExpenseRow)
-                                .forEach(expenseRows::add);
-
-                List<ReportDtos.ProfitLossOtherIncomeRow> otherIncomeRows = approvedOtherIncomes.stream()
-                                .map(this::toProfitLossOtherIncomeRow)
-                                .toList();
-
-                Map<LocalDate, List<Sale>> salesByDate = sales.stream()
-                                .collect(Collectors.groupingBy(
-                                                this::resolveSaleInvoiceDate));
-                Map<LocalDate, List<Expense>> expensesByDate = approvedExpenses.stream()
-                                .collect(Collectors.groupingBy(Expense::getExpenseDate));
-                Map<LocalDate, List<PayrollRun>> payrollByDate = payrollRuns.stream()
-                                .collect(Collectors.groupingBy(PayrollRun::getPayDate));
-                Map<LocalDate, List<OtherIncome>> otherIncomesByDate = approvedOtherIncomes.stream()
-                                .collect(Collectors.groupingBy(OtherIncome::getIncomeDate));
-                Map<LocalDate, List<com.kaknnea.pos.domain.SupplierInvoice>> supplierInvoicesByDate = supplierInvoices
-                                .stream()
-                                .collect(Collectors.groupingBy(com.kaknnea.pos.domain.SupplierInvoice::getInvoiceDate));
-
-                List<ReportDtos.ProfitLossDailyRow> dailyRows = new ArrayList<>();
-                for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
-                        List<Sale> dateSales = salesByDate.getOrDefault(date, List.of());
-                        List<Expense> dateExpenses = expensesByDate.getOrDefault(date, List.of());
-                        List<PayrollRun> datePayrollRuns = payrollByDate.getOrDefault(date, List.of());
-                        List<OtherIncome> dateOtherIncomes = otherIncomesByDate.getOrDefault(date, List.of());
-                        List<com.kaknnea.pos.domain.SupplierInvoice> dateSupplierInvoices = supplierInvoicesByDate
-                                        .getOrDefault(date, List.of());
-
-                        BigDecimal salesAmount = dateSales.stream()
-                                        .map(Sale::getGrandTotal)
-                                        .map(this::safe)
-                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                        BigDecimal otherIncomeAmount = dateOtherIncomes.stream()
-                                        .map(OtherIncome::getAmount)
-                                        .map(this::safe)
-                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                        BigDecimal expenseAmount = dateExpenses.stream()
-                                        .map(Expense::getAmount)
-                                        .map(this::safe)
-                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                        BigDecimal payrollAmount = datePayrollRuns.stream()
-                                        .map(PayrollRun::getTotalGross)
-                                        .map(this::safe)
-                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                        BigDecimal directCostAmount = dateSupplierInvoices.stream()
-                                        .map(com.kaknnea.pos.domain.SupplierInvoice::getTotalAmount)
-                                        .map(this::safe)
-                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                        ReportDtos.ProfitLossDailyRow row = new ReportDtos.ProfitLossDailyRow();
-                        row.setDate(date);
-                        row.setInvoiceCount(dateSales.size());
-                        row.setSalesAmount(salesAmount.add(otherIncomeAmount));
-                        row.setExpenseAmount(expenseAmount.add(payrollAmount));
-                        row.setProfitAmount(salesAmount.add(otherIncomeAmount).subtract(directCostAmount).subtract(expenseAmount).subtract(payrollAmount));
-                        dailyRows.add(row);
-                }
-
-                ReportDtos.ProfitLossTotals totals = new ReportDtos.ProfitLossTotals();
-                totals.setInvoiceCount(sales.size());
-                totals.setTotalGrossSales(sales.stream()
-                                .map(Sale::getSubtotal)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setTotalDiscount(sales.stream()
-                                .map(Sale::getDiscountAmount)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setTotalTax(sales.stream()
-                                .map(Sale::getTaxAmount)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setTotalNetSales(sales.stream()
-                                .map(Sale::getGrandTotal)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setTotalPaidAmount(sales.stream()
-                                .map(this::salesReportPaidAmount)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setTotalBalance(sales.stream()
-                                .map(this::salesReportBalance)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setTotalOtherIncome(approvedOtherIncomes.stream()
-                                .map(OtherIncome::getAmount)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setTotalIncome(totals.getTotalNetSales().add(totals.getTotalOtherIncome()));
-                totals.setTotalDirectCost(supplierInvoices.stream()
-                                .map(com.kaknnea.pos.domain.SupplierInvoice::getTotalAmount)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add));
-                totals.setGrossProfit(totals.getTotalIncome().subtract(totals.getTotalDirectCost()));
-                BigDecimal payrollExpenseTotal = payrollRuns.stream()
-                                .map(PayrollRun::getTotalGross)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
-                totals.setTotalPayrollExpense(payrollExpenseTotal);
-                totals.setTotalExpenses(approvedExpenses.stream()
-                                .map(Expense::getAmount)
-                                .map(this::safe)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                                .add(payrollExpenseTotal));
-                totals.setNetProfit(totals.getGrossProfit().subtract(totals.getTotalExpenses()));
-
-                ReportDtos.ProfitLossReportResponse response = new ReportDtos.ProfitLossReportResponse();
-                response.setFromDate(from);
-                response.setToDate(to);
-                response.setDaily(dailyRows);
-                response.setInvoices(invoiceRows);
-                response.setOtherIncomes(otherIncomeRows);
-                response.setExpenses(expenseRows);
                 response.setTotals(totals);
                 return response;
         }
@@ -883,8 +712,8 @@ public class ReportService {
                         throw new ApiException("Date To cannot be earlier than Date From");
                 }
 
-                Instant start = from.atStartOfDay().toInstant(ZoneOffset.UTC);
-                Instant end = to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                Instant start = com.kaknnea.pos.util.BusinessTime.startOfDay(from);
+                Instant end = com.kaknnea.pos.util.BusinessTime.endExclusive(to);
 
                 List<com.kaknnea.pos.domain.PurchaseOrder> purchaseOrders = purchaseOrderRepository.findReportOrders(start, end).stream()
                                 .filter(order -> storeId == null || (order.getStore() != null
@@ -1018,8 +847,8 @@ public class ReportService {
                         Long employeeId,
                         int page,
                         int size) {
-                var start = from.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(from);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(to);
                 List<ReportDtos.CategoryPerformance> rows = filterSalesByRange(start, end).stream()
                                 .filter(sale -> matchesHourRange(sale, fromHour, toHour))
                                 .filter(sale -> matchesEmployee(sale, employeeId))
@@ -1110,6 +939,15 @@ public class ReportService {
                                 .flatMap(s -> s.getLines().stream())
                                 .collect(Collectors.groupingBy(sl -> sl.getProduct().getId()));
 
+                // Revenue / COGS / profit come from each line's own recorded figures (SaleFinancials),
+                // never from the product's current price or cost.
+                Map<SaleLine, SaleFinancials.LineFigures> figuresByLine = new java.util.IdentityHashMap<>();
+                for (Sale sale : filtered) {
+                        for (SaleFinancials.LineFigures figures : SaleFinancials.of(sale).lines()) {
+                                figuresByLine.put(figures.line(), figures);
+                        }
+                }
+
                 List<ReportDtos.SalesByItemRow> rows = byProduct.values().stream().map(lineList -> {
                         var product = lineList.get(0).getProduct();
                         BigDecimal qty = lineList.stream().map(SaleLine::getQuantity)
@@ -1121,15 +959,33 @@ public class ReportService {
                                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                         BigDecimal net = lineList.stream().map(SaleLine::getLineTotal).map(this::safe)
                                         .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        BigDecimal revenue = BigDecimal.ZERO;
+                        BigDecimal cogs = BigDecimal.ZERO;
+                        int uncosted = 0;
+                        for (SaleLine line : lineList) {
+                                SaleFinancials.LineFigures figures = figuresByLine.get(line);
+                                revenue = revenue.add(figures.netRevenue());
+                                cogs = cogs.add(figures.cogs());
+                                if (!figures.costKnown()) {
+                                        uncosted++;
+                                }
+                        }
                         ReportDtos.SalesByItemRow row = new ReportDtos.SalesByItemRow();
                         row.setProductId(product.getId());
                         row.setNameEn(product.getNameEn());
                         row.setNameKm(product.getNameKm());
                         row.setSku(product.getSku());
+                        row.setCategoryNameEn(product.getCategory() == null ? null : product.getCategory().getNameEn());
+                        row.setCategoryNameKm(product.getCategory() == null ? null : product.getCategory().getNameKm());
                         row.setQuantitySold(qty);
                         row.setGrossSales(gross);
                         row.setDiscount(discount);
                         row.setNetSales(net);
+                        row.setRevenue(revenue);
+                        row.setCogs(cogs);
+                        row.setGrossProfit(revenue.subtract(cogs));
+                        row.setGrossMarginPercent(PurchaseCostMath.percent(revenue.subtract(cogs), revenue));
+                        row.setUncostedLines(uncosted);
                         return row;
                 }).collect(Collectors.toList());
 
@@ -1346,8 +1202,8 @@ public class ReportService {
 
         @Transactional(readOnly = true)
         public ReportDtos.DailyZReport dailyZReport(LocalDate date) {
-                var start = date.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(date);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(date);
                 List<Sale> sales = filterSalesByRange(start, end);
 
                 ReportDtos.DailyZReport report = new ReportDtos.DailyZReport();
@@ -1358,12 +1214,7 @@ public class ReportService {
                                 BigDecimal::add);
                 report.setTotalSales(totalSales);
 
-                Map<String, BigDecimal> methodTotals = sales.stream()
-                                .flatMap(s -> s.getPayments() == null ? java.util.stream.Stream.empty()
-                                                : s.getPayments().stream())
-                                .collect(Collectors.groupingBy(Payment::getMethod,
-                                                Collectors.reducing(BigDecimal.ZERO, Payment::getAmount,
-                                                                BigDecimal::add)));
+                Map<String, BigDecimal> methodTotals = PaymentNetting.methodTotals(sales);
                 report.setPaymentMethodBreakdown(methodTotals);
 
                 Map<Long, List<SaleLine>> byProduct = sales.stream()
@@ -1477,8 +1328,8 @@ public class ReportService {
                 return saleRepository.findReportSalesByInvoiceDate(
                                 from,
                                 to,
-                                from.atStartOfDay().toInstant(ZoneOffset.UTC),
-                                to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC),
+                                com.kaknnea.pos.util.BusinessTime.startOfDay(from),
+                                com.kaknnea.pos.util.BusinessTime.endExclusive(to),
                                 REPORT_STATUSES);
         }
 
@@ -1549,22 +1400,22 @@ public class ReportService {
 
         private LocalDate resolvePurchaseOrderDate(com.kaknnea.pos.domain.PurchaseOrder order) {
                 if (order.getOrderedAt() != null) {
-                        return order.getOrderedAt().atZone(ZoneOffset.UTC).toLocalDate();
+                        return com.kaknnea.pos.util.BusinessTime.dateOf(order.getOrderedAt());
                 }
                 if (order.getCreatedAt() != null) {
-                        return order.getCreatedAt().atZone(ZoneOffset.UTC).toLocalDate();
+                        return com.kaknnea.pos.util.BusinessTime.dateOf(order.getCreatedAt());
                 }
-                return LocalDate.now(ZoneOffset.UTC);
+                return com.kaknnea.pos.util.BusinessTime.today();
         }
 
         private LocalDate resolveGoodsReceiptDate(GoodsReceipt receipt) {
                 if (receipt.getReceivedAt() != null) {
-                        return receipt.getReceivedAt().atZone(ZoneOffset.UTC).toLocalDate();
+                        return com.kaknnea.pos.util.BusinessTime.dateOf(receipt.getReceivedAt());
                 }
                 if (receipt.getCreatedAt() != null) {
-                        return receipt.getCreatedAt().atZone(ZoneOffset.UTC).toLocalDate();
+                        return com.kaknnea.pos.util.BusinessTime.dateOf(receipt.getCreatedAt());
                 }
-                return LocalDate.now(ZoneOffset.UTC);
+                return com.kaknnea.pos.util.BusinessTime.today();
         }
 
         private boolean matchesRange(LocalDate date, LocalDate from, LocalDate to) {
@@ -1590,19 +1441,19 @@ public class ReportService {
 
         private LocalDate resolvePaymentDate(Payment payment) {
                 if (payment.getCreatedAt() != null) {
-                        return payment.getCreatedAt().atZone(ZoneOffset.UTC).toLocalDate();
+                        return com.kaknnea.pos.util.BusinessTime.dateOf(payment.getCreatedAt());
                 }
-                return LocalDate.now(ZoneOffset.UTC);
+                return com.kaknnea.pos.util.BusinessTime.today();
         }
 
         private LocalDate resolveSupplierPaymentDate(com.kaknnea.pos.domain.SupplierPayment payment) {
                 if (payment.getPaidAt() != null) {
-                        return payment.getPaidAt().atZone(ZoneOffset.UTC).toLocalDate();
+                        return com.kaknnea.pos.util.BusinessTime.dateOf(payment.getPaidAt());
                 }
                 if (payment.getCreatedAt() != null) {
-                        return payment.getCreatedAt().atZone(ZoneOffset.UTC).toLocalDate();
+                        return com.kaknnea.pos.util.BusinessTime.dateOf(payment.getCreatedAt());
                 }
-                return LocalDate.now(ZoneOffset.UTC);
+                return com.kaknnea.pos.util.BusinessTime.today();
         }
 
         private com.kaknnea.pos.domain.Store resolvePaymentStore(Payment payment) {
@@ -1778,7 +1629,7 @@ public class ReportService {
                 if (displayName != null) {
                         return displayName;
                 }
-                return DocumentNumberUtil.saleNumber(sale);
+                return DocumentNumberUtil.displaySaleNumber(sale);
         }
 
         private String trimToNull(String value) {
@@ -1872,8 +1723,8 @@ public class ReportService {
         }
 
         public List<ReportDtos.StockMovementRow> stockMovements(LocalDate from, LocalDate to) {
-                var start = from.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(from);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(to);
                 return stockMovementRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(start, end).stream()
                                 .map(m -> {
                                         ReportDtos.StockMovementRow row = new ReportDtos.StockMovementRow();
@@ -2124,11 +1975,7 @@ public class ReportService {
 
                 // Calculate cash sales for this shift
                 var shiftSales = saleRepository.findByShiftIdAndStatus(shiftId, "PAID");
-                var cashPayments = shiftSales.stream()
-                                .flatMap(sale -> sale.getPayments().stream())
-                                .filter(payment -> "CASH".equals(payment.getMethod()))
-                                .map(Payment::getAmount)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                var cashPayments = PaymentNetting.cashKept(shiftSales);
 
                 var totalSales = shiftSales.stream()
                                 .map(Sale::getGrandTotal)
@@ -2266,18 +2113,8 @@ public class ReportService {
                                 }).collect(Collectors.toList());
 
                 // Payment breakdown from filtered sales
-                Map<String, List<Payment>> byMethod = sales.stream()
-                                .flatMap(s -> s.getPayments() != null ? s.getPayments().stream()
-                                                : java.util.stream.Stream.empty())
-                                .collect(Collectors.groupingBy(Payment::getMethod));
-                List<ReportDtos.PaymentBreakdown> paymentBreakdown = byMethod.entrySet().stream().map(entry -> {
-                        ReportDtos.PaymentBreakdown pb = new ReportDtos.PaymentBreakdown();
-                        pb.setMethod(entry.getKey());
-                        pb.setTotal(entry.getValue().stream().map(Payment::getAmount).reduce(BigDecimal.ZERO,
-                                        BigDecimal::add));
-                        pb.setCount(entry.getValue().size());
-                        return pb;
-                }).collect(Collectors.toList());
+                // What each method kept: cash handed over minus the change given back (see PaymentNetting).
+                List<ReportDtos.PaymentBreakdown> paymentBreakdown = PaymentNetting.breakdown(sales);
 
                 // Top products from filtered sales
                 Map<Long, List<SaleLine>> byProduct = sales.stream()
@@ -2376,6 +2213,28 @@ public class ReportService {
                 return response;
         }
 
+        private List<ReportDtos.ExpensePeriodSummary> expensePeriodSummary(
+                        List<Expense> expenses,
+                        java.util.function.Function<Expense, String> keyOf,
+                        boolean biggestFirst) {
+                Map<String, ReportDtos.ExpensePeriodSummary> byKey = new java.util.TreeMap<>();
+                for (Expense expense : expenses) {
+                        ReportDtos.ExpensePeriodSummary row = byKey.computeIfAbsent(keyOf.apply(expense), key -> {
+                                ReportDtos.ExpensePeriodSummary created = new ReportDtos.ExpensePeriodSummary();
+                                created.setKey(key);
+                                created.setTotalAmount(BigDecimal.ZERO);
+                                return created;
+                        });
+                        row.setTotalAmount(row.getTotalAmount().add(safe(expense.getAmount())));
+                        row.setCount(row.getCount() + 1);
+                }
+                List<ReportDtos.ExpensePeriodSummary> rows = new ArrayList<>(byKey.values());
+                if (biggestFirst) {
+                        rows.sort(Comparator.comparing(ReportDtos.ExpensePeriodSummary::getTotalAmount).reversed());
+                }
+                return rows;
+        }
+
         private BigDecimal salesReportPaidAmount(Sale sale) {
                 if (sale.getPaidAmount() != null) {
                         return sale.getPaidAmount().max(BigDecimal.ZERO);
@@ -2410,77 +2269,6 @@ public class ReportService {
                         return calculatedGross;
                 }
                 return safe(sale.getSubtotal());
-        }
-
-        private ReportDtos.ProfitLossInvoiceRow toProfitLossInvoiceRow(Sale sale) {
-                ReportDtos.ProfitLossInvoiceRow row = new ReportDtos.ProfitLossInvoiceRow();
-                row.setSaleId(sale.getId());
-                row.setInvoiceNumber(reportDocumentNumber(sale));
-                row.setInvoiceDate(resolveSaleInvoiceDate(sale));
-                row.setCustomerName(sale.getCustomer() == null
-                                ? "Walk-in"
-                                : firstNonBlank(
-                                                firstNonBlank(sale.getCustomer().getDisplayName(), sale.getCustomer().getNameEn()),
-                                                sale.getCustomer().getNameKm()));
-                row.setStatus(sale.getStatus());
-                row.setPaymentMethod(sale.getPayments() == null || sale.getPayments().isEmpty()
-                                ? "-"
-                                : sale.getPayments().stream()
-                                                .map(Payment::getMethod)
-                                                .filter(method -> method != null && !method.isBlank())
-                                                .distinct()
-                                                .sorted()
-                                                .collect(Collectors.joining(", ")));
-                row.setGrossAmount(safe(sale.getSubtotal()));
-                row.setDiscountAmount(safe(sale.getDiscountAmount()));
-                row.setTaxAmount(safe(sale.getTaxAmount()));
-                row.setNetAmount(safe(sale.getGrandTotal()));
-                row.setPaidAmount(salesReportPaidAmount(sale));
-                row.setBalance(salesReportBalance(sale));
-                return row;
-        }
-
-        private ReportDtos.ProfitLossExpenseRow toProfitLossExpenseRow(Expense expense) {
-                ReportDtos.ProfitLossExpenseRow row = new ReportDtos.ProfitLossExpenseRow();
-                row.setExpenseId(expense.getId());
-                row.setExpenseDate(expense.getExpenseDate());
-                row.setExpenseNumber(expense.getExpenseNumber());
-                row.setCategoryNameEn(expense.getCategory() != null ? expense.getCategory().getNameEn() : null);
-                row.setCategoryNameKm(expense.getCategory() != null ? expense.getCategory().getNameKm() : null);
-                row.setDescription(expense.getDescription());
-                row.setPaymentMethod(expense.getPaymentMethod());
-                row.setReference(expense.getReference());
-                row.setAmount(safe(expense.getAmount()));
-                return row;
-        }
-
-        private ReportDtos.ProfitLossExpenseRow toProfitLossPayrollExpenseRow(PayrollRun run) {
-                ReportDtos.ProfitLossExpenseRow row = new ReportDtos.ProfitLossExpenseRow();
-                row.setExpenseId(run.getId());
-                row.setExpenseDate(run.getPayDate());
-                row.setExpenseNumber("PAYROLL-" + run.getId());
-                row.setCategoryNameEn("Employee Payroll Expense");
-                row.setCategoryNameKm("ចំណាយបើកប្រាក់ខែបុគ្គលិក");
-                row.setDescription("Payroll " + run.getPeriodStart() + " - " + run.getPeriodEnd());
-                row.setPaymentMethod("PAYROLL");
-                row.setReference("Payroll #" + run.getId());
-                row.setAmount(safe(run.getTotalGross()));
-                return row;
-        }
-
-        private ReportDtos.ProfitLossOtherIncomeRow toProfitLossOtherIncomeRow(OtherIncome income) {
-                ReportDtos.ProfitLossOtherIncomeRow row = new ReportDtos.ProfitLossOtherIncomeRow();
-                row.setIncomeId(income.getId());
-                row.setIncomeDate(income.getIncomeDate());
-                row.setIncomeNumber(income.getIncomeNumber());
-                row.setCategoryNameEn(income.getCategory() != null ? income.getCategory().getNameEn() : null);
-                row.setCategoryNameKm(income.getCategory() != null ? income.getCategory().getNameKm() : null);
-                row.setPayerName(income.getPayerName());
-                row.setDescription(income.getDescription());
-                row.setPaymentMethod(income.getPaymentMethod());
-                row.setReference(income.getReference());
-                row.setAmount(safe(income.getAmount()));
-                return row;
         }
 
         // EOD Owner Report Methods
@@ -2569,8 +2357,8 @@ public class ReportService {
         }
 
         private ReportDtos.EodReportResponse buildLiveEodReport(LocalDate date) {
-                var start = date.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(date);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(date);
 
                 List<Sale> todaySales = filterSalesByRange(start, end);
                 List<Sale> outstandingSales = saleRepository.findOutstandingReportSales();
@@ -2586,7 +2374,7 @@ public class ReportService {
                 summary.setCashCollectedToday(todaySales.stream()
                                 .flatMap(sale -> sale.getPayments().stream())
                                 .filter(payment -> payment.getCreatedAt() != null)
-                                .filter(payment -> payment.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate()
+                                .filter(payment -> com.kaknnea.pos.util.BusinessTime.dateOf(payment.getCreatedAt())
                                                 .equals(date))
                                 .filter(payment -> "CASH".equals(payment.getMethod()) ||
                                                 "CARD".equals(payment.getMethod()) ||
@@ -2599,12 +2387,12 @@ public class ReportService {
                                 .reduce(BigDecimal.ZERO, BigDecimal::add));
                 summary.setTotalArBalance(saleRepository.sumOpenReceivableOutstanding());
                 summary.setOverdueGt30Days(saleRepository.sumOpenReceivableOutstandingBefore(
-                                date.minusDays(30).atStartOfDay().toInstant(ZoneOffset.UTC)));
+                                com.kaknnea.pos.util.BusinessTime.startOfDay(date.minusDays(30))));
                 summary.setTotalSalesCount(todaySales.size());
                 summary.setTotalPaymentsCount((int) todaySales.stream()
                                 .flatMap(sale -> sale.getPayments().stream())
                                 .filter(payment -> payment.getCreatedAt() != null)
-                                .filter(payment -> payment.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate()
+                                .filter(payment -> com.kaknnea.pos.util.BusinessTime.dateOf(payment.getCreatedAt())
                                                 .equals(date))
                                 .count());
 
@@ -2616,7 +2404,7 @@ public class ReportService {
                 Map<String, List<Payment>> paymentsByMethod = todaySales.stream()
                                 .flatMap(sale -> sale.getPayments().stream())
                                 .filter(payment -> payment.getCreatedAt() != null)
-                                .filter(payment -> payment.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate()
+                                .filter(payment -> com.kaknnea.pos.util.BusinessTime.dateOf(payment.getCreatedAt())
                                                 .equals(date))
                                 .collect(Collectors.groupingBy(Payment::getMethod));
                 List<ReportDtos.EodCollectionSummary> collectionSummary = paymentsByMethod.entrySet().stream()
@@ -2678,8 +2466,8 @@ public class ReportService {
 
         private void calculateEodSummary(EodSnapshot snapshot) {
                 LocalDate eodDate = snapshot.getEodDate();
-                var start = eodDate.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = eodDate.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(eodDate);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(eodDate);
 
                 List<Sale> todaySales = filterSalesByRange(start, end);
 
@@ -2689,7 +2477,7 @@ public class ReportService {
 
                 BigDecimal cashCollectedToday = todaySales.stream()
                                 .flatMap(sale -> sale.getPayments().stream())
-                                .filter(payment -> payment.getCreatedAt().toLocalDate().equals(eodDate))
+                                .filter(payment -> com.kaknnea.pos.util.BusinessTime.dateOf(payment.getCreatedAt()).equals(eodDate))
                                 .filter(payment -> "CASH".equals(payment.getMethod()) ||
                                                 "CARD".equals(payment.getMethod()) ||
                                                 "QR".equals(payment.getMethod()))
@@ -2703,7 +2491,7 @@ public class ReportService {
 
                 BigDecimal totalArBalance = saleRepository.sumOpenReceivableOutstanding();
                 BigDecimal overdueGt30Days = saleRepository.sumOpenReceivableOutstandingBefore(
-                                eodDate.minusDays(30).atStartOfDay().toInstant(ZoneOffset.UTC));
+                                com.kaknnea.pos.util.BusinessTime.startOfDay(eodDate.minusDays(30)));
 
                 snapshot.setNetSalesToday(netSalesToday);
                 snapshot.setCashCollectedToday(cashCollectedToday);
@@ -2724,7 +2512,7 @@ public class ReportService {
                         invoiceSnapshot.setEodSnapshot(snapshot);
                         invoiceSnapshot.setSale(sale);
                         invoiceSnapshot.setInvoiceNo(reportDocumentNumber(sale));
-                        invoiceSnapshot.setInvoiceDate(sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate());
+                        invoiceSnapshot.setInvoiceDate(com.kaknnea.pos.util.BusinessTime.dateOf(sale.getCreatedAt()));
                         invoiceSnapshot.setCustomer(sale.getCustomer());
                         invoiceSnapshot.setCustomerName(
                                         sale.getCustomer() != null ? sale.getCustomer().getNameEn() : "Walk-in");
@@ -2740,7 +2528,7 @@ public class ReportService {
 
                         int daysOutstanding = balance.compareTo(BigDecimal.ZERO) > 0
                                         ? (int) java.time.temporal.ChronoUnit.DAYS.between(
-                                                        sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate(),
+                                                        com.kaknnea.pos.util.BusinessTime.dateOf(sale.getCreatedAt()),
                                                         snapshot.getEodDate())
                                         : 0;
                         invoiceSnapshot.setDaysOutstanding(daysOutstanding);
@@ -2759,8 +2547,8 @@ public class ReportService {
 
         private void calculateCollectionSummary(EodSnapshot snapshot) {
                 LocalDate eodDate = snapshot.getEodDate();
-                var start = eodDate.atStartOfDay().toInstant(ZoneOffset.UTC);
-                var end = eodDate.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(eodDate);
+                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(eodDate);
 
                 Map<String, List<Payment>> paymentsByMethod = filterSalesByRange(start, end).stream()
                                 .flatMap(sale -> sale.getPayments().stream())
@@ -2847,14 +2635,14 @@ public class ReportService {
                 BigDecimal balance = sale.getGrandTotal().subtract(paidAmount);
                 int daysOutstanding = balance.compareTo(BigDecimal.ZERO) > 0
                                 ? (int) java.time.temporal.ChronoUnit.DAYS.between(
-                                                sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate(),
+                                                com.kaknnea.pos.util.BusinessTime.dateOf(sale.getCreatedAt()),
                                                 eodDate)
                                 : 0;
 
                 ReportDtos.EodInvoiceRow row = new ReportDtos.EodInvoiceRow();
                 row.setSaleId(sale.getId());
                 row.setInvoiceNo(reportDocumentNumber(sale));
-                row.setInvoiceDate(sale.getCreatedAt().atZone(ZoneId.of("UTC")).toLocalDate());
+                row.setInvoiceDate(com.kaknnea.pos.util.BusinessTime.dateOf(sale.getCreatedAt()));
                 row.setCustomerName(sale.getCustomer() != null ? sale.getCustomer().getNameEn() : "Walk-in");
                 row.setTotalSale(sale.getGrandTotal());
                 row.setPaidAmount(paidAmount);

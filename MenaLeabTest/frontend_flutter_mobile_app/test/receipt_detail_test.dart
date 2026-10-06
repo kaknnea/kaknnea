@@ -68,6 +68,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the refund dialog says it refunds money only, not stock or COGS', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app('PAID'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Refund'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Amount Refund'), findsOneWidget);
+    expect(find.textContaining('Inventory and cost of goods sold'), findsOneWidget);
+  });
+
   testWidgets('void receipt: offers Restore, not Refund', (tester) async {
     await tester.pumpWidget(_app('VOID'));
     await tester.pumpAndSettle();

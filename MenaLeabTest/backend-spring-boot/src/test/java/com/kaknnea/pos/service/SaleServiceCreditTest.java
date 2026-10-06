@@ -250,15 +250,62 @@ class SaleServiceCreditTest {
     }
 
     @Test
-    void voidSale_plainNonCreditSale_unaffectedByNewGuard() {
+    void voidSale_unpaidSale_isAllowed() {
+        Sale sale = creditableSale();
+        sale.setStatus("HOLD");
+        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+
+        SaleDtos.SaleResponse resp = service.voidSale(10L, "customer left");
+
+        assertEquals("VOID", resp.getStatus());
+        assertNull(sale.getCreditIssuedAt());
+    }
+
+    @Test
+    void voidSale_paidSale_isRejectedAndLeavesTheSaleUntouched() {
         Sale sale = creditableSale();
         sale.setStatus("PAID");
         sale.setPaidAmount(new BigDecimal("100.00"));
         when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
 
-        SaleDtos.SaleResponse resp = service.voidSale(10L, "refund requested");
+        ApiException ex = assertThrows(ApiException.class, () -> service.voidSale(10L, "refund requested"));
 
-        assertEquals("VOID", resp.getStatus());
-        assertNull(sale.getCreditIssuedAt());
+        assertEquals("Cannot void a sale that has recorded payments — refund it instead so the payment is reversed",
+                ex.getMessage());
+        assertEquals("PAID", sale.getStatus());
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    void voidSale_partiallyPaidSale_isRejected() {
+        Sale sale = creditableSale();
+        sale.setStatus("IN_PROGRESS");
+        sale.setPaidAmount(new BigDecimal("40.00"));
+        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+
+        assertThrows(ApiException.class, () -> service.voidSale(10L, "mistake"));
+        assertEquals("IN_PROGRESS", sale.getStatus());
+    }
+
+    @Test
+    void voidSale_saleWithAPaymentRow_isRejectedEvenIfPaidAmountIsZero() {
+        Sale sale = creditableSale();
+        sale.setStatus("HOLD");
+        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(paymentRepository.countBySaleId(10L)).thenReturn(1L);
+
+        assertThrows(ApiException.class, () -> service.voidSale(10L, "mistake"));
+        assertEquals("HOLD", sale.getStatus());
+    }
+
+    @Test
+    void deleteSale_paidSale_isRejected() {
+        Sale sale = creditableSale();
+        sale.setStatus("PAID");
+        sale.setPaidAmount(new BigDecimal("100.00"));
+        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+
+        assertThrows(ApiException.class, () -> service.deleteSale(10L, "oops"));
+        assertEquals("PAID", sale.getStatus());
     }
 }

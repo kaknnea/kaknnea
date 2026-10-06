@@ -180,7 +180,9 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                         ),
                         label: Text(l10n.receiptsScreenSavePdf),
                       ),
-                      if (status == 'PAID' || status == 'PARTIALLY_REFUNDED')
+                      if (status == 'PAID' ||
+                          status == 'CREDIT' ||
+                          status == 'PARTIALLY_REFUNDED')
                         TextButton.icon(
                           onPressed: () => _refund(receipt),
                           icon: const Icon(Icons.replay, size: 18),
@@ -224,7 +226,8 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
             '${l10n.receiptsScreenRefundConfirmPrefix(receipt.saleNumber ?? l10n.receiptsScreenRefundReceiptFallback(receipt.saleId.toString()))}\n\n'
             '${l10n.receiptsScreenRefundTotalLine(formatAmount(receipt.total, cur))}'
             '${receipt.refundedAmount > 0 ? '\n${l10n.receiptsScreenRefundAlreadyRefundedLine(formatAmount(receipt.refundedAmount, cur))}' : ''}'
-            '\n${l10n.receiptsScreenRefundAmountLine(formatAmount(remaining, cur))}',
+            '\n${l10n.receiptsScreenRefundAmountLine(formatAmount(remaining, cur))}'
+            '\n\n${l10n.receiptsScreenRefundAmountOnlyNotice}',
         submit: (reason, email, password) => ref
             .read(saleServiceProvider)
             .refundSale(

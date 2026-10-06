@@ -66,6 +66,8 @@ public class ExpenseDtos {
         private String approvedByName;
         private String approvedAt;
         private String createdAt;
+        /** Non-blocking notices (e.g. the same reference is already on an employee claim). */
+        private List<String> warnings = new java.util.ArrayList<>();
     }
 
     @Data

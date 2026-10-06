@@ -68,6 +68,19 @@ public class SaleLine {
     @Column(name = "delivered_quantity", nullable = false, precision = 18, scale = 2)
     private BigDecimal deliveredQuantity = BigDecimal.ZERO;
 
+    /**
+     * Historical cost snapshot: the cost of ONE SALE UNIT of this line, taken
+     * from the weighted-average {@code Product.cost} (or, for an assembled
+     * bundle, the sum of its components' costs) at the moment stock was
+     * deducted for the sale — see {@code SaleService#applyStockForSale}. It
+     * never changes when the product's cost changes afterwards. NULL means
+     * the cost was never recorded (rows from before V148, or stock not yet
+     * deducted): reports must treat that as "unknown", never substitute
+     * today's product cost.
+     */
+    @Column(name = "cost_price_at_sale", precision = 18, scale = 4)
+    private BigDecimal costPriceAtSale;
+
     @Column(name = "stock_deducted_quantity", nullable = false, precision = 18, scale = 2)
     private BigDecimal stockDeductedQuantity = BigDecimal.ZERO;
 

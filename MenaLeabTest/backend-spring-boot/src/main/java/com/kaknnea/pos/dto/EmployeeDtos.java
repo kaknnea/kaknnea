@@ -107,6 +107,8 @@ public class EmployeeDtos {
         private String status;
         private String approvedAt;
         private String paidAt;
+        /** Non-blocking notices (e.g. the same reference is already on an ordinary expense). */
+        private List<String> warnings = new java.util.ArrayList<>();
     }
 
     @Data

@@ -696,6 +696,600 @@ class StockMovementRow {
 // Date range filter
 // ──────────────────────────────────────────────
 
+/// One day of the purchase summary report — mirrors
+/// ReportDtos.PurchaseSummaryRow (GET /api/reports/purchase-summary).
+class PurchaseSummaryRow {
+  final String date;
+  final int purchaseOrders;
+  final int goodsReceipts;
+  final double orderedValue;
+  final double receivedValue;
+
+  const PurchaseSummaryRow({
+    required this.date,
+    this.purchaseOrders = 0,
+    this.goodsReceipts = 0,
+    this.orderedValue = 0,
+    this.receivedValue = 0,
+  });
+
+  factory PurchaseSummaryRow.fromJson(Map<String, dynamic> json) =>
+      PurchaseSummaryRow(
+        date: json['date'] as String? ?? '',
+        purchaseOrders: (json['purchaseOrders'] as num?)?.toInt() ?? 0,
+        goodsReceipts: (json['goodsReceipts'] as num?)?.toInt() ?? 0,
+        orderedValue: (json['orderedValue'] as num?)?.toDouble() ?? 0,
+        receivedValue: (json['receivedValue'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+/// Purchase orders and goods receipts for a date range: the totals for the
+/// whole range plus one row per day that had any.
+class PurchaseSummaryReport {
+  final int purchaseOrders;
+  final int goodsReceipts;
+  final double orderedValue;
+  final double receivedValue;
+  final List<PurchaseSummaryRow> rows;
+
+  const PurchaseSummaryReport({
+    this.purchaseOrders = 0,
+    this.goodsReceipts = 0,
+    this.orderedValue = 0,
+    this.receivedValue = 0,
+    this.rows = const [],
+  });
+
+  factory PurchaseSummaryReport.fromJson(Map<String, dynamic> json) {
+    final totals = (json['totals'] as Map<String, dynamic>?) ?? const {};
+    return PurchaseSummaryReport(
+      purchaseOrders: (totals['purchaseOrders'] as num?)?.toInt() ?? 0,
+      goodsReceipts: (totals['goodsReceipts'] as num?)?.toInt() ?? 0,
+      orderedValue: (totals['orderedValue'] as num?)?.toDouble() ?? 0,
+      receivedValue: (totals['receivedValue'] as num?)?.toDouble() ?? 0,
+      rows: (json['rows'] as List<dynamic>? ?? const [])
+          .map((e) => PurchaseSummaryRow.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// What the stock movements of a period add up to — see [StockMovementTotals.of].
+class StockMovementTotals {
+  /// Everything that came into stock (positive movements).
+  final double stockIn;
+
+  /// Everything that left stock, as a positive number (negative movements).
+  final double stockOut;
+
+  /// Number of movements.
+  final int count;
+
+  /// Net quantity per movement type (SALE, GRN, ADJUSTMENT, ...), biggest
+  /// change first.
+  final List<MapEntry<String, double>> byType;
+
+  const StockMovementTotals({
+    this.stockIn = 0,
+    this.stockOut = 0,
+    this.count = 0,
+    this.byType = const [],
+  });
+
+  double get net => stockIn - stockOut;
+
+  factory StockMovementTotals.of(List<StockMovementRow> rows) {
+    var inQty = 0.0;
+    var outQty = 0.0;
+    final byType = <String, double>{};
+    for (final r in rows) {
+      if (r.quantity >= 0) {
+        inQty += r.quantity;
+      } else {
+        outQty += -r.quantity;
+      }
+      final type = r.movementType ?? '';
+      byType[type] = (byType[type] ?? 0) + r.quantity;
+    }
+    final entries = byType.entries.toList()
+      ..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
+    return StockMovementTotals(
+      stockIn: inQty,
+      stockOut: outQty,
+      count: rows.length,
+      byType: entries,
+    );
+  }
+}
+
+/// Which supplier figure counts as the cost of supplier purchases: what
+/// suppliers billed us, or what actually arrived. Only one counts, so the same
+/// goods are never costed twice. Mirrors the backend's `CostBasis`.
+enum CostBasis {
+  billed('BILLED'),
+  received('RECEIVED');
+
+  const CostBasis(this.api);
+
+  /// The `costBasis` request parameter.
+  final String api;
+}
+
+double _num(Object? v) => (v as num?)?.toDouble() ?? 0;
+
+/// One day of the Profit & Loss report.
+class ProfitLossDay {
+  final String date;
+  final double salesRevenue;
+  final double otherIncome;
+  final double cogs;
+  final double grossProfit;
+  final double operatingExpenses;
+  final double netProfit;
+
+  const ProfitLossDay({
+    required this.date,
+    this.salesRevenue = 0,
+    this.otherIncome = 0,
+    this.cogs = 0,
+    this.grossProfit = 0,
+    this.operatingExpenses = 0,
+    this.netProfit = 0,
+  });
+
+  /// Whether anything happened that day (a long range lists every date).
+  bool get hasActivity =>
+      salesRevenue != 0 ||
+      otherIncome != 0 ||
+      cogs != 0 ||
+      operatingExpenses != 0;
+
+  factory ProfitLossDay.fromJson(Map<String, dynamic> json) => ProfitLossDay(
+    date: json['date'] as String? ?? '',
+    salesRevenue: _num(json['salesRevenue']),
+    otherIncome: _num(json['otherIncome']),
+    cogs: _num(json['cogs']),
+    grossProfit: _num(json['grossProfit']),
+    operatingExpenses: _num(json['operatingExpenses']),
+    netProfit: _num(json['netProfit']),
+  );
+}
+
+/// A named amount: an expense category, or an income channel.
+class AmountBucket {
+  final String key;
+  final String nameEn;
+  final String nameKm;
+  final double amount;
+  final int count;
+
+  const AmountBucket({
+    required this.key,
+    this.nameEn = '',
+    this.nameKm = '',
+    this.amount = 0,
+    this.count = 0,
+  });
+
+  factory AmountBucket.fromJson(Map<String, dynamic> json) => AmountBucket(
+    key: json['key'] as String? ?? '',
+    nameEn: json['nameEn'] as String? ?? '',
+    nameKm: json['nameKm'] as String? ?? '',
+    amount: _num(json['amount']),
+    count: (json['count'] as num?)?.toInt() ?? 0,
+  );
+}
+
+/// Profit & Loss for a period — `GET /api/reports/profit-loss`.
+///
+///   sales revenue     = finalized sales, tax excluded, net of refunds
+///   total income      = sales revenue + other income
+///   gross profit      = sales revenue - cost of goods sold
+///   net profit        = gross profit + other income - operating expenses
+///   gross margin %    = gross profit / sales revenue
+///   net margin %      = net profit / total income
+///
+/// Purchases are not here: stock bought reaches profit only through COGS.
+class ProfitLossReport {
+  final double salesRevenue;
+  final double refundedRevenue;
+  final double taxCollected;
+  final double otherIncome;
+  final double totalIncome;
+  final double cogs;
+  final double grossProfit;
+  final double grossMarginPercent;
+  final double expenses;
+  final double payroll;
+  final double employeeExpenses;
+  final double dailyPurchases;
+  final bool dailyPurchasesIncluded;
+  final double operatingExpenses;
+  final double netProfit;
+  final double netMarginPercent;
+
+  /// Sale lines with no recorded cost (sold before cost tracking). When this
+  /// is above zero, COGS is incomplete and gross profit is overstated.
+  final int uncostedLines;
+  final double uncostedRevenue;
+  final bool costComplete;
+  final List<ProfitLossDay> daily;
+  final List<AmountBucket> expenseByCategory;
+
+  const ProfitLossReport({
+    this.salesRevenue = 0,
+    this.refundedRevenue = 0,
+    this.taxCollected = 0,
+    this.otherIncome = 0,
+    this.totalIncome = 0,
+    this.cogs = 0,
+    this.grossProfit = 0,
+    this.grossMarginPercent = 0,
+    this.expenses = 0,
+    this.payroll = 0,
+    this.employeeExpenses = 0,
+    this.dailyPurchases = 0,
+    this.dailyPurchasesIncluded = true,
+    this.operatingExpenses = 0,
+    this.netProfit = 0,
+    this.netMarginPercent = 0,
+    this.uncostedLines = 0,
+    this.uncostedRevenue = 0,
+    this.costComplete = true,
+    this.daily = const [],
+    this.expenseByCategory = const [],
+  });
+
+  factory ProfitLossReport.fromJson(Map<String, dynamic> json) {
+    final t = (json['totals'] as Map<String, dynamic>?) ?? const {};
+    return ProfitLossReport(
+      salesRevenue: _num(t['salesRevenue']),
+      refundedRevenue: _num(t['refundedRevenue']),
+      taxCollected: _num(t['taxCollected']),
+      otherIncome: _num(t['otherIncome']),
+      totalIncome: _num(t['totalIncome']),
+      cogs: _num(t['cogs']),
+      grossProfit: _num(t['grossProfit']),
+      grossMarginPercent: _num(t['grossMarginPercent']),
+      expenses: _num(t['expenses']),
+      payroll: _num(t['payroll']),
+      employeeExpenses: _num(t['employeeExpenses']),
+      dailyPurchases: _num(t['dailyPurchases']),
+      dailyPurchasesIncluded: t['dailyPurchasesIncluded'] as bool? ?? true,
+      operatingExpenses: _num(t['operatingExpenses']),
+      netProfit: _num(t['netProfit']),
+      netMarginPercent: _num(t['netMarginPercent']),
+      uncostedLines: (t['uncostedLines'] as num?)?.toInt() ?? 0,
+      uncostedRevenue: _num(t['uncostedRevenue']),
+      costComplete: t['costComplete'] as bool? ?? true,
+      daily: (json['daily'] as List<dynamic>? ?? const [])
+          .map((e) => ProfitLossDay.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      expenseByCategory:
+          (json['expenseByCategory'] as List<dynamic>? ?? const [])
+              .map((e) => AmountBucket.fromJson(e as Map<String, dynamic>))
+              .toList(),
+    );
+  }
+}
+
+/// One sale line of the COGS report — `GET /api/reports/cogs`.
+class CogsRow {
+  final String date;
+  final String saleNumber;
+  final String channel;
+  final String productNameEn;
+  final String productNameKm;
+  final double quantitySold;
+  final double quantityReturned;
+
+  /// Cost of one sale unit when the line was sold; null = never recorded.
+  final double? unitCost;
+  final double revenue;
+  final double cogs;
+
+  /// Revenue - COGS; null when the cost is unknown.
+  final double? grossProfit;
+
+  const CogsRow({
+    required this.date,
+    this.saleNumber = '',
+    this.channel = '',
+    this.productNameEn = '',
+    this.productNameKm = '',
+    this.quantitySold = 0,
+    this.quantityReturned = 0,
+    this.unitCost,
+    this.revenue = 0,
+    this.cogs = 0,
+    this.grossProfit,
+  });
+
+  bool get costKnown => unitCost != null;
+
+  factory CogsRow.fromJson(Map<String, dynamic> json) => CogsRow(
+    date: json['date'] as String? ?? '',
+    saleNumber: json['saleNumber'] as String? ?? '',
+    channel: json['channel'] as String? ?? '',
+    productNameEn: json['productNameEn'] as String? ?? '',
+    productNameKm: json['productNameKm'] as String? ?? '',
+    quantitySold: _num(json['quantitySold']),
+    quantityReturned: _num(json['quantityReturned']),
+    unitCost: (json['unitCost'] as num?)?.toDouble(),
+    revenue: _num(json['revenue']),
+    cogs: _num(json['cogs']),
+    grossProfit: (json['grossProfit'] as num?)?.toDouble(),
+  );
+}
+
+class CogsReport {
+  final double revenue;
+  final double cogs;
+  final double grossProfit;
+  final double grossMarginPercent;
+  final int uncostedLines;
+  final double uncostedRevenue;
+  final bool costComplete;
+  final List<CogsRow> rows;
+
+  const CogsReport({
+    this.revenue = 0,
+    this.cogs = 0,
+    this.grossProfit = 0,
+    this.grossMarginPercent = 0,
+    this.uncostedLines = 0,
+    this.uncostedRevenue = 0,
+    this.costComplete = true,
+    this.rows = const [],
+  });
+
+  factory CogsReport.fromJson(Map<String, dynamic> json) {
+    final t = (json['totals'] as Map<String, dynamic>?) ?? const {};
+    return CogsReport(
+      revenue: _num(t['revenue']),
+      cogs: _num(t['cogs']),
+      grossProfit: _num(t['grossProfit']),
+      grossMarginPercent: _num(t['grossMarginPercent']),
+      uncostedLines: (t['uncostedLines'] as num?)?.toInt() ?? 0,
+      uncostedRevenue: _num(t['uncostedRevenue']),
+      costComplete: t['costComplete'] as bool? ?? true,
+      rows: (json['rows'] as List<dynamic>? ?? const [])
+          .map((e) => CogsRow.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// One entry of the income report: a sale or an other-income record.
+class IncomeRow {
+  final String date;
+
+  /// `SALE` or `OTHER`.
+  final String source;
+  final String documentNumber;
+  final String channel;
+  final String counterparty;
+  final String category;
+  final String status;
+  final double amount;
+  final double cashReceived;
+  final double outstanding;
+
+  const IncomeRow({
+    required this.date,
+    this.source = 'SALE',
+    this.documentNumber = '',
+    this.channel = '',
+    this.counterparty = '',
+    this.category = '',
+    this.status = '',
+    this.amount = 0,
+    this.cashReceived = 0,
+    this.outstanding = 0,
+  });
+
+  bool get isSale => source == 'SALE';
+
+  factory IncomeRow.fromJson(Map<String, dynamic> json) => IncomeRow(
+    date: json['date'] as String? ?? '',
+    source: json['source'] as String? ?? 'SALE',
+    documentNumber: json['documentNumber'] as String? ?? '',
+    channel: json['channel'] as String? ?? '',
+    counterparty: json['counterparty'] as String? ?? '',
+    category: json['category'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    amount: _num(json['amount']),
+    cashReceived: _num(json['cashReceived']),
+    outstanding: _num(json['outstanding']),
+  );
+}
+
+/// Sales revenue and other income, kept apart — `GET /api/reports/income`.
+class IncomeReport {
+  final double salesRevenue;
+  final double otherIncome;
+  final double totalIncome;
+  final double taxCollected;
+  final double cashReceivedOnSales;
+  final double receivableOutstanding;
+  final List<AmountBucket> byChannel;
+  final List<IncomeRow> rows;
+
+  /// Customer cash by PAYMENT date — kept apart from income (by sale date).
+  final double immediatePayments;
+  final double creditRepayments;
+  final double refundsPaid;
+  final double netCashFromCustomers;
+  final double receivableOutstandingNow;
+  final double creditSalesRevenue;
+
+  const IncomeReport({
+    this.immediatePayments = 0,
+    this.creditRepayments = 0,
+    this.refundsPaid = 0,
+    this.netCashFromCustomers = 0,
+    this.receivableOutstandingNow = 0,
+    this.creditSalesRevenue = 0,
+    this.salesRevenue = 0,
+    this.otherIncome = 0,
+    this.totalIncome = 0,
+    this.taxCollected = 0,
+    this.cashReceivedOnSales = 0,
+    this.receivableOutstanding = 0,
+    this.byChannel = const [],
+    this.rows = const [],
+  });
+
+  factory IncomeReport.fromJson(Map<String, dynamic> json) {
+    final t = (json['totals'] as Map<String, dynamic>?) ?? const {};
+    final c = (json['collectionTotals'] as Map<String, dynamic>?) ?? const {};
+    return IncomeReport(
+      immediatePayments: _num(c['immediatePayments']),
+      creditRepayments: _num(c['creditRepayments']),
+      refundsPaid: _num(c['refundsPaid']),
+      netCashFromCustomers: _num(c['netCashFromCustomers']),
+      receivableOutstandingNow: _num(c['receivableOutstandingNow']),
+      creditSalesRevenue: _num(c['creditSalesRevenue']),
+      salesRevenue: _num(t['salesRevenue']),
+      otherIncome: _num(t['otherIncome']),
+      totalIncome: _num(t['totalIncome']),
+      taxCollected: _num(t['taxCollected']),
+      cashReceivedOnSales: _num(t['cashReceivedOnSales']),
+      receivableOutstanding: _num(t['receivableOutstanding']),
+      byChannel: (json['byChannel'] as List<dynamic>? ?? const [])
+          .map((e) => AmountBucket.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      rows: (json['rows'] as List<dynamic>? ?? const [])
+          .map((e) => IncomeRow.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// One supplier's line of the purchase-cost report.
+class PurchaseCostSupplier {
+  final String name;
+  final int purchaseOrders;
+  final int goodsReceipts;
+  final int bills;
+  final double ordered;
+  final double received;
+  final double billed;
+  final double paid;
+  final double outstanding;
+
+  /// The part that counts as cost on the chosen basis (billed or received).
+  final double cost;
+
+  const PurchaseCostSupplier({
+    required this.name,
+    this.purchaseOrders = 0,
+    this.goodsReceipts = 0,
+    this.bills = 0,
+    this.ordered = 0,
+    this.received = 0,
+    this.billed = 0,
+    this.paid = 0,
+    this.outstanding = 0,
+    this.cost = 0,
+  });
+
+  factory PurchaseCostSupplier.fromJson(Map<String, dynamic> json) =>
+      PurchaseCostSupplier(
+        name: json['supplierName'] as String? ?? '',
+        purchaseOrders: (json['purchaseOrders'] as num?)?.toInt() ?? 0,
+        goodsReceipts: (json['goodsReceipts'] as num?)?.toInt() ?? 0,
+        bills: (json['supplierBills'] as num?)?.toInt() ?? 0,
+        ordered: _num(json['orderedValue']),
+        received: _num(json['receivedValue']),
+        billed: _num(json['billedValue']),
+        paid: _num(json['paidValue']),
+        outstanding: _num(json['outstandingValue']),
+        cost: _num(json['costValue']),
+      );
+}
+
+/// One day of the purchase-cost report.
+class PurchaseCostDay {
+  final String date;
+  final double supplierCost;
+  final int dailyCount;
+  final double dailyPurchases;
+  final double totalCost;
+
+  const PurchaseCostDay({
+    required this.date,
+    this.supplierCost = 0,
+    this.dailyCount = 0,
+    this.dailyPurchases = 0,
+    this.totalCost = 0,
+  });
+
+  factory PurchaseCostDay.fromJson(Map<String, dynamic> json) =>
+      PurchaseCostDay(
+        date: json['date'] as String? ?? '',
+        supplierCost: _num(json['supplierCost']),
+        dailyCount: (json['dailyPurchaseCount'] as num?)?.toInt() ?? 0,
+        dailyPurchases: _num(json['dailyPurchases']),
+        totalCost: _num(json['totalCost']),
+      );
+}
+
+/// What purchasing cost, per supplier, per day and in total, with the
+/// day-to-day purchases (no supplier) added in —
+/// `GET /api/reports/purchase-cost`.
+class PurchaseCostReport {
+  final String costBasis;
+  final List<PurchaseCostSupplier> suppliers;
+  final List<PurchaseCostDay> daily;
+  final double ordered;
+  final double received;
+  final double billed;
+  final double paid;
+  final double outstanding;
+  final double supplierCost;
+  final int dailyCount;
+  final double dailyPurchases;
+  final double totalCost;
+
+  const PurchaseCostReport({
+    this.costBasis = 'BILLED',
+    this.suppliers = const [],
+    this.daily = const [],
+    this.ordered = 0,
+    this.received = 0,
+    this.billed = 0,
+    this.paid = 0,
+    this.outstanding = 0,
+    this.supplierCost = 0,
+    this.dailyCount = 0,
+    this.dailyPurchases = 0,
+    this.totalCost = 0,
+  });
+
+  factory PurchaseCostReport.fromJson(Map<String, dynamic> json) {
+    final t = (json['totals'] as Map<String, dynamic>?) ?? const {};
+    return PurchaseCostReport(
+      costBasis: json['costBasis'] as String? ?? 'BILLED',
+      suppliers: (json['suppliers'] as List<dynamic>? ?? const [])
+          .map((e) => PurchaseCostSupplier.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      daily: (json['daily'] as List<dynamic>? ?? const [])
+          .map((e) => PurchaseCostDay.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      ordered: _num(t['orderedValue']),
+      received: _num(t['receivedValue']),
+      billed: _num(t['billedValue']),
+      paid: _num(t['paidValue']),
+      outstanding: _num(t['outstandingValue']),
+      supplierCost: _num(t['supplierCost']),
+      dailyCount: (t['dailyPurchaseCount'] as num?)?.toInt() ?? 0,
+      dailyPurchases: _num(t['dailyPurchases']),
+      totalCost: _num(t['totalPurchaseCost']),
+    );
+  }
+}
+
 enum ReportPeriod {
   all('All'),
   today('Today'),
@@ -770,7 +1364,26 @@ class SalesByItemRow {
   final double discount;
   final double netSales;
 
+  /// Revenue for profit purposes (after invoice discounts, tax excluded), the
+  /// cost of goods sold from each sale line's frozen cost, and the result.
+  /// Computed by the backend; lines sold before costs were recorded add no COGS
+  /// ([uncostedLines] says how many).
+  final String? categoryNameEn;
+  final String? categoryNameKm;
+  final double revenue;
+  final double cogs;
+  final double grossProfit;
+  final double grossMarginPercent;
+  final int uncostedLines;
+
   SalesByItemRow({
+    this.categoryNameEn,
+    this.categoryNameKm,
+    this.revenue = 0,
+    this.cogs = 0,
+    this.grossProfit = 0,
+    this.grossMarginPercent = 0,
+    this.uncostedLines = 0,
     required this.productId,
     required this.nameEn,
     this.nameKm,
@@ -790,6 +1403,13 @@ class SalesByItemRow {
     grossSales: (json['grossSales'] as num?)?.toDouble() ?? 0,
     discount: (json['discount'] as num?)?.toDouble() ?? 0,
     netSales: (json['netSales'] as num?)?.toDouble() ?? 0,
+    categoryNameEn: json['categoryNameEn'] as String?,
+    categoryNameKm: json['categoryNameKm'] as String?,
+    revenue: (json['revenue'] as num?)?.toDouble() ?? 0,
+    cogs: (json['cogs'] as num?)?.toDouble() ?? 0,
+    grossProfit: (json['grossProfit'] as num?)?.toDouble() ?? 0,
+    grossMarginPercent: (json['grossMarginPercent'] as num?)?.toDouble() ?? 0,
+    uncostedLines: (json['uncostedLines'] as num?)?.toInt() ?? 0,
   );
 }
 

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Customer;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.domain.CustomerCreditAllocation;
 import com.kaknnea.pos.domain.CustomerCreditOpeningBalance;
 import com.kaknnea.pos.domain.Payment;
@@ -257,7 +258,10 @@ public class CreditCollectionService {
         for (Sale sale : customerSales) {
             BigDecimal remaining = scale(sale.getGrandTotal().subtract(sale.getPaidAmount()));
             BigDecimal allocated = scale(saleAllocatedTotals.getOrDefault(sale.getId(), BigDecimal.ZERO));
-            BigDecimal receivableIssued = scale(remaining.add(allocated));
+            // Goods returned against the sale already came off its total; add them back so the
+            // statement shows what was originally billed, then the return as its own line below.
+            BigDecimal returned = scale(sale.getCreditReturnAmount() == null ? BigDecimal.ZERO : sale.getCreditReturnAmount());
+            BigDecimal receivableIssued = scale(remaining.add(allocated).add(returned));
             boolean receivableHistoryExists = sale.getCreditIssuedAt() != null
                     || "CREDIT".equalsIgnoreCase(sale.getStatus())
                     || allocated.compareTo(BigDecimal.ZERO) > 0;
@@ -277,6 +281,18 @@ public class CreditCollectionService {
             entry.setNote(sale.getNote());
             entry.setAgingDays(ageDays(sale.getCreditDueAt() != null ? sale.getCreditDueAt() : sale.getCreatedAt()));
             entries.add(entry);
+            if (returned.compareTo(BigDecimal.ZERO) > 0) {
+                CreditCollectionDtos.LedgerEntry returnEntry = new CreditCollectionDtos.LedgerEntry();
+                returnEntry.setEntryType("CREDIT_RETURN");
+                returnEntry.setTargetType("SALE");
+                returnEntry.setSaleId(sale.getId());
+                returnEntry.setInvoiceNumber(DocumentNumberUtil.saleNumber(sale));
+                returnEntry.setAmount(returned.negate());
+                returnEntry.setRemainingAmount(BigDecimal.ZERO);
+                returnEntry.setNote("Goods returned against this credit sale");
+                returnEntry.setCreatedAt(sale.getUpdatedAt() == null ? null : sale.getUpdatedAt().toString());
+                entries.add(returnEntry);
+            }
         }
 
         for (CustomerCreditAllocation allocation : allocations) {
@@ -893,8 +909,8 @@ public class CreditCollectionService {
         }
         return Math.toIntExact(
                 ChronoUnit.DAYS.between(
-                        point.atZone(ZoneId.systemDefault()).toLocalDate(),
-                        Instant.now().atZone(ZoneId.systemDefault()).toLocalDate()));
+                        BusinessTime.dateOf(point),
+                        BusinessTime.today()));
     }
     private static final int MONEY_SCALE = 2;
 }

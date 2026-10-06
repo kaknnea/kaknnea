@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.ReportDtos;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.service.ReportService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,7 +31,7 @@ public class OwnerReportController {
     public ReportDtos.EodRunResponse runEodReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             Authentication authentication) {
-        LocalDate eodDate = date != null ? date : LocalDate.now().minusDays(1);
+        LocalDate eodDate = date != null ? date : BusinessTime.today().minusDays(1);
         String processedBy = authentication.getName();
         return reportService.runEodReport(eodDate, processedBy);
     }

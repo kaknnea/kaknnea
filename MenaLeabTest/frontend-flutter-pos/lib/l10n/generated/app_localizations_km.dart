@@ -3201,6 +3201,136 @@ class AppLocalizationsKm extends AppLocalizations {
   String get posDrawerInventoryValuation => 'ការវាយតម្លៃស្តុក';
 
   @override
+  String get posDrawerDailyPurchases => 'ការទិញប្រចាំថ្ងៃ';
+
+  @override
+  String get dailyPurchasesShowAll => 'បង្ហាញទាំងអស់';
+
+  @override
+  String get dailyPurchasesCountLabel => 'ការទិញ';
+
+  @override
+  String get dailyPurchasesAdd => 'បន្ថែមការទិញ';
+
+  @override
+  String get dailyPurchasesEdit => 'កែការទិញ';
+
+  @override
+  String get dailyPurchasesDate => 'កាលបរិច្ឆេទ';
+
+  @override
+  String get dailyPurchasesItemName => 'ឈ្មោះទំនិញ';
+
+  @override
+  String get dailyPurchasesQuantity => 'ចំនួន';
+
+  @override
+  String get dailyPurchasesUnit => 'ឯកតា';
+
+  @override
+  String get dailyPurchasesUnitPrice => 'តម្លៃ';
+
+  @override
+  String get dailyPurchasesTotalPrice => 'តម្លៃសរុប';
+
+  @override
+  String get dailyPurchasesNote => 'កំណត់ចំណាំ (ស្រេចចិត្ត)';
+
+  @override
+  String get dailyPurchasesEmpty => 'មិនមានការទិញក្នុងរយៈពេលនេះទេ';
+
+  @override
+  String get dailyPurchasesTotalSpent => 'ចំណាយសរុប';
+
+  @override
+  String dailyPurchasesCount(int count) {
+    return '$count ការទិញ';
+  }
+
+  @override
+  String get dailyPurchasesDeleteTitle => 'លុបការទិញនេះ?';
+
+  @override
+  String dailyPurchasesDeleteConfirm(String item) {
+    return '$item នឹងត្រូវដកចេញពីបញ្ជី និងតួលេខសរុប។';
+  }
+
+  @override
+  String get dailyPurchasesSaved => 'បានរក្សាទុកការទិញ';
+
+  @override
+  String get dailyPurchasesNameRequired => 'សូមបញ្ចូលឈ្មោះទំនិញ';
+
+  @override
+  String get dailyPurchasesQtyInvalid => 'សូមបញ្ចូលចំនួនលើសពី 0';
+
+  @override
+  String get dailyPurchasesPriceInvalid => 'សូមបញ្ចូលតម្លៃ (0 ឬលើស)';
+
+  @override
+  String get posDrawerInventorySummary => 'សង្ខេបស្តុក';
+
+  @override
+  String get inventorySummaryPurchaseOrders => 'ការបញ្ជាទិញ';
+
+  @override
+  String get inventorySummaryOrderedValue => 'តម្លៃបញ្ជាទិញ';
+
+  @override
+  String get inventorySummaryGoodsReceived => 'ទំនិញបានទទួល';
+
+  @override
+  String get inventorySummaryReceivedValue => 'តម្លៃបានទទួល';
+
+  @override
+  String get inventorySummaryStockIn => 'ស្តុកចូល';
+
+  @override
+  String get inventorySummaryStockOut => 'ស្តុកចេញ';
+
+  @override
+  String get inventorySummaryNetChange => 'ការផ្លាស់ប្តូរសុទ្ធ';
+
+  @override
+  String get inventorySummaryMovements => 'ចលនាស្តុក';
+
+  @override
+  String get inventorySummaryByType => 'តាមប្រភេទចលនា';
+
+  @override
+  String get inventorySummaryByDay => 'ការទិញតាមថ្ងៃ';
+
+  @override
+  String get inventorySummaryOrders => 'ការបញ្ជាទិញ';
+
+  @override
+  String get inventorySummaryReceipts => 'បង្កាន់ដៃទទួល';
+
+  @override
+  String get inventorySummaryModeSupplier => 'អ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get inventorySummaryModeSupplierDaily =>
+      'អ្នកផ្គត់ផ្គង់ + ការទិញប្រចាំថ្ងៃ';
+
+  @override
+  String get inventorySummaryDailyPurchases => 'ការទិញប្រចាំថ្ងៃ';
+
+  @override
+  String get inventorySummaryDailyTotal => 'សរុប';
+
+  @override
+  String get inventorySummaryTotalPurchases => 'ការទិញសរុប';
+
+  @override
+  String inventorySummaryTotalPurchasesSub(String supplier, String daily) {
+    return 'បានទទួល $supplier + ប្រចាំថ្ងៃ $daily';
+  }
+
+  @override
+  String get inventorySummaryDaily => 'ប្រចាំថ្ងៃ';
+
+  @override
   String get posDrawerItemList => 'បញ្ជីទំនិញ';
 
   @override
@@ -3550,6 +3680,10 @@ class AppLocalizationsKm extends AppLocalizations {
   String receiptsScreenRefundAlreadyRefundedLine(Object amount) {
     return 'បានសងត្រឡប់រួចហើយ៖ $amount';
   }
+
+  @override
+  String get receiptsScreenRefundAmountOnlyNotice =>
+      'ការសងប្រាក់តាមចំនួន៖ សងតែប្រាក់ប៉ុណ្ណោះ។ ស្តុក និងថ្លៃដើមលក់ (COGS) មិនត្រូវបានត្រឡប់មកវិញទេ។';
 
   @override
   String receiptsScreenRefundAmountLine(Object amount) {
@@ -5463,4 +5597,367 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get posSettingsScreenShowLanguageButtonHint =>
       'បន្ថែមប៊ូតុងប្តូរភាសានៅរបារខាងលើ POS។ បិទតាមលំនាំដើម ហើយនៅតែអាចប្តូរភាសាក្នុងការកំណត់។';
+
+  @override
+  String get cogsCostUnknown => 'មិនទាន់មានថ្លៃដើម';
+
+  @override
+  String get cogsProfit => 'ចំណេញ';
+
+  @override
+  String get cogsReturned => 'បានប្រគល់វិញ';
+
+  @override
+  String get cogsRevenue => 'ចំណូល';
+
+  @override
+  String get cogsUnitCost => 'ថ្លៃដើមក្នុងមួយឯកតា';
+
+  @override
+  String get costBasisBilled => 'តាមវិក្កយបត្រ';
+
+  @override
+  String get costBasisHint =>
+      'តាមវិក្កយបត្រ = អ្វីដែលអ្នកផ្គត់ផ្គង់ចេញវិក្កយបត្រ។ តាមទំនិញទទួល = ទំនិញដែលបានមកដល់។ រាប់តែមួយប៉ុណ្ណោះ។';
+
+  @override
+  String get costBasisLabel => 'ថ្លៃដើមអ្នកផ្គត់ផ្គង់រាប់ជា';
+
+  @override
+  String get costBasisReceived => 'តាមទំនិញទទួល';
+
+  @override
+  String get financeAddExpense => 'បន្ថែមចំណាយ';
+
+  @override
+  String get financeAddIncome => 'បន្ថែមចំណូលផ្សេងៗ';
+
+  @override
+  String get financeAmount => 'ចំនួនទឹកប្រាក់';
+
+  @override
+  String get financeCategory => 'ប្រភេទ';
+
+  @override
+  String get financeCategoryNameEn => 'ឈ្មោះ (អង់គ្លេស)';
+
+  @override
+  String get financeCategoryNameKm => 'ឈ្មោះ (ខ្មែរ)';
+
+  @override
+  String financeCount(int count) {
+    return '$count កំណត់ត្រា';
+  }
+
+  @override
+  String get financeDate => 'កាលបរិច្ឆេទ';
+
+  @override
+  String financeDeleteMessage(String item) {
+    return '$item នឹងត្រូវលុបចេញពីបញ្ជី និងរបាយការណ៍។';
+  }
+
+  @override
+  String get financeDeleteTitle => 'លុបកំណត់ត្រានេះ?';
+
+  @override
+  String get financeDeleted => 'បានលុប';
+
+  @override
+  String get financeDescription => 'ការពិពណ៌នា';
+
+  @override
+  String get financeEditExpense => 'កែប្រែចំណាយ';
+
+  @override
+  String get financeEditIncome => 'កែប្រែចំណូលផ្សេងៗ';
+
+  @override
+  String get financeExpensesTitle => 'ចំណាយ';
+
+  @override
+  String get financeInvalidAmount => 'សូមបញ្ចូលចំនួនទឹកប្រាក់';
+
+  @override
+  String get financeNewCategory => 'ប្រភេទថ្មី';
+
+  @override
+  String get financeNoCategories => 'សូមបន្ថែមប្រភេទជាមុនសិន';
+
+  @override
+  String get financeNoEntries => 'គ្មានអ្វីកត់ត្រាក្នុងរយៈពេលនេះទេ';
+
+  @override
+  String get financeNote => 'កំណត់ចំណាំ';
+
+  @override
+  String get financeOtherIncomeTitle => 'ចំណូលផ្សេងៗ';
+
+  @override
+  String get financePayer => 'ទទួលពី';
+
+  @override
+  String get financePaymentMethod => 'វិធីបង់ប្រាក់';
+
+  @override
+  String get financeReference => 'លេខយោង';
+
+  @override
+  String get financeRequired => 'ត្រូវបំពេញ';
+
+  @override
+  String get financeSaved => 'បានរក្សាទុក';
+
+  @override
+  String get financeStatusDraft => 'សេចក្ដីព្រាង';
+
+  @override
+  String get financeTotal => 'សរុប';
+
+  @override
+  String get incomeByChannel => 'តាមបណ្តាញ';
+
+  @override
+  String get incomeCashReceived => 'សាច់ប្រាក់ទទួលបានពីការលក់ទាំងនេះ';
+
+  @override
+  String get incomeChannelOther => 'ចំណូលផ្សេងៗ';
+
+  @override
+  String get incomeChannelPOS => 'POS';
+
+  @override
+  String get incomeChannelQR => 'QR មឺនុយ';
+
+  @override
+  String get incomeChannelWaiter => 'អ្នកបម្រើ';
+
+  @override
+  String get incomeCollectionsTitle => 'សាច់ប្រាក់ទទួលពីអតិថិជន (តាមថ្ងៃបង់)';
+
+  @override
+  String get incomeCreditRepayments => 'ការបង់បំណុល — សាច់ប្រាក់ មិនមែនចំណូល';
+
+  @override
+  String get incomeCreditSales =>
+      'ការលក់ជំពាក់ក្នុងអំឡុងពេលនេះ (រួមក្នុងចំណូលរួចហើយ)';
+
+  @override
+  String get incomeEntries => 'បញ្ជីចំណូល';
+
+  @override
+  String get incomeImmediatePayments => 'បានបង់នៅពេលលក់';
+
+  @override
+  String get incomeNetCash => 'សាច់ប្រាក់សុទ្ធពីអតិថិជន';
+
+  @override
+  String get incomeNote =>
+      'ចំណូលរាប់នៅពេលលក់។ អតិថិជនបង់បំណុលក្រោយមកជាសាច់ប្រាក់ មិនមែនជាចំណូលថ្មីទេ។ ពន្ធមិនមែនជាចំណូលទេ។';
+
+  @override
+  String get incomeOwed => 'អតិថិជនជំពាក់';
+
+  @override
+  String get incomeReceivableNow => 'អតិថិជនជំពាក់ឥឡូវនេះ';
+
+  @override
+  String get incomeRefundsPaid => 'ប្រាក់សងអតិថិជនវិញ';
+
+  @override
+  String get profitByDay => 'តាមថ្ងៃ';
+
+  @override
+  String get profitCogs => 'ថ្លៃដើមទំនិញដែលបានលក់';
+
+  @override
+  String profitCostIncomplete(int count, String amount) {
+    return 'បន្ទាត់លក់ $count មិនមានថ្លៃដើមកត់ត្រា ដូច្នេះថ្លៃដើមមិនពេញលេញ ហើយប្រាក់ចំណេញដុលលើសរហូតដល់ $amount។';
+  }
+
+  @override
+  String get profitCostNote =>
+      'ថ្លៃដើមទំនិញដែលបានលក់ គឺជាតម្លៃដើមមធ្យមដែលកត់ទុកនៅពេលលក់នីមួយៗ។ ការទិញស្តុកមិនមែនជាថ្លៃដើមទេ រហូតដល់ទំនិញត្រូវបានលក់។';
+
+  @override
+  String get profitIncludeDailyPurchases => 'រួមបញ្ចូលការទិញប្រចាំថ្ងៃ';
+
+  @override
+  String get profitDailyPurchasesOn => 'បើក';
+
+  @override
+  String get profitDailyPurchasesOff => 'បិទ';
+
+  @override
+  String get profitDailyPurchasesIncluded => 'ការទិញប្រចាំថ្ងៃ៖ រួមបញ្ចូល';
+
+  @override
+  String get profitDailyPurchasesExcluded => 'ការទិញប្រចាំថ្ងៃ៖ មិនរួមបញ្ចូល';
+
+  @override
+  String get profitDailyPurchasesHint =>
+      'បិទ ប្រសិនបើថ្លៃដើមផលិតផលរួមបញ្ចូលគ្រឿងផ្សំដែលអ្នកបញ្ចូលជាការទិញប្រចាំថ្ងៃរួចហើយ បើមិនដូច្នោះទេ ថ្លៃដើមត្រូវបានរាប់ពីរដង ហើយប្រាក់ចំណេញសុទ្ធទាប។';
+
+  @override
+  String get profitDailyPurchases => 'ការទិញប្រចាំថ្ងៃ';
+
+  @override
+  String get profitEmployeeExpenses => 'ចំណាយបុគ្គលិក';
+
+  @override
+  String get profitExpenses => 'ចំណាយប្រតិបត្តិការ';
+
+  @override
+  String get profitExpensesByCategory => 'ចំណាយតាមប្រភេទ';
+
+  @override
+  String get profitExpensesRecorded => 'ចំណាយដែលបានកត់ត្រា';
+
+  @override
+  String get profitGrossMargin => 'ប្រាក់ចំណេញដុល %';
+
+  @override
+  String get profitGrossProfit => 'ប្រាក់ចំណេញដុល';
+
+  @override
+  String get profitNetMargin => 'ប្រាក់ចំណេញសុទ្ធ %';
+
+  @override
+  String get profitNetProfit => 'ប្រាក់ចំណេញសុទ្ធ';
+
+  @override
+  String get profitNoData => 'មិនមានទិន្នន័យក្នុងរយៈពេលនេះទេ';
+
+  @override
+  String get profitOtherIncome => 'ចំណូលផ្សេងៗ';
+
+  @override
+  String get profitPayroll => 'ប្រាក់ខែបុគ្គលិក';
+
+  @override
+  String get profitRefunds => 'ការសង់ប្រាក់វិញ';
+
+  @override
+  String get profitSalesRevenue => 'ចំណូលពីការលក់';
+
+  @override
+  String get profitSupplierCost => 'ថ្លៃដើមអ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get profitTaxMemo => 'ពន្ធដែលបានប្រមូល (មិនមែនចំណូល)';
+
+  @override
+  String get profitTotalIncome => 'ចំណូលសរុប';
+
+  @override
+  String get purchaseCostBilled => 'តាមវិក្កយបត្រ';
+
+  @override
+  String get purchaseCostByDay => 'តាមថ្ងៃ';
+
+  @override
+  String get purchaseCostBySupplier => 'តាមអ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get purchaseCostCounted => 'រាប់ជាថ្លៃដើម';
+
+  @override
+  String get purchaseCostOutstanding => 'នៅជំពាក់';
+
+  @override
+  String get purchaseCostPaid => 'បានបង់';
+
+  @override
+  String get purchaseCostSupplier => 'អ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get purchaseCostSupplierTotal => 'សរុបអ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get purchaseCostTotal => 'ថ្លៃដើមនៃការទិញសរុប';
+
+  @override
+  String get reportsCogsTitle => 'ថ្លៃដើមទំនិញដែលបានលក់';
+
+  @override
+  String get reportsIncomeTitle => 'ចំណូល';
+
+  @override
+  String get reportsProfitLossTitle => 'ប្រាក់ចំណេញ និងខាតបង់';
+
+  @override
+  String get reportsPurchaseCostTitle => 'ថ្លៃដើមនៃការទិញ';
+
+  @override
+  String get customerManagementReturnedGoods => 'ទំនិញដែលបានប្រគល់វិញ';
+
+  @override
+  String get financeMenuGroup => 'ប្រាក់ចំណេញ និងចំណាយ';
+
+  @override
+  String get reportsHubProfitCostSection => 'ប្រាក់ចំណេញ និងថ្លៃដើម';
+
+  @override
+  String get reportsPurchaseCostSubtitle =>
+      'ថ្លៃដើមនៃការទិញ តាមអ្នកផ្គត់ផ្គង់ និងតាមថ្ងៃ';
+
+  @override
+  String get reportsProfitLossSubtitle =>
+      'ចំណូល ថ្លៃដើម និងប្រាក់ចំណេញក្នុងរយៈពេលមួយ';
+
+  @override
+  String get reportsIncomeSubtitle => 'ចំណូលពីការលក់ និងចំណូលផ្សេងៗ ដាច់ដោយឡែក';
+
+  @override
+  String get reportsCogsSubtitle =>
+      'ថ្លៃដើមទំនិញដែលបានលក់ ពីថ្លៃដើមនៃការលក់នីមួយៗ';
+
+  @override
+  String get financeExpensesSubtitle =>
+      'ថ្លៃជួល ភ្លើង ប្រាក់ខែ ទីផ្សារ និងចំណាយផ្សេងៗ';
+
+  @override
+  String get financeOtherIncomeSubtitle => 'ប្រាក់ចំណូលក្រៅពីការលក់';
+
+  @override
+  String get profitMargin => 'ភាគរយ';
+
+  @override
+  String get creditCollectionTitle => 'ទទួលប្រាក់ពីអតិថិជន';
+
+  @override
+  String get creditCollectionAmount => 'ចំនួនទឹកប្រាក់ដែលបានទទួល';
+
+  @override
+  String get creditCollectionPayAll => 'ទាំងអស់';
+
+  @override
+  String get creditCollectionNote =>
+      'សាច់ប្រាក់ទទួលសងបំណុលដែលមានស្រាប់ ចាប់ពីបំណុលចាស់ជាមុន។ មិនមែនជាចំណូលពីការលក់ថ្មីទេ។';
+
+  @override
+  String get creditCollectionAppliedTitle => 'របៀបដែលនឹងដកបំណុល';
+
+  @override
+  String get creditCollectionOpeningBalance => 'សមតុល្យដើមគ្រា';
+
+  @override
+  String get creditCollectionAfter => 'នៅជំពាក់បន្ទាប់ពីនេះ';
+
+  @override
+  String get creditCollectionConfirm => 'ទទួល';
+
+  @override
+  String creditCollectionExceeds(String amount) {
+    return 'លើសពីចំនួនដែលអតិថិជនជំពាក់ ($amount)';
+  }
+
+  @override
+  String get creditCollectionDone => 'បានទទួលប្រាក់';
+
+  @override
+  String get creditCollectionButton => 'ទទួលប្រាក់';
+
+  @override
+  String get financeStatus => 'ស្ថានភាព';
 }

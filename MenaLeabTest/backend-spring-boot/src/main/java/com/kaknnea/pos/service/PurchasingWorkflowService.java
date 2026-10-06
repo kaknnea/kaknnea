@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.*;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
@@ -916,7 +917,7 @@ public class PurchasingWorkflowService {
         response.setPendingReceipts(toDashboardCount(
                 purchaseOrderRepository.countByStatusIn(List.of("APPROVED", "PARTIALLY_RECEIVED"))));
         response.setUnpaidVendorBills(toDashboardCount(supplierInvoiceRepository.countOpenPayables()));
-        response.setOverdueAp(supplierInvoiceRepository.sumOverdueOpenPayables(LocalDate.now()));
+        response.setOverdueAp(supplierInvoiceRepository.sumOverdueOpenPayables(BusinessTime.today()));
         response.setLowStockItems(lowStockItems.stream().map(item -> {
             PurchasingWorkflowDtos.LowStockItem lowStockItem = new PurchasingWorkflowDtos.LowStockItem();
             lowStockItem.setProductId(item.getProduct().getId());

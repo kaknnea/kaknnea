@@ -7,6 +7,7 @@ import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.PurchaseOrder;
 import com.kaknnea.pos.domain.Sale;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -35,6 +36,34 @@ public final class DocumentNumberUtil {
             return null;
         }
         return normalizeGeneratedNumber(sale.getSaleNumber(), "SR", sale.getId(), Set.of("INV", "SALE", "SR"));
+    }
+
+    /**
+     * The number a sale is shown under on screens and reports: SR-… for a
+     * fully paid (or refunded/voided) receipt sale, INV-… otherwise. One rule
+     * for the Receipts screen and the reports, so the same sale never carries
+     * two different numbers.
+     */
+    public static String displaySaleNumber(Sale sale) {
+        return isSaleReceiptSale(sale) ? saleReceiptNumber(sale) : saleNumber(sale);
+    }
+
+    public static boolean isSaleReceiptSale(Sale sale) {
+        if (sale == null) {
+            return false;
+        }
+        String status = sale.getStatus() == null ? "" : sale.getStatus().toUpperCase(Locale.ROOT);
+        String terms = sale.getPaymentTerms() == null ? "" : sale.getPaymentTerms().toUpperCase(Locale.ROOT);
+        boolean receiptSource = sale.getShift() != null || "CASH".equals(terms);
+        if (!receiptSource || "CREDIT".equals(status) || "DRAFT".equals(status) || "HOLD".equals(status)) {
+            return false;
+        }
+        if ("REFUNDED".equals(status) || "PARTIALLY_REFUNDED".equals(status) || "VOID".equals(status)) {
+            return true;
+        }
+        BigDecimal paid = sale.getPaidAmount() == null ? BigDecimal.ZERO : sale.getPaidAmount();
+        BigDecimal total = sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal();
+        return paid.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(total) >= 0;
     }
 
     public static String heldTicketNumber(Sale sale) {

@@ -18,6 +18,7 @@ import '../services/loyalty_service.dart';
 import '../services/sale_service.dart';
 import '../utils/credit_status.dart';
 import '../utils/customer_list_options.dart';
+import '../widgets/credit_collection_dialog.dart';
 import '../widgets/credit_repayment_dialog.dart';
 import '../widgets/customer_loyalty_card.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
@@ -1393,6 +1394,33 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                 ),
               ),
             ],
+            if (balance > 0) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('collect-payment'),
+                  onPressed: () async {
+                    final result = await showCreditCollectionDialog(
+                      context,
+                      customerId: widget.customerId,
+                      outstanding: balance,
+                    );
+                    if (result != null && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(context.l10n.creditCollectionDone),
+                          backgroundColor: PosTheme.successGreen,
+                        ),
+                      );
+                      _load();
+                    }
+                  },
+                  icon: const Icon(Icons.payments_outlined, size: 18),
+                  label: Text(context.l10n.creditCollectionButton),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1537,7 +1565,9 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
     if (!mounted) return;
 
     final history = (_ledger?.entries ?? const <CreditLedgerEntry>[])
-        .where((e) => e.entryType == 'COLLECTION' && e.saleId == saleId)
+        .where((e) =>
+            (e.entryType == 'COLLECTION' || e.entryType == 'CREDIT_RETURN') &&
+            e.saleId == saleId)
         .toList(); // already newest-first, per the backend's ledger ordering
 
     final cur = watchCurrency(ref);
@@ -1608,9 +1638,12 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                                formatReceiptDate(
-                                    parseBackendTimestamp(h.createdAt) ??
-                                        DateTime.now()),
+                                (h.entryType == 'CREDIT_RETURN'
+                                        ? '${dialogCtx.l10n.customerManagementReturnedGoods} · '
+                                        : '') +
+                                    formatReceiptDate(
+                                        parseBackendTimestamp(h.createdAt) ??
+                                            DateTime.now()),
                                 style: const TextStyle(fontSize: 12)),
                             Text(formatAmount(h.amount.abs(), cur),
                                 style: const TextStyle(

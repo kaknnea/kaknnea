@@ -232,6 +232,22 @@ public class Sale extends BaseEntity {
     @Column(name = "client_ref", length = 64, unique = true)
     private String clientRef;
 
+    /**
+     * Goods returned against a CREDIT sale (see V149): the returned value, tax included.
+     * {@code grandTotal} is already reduced by it, so every grand-total-minus-paid balance
+     * stays right; the original total is {@code grandTotal + creditReturnAmount}.
+     */
+    @Column(name = "credit_return_amount", nullable = false, precision = 18, scale = 2)
+    private BigDecimal creditReturnAmount = BigDecimal.ZERO;
+
+    /** The tax part of {@link #creditReturnAmount}. */
+    @Column(name = "credit_return_tax", nullable = false, precision = 18, scale = 2)
+    private BigDecimal creditReturnTax = BigDecimal.ZERO;
+
+    /** Cash handed back because the customer had paid more than the reduced total. */
+    @Column(name = "credit_return_cash", nullable = false, precision = 18, scale = 2)
+    private BigDecimal creditReturnCash = BigDecimal.ZERO;
+
     @Column(name = "paid_at")
     private Instant paidAt;
 

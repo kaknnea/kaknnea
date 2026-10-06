@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface EmployeeExpenseRepository extends JpaRepository<EmployeeExpense, Long> {
     List<EmployeeExpense> findAllByActiveTrue(Sort sort);
+    List<EmployeeExpense> findAllByActiveTrueAndReferenceIgnoreCase(String reference);
     List<EmployeeExpense> findAllByActiveTrueAndEmployeeId(Long employeeId, Sort sort);
     List<EmployeeExpense> findAllByActiveTrueAndStatus(String status, Sort sort);
 }

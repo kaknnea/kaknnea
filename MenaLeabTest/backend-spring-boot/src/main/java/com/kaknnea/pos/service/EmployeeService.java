@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.*;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.dto.EmployeeDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
 public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final EmployeeExpenseRepository expenseRepository;
+    private final ExpenseRepository ordinaryExpenseRepository;
     private final EmployeeAdvanceRepository advanceRepository;
     private final EmployeeAdvancePaymentRepository advancePaymentRepository;
     private final PayrollRunRepository payrollRunRepository;
@@ -161,7 +163,13 @@ public class EmployeeService {
         row.setReference(request.getReference());
         row.setNote(request.getNote());
         row.setCreatedBy(currentUser());
-        return toExpenseResponse(expenseRepository.save(row));
+        EmployeeDtos.EmployeeExpenseResponse response = toExpenseResponse(expenseRepository.save(row));
+        String ref = row.getReference() == null ? "" : row.getReference().trim();
+        if (!ref.isEmpty() && !ordinaryExpenseRepository.findAllByActiveTrueAndReferenceIgnoreCase(ref).isEmpty()) {
+            response.getWarnings().add("Reference '" + ref + "' is already on an ordinary expense. "
+                    + "Employee claims are counted in Profit & Loss; if this is the same payment it is now counted twice.");
+        }
+        return response;
     }
 
     @Transactional
@@ -570,7 +578,7 @@ public class EmployeeService {
     }
 
     private BigDecimal currentMonthPayroll(Long employeeId) {
-        YearMonth month = YearMonth.now();
+        YearMonth month = YearMonth.from(BusinessTime.today());
         return payrollLineRepository.findAllByEmployeeIdOrderByPayrollRunPayDateDesc(employeeId).stream()
                 .filter(line -> line.getPayrollRun().getPayDate() != null && YearMonth.from(line.getPayrollRun().getPayDate()).equals(month))
                 .map(line -> safe(line.getNetPay())).reduce(BigDecimal.ZERO, BigDecimal::add);

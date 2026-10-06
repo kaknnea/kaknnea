@@ -323,6 +323,83 @@ public class ReportDtos {
         private PurchaseSummaryTotals totals;
     }
 
+    /** One supplier's line of the purchase-cost report. */
+    @Data
+    public static class PurchaseCostSupplierRow {
+        private Long supplierId;
+        private String supplierName;
+        private long purchaseOrders;
+        private long goodsReceipts;
+        private long supplierBills;
+        private BigDecimal orderedValue;
+        private BigDecimal receivedValue;
+        private BigDecimal billedValue;
+        private BigDecimal paidValue;
+        private BigDecimal outstandingValue;
+        /** The part that counts as cost on the chosen basis (billed or received). */
+        private BigDecimal costValue;
+    }
+
+    /** One day of the purchase-cost report. */
+    @Data
+    public static class PurchaseCostDayRow {
+        private LocalDate date;
+        private BigDecimal supplierCost;
+        private long dailyPurchaseCount;
+        private BigDecimal dailyPurchases;
+        private BigDecimal totalCost;
+    }
+
+    @Data
+    public static class PurchaseCostTotals {
+        private long suppliers;
+        private BigDecimal orderedValue;
+        private BigDecimal receivedValue;
+        private BigDecimal billedValue;
+        private BigDecimal paidValue;
+        private BigDecimal outstandingValue;
+        private BigDecimal supplierCost;
+        private long dailyPurchaseCount;
+        private BigDecimal dailyPurchases;
+        /** Supplier cost + daily purchases. */
+        private BigDecimal totalPurchaseCost;
+        /** Goods sent back to suppliers in the period (POSTED purchase returns, by return date). */
+        private BigDecimal purchaseReturns;
+        /** totalPurchaseCost - purchaseReturns. Still purchase cost, not COGS. */
+        private BigDecimal netPurchaseCost;
+    }
+
+    @Data
+    public static class PurchaseCostReportResponse {
+        private LocalDate fromDate;
+        private LocalDate toDate;
+        private String costBasis;
+        private List<PurchaseCostSupplierRow> suppliers;
+        private List<PurchaseCostDayRow> daily;
+        /** Item-level purchase cost on the chosen basis, plus daily purchases. This is PURCHASE cost, not COGS. */
+        private List<PurchaseCostLineRow> lines;
+        private PurchaseCostTotals totals;
+    }
+
+    /** One purchased item: a supplier bill line, a goods-receipt line, or a daily purchase. */
+    @Data
+    public static class PurchaseCostLineRow {
+        private LocalDate date;
+        /** BILL, GRN or DAILY. */
+        private String documentType;
+        private String documentNumber;
+        private Long supplierId;
+        private String supplierName;
+        /** For a BILL line: the goods receipt it is linked to, if any. */
+        private String goodsReceiptNumber;
+        private Long productId;
+        private String productName;
+        private String sku;
+        private BigDecimal quantity;
+        private BigDecimal unitCost;
+        private BigDecimal totalCost;
+    }
+
     @Data
     public static class PaymentMovementRow {
         private LocalDate date;
@@ -410,88 +487,18 @@ public class ReportDtos {
         private List<SalesSummaryFilterOption> methods;
         private List<ExpenseReportRow> rows;
         private List<ExpenseCategorySummary> byCategory;
+        private List<ExpensePeriodSummary> byPaymentMethod;
+        private List<ExpensePeriodSummary> byDay;
+        private List<ExpensePeriodSummary> byMonth;
         private ExpenseReportTotals totals;
     }
 
+    /** Expense total for one bucket: a payment method (key = method), a day (yyyy-MM-dd) or a month (yyyy-MM). */
     @Data
-    public static class ProfitLossInvoiceRow {
-        private Long saleId;
-        private String invoiceNumber;
-        private LocalDate invoiceDate;
-        private String customerName;
-        private String status;
-        private String paymentMethod;
-        private BigDecimal grossAmount;
-        private BigDecimal discountAmount;
-        private BigDecimal taxAmount;
-        private BigDecimal netAmount;
-        private BigDecimal paidAmount;
-        private BigDecimal balance;
-    }
-
-    @Data
-    public static class ProfitLossExpenseRow {
-        private Long expenseId;
-        private LocalDate expenseDate;
-        private String expenseNumber;
-        private String categoryNameEn;
-        private String categoryNameKm;
-        private String description;
-        private String paymentMethod;
-        private String reference;
-        private BigDecimal amount;
-    }
-
-    @Data
-    public static class ProfitLossOtherIncomeRow {
-        private Long incomeId;
-        private LocalDate incomeDate;
-        private String incomeNumber;
-        private String categoryNameEn;
-        private String categoryNameKm;
-        private String payerName;
-        private String description;
-        private String paymentMethod;
-        private String reference;
-        private BigDecimal amount;
-    }
-
-    @Data
-    public static class ProfitLossDailyRow {
-        private LocalDate date;
-        private long invoiceCount;
-        private BigDecimal salesAmount;
-        private BigDecimal expenseAmount;
-        private BigDecimal profitAmount;
-    }
-
-    @Data
-    public static class ProfitLossTotals {
-        private long invoiceCount;
-        private BigDecimal totalGrossSales;
-        private BigDecimal totalDiscount;
-        private BigDecimal totalTax;
-        private BigDecimal totalNetSales;
-        private BigDecimal totalPaidAmount;
-        private BigDecimal totalBalance;
-        private BigDecimal totalOtherIncome;
-        private BigDecimal totalIncome;
-        private BigDecimal totalDirectCost;
-        private BigDecimal grossProfit;
-        private BigDecimal totalPayrollExpense;
-        private BigDecimal totalExpenses;
-        private BigDecimal netProfit;
-    }
-
-    @Data
-    public static class ProfitLossReportResponse {
-        private LocalDate fromDate;
-        private LocalDate toDate;
-        private List<ProfitLossDailyRow> daily;
-        private List<ProfitLossInvoiceRow> invoices;
-        private List<ProfitLossOtherIncomeRow> otherIncomes;
-        private List<ProfitLossExpenseRow> expenses;
-        private ProfitLossTotals totals;
+    public static class ExpensePeriodSummary {
+        private String key;
+        private BigDecimal totalAmount;
+        private long count;
     }
 
     // EOD Owner Report DTOs
@@ -571,10 +578,20 @@ public class ReportDtos {
         private String nameEn;
         private String nameKm;
         private String sku;
+        private String categoryNameEn;
+        private String categoryNameKm;
         private BigDecimal quantitySold;
         private BigDecimal grossSales;
         private BigDecimal discount;
         private BigDecimal netSales;
+        /** Revenue for profit purposes: after invoice discounts, tax excluded. */
+        private BigDecimal revenue;
+        /** Cost of goods sold from each line's frozen cost; lines with no recorded cost add nothing. */
+        private BigDecimal cogs;
+        private BigDecimal grossProfit;
+        private BigDecimal grossMarginPercent;
+        /** Sale lines with no recorded cost (sold before cost snapshots): COGS and profit are then incomplete. */
+        private int uncostedLines;
     }
 
     // Sales by Modifier

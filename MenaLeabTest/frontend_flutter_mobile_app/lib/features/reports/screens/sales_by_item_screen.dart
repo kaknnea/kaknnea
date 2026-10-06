@@ -371,6 +371,37 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      _chip(
+                        context.l10n.profitCogs,
+                        formatAmount(r.cogs, curCode),
+                      ),
+                      const SizedBox(width: 8),
+                      _chip(
+                        context.l10n.profitGrossProfit,
+                        formatAmount(r.grossProfit, curCode),
+                        bold: true,
+                      ),
+                      const SizedBox(width: 8),
+                      _chip(
+                        context.l10n.profitMargin,
+                        '${r.grossMarginPercent.toStringAsFixed(1)}%',
+                      ),
+                    ],
+                  ),
+                  if (r.uncostedLines > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '${context.l10n.cogsCostUnknown}: ${r.uncostedLines}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: PosTheme.warningAmber,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

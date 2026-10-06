@@ -1668,7 +1668,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   // SaleService.refund's guard) — this used to only show
                   // for PAID (or the dead 'COMPLETED' status), which hid a
                   // real, already-supported action.
+                  // A CREDIT sale can be refunded too: the backend cancels debt
+                  // first and only hands back cash already paid beyond that.
                   if (receipt.status == 'PAID' ||
+                      receipt.status == 'CREDIT' ||
                       receipt.status == 'PARTIALLY_REFUNDED')
                     TextButton.icon(
                       onPressed: () => _showRefundDialog(context, receipt),
@@ -1994,6 +1997,14 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     '${context.l10n.receiptsScreenRefundTotalLine(formatAmount(receipt.total, cur))}'
                     '${receipt.refundedAmount > 0 ? '\n${context.l10n.receiptsScreenRefundAlreadyRefundedLine(formatAmount(receipt.refundedAmount, cur))}' : ''}'
                     '\n${context.l10n.receiptsScreenRefundAmountLine(formatAmount(remaining, cur))}',
+                  ),
+                  const SizedBox(height: 8),
+                  // The refund is money only: no stock comes back, so COGS stays.
+                  Text(
+                    context.l10n.receiptsScreenRefundAmountOnlyNotice,
+                    key: const ValueKey('refund-amount-only-notice'),
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
                   TextField(

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.kaknnea.pos.util.BusinessTime;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kaknnea.pos.domain.RecurringInvoiceTemplate;
 import com.kaknnea.pos.dto.RecurringInvoiceDtos;
@@ -60,7 +61,7 @@ public class RecurringInvoiceService {
     public RecurringInvoiceDtos.TemplateResponse create(RecurringInvoiceDtos.CreateRequest request) {
         var template = new RecurringInvoiceTemplate();
         applyCreateRequest(template, request);
-        template.setNextRunDate(parseDate(request.getNextRunDate(), LocalDate.now()));
+        template.setNextRunDate(parseDate(request.getNextRunDate(), BusinessTime.today()));
         if (request.getEndDate() != null) {
             template.setEndDate(parseDate(request.getEndDate(), null));
         }
@@ -123,7 +124,7 @@ public class RecurringInvoiceService {
     @Transactional
     public int generateDueInvoices() {
         List<RecurringInvoiceTemplate> dueTemplates = templateRepository
-                .findByActiveTrueAndNextRunDateLessThanEqual(LocalDate.now());
+                .findByActiveTrueAndNextRunDateLessThanEqual(BusinessTime.today());
 
         int generated = 0;
         for (var template : dueTemplates) {
@@ -145,7 +146,7 @@ public class RecurringInvoiceService {
         var request = new SaleDtos.SaleCreateRequest();
         request.setCustomerId(template.getCustomerId());
         request.setDisplayName(template.getDisplayName());
-        request.setOrderDate(LocalDate.now().toString());
+        request.setOrderDate(BusinessTime.today().toString());
         request.setDeliveryDate(template.getNextRunDate().toString());
         request.setPaymentTerms(template.getPaymentTerms());
         request.setDeliveryCharge(template.getDeliveryCharge());
@@ -240,7 +241,7 @@ public class RecurringInvoiceService {
     }
 
     private boolean shouldDeactivate(RecurringInvoiceTemplate template) {
-        if (template.getEndDate() != null && LocalDate.now().isAfter(template.getEndDate())) {
+        if (template.getEndDate() != null && BusinessTime.today().isAfter(template.getEndDate())) {
             return true;
         }
         if (template.getMaxOccurrences() != null && template.getOccurrencesCount() >= template.getMaxOccurrences()) {

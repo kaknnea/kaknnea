@@ -1,11 +1,13 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Expense;
+import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.domain.ExpenseCategory;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.ExpenseDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.ExpenseCategoryRepository;
+import com.kaknnea.pos.repository.EmployeeExpenseRepository;
 import com.kaknnea.pos.repository.ExpenseRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.util.SecurityUtil;
@@ -28,6 +30,7 @@ public class ExpenseService {
     private final ExpenseRepository expenseRepository;
     private final ExpenseCategoryRepository categoryRepository;
     private final UserRepository userRepository;
+    private final EmployeeExpenseRepository employeeExpenseRepository;
 
     // ── Categories ────────────────────────────────────────────────────────────
 
@@ -115,7 +118,7 @@ public class ExpenseService {
         Expense saved = expenseRepository.save(expense);
         // Generate expense number after save
         saved.setExpenseNumber("EXP-" + String.format("%06d", saved.getId()));
-        return toResponse(expenseRepository.save(saved));
+        return withWarnings(toResponse(expenseRepository.save(saved)));
     }
 
     @Transactional
@@ -132,7 +135,7 @@ public class ExpenseService {
         expense.setPaymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : "CASH");
         expense.setReference(request.getReference());
         expense.setNote(request.getNote());
-        return toResponse(expenseRepository.save(expense));
+        return withWarnings(toResponse(expenseRepository.save(expense)));
     }
 
     @Transactional
@@ -166,7 +169,7 @@ public class ExpenseService {
 
     @Transactional(readOnly = true)
     public ExpenseDtos.ExpenseSummary summary() {
-        YearMonth thisMonth = YearMonth.now();
+        YearMonth thisMonth = YearMonth.from(BusinessTime.today());
         YearMonth lastMonth = thisMonth.minusMonths(1);
 
         BigDecimal totalThisMonth = expenseRepository.sumAmountByDateRange(
@@ -207,6 +210,21 @@ public class ExpenseService {
         r.setColor(cat.getColor());
         r.setActive(cat.isActive());
         return r;
+    }
+
+    /**
+     * Profit &amp; Loss already counts approved/paid employee claims, so the same money
+     * typed again here would be expensed twice. There is no claim id on an expense, so the
+     * only stable link is a reference the user typed on both. When one matches, warn;
+     * never block - amount + date alone is not proof (two real expenses can share both).
+     */
+    private ExpenseDtos.ExpenseResponse withWarnings(ExpenseDtos.ExpenseResponse response) {
+        String ref = response.getReference() == null ? "" : response.getReference().trim();
+        if (!ref.isEmpty() && !employeeExpenseRepository.findAllByActiveTrueAndReferenceIgnoreCase(ref).isEmpty()) {
+            response.getWarnings().add("Reference '" + ref + "' is already on an employee expense claim. "
+                    + "Employee claims are counted in Profit & Loss; if this is the same payment it is now counted twice.");
+        }
+        return response;
     }
 
     private ExpenseDtos.ExpenseResponse toResponse(Expense e) {

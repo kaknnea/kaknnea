@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import java.math.BigDecimal;
+import com.kaknnea.pos.util.BusinessTime;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -169,7 +170,7 @@ public class SaleService {
             sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
         }
 
-        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), LocalDate.now()));
+        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), BusinessTime.today()));
         sale.setDeliveryDate(parseDate(request.getDeliveryDate()));
         sale.setPaymentTerms(resolvePaymentTerms(request.getPaymentTerms(), sale.getCustomer()));
         sale.setDeliveryCharge(safeAmount(request.getDeliveryCharge()));
@@ -396,7 +397,7 @@ public class SaleService {
         } else {
             sale.setCustomer(null);
         }
-        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), sale.getOrderDate() != null ? sale.getOrderDate() : LocalDate.now()));
+        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), sale.getOrderDate() != null ? sale.getOrderDate() : BusinessTime.today()));
         sale.setDeliveryDate(parseDate(request.getDeliveryDate()));
         sale.setPaymentTerms(resolvePaymentTerms(request.getPaymentTerms(), sale.getCustomer()));
         sale.setDeliveryCharge(safeAmount(request.getDeliveryCharge()));
@@ -487,6 +488,10 @@ public class SaleService {
             // traceable. Cancel via refund instead, which preserves history.
             throw new ApiException("Cannot void a credit sale with recorded repayments — refund instead");
         }
+        requireNoRecordedPayments(sale);
+        // A sale whose stock was already deducted (credit, or paid) must give it back: otherwise the
+        // sale vanishes from revenue and COGS but the goods stay written off.
+        restoreDeductedStock(sale);
         sale.setStatus("VOID");
         if (reason != null && !reason.isBlank()) {
             sale.setNote(reason);
@@ -529,6 +534,22 @@ public class SaleService {
     }
 
     /**
+     * A void only flips the sale and returns stock; it never reverses payments. So a sale that
+     * has taken money (PAID, partially paid, or any Payment row) must not be voided - it would
+     * read VOID while the payment still counts in cash and collections. Refunding is the path
+     * that reverses the payment.
+     */
+    private void requireNoRecordedPayments(Sale sale) {
+        String status = sale.getStatus();
+        boolean paidStatus = "PAID".equals(status) || "REFUNDED".equals(status) || "PARTIALLY_REFUNDED".equals(status);
+        boolean hasPaidAmount = sale.getPaidAmount() != null && sale.getPaidAmount().compareTo(BigDecimal.ZERO) > 0;
+        boolean hasPaymentRows = sale.getId() != null && paymentRepository.countBySaleId(sale.getId()) > 0;
+        if (paidStatus || hasPaidAmount || hasPaymentRows) {
+            throw new ApiException("Cannot void a sale that has recorded payments — refund it instead so the payment is reversed");
+        }
+    }
+
+    /**
      * Reverses a mistaken cancellation — the inverse of {@link #voidSale}/
      * {@link HeldTicketService#softDelete}, for a cashier who voided/deleted
      * a ticket by accident and wants to bring it back editable exactly as
@@ -563,7 +584,8 @@ public class SaleService {
         if (!"VOID".equals(sale.getStatus())) {
             throw new ApiException("Only a voided ticket can be restored");
         }
-        if (sale.isStockApplied()) {
+        if (sale.isStockApplied() || sale.getCreditIssuedAt() != null
+                || (sale.getPaidAmount() != null && sale.getPaidAmount().signum() > 0)) {
             throw new ApiException("This order was already paid before being cancelled — it can't be restored");
         }
         verifyRestoreApproval(request);
@@ -607,6 +629,7 @@ public class SaleService {
     @Transactional
     public SaleDtos.SaleResponse deleteSale(Long id, String reason) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireNoRecordedPayments(sale);
         sale.setStatus("VOID");
         String deleteReason = reason != null && !reason.isBlank() ? reason : "Deleted by user";
         sale.setNote(deleteReason);
@@ -1671,7 +1694,7 @@ public class SaleService {
 
         // Cashier-supplied due/expiration dates, if any — validated before any
         // balance mutation so an invalid request never partially applies.
-        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        LocalDate today = BusinessTime.today();
         LocalDate dueDate = null;
         LocalDate expiresAtDate = null;
         String notes = null;
@@ -1718,7 +1741,7 @@ public class SaleService {
         creditAccountRepository.save(account);
 
         Instant now = Instant.now();
-        ZoneId zone = ZoneId.systemDefault();
+        ZoneId zone = BusinessTime.ZONE;
         if (dueDate != null) {
             sale.setCreditDueAt(dueDate.atStartOfDay(zone).toInstant());
             sale.setCreditTermDays((int) ChronoUnit.DAYS.between(today, dueDate));
@@ -1815,10 +1838,10 @@ public class SaleService {
         }
 
         int termDays = parseCreditTermDays(sale.getPaymentTerms());
-        LocalDate baseDate = sale.getOrderDate() != null ? sale.getOrderDate() : LocalDate.now();
+        LocalDate baseDate = sale.getOrderDate() != null ? sale.getOrderDate() : BusinessTime.today();
         Instant dueAt = baseDate.plusDays(Math.max(0, termDays))
                 .atTime(LocalTime.MAX)
-                .atZone(ZoneId.systemDefault())
+                .atZone(BusinessTime.ZONE)
                 .toInstant();
 
         sale.setCreditIssuedAt(sale.getCreditIssuedAt() != null ? sale.getCreditIssuedAt() : Instant.now());
@@ -1836,9 +1859,15 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse refund(Long id, SaleDtos.RefundRequest request) {
-        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        // Row lock: two refunds of the same sale (double click, two terminals) take turns, and the
+        // second one sees the first one's reduced totals — so the limits below are enforced
+        // transactionally, not by whatever the screen last displayed.
+        Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        if ("CREDIT".equals(sale.getStatus())) {
+            return refundCreditSale(sale, request);
+        }
         if (!"PAID".equals(sale.getStatus()) && !"PARTIALLY_REFUNDED".equals(sale.getStatus())) {
-            throw new ApiException("Only paid sales can be refunded");
+            throw new ApiException("Only paid or credit sales can be refunded");
         }
         BigDecimal refundAmount = request.getAmount() != null ? request.getAmount() : calculateRefundAmount(sale, request);
         if (refundAmount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -1888,6 +1917,100 @@ public class SaleService {
                     saved.getShift(),
                     "REFUND_CASH",
                     refundAmount.negate(),
+                    request.getReason() != null ? request.getReason() : "Cash refund",
+                    saved,
+                    actor);
+        }
+        return toResponse(saved);
+    }
+
+    /**
+     * Goods returned from a sale the customer still owes for (status CREDIT).
+     *
+     * <p>The returned value first cancels debt, because that is what the customer owes; only what
+     * they had already paid beyond the reduced total goes back as cash:
+     * <pre>
+     *   newTotal   = grandTotal - returnedValue        (never below 0)
+     *   cashRefund = max(0, paidAmount - newTotal)
+     * </pre>
+     * {@code grandTotal}/{@code totalAmount}/{@code taxAmount} are reduced by the returned value (the
+     * original is kept in {@code credit_return_*}, see V149), so every balance computed as
+     * "grand total - paid" — customer balance, AR, credit ledger — is right with no further change, and
+     * never goes negative. Revenue and COGS reverse for the returned quantity exactly like any refund
+     * (see {@link SaleFinancials}); the cash refund is a REFUNDED payment like a normal refund.
+     *
+     * <p>If nothing is owed any more the sale becomes REFUNDED (all of it returned) or
+     * PARTIALLY_REFUNDED (settled); otherwise it stays CREDIT with the smaller debt.
+     */
+    private SaleDtos.SaleResponse refundCreditSale(Sale sale, SaleDtos.RefundRequest request) {
+        BigDecimal grand = sale.getGrandTotal();
+        BigDecimal returned = request.getAmount() != null ? request.getAmount() : calculateRefundAmount(sale, request);
+        if (returned.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException("Refund amount must be greater than zero");
+        }
+        if (returned.compareTo(grand) > 0) {
+            throw new ApiException("Refund exceeds the sale total");
+        }
+        BigDecimal paid = sale.getPaidAmount() == null ? BigDecimal.ZERO : sale.getPaidAmount();
+        BigDecimal newTotal = grand.subtract(returned);
+        BigDecimal cashRefund = paid.subtract(newTotal).max(BigDecimal.ZERO);
+
+        Shift refundShift = resolveShiftForSaleProcessing(sale);
+        boolean approvalRequired = requiresRefundApproval(sale, request, returned);
+        User approvingManager = approvalRequired ? verifyRefundApproval(request) : null;
+
+        BigDecimal taxPart = grand.signum() == 0
+                ? BigDecimal.ZERO
+                : returned.multiply(sale.getTaxAmount()).divide(grand, 2, RoundingMode.HALF_UP);
+
+        if (cashRefund.signum() > 0) {
+            Payment payment = new Payment();
+            payment.setSale(sale);
+            payment.setCustomer(sale.getCustomer());
+            payment.setShift(refundShift);
+            payment.setStore(resolveSaleStore(sale));
+            payment.setMethod(normalizePaymentMethod(request.getMethod()));
+            payment.setPaymentMethod(toPaymentEnum(request.getMethod()));
+            payment.setStatus(Payment.PaymentStatus.REFUNDED);
+            payment.setNotes(buildRefundNotes(request, approvingManager));
+            payment.setAmount(cashRefund.negate());
+            paymentRepository.save(payment);
+            sale.setPaidAmount(paid.subtract(cashRefund));
+        }
+        if (sale.getShift() == null && refundShift != null) {
+            sale.setShift(refundShift);
+        }
+
+        sale.setCreditReturnAmount(sale.getCreditReturnAmount().add(returned));
+        sale.setCreditReturnTax(sale.getCreditReturnTax().add(taxPart));
+        sale.setCreditReturnCash(sale.getCreditReturnCash().add(cashRefund));
+        sale.setGrandTotal(newTotal);
+        sale.setTotalAmount(newTotal);
+        sale.setTaxAmount(sale.getTaxAmount().subtract(taxPart).max(BigDecimal.ZERO));
+
+        applyReturnStock(sale, request.getLines());
+
+        boolean allReturned = newTotal.signum() == 0;
+        boolean settled = sale.getPaidAmount().compareTo(newTotal) >= 0;
+        if (allReturned) {
+            sale.setStatus("REFUNDED");
+        } else if (settled) {
+            sale.setStatus("PARTIALLY_REFUNDED");
+        }
+        loyaltyService.reverseForRefund(sale, allReturned);
+
+        Sale saved = saleRepository.save(sale);
+        if (saved.getCustomer() != null) {
+            creditCollectionService.syncBalanceForCustomer(saved.getCustomer().getId());
+        }
+        var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        auditService.log(actor, "SALE_CREDIT_REFUND", "Sale", String.valueOf(saved.getId()), null,
+                "Returned=" + returned + ", cashRefund=" + cashRefund + ", status=" + saved.getStatus());
+        if (cashRefund.signum() > 0 && "CASH".equalsIgnoreCase(request.getMethod())) {
+            cashEventService.recordInternal(
+                    saved.getShift(),
+                    "REFUND_CASH",
+                    cashRefund.negate(),
                     request.getReason() != null ? request.getReason() : "Cash refund",
                     saved,
                     actor);
@@ -2036,6 +2159,9 @@ public class SaleService {
             if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
+            // Same transaction as the stock deduction below: the cost snapshot
+            // and the stock movement either both persist or both roll back.
+            snapshotLineCost(line, remainingToDeduct);
             if (isAssembledBundle(line.getProduct())) {
                 for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
                     if (!component.getComponentProduct().isTrackInventory()) {
@@ -2056,6 +2182,43 @@ public class SaleService {
             line.setStockDeductedQuantity(safeLineQuantity(line.getStockDeductedQuantity()).add(remainingToDeduct));
         }
         sale.setStockApplied(isStockFullyDeducted(sale));
+    }
+
+    /**
+     * Freezes the cost of what this deduction consumes onto the line (see
+     * {@link SaleLine#getCostPriceAtSale}). The system's only cost mechanism is
+     * the weighted-average {@code Product.cost} (per STOCK unit), so that is what
+     * is captured — this is NOT FIFO or cost layers. Products that don't track
+     * inventory have no weighted average; their configured {@code Product.cost}
+     * (per sale unit) is used. Assembled bundles cost the sum of their components.
+     *
+     * <p>When a line is deducted in several steps (deferred delivery) the
+     * snapshot becomes the quantity-weighted mean of the steps. If an earlier
+     * step has no recorded cost the snapshot stays NULL rather than guessing.
+     */
+    private void snapshotLineCost(SaleLine line, BigDecimal saleQtyBeingDeducted) {
+        BigDecimal previouslyDeducted = safeLineQuantity(line.getStockDeductedQuantity());
+        Product product = line.getProduct();
+        BigDecimal totalCost;
+        if (isAssembledBundle(product)) {
+            totalCost = BigDecimal.ZERO;
+            for (ProductBundleComponent component : product.getBundleComponents()) {
+                Product componentProduct = component.getComponentProduct();
+                BigDecimal componentSaleQty = saleQtyBeingDeducted.multiply(component.getComponentQuantity());
+                totalCost = totalCost.add(componentCost(componentProduct, componentSaleQty));
+            }
+        } else {
+            totalCost = componentCost(product, saleQtyBeingDeducted);
+        }
+        line.setCostPriceAtSale(SaleCostMath.mergeUnitCost(
+                line.getCostPriceAtSale(), previouslyDeducted, totalCost, saleQtyBeingDeducted));
+    }
+
+    /** Cost of {@code saleQty} sale-units of {@code product}: stock-unit cost x stock-unit quantity when tracked. */
+    private BigDecimal componentCost(Product product, BigDecimal saleQty) {
+        BigDecimal unitCost = product.getCost() == null ? BigDecimal.ZERO : product.getCost();
+        BigDecimal qty = product.isTrackInventory() ? toStockUnitQuantity(product, saleQty) : saleQty;
+        return unitCost.multiply(qty);
     }
 
     /**
@@ -2248,6 +2411,36 @@ public class SaleService {
         sale.setStockApplied(isStockFullyDeducted(sale));
     }
 
+    /**
+     * Puts back, as RETURN movements, whatever stock this sale still has deducted — what
+     * {@link #applyStockForSale} took, less anything already returned by a refund — and clears the
+     * markers so the same stock can't be returned twice. A no-op for a ticket that never deducted any.
+     */
+    private void restoreDeductedStock(Sale sale) {
+        if (!sale.isStockApplied()
+                && sale.getLines().stream().noneMatch(l -> safeLineQuantity(l.getStockDeductedQuantity()).signum() > 0)) {
+            return;
+        }
+        for (SaleLine line : sale.getLines()) {
+            BigDecimal deducted = safeLineQuantity(line.getStockDeductedQuantity());
+            if (deducted.signum() <= 0) {
+                continue;
+            }
+            if (isAssembledBundle(line.getProduct())) {
+                for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
+                    if (component.getComponentProduct().isTrackInventory()) {
+                        reverseStockMovement(line.getProduct(), component.getComponentProduct(),
+                                deducted.multiply(component.getComponentQuantity()), "RETURN", "Void", sale);
+                    }
+                }
+            } else if (line.getProduct().isTrackInventory()) {
+                reverseStockMovement(line.getProduct(), line.getProduct(), deducted, "RETURN", "Void", sale);
+            }
+            line.setStockDeductedQuantity(BigDecimal.ZERO);
+        }
+        sale.setStockApplied(false);
+    }
+
     private boolean isAssembledBundle(Product product) {
         return "BUNDLE".equals(product.getProductType()) && "ASSEMBLED_ON_SALE".equals(product.getBundleMode());
     }
@@ -2391,7 +2584,7 @@ public class SaleService {
             sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
         }
 
-        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), LocalDate.now()));
+        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), BusinessTime.today()));
         sale.setDeliveryDate(parseDate(request.getDeliveryDate()));
         sale.setPaymentTerms(resolvePaymentTerms(request.getPaymentTerms(), sale.getCustomer()));
         sale.setDeliveryCharge(safeAmount(request.getDeliveryCharge()));
@@ -2401,7 +2594,7 @@ public class SaleService {
         // Parse estimate expiry (default 30 days)
         LocalDate expiry = parseDate(request.getEstimateExpiryDate());
         if (expiry == null) {
-            expiry = LocalDate.now().plusDays(30);
+            expiry = BusinessTime.today().plusDays(30);
         }
         sale.setEstimateExpiryDate(expiry);
 
@@ -2546,7 +2739,7 @@ public class SaleService {
         sale.setDisplayName(estimate.getDisplayName());
         sale.setCustomer(estimate.getCustomer());
         sale.setCreatedBy(estimate.getCreatedBy());
-        sale.setOrderDate(LocalDate.now());
+        sale.setOrderDate(BusinessTime.today());
         sale.setDeliveryDate(estimate.getDeliveryDate());
         sale.setPaymentTerms(estimate.getPaymentTerms());
         sale.setDeliveryCharge(estimate.getDeliveryCharge());
@@ -2882,27 +3075,7 @@ public class SaleService {
     }
 
     private String displaySaleNumber(Sale sale) {
-        return isSaleReceiptSale(sale)
-                ? DocumentNumberUtil.saleReceiptNumber(sale)
-                : DocumentNumberUtil.saleNumber(sale);
-    }
-
-    private boolean isSaleReceiptSale(Sale sale) {
-        if (sale == null) {
-            return false;
-        }
-        String status = sale.getStatus() == null ? "" : sale.getStatus().toUpperCase(Locale.ROOT);
-        String terms = sale.getPaymentTerms() == null ? "" : sale.getPaymentTerms().toUpperCase(Locale.ROOT);
-        boolean receiptSource = sale.getShift() != null || "CASH".equals(terms);
-        if (!receiptSource || "CREDIT".equals(status) || "DRAFT".equals(status) || "HOLD".equals(status)) {
-            return false;
-        }
-        if ("REFUNDED".equals(status) || "PARTIALLY_REFUNDED".equals(status) || "VOID".equals(status)) {
-            return true;
-        }
-        BigDecimal paid = sale.getPaidAmount() == null ? BigDecimal.ZERO : sale.getPaidAmount();
-        BigDecimal total = sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal();
-        return paid.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(total) >= 0;
+        return DocumentNumberUtil.displaySaleNumber(sale);
     }
 
     @Transactional(readOnly = true)

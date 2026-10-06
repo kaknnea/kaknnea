@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
+import '../../../core/utils/financial_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import 'drawer_shell.dart';
 
@@ -114,6 +115,9 @@ class PosDrawer extends ConsumerWidget {
     // staff never see a tile that would 403.
     final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
     final isManager = roles.contains('OWNER') || roles.contains('MANAGER');
+    // Financial reports follow the backend's REPORTS_VIEW rule, so an accountant sees them too.
+    final canViewFinancial =
+        FinancialAccess.canViewFinancialReports(ref.watch(currentUserProvider));
 
     final inventory = _Group(
       'inventory-management',
@@ -137,6 +141,10 @@ class PosDrawer extends ConsumerWidget {
             'inventory-history'),
         _Entry(Icons.attach_money_rounded, l10n.posDrawerInventoryValuation,
             'inventory-valuation'),
+        _Entry(Icons.shopping_basket_outlined, l10n.posDrawerDailyPurchases,
+            'daily-purchases'),
+        _Entry(Icons.insights_outlined, l10n.posDrawerInventorySummary,
+            'inventory-summary'),
       ],
     );
     final receipts =
@@ -163,6 +171,21 @@ class PosDrawer extends ConsumerWidget {
           'report-sales-by-modifier'),
       _Entry(Icons.discount_rounded, l10n.reportsDiscounts, 'report-discounts'),
       _Entry(Icons.request_quote_rounded, l10n.reportsTaxes, 'report-taxes'),
+      // Financial figures: REPORTS_VIEW (Owner / Manager / Accountant), like the backend's own guard.
+      if (canViewFinancial) ...[
+        _Entry(Icons.trending_up_rounded, l10n.reportsProfitLossTitle,
+            'report-profit-loss'),
+        _Entry(Icons.point_of_sale_rounded, l10n.reportsIncomeTitle,
+            'report-income'),
+        _Entry(
+            Icons.inventory_2_outlined, l10n.reportsCogsTitle, 'report-cogs'),
+        _Entry(Icons.local_shipping_outlined, l10n.reportsPurchaseCostTitle,
+            'report-purchase-cost'),
+        _Entry(
+            Icons.receipt_long_outlined, l10n.financeExpensesTitle, 'expenses'),
+        _Entry(Icons.savings_outlined, l10n.financeOtherIncomeTitle,
+            'other-income'),
+      ],
     ]);
     final items = _Group('items', Icons.sell_rounded, l10n.navItems, [
       _Entry(Icons.list_alt_rounded, l10n.posDrawerItemList, 'items'),

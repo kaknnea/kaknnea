@@ -6,9 +6,11 @@ import '../../core/providers/company_provider.dart';
 import '../../core/providers/language_provider.dart';
 import '../../core/utils/l10n_extensions.dart';
 import '../auth/widgets/server_address_sheet.dart';
+import '../inventory/screens/daily_purchases_screen.dart';
 import '../inventory/screens/inventory_counts_screen.dart';
 import '../inventory/screens/inventory_history_screen.dart';
 import '../inventory/screens/inventory_hub_screen.dart';
+import '../inventory/screens/inventory_summary_screen.dart';
 import '../inventory/screens/inventory_valuation_screen.dart';
 import '../inventory/screens/productions_screen.dart';
 import '../inventory/screens/purchase_orders_screen.dart';
@@ -197,6 +199,11 @@ class MorePage extends ConsumerWidget {
               sub(
                 l10n.posDrawerInventoryValuation,
                 const InventoryValuationScreen(),
+              ),
+              sub(l10n.posDrawerDailyPurchases, const DailyPurchasesScreen()),
+              sub(
+                l10n.posDrawerInventorySummary,
+                const InventorySummaryScreen(),
               ),
             ],
           ),

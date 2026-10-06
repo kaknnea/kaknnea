@@ -38,6 +38,10 @@ public class FinanceDtos {
         private BigDecimal grandTotal;
         private BigDecimal paidAmount;
         private BigDecimal outstandingAmount;
+        /** Goods returned against this sale that cancelled part of the debt (already out of grandTotal). */
+        private BigDecimal returnedAmount;
+        /** When the customer last paid toward this sale (a repayment), or null if never. */
+        private String lastPaymentAt;
         private int ageDays;
     }
 

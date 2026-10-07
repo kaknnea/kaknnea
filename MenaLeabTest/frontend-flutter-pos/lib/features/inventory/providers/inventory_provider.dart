@@ -194,6 +194,24 @@ class PurchaseOrdersNotifier
     await _service.transitionPurchaseOrder(id, action);
     await loadOrders();
   }
+
+  /// Receives goods against [order] and reloads the list so its status
+  /// (PARTIALLY_RECEIVED / RECEIVED) and received quantities are current.
+  /// Returns the goods receipt's reference number.
+  Future<String?> receiveGoods(
+    PurchaseOrder order,
+    List<GoodsReceiptLineInput> lines, {
+    String? notes,
+  }) async {
+    final reference = await _service.receiveGoods(
+      purchaseOrderId: order.id!,
+      storeId: order.storeId,
+      notes: notes,
+      lines: lines,
+    );
+    await loadOrders();
+    return reference;
+  }
 }
 
 // ─────────────────────────────────────────────────────────────

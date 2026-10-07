@@ -41,6 +41,9 @@ class ReportServiceTest {
     @Mock
     private ShiftRepository shiftRepository;
 
+    @Mock
+    private ShiftCashService shiftCashService;
+
     @InjectMocks
     private ReportService reportService;
 
@@ -72,6 +75,10 @@ class ReportServiceTest {
         // Given
         when(shiftRepository.findById(1L)).thenReturn(Optional.of(testShift));
         when(saleRepository.findByShiftIdAndStatus(1L, "PAID")).thenReturn(List.of(testSale));
+        // opening 100 + cash sales 50 - refunds 10 = 140: the ledger-based figure, not a local recomputation
+        when(shiftCashService.breakdown(testShift)).thenReturn(new ShiftCashService.Breakdown(
+                BigDecimal.valueOf(100.00), BigDecimal.valueOf(50.00), BigDecimal.ZERO,
+                BigDecimal.valueOf(-10.00), BigDecimal.ZERO, BigDecimal.valueOf(140.00)));
 
         // When
         Map<String, Object> result = reportService.getShiftSummary(1L);
@@ -82,6 +89,8 @@ class ReportServiceTest {
         assertThat(result.get("status")).isEqualTo("OPEN");
         assertThat(result.get("totalSales")).isEqualTo(BigDecimal.valueOf(50.00));
         assertThat(result.get("salesCount")).isEqualTo(1);
+        assertThat(result.get("expectedCash")).isEqualTo(BigDecimal.valueOf(140.00));
+        assertThat(result.get("variance")).isEqualTo(BigDecimal.valueOf(150.00).subtract(BigDecimal.valueOf(140.00)));
     }
 
     @Test

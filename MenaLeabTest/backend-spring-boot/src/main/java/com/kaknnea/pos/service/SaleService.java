@@ -161,9 +161,8 @@ public class SaleService {
         // Set current shift
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         sale.setCreatedBy(actor);
-        Shift currentShift = shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN")
-                .orElse(null);
-        sale.setShift(currentShift);
+        // The shift the ticket was CREATED on (informational; the paying shift is resolved at payment time).
+        sale.setShift(ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, false));
         sale.setTerminalId(request.getTerminalId());
 
         if (request.getCustomerId() != null) {
@@ -708,7 +707,7 @@ public class SaleService {
             Payment payment = new Payment();
             payment.setSale(sale);
             payment.setShift(paymentShift);
-            payment.setStore(resolveSaleStore(sale));
+            payment.setStore(paymentStore(paymentShift, sale));
             payment.setMethod(normalizePaymentMethod(pr.getMethod()));
             payment.setPaymentMethod(toPaymentEnum(pr.getMethod()));
             payment.setAmount(pr.getAmount());
@@ -748,7 +747,7 @@ public class SaleService {
         BigDecimal netCash = cashPaid.subtract(changeAmount);
         if (netCash.compareTo(BigDecimal.ZERO) > 0) {
             cashEventService.recordInternal(
-                    saved.getShift(),
+                    paymentShift,
                     "SALE_CASH",
                     netCash,
                     "Cash payment",
@@ -1883,7 +1882,7 @@ public class SaleService {
         payment.setSale(sale);
         payment.setCustomer(sale.getCustomer());
         payment.setShift(refundShift);
-        payment.setStore(resolveSaleStore(sale));
+        payment.setStore(paymentStore(refundShift, sale));
         payment.setMethod(normalizePaymentMethod(request.getMethod()));
         payment.setPaymentMethod(toPaymentEnum(request.getMethod()));
         payment.setStatus(Payment.PaymentStatus.REFUNDED);
@@ -1914,7 +1913,7 @@ public class SaleService {
                 buildRefundAuditPayload(saved, refundAmount, approvalRequired, approvingManager));
         if ("CASH".equalsIgnoreCase(request.getMethod())) {
             cashEventService.recordInternal(
-                    saved.getShift(),
+                    refundShift,
                     "REFUND_CASH",
                     refundAmount.negate(),
                     request.getReason() != null ? request.getReason() : "Cash refund",
@@ -1968,7 +1967,7 @@ public class SaleService {
             payment.setSale(sale);
             payment.setCustomer(sale.getCustomer());
             payment.setShift(refundShift);
-            payment.setStore(resolveSaleStore(sale));
+            payment.setStore(paymentStore(refundShift, sale));
             payment.setMethod(normalizePaymentMethod(request.getMethod()));
             payment.setPaymentMethod(toPaymentEnum(request.getMethod()));
             payment.setStatus(Payment.PaymentStatus.REFUNDED);
@@ -2008,7 +2007,7 @@ public class SaleService {
                 "Returned=" + returned + ", cashRefund=" + cashRefund + ", status=" + saved.getStatus());
         if (cashRefund.signum() > 0 && "CASH".equalsIgnoreCase(request.getMethod())) {
             cashEventService.recordInternal(
-                    saved.getShift(),
+                    refundShift,
                     "REFUND_CASH",
                     cashRefund.negate(),
                     request.getReason() != null ? request.getReason() : "Cash refund",
@@ -2110,7 +2109,7 @@ public class SaleService {
         payment.setSale(sale);
         payment.setCustomer(customer);
         payment.setShift(paymentShift);
-        payment.setStore(resolveSaleStore(sale));
+        payment.setStore(paymentStore(paymentShift, sale));
         payment.setMethod(normalizePaymentMethod(request.getMethod()));
         payment.setPaymentMethod(toPaymentEnum(request.getMethod()));
         payment.setAmount(request.getAmount());
@@ -2126,6 +2125,16 @@ public class SaleService {
             sale.setStatus("PAID");
         }
         Sale saved = saleRepository.save(sale);
+        if ("CASH".equals(payment.getMethod())) {
+            // Cash the customer hands over to clear a credit sale is drawer cash, exactly like a cash sale.
+            cashEventService.recordInternal(
+                    paymentShift,
+                    "CASH_REPAYMENT",
+                    request.getAmount(),
+                    "Credit repayment",
+                    saved,
+                    userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null));
+        }
 
         // Record allocation so this repayment appears in the credit ledger
         CustomerCreditAllocation allocation = new CustomerCreditAllocation();
@@ -3324,25 +3333,28 @@ public class SaleService {
         // Payment, refund, and ledger history remains attached for audit.
     }
 
+    /**
+     * The shift that RECEIVES this payment/refund: the cashier's own shift on the register they are operating -
+     * never the ticket's original {@code sale.shift}, which only records where the sale was created. A ticket
+     * made on John's shift and paid at Mary's register belongs, drawer-wise, to Mary's shift.
+     *
+     * <p>With {@code require_shift_for_sales} ON (the default) no receiving shift is an error. With it OFF a
+     * cashier with no open shift may still take payments; those carry no shift and therefore no drawer events
+     * (legacy behaviour, documented in docs/SHIFT_REGISTER_PHASE1.md).
+     */
     private Shift resolveShiftForSaleProcessing(Sale sale) {
-        Shift currentShift = findCurrentShiftForActor();
-        if (sale.getShift() != null) {
-            return sale.getShift();
-        }
-        if (currentShift != null) {
-            return currentShift;
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername())
+                .orElseThrow(() -> new ApiException("User not found"));
+        Long expectedStoreId = sale.getShift() != null && sale.getShift().getStore() != null
+                ? sale.getShift().getStore().getId() : null;
+        Shift receiving = ShiftResolver.resolveReceivingShift(shiftRepository, actor, expectedStoreId, true);
+        if (receiving != null) {
+            return receiving;
         }
         if (isShiftRequiredForSales()) {
             throw new ApiException("Open a shift before processing sales");
         }
         return null;
-    }
-
-    private Shift findCurrentShiftForActor() {
-        User actor = userRepository.findByEmail(SecurityUtil.currentUsername())
-                .orElseThrow(() -> new ApiException("User not found"));
-        return shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN")
-                .orElse(null);
     }
 
     private boolean isShiftRequiredForSales() {
@@ -3376,6 +3388,14 @@ public class SaleService {
             case "BANK_TRANSFER" -> Payment.PaymentMethod.BANK_TRANSFER;
             default -> Payment.PaymentMethod.CASH;
         };
+    }
+
+    /** A payment is booked to the store of the shift that received it, else the sale's store. */
+    private Store paymentStore(Shift receivingShift, Sale sale) {
+        if (receivingShift != null && receivingShift.getStore() != null) {
+            return receivingShift.getStore();
+        }
+        return resolveSaleStore(sale);
     }
 
     private Store resolveSaleStore(Sale sale) {

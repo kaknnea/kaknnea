@@ -88,12 +88,27 @@ class CategoryTabs extends ConsumerWidget {
             ),
           ),
           child: Center(
-            child: Text(
-              name,
-              style: TextStyle(
-                color: isSelected ? Colors.white : PosTheme.textSecondary,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                fontSize: 13,
+            // Top padding nudges the label down (Center splits it, so 9 → 4.5px
+            // below the true centre, ~7px lower than the old bottom: 5 lift).
+            child: Padding(
+              padding: const EdgeInsets.only(top: 0),
+              child: Text(
+                name,
+                // Khmer glyphs have lopsided ascent/descent, so with default
+                // metrics the label sits off-centre in an evenly padded pill.
+                // Fixed line height + even leading re-centres it.
+                textHeightBehavior: const TextHeightBehavior(
+                  applyHeightToFirstAscent: true,
+                  applyHeightToLastDescent: true,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+                style: TextStyle(
+                  color: isSelected ? Colors.white : PosTheme.textSecondary,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                  fontSize: 13,
+                  height: 0.5,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
               ),
             ),
           ),

@@ -2073,6 +2073,51 @@ class AppLocalizationsKm extends AppLocalizations {
   String get purchaseOrdersActionApprove => 'អនុម័ត';
 
   @override
+  String get purchaseOrdersActionReceive => 'ទទួលទំនិញ';
+
+  @override
+  String receiveGoodsTitle(String po) {
+    return 'ទទួលទំនិញ — $po';
+  }
+
+  @override
+  String get receiveGoodsColItem => 'ទំនិញ';
+
+  @override
+  String get receiveGoodsColOrdered => 'បានបញ្ជាទិញ';
+
+  @override
+  String get receiveGoodsColReceived => 'បានទទួល';
+
+  @override
+  String get receiveGoodsColRemaining => 'នៅសល់';
+
+  @override
+  String get receiveGoodsColReceiveNow => 'ទទួលឥឡូវនេះ';
+
+  @override
+  String get receiveGoodsNotesLabel => 'កំណត់ចំណាំ (ស្រេចចិត្ត)';
+
+  @override
+  String get receiveGoodsFillRemaining => 'បំពេញចំនួនដែលនៅសល់ទាំងអស់';
+
+  @override
+  String get receiveGoodsConfirm => 'ទទួល';
+
+  @override
+  String get receiveGoodsNothingToReceive =>
+      'សូមបញ្ចូលចំនួនយ៉ាងហោចណាស់មួយទំនិញ។';
+
+  @override
+  String get receiveGoodsTooMany =>
+      'មិនអាចទទួលលើសពីចំនួនដែលនៅសល់លើទំនិញមួយបានទេ។';
+
+  @override
+  String receiveGoodsDone(String ref) {
+    return 'បានទទួលទំនិញ ($ref)';
+  }
+
+  @override
   String purchaseOrdersActionDoneSnackbar(Object action) {
     return '$action ជោគជ័យ';
   }

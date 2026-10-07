@@ -54,6 +54,30 @@ class _HeldTicketsPageState extends ConsumerState<HeldTicketsPage> {
     ]);
   }
 
+  /// A held ticket that has a table always belongs to a table session, so one
+  /// showing up as a plain ticket means the session list is out of date (the
+  /// ticket was held after it loaded). Reload the sessions once per such set
+  /// of tickets instead of waiting for the cashier to pull to refresh.
+  String _healKey = '';
+  void _healMissingSessions(List<HeldOrder> individual, bool loadingSessions) {
+    final orphanIds = [
+      for (final t in individual)
+        if (t.table != null) t.id,
+    ]..sort();
+    final key = orphanIds.join(',');
+    if (key.isEmpty) {
+      _healKey = '';
+      return;
+    }
+    if (key == _healKey || loadingSessions) return;
+    _healKey = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+      }
+    });
+  }
+
   bool _matches(HeldOrder t) {
     if (_query.isEmpty) return true;
     final q = _query.toLowerCase();
@@ -126,6 +150,7 @@ class _HeldTicketsPageState extends ConsumerState<HeldTicketsPage> {
       held.tickets,
       sessionsState.sessions,
     );
+    _healMissingSessions(grouped.individual, sessionsState.loading);
     final individual = grouped.individual.where(_matches).toList();
     final sessions = grouped.sessions.where((s) {
       if (_query.isEmpty) return true;
@@ -183,6 +208,15 @@ class _HeldTicketsPageState extends ConsumerState<HeldTicketsPage> {
                   : ListView(
                       padding: const EdgeInsets.all(12),
                       children: [
+                        // A failed session load used to be silent, leaving
+                        // table tickets looking like plain ones.
+                        if (sessionsState.error != null) ...[
+                          Text(
+                            sessionsState.error!,
+                            style: const TextStyle(color: PosTheme.errorRed),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         for (final s in sessions) ...[
                           SessionCard(
                             session: s,

@@ -76,6 +76,8 @@ public class ReportService {
                 private static final ZoneId REPORT_ZONE = com.kaknnea.pos.util.BusinessTime.ZONE;
         private static final ObjectMapper MODIFIER_JSON_MAPPER = new ObjectMapper()
                         .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        private final ShiftCashService shiftCashService;
+
         private final SaleRepository saleRepository;
         private final PurchaseRepository purchaseRepository;
         private final PurchaseOrderRepository purchaseOrderRepository;
@@ -119,7 +121,8 @@ public class ReportService {
                         InventorySnapshotRepository inventorySnapshotRepository,
                         StockItemRepository stockItemRepository,
                         PayrollRunRepository payrollRunRepository,
-                        com.kaknnea.pos.repository.DailyPurchaseRepository dailyPurchaseRepository) {
+                        com.kaknnea.pos.repository.DailyPurchaseRepository dailyPurchaseRepository,
+                        ShiftCashService shiftCashService) {
                 this.saleRepository = saleRepository;
                 this.purchaseRepository = purchaseRepository;
                 this.purchaseOrderRepository = purchaseOrderRepository;
@@ -135,6 +138,7 @@ public class ReportService {
                 this.businessSettingsRepository = businessSettingsRepository;
                 this.pdfService = pdfService;
                 this.dailyPurchaseRepository = dailyPurchaseRepository;
+                this.shiftCashService = shiftCashService;
                 this.eodSnapshotRepository = eodSnapshotRepository;
                 this.auditLogRepository = auditLogRepository;
                 this.loginAuditRepository = loginAuditRepository;
@@ -1993,13 +1997,17 @@ public class ReportService {
                 summary.put("cashPayments", cashPayments);
                 summary.put("salesCount", shiftSales.size());
 
-                // Calculate expected cash (opening + cash sales)
-                var expectedCash = shift.getOpeningCash().add(cashPayments);
-                summary.put("expectedCash", expectedCash);
+                // Expected cash comes from the single ledger-based calculation (same as shift close).
+                var cash = shiftCashService.breakdown(shift);
+                summary.put("cashSales", cash.cashSales());
+                summary.put("cashRepayments", cash.cashRepayments());
+                summary.put("cashRefunds", cash.cashRefunds());
+                summary.put("manualCashEvents", cash.manualCashEvents());
+                summary.put("expectedCash", cash.expectedCash());
 
                 // Calculate variance if shift is closed
                 if (shift.getClosingCash() != null) {
-                        summary.put("variance", shift.getClosingCash().subtract(expectedCash));
+                        summary.put("variance", shift.getClosingCash().subtract(cash.expectedCash()));
                 }
 
                 return summary;
@@ -2061,6 +2069,8 @@ public class ReportService {
                                         BigDecimal balance = salesReportBalance(sale);
                                         detail.setSaleId(sale.getId());
                                         detail.setSaleNumber(reportDocumentNumber(sale));
+                                        detail.setBillNumber(sale.getBillNumber());
+                                        detail.setCombinedBillNumber(sale.getCombinedBillNumber());
                                         detail.setSaleDate(
                                                         resolveSaleInvoiceDate(sale));
                                         detail.setCustomerId(

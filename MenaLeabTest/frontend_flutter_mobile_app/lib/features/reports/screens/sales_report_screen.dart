@@ -467,6 +467,11 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
             sale.paymentMethod ?? '',
             if (sale.tableNumber != null && sale.tableNumber!.isNotEmpty)
               '${context.l10n.posTable} ${sale.tableNumber}',
+            if (sale.billNumber != null && sale.billNumber!.isNotEmpty)
+              '${context.l10n.receiptsScreenViewModeBill}: ${sale.billNumber}',
+            if (sale.combinedBillNumber != null &&
+                sale.combinedBillNumber!.isNotEmpty)
+              '${context.l10n.receiptsScreenViewModeCombinedBill}: ${sale.combinedBillNumber}',
           ].join('  ·  '),
           style: const TextStyle(fontSize: 12, color: PosTheme.textHint),
           maxLines: 1,

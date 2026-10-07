@@ -330,6 +330,50 @@ class PrintActions {
     }
   }
 
+  /// A settled bill looked up from the Receipts tab's Bill / CBill views —
+  /// every ticket it covered, printed together (per table for a combined bill).
+  Future<PrintResult> printBillDetail(
+    BuildContext context,
+    BillDetailResponse bill,
+  ) async {
+    try {
+      final ctx = await _billContext();
+      if (!context.mounted) return const PrintResult.failed(PrintFailure.other);
+      final when = DateTime.tryParse(bill.paidAt ?? bill.creditedAt ?? '');
+      final at = when?.toLocal() ?? DateTime.now();
+      final sections = bill.tableSections;
+      final vm = ReceiptViewModel.fromSessionBill(
+        language: _ref.read(appLanguageProvider),
+        l10n: AppLocalizations.of(context),
+        items: bill.items,
+        tickets: sections == null ? bill.tickets : null,
+        tableSections: sections,
+        total: bill.grandTotal,
+        subtotal: bill.subtotal,
+        taxAmount: bill.taxAmount,
+        paidAmount: bill.paidAmount,
+        invoiceNumber: bill.billNumber,
+        cashierName: _ref.read(currentUserProvider)?.fullName ?? '',
+        businessName: ctx.company?['businessName'] as String?,
+        businessAddress: ctx.company?['address'] as String?,
+        businessPhone: ctx.company?['phone'] as String?,
+        website: ctx.company?['website'] as String?,
+        currency: bill.currency ?? _currency,
+        tableNumber: bill.tableNumber,
+        orderMode: OrderMode.dineIn,
+        saleDate: formatReceiptDate(at),
+        saleTime: formatReceiptTime(at),
+        exchangeRateKhr: ctx.khrRate,
+        localKhrUsdRate: _ref.read(khrUsdExchangeRateProvider),
+        discountAmount: bill.discountAmount,
+        customerName: bill.customerName,
+      );
+      return printViewModel(context, vm, jobName: 'bill_${bill.billNumber}');
+    } catch (e) {
+      return PrintResult.failed(PrintFailure.other, e.toString());
+    }
+  }
+
   /// Whether Settings → POS Settings → auto-print is on (null if unreadable).
   Future<bool?> autoPrintEnabled() async {
     try {

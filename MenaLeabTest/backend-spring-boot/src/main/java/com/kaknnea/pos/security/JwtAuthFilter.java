@@ -75,6 +75,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             jwtUser.email(), request.getMethod() + " " + request.getRequestURI(),
                             jwtUser.roles(), jwtUser.permissions());
                 }
+                if (jwtUser.terminalId() != null) {
+                    // The device this session was logged in from (signed into the token at login).
+                    request.setAttribute(DeviceContextFilter.TERMINAL_ATTRIBUTE, jwtUser.terminalId());
+                }
                 var auth = new UsernamePasswordAuthenticationToken(jwtUser.email(), null, authorities);
                 auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(auth);

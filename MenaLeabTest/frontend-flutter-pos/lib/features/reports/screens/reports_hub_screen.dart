@@ -7,6 +7,7 @@ import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
+import '../../pos/screens/x_report_screen.dart';
 import 'sales_summary_report_screen.dart';
 import 'sales_report_screen.dart';
 import 'category_performance_screen.dart';
@@ -130,6 +131,15 @@ class ReportsHubScreen extends ConsumerWidget {
           _sectionHeader(context, context.l10n.reportsHubOtherReportsSection,
               Icons.insights_rounded),
           const SizedBox(height: 8),
+          // X Report = the CURRENT shift on this register (read-only). Daily Report = a business day.
+          _reportCard(
+            context,
+            icon: Icons.receipt_long_rounded,
+            title: context.l10n.xReportTitle,
+            subtitle: context.l10n.xReportHubSubtitle,
+            color: const Color(0xFF00796B),
+            onTap: () => _push(context, const XReportScreen()),
+          ),
           _reportCard(
             context,
             icon: Icons.summarize_rounded,
@@ -335,7 +345,7 @@ class ReportsHubScreen extends ConsumerWidget {
 }
 
 // ══════════════════════════════════════════════
-// Daily / X-Report Screen
+// Daily Report Screen (a business day - NOT the X Report, which is the current shift)
 // ══════════════════════════════════════════════
 
 class DailyReportScreen extends ConsumerStatefulWidget {
@@ -473,8 +483,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                           fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 20),
-                    _metricRow(context.l10n.reportsHubGrossSales,
-                        s.grossSales,
+                    _metricRow(context.l10n.reportsHubGrossSales, s.grossSales,
                         currencyCode: cur),
                     _metricRow(context.l10n.reportsHubNetSales, s.netSales,
                         currencyCode: cur,

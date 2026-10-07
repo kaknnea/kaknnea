@@ -8,7 +8,7 @@ import '../../../core/services/printing/a4_report_pdf.dart';
 import '../widgets/report_pdf_output.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/hover_button_styles.dart';
-import '../../pos/screens/receipts_page.dart';
+import '../../pos/screens/day_receipts_page.dart';
 import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
@@ -438,14 +438,12 @@ class _SalesSummaryReportScreenState
     );
   }
 
-  /// Drills into [r]'s calendar day — pushes the same Receipts screen the
-  /// POS drawer uses, pre-filtered to just this day's sales (see
-  /// [ReceiptsPage.initialDate]/[ReceiptNotifier.loadSalesForDate]),
-  /// where tapping a sale already shows its full item list.
+  /// Drills into [r]'s calendar day — a separate screen with its own state
+  /// (never the Receipts tab's list), showing only that day's sales.
   void _openDay(SalesSummaryRow r) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ReceiptsPage(initialDate: DateTime.parse(r.date)),
+        builder: (_) => DayReceiptsPage(day: DateTime.parse(r.date)),
       ),
     );
   }

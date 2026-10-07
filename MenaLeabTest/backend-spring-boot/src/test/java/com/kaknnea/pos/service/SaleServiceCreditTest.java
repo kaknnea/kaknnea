@@ -116,6 +116,9 @@ class SaleServiceCreditTest {
         lenient().when(userRepository.findByEmail(any())).thenReturn(Optional.of(actor));
         lenient().when(shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(anyLong(), any()))
                 .thenReturn(Optional.empty());
+        // The shift that receives money is the cashier's own open shift (not the ticket's original shift).
+        lenient().when(shiftRepository.findByOpenedByIdAndStatus(anyLong(), org.mockito.ArgumentMatchers.eq("OPEN")))
+                .thenReturn(java.util.List.of(shift));
         lenient().when(creditAccountRepository.findByCustomerId(anyLong())).thenReturn(Optional.empty());
         lenient().when(saleRepository.save(any(Sale.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));

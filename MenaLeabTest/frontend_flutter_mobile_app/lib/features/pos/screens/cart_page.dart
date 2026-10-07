@@ -413,25 +413,13 @@ class _CartLine extends ConsumerWidget {
 
   Future<void> _editNote(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
-    final ctl = TextEditingController(text: item.note ?? '');
     final note = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.cartItemsListNoteLabel),
-        content: TextField(controller: ctl, autofocus: true, maxLines: 3),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctl.text.trim()),
-            child: Text(l10n.commonSave),
-          ),
-        ],
+      builder: (_) => _NoteDialog(
+        title: l10n.cartItemsListNoteLabel,
+        initial: item.note ?? '',
       ),
     );
-    ctl.dispose();
     if (note == null) return;
     await ref
         .read(cartProvider.notifier)
@@ -571,6 +559,51 @@ class _CartLine extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The item-note dialog. Owns its [TextEditingController] so it is disposed
+/// only when the dialog is really gone — disposing it right after
+/// `showDialog` returns crashed, because the closing animation was still
+/// drawing the TextField.
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({required this.title, required this.initial});
+
+  final String title;
+  final String initial;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  late final TextEditingController _ctl = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(controller: _ctl, autofocus: true, maxLines: 3),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_ctl.text.trim()),
+          child: Text(l10n.commonSave),
+        ),
+      ],
     );
   }
 }

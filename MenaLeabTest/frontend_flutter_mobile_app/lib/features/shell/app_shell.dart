@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/l10n_extensions.dart';
+import '../pos/providers/dining_session_provider.dart';
+import '../pos/providers/held_ticket_provider.dart';
+import '../pos/providers/receipt_provider.dart';
 import '../pos/screens/held_tickets_page.dart';
 import '../pos/screens/receipts_page.dart';
 import '../pos/screens/register_page.dart';
@@ -18,6 +22,22 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
+  /// The tabs are kept alive (IndexedStack), so each page's own initState load
+  /// only ran once at startup. Reload the data a tab shows every time it is
+  /// opened — otherwise a ticket just held on Register appears without its
+  /// table session (the session list is stale) and new receipts are missing.
+  void _reloadTab(int i) {
+    final container = ProviderScope.containerOf(context);
+    if (i == 1) {
+      container.read(heldTicketProvider.notifier).loadHeldTickets();
+      container.read(diningSessionsProvider.notifier).loadOpenSessions();
+    } else if (i == 2) {
+      container
+          .read(receiptProvider.notifier)
+          .loadActiveShiftSales(paged: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -31,7 +51,10 @@ class _AppShellState extends State<AppShell> {
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) {
+          setState(() => _index = i);
+          _reloadTab(i);
+        },
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.point_of_sale_outlined),

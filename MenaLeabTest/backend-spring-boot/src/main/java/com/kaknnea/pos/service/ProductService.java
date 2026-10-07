@@ -274,6 +274,7 @@ public class ProductService {
                                 && request.getInitialStock() != null
                                 && request.getInitialStock().compareTo(BigDecimal.ZERO) > 0) {
                         ensureStockItem(saved, request.getInitialStock());
+                        recordInitialStockMovement(saved, request.getInitialStock());
                 }
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_CREATE", "Product", String.valueOf(saved.getId()), null, saved);
@@ -694,6 +695,23 @@ public class ProductService {
                                         store.setName("Main Store");
                                         return storeRepository.save(store);
                                 }));
+        }
+
+        /**
+         * Puts the stock a new item starts with into the movement log, so
+         * Inventory History adds up to the quantity on hand — without this the
+         * first quantity existed only on the stock row and no history entry
+         * ever explained it.
+         */
+        private void recordInitialStockMovement(Product product, BigDecimal quantity) {
+                StockMovement movement = new StockMovement();
+                movement.setStore(resolvePrimaryStore());
+                movement.setProduct(product);
+                movement.setQuantity(quantity);
+                movement.setMovementType("STOCK_IN");
+                movement.setReason("Initial stock");
+                movement.setCreatedBy(SecurityUtil.currentUsername());
+                stockMovementRepository.save(movement);
         }
 
         private void ensureStockItem(Product product, BigDecimal quantity) {

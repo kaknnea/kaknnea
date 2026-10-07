@@ -257,6 +257,12 @@ public class ProductionService {
         ProductionRecipe recipe = order.getRecipe();
         BigDecimal producedQty = request.getProducedQuantity();
         BigDecimal wasteQty = request.getWasteQuantity() == null ? BigDecimal.ZERO : request.getWasteQuantity();
+        if (wasteQty.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ApiException("Waste quantity cannot be negative");
+        }
+        if (wasteQty.compareTo(producedQty) > 0) {
+            throw new ApiException("Waste quantity cannot be more than the produced quantity");
+        }
 
         order.setProducedQuantity(producedQty);
         order.setWasteQuantity(wasteQty);
@@ -276,7 +282,10 @@ public class ProductionService {
                     item.setLowStockThreshold(outputProduct.getLowStockThreshold());
                     return item;
                 });
-        outputStock.setQuantity(outputStock.getQuantity().add(producedQty));
+        // Waste is part of what came off the line but never reaches the shelf,
+        // so stock rises by produced - waste — the same net the two movements
+        // below add up to (PRODUCTION_IN +produced, WASTE -waste).
+        outputStock.setQuantity(outputStock.getQuantity().add(producedQty).subtract(wasteQty));
         outputStock.setLowStockThreshold(outputProduct.getLowStockThreshold());
         stockItemRepository.save(outputStock);
         postMovement(store, outputProduct, producedQty,

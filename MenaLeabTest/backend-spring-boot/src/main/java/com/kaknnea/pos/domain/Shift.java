@@ -32,6 +32,14 @@ public class Shift {
     @JoinColumn(name = "store_id")
     private Store store;
 
+    /** NULL only for shifts opened before registers existed (V150); every new shift has one. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "register_id")
+    private Register register;
+
+    @Column(name = "approved_at")
+    private Instant approvedAt;
+
     @Column(name = "approval_note")
     private String approvalNote;
 

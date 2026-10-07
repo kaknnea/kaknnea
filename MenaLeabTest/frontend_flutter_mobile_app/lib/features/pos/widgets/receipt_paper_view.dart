@@ -664,6 +664,14 @@ class ReceiptContent extends StatelessWidget {
           role: PrintTextRole.summaryLabelValue,
           large: true,
         ),
+        // USD equivalent of a KHR sale, right-aligned under the Total value.
+        if (receipt.khrToUsdDisplay != null)
+          _total(
+            '',
+            receipt.khrToUsdDisplay!.usdAmountText,
+            t,
+            role: PrintTextRole.summaryLabelValue,
+          ),
         const _Spacer(4),
         _solid,
         const _Spacer(3),
@@ -681,15 +689,6 @@ class ReceiptContent extends StatelessWidget {
               t,
               role: PrintTextRole.body,
             ),
-            if (receipt.khrToUsdDisplay != null) ...[
-              const _Spacer(3),
-              _total(
-                labels.totalUsd,
-                receipt.khrToUsdDisplay!.usdAmountText,
-                t,
-                role: PrintTextRole.body,
-              ),
-            ],
             const _Spacer(4),
           ],
           if (receipt.showUnpaidNotice) ...[
@@ -739,25 +738,6 @@ class ReceiptContent extends StatelessWidget {
             t,
             role: PrintTextRole.body,
           ),
-
-          // ── "Total $ = 13.95$" — the USD equivalent of a KHR sale, shown
-          // directly UNDER the Paid row so the conversion sits with the amount
-          // it describes.
-          //
-          // This used to be a separate "Exchange rate" block further down
-          // (rate line + total line), which the user asked to remove — leaving
-          // a bare "1$ = 4050៛" with no statement of what it converted. Keeping
-          // only the resulting dollar total, next to Paid, is what actually
-          // answers "what did this cost in dollars".
-          if (receipt.khrToUsdDisplay != null) ...[
-            const _Spacer(3),
-            _total(
-              labels.totalUsd,
-              receipt.khrToUsdDisplay!.usdAmountText,
-              t,
-              role: PrintTextRole.body,
-            ),
-          ],
 
           // Cash Received/Change only make sense together — showing Change
           // alone next to a Paid amount that already equals the Total

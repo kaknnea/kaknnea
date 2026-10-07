@@ -1,5 +1,6 @@
 package com.kaknnea.pos.service;
 
+import com.kaknnea.pos.domain.Register;
 import com.kaknnea.pos.domain.Shift;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.Store;
@@ -13,12 +14,15 @@ import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -35,11 +39,15 @@ public class ShiftService {
     private final AuditService auditService;
     private final CashEventService cashEventService;
     private final PasswordEncoder passwordEncoder;
+    private final RegisterService registerService;
+    private final ShiftCashService shiftCashService;
 
     public ShiftService(ShiftRepository shiftRepository, UserRepository userRepository,
             StoreRepository storeRepository, CashEventRepository cashEventRepository, SaleRepository saleRepository, AuditService auditService,
             CashEventService cashEventService,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            RegisterService registerService,
+            ShiftCashService shiftCashService) {
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
@@ -48,6 +56,8 @@ public class ShiftService {
         this.auditService = auditService;
         this.cashEventService = cashEventService;
         this.passwordEncoder = passwordEncoder;
+        this.registerService = registerService;
+        this.shiftCashService = shiftCashService;
     }
 
     @Transactional(readOnly = true)
@@ -58,25 +68,48 @@ public class ShiftService {
     @Transactional(readOnly = true)
     public ShiftDtos.ShiftResponse getCurrentShift() {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
-        return shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN")
-                .map(this::toResponse)
-                .orElse(null);
+        // The caller's OPEN shift for the register named by X-Register-Id (or their only open shift).
+        // Never "the newest shift of any store": ambiguity yields null instead of a guess.
+        Shift current = ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, false);
+        return current == null ? null : toResponse(current);
     }
 
     @Transactional
     public ShiftDtos.ShiftResponse open(ShiftDtos.OpenShiftRequest request) {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
-        Store store = resolveStore(request.getStoreId());
-        shiftRepository.findFirstByOpenedByIdAndStoreIdAndStatusOrderByOpenedAtDesc(actor.getId(), store.getId(), "OPEN")
-                .ifPresent(existing -> {
-                    throw new ApiException("An open shift already exists for this cashier and store");
-                });
+        // Same rule as every other register-sensitive call: a bound device that also sends an X-Register-Id
+        // for a different register is refused here, before anything is written - the header is never
+        // silently dropped in favour of the binding. (The header is not otherwise used to open a shift.)
+        ShiftResolver.effectiveRegisterId();
+        // The register comes from the device's binding; an explicit registerId may only repeat it (it is
+        // otherwise for administrative use and for devices that are not bound yet).
+        Long bound = ShiftResolver.boundRegisterId();
+        if (bound != null && request.getRegisterId() != null && !bound.equals(request.getRegisterId())) {
+            throw new ApiException("This device is bound to a different register than the one requested");
+        }
+        if (bound != null) {
+            request.setRegisterId(bound);
+        }
+        Store store = resolveStore(request);
+        Register register = registerService.resolveForOpen(store, request.getRegisterId());
+        // A register has one drawer: one active (OPEN or PENDING_APPROVAL) shift at a time. The database also
+        // enforces this (uk_shifts_active_register), so two simultaneous opens cannot both succeed.
+        if (!shiftRepository.findByRegisterIdAndStatusIn(register.getId(), ShiftResolver.ACTIVE_STATUSES).isEmpty()) {
+            throw new ApiException("Register " + register.getCode() + " already has an active shift"
+                    + " (open, or waiting for manager approval)");
+        }
         Shift shift = new Shift();
         shift.setOpenedBy(actor);
         shift.setStore(store);
+        shift.setRegister(register);
         shift.setOpeningCash(request.getOpeningCash());
         shift.setStatus("OPEN");
-        Shift saved = shiftRepository.save(shift);
+        Shift saved;
+        try {
+            saved = shiftRepository.saveAndFlush(shift);
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiException("Register " + register.getCode() + " already has an active shift");
+        }
         cashEventService.recordInternal(
                 saved,
                 "OPEN_SHIFT",
@@ -89,9 +122,33 @@ public class ShiftService {
 
     @Transactional
     public ShiftDtos.ShiftResponse close(Long id, ShiftDtos.CloseShiftRequest request) {
-        Shift shift = shiftRepository.findById(id).orElseThrow(() -> new ApiException("Shift not found"));
+        // Row lock first: a payment, a cash event, a manager's decision and this close take turns on the shift.
+        Shift shift = shiftRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Shift not found"));
         if (!"OPEN".equals(shift.getStatus())) {
             throw new ApiException("Shift not open");
+        }
+        User closer = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
+        boolean ownShift = shift.getOpenedBy() != null && shift.getOpenedBy().getId().equals(closer.getId());
+        if (!ownShift && !ShiftResolver.canManageAnyShift()) {
+            throw new AccessDeniedException("Only the cashier who opened this shift, or a manager, can close it");
+        }
+        // Closing ANOTHER cashier's shift is a manager override, whatever the request says: the forceClose flag
+        // is not consulted, so omitting it (or sending false) is not a way around the step-up. The manager
+        // re-presents their own credentials and a reason, and the close is audited as SHIFT_FORCE_CLOSE. Nothing
+        // else is relaxed - the shift is still locked, counted, varianced and audited the normal way. (The role
+        // check above has already refused every caller who may not manage other cashiers' shifts.)
+        boolean forceCloseOfOther = !ownShift;
+        User forceApprover = null;
+        if (forceCloseOfOther) {
+            if (request.getManagerEmail() == null || request.getManagerEmail().isBlank()
+                    || request.getManagerPassword() == null || request.getManagerPassword().isBlank()) {
+                throw new ApiException("Closing another cashier's shift is a manager override: manager e-mail,"
+                        + " manager password and a reason are required");
+            }
+            forceApprover = verifyManagerOverrideCredentials(request.getManagerEmail(), request.getManagerPassword());
+            if (request.getOverrideReason() == null || request.getOverrideReason().isBlank()) {
+                throw new ApiException("Override reason is required for force close");
+            }
         }
         ShiftDtos.ShiftClosePrecheckResponse precheck = precheckClose(id);
         User approvedBy = null;
@@ -106,23 +163,15 @@ public class ShiftService {
                 if (!Boolean.TRUE.equals(request.getForceClose())) {
                     throw new ApiException("Close blocked: resolve in-progress tickets first");
                 }
-                approvedBy = verifyManagerOverrideCredentials(
-                        request.getManagerEmail(),
-                        request.getManagerPassword());
+                approvedBy = forceApprover != null ? forceApprover
+                        : verifyManagerOverrideCredentials(request.getManagerEmail(), request.getManagerPassword());
                 if (request.getOverrideReason() == null || request.getOverrideReason().isBlank()) {
                     throw new ApiException("Override reason is required for force close");
                 }
             }
         }
-        BigDecimal cashSales = zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("SALE_CASH")));
-        BigDecimal cashRefunds = zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("REFUND_CASH")));
-        BigDecimal manualCashEvents = zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(
-                shift.getId(),
-                List.of("CASH_IN", "CASH_OUT", "PAID_IN", "PAID_OUT")));
-        BigDecimal expected = shift.getOpeningCash()
-                .add(cashSales)
-                .add(cashRefunds)
-                .add(manualCashEvents);
+        // One calculation for everyone: the signed cash-event ledger (see ShiftCashService).
+        BigDecimal expected = shiftCashService.expectedCash(shift);
         BigDecimal variance = request.getClosingCash().subtract(expected).setScale(2, RoundingMode.HALF_UP);
 
         shift.setClosingCash(request.getClosingCash());
@@ -147,12 +196,32 @@ public class ShiftService {
 
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         shift.setClosedBy(actor);
+        if (forceCloseOfOther && approvedBy == null && "CLOSED".equals(shift.getStatus())) {
+            approvedBy = forceApprover; // only a shift that really closed carries the force-close authorisation
+            request.setOverrideReason(request.getOverrideReason().trim());
+        }
         if (approvedBy != null) {
             shift.setApprovedBy(approvedBy);
             shift.setApprovalNote(request.getOverrideReason());
         }
 
         Shift saved = shiftRepository.save(shift);
+
+        if (forceCloseOfOther) {
+            // Distinguishes a force-close from the cashier's own close: who owned the shift, who closed it, whose
+            // credentials authorised it, the figures the server worked out, and why. Not a cash movement.
+            java.util.Map<String, Object> details = new java.util.LinkedHashMap<>();
+            details.put("shiftId", saved.getId());
+            details.put("openedBy", saved.getOpenedBy() == null ? null : saved.getOpenedBy().getFullName());
+            details.put("forceClosedBy", actor.getFullName());
+            details.put("authorisedBy", forceApprover.getFullName());
+            details.put("closingCash", saved.getClosingCash());
+            details.put("expectedCash", saved.getExpectedCash());
+            details.put("variance", saved.getVariance());
+            details.put("resultingStatus", saved.getStatus());
+            details.put("reason", request.getOverrideReason().trim());
+            auditService.log(actor, "SHIFT_FORCE_CLOSE", "Shift", String.valueOf(saved.getId()), null, details);
+        }
 
         if ("CLOSED".equals(saved.getStatus())) {
             auditService.log(actor, "SHIFT_CLOSE", "Shift", String.valueOf(saved.getId()), null, saved);
@@ -181,9 +250,26 @@ public class ShiftService {
     }
 
     public ShiftDtos.ShiftClosePrecheckResponse precheckClose(Long shiftId) {
+        return precheckClose(shiftId, null);
+    }
+
+    /**
+     * What closing would do. With a counted amount the server also answers expected cash, variance and whether a
+     * manager must approve - so the screen never recomputes money itself.
+     */
+    public ShiftDtos.ShiftClosePrecheckResponse precheckClose(Long shiftId, BigDecimal closingCash) {
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
         ShiftDtos.ShiftClosePrecheckResponse response = new ShiftDtos.ShiftClosePrecheckResponse();
         response.setShiftId(shift.getId());
+        response.setVarianceThreshold(VARIANCE_THRESHOLD);
+        if (closingCash != null) {
+            BigDecimal expected = shiftCashService.expectedCash(shift);
+            BigDecimal variance = closingCash.subtract(expected).setScale(2, RoundingMode.HALF_UP);
+            response.setExpectedCash(expected);
+            response.setClosingCash(closingCash);
+            response.setVariance(variance);
+            response.setRequiresApproval(variance.abs().compareTo(VARIANCE_THRESHOLD) > 0);
+        }
         List<Sale> heldTickets = saleRepository.findHeldTicketsByShift(shiftId);
         List<Sale> inProgressTickets = saleRepository.findInProgressTicketsByShift(shiftId);
         BigDecimal outstandingCredit = saleRepository.outstandingCreditByShift(shiftId);
@@ -234,43 +320,108 @@ public class ShiftService {
 
     @Transactional
     public ShiftDtos.ShiftResponse approveVariance(Long shiftId, ShiftDtos.ApproveVarianceRequest request) {
-        Shift shift = shiftRepository.findById(shiftId)
+        Shift shift = shiftRepository.findByIdForUpdate(shiftId)
                 .orElseThrow(() -> new ApiException("Shift not found"));
 
         if (!"PENDING_APPROVAL".equals(shift.getStatus())) {
             throw new ApiException("Shift not pending approval");
         }
+        User manager = verifyManagerCredentials(request.getManagerEmail(), request.getPassword());
 
-        // Verify manager credentials
-        User manager = userRepository.findByEmail(request.getManagerEmail())
-                .orElseThrow(() -> new ApiException("Manager not found"));
-
-        boolean isManager = manager.getRoles().stream()
-                .anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()));
-
-        if (!isManager) {
-            throw new ApiException("User does not have manager privileges");
-        }
-
-        // Verify password
-        if (!passwordEncoder.matches(request.getPassword(), manager.getPasswordHash())) {
-            throw new ApiException("Invalid credentials");
-        }
-
-        // Approve and close
+        // Approve and close. The cashier's count, the expected cash, the variance and closed_by stay exactly as
+        // the cashier closed them; the approval adds who decided, when and why.
+        Instant now = Instant.now();
         shift.setStatus("CLOSED");
-        shift.setClosedAt(java.time.Instant.now());
+        shift.setClosedAt(now);
         shift.setApprovedBy(manager);
+        shift.setApprovedAt(now);
         shift.setApprovalNote(request.getNote());
 
         Shift saved = shiftRepository.save(shift);
+        // The lifecycle record a directly-closed shift gets at close time. It is not a cash movement and is
+        // not part of the expected-cash sum.
+        cashEventService.recordInternal(saved, "CLOSE_SHIFT", saved.getClosingCash(),
+                "Shift closed after manager approval", null, manager);
 
-        // Audit log
         auditService.log(manager, "SHIFT_VARIANCE_APPROVED", "Shift",
                 String.valueOf(shiftId), null,
                 "Variance: " + shift.getVariance() + ", Note: " + request.getNote());
 
         return toResponse(saved);
+    }
+
+    /**
+     * A manager sends a pending count back: the shift reopens so the drawer can be recounted and closed again.
+     * The rejected attempt is kept in the audit log (count, expected, variance, who closed it, who rejected it
+     * and why) before the closing fields are cleared for the recount.
+     */
+    @Transactional
+    public ShiftDtos.ShiftResponse rejectVariance(Long shiftId, ShiftDtos.RejectVarianceRequest request) {
+        Shift shift = shiftRepository.findByIdForUpdate(shiftId)
+                .orElseThrow(() -> new ApiException("Shift not found"));
+        if (!"PENDING_APPROVAL".equals(shift.getStatus())) {
+            throw new ApiException("Shift not pending approval");
+        }
+        String reason = request.getReason() == null ? "" : request.getReason().trim();
+        if (reason.isEmpty()) {
+            throw new ApiException("A reason is required to send a count back");
+        }
+        User manager = verifyManagerCredentials(request.getManagerEmail(), request.getPassword());
+
+        java.util.Map<String, Object> rejectedAttempt = new java.util.LinkedHashMap<>();
+        rejectedAttempt.put("shiftId", shift.getId());
+        rejectedAttempt.put("closingCash", shift.getClosingCash());
+        rejectedAttempt.put("expectedCash", shift.getExpectedCash());
+        rejectedAttempt.put("variance", shift.getVariance());
+        rejectedAttempt.put("closedBy", shift.getClosedBy() == null ? null : shift.getClosedBy().getFullName());
+        rejectedAttempt.put("rejectedBy", manager.getFullName());
+        rejectedAttempt.put("reason", reason);
+        auditService.log(manager, "SHIFT_CLOSE_REJECTED", "Shift", String.valueOf(shiftId), rejectedAttempt, "REOPENED");
+
+        shift.setStatus("OPEN");
+        shift.setClosingCash(null);
+        shift.setExpectedCash(null);
+        shift.setVariance(null);
+        shift.setClosedBy(null);
+        shift.setClosedAt(null);
+        shift.setApprovedBy(null);
+        shift.setApprovedAt(null);
+        shift.setApprovalNote("Recount requested by " + manager.getFullName() + ": " + reason);
+        return toResponse(shiftRepository.save(shift));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShiftDtos.ShiftResponse> listPendingApproval() {
+        return shiftRepository.findByStatusOrderByClosedAtAscIdAsc("PENDING_APPROVAL").stream()
+                .map(this::toResponse).collect(Collectors.toList());
+    }
+
+    /**
+     * The shift this device/cashier is working with: the OPEN one, else the register's PENDING_APPROVAL one
+     * (so the POS can say "waiting for a manager" instead of offering to open a shift that would be refused).
+     * Null when neither exists. Never guesses between several.
+     */
+    @Transactional(readOnly = true)
+    public ShiftDtos.ShiftResponse getActiveShift() {
+        Shift active = findActiveShift(userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow());
+        return active == null ? null : toResponse(active);
+    }
+
+    /**
+     * The one resolution of "the shift this device/cashier is working with" (OPEN, else the register's single
+     * PENDING_APPROVAL one), shared with the X Report so no second register-resolution exists.
+     */
+    @Transactional(readOnly = true)
+    public Shift findActiveShift(User actor) {
+        Shift open = ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, false);
+        if (open != null) {
+            return open;
+        }
+        Long registerId = ShiftResolver.effectiveRegisterId();
+        List<Shift> pending = registerId != null
+                ? shiftRepository.findByRegisterIdAndStatusIn(registerId, java.util.Set.of("PENDING_APPROVAL"))
+                : shiftRepository.findByOpenedByIdAndStatus(actor.getId(), "PENDING_APPROVAL");
+        return pending.size() == 1 ? pending.get(0) : null;
     }
 
     private ShiftDtos.ShiftResponse toResponse(Shift shift) {
@@ -286,14 +437,27 @@ public class ShiftService {
         resp.setOpenedBy(shift.getOpenedBy() != null ? shift.getOpenedBy().getId() : null);
         resp.setClosedBy(shift.getClosedBy() != null ? shift.getClosedBy().getId() : null);
         resp.setApprovedBy(shift.getApprovedBy() != null ? shift.getApprovedBy().getId() : null);
+        resp.setApprovedAt(shift.getApprovedAt());
+        resp.setOpenedByName(shift.getOpenedBy() != null ? shift.getOpenedBy().getFullName() : null);
+        resp.setClosedByName(shift.getClosedBy() != null ? shift.getClosedBy().getFullName() : null);
+        resp.setApprovedByName(shift.getApprovedBy() != null ? shift.getApprovedBy().getFullName() : null);
         resp.setApprovalNote(shift.getApprovalNote());
         resp.setStoreId(shift.getStore() != null ? shift.getStore().getId() : null);
         resp.setStoreName(shift.getStore() != null ? shift.getStore().getName() : null);
-        resp.setCashSales(zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("SALE_CASH"))));
-        resp.setCashRefunds(zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(shift.getId(), List.of("REFUND_CASH"))));
-        resp.setManualCashEvents(zeroIfNull(cashEventRepository.sumByShiftIdAndTypes(
-                shift.getId(),
-                List.of("CASH_IN", "CASH_OUT", "PAID_IN", "PAID_OUT"))));
+        if (shift.getRegister() != null) {
+            resp.setRegisterId(shift.getRegister().getId());
+            resp.setRegisterCode(shift.getRegister().getCode());
+            resp.setRegisterName(shift.getRegister().getName());
+        }
+        ShiftCashService.Breakdown cash = shiftCashService.breakdown(shift);
+        if ("OPEN".equals(shift.getStatus())) {
+            // An open shift has no stored figure yet: show what the ledger says right now.
+            resp.setExpectedCash(cash.expectedCash());
+        }
+        resp.setCashSales(cash.cashSales());
+        resp.setCashRepayments(cash.cashRepayments());
+        resp.setCashRefunds(cash.cashRefunds());
+        resp.setManualCashEvents(cash.manualCashEvents());
         if (shift.getId() != null) {
             var view = saleRepository.salesByShift(shift.getId());
             if (view != null) {
@@ -302,6 +466,23 @@ public class ShiftService {
             }
         }
         return resp;
+    }
+
+    private User verifyManagerCredentials(String managerEmail, String managerPassword) {
+        if (managerEmail == null || managerEmail.isBlank() || managerPassword == null || managerPassword.isBlank()) {
+            throw new ApiException("Manager email and password are required");
+        }
+        User manager = userRepository.findByEmail(managerEmail)
+                .orElseThrow(() -> new ApiException("Manager not found"));
+        boolean isManager = manager.getRoles().stream()
+                .anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()));
+        if (!isManager) {
+            throw new ApiException("User does not have manager privileges");
+        }
+        if (!passwordEncoder.matches(managerPassword, manager.getPasswordHash())) {
+            throw new ApiException("Invalid credentials");
+        }
+        return manager;
     }
 
     private User verifyManagerOverrideCredentials(String managerEmail, String managerPassword) {
@@ -324,7 +505,12 @@ public class ShiftService {
         return manager;
     }
 
-    private Store resolveStore(Long storeId) {
+    private Store resolveStore(ShiftDtos.OpenShiftRequest request) {
+        Long storeId = request.getStoreId();
+        if (storeId == null && request.getRegisterId() != null) {
+            // A register belongs to exactly one store, so naming the register names the store.
+            storeId = registerService.storeIdOf(request.getRegisterId());
+        }
         if (storeId != null) {
             return storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
         }

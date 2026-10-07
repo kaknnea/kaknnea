@@ -15,6 +15,7 @@ import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_purchase_order.dart';
+import 'receive_goods_dialog.dart';
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -32,9 +33,10 @@ List<String> _actionsFor(String status) {
     case 'SUBMITTED':
       return ['approve', 'send', 'cancel'];
     case 'APPROVED':
-      return ['send', 'cancel'];
-    case 'RECEIVED':
+      return ['receive', 'send', 'cancel'];
     case 'PARTIALLY_RECEIVED':
+      return ['receive', 'send', 'close'];
+    case 'RECEIVED':
       return ['send', 'close'];
     default:
       return [];
@@ -47,6 +49,8 @@ String _actionLabel(BuildContext context, String action) {
       return context.l10n.commonSubmit;
     case 'approve':
       return context.l10n.purchaseOrdersActionApprove;
+    case 'receive':
+      return context.l10n.purchaseOrdersActionReceive;
     case 'send':
       return context.l10n.purchaseOrdersActionSendToSupplier;
     case 'close':
@@ -86,7 +90,38 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
     if (result == true && mounted) setState(() => _currentPage = 0);
   }
 
+  /// Receive Goods: pick what arrived, post the goods receipt (this is what
+  /// actually adds the stock), then the list reloads with the new status.
+  Future<void> _receiveGoods(PurchaseOrder order) async {
+    final result = await showReceiveGoodsDialog(context, order);
+    if (result == null || !mounted) return;
+    try {
+      final reference = await ref
+          .read(purchaseOrdersProvider.notifier)
+          .receiveGoods(order, result.lines, notes: result.notes);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(context.l10n.receiveGoodsDone(reference ?? '')),
+              backgroundColor: PosTheme.successGreen),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(context.l10n.inventoryActionFailed('$e')),
+              backgroundColor: PosTheme.errorRed),
+        );
+      }
+    }
+  }
+
   Future<void> _runAction(PurchaseOrder order, String action) async {
+    if (action == 'receive') {
+      await _receiveGoods(order);
+      return;
+    }
     if (action == 'cancel') {
       final confirmed = await showDialog<bool>(
         context: context,

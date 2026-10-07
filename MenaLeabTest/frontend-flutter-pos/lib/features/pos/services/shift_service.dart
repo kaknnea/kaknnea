@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
+import '../../../core/models/x_report_model.dart';
 import '../models/shift_model.dart';
 
 /// Abstract service for shift operations in POS.
@@ -22,6 +23,45 @@ abstract class ShiftService {
 
   Future<Map<String, dynamic>> getClosePrecheck(int shiftId);
 
+  /// The shift this device is working with: the open one, else the register's
+  /// shift waiting for approval, else null. Defaults to [getCurrentShift] so a
+  /// service that only knows open shifts keeps working.
+  Future<Shift?> getActiveShift() => getCurrentShift();
+
+  /// What closing with [closingCash] would do, worked out by the server
+  /// (expected cash, variance, whether a manager must approve).
+  Future<Map<String, dynamic>> previewClose(int shiftId, double closingCash) async =>
+      getClosePrecheck(shiftId);
+
+  /// Shifts waiting for a manager's decision (managers only).
+  Future<List<Shift>> getPendingApproval() async => const <Shift>[];
+
+  /// Approve a counted shift; the manager's own credentials are required.
+  Future<Shift> approveShift(int shiftId,
+          {required String managerEmail,
+          required String password,
+          String? note}) =>
+      throw UnimplementedError();
+
+  /// Send a counted shift back for a recount (reason required).
+  Future<Shift> rejectShift(int shiftId,
+          {required String managerEmail,
+          required String password,
+          required String reason}) =>
+      throw UnimplementedError();
+
+  /// Manager force-close of another cashier's shift. The manager's own credentials and a reason are required;
+  /// the server works out expected cash and variance and decides CLOSED vs pending.
+  Future<Shift> forceCloseShift(int shiftId, double closingCash,
+          {required String managerEmail,
+          required String managerPassword,
+          required String reason}) =>
+      throw UnimplementedError();
+
+  /// The X Report of the shift this device / register is working with: a read-only snapshot calculated entirely
+  /// by the server (`GET /api/shifts/x-report/current`). The register comes from the device's own context.
+  Future<XReport> getCurrentXReport() => throw UnimplementedError();
+
   /// All shifts (any status, any cashier/store) — requires
   /// PERM_SHIFT_MANAGE on the backend, unlike the other methods above.
   Future<List<Shift>> getShiftHistory();
@@ -35,6 +75,51 @@ class ApiShiftService extends ShiftService {
   Future<Shift?> getCurrentShift() async {
     final response = await api.get('/api/shifts/current');
     if (response == null) return null;
+    return Shift.fromJson(response);
+  }
+
+  @override
+  Future<Shift?> getActiveShift() async {
+    final response = await api.get('/api/shifts/active');
+    if (response == null || (response is String && response.isEmpty)) return null;
+    return Shift.fromJson(response as Map<String, dynamic>);
+  }
+
+  @override
+  Future<Map<String, dynamic>> previewClose(int shiftId, double closingCash) async {
+    return api.get<Map<String, dynamic>>(
+      '/api/shifts/$shiftId/close-precheck',
+      queryParameters: {'closingCash': closingCash},
+    );
+  }
+
+  @override
+  Future<List<Shift>> getPendingApproval() async {
+    final response = await api.get<List<dynamic>>('/api/shifts/pending-approval');
+    return response.map((e) => Shift.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<Shift> approveShift(int shiftId,
+      {required String managerEmail, required String password, String? note}) async {
+    final response = await api.post<Map<String, dynamic>>(
+      '/api/shifts/$shiftId/approve-variance',
+      data: {
+        'managerEmail': managerEmail,
+        'password': password,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+    return Shift.fromJson(response);
+  }
+
+  @override
+  Future<Shift> rejectShift(int shiftId,
+      {required String managerEmail, required String password, required String reason}) async {
+    final response = await api.post<Map<String, dynamic>>(
+      '/api/shifts/$shiftId/reject-variance',
+      data: {'managerEmail': managerEmail, 'password': password, 'reason': reason},
+    );
     return Shift.fromJson(response);
   }
 
@@ -54,6 +139,28 @@ class ApiShiftService extends ShiftService {
       data: {
         'closingCash': closingCash,
         'forceClose': false,
+      },
+    );
+    return Shift.fromJson(response);
+  }
+
+  @override
+  Future<XReport> getCurrentXReport() async {
+    final response = await api.get<Map<String, dynamic>>('/api/shifts/x-report/current');
+    return XReport.fromJson(response);
+  }
+
+  @override
+  Future<Shift> forceCloseShift(int shiftId, double closingCash,
+      {required String managerEmail, required String managerPassword, required String reason}) async {
+    final response = await api.post(
+      '/api/shifts/$shiftId/close',
+      data: {
+        'closingCash': closingCash,
+        'forceClose': true,
+        'managerEmail': managerEmail,
+        'managerPassword': managerPassword,
+        'overrideReason': reason,
       },
     );
     return Shift.fromJson(response);

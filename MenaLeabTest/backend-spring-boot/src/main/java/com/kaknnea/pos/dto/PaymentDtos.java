@@ -54,6 +54,12 @@ public class PaymentDtos {
         private Long paymentId;
         private BigDecimal refundAmount;
         private String reason;
+        /**
+         * How the money physically goes back (CASH, KHQR, CARD ...). Optional: when absent it is the payment's own
+         * method. It - not the original payment's method - decides whether the drawer is affected: a CASH refund of
+         * a card payment still takes cash out of the drawer.
+         */
+        private String method;
 
         public void validate() {
             if (paymentId == null || paymentId <= 0) {

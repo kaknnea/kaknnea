@@ -73,6 +73,8 @@ public class CreditCollectionService {
     private UserRepository userRepository;
     @Autowired
     private LoyaltyService loyaltyService;
+    @Autowired
+    private CashEventService cashEventService;
 
     public CreditCollectionService() {
         // Default constructor for Spring
@@ -168,6 +170,17 @@ public class CreditCollectionService {
                 .build();
         transactionRepository.save(capture);
 
+        if ("CASH".equals(payment.getMethod())) {
+            // Cash collected from a customer goes into the drawer of the shift that received it.
+            cashEventService.recordInternal(
+                    collectionShift,
+                    "CASH_REPAYMENT",
+                    payment.getAmount(),
+                    "Customer credit collection",
+                    null,
+                    userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null));
+        }
+
         applyAllocations(customer, payment, rows, request.getNotes());
         recalculateCustomerCreditBalance(customer);
         return buildCollectResponse(customer, payment);
@@ -175,9 +188,10 @@ public class CreditCollectionService {
 
     private Shift resolveShiftForCollection() {
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        // The shift of the cashier / register taking the money (never another store's shift).
         Shift currentShift = actor == null
                 ? null
-                : shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(actor.getId(), "OPEN").orElse(null);
+                : ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, true);
         if (currentShift != null) {
             return currentShift;
         }

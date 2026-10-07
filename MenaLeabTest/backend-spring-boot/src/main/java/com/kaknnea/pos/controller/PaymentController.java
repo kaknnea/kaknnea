@@ -140,6 +140,8 @@ public class PaymentController {
             log.info("Processing payment: {}", id);
             PaymentDtos.PaymentResponse response = paymentService.processPayment(request);
             return ResponseEntity.ok(response);
+        } catch (com.kaknnea.pos.exception.ApiException e) {
+            throw e; // a business rule (e.g. no open shift): keep its message and 400 status
         } catch (Exception e) {
             log.error("Error processing payment", e);
             throw new RuntimeException("Failed to process payment: " + e.getMessage());

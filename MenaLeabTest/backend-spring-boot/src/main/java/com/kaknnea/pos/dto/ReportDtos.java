@@ -192,6 +192,10 @@ public class ReportDtos {
     public static class SalesDetail {
         private Long saleId;
         private String saleNumber;
+        /** Shared by every ticket settled with one "Pay Bill" — null if paid alone. */
+        private String billNumber;
+        /** Shared by every table's tickets of one combined multi-table bill. */
+        private String combinedBillNumber;
         private LocalDate saleDate;
         private Long customerId;
         private String customerName;

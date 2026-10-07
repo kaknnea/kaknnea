@@ -1125,6 +1125,34 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         ],
                       ),
                       _SectionCard(
+                        title: l10n.registerDeviceTitle,
+                        icon: Icons.point_of_sale_outlined,
+                        children: [
+                          ListTile(
+                            key: const ValueKey('settings-register-device'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: PosTheme.primaryGreen.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.devices_other_outlined,
+                                color: PosTheme.primaryGreen,
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(l10n.registerDeviceTitle),
+                            subtitle: Text(l10n.registerDeviceSettingsSubtitle),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context)
+                                .pushNamed('/register-device'),
+                          ),
+                        ],
+                      ),
+                      _SectionCard(
                         title: l10n.rewardsManagementTitle,
                         icon: Icons.card_giftcard_outlined,
                         children: [

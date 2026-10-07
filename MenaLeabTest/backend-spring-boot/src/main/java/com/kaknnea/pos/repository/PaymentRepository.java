@@ -90,4 +90,35 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     @Query("SELECT COUNT(p) FROM Payment p WHERE p.status = :status AND p.createdAt >= :startDate AND p.createdAt <= :endDate")
     long countByStatusAndDateRange(Payment.PaymentStatus status, LocalDateTime startDate, LocalDateTime endDate);
+
+    /**
+     * X Report: money RECEIVED by a shift, grouped by method - rows of Payment.shift (the receiving shift), never
+     * Sale.shift. Positive rows only (refunds are negative), COMPLETED or REFUNDED (a fully refunded cart payment
+     * was still received), and not a credit repayment (those carry a credit allocation). Returns method, amount, count.
+     */
+    @Query("""
+            select upper(p.method), coalesce(sum(p.amount), 0), count(p) from Payment p
+            where p.shift.id = :shiftId and p.amount > 0 and p.status in :statuses
+              and not exists (select 1 from CustomerCreditAllocation a where a.payment = p)
+            group by upper(p.method)
+            """)
+    List<Object[]> xReportReceivedByMethod(@Param("shiftId") Long shiftId,
+            @Param("statuses") java.util.Collection<Payment.PaymentStatus> statuses);
+
+    /** X Report: credit repayments received by a shift (payments that carry a credit allocation), by method. */
+    @Query("""
+            select upper(p.method), coalesce(sum(p.amount), 0), count(p) from Payment p
+            where p.shift.id = :shiftId and p.amount > 0 and p.status = :status
+              and exists (select 1 from CustomerCreditAllocation a where a.payment = p)
+            group by upper(p.method)
+            """)
+    List<Object[]> xReportRepaymentsByMethod(@Param("shiftId") Long shiftId, @Param("status") Payment.PaymentStatus status);
+
+    /** X Report: refunds paid out by a shift (negative REFUNDED rows), by the refund's own method. */
+    @Query("""
+            select upper(p.method), coalesce(sum(p.amount), 0), count(p) from Payment p
+            where p.shift.id = :shiftId and p.amount < 0 and p.status = :status
+            group by upper(p.method)
+            """)
+    List<Object[]> xReportRefundsByMethod(@Param("shiftId") Long shiftId, @Param("status") Payment.PaymentStatus status);
 }

@@ -2068,6 +2068,51 @@ class AppLocalizationsKm extends AppLocalizations {
   String get purchaseOrdersActionApprove => 'អនុម័ត';
 
   @override
+  String get purchaseOrdersActionReceive => 'ទទួលទំនិញ';
+
+  @override
+  String receiveGoodsTitle(String po) {
+    return 'ទទួលទំនិញ — $po';
+  }
+
+  @override
+  String get receiveGoodsColItem => 'ទំនិញ';
+
+  @override
+  String get receiveGoodsColOrdered => 'បានបញ្ជាទិញ';
+
+  @override
+  String get receiveGoodsColReceived => 'បានទទួល';
+
+  @override
+  String get receiveGoodsColRemaining => 'នៅសល់';
+
+  @override
+  String get receiveGoodsColReceiveNow => 'ទទួលឥឡូវនេះ';
+
+  @override
+  String get receiveGoodsNotesLabel => 'កំណត់ចំណាំ (ស្រេចចិត្ត)';
+
+  @override
+  String get receiveGoodsFillRemaining => 'បំពេញចំនួនដែលនៅសល់ទាំងអស់';
+
+  @override
+  String get receiveGoodsConfirm => 'ទទួល';
+
+  @override
+  String get receiveGoodsNothingToReceive =>
+      'សូមបញ្ចូលចំនួនយ៉ាងហោចណាស់មួយទំនិញ។';
+
+  @override
+  String get receiveGoodsTooMany =>
+      'មិនអាចទទួលលើសពីចំនួនដែលនៅសល់លើទំនិញមួយបានទេ។';
+
+  @override
+  String receiveGoodsDone(String ref) {
+    return 'បានទទួលទំនិញ ($ref)';
+  }
+
+  @override
   String purchaseOrdersActionDoneSnackbar(Object action) {
     return '$action ជោគជ័យ';
   }
@@ -3892,6 +3937,514 @@ class AppLocalizationsKm extends AppLocalizations {
   String get shiftScreenOpen => 'បើក';
 
   @override
+  String shiftScreenRegister(String name) {
+    return 'ម៉ាស៊ីនគិតលុយ៖ $name';
+  }
+
+  @override
+  String get shiftScreenRegisterNotAssigned =>
+      'ឧបករណ៍ POS នេះមិនទាន់ត្រូវបានកំណត់ទៅម៉ាស៊ីនគិតលុយណាមួយទេ។';
+
+  @override
+  String get registerDeviceTitle => 'ម៉ាស៊ីនគិតលុយ និងឧបករណ៍ POS';
+
+  @override
+  String get registerDeviceSettingsSubtitle => 'ម៉ាស៊ីនគិតលុយដែល POS នេះប្រើ';
+
+  @override
+  String get registerDevicePosDevice => 'ឧបករណ៍ POS';
+
+  @override
+  String get registerDeviceTerminalId => 'លេខសម្គាល់ឧបករណ៍';
+
+  @override
+  String get registerDeviceCopyTerminal => 'ចម្លងលេខសម្គាល់ឧបករណ៍';
+
+  @override
+  String get registerDeviceCopied => 'បានចម្លងលេខសម្គាល់ឧបករណ៍';
+
+  @override
+  String get registerDeviceAssignedRegister => 'ម៉ាស៊ីនគិតលុយដែលបានកំណត់';
+
+  @override
+  String get registerDeviceRegister => 'ម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get registerDeviceNotAssigned => 'មិនទាន់កំណត់';
+
+  @override
+  String get registerDeviceStore => 'ហាង';
+
+  @override
+  String get registerDeviceStatus => 'ស្ថានភាព';
+
+  @override
+  String get registerDeviceStatusAssigned => 'បានកំណត់';
+
+  @override
+  String get registerDeviceUnassignedInfo =>
+      'ឧបករណ៍ POS នេះមិនទាន់ត្រូវបានកំណត់ទៅម៉ាស៊ីនគិតលុយណាមួយទេ។';
+
+  @override
+  String get registerDeviceContactManager =>
+      'សូមទាក់ទងអ្នកគ្រប់គ្រងដើម្បីកំណត់ POS នេះទៅម៉ាស៊ីនគិតលុយ។';
+
+  @override
+  String get registerDeviceUnknownDevice =>
+      'POS នេះមិនទាន់ត្រូវបានចុះឈ្មោះជាមួយម៉ាស៊ីនមេទេ។ សូមចេញ រួចចូលម្តងទៀត។';
+
+  @override
+  String get registerDeviceAssign => 'កំណត់ម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get registerDeviceChange => 'ប្តូរម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get registerDeviceRemove => 'លុបការកំណត់';
+
+  @override
+  String get registerDeviceAssigning => 'កំពុងកំណត់...';
+
+  @override
+  String get registerDeviceChanging => 'កំពុងប្តូរ...';
+
+  @override
+  String get registerDeviceRemoving => 'កំពុងលុប...';
+
+  @override
+  String get registerDevicePickTitle => 'ជ្រើសរើសម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get registerDeviceNoRegisters => 'មិនមានម៉ាស៊ីនគិតលុយសម្រាប់កំណត់ទេ។';
+
+  @override
+  String get registerDeviceInUseTag => 'កំពុងមានវេន';
+
+  @override
+  String registerDeviceConfirmAssignTitle(String register) {
+    return 'កំណត់ POS នេះទៅ $register?';
+  }
+
+  @override
+  String get registerDeviceConfirmAssignBody =>
+      'ឧបករណ៍នេះនឹងប្រើម៉ាស៊ីនគិតលុយនេះសម្រាប់វេន និងការទូទាត់។';
+
+  @override
+  String get registerDeviceConfirmAssignAction => 'កំណត់';
+
+  @override
+  String get registerDeviceConfirmChangeTitle => 'ប្តូរការកំណត់ម៉ាស៊ីនគិតលុយ?';
+
+  @override
+  String registerDeviceConfirmChangeBody(String current, String next) {
+    return 'បច្ចុប្បន្ន៖\n$current\n\nថ្មី៖\n$next\n\nម៉ាស៊ីនគិតលុយថ្មីនឹងត្រូវប្រើសម្រាប់វេន និងការទូទាត់ពេលអនាគត។';
+  }
+
+  @override
+  String get registerDeviceConfirmChangeAction => 'ប្តូរម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get registerDeviceConfirmRemoveTitle => 'លុបការកំណត់ម៉ាស៊ីនគិតលុយនេះ?';
+
+  @override
+  String get registerDeviceConfirmRemoveBody =>
+      'POS នេះនឹងលែងមានម៉ាស៊ីនគិតលុយដែលបានកំណត់។';
+
+  @override
+  String get registerDeviceConfirmRemoveAction => 'លុបការកំណត់';
+
+  @override
+  String get registerDeviceAssigned => 'បានកំណត់ម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get registerDeviceChanged => 'បានប្តូរម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get registerDeviceRemoved => 'បានលុបការកំណត់';
+
+  @override
+  String get registerDeviceErrForbidden =>
+      'អ្នកគ្មានសិទ្ធិប្តូរម៉ាស៊ីនគិតលុយរបស់ POS នេះទេ។';
+
+  @override
+  String get registerDeviceErrActiveShift =>
+      'មិនអាចប្តូរម៉ាស៊ីនគិតលុយនេះបានទេ ខណៈវេនរបស់វានៅសកម្ម (បើក ឬរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង)។ សូមបិទ ឬអនុម័តវេនបច្ចុប្បន្នជាមុនសិន រួចសាកល្បងម្តងទៀត។';
+
+  @override
+  String get registerDeviceErrAlreadyAssigned =>
+      'ម៉ាស៊ីនគិតលុយនេះត្រូវបានកំណត់ទៅឧបករណ៍ POS ផ្សេងរួចហើយ។';
+
+  @override
+  String get registerDeviceErrInactive =>
+      'ម៉ាស៊ីនគិតលុយនេះមិនសកម្ម ហើយមិនអាចកំណត់បានទេ។';
+
+  @override
+  String get registerDeviceErrMismatch =>
+      'ការកំណត់ម៉ាស៊ីនគិតលុយរបស់ POS បានផ្លាស់ប្តូរ។ ព័ត៌មានបច្ចុប្បន្នត្រូវបានផ្ទុកឡើងវិញ។';
+
+  @override
+  String get registerDeviceErrNotFound =>
+      'រកមិនឃើញឧបករណ៍ ឬម៉ាស៊ីនគិតលុយទេ។ សូមផ្ទុកឡើងវិញ រួចសាកល្បងម្តងទៀត។';
+
+  @override
+  String get registerDeviceErrNetwork =>
+      'មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ។ សូមពិនិត្យការតភ្ជាប់ រួចសាកល្បងម្តងទៀត។';
+
+  @override
+  String get registerDeviceErrServer =>
+      'ម៉ាស៊ីនមេមិនអាចបញ្ចប់សំណើបានទេ។ សូមសាកល្បងម្តងទៀតពេលក្រោយ។';
+
+  @override
+  String registerDeviceErrOther(String error) {
+    return 'មិនអាចប្តូរម៉ាស៊ីនគិតលុយបានទេ៖ $error';
+  }
+
+  @override
+  String get registerDeviceLoadFailed =>
+      'មិនអាចផ្ទុកព័ត៌មានម៉ាស៊ីនគិតលុយបានទេ។';
+
+  @override
+  String shiftScreenCashier(String name) {
+    return 'អ្នកគិតលុយ៖ $name';
+  }
+
+  @override
+  String shiftScreenCounted(String amount) {
+    return 'សាច់ប្រាក់ដែលបានរាប់៖ $amount';
+  }
+
+  @override
+  String get shiftScreenStatusOpen => 'ស្ថានភាព៖ កំពុងបើក';
+
+  @override
+  String get shiftScreenPendingTitle => 'កំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង';
+
+  @override
+  String get shiftScreenPendingBody =>
+      'ម៉ាស៊ីនគិតលុយនេះត្រូវបានចាក់សោរ រហូតដល់អ្នកគ្រប់គ្រងអនុម័តការរាប់ ឬស្នើឱ្យរាប់ឡើងវិញ។';
+
+  @override
+  String shiftScreenPendingBodyOther(String name) {
+    return 'ម៉ាស៊ីនគិតលុយនេះត្រូវបានចាក់សោរ៖ វេនរបស់ $name កំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង។';
+  }
+
+  @override
+  String shiftScreenClosedByLine(String name) {
+    return 'រាប់ដោយ $name';
+  }
+
+  @override
+  String get shiftScreenCloseCountLabel => 'សាច់ប្រាក់ជាក់ស្តែងដែលបានរាប់';
+
+  @override
+  String get shiftScreenCloseEnterCount =>
+      'បញ្ចូលសាច់ប្រាក់ដែលអ្នកបានរាប់ ដើម្បីមើលលទ្ធផល។';
+
+  @override
+  String get shiftScreenCloseWithinLimit =>
+      'ក្នុងកម្រិតភាពខុសគ្នាដែលអនុញ្ញាត។ វេននឹងត្រូវបិទ។';
+
+  @override
+  String shiftScreenCloseNeedsApproval(String limit) {
+    return 'ភាពខុសគ្នាលើសពី $limit។ អ្នកគ្រប់គ្រងត្រូវអនុម័តការរាប់មុនពេលវេនបិទ។';
+  }
+
+  @override
+  String get shiftScreenCloseReview => 'ពិនិត្យ';
+
+  @override
+  String get shiftScreenCloseSentForApproval =>
+      'បានផ្ញើទៅអ្នកគ្រប់គ្រងដើម្បីអនុម័ត។ ម៉ាស៊ីនគិតលុយនៅតែចាក់សោរ រហូតដល់អ្នកគ្រប់គ្រងសម្រេច។';
+
+  @override
+  String get shiftScreenClosedOk => 'បានបិទវេន';
+
+  @override
+  String get shiftApprovalsTitle => 'កំពុងរង់ចាំការអនុម័ត';
+
+  @override
+  String get shiftApprovalsEmpty => 'មិនមានវេនណាកំពុងរង់ចាំការអនុម័តទេ។';
+
+  @override
+  String get shiftApprovalsLoadFailed =>
+      'មិនអាចផ្ទុកវេនដែលកំពុងរង់ចាំការអនុម័តបានទេ។';
+
+  @override
+  String shiftApprovalShiftLine(String id, String cashier, String register) {
+    return 'វេន #$id · $cashier · $register';
+  }
+
+  @override
+  String shiftApprovalFigures(
+      String expected, String counted, String variance) {
+    return 'ត្រូវមាន $expected · បានរាប់ $counted · ភាពខុសគ្នា $variance';
+  }
+
+  @override
+  String get shiftApprovalApprove => 'អនុម័ត';
+
+  @override
+  String get shiftApprovalReject => 'ស្នើឱ្យរាប់ឡើងវិញ';
+
+  @override
+  String get shiftApprovalApproveTitle => 'អនុម័តការរាប់នេះ?';
+
+  @override
+  String shiftApprovalApproveBody(
+      String counted, String expected, String variance) {
+    return 'វេននឹងបិទជាមួយសាច់ប្រាក់ដែលបានរាប់ $counted (ត្រូវមាន $expected ភាពខុសគ្នា $variance)។';
+  }
+
+  @override
+  String get shiftApprovalRejectTitle => 'ផ្ញើត្រឡប់ទៅរាប់ឡើងវិញ?';
+
+  @override
+  String get shiftApprovalRejectBody =>
+      'វេននឹងបើកឡើងវិញ ដើម្បីឱ្យអ្នកគិតលុយរាប់ថតម្តងទៀត។';
+
+  @override
+  String get shiftApprovalReasonLabel => 'មូលហេតុ (ចាំបាច់)';
+
+  @override
+  String get shiftApprovalNoteLabel => 'កំណត់ចំណាំ (ស្រេចចិត្ត)';
+
+  @override
+  String get shiftApprovalManagerEmail => 'អ៊ីមែលអ្នកគ្រប់គ្រង';
+
+  @override
+  String get shiftScreenForceCloseShift => 'បិទវេនដោយបង្ខំ';
+
+  @override
+  String shiftForceCloseBody(String cashier) {
+    return 'អ្នកកំពុងបិទវេនរបស់ $cashier ជំនួសគាត់។ រាប់សាច់ប្រាក់ក្នុងថត ផ្តល់មូលហេតុ ហើយបញ្ជាក់ដោយពាក្យសម្ងាត់អ្នកគ្រប់គ្រង។ សកម្មភាពនេះនឹងត្រូវបានកត់ត្រាក្នុងកំណត់ហេតុ។';
+  }
+
+  @override
+  String get shiftForceCloseReasonLabel => 'មូលហេតុ (ចាំបាច់)';
+
+  @override
+  String get shiftForceCloseNotAllowed =>
+      'អ្នកមិនមានសិទ្ធិបិទវេននេះដោយបង្ខំទេ។';
+
+  @override
+  String get shiftForceCloseNoLongerActive =>
+      'វេននេះមិនបើកទៀតទេ - វាត្រូវបានបិទ ឬផ្លាស់ប្តូរហើយ។ អេក្រង់ត្រូវបានធ្វើបច្ចុប្បន្នភាព។';
+
+  @override
+  String get shiftForceCloseDone => 'បានបិទវេនដោយបង្ខំ';
+
+  @override
+  String get xReportTitle => 'របាយការណ៍ X';
+
+  @override
+  String get xReportReadOnlyBadge => 'មើលតែប៉ុណ្ណោះ';
+
+  @override
+  String get xReportReadOnlyNote =>
+      'រូបថតនៃវេនបច្ចុប្បន្ន។ ការមើលវាមិនបិទវេន ឬប្តូរតួលេខណាមួយទេ។';
+
+  @override
+  String get xReportHubSubtitle =>
+      'រូបថតមើលតែប៉ុណ្ណោះនៃវេនបច្ចុប្បន្ននៅម៉ាស៊ីនគិតលុយនេះ';
+
+  @override
+  String xReportShiftNumber(String id) {
+    return 'វេន #$id';
+  }
+
+  @override
+  String get xReportStore => 'ហាង';
+
+  @override
+  String get xReportRegister => 'ម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get xReportCashier => 'អ្នកគិតលុយ';
+
+  @override
+  String get xReportOpenedAt => 'បើកនៅ';
+
+  @override
+  String get xReportStatus => 'ស្ថានភាព';
+
+  @override
+  String get xReportStatusOpen => 'កំពុងបើក';
+
+  @override
+  String get xReportStatusPending => 'កំពុងរង់ចាំអ្នកគ្រប់គ្រងអនុម័ត';
+
+  @override
+  String get xReportStatusClosed => 'បានបិទ';
+
+  @override
+  String xReportUpdatedAt(String time) {
+    return 'ធ្វើបច្ចុប្បន្នភាព $time';
+  }
+
+  @override
+  String get xReportCashDrawer => 'ថតលុយ';
+
+  @override
+  String get xReportOpeningCash => 'សាច់ប្រាក់ដើមវេន';
+
+  @override
+  String get xReportCashSales => 'ការលក់ជាសាច់ប្រាក់';
+
+  @override
+  String get xReportCashRepayments => 'ការសងបំណុលជាសាច់ប្រាក់';
+
+  @override
+  String get xReportCashRefunds => 'ការសងប្រាក់វិញជាសាច់ប្រាក់';
+
+  @override
+  String get xReportCashIn => 'ដាក់ប្រាក់ចូល';
+
+  @override
+  String get xReportPaidIn => 'ទទួលប្រាក់ចូល';
+
+  @override
+  String get xReportCashOut => 'ដកប្រាក់ចេញ';
+
+  @override
+  String get xReportPaidOut => 'ចំណាយប្រាក់ចេញ';
+
+  @override
+  String get xReportExpectedCash => 'សាច់ប្រាក់ត្រូវមាន';
+
+  @override
+  String get xReportCountedCash => 'សាច់ប្រាក់ដែលបានរាប់';
+
+  @override
+  String get xReportVariance => 'ភាពខុសគ្នា';
+
+  @override
+  String get xReportSales => 'ការលក់';
+
+  @override
+  String get xReportSalesCount => 'ចំនួនការលក់';
+
+  @override
+  String get xReportGrossSales => 'ការលក់សរុប';
+
+  @override
+  String get xReportDiscounts => 'បញ្ចុះតម្លៃ';
+
+  @override
+  String get xReportTax => 'ពន្ធ';
+
+  @override
+  String get xReportNetSales => 'ការលក់សុទ្ធ';
+
+  @override
+  String xReportCreditSales(String count) {
+    return 'ការលក់ជំពាក់ (មិនទាន់ទទួលសាច់ប្រាក់)៖ $count';
+  }
+
+  @override
+  String get xReportRefundedSales => 'ការលក់ដែលបានសងវិញទាំងអស់ ឬមួយផ្នែក';
+
+  @override
+  String get xReportCreditReturns => 'ការប្រគល់ទំនិញជំពាក់ដែលបានកាត់រួច';
+
+  @override
+  String get xReportPayments => 'ការទូទាត់';
+
+  @override
+  String get xReportPaymentsNote =>
+      'ប្រាក់ដែលវេននេះបានទទួល មិនរួមការសងបំណុលទេ។';
+
+  @override
+  String get xReportNoPayments => 'មិនទាន់មានការទូទាត់ទេ';
+
+  @override
+  String get xReportRefunds => 'ការសងប្រាក់វិញ';
+
+  @override
+  String get xReportRefundsNote =>
+      'ការសងប្រាក់វិញជាសាច់ប្រាក់កាត់បន្ថយសាច់ប្រាក់ត្រូវមាន។ ការសងប្រាក់វិញក្រៅសាច់ប្រាក់មិនប៉ះពាល់ទេ។';
+
+  @override
+  String get xReportNonCashRefunds => 'ការសងប្រាក់វិញក្រៅសាច់ប្រាក់';
+
+  @override
+  String get xReportTotalRefunds => 'ការសងប្រាក់វិញសរុប';
+
+  @override
+  String get xReportNoRefunds => 'គ្មានការសងប្រាក់វិញ';
+
+  @override
+  String get xReportRepayments => 'ការសងបំណុល';
+
+  @override
+  String get xReportRepaymentsNote =>
+      'ការសងបំណុលដែលវេននេះបានទទួល បង្ហាញដោយឡែកពីការទូទាត់នៃការលក់។';
+
+  @override
+  String get xReportNonCashRepayments => 'ការសងបំណុលក្រៅសាច់ប្រាក់';
+
+  @override
+  String get xReportTotalRepayments => 'ការសងបំណុលសរុប';
+
+  @override
+  String get xReportNoRepayments => 'គ្មានការសងបំណុល';
+
+  @override
+  String get xReportTotal => 'សរុប';
+
+  @override
+  String get xReportNoActiveShift => 'មិនមានវេនសកម្មសម្រាប់ម៉ាស៊ីនគិតលុយនេះទេ។';
+
+  @override
+  String get xReportPermissionDenied => 'អ្នកមិនមានសិទ្ធិមើលរបាយការណ៍ X ទេ។';
+
+  @override
+  String xReportLoadFailed(String error) {
+    return 'មិនអាចផ្ទុករបាយការណ៍ X បានទេ៖ $error';
+  }
+
+  @override
+  String get xReportMalformed =>
+      'ម៉ាស៊ីនបម្រើបានផ្ញើរបាយការណ៍ X មិនពេញលេញ ដូច្នេះមិនបង្ហាញអ្វីជំនួសឲ្យតួលេខខុស។';
+
+  @override
+  String get xReportShowingPrevious =>
+      'កំពុងបង្ហាញរបាយការណ៍ចុងក្រោយដែលបានផ្ទុក។';
+
+  @override
+  String get xReportPrint80 => 'បោះពុម្ព 80mm';
+
+  @override
+  String get xReportPrintA4 => 'បោះពុម្ព A4';
+
+  @override
+  String get xReportPrinting => 'កំពុងបោះពុម្ព…';
+
+  @override
+  String xReportPrintFailed(String error) {
+    return 'បោះពុម្ពមិនបានសម្រេច៖ $error';
+  }
+
+  @override
+  String get xReportAmount => 'ចំនួនទឹកប្រាក់';
+
+  @override
+  String get xReportItem => 'ធាតុ';
+
+  @override
+  String get shiftApprovalManagerPassword => 'ពាក្យសម្ងាត់អ្នកគ្រប់គ្រង';
+
+  @override
+  String get shiftApprovalApproved => 'បានអនុម័ត និងបិទវេន';
+
+  @override
+  String get shiftApprovalRejected => 'បានបើកវេនឡើងវិញដើម្បីរាប់ម្តងទៀត';
+
+  @override
+  String shiftApprovalFailed(String error) {
+    return 'មិនអាចបញ្ចប់បានទេ៖ $error';
+  }
+
+  @override
   String shiftScreenOpenShiftFailed(Object error) {
     return 'បើកវេនមិនបានសម្រេច៖ $error';
   }
@@ -4901,7 +5454,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String get reportsHubOtherReportsSection => 'របាយការណ៍ផ្សេងទៀត';
 
   @override
-  String get reportsHubDailyReportTitle => 'របាយការណ៍ប្រចាំថ្ងៃ / X-Report';
+  String get reportsHubDailyReportTitle => 'របាយការណ៍ប្រចាំថ្ងៃ';
 
   @override
   String get reportsHubDailyReportSubtitle =>

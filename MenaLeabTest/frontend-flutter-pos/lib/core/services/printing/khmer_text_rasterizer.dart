@@ -62,8 +62,13 @@ class KhmerTextRasterizer {
     required double fontSize,
     bool bold = false,
     PdfColor color = PdfColors.black,
+    bool alsoRiel = false,
   }) async {
-    if (!containsKhmerText(text)) {
+    // [alsoRiel] (opt-in; the X Report): a string whose only non-Latin character is the riel sign `៛` is also drawn
+    // as a Flutter-shaped image, because the PDF's own font cannot draw that glyph. It keeps the normal text size -
+    // [containsKhmerText] deliberately excludes the riel sign, and the Khmer size boost is only for Khmer script.
+    final rielOnly = alsoRiel && !containsKhmerText(text) && text.contains('\u17DB');
+    if (!containsKhmerText(text) && !rielOnly) {
       return pw.Text(
         text,
         style: pw.TextStyle(
@@ -75,10 +80,10 @@ class KhmerTextRasterizer {
     }
 
     final key =
-        '$text $fontSize $bold ${color.red}-${color.green}-${color.blue}-${color.alpha}';
+        '$text $fontSize $bold ${color.red}-${color.green}-${color.blue}-${color.alpha} $rielOnly';
     final alreadyCached = _cache.containsKey(key);
     final rasterized = await _cache.putIfAbsent(
-        key, () => _rasterize(text, fontSize, bold, color));
+        key, () => _rasterize(text, fontSize, bold, color, boost: !rielOnly));
     if (alreadyCached) timePrintStageSync('khmerTextCacheHit', () {});
     return pw.Image(rasterized.image,
         width: rasterized.widthPt, height: rasterized.heightPt);
@@ -88,8 +93,9 @@ class KhmerTextRasterizer {
     String text,
     double fontSize,
     bool bold,
-    PdfColor color,
-  ) async {
+    PdfColor color, {
+    bool boost = true,
+  }) async {
     return timePrintStage('khmerTextRasterizeTotal', () async {
       final painter = timePrintStageSync('khmerTextLayout', () {
         return TextPainter(
@@ -104,7 +110,7 @@ class KhmerTextRasterizer {
               // an on-screen widget), so the printer-only Khmer boost
               // always applies here, unconditionally — see
               // core/utils/print_khmer_boost.dart.
-              fontSize: (fontSize + kPrintKhmerSizeBoostPx) * _rasterScale,
+              fontSize: (fontSize + (boost ? kPrintKhmerSizeBoostPx : 0)) * _rasterScale,
               fontWeight: bold ? FontWeight.bold : FontWeight.normal,
               color: Color.fromARGB(
                 (color.alpha * 255).round(),

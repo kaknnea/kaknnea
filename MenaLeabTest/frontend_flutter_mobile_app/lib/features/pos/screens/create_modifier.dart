@@ -130,9 +130,13 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
       _deletedOptionIds.add(removedOption.id!);
     }
 
-    removedOption.dispose();
-
     setState(() {});
+
+    // Dispose only after the rebuild has dropped its TextFields — disposing
+    // first lets the still-mounted fields use a disposed controller.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => removedOption.dispose(),
+    );
   }
 
   Future<void> _requestClose() async {

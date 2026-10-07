@@ -14,6 +14,7 @@ import 'core/config/pos_theme.dart';
 import 'core/models/auth_models.dart';
 import 'core/navigation/app_navigation_keys.dart';
 import 'core/providers/auth_provider.dart';
+import 'core/providers/device_register_provider.dart';
 import 'core/providers/language_provider.dart';
 import 'core/providers/main_color_provider.dart';
 import 'core/providers/theme_provider.dart';
@@ -34,6 +35,7 @@ import 'features/pos/screens/order_audit_log_screen.dart';
 import 'features/pos/screens/receipts_screen.dart';
 import 'features/pos/screens/shift_history_screen.dart';
 import 'features/pos/screens/shift_screen.dart';
+import 'features/pos/screens/register_device_screen.dart';
 import 'features/pos/screens/table_management_screen.dart';
 import 'features/pos/screens/create_table.dart';
 import 'features/pos/screens/reservation_list_screen.dart';
@@ -120,6 +122,11 @@ class PosApp extends ConsumerWidget {
     // screen instead of holding a dead token.
     ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
 
+    // The backend disagreed with the register this POS thought it had: reload
+    // the device context. The failed request is not retried (no money moves twice).
+    ApiService.onRegisterMismatch =
+        () => ref.read(deviceRegisterProvider.notifier).refresh();
+
     // Keeps the `/ws/qr-orders` connection alive for the app's whole
     // session (connect-after-login/disconnect-on-logout is wired inside
     // the provider itself — see qr_order_events_provider.dart). Watched
@@ -127,6 +134,11 @@ class PosApp extends ConsumerWidget {
     // torn down between screens; its connection state isn't otherwise used
     // by this widget.
     ref.watch(qrOrderEventsProvider);
+
+    // Which register this POS device is bound to: loaded once after login or
+    // session restore, kept alive for the whole session (read, not watched, so
+    // the app root does not rebuild when it changes).
+    ref.read(deviceRegisterProvider);
 
     // Same "never torn down between screens" reasoning as above — the
     // order-notifications bell (Register screen AppBar) must keep
@@ -211,6 +223,8 @@ class PosApp extends ConsumerWidget {
 final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
   '/settings': (final BuildContext context) => const SettingsModulesScreen(),
   '/pos-settings': (final BuildContext context) => const PosSettingsScreen(),
+  '/register-device': (final BuildContext context) =>
+      const RegisterDeviceScreen(),
   '/customers': (final BuildContext context) =>
       const CustomerManagementScreen(),
   '/rewards': (final BuildContext context) => const RewardsManagementScreen(),

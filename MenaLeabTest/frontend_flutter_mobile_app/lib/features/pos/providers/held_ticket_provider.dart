@@ -5,6 +5,7 @@ import '../models/cart_models.dart';
 import '../models/table_models.dart';
 import 'bill_print_status_provider.dart';
 import 'cart_provider.dart';
+import 'dining_session_provider.dart';
 import '../services/held_ticket_service.dart';
 import 'table_selection_provider.dart';
 
@@ -76,10 +77,17 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
   /// are instead captured separately in [HeldTicketState.inProgressTickets]
   /// (same fetch, no extra request) so a manager/admin view can offer to
   /// [releaseInProgressTicket] one that's been abandoned mid-resume.
+  int _loadId = 0;
+
   Future<void> loadHeldTickets() async {
     state = state.copyWith(loading: true, error: null);
+    // Several screens trigger a load around a payment; only the most recently
+    // started one may write its result, so a slow, older response can't
+    // overwrite a newer list (e.g. bring a just-paid ticket back).
+    final loadId = ++_loadId;
     try {
       final raw = await service.fetchHeldTickets();
+      if (loadId != _loadId) return;
       final all = raw.map((e) => HeldOrder.fromJson(e as Map<String, dynamic>));
       final tickets = all
           .where((t) => t.status.toLowerCase() != _inProgressStatus)
@@ -93,6 +101,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         inProgressTickets: inProgress,
       );
     } catch (e) {
+      if (loadId != _loadId) return;
       state = state.copyWith(loading: false, error: e.toString());
     }
   }
@@ -137,6 +146,10 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       }
       final created = await service.holdTicket(ticketData: data);
       await loadHeldTickets();
+      // The backend links the ticket to its table's dining session on this
+      // save — reload the session list right away so the Tickets tab shows
+      // "Table B1 · SESSION" instead of a plain ticket from a stale list.
+      await ref.read(diningSessionsProvider.notifier).loadOpenSessions();
       // the sale is now held, not active — clear the working cart
       await ref.read(cartProvider.notifier).clear();
       // once a ticket is held, clear the current table selection so the table
@@ -376,6 +389,9 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     try {
       await ref.read(billPrintStatusProvider.notifier).clear(ticketId);
       await loadHeldTickets();
+      // Paying the last open ticket closes its table's session — drop it from
+      // the session list too.
+      await ref.read(diningSessionsProvider.notifier).loadOpenSessions();
     } catch (e) {
       debugPrint('Post-payment held ticket cleanup failed (non-fatal): $e');
     }

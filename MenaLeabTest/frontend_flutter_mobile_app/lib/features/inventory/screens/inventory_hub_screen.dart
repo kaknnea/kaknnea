@@ -51,8 +51,8 @@ class _InventoryHubScreenState extends ConsumerState<InventoryHubScreen> {
     final products = await ref.read(productServiceProvider).getProducts();
 
     String statusLabel(Product p) {
-      if (p.stock <= 0) return l10n.inventoryHubOutOfStockLabel;
-      if (p.stock <= 5) return l10n.inventoryHubLowStockLabel;
+      if (p.isOutOfStockNow) return l10n.inventoryHubOutOfStockLabel;
+      if (p.isLowOnStock) return l10n.inventoryHubLowStockLabel;
       return l10n.inventoryHubInStockLabel;
     }
 
@@ -133,10 +133,8 @@ class _InventoryHubScreenState extends ConsumerState<InventoryHubScreen> {
     final products = ref.watch(productsProvider).products;
     final language = ref.watch(appLanguageProvider);
     final totalProducts = products.length;
-    final lowStockCount = products
-        .where((p) => p.stock <= 5 && p.stock > 0)
-        .length;
-    final outOfStockCount = products.where((p) => p.stock == 0).length;
+    final lowStockCount = products.where((p) => p.isLowOnStock).length;
+    final outOfStockCount = products.where((p) => p.isOutOfStockNow).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -264,8 +262,8 @@ class _StockRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLow = product.stock > 0 && product.stock <= 5;
-    final isOut = product.stock == 0;
+    final isLow = product.isLowOnStock;
+    final isOut = product.isOutOfStockNow;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: const BoxDecoration(

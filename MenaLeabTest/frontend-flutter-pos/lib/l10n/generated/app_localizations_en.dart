@@ -2064,6 +2064,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get purchaseOrdersActionApprove => 'Approve';
 
   @override
+  String get purchaseOrdersActionReceive => 'Receive Goods';
+
+  @override
+  String receiveGoodsTitle(String po) {
+    return 'Receive Goods — $po';
+  }
+
+  @override
+  String get receiveGoodsColItem => 'Item';
+
+  @override
+  String get receiveGoodsColOrdered => 'Ordered';
+
+  @override
+  String get receiveGoodsColReceived => 'Received';
+
+  @override
+  String get receiveGoodsColRemaining => 'Remaining';
+
+  @override
+  String get receiveGoodsColReceiveNow => 'Receive now';
+
+  @override
+  String get receiveGoodsNotesLabel => 'Notes (optional)';
+
+  @override
+  String get receiveGoodsFillRemaining => 'Fill all remaining';
+
+  @override
+  String get receiveGoodsConfirm => 'Receive';
+
+  @override
+  String get receiveGoodsNothingToReceive =>
+      'Enter a quantity for at least one item.';
+
+  @override
+  String get receiveGoodsTooMany =>
+      'You cannot receive more than is still open on an item.';
+
+  @override
+  String receiveGoodsDone(String ref) {
+    return 'Goods received ($ref)';
+  }
+
+  @override
   String purchaseOrdersActionDoneSnackbar(Object action) {
     return '$action done';
   }
@@ -3880,6 +3925,517 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shiftScreenOpen => 'Open';
 
   @override
+  String shiftScreenRegister(String name) {
+    return 'Register: $name';
+  }
+
+  @override
+  String get shiftScreenRegisterNotAssigned =>
+      'This POS device is not assigned to a register.';
+
+  @override
+  String get registerDeviceTitle => 'Register & POS Device';
+
+  @override
+  String get registerDeviceSettingsSubtitle => 'Which register this POS uses';
+
+  @override
+  String get registerDevicePosDevice => 'POS Device';
+
+  @override
+  String get registerDeviceTerminalId => 'Terminal ID';
+
+  @override
+  String get registerDeviceCopyTerminal => 'Copy terminal ID';
+
+  @override
+  String get registerDeviceCopied => 'Terminal ID copied';
+
+  @override
+  String get registerDeviceAssignedRegister => 'Assigned Register';
+
+  @override
+  String get registerDeviceRegister => 'Register';
+
+  @override
+  String get registerDeviceNotAssigned => 'Not assigned';
+
+  @override
+  String get registerDeviceStore => 'Store';
+
+  @override
+  String get registerDeviceStatus => 'Status';
+
+  @override
+  String get registerDeviceStatusAssigned => 'Assigned';
+
+  @override
+  String get registerDeviceUnassignedInfo =>
+      'This POS device is not assigned to a register.';
+
+  @override
+  String get registerDeviceContactManager =>
+      'Contact a manager to assign this POS to a register.';
+
+  @override
+  String get registerDeviceUnknownDevice =>
+      'This POS has not been registered with the server yet. Sign out and sign in again.';
+
+  @override
+  String get registerDeviceAssign => 'Assign Register';
+
+  @override
+  String get registerDeviceChange => 'Change Register';
+
+  @override
+  String get registerDeviceRemove => 'Remove Assignment';
+
+  @override
+  String get registerDeviceAssigning => 'Assigning...';
+
+  @override
+  String get registerDeviceChanging => 'Changing...';
+
+  @override
+  String get registerDeviceRemoving => 'Removing...';
+
+  @override
+  String get registerDevicePickTitle => 'Choose a register';
+
+  @override
+  String get registerDeviceNoRegisters =>
+      'No registers are available to assign.';
+
+  @override
+  String get registerDeviceInUseTag => 'shift in progress';
+
+  @override
+  String registerDeviceConfirmAssignTitle(String register) {
+    return 'Assign this POS to $register?';
+  }
+
+  @override
+  String get registerDeviceConfirmAssignBody =>
+      'This device will use this Register for Shift and payment operations.';
+
+  @override
+  String get registerDeviceConfirmAssignAction => 'Assign';
+
+  @override
+  String get registerDeviceConfirmChangeTitle => 'Change Register assignment?';
+
+  @override
+  String registerDeviceConfirmChangeBody(String current, String next) {
+    return 'Current:\n$current\n\nNew:\n$next\n\nThe new Register will be used for future Shift and payment operations.';
+  }
+
+  @override
+  String get registerDeviceConfirmChangeAction => 'Change Register';
+
+  @override
+  String get registerDeviceConfirmRemoveTitle =>
+      'Remove this Register assignment?';
+
+  @override
+  String get registerDeviceConfirmRemoveBody =>
+      'This POS will no longer have a Register assigned.';
+
+  @override
+  String get registerDeviceConfirmRemoveAction => 'Remove Assignment';
+
+  @override
+  String get registerDeviceAssigned => 'Register assigned';
+
+  @override
+  String get registerDeviceChanged => 'Register changed';
+
+  @override
+  String get registerDeviceRemoved => 'Assignment removed';
+
+  @override
+  String get registerDeviceErrForbidden =>
+      'You do not have permission to change this POS Register.';
+
+  @override
+  String get registerDeviceErrActiveShift =>
+      'This Register cannot be changed while its Shift is active (open or waiting for manager approval). Close or approve the current Shift first, then try again.';
+
+  @override
+  String get registerDeviceErrAlreadyAssigned =>
+      'This Register is already assigned to another POS device.';
+
+  @override
+  String get registerDeviceErrInactive =>
+      'This Register is inactive and cannot be assigned.';
+
+  @override
+  String get registerDeviceErrMismatch =>
+      'The POS Register assignment has changed. The current assignment has been refreshed.';
+
+  @override
+  String get registerDeviceErrNotFound =>
+      'The device or register was not found. Refresh and try again.';
+
+  @override
+  String get registerDeviceErrNetwork =>
+      'Could not reach the server. Check the connection and try again.';
+
+  @override
+  String get registerDeviceErrServer =>
+      'The server could not complete the request. Try again later.';
+
+  @override
+  String registerDeviceErrOther(String error) {
+    return 'Could not change the register: $error';
+  }
+
+  @override
+  String get registerDeviceLoadFailed =>
+      'Could not load the register information.';
+
+  @override
+  String shiftScreenCashier(String name) {
+    return 'Cashier: $name';
+  }
+
+  @override
+  String shiftScreenCounted(String amount) {
+    return 'Counted cash: $amount';
+  }
+
+  @override
+  String get shiftScreenStatusOpen => 'Status: Open';
+
+  @override
+  String get shiftScreenPendingTitle => 'Pending Manager Approval';
+
+  @override
+  String get shiftScreenPendingBody =>
+      'This register is locked until a manager approves the count or asks for a recount.';
+
+  @override
+  String shiftScreenPendingBodyOther(String name) {
+    return 'This register is locked: the shift of $name is waiting for manager approval.';
+  }
+
+  @override
+  String shiftScreenClosedByLine(String name) {
+    return 'Counted by $name';
+  }
+
+  @override
+  String get shiftScreenCloseCountLabel => 'Actual cash counted';
+
+  @override
+  String get shiftScreenCloseEnterCount =>
+      'Enter the cash you counted to see the result.';
+
+  @override
+  String get shiftScreenCloseWithinLimit =>
+      'Within the allowed difference. The shift will close.';
+
+  @override
+  String shiftScreenCloseNeedsApproval(String limit) {
+    return 'The difference is more than $limit. A manager must approve the count before the shift closes.';
+  }
+
+  @override
+  String get shiftScreenCloseReview => 'Review';
+
+  @override
+  String get shiftScreenCloseSentForApproval =>
+      'Sent for manager approval. The register stays locked until a manager decides.';
+
+  @override
+  String get shiftScreenClosedOk => 'Shift closed';
+
+  @override
+  String get shiftApprovalsTitle => 'Waiting for approval';
+
+  @override
+  String get shiftApprovalsEmpty => 'No shifts are waiting for approval.';
+
+  @override
+  String get shiftApprovalsLoadFailed =>
+      'Could not load the shifts waiting for approval.';
+
+  @override
+  String shiftApprovalShiftLine(String id, String cashier, String register) {
+    return 'Shift #$id · $cashier · $register';
+  }
+
+  @override
+  String shiftApprovalFigures(
+      String expected, String counted, String variance) {
+    return 'Expected $expected · Counted $counted · Difference $variance';
+  }
+
+  @override
+  String get shiftApprovalApprove => 'Approve';
+
+  @override
+  String get shiftApprovalReject => 'Request recount';
+
+  @override
+  String get shiftApprovalApproveTitle => 'Approve this count?';
+
+  @override
+  String shiftApprovalApproveBody(
+      String counted, String expected, String variance) {
+    return 'The shift will close with the counted cash of $counted (expected $expected, difference $variance).';
+  }
+
+  @override
+  String get shiftApprovalRejectTitle => 'Send back for a recount?';
+
+  @override
+  String get shiftApprovalRejectBody =>
+      'The shift reopens so the cashier can count the drawer again.';
+
+  @override
+  String get shiftApprovalReasonLabel => 'Reason (required)';
+
+  @override
+  String get shiftApprovalNoteLabel => 'Note (optional)';
+
+  @override
+  String get shiftApprovalManagerEmail => 'Manager e-mail';
+
+  @override
+  String get shiftScreenForceCloseShift => 'Force Close Shift';
+
+  @override
+  String shiftForceCloseBody(String cashier) {
+    return 'You are closing $cashier\'s shift on their behalf. Count the drawer, give a reason and confirm with your manager password. This is recorded in the audit log.';
+  }
+
+  @override
+  String get shiftForceCloseReasonLabel => 'Reason (required)';
+
+  @override
+  String get shiftForceCloseNotAllowed =>
+      'You do not have permission to force close this shift.';
+
+  @override
+  String get shiftForceCloseNoLongerActive =>
+      'This shift is no longer open - it was closed or changed in the meantime. The screen has been refreshed.';
+
+  @override
+  String get shiftForceCloseDone => 'Shift force closed';
+
+  @override
+  String get xReportTitle => 'X Report';
+
+  @override
+  String get xReportReadOnlyBadge => 'READ ONLY';
+
+  @override
+  String get xReportReadOnlyNote =>
+      'A snapshot of the current shift. Viewing it does not close the shift or change any figure.';
+
+  @override
+  String get xReportHubSubtitle =>
+      'Read-only snapshot of the current shift on this register';
+
+  @override
+  String xReportShiftNumber(String id) {
+    return 'Shift #$id';
+  }
+
+  @override
+  String get xReportStore => 'Store';
+
+  @override
+  String get xReportRegister => 'Register';
+
+  @override
+  String get xReportCashier => 'Cashier';
+
+  @override
+  String get xReportOpenedAt => 'Opened at';
+
+  @override
+  String get xReportStatus => 'Status';
+
+  @override
+  String get xReportStatusOpen => 'Open';
+
+  @override
+  String get xReportStatusPending => 'Waiting for manager approval';
+
+  @override
+  String get xReportStatusClosed => 'Closed';
+
+  @override
+  String xReportUpdatedAt(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get xReportCashDrawer => 'Cash Drawer';
+
+  @override
+  String get xReportOpeningCash => 'Opening cash';
+
+  @override
+  String get xReportCashSales => 'Cash sales';
+
+  @override
+  String get xReportCashRepayments => 'Cash repayments';
+
+  @override
+  String get xReportCashRefunds => 'Cash refunds';
+
+  @override
+  String get xReportCashIn => 'Cash in';
+
+  @override
+  String get xReportPaidIn => 'Paid in';
+
+  @override
+  String get xReportCashOut => 'Cash out';
+
+  @override
+  String get xReportPaidOut => 'Paid out';
+
+  @override
+  String get xReportExpectedCash => 'Expected cash';
+
+  @override
+  String get xReportCountedCash => 'Counted cash';
+
+  @override
+  String get xReportVariance => 'Variance';
+
+  @override
+  String get xReportSales => 'Sales';
+
+  @override
+  String get xReportSalesCount => 'Sales count';
+
+  @override
+  String get xReportGrossSales => 'Gross sales';
+
+  @override
+  String get xReportDiscounts => 'Discounts';
+
+  @override
+  String get xReportTax => 'Tax';
+
+  @override
+  String get xReportNetSales => 'Net sales';
+
+  @override
+  String xReportCreditSales(String count) {
+    return 'Credit sales (not cash received): $count';
+  }
+
+  @override
+  String get xReportRefundedSales => 'Sales refunded or partly refunded';
+
+  @override
+  String get xReportCreditReturns => 'Credit returns already deducted';
+
+  @override
+  String get xReportPayments => 'Payments';
+
+  @override
+  String get xReportPaymentsNote =>
+      'Money received by this shift, not including credit repayments.';
+
+  @override
+  String get xReportNoPayments => 'No payments received yet';
+
+  @override
+  String get xReportRefunds => 'Refunds';
+
+  @override
+  String get xReportRefundsNote =>
+      'Cash refunds reduce expected cash. Non-cash refunds do not.';
+
+  @override
+  String get xReportNonCashRefunds => 'Non-cash refunds';
+
+  @override
+  String get xReportTotalRefunds => 'Total refunds';
+
+  @override
+  String get xReportNoRefunds => 'No refunds';
+
+  @override
+  String get xReportRepayments => 'Repayments';
+
+  @override
+  String get xReportRepaymentsNote =>
+      'Credit repayments received by this shift, shown apart from sales payments.';
+
+  @override
+  String get xReportNonCashRepayments => 'Non-cash repayments';
+
+  @override
+  String get xReportTotalRepayments => 'Total repayments';
+
+  @override
+  String get xReportNoRepayments => 'No repayments';
+
+  @override
+  String get xReportTotal => 'Total';
+
+  @override
+  String get xReportNoActiveShift =>
+      'No active shift is available for this register.';
+
+  @override
+  String get xReportPermissionDenied =>
+      'You do not have permission to view the X Report.';
+
+  @override
+  String xReportLoadFailed(String error) {
+    return 'Failed to load X Report: $error';
+  }
+
+  @override
+  String get xReportMalformed =>
+      'The server sent an incomplete X Report, so nothing is shown instead of wrong numbers.';
+
+  @override
+  String get xReportShowingPrevious => 'Showing the last report loaded.';
+
+  @override
+  String get xReportPrint80 => 'Print 80mm';
+
+  @override
+  String get xReportPrintA4 => 'Print A4';
+
+  @override
+  String get xReportPrinting => 'Printing…';
+
+  @override
+  String xReportPrintFailed(String error) {
+    return 'Print failed: $error';
+  }
+
+  @override
+  String get xReportAmount => 'Amount';
+
+  @override
+  String get xReportItem => 'Item';
+
+  @override
+  String get shiftApprovalManagerPassword => 'Manager password';
+
+  @override
+  String get shiftApprovalApproved => 'Shift approved and closed';
+
+  @override
+  String get shiftApprovalRejected => 'Shift reopened for a recount';
+
+  @override
+  String shiftApprovalFailed(String error) {
+    return 'Could not complete: $error';
+  }
+
+  @override
   String shiftScreenOpenShiftFailed(Object error) {
     return 'Failed to open shift: $error';
   }
@@ -4884,7 +5440,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportsHubOtherReportsSection => 'Other Reports';
 
   @override
-  String get reportsHubDailyReportTitle => 'Daily / X-Report';
+  String get reportsHubDailyReportTitle => 'Daily Report';
 
   @override
   String get reportsHubDailyReportSubtitle =>

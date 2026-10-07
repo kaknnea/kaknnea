@@ -250,6 +250,12 @@ class PurchaseOrderLine {
     this.lineNote,
   });
 
+  /// How much of this line has still to arrive.
+  double get openQuantity {
+    final open = quantity - (receivedQuantity ?? 0);
+    return open < 0 ? 0 : open;
+  }
+
   factory PurchaseOrderLine.fromJson(Map<String, dynamic> json) =>
       PurchaseOrderLine(
         id: (json['id'] as num?)?.toInt(),
@@ -267,6 +273,31 @@ class PurchaseOrderLine {
     'quantity': quantity,
     'unitCost': unitCost,
     if (lineNote != null) 'lineNote': lineNote,
+  };
+}
+
+/// One line of a goods receipt to post against a purchase order — mirrors
+/// PurchasingWorkflowDtos.PurchaseDocumentLineRequest (POST /api/goods-receipts).
+/// [purchaseOrderLineId] ties it to the PO line it fulfils so the backend can
+/// track how much of that line is still open.
+class GoodsReceiptLineInput {
+  final int purchaseOrderLineId;
+  final int productId;
+  final double quantity;
+  final double unitCost;
+
+  const GoodsReceiptLineInput({
+    required this.purchaseOrderLineId,
+    required this.productId,
+    required this.quantity,
+    required this.unitCost,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'productId': productId,
+    'purchaseOrderLineId': purchaseOrderLineId,
+    'quantity': quantity,
+    'unitCost': unitCost,
   };
 }
 

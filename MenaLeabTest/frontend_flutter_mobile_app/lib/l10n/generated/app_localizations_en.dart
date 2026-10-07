@@ -2069,6 +2069,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get purchaseOrdersActionApprove => 'Approve';
 
   @override
+  String get purchaseOrdersActionReceive => 'Receive Goods';
+
+  @override
+  String receiveGoodsTitle(String po) {
+    return 'Receive Goods — $po';
+  }
+
+  @override
+  String get receiveGoodsColItem => 'Item';
+
+  @override
+  String get receiveGoodsColOrdered => 'Ordered';
+
+  @override
+  String get receiveGoodsColReceived => 'Received';
+
+  @override
+  String get receiveGoodsColRemaining => 'Remaining';
+
+  @override
+  String get receiveGoodsColReceiveNow => 'Receive now';
+
+  @override
+  String get receiveGoodsNotesLabel => 'Notes (optional)';
+
+  @override
+  String get receiveGoodsFillRemaining => 'Fill all remaining';
+
+  @override
+  String get receiveGoodsConfirm => 'Receive';
+
+  @override
+  String get receiveGoodsNothingToReceive =>
+      'Enter a quantity for at least one item.';
+
+  @override
+  String get receiveGoodsTooMany =>
+      'You cannot receive more than is still open on an item.';
+
+  @override
+  String receiveGoodsDone(String ref) {
+    return 'Goods received ($ref)';
+  }
+
+  @override
   String purchaseOrdersActionDoneSnackbar(Object action) {
     return '$action done';
   }

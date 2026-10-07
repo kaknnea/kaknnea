@@ -1216,12 +1216,16 @@ class _SectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: PosTheme.primaryGreenDark),
               const SizedBox(width: PosTheme.spacingSm),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: PosTheme.fontSizeLg,
-                  fontWeight: FontWeight.w700,
-                  color: PosTheme.textPrimaryOf(context),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: PosTheme.fontSizeLg,
+                    fontWeight: FontWeight.w700,
+                    color: PosTheme.textPrimaryOf(context),
+                  ),
                 ),
               ),
             ],

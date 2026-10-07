@@ -28,6 +28,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/currency_utils.dart';
+import '../../../core/models/x_report_model.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
@@ -42,6 +43,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../models/receipt_models.dart';
 import '../screens/payment_screen.dart' show PaymentMethodX;
 import 'printing/escpos_receipt_builder.dart' show thermalCutBytes;
+import 'settings_service.dart';
 import 'printing/khmer_pdf_font.dart';
 import 'printing/printer_pdf_format.dart';
 import 'printing/printer_profile.dart';
@@ -50,6 +52,9 @@ import 'printing/receipt_labels.dart';
 import 'printing/receipt_layout_spec.dart';
 import 'printing/receipt_view_model.dart';
 import 'printing/thermal_printer_service.dart';
+import 'printing/x_report_a4_renderer.dart';
+import 'printing/x_report_print_document.dart';
+import 'printing/x_report_thermal_renderer.dart';
 import 'printing/ticket_line_widgets.dart';
 
 /// Price and Total column widths (PDF points) of the `pw.Text` receipt's item
@@ -774,6 +779,55 @@ class PrintService {
 
     bytes += thermalCutBytes(generator);
     return bytes;
+  }
+
+  /// Prints the X Report [report] - the snapshot the X Report screen already holds - on the configured 80mm thermal
+  /// printer. It never fetches anything: the bytes come only from [report] (see [XReportThermalRenderer]).
+  ///
+  /// Throws when printing fails (permission, connection, render ...) so the screen can say so and allow a retry;
+  /// nothing about the shift or the report changes either way. Goes through the same serialized print queue as every
+  /// other ESC/POS job. With the PDF-driver transport the same layout is sent to the system print dialog instead.
+  Future<void> printXReportThermal(BuildContext context, XReport report) async {
+    final labels = XReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
+    if (!context.mounted) throw StateError('The screen closed before the X Report could be printed');
+    final doc = XReportPrintDocument.fromReport(report, labels, currency: currency, businessName: businessName);
+    if (config.transportType == PrinterTransportType.pdfDriver) {
+      final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
+      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(), name: 'x_report_${report.shift.shiftId}');
+      if (!ok) throw StateError('The print dialog was not completed');
+      return;
+    }
+    final bytes = await XReportThermalRenderer(bitmapRenderer: bitmapRenderer)
+        .buildFromDocument(context, doc, config.paperSize);
+    await _ref.read(thermalPrinterServiceProvider).printRaw(bytes, config);
+  }
+
+  /// Prints the X Report [report] as an A4 PDF through the system print dialog. Like [printXReportThermal] it prints
+  /// only what [report] contains. Throws if the PDF cannot be built or the dialog is not completed.
+  Future<void> printXReportA4(BuildContext context, XReport report) async {
+    final labels = XReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final bytes = await const XReportA4Renderer()
+        .build(report, labels, currency: currency, businessName: businessName);
+    final ok = await showNativePrintDialog(bytes, name: 'x_report_${report.shift.shiftId}');
+    if (!ok) throw StateError('The print dialog was not completed');
+  }
+
+  /// The store name for the printed header; the plain brand name is used when settings cannot be read.
+  Future<String?> _xReportBusinessName() async {
+    try {
+      final company = await _ref.read(settingsServiceProvider).getCompanyProfile();
+      final name = company['businessName'];
+      return name is String && name.trim().isNotEmpty ? name : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Generate a PDF receipt from an already-localized [ReceiptViewModel],

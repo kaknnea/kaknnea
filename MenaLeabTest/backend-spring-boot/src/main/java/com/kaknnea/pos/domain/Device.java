@@ -25,6 +25,11 @@ public class Device {
     @JoinColumn(name = "user_id")
     private User user;
 
+    /** The register this device operates; NULL for legacy / unassigned devices (see V151). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "register_id")
+    private Register register;
+
     @Column(name = "last_seen_at")
     private Instant lastSeenAt;
 

@@ -13,6 +13,8 @@ public class ShiftDtos {
         @NotNull
         private BigDecimal openingCash;
         private Long storeId;
+        /** The register (drawer) to open the shift on. Optional when the store has exactly one register. */
+        private Long registerId;
     }
 
     @Data
@@ -35,6 +37,17 @@ public class ShiftDtos {
     }
 
     @Data
+    public static class RejectVarianceRequest {
+        @NotNull
+        private String managerEmail;
+        @NotNull
+        private String password;
+        /** Why the count is being sent back (required). */
+        @NotNull
+        private String reason;
+    }
+
+    @Data
     public static class ShiftResponse {
         private Long id;
         private String status;
@@ -46,20 +59,34 @@ public class ShiftDtos {
         private BigDecimal variance;
         private Long storeId;
         private String storeName;
+        private Long registerId;
+        private String registerCode;
+        private String registerName;
         private Long openedBy;
         private Long closedBy;
         private Long approvedBy;
+        private String openedByName;
+        private String closedByName;
+        private String approvedByName;
+        private Instant approvedAt;
         private String approvalNote;
         private BigDecimal salesTotal;
         private long salesCount;
         private BigDecimal cashSales = BigDecimal.ZERO;
         private BigDecimal cashRefunds = BigDecimal.ZERO;
+        private BigDecimal cashRepayments = BigDecimal.ZERO;
         private BigDecimal manualCashEvents = BigDecimal.ZERO;
     }
 
     @Data
     public static class ShiftClosePrecheckResponse {
         private Long shiftId;
+        /** Only when the caller sent a closing count: what the close would do, computed by the server. */
+        private BigDecimal expectedCash;
+        private BigDecimal closingCash;
+        private BigDecimal variance;
+        private BigDecimal varianceThreshold;
+        private Boolean requiresApproval;
         private long openHeldCount;
         private long inProgressCount;
         private BigDecimal outstandingCreditAmount = BigDecimal.ZERO;

@@ -724,6 +724,19 @@
   "productionsTitle": "ផលិតកម្ម",
   "productionsWasteQuantityLabel": "ចំនួនខាតបង់",
   "purchaseOrdersActionApprove": "អនុម័ត",
+  "purchaseOrdersActionReceive": "ទទួលទំនិញ",
+  "receiveGoodsTitle": "ទទួលទំនិញ — {po}",
+  "receiveGoodsColItem": "ទំនិញ",
+  "receiveGoodsColOrdered": "បានបញ្ជាទិញ",
+  "receiveGoodsColReceived": "បានទទួល",
+  "receiveGoodsColRemaining": "នៅសល់",
+  "receiveGoodsColReceiveNow": "ទទួលឥឡូវនេះ",
+  "receiveGoodsNotesLabel": "កំណត់ចំណាំ (ស្រេចចិត្ត)",
+  "receiveGoodsFillRemaining": "បំពេញចំនួនដែលនៅសល់ទាំងអស់",
+  "receiveGoodsConfirm": "ទទួល",
+  "receiveGoodsNothingToReceive": "សូមបញ្ចូលចំនួនយ៉ាងហោចណាស់មួយទំនិញ។",
+  "receiveGoodsTooMany": "មិនអាចទទួលលើសពីចំនួនដែលនៅសល់លើទំនិញមួយបានទេ។",
+  "receiveGoodsDone": "បានទទួលទំនិញ ({ref})",
   "purchaseOrdersActionDoneSnackbar": "{action} ជោគជ័យ",
   "purchaseOrdersActionSendToSupplier": "ផ្ញើទៅអ្នកផ្គត់ផ្គង់",
   "purchaseOrdersCancelConfirm": "បោះបង់ {name}?",
@@ -1242,6 +1255,256 @@
   "shiftScreenOpeningCash": "សាច់ប្រាក់ដើមវេន៖ {amount}",
   "shiftScreenOpeningCashLabel": "សាច់ប្រាក់ដើមវេន",
   "shiftScreenOpen": "បើក",
+  "shiftScreenRegister": "ម៉ាស៊ីនគិតលុយ៖ {name}",
+  "@shiftScreenRegister": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftScreenRegisterNotAssigned": "ឧបករណ៍ POS នេះមិនទាន់ត្រូវបានកំណត់ទៅម៉ាស៊ីនគិតលុយណាមួយទេ។",
+  "registerDeviceTitle": "ម៉ាស៊ីនគិតលុយ និងឧបករណ៍ POS",
+  "registerDeviceSettingsSubtitle": "ម៉ាស៊ីនគិតលុយដែល POS នេះប្រើ",
+  "registerDevicePosDevice": "ឧបករណ៍ POS",
+  "registerDeviceTerminalId": "លេខសម្គាល់ឧបករណ៍",
+  "registerDeviceCopyTerminal": "ចម្លងលេខសម្គាល់ឧបករណ៍",
+  "registerDeviceCopied": "បានចម្លងលេខសម្គាល់ឧបករណ៍",
+  "registerDeviceAssignedRegister": "ម៉ាស៊ីនគិតលុយដែលបានកំណត់",
+  "registerDeviceRegister": "ម៉ាស៊ីនគិតលុយ",
+  "registerDeviceNotAssigned": "មិនទាន់កំណត់",
+  "registerDeviceStore": "ហាង",
+  "registerDeviceStatus": "ស្ថានភាព",
+  "registerDeviceStatusAssigned": "បានកំណត់",
+  "registerDeviceUnassignedInfo": "ឧបករណ៍ POS នេះមិនទាន់ត្រូវបានកំណត់ទៅម៉ាស៊ីនគិតលុយណាមួយទេ។",
+  "registerDeviceContactManager": "សូមទាក់ទងអ្នកគ្រប់គ្រងដើម្បីកំណត់ POS នេះទៅម៉ាស៊ីនគិតលុយ។",
+  "registerDeviceUnknownDevice": "POS នេះមិនទាន់ត្រូវបានចុះឈ្មោះជាមួយម៉ាស៊ីនមេទេ។ សូមចេញ រួចចូលម្តងទៀត។",
+  "registerDeviceAssign": "កំណត់ម៉ាស៊ីនគិតលុយ",
+  "registerDeviceChange": "ប្តូរម៉ាស៊ីនគិតលុយ",
+  "registerDeviceRemove": "លុបការកំណត់",
+  "registerDeviceAssigning": "កំពុងកំណត់...",
+  "registerDeviceChanging": "កំពុងប្តូរ...",
+  "registerDeviceRemoving": "កំពុងលុប...",
+  "registerDevicePickTitle": "ជ្រើសរើសម៉ាស៊ីនគិតលុយ",
+  "registerDeviceNoRegisters": "មិនមានម៉ាស៊ីនគិតលុយសម្រាប់កំណត់ទេ។",
+  "registerDeviceInUseTag": "កំពុងមានវេន",
+  "registerDeviceConfirmAssignTitle": "កំណត់ POS នេះទៅ {register}?",
+  "@registerDeviceConfirmAssignTitle": {
+    "placeholders": {
+      "register": {"type": "String"}
+    }
+  },
+  "registerDeviceConfirmAssignBody": "ឧបករណ៍នេះនឹងប្រើម៉ាស៊ីនគិតលុយនេះសម្រាប់វេន និងការទូទាត់។",
+  "registerDeviceConfirmAssignAction": "កំណត់",
+  "registerDeviceConfirmChangeTitle": "ប្តូរការកំណត់ម៉ាស៊ីនគិតលុយ?",
+  "registerDeviceConfirmChangeBody": "បច្ចុប្បន្ន៖\n{current}\n\nថ្មី៖\n{next}\n\nម៉ាស៊ីនគិតលុយថ្មីនឹងត្រូវប្រើសម្រាប់វេន និងការទូទាត់ពេលអនាគត។",
+  "@registerDeviceConfirmChangeBody": {
+    "placeholders": {
+      "current": {"type": "String"},
+      "next": {"type": "String"}
+    }
+  },
+  "registerDeviceConfirmChangeAction": "ប្តូរម៉ាស៊ីនគិតលុយ",
+  "registerDeviceConfirmRemoveTitle": "លុបការកំណត់ម៉ាស៊ីនគិតលុយនេះ?",
+  "registerDeviceConfirmRemoveBody": "POS នេះនឹងលែងមានម៉ាស៊ីនគិតលុយដែលបានកំណត់។",
+  "registerDeviceConfirmRemoveAction": "លុបការកំណត់",
+  "registerDeviceAssigned": "បានកំណត់ម៉ាស៊ីនគិតលុយ",
+  "registerDeviceChanged": "បានប្តូរម៉ាស៊ីនគិតលុយ",
+  "registerDeviceRemoved": "បានលុបការកំណត់",
+  "registerDeviceErrForbidden": "អ្នកគ្មានសិទ្ធិប្តូរម៉ាស៊ីនគិតលុយរបស់ POS នេះទេ។",
+  "registerDeviceErrActiveShift": "មិនអាចប្តូរម៉ាស៊ីនគិតលុយនេះបានទេ ខណៈវេនរបស់វានៅសកម្ម (បើក ឬរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង)។ សូមបិទ ឬអនុម័តវេនបច្ចុប្បន្នជាមុនសិន រួចសាកល្បងម្តងទៀត។",
+  "registerDeviceErrAlreadyAssigned": "ម៉ាស៊ីនគិតលុយនេះត្រូវបានកំណត់ទៅឧបករណ៍ POS ផ្សេងរួចហើយ។",
+  "registerDeviceErrInactive": "ម៉ាស៊ីនគិតលុយនេះមិនសកម្ម ហើយមិនអាចកំណត់បានទេ។",
+  "registerDeviceErrMismatch": "ការកំណត់ម៉ាស៊ីនគិតលុយរបស់ POS បានផ្លាស់ប្តូរ។ ព័ត៌មានបច្ចុប្បន្នត្រូវបានផ្ទុកឡើងវិញ។",
+  "registerDeviceErrNotFound": "រកមិនឃើញឧបករណ៍ ឬម៉ាស៊ីនគិតលុយទេ។ សូមផ្ទុកឡើងវិញ រួចសាកល្បងម្តងទៀត។",
+  "registerDeviceErrNetwork": "មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ។ សូមពិនិត្យការតភ្ជាប់ រួចសាកល្បងម្តងទៀត។",
+  "registerDeviceErrServer": "ម៉ាស៊ីនមេមិនអាចបញ្ចប់សំណើបានទេ។ សូមសាកល្បងម្តងទៀតពេលក្រោយ។",
+  "registerDeviceErrOther": "មិនអាចប្តូរម៉ាស៊ីនគិតលុយបានទេ៖ {error}",
+  "@registerDeviceErrOther": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "registerDeviceLoadFailed": "មិនអាចផ្ទុកព័ត៌មានម៉ាស៊ីនគិតលុយបានទេ។",
+  "shiftScreenCashier": "អ្នកគិតលុយ៖ {name}",
+  "@shiftScreenCashier": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "shiftScreenCounted": "សាច់ប្រាក់ដែលបានរាប់៖ {amount}",
+  "@shiftScreenCounted": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "shiftScreenStatusOpen": "ស្ថានភាព៖ កំពុងបើក",
+  "shiftScreenPendingTitle": "កំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង",
+  "shiftScreenPendingBody": "ម៉ាស៊ីនគិតលុយនេះត្រូវបានចាក់សោរ រហូតដល់អ្នកគ្រប់គ្រងអនុម័តការរាប់ ឬស្នើឱ្យរាប់ឡើងវិញ។",
+  "shiftScreenPendingBodyOther": "ម៉ាស៊ីនគិតលុយនេះត្រូវបានចាក់សោរ៖ វេនរបស់ {name} កំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង។",
+  "@shiftScreenPendingBodyOther": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "shiftScreenClosedByLine": "រាប់ដោយ {name}",
+  "@shiftScreenClosedByLine": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "shiftScreenCloseCountLabel": "សាច់ប្រាក់ជាក់ស្តែងដែលបានរាប់",
+  "shiftScreenCloseEnterCount": "បញ្ចូលសាច់ប្រាក់ដែលអ្នកបានរាប់ ដើម្បីមើលលទ្ធផល។",
+  "shiftScreenCloseWithinLimit": "ក្នុងកម្រិតភាពខុសគ្នាដែលអនុញ្ញាត។ វេននឹងត្រូវបិទ។",
+  "shiftScreenCloseNeedsApproval": "ភាពខុសគ្នាលើសពី {limit}។ អ្នកគ្រប់គ្រងត្រូវអនុម័តការរាប់មុនពេលវេនបិទ។",
+  "@shiftScreenCloseNeedsApproval": {
+    "placeholders": {
+      "limit": {"type": "String"}
+    }
+  },
+  "shiftScreenCloseReview": "ពិនិត្យ",
+  "shiftScreenCloseSentForApproval": "បានផ្ញើទៅអ្នកគ្រប់គ្រងដើម្បីអនុម័ត។ ម៉ាស៊ីនគិតលុយនៅតែចាក់សោរ រហូតដល់អ្នកគ្រប់គ្រងសម្រេច។",
+  "shiftScreenClosedOk": "បានបិទវេន",
+  "shiftApprovalsTitle": "កំពុងរង់ចាំការអនុម័ត",
+  "shiftApprovalsEmpty": "មិនមានវេនណាកំពុងរង់ចាំការអនុម័តទេ។",
+  "shiftApprovalsLoadFailed": "មិនអាចផ្ទុកវេនដែលកំពុងរង់ចាំការអនុម័តបានទេ។",
+  "shiftApprovalShiftLine": "វេន #{id} · {cashier} · {register}",
+  "@shiftApprovalShiftLine": {
+    "placeholders": {
+      "id": {"type": "String"},
+      "cashier": {"type": "String"},
+      "register": {"type": "String"}
+    }
+  },
+  "shiftApprovalFigures": "ត្រូវមាន {expected} · បានរាប់ {counted} · ភាពខុសគ្នា {variance}",
+  "@shiftApprovalFigures": {
+    "placeholders": {
+      "expected": {"type": "String"},
+      "counted": {"type": "String"},
+      "variance": {"type": "String"}
+    }
+  },
+  "shiftApprovalApprove": "អនុម័ត",
+  "shiftApprovalReject": "ស្នើឱ្យរាប់ឡើងវិញ",
+  "shiftApprovalApproveTitle": "អនុម័តការរាប់នេះ?",
+  "shiftApprovalApproveBody": "វេននឹងបិទជាមួយសាច់ប្រាក់ដែលបានរាប់ {counted} (ត្រូវមាន {expected} ភាពខុសគ្នា {variance})។",
+  "@shiftApprovalApproveBody": {
+    "placeholders": {
+      "counted": {"type": "String"},
+      "expected": {"type": "String"},
+      "variance": {"type": "String"}
+    }
+  },
+  "shiftApprovalRejectTitle": "ផ្ញើត្រឡប់ទៅរាប់ឡើងវិញ?",
+  "shiftApprovalRejectBody": "វេននឹងបើកឡើងវិញ ដើម្បីឱ្យអ្នកគិតលុយរាប់ថតម្តងទៀត។",
+  "shiftApprovalReasonLabel": "មូលហេតុ (ចាំបាច់)",
+  "shiftApprovalNoteLabel": "កំណត់ចំណាំ (ស្រេចចិត្ត)",
+  "shiftApprovalManagerEmail": "អ៊ីមែលអ្នកគ្រប់គ្រង",
+  "shiftScreenForceCloseShift": "បិទវេនដោយបង្ខំ",
+  "shiftForceCloseBody": "អ្នកកំពុងបិទវេនរបស់ {cashier} ជំនួសគាត់។ រាប់សាច់ប្រាក់ក្នុងថត ផ្តល់មូលហេតុ ហើយបញ្ជាក់ដោយពាក្យសម្ងាត់អ្នកគ្រប់គ្រង។ សកម្មភាពនេះនឹងត្រូវបានកត់ត្រាក្នុងកំណត់ហេតុ។",
+  "@shiftForceCloseBody": {
+    "placeholders": {
+      "cashier": {"type": "String"}
+    }
+  },
+  "shiftForceCloseReasonLabel": "មូលហេតុ (ចាំបាច់)",
+  "shiftForceCloseNotAllowed": "អ្នកមិនមានសិទ្ធិបិទវេននេះដោយបង្ខំទេ។",
+  "shiftForceCloseNoLongerActive": "វេននេះមិនបើកទៀតទេ - វាត្រូវបានបិទ ឬផ្លាស់ប្តូរហើយ។ អេក្រង់ត្រូវបានធ្វើបច្ចុប្បន្នភាព។",
+  "shiftForceCloseDone": "បានបិទវេនដោយបង្ខំ",
+  "xReportTitle": "របាយការណ៍ X",
+  "xReportReadOnlyBadge": "មើលតែប៉ុណ្ណោះ",
+  "xReportReadOnlyNote": "រូបថតនៃវេនបច្ចុប្បន្ន។ ការមើលវាមិនបិទវេន ឬប្តូរតួលេខណាមួយទេ។",
+  "xReportHubSubtitle": "រូបថតមើលតែប៉ុណ្ណោះនៃវេនបច្ចុប្បន្ននៅម៉ាស៊ីនគិតលុយនេះ",
+  "xReportShiftNumber": "វេន #{id}",
+  "@xReportShiftNumber": {
+    "placeholders": {
+      "id": {"type": "String"}
+    }
+  },
+  "xReportStore": "ហាង",
+  "xReportRegister": "ម៉ាស៊ីនគិតលុយ",
+  "xReportCashier": "អ្នកគិតលុយ",
+  "xReportOpenedAt": "បើកនៅ",
+  "xReportStatus": "ស្ថានភាព",
+  "xReportStatusOpen": "កំពុងបើក",
+  "xReportStatusPending": "កំពុងរង់ចាំអ្នកគ្រប់គ្រងអនុម័ត",
+  "xReportStatusClosed": "បានបិទ",
+  "xReportUpdatedAt": "ធ្វើបច្ចុប្បន្នភាព {time}",
+  "@xReportUpdatedAt": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "xReportCashDrawer": "ថតលុយ",
+  "xReportOpeningCash": "សាច់ប្រាក់ដើមវេន",
+  "xReportCashSales": "ការលក់ជាសាច់ប្រាក់",
+  "xReportCashRepayments": "ការសងបំណុលជាសាច់ប្រាក់",
+  "xReportCashRefunds": "ការសងប្រាក់វិញជាសាច់ប្រាក់",
+  "xReportCashIn": "ដាក់ប្រាក់ចូល",
+  "xReportPaidIn": "ទទួលប្រាក់ចូល",
+  "xReportCashOut": "ដកប្រាក់ចេញ",
+  "xReportPaidOut": "ចំណាយប្រាក់ចេញ",
+  "xReportExpectedCash": "សាច់ប្រាក់ត្រូវមាន",
+  "xReportCountedCash": "សាច់ប្រាក់ដែលបានរាប់",
+  "xReportVariance": "ភាពខុសគ្នា",
+  "xReportSales": "ការលក់",
+  "xReportSalesCount": "ចំនួនការលក់",
+  "xReportGrossSales": "ការលក់សរុប",
+  "xReportDiscounts": "បញ្ចុះតម្លៃ",
+  "xReportTax": "ពន្ធ",
+  "xReportNetSales": "ការលក់សុទ្ធ",
+  "xReportCreditSales": "ការលក់ជំពាក់ (មិនទាន់ទទួលសាច់ប្រាក់)៖ {count}",
+  "@xReportCreditSales": {
+    "placeholders": {
+      "count": {"type": "String"}
+    }
+  },
+  "xReportRefundedSales": "ការលក់ដែលបានសងវិញទាំងអស់ ឬមួយផ្នែក",
+  "xReportCreditReturns": "ការប្រគល់ទំនិញជំពាក់ដែលបានកាត់រួច",
+  "xReportPayments": "ការទូទាត់",
+  "xReportPaymentsNote": "ប្រាក់ដែលវេននេះបានទទួល មិនរួមការសងបំណុលទេ។",
+  "xReportNoPayments": "មិនទាន់មានការទូទាត់ទេ",
+  "xReportRefunds": "ការសងប្រាក់វិញ",
+  "xReportRefundsNote": "ការសងប្រាក់វិញជាសាច់ប្រាក់កាត់បន្ថយសាច់ប្រាក់ត្រូវមាន។ ការសងប្រាក់វិញក្រៅសាច់ប្រាក់មិនប៉ះពាល់ទេ។",
+  "xReportNonCashRefunds": "ការសងប្រាក់វិញក្រៅសាច់ប្រាក់",
+  "xReportTotalRefunds": "ការសងប្រាក់វិញសរុប",
+  "xReportNoRefunds": "គ្មានការសងប្រាក់វិញ",
+  "xReportRepayments": "ការសងបំណុល",
+  "xReportRepaymentsNote": "ការសងបំណុលដែលវេននេះបានទទួល បង្ហាញដោយឡែកពីការទូទាត់នៃការលក់។",
+  "xReportNonCashRepayments": "ការសងបំណុលក្រៅសាច់ប្រាក់",
+  "xReportTotalRepayments": "ការសងបំណុលសរុប",
+  "xReportNoRepayments": "គ្មានការសងបំណុល",
+  "xReportTotal": "សរុប",
+  "xReportNoActiveShift": "មិនមានវេនសកម្មសម្រាប់ម៉ាស៊ីនគិតលុយនេះទេ។",
+  "xReportPermissionDenied": "អ្នកមិនមានសិទ្ធិមើលរបាយការណ៍ X ទេ។",
+  "xReportLoadFailed": "មិនអាចផ្ទុករបាយការណ៍ X បានទេ៖ {error}",
+  "@xReportLoadFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "xReportMalformed": "ម៉ាស៊ីនបម្រើបានផ្ញើរបាយការណ៍ X មិនពេញលេញ ដូច្នេះមិនបង្ហាញអ្វីជំនួសឲ្យតួលេខខុស។",
+  "xReportShowingPrevious": "កំពុងបង្ហាញរបាយការណ៍ចុងក្រោយដែលបានផ្ទុក។",
+  "xReportPrint80": "បោះពុម្ព 80mm",
+  "xReportPrintA4": "បោះពុម្ព A4",
+  "xReportPrinting": "កំពុងបោះពុម្ព…",
+  "xReportPrintFailed": "បោះពុម្ពមិនបានសម្រេច៖ {error}",
+  "@xReportPrintFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "xReportAmount": "ចំនួនទឹកប្រាក់",
+  "xReportItem": "ធាតុ",
+  "shiftApprovalManagerPassword": "ពាក្យសម្ងាត់អ្នកគ្រប់គ្រង",
+  "shiftApprovalApproved": "បានអនុម័ត និងបិទវេន",
+  "shiftApprovalRejected": "បានបើកវេនឡើងវិញដើម្បីរាប់ម្តងទៀត",
+  "shiftApprovalFailed": "មិនអាចបញ្ចប់បានទេ៖ {error}",
+  "@shiftApprovalFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "shiftScreenOpenShiftFailed": "បើកវេនមិនបានសម្រេច៖ {error}",
   "shiftScreenOpenShift": "បើកវេន",
   "shiftScreenPrecheckFailed": "មិនអាចផ្ទុកការត្រួតពិនិត្យមុនបិទវេន៖ {error}",
@@ -1544,7 +1807,7 @@
   "reportsHubDiscountsSubtitle": "ការបញ្ចុះតម្លៃដែលបានអនុវត្តលើវិក្កយបត្រ",
   "reportsHubTaxesSubtitle": "ការលក់ជាប់ពន្ធ និងពន្ធប្រមូលបានប្រចាំថ្ងៃ",
   "reportsHubOtherReportsSection": "របាយការណ៍ផ្សេងទៀត",
-  "reportsHubDailyReportTitle": "របាយការណ៍ប្រចាំថ្ងៃ / X-Report",
+  "reportsHubDailyReportTitle": "របាយការណ៍ប្រចាំថ្ងៃ",
   "reportsHubDailyReportSubtitle": "សេចក្តីសង្ខេបការលក់ថ្ងៃនេះ ជាមួយផលិតផលលក់ដាច់ និងការទូទាត់",
   "reportsHubTopProductsTitle": "ផលិតផលលក់ដាច់",
   "reportsHubTopProductsSubtitle": "មុខទំនិញលក់ដាច់បំផុតតាមចំនួន និងចំណូល",

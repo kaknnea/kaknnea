@@ -35,6 +35,16 @@ abstract class InventoryService {
   Future<PurchaseOrder> updatePurchaseOrder(PurchaseOrder order);
   Future<PurchaseOrder> transitionPurchaseOrder(int id, String action);
 
+  /// Posts a goods receipt against an approved / partially received order —
+  /// `POST /api/goods-receipts`. This is what actually adds the stock. Returns
+  /// the receipt's reference number (e.g. GRN-2026-00001).
+  Future<String?> receiveGoods({
+    required int purchaseOrderId,
+    int? storeId,
+    String? notes,
+    required List<GoodsReceiptLineInput> lines,
+  });
+
   // ── Transfer Orders ──
   Future<List<TransferOrder>> getTransferOrders();
   Future<TransferOrder> createTransferOrder(TransferOrder order);
@@ -229,6 +239,25 @@ class ApiInventoryService extends InventoryService {
     final resp = await _api
         .post<Map<String, dynamic>>('/api/purchase-orders/$id/$action');
     return PurchaseOrder.fromJson(resp);
+  }
+
+  @override
+  Future<String?> receiveGoods({
+    required int purchaseOrderId,
+    int? storeId,
+    String? notes,
+    required List<GoodsReceiptLineInput> lines,
+  }) async {
+    final resp = await _api.post<Map<String, dynamic>>(
+      '/api/goods-receipts',
+      data: {
+        'purchaseOrderId': purchaseOrderId,
+        if (storeId != null) 'storeId': storeId,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        'lines': lines.map((l) => l.toJson()).toList(),
+      },
+    );
+    return resp['referenceNumber'] as String?;
   }
 
   // ── Transfer Orders ──

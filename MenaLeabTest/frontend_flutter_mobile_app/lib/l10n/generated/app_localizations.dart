@@ -3951,6 +3951,84 @@ abstract class AppLocalizations {
   /// **'Approve'**
   String get purchaseOrdersActionApprove;
 
+  /// No description provided for @purchaseOrdersActionReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive Goods'**
+  String get purchaseOrdersActionReceive;
+
+  /// No description provided for @receiveGoodsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive Goods — {po}'**
+  String receiveGoodsTitle(String po);
+
+  /// No description provided for @receiveGoodsColItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get receiveGoodsColItem;
+
+  /// No description provided for @receiveGoodsColOrdered.
+  ///
+  /// In en, this message translates to:
+  /// **'Ordered'**
+  String get receiveGoodsColOrdered;
+
+  /// No description provided for @receiveGoodsColReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get receiveGoodsColReceived;
+
+  /// No description provided for @receiveGoodsColRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get receiveGoodsColRemaining;
+
+  /// No description provided for @receiveGoodsColReceiveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive now'**
+  String get receiveGoodsColReceiveNow;
+
+  /// No description provided for @receiveGoodsNotesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes (optional)'**
+  String get receiveGoodsNotesLabel;
+
+  /// No description provided for @receiveGoodsFillRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill all remaining'**
+  String get receiveGoodsFillRemaining;
+
+  /// No description provided for @receiveGoodsConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive'**
+  String get receiveGoodsConfirm;
+
+  /// No description provided for @receiveGoodsNothingToReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a quantity for at least one item.'**
+  String get receiveGoodsNothingToReceive;
+
+  /// No description provided for @receiveGoodsTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot receive more than is still open on an item.'**
+  String get receiveGoodsTooMany;
+
+  /// No description provided for @receiveGoodsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Goods received ({ref})'**
+  String receiveGoodsDone(String ref);
+
   /// No description provided for @purchaseOrdersActionDoneSnackbar.
   ///
   /// In en, this message translates to:

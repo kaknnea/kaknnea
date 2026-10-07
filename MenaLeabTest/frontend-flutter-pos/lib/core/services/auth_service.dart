@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
 import '../../core/services/api_service.dart';
 import '../models/auth_models.dart';
+import 'terminal_id_service.dart';
 
 class AuthService {
   AuthService(this._apiService);
@@ -26,8 +27,13 @@ class AuthService {
     final String password, {
     final String? terminalId,
   }) async {
-    final request =
-        LoginRequest(email: email, password: password, terminalId: terminalId);
+    // The POS installation's own stable id - never typed by the cashier and
+    // never regenerated per login. The backend signs it into the token (`tid`).
+    final request = LoginRequest(
+      email: email,
+      password: password,
+      terminalId: terminalId ?? await TerminalIdService.getOrCreate(),
+    );
     final response = await _apiService.post<Map<String, dynamic>>(
       '/api/auth/login',
       data: request.toJson(),

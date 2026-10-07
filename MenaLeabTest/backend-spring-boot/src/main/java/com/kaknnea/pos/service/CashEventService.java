@@ -104,9 +104,7 @@ public class CashEventService {
     @Transactional
     public CashEventDtos.CashEventResponse create(Long shiftId, CashEventDtos.CashEventRequest request) {
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
-        if (!"OPEN".equals(shift.getStatus())) {
-            throw new ApiException("Cannot record a cash event on a shift that isn't open");
-        }
+        requireOpen(shift);
         String type = request.getType().trim().toUpperCase();
         if (!MANUAL_EVENT_TYPES.contains(type)) {
             throw new ApiException("Unsupported cash event type: " + type);
@@ -143,6 +141,23 @@ public class CashEventService {
         return toResponse(saved);
     }
 
+    /** System-recorded events that move physical cash (see ShiftCashService). */
+    private static final java.util.Set<String> DRAWER_MOVEMENT_TYPES =
+            java.util.Set.of("SALE_CASH", "CASH_REPAYMENT", "REFUND_CASH");
+
+    /**
+     * The shift must be OPEN right now. The status is read under the shift's row lock (not from the possibly
+     * stale copy in hand): a close/approve that is deciding the shift holds that lock, so a payment racing it
+     * either lands before the close counts the drawer or is refused after - never in between.
+     */
+    private void requireOpen(Shift shift) {
+        String current = shift.getId() == null ? shift.getStatus() : shiftRepository.lockStatusById(shift.getId());
+        if (!"OPEN".equals(current)) {
+            throw new ApiException("Shift #" + shift.getId() + " is " + current
+                    + " and cannot take cash movements");
+        }
+    }
+
     @Transactional
     public void recordInternal(
             Shift shift,
@@ -153,6 +168,11 @@ public class CashEventService {
             User actor) {
         if (shift == null || type == null || type.isBlank()) {
             return;
+        }
+        // A drawer movement may only land on an OPEN shift: a closed shift's cash is final, and a
+        // PENDING_APPROVAL shift's register is locked until a manager decides.
+        if (DRAWER_MOVEMENT_TYPES.contains(type.trim().toUpperCase())) {
+            requireOpen(shift);
         }
 
         CashEvent event = new CashEvent();

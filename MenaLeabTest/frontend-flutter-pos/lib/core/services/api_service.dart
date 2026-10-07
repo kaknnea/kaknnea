@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import 'device_headers.dart';
+import 'terminal_id_service.dart';
 
 /// ONLINE: thin wrapper around Dio that every Api***Service in the app calls
 /// to talk to the backend over HTTP (get/post/put/patch/delete/download/
@@ -62,6 +64,13 @@ class ApiService {
   ApiService() : _dio = Dio(_createDioOptions()) {
     _setupInterceptors();
   }
+  /// Test-only: the same interceptors over a caller-supplied [Dio] (so a test
+  /// can swap its HTTP adapter and inspect what is actually sent).
+  @visibleForTesting
+  ApiService.forTesting(final Dio dio) : _dio = dio {
+    _setupInterceptors();
+  }
+
   final Dio _dio;
 
   static BaseOptions _createDioOptions() => BaseOptions(
@@ -86,6 +95,15 @@ class ApiService {
           final token = await _getAuthToken();
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
+          }
+          // Shift / payment / POS requests also say which device and register
+          // they come from (see DeviceHeaders); everything else is untouched.
+          if (DeviceHeaders.carriesDeviceContext(options.path)) {
+            options.headers.addAll(DeviceHeaders.build(
+              options.path,
+              terminalId: await TerminalIdService.getOrCreate(),
+              registerId: boundRegisterId,
+            ));
           }
           handler.next(options);
         },
@@ -140,6 +158,16 @@ class ApiService {
   /// Optional callback invoked when the backend rejects the session (HTTP 401).
   /// Set this from app startup (e.g. to trigger logout / navigate to login).
   static void Function()? onUnauthorized;
+
+  /// The register the backend reports for this device (null while unbound or
+  /// unknown). Kept by DeviceRegisterNotifier; only ever echoed back to the
+  /// backend, which decides.
+  static int? boundRegisterId;
+
+  /// Called when the backend says this device's register is not the one the
+  /// POS believed (a manager changed the binding). The app refreshes its
+  /// register context; the failed request is NEVER retried automatically.
+  static void Function()? onRegisterMismatch;
 
   Future<void> _clearAuthToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -258,7 +286,10 @@ class ApiService {
       final extracted = _extractMessage(data);
       switch (statusCode) {
         case 400:
-          message = extracted ?? 'Bad request';
+          message = DeviceHeaders.friendlyMessage(extracted ?? 'Bad request');
+          if (extracted != null && DeviceHeaders.isRegisterMismatch(extracted)) {
+            onRegisterMismatch?.call();
+          }
         case 401:
           message = 'Unauthorized access';
         case 403:

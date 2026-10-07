@@ -1646,6 +1646,11 @@ class PrintService {
         ],
         pw.SizedBox(height: ReceiptSpacing.smallGap),
         _totalRow(labels.total, r.fmt(r.total), t),
+        // USD equivalent of a KHR sale, right-aligned under the Total value.
+        if (r.khrToUsdDisplay != null) ...[
+          pw.SizedBox(height: ReceiptSpacing.smallGap),
+          _totalRow('', r.khrToUsdDisplay!.usdAmountText, t),
+        ],
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
         _dashedDivider(),
         pw.SizedBox(height: ReceiptSpacing.sectionGap),
@@ -1660,15 +1665,6 @@ class PrintService {
               role: PrintTextRole.body,
             ),
             pw.SizedBox(height: ReceiptSpacing.smallGap),
-            if (r.khrToUsdDisplay != null) ...[
-              _summaryRow(
-                labels.totalUsd,
-                r.khrToUsdDisplay!.usdAmountText,
-                t,
-                role: PrintTextRole.body,
-              ),
-              pw.SizedBox(height: ReceiptSpacing.smallGap),
-            ],
           ],
           if (r.showUnpaidNotice) ...[
             _clipped(
@@ -1721,18 +1717,6 @@ class PrintService {
             t,
             role: PrintTextRole.body,
           ),
-          // The USD equivalent of a KHR sale, directly under Paid — the bare
-          // "1$ = 4050៛" rate line used to print at the bottom and answered
-          // nothing on its own. See `ReceiptContent`'s PAYMENT section.
-          if (r.khrToUsdDisplay != null) ...[
-            pw.SizedBox(height: ReceiptSpacing.smallGap),
-            _summaryRow(
-              labels.totalUsd,
-              r.khrToUsdDisplay!.usdAmountText,
-              t,
-              role: PrintTextRole.body,
-            ),
-          ],
           if (r.changeAmount > 0) ...[
             // Cash Received (= paidAmount + changeAmount, what the customer
             // actually handed over) makes Change legible — Paid alone is the

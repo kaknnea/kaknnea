@@ -395,6 +395,12 @@ class SaleItemDetail {
 class SalesDetail {
   final int saleId;
   final String? saleNumber;
+
+  /// Shared by every ticket settled with one "Pay Bill" (null if paid alone).
+  final String? billNumber;
+
+  /// Shared by every table's tickets of one combined multi-table bill.
+  final String? combinedBillNumber;
   final String? saleDate;
   final int? customerId;
   final String? customerName;
@@ -416,6 +422,8 @@ class SalesDetail {
   SalesDetail({
     required this.saleId,
     this.saleNumber,
+    this.billNumber,
+    this.combinedBillNumber,
     this.saleDate,
     this.customerId,
     this.customerName,
@@ -438,6 +446,8 @@ class SalesDetail {
   factory SalesDetail.fromJson(Map<String, dynamic> json) => SalesDetail(
         saleId: json['saleId'] as int,
         saleNumber: json['saleNumber'] as String?,
+        billNumber: json['billNumber'] as String?,
+        combinedBillNumber: json['combinedBillNumber'] as String?,
         saleDate: json['saleDate'] as String?,
         customerId: json['customerId'] as int?,
         customerName: json['customerName'] as String?,

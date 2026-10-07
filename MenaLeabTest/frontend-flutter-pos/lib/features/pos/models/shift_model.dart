@@ -14,6 +14,19 @@ class Shift {
   final String? storeName;
   final double? salesTotal;
 
+  /// The register (cash drawer) this shift was opened on; null for shifts
+  /// opened before registers existed.
+  final int? registerId;
+  final String? registerCode;
+  final String? registerName;
+
+  /// Who opened / closed / approved it (names, as the backend reports them).
+  final int? openedById;
+  final String? openedByName;
+  final String? closedByName;
+  final String? approvedByName;
+  final String? approvalNote;
+
   Shift({
     required this.id,
     required this.status,
@@ -26,7 +39,20 @@ class Shift {
     this.variance,
     this.storeName,
     this.salesTotal,
+    this.registerId,
+    this.registerCode,
+    this.registerName,
+    this.openedById,
+    this.openedByName,
+    this.closedByName,
+    this.approvedByName,
+    this.approvalNote,
   });
+
+  /// Counted and sent to a manager: the register stays locked until a decision.
+  bool get isPendingApproval => status.toUpperCase() == 'PENDING_APPROVAL';
+
+  bool get isOpen => status.toUpperCase() == 'OPEN';
 
   /// Creates Shift from JSON.
   ///
@@ -59,6 +85,14 @@ class Shift {
         salesTotal: json['salesTotal'] != null
             ? (json['salesTotal'] as num).toDouble()
             : null,
+        registerId: (json['registerId'] as num?)?.toInt(),
+        registerCode: json['registerCode'] as String?,
+        registerName: json['registerName'] as String?,
+        openedById: (json['openedBy'] as num?)?.toInt(),
+        openedByName: json['openedByName'] as String?,
+        closedByName: json['closedByName'] as String?,
+        approvedByName: json['approvedByName'] as String?,
+        approvalNote: json['approvalNote'] as String?,
       );
 
   /// Converts Shift to JSON.
@@ -74,6 +108,13 @@ class Shift {
         'variance': variance,
         'storeName': storeName,
         'salesTotal': salesTotal,
+        'registerId': registerId,
+        'registerCode': registerCode,
+        'registerName': registerName,
+        'openedByName': openedByName,
+        'closedByName': closedByName,
+        'approvedByName': approvedByName,
+        'approvalNote': approvalNote,
       };
 
   /// Creates a copy of the shift optionally overriding fields.
@@ -89,6 +130,13 @@ class Shift {
     double? variance,
     String? storeName,
     double? salesTotal,
+    int? registerId,
+    String? registerCode,
+    String? registerName,
+    String? openedByName,
+    String? closedByName,
+    String? approvedByName,
+    String? approvalNote,
   }) {
     return Shift(
       id: id ?? this.id,
@@ -102,6 +150,13 @@ class Shift {
       variance: variance ?? this.variance,
       storeName: storeName ?? this.storeName,
       salesTotal: salesTotal ?? this.salesTotal,
+      registerId: registerId ?? this.registerId,
+      registerCode: registerCode ?? this.registerCode,
+      registerName: registerName ?? this.registerName,
+      openedByName: openedByName ?? this.openedByName,
+      closedByName: closedByName ?? this.closedByName,
+      approvedByName: approvedByName ?? this.approvedByName,
+      approvalNote: approvalNote ?? this.approvalNote,
     );
   }
 

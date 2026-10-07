@@ -238,6 +238,13 @@ class Product {
     stock: 100,
   );
 
+  /// Out of stock: nothing (or less than nothing) on hand.
+  bool get isOutOfStockNow => stock <= 0;
+
+  /// Low on stock: some left, but at or under THIS item's own low-stock number
+  /// ([lowStockThreshold], set on the item form) — not a fixed 5 for everything.
+  bool get isLowOnStock => stock > 0 && stock <= lowStockThreshold;
+
   Product copyWith({
     int? id,
     String? sku,

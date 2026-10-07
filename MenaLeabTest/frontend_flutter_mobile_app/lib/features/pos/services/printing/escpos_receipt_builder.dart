@@ -492,6 +492,11 @@ class EscPosReceiptBuilder {
       role: PrintTextRole.summaryLabelValue,
       roleSize: base.totals,
     );
+    // The USD equivalent of a KHR sale, right-aligned directly under the
+    // Total value (empty label) — see KhrUsdExchangeDisplay.
+    if (receipt.khrToUsdDisplay != null) {
+      row('', receipt.khrToUsdDisplay!.usdAmountText, roleSize: base.totals);
+    }
 
     if (receipt.isBill) {
       if (!receipt.isTicketSlip) {
@@ -500,13 +505,6 @@ class EscPosReceiptBuilder {
           receipt.fmt(receipt.paidAmount),
           roleSize: base.totals,
         );
-        if (receipt.khrToUsdDisplay != null) {
-          row(
-            labels.totalUsd,
-            receipt.khrToUsdDisplay!.usdAmountText,
-            roleSize: base.totals,
-          );
-        }
       }
       bytes += generator.hr(ch: '-');
       if (receipt.showUnpaidNotice) {
@@ -530,16 +528,6 @@ class EscPosReceiptBuilder {
           receipt.fmt(receipt.paidAmount),
           roleSize: base.totals,
         );
-        // The USD equivalent of a KHR sale, directly under Paid — the bare
-        // "1$ = 4050៛" rate line used to print at the bottom and answered
-        // nothing on its own. See `ReceiptContent`'s PAYMENT section.
-        if (receipt.khrToUsdDisplay != null) {
-          row(
-            labels.totalUsd,
-            receipt.khrToUsdDisplay!.usdAmountText,
-            roleSize: base.totals,
-          );
-        }
       }
       if (receipt.changeAmount > 0) {
         // Cash Received (= paidAmount + changeAmount) makes Change legible —

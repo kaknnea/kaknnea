@@ -950,6 +950,33 @@
   "productionsTitle": "Productions",
   "productionsWasteQuantityLabel": "Waste Quantity",
   "purchaseOrdersActionApprove": "Approve",
+  "purchaseOrdersActionReceive": "Receive Goods",
+  "receiveGoodsTitle": "Receive Goods — {po}",
+  "@receiveGoodsTitle": {
+    "placeholders": {
+      "po": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveGoodsColItem": "Item",
+  "receiveGoodsColOrdered": "Ordered",
+  "receiveGoodsColReceived": "Received",
+  "receiveGoodsColRemaining": "Remaining",
+  "receiveGoodsColReceiveNow": "Receive now",
+  "receiveGoodsNotesLabel": "Notes (optional)",
+  "receiveGoodsFillRemaining": "Fill all remaining",
+  "receiveGoodsConfirm": "Receive",
+  "receiveGoodsNothingToReceive": "Enter a quantity for at least one item.",
+  "receiveGoodsTooMany": "You cannot receive more than is still open on an item.",
+  "receiveGoodsDone": "Goods received ({ref})",
+  "@receiveGoodsDone": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
   "purchaseOrdersActionDoneSnackbar": "{action} done",
   "@purchaseOrdersActionDoneSnackbar": {
     "placeholders": {
@@ -2180,7 +2207,9 @@
   "@receiptsScreenBillNumber": {
     "description": "Shown under a sale in the Receipts list when it was settled as part of a combined dining-session bill, so multiple sales sharing one bill number are visually identifiable as belonging together.",
     "placeholders": {
-      "billNumber": {"type": "String"}
+      "billNumber": {
+        "type": "String"
+      }
     }
   },
   "receiptsScreenViewModeTicket": "Ticket",
@@ -2189,19 +2218,25 @@
   "receiptsScreenCombinedBillTableCount": "{count} tables",
   "@receiptsScreenCombinedBillTableCount": {
     "placeholders": {
-      "count": {"type": "Object"}
+      "count": {
+        "type": "Object"
+      }
     }
   },
   "receiptsScreenBillTicketCount": "{count} tickets",
   "@receiptsScreenBillTicketCount": {
     "placeholders": {
-      "count": {"type": "Object"}
+      "count": {
+        "type": "Object"
+      }
     }
   },
   "receiptsScreenBillTableLabel": "Table {tableNumber}",
   "@receiptsScreenBillTableLabel": {
     "placeholders": {
-      "tableNumber": {"type": "Object"}
+      "tableNumber": {
+        "type": "Object"
+      }
     }
   },
   "roleManagementScreenEmpty": "No roles found",
@@ -2283,6 +2318,256 @@
   },
   "shiftScreenOpeningCashLabel": "Opening cash",
   "shiftScreenOpen": "Open",
+  "shiftScreenRegister": "Register: {name}",
+  "@shiftScreenRegister": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftScreenRegisterNotAssigned": "This POS device is not assigned to a register.",
+  "registerDeviceTitle": "Register & POS Device",
+  "registerDeviceSettingsSubtitle": "Which register this POS uses",
+  "registerDevicePosDevice": "POS Device",
+  "registerDeviceTerminalId": "Terminal ID",
+  "registerDeviceCopyTerminal": "Copy terminal ID",
+  "registerDeviceCopied": "Terminal ID copied",
+  "registerDeviceAssignedRegister": "Assigned Register",
+  "registerDeviceRegister": "Register",
+  "registerDeviceNotAssigned": "Not assigned",
+  "registerDeviceStore": "Store",
+  "registerDeviceStatus": "Status",
+  "registerDeviceStatusAssigned": "Assigned",
+  "registerDeviceUnassignedInfo": "This POS device is not assigned to a register.",
+  "registerDeviceContactManager": "Contact a manager to assign this POS to a register.",
+  "registerDeviceUnknownDevice": "This POS has not been registered with the server yet. Sign out and sign in again.",
+  "registerDeviceAssign": "Assign Register",
+  "registerDeviceChange": "Change Register",
+  "registerDeviceRemove": "Remove Assignment",
+  "registerDeviceAssigning": "Assigning...",
+  "registerDeviceChanging": "Changing...",
+  "registerDeviceRemoving": "Removing...",
+  "registerDevicePickTitle": "Choose a register",
+  "registerDeviceNoRegisters": "No registers are available to assign.",
+  "registerDeviceInUseTag": "shift in progress",
+  "registerDeviceConfirmAssignTitle": "Assign this POS to {register}?",
+  "@registerDeviceConfirmAssignTitle": {
+    "placeholders": {
+      "register": {"type": "String"}
+    }
+  },
+  "registerDeviceConfirmAssignBody": "This device will use this Register for Shift and payment operations.",
+  "registerDeviceConfirmAssignAction": "Assign",
+  "registerDeviceConfirmChangeTitle": "Change Register assignment?",
+  "registerDeviceConfirmChangeBody": "Current:\n{current}\n\nNew:\n{next}\n\nThe new Register will be used for future Shift and payment operations.",
+  "@registerDeviceConfirmChangeBody": {
+    "placeholders": {
+      "current": {"type": "String"},
+      "next": {"type": "String"}
+    }
+  },
+  "registerDeviceConfirmChangeAction": "Change Register",
+  "registerDeviceConfirmRemoveTitle": "Remove this Register assignment?",
+  "registerDeviceConfirmRemoveBody": "This POS will no longer have a Register assigned.",
+  "registerDeviceConfirmRemoveAction": "Remove Assignment",
+  "registerDeviceAssigned": "Register assigned",
+  "registerDeviceChanged": "Register changed",
+  "registerDeviceRemoved": "Assignment removed",
+  "registerDeviceErrForbidden": "You do not have permission to change this POS Register.",
+  "registerDeviceErrActiveShift": "This Register cannot be changed while its Shift is active (open or waiting for manager approval). Close or approve the current Shift first, then try again.",
+  "registerDeviceErrAlreadyAssigned": "This Register is already assigned to another POS device.",
+  "registerDeviceErrInactive": "This Register is inactive and cannot be assigned.",
+  "registerDeviceErrMismatch": "The POS Register assignment has changed. The current assignment has been refreshed.",
+  "registerDeviceErrNotFound": "The device or register was not found. Refresh and try again.",
+  "registerDeviceErrNetwork": "Could not reach the server. Check the connection and try again.",
+  "registerDeviceErrServer": "The server could not complete the request. Try again later.",
+  "registerDeviceErrOther": "Could not change the register: {error}",
+  "@registerDeviceErrOther": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "registerDeviceLoadFailed": "Could not load the register information.",
+  "shiftScreenCashier": "Cashier: {name}",
+  "@shiftScreenCashier": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "shiftScreenCounted": "Counted cash: {amount}",
+  "@shiftScreenCounted": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "shiftScreenStatusOpen": "Status: Open",
+  "shiftScreenPendingTitle": "Pending Manager Approval",
+  "shiftScreenPendingBody": "This register is locked until a manager approves the count or asks for a recount.",
+  "shiftScreenPendingBodyOther": "This register is locked: the shift of {name} is waiting for manager approval.",
+  "@shiftScreenPendingBodyOther": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "shiftScreenClosedByLine": "Counted by {name}",
+  "@shiftScreenClosedByLine": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "shiftScreenCloseCountLabel": "Actual cash counted",
+  "shiftScreenCloseEnterCount": "Enter the cash you counted to see the result.",
+  "shiftScreenCloseWithinLimit": "Within the allowed difference. The shift will close.",
+  "shiftScreenCloseNeedsApproval": "The difference is more than {limit}. A manager must approve the count before the shift closes.",
+  "@shiftScreenCloseNeedsApproval": {
+    "placeholders": {
+      "limit": {"type": "String"}
+    }
+  },
+  "shiftScreenCloseReview": "Review",
+  "shiftScreenCloseSentForApproval": "Sent for manager approval. The register stays locked until a manager decides.",
+  "shiftScreenClosedOk": "Shift closed",
+  "shiftApprovalsTitle": "Waiting for approval",
+  "shiftApprovalsEmpty": "No shifts are waiting for approval.",
+  "shiftApprovalsLoadFailed": "Could not load the shifts waiting for approval.",
+  "shiftApprovalShiftLine": "Shift #{id} · {cashier} · {register}",
+  "@shiftApprovalShiftLine": {
+    "placeholders": {
+      "id": {"type": "String"},
+      "cashier": {"type": "String"},
+      "register": {"type": "String"}
+    }
+  },
+  "shiftApprovalFigures": "Expected {expected} · Counted {counted} · Difference {variance}",
+  "@shiftApprovalFigures": {
+    "placeholders": {
+      "expected": {"type": "String"},
+      "counted": {"type": "String"},
+      "variance": {"type": "String"}
+    }
+  },
+  "shiftApprovalApprove": "Approve",
+  "shiftApprovalReject": "Request recount",
+  "shiftApprovalApproveTitle": "Approve this count?",
+  "shiftApprovalApproveBody": "The shift will close with the counted cash of {counted} (expected {expected}, difference {variance}).",
+  "@shiftApprovalApproveBody": {
+    "placeholders": {
+      "counted": {"type": "String"},
+      "expected": {"type": "String"},
+      "variance": {"type": "String"}
+    }
+  },
+  "shiftApprovalRejectTitle": "Send back for a recount?",
+  "shiftApprovalRejectBody": "The shift reopens so the cashier can count the drawer again.",
+  "shiftApprovalReasonLabel": "Reason (required)",
+  "shiftApprovalNoteLabel": "Note (optional)",
+  "shiftApprovalManagerEmail": "Manager e-mail",
+  "shiftScreenForceCloseShift": "Force Close Shift",
+  "shiftForceCloseBody": "You are closing {cashier}'s shift on their behalf. Count the drawer, give a reason and confirm with your manager password. This is recorded in the audit log.",
+  "@shiftForceCloseBody": {
+    "placeholders": {
+      "cashier": {"type": "String"}
+    }
+  },
+  "shiftForceCloseReasonLabel": "Reason (required)",
+  "shiftForceCloseNotAllowed": "You do not have permission to force close this shift.",
+  "shiftForceCloseNoLongerActive": "This shift is no longer open - it was closed or changed in the meantime. The screen has been refreshed.",
+  "shiftForceCloseDone": "Shift force closed",
+  "xReportTitle": "X Report",
+  "xReportReadOnlyBadge": "READ ONLY",
+  "xReportReadOnlyNote": "A snapshot of the current shift. Viewing it does not close the shift or change any figure.",
+  "xReportHubSubtitle": "Read-only snapshot of the current shift on this register",
+  "xReportShiftNumber": "Shift #{id}",
+  "@xReportShiftNumber": {
+    "placeholders": {
+      "id": {"type": "String"}
+    }
+  },
+  "xReportStore": "Store",
+  "xReportRegister": "Register",
+  "xReportCashier": "Cashier",
+  "xReportOpenedAt": "Opened at",
+  "xReportStatus": "Status",
+  "xReportStatusOpen": "Open",
+  "xReportStatusPending": "Waiting for manager approval",
+  "xReportStatusClosed": "Closed",
+  "xReportUpdatedAt": "Updated {time}",
+  "@xReportUpdatedAt": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "xReportCashDrawer": "Cash Drawer",
+  "xReportOpeningCash": "Opening cash",
+  "xReportCashSales": "Cash sales",
+  "xReportCashRepayments": "Cash repayments",
+  "xReportCashRefunds": "Cash refunds",
+  "xReportCashIn": "Cash in",
+  "xReportPaidIn": "Paid in",
+  "xReportCashOut": "Cash out",
+  "xReportPaidOut": "Paid out",
+  "xReportExpectedCash": "Expected cash",
+  "xReportCountedCash": "Counted cash",
+  "xReportVariance": "Variance",
+  "xReportSales": "Sales",
+  "xReportSalesCount": "Sales count",
+  "xReportGrossSales": "Gross sales",
+  "xReportDiscounts": "Discounts",
+  "xReportTax": "Tax",
+  "xReportNetSales": "Net sales",
+  "xReportCreditSales": "Credit sales (not cash received): {count}",
+  "@xReportCreditSales": {
+    "placeholders": {
+      "count": {"type": "String"}
+    }
+  },
+  "xReportRefundedSales": "Sales refunded or partly refunded",
+  "xReportCreditReturns": "Credit returns already deducted",
+  "xReportPayments": "Payments",
+  "xReportPaymentsNote": "Money received by this shift, not including credit repayments.",
+  "xReportNoPayments": "No payments received yet",
+  "xReportRefunds": "Refunds",
+  "xReportRefundsNote": "Cash refunds reduce expected cash. Non-cash refunds do not.",
+  "xReportNonCashRefunds": "Non-cash refunds",
+  "xReportTotalRefunds": "Total refunds",
+  "xReportNoRefunds": "No refunds",
+  "xReportRepayments": "Repayments",
+  "xReportRepaymentsNote": "Credit repayments received by this shift, shown apart from sales payments.",
+  "xReportNonCashRepayments": "Non-cash repayments",
+  "xReportTotalRepayments": "Total repayments",
+  "xReportNoRepayments": "No repayments",
+  "xReportTotal": "Total",
+  "xReportNoActiveShift": "No active shift is available for this register.",
+  "xReportPermissionDenied": "You do not have permission to view the X Report.",
+  "xReportLoadFailed": "Failed to load X Report: {error}",
+  "@xReportLoadFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "xReportMalformed": "The server sent an incomplete X Report, so nothing is shown instead of wrong numbers.",
+  "xReportShowingPrevious": "Showing the last report loaded.",
+  "xReportPrint80": "Print 80mm",
+  "xReportPrintA4": "Print A4",
+  "xReportPrinting": "Printing…",
+  "xReportPrintFailed": "Print failed: {error}",
+  "@xReportPrintFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "xReportAmount": "Amount",
+  "xReportItem": "Item",
+  "shiftApprovalManagerPassword": "Manager password",
+  "shiftApprovalApproved": "Shift approved and closed",
+  "shiftApprovalRejected": "Shift reopened for a recount",
+  "shiftApprovalFailed": "Could not complete: {error}",
+  "@shiftApprovalFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "shiftScreenOpenShiftFailed": "Failed to open shift: {error}",
   "@shiftScreenOpenShiftFailed": {
     "placeholders": {
@@ -3090,7 +3375,7 @@
   "reportsHubDiscountsSubtitle": "Discounts applied across receipts",
   "reportsHubTaxesSubtitle": "Taxable sales & tax collected per day",
   "reportsHubOtherReportsSection": "Other Reports",
-  "reportsHubDailyReportTitle": "Daily / X-Report",
+  "reportsHubDailyReportTitle": "Daily Report",
   "reportsHubDailyReportSubtitle": "Today's sales snapshot with top products & payments",
   "reportsHubTopProductsTitle": "Top Products",
   "reportsHubTopProductsSubtitle": "Best-selling items by quantity & revenue",

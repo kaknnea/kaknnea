@@ -28,16 +28,23 @@ public class JwtUtil {
     }
 
     public String generateToken(String subject, List<String> roles, List<String> permissions) {
+        return generateToken(subject, roles, permissions, null);
+    }
+
+    /** @param terminalId the device the user logged in from (claim "tid"), or null when none was sent */
+    public String generateToken(String subject, List<String> roles, List<String> permissions, String terminalId) {
         Instant now = Instant.now();
         Instant exp = now.plusSeconds(accessTokenMinutes * 60);
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .setIssuer(issuer)
                 .setSubject(subject)
                 .setIssuedAt(Date.from(now))
                 .setExpiration(Date.from(exp))
-                .addClaims(Map.of("roles", roles, "permissions", permissions))
-                .signWith(key, SignatureAlgorithm.HS256)
-                .compact();
+                .addClaims(Map.of("roles", roles, "permissions", permissions));
+        if (terminalId != null && !terminalId.isBlank()) {
+            builder.claim("tid", terminalId.trim());
+        }
+        return builder.signWith(key, SignatureAlgorithm.HS256).compact();
     }
 
     public JwtUser parse(String token) {
@@ -47,9 +54,9 @@ public class JwtUtil {
         List<String> roles = (List<String>) claims.get("roles", List.class);
         @SuppressWarnings("unchecked")
         List<String> permissions = (List<String>) claims.get("permissions", List.class);
-        return new JwtUser(email, roles, permissions);
+        return new JwtUser(email, roles, permissions, claims.get("tid", String.class));
     }
 
-    public record JwtUser(String email, List<String> roles, List<String> permissions) {
+    public record JwtUser(String email, List<String> roles, List<String> permissions, String terminalId) {
     }
 }

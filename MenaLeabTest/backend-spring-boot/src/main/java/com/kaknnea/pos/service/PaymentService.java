@@ -6,6 +6,7 @@ import com.kaknnea.pos.dto.CreditCollectionDtos;
 import com.kaknnea.pos.dto.PaymentDtos;
 import com.kaknnea.pos.repository.*;
 import com.kaknnea.pos.util.DocumentNumberUtil;
+import com.kaknnea.pos.util.SecurityUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,18 @@ public class PaymentService {
 
     @Autowired
     private CreditCollectionService creditCollectionService;
+
+    @Autowired
+    private ShiftRepository shiftRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private BusinessSettingsRepository businessSettingsRepository;
+
+    @Autowired
+    private CashEventService cashEventService;
 
     @Autowired
     private CustomerCreditAllocationRepository allocationRepository;
@@ -197,8 +210,13 @@ public class PaymentService {
                 .orElseThrow(() -> new RuntimeException("Payment not found with ID: " + request.getPaymentId()));
 
         if (!payment.isPending()) {
+            // Also what makes a retry safe: a payment is captured (and its cash event written) exactly once.
             throw new RuntimeException("Payment is not in pending status: " + payment.getStatus());
         }
+
+        // The shift of the cashier / register RECEIVING the money - resolved before anything changes so a
+        // rejection leaves the payment PENDING (never FAILED, never attached to the wrong drawer).
+        Shift receivingShift = resolveReceivingShift(payment);
 
         payment.markAsProcessing();
 
@@ -237,8 +255,22 @@ public class PaymentService {
             transactionRepository.save(captureTransaction);
 
             // Mark payment as completed
+            payment.setShift(receivingShift);
             payment.markAsCompleted(authTransaction.getGatewayTransactionId());
             paymentRepository.save(payment);
+
+            // Cash physically entering the drawer: one SALE_CASH on the receiving shift. Card / QR / bank
+            // payments carry the shift but make no drawer event. (No other code path records an event for
+            // a cart payment, and a captured payment cannot be processed again.)
+            if (receivingShift != null && payment.getPaymentMethod() == Payment.PaymentMethod.CASH) {
+                cashEventService.recordInternal(
+                        receivingShift,
+                        "SALE_CASH",
+                        payment.getAmount(),
+                        "Cart cash payment",
+                        null,
+                        userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null));
+            }
 
             log.info("Successfully processed payment ID: {}", payment.getId());
             return mapPaymentToResponse(payment);
@@ -249,6 +281,22 @@ public class PaymentService {
             log.error("Failed to process payment ID: {}", payment.getId(), e);
             throw new RuntimeException("Payment processing failed: " + e.getMessage());
         }
+    }
+
+    /**
+     * The OPEN shift that receives this payment (see {@link ShiftResolver}): the caller's own shift on the
+     * register named by X-Register-Id, in the payment's store. With require_shift_for_sales ON no valid
+     * shift is a clear error; with it OFF the payment is taken with no shift and therefore no drawer event.
+     */
+    private Shift resolveReceivingShift(Payment payment) {
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        Long storeId = payment.getStore() != null ? payment.getStore().getId() : null;
+        Shift shift = ShiftResolver.resolveReceivingShift(shiftRepository, actor, storeId, true);
+        if (shift == null && businessSettingsRepository.findFirstByOrderByIdAsc()
+                .map(BusinessSettings::isRequireShiftForSales).orElse(true)) {
+            throw new com.kaknnea.pos.exception.ApiException("Open a shift before processing payments");
+        }
+        return shift;
     }
 
     // Refund payment
@@ -269,16 +317,25 @@ public class PaymentService {
             throw new com.kaknnea.pos.exception.ApiException(
                     "This payment belongs to a sale — refund the sale instead (POST /api/pos/sales/{id}/refund)");
         }
-        if (request.getRefundAmount().compareTo(payment.getAmount()) > 0) {
+        // Refunds already made against this payment count: two partial refunds may not add up to more than was paid.
+        BigDecimal refundAmount = request.getRefundAmount();
+        BigDecimal refundedSoFar = refundedSoFar(payment);
+        if (refundedSoFar.add(refundAmount).compareTo(payment.getAmount()) > 0) {
             throw new com.kaknnea.pos.exception.ApiException("Refund amount exceeds the payment amount");
         }
+        // The physical refund method decides the drawer effect, never the original payment's method.
+        String refundMethod = resolveRefundMethod(request.getMethod(), payment);
+        // The shift PROCESSING the refund owns it (Payment.shift), exactly like a sale refund. Resolved before
+        // anything is written, so a rejection (no shift, wrong register) changes nothing.
+        Shift refundShift = resolveReceivingShift(payment);
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
 
         try {
             // Create refund transaction
             Transaction refundTransaction = Transaction.builder()
                     .payment(payment)
                     .transactionType(Transaction.TransactionType.REFUND)
-                    .amount(request.getRefundAmount())
+                    .amount(refundAmount)
                     .status(Transaction.TransactionStatus.SUCCESS)
                     .gatewayTransactionId(generateTransactionId())
                     .processorName("Payment Gateway")
@@ -287,8 +344,34 @@ public class PaymentService {
 
             transactionRepository.save(refundTransaction);
 
-            // Mark payment as refunded if full refund
-            if (request.getRefundAmount().compareTo(payment.getAmount()) >= 0) {
+            // Same record a sale refund leaves: a negative REFUNDED payment row on the refunding shift and store,
+            // in the refund's own method. (It does not carry the cart: a cart has one payment.)
+            Payment refundRow = new Payment();
+            refundRow.setCustomer(payment.getCustomer());
+            refundRow.setShift(refundShift);
+            refundRow.setStore(payment.getStore());
+            refundRow.setCurrency(payment.getCurrency());
+            refundRow.setMethod(refundMethod);
+            refundRow.setStatus(Payment.PaymentStatus.REFUNDED);
+            refundRow.setAmount(refundAmount.negate());
+            refundRow.setNotes("Refund of payment #" + payment.getId() + ": " + request.getReason());
+            refundRow.setCreatedBy(SecurityUtil.currentUsername());
+            paymentRepository.save(refundRow);
+
+            // Cash physically leaving the drawer: one REFUND_CASH (negative) on the refunding shift. A card / KHQR /
+            // bank refund carries the shift but makes no drawer event.
+            if (refundShift != null && "CASH".equals(refundMethod)) {
+                cashEventService.recordInternal(
+                        refundShift,
+                        "REFUND_CASH",
+                        refundAmount.negate(),
+                        request.getReason() != null ? request.getReason() : "Cash refund",
+                        null,
+                        actor);
+            }
+
+            // Mark payment as refunded once it has been refunded in full
+            if (refundedSoFar.add(refundAmount).compareTo(payment.getAmount()) >= 0) {
                 payment.markAsRefunded();
             }
 
@@ -300,6 +383,27 @@ public class PaymentService {
         } catch (Exception e) {
             log.error("Failed to refund payment ID: {}", payment.getId(), e);
             throw new RuntimeException("Payment refund failed: " + e.getMessage());
+        }
+    }
+
+    /** What has already been refunded against a payment: the sum of its successful REFUND transactions. */
+    private BigDecimal refundedSoFar(Payment payment) {
+        BigDecimal sum = payment.getId() == null ? null : transactionRepository.sumSuccessfulRefunds(payment.getId());
+        return sum == null ? BigDecimal.ZERO : sum;
+    }
+
+    /** The refund's method name (a {@link Payment.PaymentMethod}); absent = the payment's own method. */
+    private String resolveRefundMethod(String requested, Payment payment) {
+        if (requested == null || requested.isBlank()) {
+            if (payment.getPaymentMethod() != null) {
+                return payment.getPaymentMethod().name();
+            }
+            return payment.getMethod() == null ? "CASH" : payment.getMethod();
+        }
+        try {
+            return Payment.PaymentMethod.valueOf(requested.trim().toUpperCase(java.util.Locale.ROOT)).name();
+        } catch (IllegalArgumentException e) {
+            throw new com.kaknnea.pos.exception.ApiException("Unknown refund method: " + requested);
         }
     }
 

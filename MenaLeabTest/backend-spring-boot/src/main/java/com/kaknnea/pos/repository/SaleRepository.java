@@ -199,6 +199,17 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
   @Query("select sum(s.totalAmount) as total, count(s.id) as count from Sale s where s.shift.id = :shiftId and s.status in ('PAID','CREDIT')")
   ShiftSalesView salesByShift(@Param("shiftId") Long shiftId);
 
+  /**
+   * X Report sales activity of a shift (Sale.shift = where the order was created), one row per status:
+   * status, count, subtotal, discountAmount, taxAmount, grandTotal, creditReturnAmount.
+   */
+  @Query("""
+      select s.status, count(s), coalesce(sum(s.subtotal), 0), coalesce(sum(s.discountAmount), 0),
+             coalesce(sum(s.taxAmount), 0), coalesce(sum(s.grandTotal), 0), coalesce(sum(s.creditReturnAmount), 0)
+      from Sale s where s.shift.id = :shiftId and s.status in :statuses group by s.status
+      """)
+  List<Object[]> xReportSalesByStatus(@Param("shiftId") Long shiftId, @Param("statuses") Collection<String> statuses);
+
   @Query("select coalesce(sum(s.grandTotal), 0) from Sale s where s.customer.id = :customerId and s.status not in ('VOID')")
   BigDecimal totalSalesByCustomerId(@Param("customerId") Long customerId);
 

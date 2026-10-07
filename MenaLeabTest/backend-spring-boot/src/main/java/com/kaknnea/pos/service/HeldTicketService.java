@@ -191,8 +191,8 @@ public class HeldTicketService {
             sale.setShift(shiftRepository.findById(request.getShiftId())
                     .orElseThrow(() -> new ApiException("Shift not found")));
         } else if (sale.getShift() == null && currentActor != null) {
-            sale.setShift(shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(
-                    currentActor.getId(), "OPEN").orElse(null));
+            // Informational (where the ticket was made); payment ownership is resolved when it is paid.
+            sale.setShift(ShiftResolver.resolveReceivingShift(shiftRepository, currentActor, null, false));
         }
 
         if (request.getCustomerId() != null) {

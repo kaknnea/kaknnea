@@ -2,7 +2,10 @@ package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.PaymentDtos;
+import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import com.kaknnea.pos.repository.CartRepository;
+import com.kaknnea.pos.repository.ShiftRepository;
+import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.repository.PaymentRepository;
 import com.kaknnea.pos.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +20,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,6 +37,18 @@ class PaymentServiceTest {
 
     @Mock
     private CreditCollectionService creditCollectionService;
+
+    @Mock
+    private ShiftRepository shiftRepository;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private BusinessSettingsRepository businessSettingsRepository;
+
+    @Mock
+    private CashEventService cashEventService;
 
     @InjectMocks
     private PaymentService paymentService;
@@ -90,6 +106,17 @@ class PaymentServiceTest {
         testPayment.setStatus(Payment.PaymentStatus.PENDING);
         testPayment.setPaymentMethod(Payment.PaymentMethod.CREDIT_CARD);
         testPayment.setReferenceNumber("PAY-12345");
+
+        // A cashier with one OPEN shift in the payment's store: the shift that receives the money.
+        User cashier = new User();
+        cashier.setId(7L);
+        Shift receiving = new Shift();
+        receiving.setId(70L);
+        receiving.setStore(testStore);
+        receiving.setStatus("OPEN");
+        receiving.setOpenedBy(cashier);
+        lenient().when(userRepository.findByEmail(any())).thenReturn(Optional.of(cashier));
+        lenient().when(shiftRepository.findByOpenedByIdAndStatus(eq(7L), eq("OPEN"))).thenReturn(List.of(receiving));
     }
 
     @Test
@@ -233,6 +260,8 @@ class PaymentServiceTest {
 
         // Assert
         assertNotNull(response);
+        assertEquals(70L, testPayment.getShift().getId()); // booked to the receiving shift
+        verify(cashEventService, never()).recordInternal(any(), any(), any(), any(), any(), any()); // card: no drawer event
         verify(transactionRepository, atLeast(1)).save(any(Transaction.class));
         verify(paymentRepository, atLeast(1)).save(any(Payment.class));
     }

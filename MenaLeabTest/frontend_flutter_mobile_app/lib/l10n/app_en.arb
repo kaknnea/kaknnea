@@ -950,6 +950,33 @@
   "productionsTitle": "Productions",
   "productionsWasteQuantityLabel": "Waste Quantity",
   "purchaseOrdersActionApprove": "Approve",
+  "purchaseOrdersActionReceive": "Receive Goods",
+  "receiveGoodsTitle": "Receive Goods — {po}",
+  "@receiveGoodsTitle": {
+    "placeholders": {
+      "po": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveGoodsColItem": "Item",
+  "receiveGoodsColOrdered": "Ordered",
+  "receiveGoodsColReceived": "Received",
+  "receiveGoodsColRemaining": "Remaining",
+  "receiveGoodsColReceiveNow": "Receive now",
+  "receiveGoodsNotesLabel": "Notes (optional)",
+  "receiveGoodsFillRemaining": "Fill all remaining",
+  "receiveGoodsConfirm": "Receive",
+  "receiveGoodsNothingToReceive": "Enter a quantity for at least one item.",
+  "receiveGoodsTooMany": "You cannot receive more than is still open on an item.",
+  "receiveGoodsDone": "Goods received ({ref})",
+  "@receiveGoodsDone": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
   "purchaseOrdersActionDoneSnackbar": "{action} done",
   "@purchaseOrdersActionDoneSnackbar": {
     "placeholders": {

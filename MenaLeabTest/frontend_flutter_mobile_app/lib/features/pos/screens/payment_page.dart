@@ -15,6 +15,7 @@ import '../providers/cart_provider.dart';
 import '../providers/customer_provider.dart';
 import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
+import '../providers/receipt_provider.dart';
 import '../models/dining_session_models.dart';
 import '../services/print_actions.dart';
 import '../services/sale_service.dart';
@@ -175,6 +176,10 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
     final receipt = await ref
         .read(diningSessionsProvider.notifier)
         .payOpenBill(id, _payments(), customerId: widget.customerId);
+    // payOpenBill refreshed the session list; the session's tickets are now
+    // PAID too, so reload the held list or they linger on the Tickets tab as
+    // plain tickets until a manual refresh.
+    await ref.read(heldTicketProvider.notifier).loadHeldTickets();
     if (!mounted) return;
     if (widget.customerId != null) {
       ref.invalidate(customerByIdProvider(widget.customerId!));
@@ -193,6 +198,11 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
       _sessionReceipt = receipt;
       _phase = _Phase.completed;
     });
+    // The new receipt belongs on the Receipts tab right away, not only once
+    // the cashier taps the tab or pulls to refresh.
+    unawaited(
+      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true),
+    );
     unawaited(_autoPrint());
   }
 
@@ -287,6 +297,11 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
       _change = change;
       _phase = _Phase.completed;
     });
+    // The new receipt belongs on the Receipts tab right away, not only once
+    // the cashier taps the tab or pulls to refresh.
+    unawaited(
+      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true),
+    );
     unawaited(_autoPrint());
   }
 
@@ -334,7 +349,14 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
     }
   }
 
-  void _finish() => Navigator.of(context).popUntil((r) => r.isFirst);
+  void _finish() {
+    // Everything is paid by now — refresh what the tabs behind this screen
+    // show (they stay alive and would otherwise keep the pre-payment lists).
+    ref.read(heldTicketProvider.notifier).loadHeldTickets();
+    ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+    ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
 
   @override
   Widget build(BuildContext context) {

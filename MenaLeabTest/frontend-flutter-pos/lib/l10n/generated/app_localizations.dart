@@ -3946,6 +3946,84 @@ abstract class AppLocalizations {
   /// **'Approve'**
   String get purchaseOrdersActionApprove;
 
+  /// No description provided for @purchaseOrdersActionReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive Goods'**
+  String get purchaseOrdersActionReceive;
+
+  /// No description provided for @receiveGoodsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive Goods — {po}'**
+  String receiveGoodsTitle(String po);
+
+  /// No description provided for @receiveGoodsColItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get receiveGoodsColItem;
+
+  /// No description provided for @receiveGoodsColOrdered.
+  ///
+  /// In en, this message translates to:
+  /// **'Ordered'**
+  String get receiveGoodsColOrdered;
+
+  /// No description provided for @receiveGoodsColReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get receiveGoodsColReceived;
+
+  /// No description provided for @receiveGoodsColRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get receiveGoodsColRemaining;
+
+  /// No description provided for @receiveGoodsColReceiveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive now'**
+  String get receiveGoodsColReceiveNow;
+
+  /// No description provided for @receiveGoodsNotesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes (optional)'**
+  String get receiveGoodsNotesLabel;
+
+  /// No description provided for @receiveGoodsFillRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill all remaining'**
+  String get receiveGoodsFillRemaining;
+
+  /// No description provided for @receiveGoodsConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive'**
+  String get receiveGoodsConfirm;
+
+  /// No description provided for @receiveGoodsNothingToReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a quantity for at least one item.'**
+  String get receiveGoodsNothingToReceive;
+
+  /// No description provided for @receiveGoodsTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot receive more than is still open on an item.'**
+  String get receiveGoodsTooMany;
+
+  /// No description provided for @receiveGoodsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Goods received ({ref})'**
+  String receiveGoodsDone(String ref);
+
   /// No description provided for @purchaseOrdersActionDoneSnackbar.
   ///
   /// In en, this message translates to:
@@ -7056,6 +7134,883 @@ abstract class AppLocalizations {
   /// **'Open'**
   String get shiftScreenOpen;
 
+  /// No description provided for @shiftScreenRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Register: {name}'**
+  String shiftScreenRegister(String name);
+
+  /// No description provided for @shiftScreenRegisterNotAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'This POS device is not assigned to a register.'**
+  String get shiftScreenRegisterNotAssigned;
+
+  /// No description provided for @registerDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Register & POS Device'**
+  String get registerDeviceTitle;
+
+  /// No description provided for @registerDeviceSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which register this POS uses'**
+  String get registerDeviceSettingsSubtitle;
+
+  /// No description provided for @registerDevicePosDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'POS Device'**
+  String get registerDevicePosDevice;
+
+  /// No description provided for @registerDeviceTerminalId.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal ID'**
+  String get registerDeviceTerminalId;
+
+  /// No description provided for @registerDeviceCopyTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy terminal ID'**
+  String get registerDeviceCopyTerminal;
+
+  /// No description provided for @registerDeviceCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal ID copied'**
+  String get registerDeviceCopied;
+
+  /// No description provided for @registerDeviceAssignedRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned Register'**
+  String get registerDeviceAssignedRegister;
+
+  /// No description provided for @registerDeviceRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Register'**
+  String get registerDeviceRegister;
+
+  /// No description provided for @registerDeviceNotAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Not assigned'**
+  String get registerDeviceNotAssigned;
+
+  /// No description provided for @registerDeviceStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get registerDeviceStore;
+
+  /// No description provided for @registerDeviceStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get registerDeviceStatus;
+
+  /// No description provided for @registerDeviceStatusAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned'**
+  String get registerDeviceStatusAssigned;
+
+  /// No description provided for @registerDeviceUnassignedInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'This POS device is not assigned to a register.'**
+  String get registerDeviceUnassignedInfo;
+
+  /// No description provided for @registerDeviceContactManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact a manager to assign this POS to a register.'**
+  String get registerDeviceContactManager;
+
+  /// No description provided for @registerDeviceUnknownDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This POS has not been registered with the server yet. Sign out and sign in again.'**
+  String get registerDeviceUnknownDevice;
+
+  /// No description provided for @registerDeviceAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Register'**
+  String get registerDeviceAssign;
+
+  /// No description provided for @registerDeviceChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Register'**
+  String get registerDeviceChange;
+
+  /// No description provided for @registerDeviceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Assignment'**
+  String get registerDeviceRemove;
+
+  /// No description provided for @registerDeviceAssigning.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigning...'**
+  String get registerDeviceAssigning;
+
+  /// No description provided for @registerDeviceChanging.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing...'**
+  String get registerDeviceChanging;
+
+  /// No description provided for @registerDeviceRemoving.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing...'**
+  String get registerDeviceRemoving;
+
+  /// No description provided for @registerDevicePickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a register'**
+  String get registerDevicePickTitle;
+
+  /// No description provided for @registerDeviceNoRegisters.
+  ///
+  /// In en, this message translates to:
+  /// **'No registers are available to assign.'**
+  String get registerDeviceNoRegisters;
+
+  /// No description provided for @registerDeviceInUseTag.
+  ///
+  /// In en, this message translates to:
+  /// **'shift in progress'**
+  String get registerDeviceInUseTag;
+
+  /// No description provided for @registerDeviceConfirmAssignTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign this POS to {register}?'**
+  String registerDeviceConfirmAssignTitle(String register);
+
+  /// No description provided for @registerDeviceConfirmAssignBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device will use this Register for Shift and payment operations.'**
+  String get registerDeviceConfirmAssignBody;
+
+  /// No description provided for @registerDeviceConfirmAssignAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign'**
+  String get registerDeviceConfirmAssignAction;
+
+  /// No description provided for @registerDeviceConfirmChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Register assignment?'**
+  String get registerDeviceConfirmChangeTitle;
+
+  /// No description provided for @registerDeviceConfirmChangeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Current:\n{current}\n\nNew:\n{next}\n\nThe new Register will be used for future Shift and payment operations.'**
+  String registerDeviceConfirmChangeBody(String current, String next);
+
+  /// No description provided for @registerDeviceConfirmChangeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Register'**
+  String get registerDeviceConfirmChangeAction;
+
+  /// No description provided for @registerDeviceConfirmRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this Register assignment?'**
+  String get registerDeviceConfirmRemoveTitle;
+
+  /// No description provided for @registerDeviceConfirmRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This POS will no longer have a Register assigned.'**
+  String get registerDeviceConfirmRemoveBody;
+
+  /// No description provided for @registerDeviceConfirmRemoveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Assignment'**
+  String get registerDeviceConfirmRemoveAction;
+
+  /// No description provided for @registerDeviceAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Register assigned'**
+  String get registerDeviceAssigned;
+
+  /// No description provided for @registerDeviceChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Register changed'**
+  String get registerDeviceChanged;
+
+  /// No description provided for @registerDeviceRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignment removed'**
+  String get registerDeviceRemoved;
+
+  /// No description provided for @registerDeviceErrForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to change this POS Register.'**
+  String get registerDeviceErrForbidden;
+
+  /// No description provided for @registerDeviceErrActiveShift.
+  ///
+  /// In en, this message translates to:
+  /// **'This Register cannot be changed while its Shift is active (open or waiting for manager approval). Close or approve the current Shift first, then try again.'**
+  String get registerDeviceErrActiveShift;
+
+  /// No description provided for @registerDeviceErrAlreadyAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'This Register is already assigned to another POS device.'**
+  String get registerDeviceErrAlreadyAssigned;
+
+  /// No description provided for @registerDeviceErrInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'This Register is inactive and cannot be assigned.'**
+  String get registerDeviceErrInactive;
+
+  /// No description provided for @registerDeviceErrMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The POS Register assignment has changed. The current assignment has been refreshed.'**
+  String get registerDeviceErrMismatch;
+
+  /// No description provided for @registerDeviceErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The device or register was not found. Refresh and try again.'**
+  String get registerDeviceErrNotFound;
+
+  /// No description provided for @registerDeviceErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. Check the connection and try again.'**
+  String get registerDeviceErrNetwork;
+
+  /// No description provided for @registerDeviceErrServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server could not complete the request. Try again later.'**
+  String get registerDeviceErrServer;
+
+  /// No description provided for @registerDeviceErrOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the register: {error}'**
+  String registerDeviceErrOther(String error);
+
+  /// No description provided for @registerDeviceLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the register information.'**
+  String get registerDeviceLoadFailed;
+
+  /// No description provided for @shiftScreenCashier.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashier: {name}'**
+  String shiftScreenCashier(String name);
+
+  /// No description provided for @shiftScreenCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted cash: {amount}'**
+  String shiftScreenCounted(String amount);
+
+  /// No description provided for @shiftScreenStatusOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Status: Open'**
+  String get shiftScreenStatusOpen;
+
+  /// No description provided for @shiftScreenPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Manager Approval'**
+  String get shiftScreenPendingTitle;
+
+  /// No description provided for @shiftScreenPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This register is locked until a manager approves the count or asks for a recount.'**
+  String get shiftScreenPendingBody;
+
+  /// No description provided for @shiftScreenPendingBodyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'This register is locked: the shift of {name} is waiting for manager approval.'**
+  String shiftScreenPendingBodyOther(String name);
+
+  /// No description provided for @shiftScreenClosedByLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted by {name}'**
+  String shiftScreenClosedByLine(String name);
+
+  /// No description provided for @shiftScreenCloseCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual cash counted'**
+  String get shiftScreenCloseCountLabel;
+
+  /// No description provided for @shiftScreenCloseEnterCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the cash you counted to see the result.'**
+  String get shiftScreenCloseEnterCount;
+
+  /// No description provided for @shiftScreenCloseWithinLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Within the allowed difference. The shift will close.'**
+  String get shiftScreenCloseWithinLimit;
+
+  /// No description provided for @shiftScreenCloseNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'The difference is more than {limit}. A manager must approve the count before the shift closes.'**
+  String shiftScreenCloseNeedsApproval(String limit);
+
+  /// No description provided for @shiftScreenCloseReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get shiftScreenCloseReview;
+
+  /// No description provided for @shiftScreenCloseSentForApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent for manager approval. The register stays locked until a manager decides.'**
+  String get shiftScreenCloseSentForApproval;
+
+  /// No description provided for @shiftScreenClosedOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift closed'**
+  String get shiftScreenClosedOk;
+
+  /// No description provided for @shiftApprovalsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get shiftApprovalsTitle;
+
+  /// No description provided for @shiftApprovalsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No shifts are waiting for approval.'**
+  String get shiftApprovalsEmpty;
+
+  /// No description provided for @shiftApprovalsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the shifts waiting for approval.'**
+  String get shiftApprovalsLoadFailed;
+
+  /// No description provided for @shiftApprovalShiftLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift #{id} · {cashier} · {register}'**
+  String shiftApprovalShiftLine(String id, String cashier, String register);
+
+  /// No description provided for @shiftApprovalFigures.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected {expected} · Counted {counted} · Difference {variance}'**
+  String shiftApprovalFigures(String expected, String counted, String variance);
+
+  /// No description provided for @shiftApprovalApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get shiftApprovalApprove;
+
+  /// No description provided for @shiftApprovalReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Request recount'**
+  String get shiftApprovalReject;
+
+  /// No description provided for @shiftApprovalApproveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve this count?'**
+  String get shiftApprovalApproveTitle;
+
+  /// No description provided for @shiftApprovalApproveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The shift will close with the counted cash of {counted} (expected {expected}, difference {variance}).'**
+  String shiftApprovalApproveBody(
+      String counted, String expected, String variance);
+
+  /// No description provided for @shiftApprovalRejectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send back for a recount?'**
+  String get shiftApprovalRejectTitle;
+
+  /// No description provided for @shiftApprovalRejectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The shift reopens so the cashier can count the drawer again.'**
+  String get shiftApprovalRejectBody;
+
+  /// No description provided for @shiftApprovalReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (required)'**
+  String get shiftApprovalReasonLabel;
+
+  /// No description provided for @shiftApprovalNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get shiftApprovalNoteLabel;
+
+  /// No description provided for @shiftApprovalManagerEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager e-mail'**
+  String get shiftApprovalManagerEmail;
+
+  /// No description provided for @shiftScreenForceCloseShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Force Close Shift'**
+  String get shiftScreenForceCloseShift;
+
+  /// No description provided for @shiftForceCloseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You are closing {cashier}\'s shift on their behalf. Count the drawer, give a reason and confirm with your manager password. This is recorded in the audit log.'**
+  String shiftForceCloseBody(String cashier);
+
+  /// No description provided for @shiftForceCloseReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (required)'**
+  String get shiftForceCloseReasonLabel;
+
+  /// No description provided for @shiftForceCloseNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to force close this shift.'**
+  String get shiftForceCloseNotAllowed;
+
+  /// No description provided for @shiftForceCloseNoLongerActive.
+  ///
+  /// In en, this message translates to:
+  /// **'This shift is no longer open - it was closed or changed in the meantime. The screen has been refreshed.'**
+  String get shiftForceCloseNoLongerActive;
+
+  /// No description provided for @shiftForceCloseDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift force closed'**
+  String get shiftForceCloseDone;
+
+  /// No description provided for @xReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'X Report'**
+  String get xReportTitle;
+
+  /// No description provided for @xReportReadOnlyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'READ ONLY'**
+  String get xReportReadOnlyBadge;
+
+  /// No description provided for @xReportReadOnlyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A snapshot of the current shift. Viewing it does not close the shift or change any figure.'**
+  String get xReportReadOnlyNote;
+
+  /// No description provided for @xReportHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only snapshot of the current shift on this register'**
+  String get xReportHubSubtitle;
+
+  /// No description provided for @xReportShiftNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift #{id}'**
+  String xReportShiftNumber(String id);
+
+  /// No description provided for @xReportStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get xReportStore;
+
+  /// No description provided for @xReportRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Register'**
+  String get xReportRegister;
+
+  /// No description provided for @xReportCashier.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashier'**
+  String get xReportCashier;
+
+  /// No description provided for @xReportOpenedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened at'**
+  String get xReportOpenedAt;
+
+  /// No description provided for @xReportStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get xReportStatus;
+
+  /// No description provided for @xReportStatusOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get xReportStatusOpen;
+
+  /// No description provided for @xReportStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for manager approval'**
+  String get xReportStatusPending;
+
+  /// No description provided for @xReportStatusClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get xReportStatusClosed;
+
+  /// No description provided for @xReportUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String xReportUpdatedAt(String time);
+
+  /// No description provided for @xReportCashDrawer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Drawer'**
+  String get xReportCashDrawer;
+
+  /// No description provided for @xReportOpeningCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening cash'**
+  String get xReportOpeningCash;
+
+  /// No description provided for @xReportCashSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash sales'**
+  String get xReportCashSales;
+
+  /// No description provided for @xReportCashRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash repayments'**
+  String get xReportCashRepayments;
+
+  /// No description provided for @xReportCashRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash refunds'**
+  String get xReportCashRefunds;
+
+  /// No description provided for @xReportCashIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash in'**
+  String get xReportCashIn;
+
+  /// No description provided for @xReportPaidIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid in'**
+  String get xReportPaidIn;
+
+  /// No description provided for @xReportCashOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash out'**
+  String get xReportCashOut;
+
+  /// No description provided for @xReportPaidOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid out'**
+  String get xReportPaidOut;
+
+  /// No description provided for @xReportExpectedCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected cash'**
+  String get xReportExpectedCash;
+
+  /// No description provided for @xReportCountedCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted cash'**
+  String get xReportCountedCash;
+
+  /// No description provided for @xReportVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Variance'**
+  String get xReportVariance;
+
+  /// No description provided for @xReportSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales'**
+  String get xReportSales;
+
+  /// No description provided for @xReportSalesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales count'**
+  String get xReportSalesCount;
+
+  /// No description provided for @xReportGrossSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Gross sales'**
+  String get xReportGrossSales;
+
+  /// No description provided for @xReportDiscounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Discounts'**
+  String get xReportDiscounts;
+
+  /// No description provided for @xReportTax.
+  ///
+  /// In en, this message translates to:
+  /// **'Tax'**
+  String get xReportTax;
+
+  /// No description provided for @xReportNetSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Net sales'**
+  String get xReportNetSales;
+
+  /// No description provided for @xReportCreditSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit sales (not cash received): {count}'**
+  String xReportCreditSales(String count);
+
+  /// No description provided for @xReportRefundedSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales refunded or partly refunded'**
+  String get xReportRefundedSales;
+
+  /// No description provided for @xReportCreditReturns.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit returns already deducted'**
+  String get xReportCreditReturns;
+
+  /// No description provided for @xReportPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments'**
+  String get xReportPayments;
+
+  /// No description provided for @xReportPaymentsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Money received by this shift, not including credit repayments.'**
+  String get xReportPaymentsNote;
+
+  /// No description provided for @xReportNoPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'No payments received yet'**
+  String get xReportNoPayments;
+
+  /// No description provided for @xReportRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds'**
+  String get xReportRefunds;
+
+  /// No description provided for @xReportRefundsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash refunds reduce expected cash. Non-cash refunds do not.'**
+  String get xReportRefundsNote;
+
+  /// No description provided for @xReportNonCashRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-cash refunds'**
+  String get xReportNonCashRefunds;
+
+  /// No description provided for @xReportTotalRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Total refunds'**
+  String get xReportTotalRefunds;
+
+  /// No description provided for @xReportNoRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'No refunds'**
+  String get xReportNoRefunds;
+
+  /// No description provided for @xReportRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Repayments'**
+  String get xReportRepayments;
+
+  /// No description provided for @xReportRepaymentsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit repayments received by this shift, shown apart from sales payments.'**
+  String get xReportRepaymentsNote;
+
+  /// No description provided for @xReportNonCashRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-cash repayments'**
+  String get xReportNonCashRepayments;
+
+  /// No description provided for @xReportTotalRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Total repayments'**
+  String get xReportTotalRepayments;
+
+  /// No description provided for @xReportNoRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'No repayments'**
+  String get xReportNoRepayments;
+
+  /// No description provided for @xReportTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get xReportTotal;
+
+  /// No description provided for @xReportNoActiveShift.
+  ///
+  /// In en, this message translates to:
+  /// **'No active shift is available for this register.'**
+  String get xReportNoActiveShift;
+
+  /// No description provided for @xReportPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view the X Report.'**
+  String get xReportPermissionDenied;
+
+  /// No description provided for @xReportLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load X Report: {error}'**
+  String xReportLoadFailed(String error);
+
+  /// No description provided for @xReportMalformed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent an incomplete X Report, so nothing is shown instead of wrong numbers.'**
+  String get xReportMalformed;
+
+  /// No description provided for @xReportShowingPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last report loaded.'**
+  String get xReportShowingPrevious;
+
+  /// No description provided for @xReportPrint80.
+  ///
+  /// In en, this message translates to:
+  /// **'Print 80mm'**
+  String get xReportPrint80;
+
+  /// No description provided for @xReportPrintA4.
+  ///
+  /// In en, this message translates to:
+  /// **'Print A4'**
+  String get xReportPrintA4;
+
+  /// No description provided for @xReportPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing…'**
+  String get xReportPrinting;
+
+  /// No description provided for @xReportPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Print failed: {error}'**
+  String xReportPrintFailed(String error);
+
+  /// No description provided for @xReportAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get xReportAmount;
+
+  /// No description provided for @xReportItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get xReportItem;
+
+  /// No description provided for @shiftApprovalManagerPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager password'**
+  String get shiftApprovalManagerPassword;
+
+  /// No description provided for @shiftApprovalApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift approved and closed'**
+  String get shiftApprovalApproved;
+
+  /// No description provided for @shiftApprovalRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift reopened for a recount'**
+  String get shiftApprovalRejected;
+
+  /// No description provided for @shiftApprovalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete: {error}'**
+  String shiftApprovalFailed(String error);
+
   /// No description provided for @shiftScreenOpenShiftFailed.
   ///
   /// In en, this message translates to:
@@ -8745,7 +9700,7 @@ abstract class AppLocalizations {
   /// No description provided for @reportsHubDailyReportTitle.
   ///
   /// In en, this message translates to:
-  /// **'Daily / X-Report'**
+  /// **'Daily Report'**
   String get reportsHubDailyReportTitle;
 
   /// No description provided for @reportsHubDailyReportSubtitle.

@@ -248,7 +248,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 20 * scale,
+                        fontSize: 10 * scale,
                         color: PosTheme.textPrimaryOf(context),
                         height: 1.2,
                       ),

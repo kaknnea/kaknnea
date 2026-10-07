@@ -173,6 +173,11 @@ void main() {
     // `currentShift == null` instead of `isShiftOpen`.
     await tester.tap(find.widgetWithText(ElevatedButton, 'Close Shift'));
     await tester.pumpAndSettle();
+    // The count is never defaulted any more: the cashier must type it.
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('close-shift-count'))).controller!.text, isEmpty);
+    expect(tester.widget<ElevatedButton>(find.byKey(const ValueKey('close-shift-submit'))).onPressed, isNull);
+    await tester.enterText(find.byKey(const ValueKey('close-shift-count')), '0');
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     // Two "Close Shift" buttons are now on screen: the one that opened the
     // dialog (underneath) and the dialog's own confirm button (on top).
     await tester.tap(find.widgetWithText(ElevatedButton, 'Close Shift').last);

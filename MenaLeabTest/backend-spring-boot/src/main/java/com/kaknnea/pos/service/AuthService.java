@@ -85,7 +85,7 @@ public class AuthService {
             permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName).toList());
         }
         List<String> permissionList = List.copyOf(permissions);
-        String token = jwtUtil.generateToken(user.getEmail(), roles, permissionList);
+        String token = jwtUtil.generateToken(user.getEmail(), roles, permissionList, request.getTerminalId());
         AuthDtos.LoginResponse response = new AuthDtos.LoginResponse();
         response.setToken(token);
         AuthDtos.UserResponse userResponse = new AuthDtos.UserResponse();

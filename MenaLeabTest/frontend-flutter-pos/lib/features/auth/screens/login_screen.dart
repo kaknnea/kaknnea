@@ -33,6 +33,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             _passwordController.text.trim(),
             // terminalId: _terminalID.text.trim(),
           );
+      ref.read(sessionEndedNoticeProvider.notifier).state = false;
       if (mounted) Navigator.of(context).pushReplacementNamed('/pos');
     } catch (error) {
       if (mounted) {
@@ -318,6 +319,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       fontSize: 14,
                                       color: Colors.grey[600],
                                       height: 1.6)),
+                              if (ref.watch(sessionEndedNoticeProvider)) ...[
+                                const SizedBox(height: 16),
+                                Container(
+                                  key: const ValueKey('session-ended-notice'),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF4E5),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: PosTheme.warningAmber),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.info_outline, color: PosTheme.warningAmber),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text(l10n.sessionEndedNotice)),
+                                    ],
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 36),
 
                               // Email

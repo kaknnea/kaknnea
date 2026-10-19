@@ -33,6 +33,14 @@ class ReceiptResponse {
   final double paidAmount;
   final double changeAmount;
   final double refundedAmount;
+
+  /// Set when the sale was voided (a full refund per payment method made by
+  /// the Void action) rather than refunded by hand.
+  final bool voided;
+  final String? voidedAt;
+  final String? voidReason;
+  final String? voidedBy;
+  final String? voidApprover;
   final String? qrImageData;
   final String? logoUrl;
 
@@ -95,6 +103,11 @@ class ReceiptResponse {
     this.paidAmount = 0,
     this.changeAmount = 0,
     this.refundedAmount = 0,
+    this.voided = false,
+    this.voidedAt,
+    this.voidReason,
+    this.voidedBy,
+    this.voidApprover,
     this.qrImageData,
     this.logoUrl,
     this.exchangeRateKhr,
@@ -146,6 +159,11 @@ class ReceiptResponse {
       paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
       changeAmount: (json['changeAmount'] as num?)?.toDouble() ?? 0,
       refundedAmount: (json['refundedAmount'] as num?)?.toDouble() ?? 0,
+      voided: json['voided'] == true,
+      voidedAt: json['voidedAt'] as String?,
+      voidReason: json['voidReason'] as String?,
+      voidedBy: json['voidedBy'] as String?,
+      voidApprover: json['voidApprover'] as String?,
       qrImageData: json['qrImageData'] as String?,
       logoUrl: json['logoUrl'] as String?,
       exchangeRateKhr: (json['exchangeRateKhr'] as num?)?.toDouble(),

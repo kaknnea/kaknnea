@@ -111,7 +111,8 @@ public class SaleController {
     public SaleDtos.SaleResponse voidSale(@PathVariable Long id,
             @RequestBody(required = false) java.util.Map<String, String> body) {
         String reason = body != null ? body.get("reason") : null;
-        return saleService.voidSale(id, reason);
+        // approvalToken: a manager's one-time approval from POST /api/approvals (see PolicyGate)
+        return saleService.voidSale(id, reason, body != null ? body.get("approvalToken") : null);
     }
 
     /** Reverses a mistaken void/delete — see SaleService#restore's doc comment. */
@@ -128,7 +129,8 @@ public class SaleController {
             @RequestParam(required = false) String reason,
             @RequestBody(required = false) java.util.Map<String, String> body) {
         String resolvedReason = reason != null ? reason : (body != null ? body.get("reason") : "Deleted by user");
-        return saleService.deleteSale(id, resolvedReason);
+        // A sale is never deleted, only voided: this is the void path under its old name, with the same approval rule.
+        return saleService.deleteSale(id, resolvedReason, body != null ? body.get("approvalToken") : null);
     }
 
     @PostMapping("/{id}/pay")
@@ -151,7 +153,7 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/refund")
-    @PreAuthorize("hasAuthority('PERM_POS_REFUND')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REFUND', 'PERM_POS_SALE')")
     public SaleDtos.SaleResponse refund(@PathVariable Long id, @Valid @RequestBody SaleDtos.RefundRequest request) {
         return saleService.refund(id, request);
     }
@@ -227,7 +229,7 @@ public class SaleController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE') or hasRole('OWNER') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
     public java.util.List<SaleDtos.SaleResponse> listSales(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long shiftId,
@@ -238,7 +240,7 @@ public class SaleController {
     }
 
     @PostMapping("/maintenance/migrate-legacy-confirmed-holds")
-    @PreAuthorize("hasRole('OWNER') or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
     public java.util.Map<String, Object> migrateLegacyConfirmedHolds() {
         int migrated = saleService.migrateLegacyConfirmedHolds();
         return java.util.Map.of("migratedCount", migrated);
@@ -247,12 +249,14 @@ public class SaleController {
     // ── Deprecated: estimate endpoints moved to EstimateController ─────────
     // Keep backward-compatible aliases during migration.
     @PostMapping("/estimates")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     @Deprecated
     public SaleDtos.SaleResponse createEstimate(@Valid @RequestBody SaleDtos.SaleCreateRequest request) {
         return saleService.createEstimate(request);
     }
 
     @GetMapping("/estimates")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     @Deprecated
     public List<SaleDtos.SaleResponse> listEstimates(
             @RequestParam(required = false) String status) {
@@ -260,18 +264,21 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/send-estimate")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     @Deprecated
     public SaleDtos.SaleResponse sendEstimate(@PathVariable Long id) {
         return saleService.sendEstimate(id);
     }
 
     @PostMapping("/{id}/accept-estimate")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     @Deprecated
     public SaleDtos.SaleResponse acceptEstimate(@PathVariable Long id) {
         return saleService.acceptEstimate(id);
     }
 
     @PostMapping("/{id}/decline-estimate")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     @Deprecated
     public SaleDtos.SaleResponse declineEstimate(@PathVariable Long id,
             @Valid @RequestBody SaleDtos.DeclineEstimateRequest request) {
@@ -279,12 +286,14 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/convert-from-estimate")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     @Deprecated
     public SaleDtos.SaleResponse convertEstimateToSale(@PathVariable Long id) {
         return saleService.convertEstimateToSale(id);
     }
 
     @GetMapping(value = "/{id}/estimate.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     @Deprecated
     public byte[] estimatePdf(@PathVariable Long id) {
         return saleService.estimatePdf(id);

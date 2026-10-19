@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../models/inventory_models.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// What the cashier entered in [ReceiveGoodsDialog]: the lines to post (only
 /// those with a quantity) and the optional note.
@@ -15,11 +17,12 @@ class ReceiveGoodsResult {
 
 Future<ReceiveGoodsResult?> showReceiveGoodsDialog(
   BuildContext context,
-  PurchaseOrder order,
-) {
+  PurchaseOrder order, {
+  Set<int> wholeOnlyProductIds = const {},
+}) {
   return showDialog<ReceiveGoodsResult>(
     context: context,
-    builder: (_) => ReceiveGoodsDialog(order: order),
+    builder: (_) => ReceiveGoodsDialog(order: order, wholeOnlyProductIds: wholeOnlyProductIds),
   );
 }
 
@@ -27,9 +30,12 @@ Future<ReceiveGoodsResult?> showReceiveGoodsDialog(
 /// ordered, already received and still open, and a box for what arrived now
 /// (pre-filled with the whole remainder — change it for a partial delivery).
 class ReceiveGoodsDialog extends StatefulWidget {
-  const ReceiveGoodsDialog({super.key, required this.order});
+  const ReceiveGoodsDialog({super.key, required this.order, this.wholeOnlyProductIds = const {}});
 
   final PurchaseOrder order;
+
+  /// Products whose stock unit takes whole numbers only (e.g. boxes): their receive-now box refuses a fraction.
+  final Set<int> wholeOnlyProductIds;
 
   @override
   State<ReceiveGoodsDialog> createState() => _ReceiveGoodsDialogState();
@@ -62,8 +68,7 @@ class _ReceiveGoodsDialogState extends State<ReceiveGoodsDialog> {
     super.dispose();
   }
 
-  static String _fmt(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+  static String _fmt(double v) => formatQuantity(v);
 
   void _fillRemaining() {
     setState(() {
@@ -80,6 +85,15 @@ class _ReceiveGoodsDialogState extends State<ReceiveGoodsDialog> {
     for (var i = 0; i < _lines.length; i++) {
       final line = _lines[i];
       final text = _qtyCtls[i].text.trim();
+      final issue = checkQuantityText(
+        text,
+        allowsFraction: !widget.wholeOnlyProductIds.contains(line.productId),
+        required: false,
+      );
+      if (issue != null) {
+        setState(() => _error = quantityIssueMessage(context, issue));
+        return;
+      }
       final qty = text.isEmpty ? 0.0 : double.tryParse(text);
       if (qty == null || qty < 0 || qty > line.openQuantity) {
         setState(() => _error = l10n.receiveGoodsTooMany);
@@ -182,6 +196,9 @@ class _ReceiveGoodsDialogState extends State<ReceiveGoodsDialog> {
                           enabled: _lines[i].openQuantity > 0,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
+                          ),
+                          inputFormatters: quantityInputFormatters(
+                            allowsFraction: !widget.wholeOnlyProductIds.contains(_lines[i].productId),
                           ),
                           decoration: const InputDecoration(
                             isDense: true,

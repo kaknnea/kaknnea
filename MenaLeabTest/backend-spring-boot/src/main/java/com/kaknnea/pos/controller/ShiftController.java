@@ -28,7 +28,7 @@ public class ShiftController {
     }
 
     @GetMapping("/current")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_SALE', 'PERM_SHIFT_OPEN', 'PERM_SHIFT_CLOSE')")
     public ShiftDtos.ShiftResponse getCurrentShift() {
         return shiftService.getCurrentShift();
     }
@@ -40,20 +40,20 @@ public class ShiftController {
     }
 
     @PostMapping("/open")
-    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE') or hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_SHIFT_OPEN', 'PERM_SHIFT_MANAGE')")
     public ShiftDtos.ShiftResponse open(@Valid @RequestBody ShiftDtos.OpenShiftRequest request) {
         return shiftService.open(request);
     }
 
     @PostMapping("/{id}/close")
-    @PreAuthorize("hasAnyAuthority('PERM_SHIFT_MANAGE', 'PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_SHIFT_CLOSE', 'PERM_SHIFT_MANAGE')")
     public ShiftDtos.ShiftResponse close(@PathVariable Long id,
             @Valid @RequestBody ShiftDtos.CloseShiftRequest request) {
         return shiftService.close(id, request);
     }
 
     @GetMapping("/{id}/close-precheck")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE') or hasAuthority('PERM_SHIFT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_SHIFT_CLOSE', 'PERM_SHIFT_MANAGE')")
     public ShiftDtos.ShiftClosePrecheckResponse closePrecheck(@PathVariable Long id,
             @RequestParam(required = false) java.math.BigDecimal closingCash) {
         return shiftService.precheckClose(id, closingCash);
@@ -61,27 +61,27 @@ public class ShiftController {
 
     /** The caller's OPEN shift, else the register's PENDING_APPROVAL one, else null. */
     @GetMapping("/active")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE') or hasAuthority('PERM_SHIFT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_SALE', 'PERM_SHIFT_OPEN', 'PERM_SHIFT_CLOSE', 'PERM_SHIFT_MANAGE')")
     public ShiftDtos.ShiftResponse getActiveShift() {
         return shiftService.getActiveShift();
     }
 
     /** Shifts waiting for a manager's decision (oldest first). */
     @GetMapping("/pending-approval")
-    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE') or hasAnyRole('MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE')")
     public List<ShiftDtos.ShiftResponse> pendingApproval() {
         return shiftService.listPendingApproval();
     }
 
     @PostMapping("/{id}/reject-variance")
-    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE') or hasAnyRole('MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE')")
     public ShiftDtos.ShiftResponse rejectVariance(@PathVariable Long id,
             @Valid @RequestBody ShiftDtos.RejectVarianceRequest request) {
         return shiftService.rejectVariance(id, request);
     }
 
     @PostMapping("/{id}/approve-variance")
-    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE') or hasAnyRole('MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_SHIFT_MANAGE')")
     public ShiftDtos.ShiftResponse approveVariance(@PathVariable Long id,
             @Valid @RequestBody ShiftDtos.ApproveVarianceRequest request) {
         return shiftService.approveVariance(id, request);
@@ -97,7 +97,7 @@ public class ShiftController {
     }
 
     @PostMapping("/{id}/cash-events")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE') or hasAuthority('PERM_SHIFT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CASH_EVENT', 'PERM_SHIFT_MANAGE')")
     public CashEventDtos.CashEventResponse createCashEvent(
             @PathVariable Long id,
             @Valid @RequestBody CashEventDtos.CashEventRequest request) {

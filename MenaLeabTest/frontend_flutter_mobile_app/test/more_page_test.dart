@@ -1,3 +1,4 @@
+import 'fixtures/role_permissions.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -33,7 +34,7 @@ class _Auth extends AuthService {
 
 Future<void> _pump(WidgetTester tester, List<String> roles) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = const Size(360, 1400);
+  tester.view.physicalSize = const Size(360, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   FakeBackend({
@@ -48,7 +49,7 @@ Future<void> _pump(WidgetTester tester, List<String> roles) async {
       overrides: [
         authServiceProvider.overrideWithValue(
           _Auth(
-            User(id: 1, email: 'a@b.c', fullName: 'Sok Dara', roles: roles),
+            User(id: 1, email: 'a@b.c', fullName: 'Sok Dara', roles: roles, permissions: permissionsForRoles(roles)),
           ),
         ),
         currencyCodeProvider.overrideWith((ref) async => 'USD'),
@@ -64,26 +65,51 @@ Future<void> _pump(WidgetTester tester, List<String> roles) async {
 }
 
 Future<void> _expandAll(WidgetTester tester) async {
-  for (final t in ['Items', 'Employees']) {
-    await tester.tap(find.text(t).first);
+  // expand every menu this user has (the ones they do not have are simply not there)
+  for (final t in ['Shifts', 'Tables', 'Items', 'Customers', 'Inventory Management', 'Employees', 'Settings']) {
+    final f = find.text(t);
+    if (f.evaluate().isEmpty) continue;
+    await tester.ensureVisible(f.first);
+    await tester.tap(f.first);
     await tester.pumpAndSettle();
   }
 }
 
+bool _shown(String text) => find.text(text, skipOffstage: false).evaluate().isNotEmpty;
+
 void main() {
-  testWidgets('a cashier does not see Discounts or the Order Audit Log', (
+  testWidgets('a cashier sees only the till menus: shifts, customers and reservations (no Items, Discounts, Audit Log, Employees, Settings)', (
     tester,
   ) async {
     await _pump(tester, ['CASHIER']);
     await _expandAll(tester);
     expect(find.text('Test Shop'), findsOneWidget);
-    expect(find.text('Discounts'), findsNothing);
-    expect(find.text('Order Audit Log'), findsNothing);
-    expect(find.text('Item List'), findsOneWidget);
+    expect(_shown('Shifts'), isTrue);
+    expect(_shown('Customers'), isTrue);
+    expect(_shown('Reservations'), isTrue, reason: 'inside the Tables menu, which holds only this entry for a cashier');
+    expect(_shown('Table List'), isFalse);
+    for (final hidden in ['Items', 'Discounts', 'Order Audit Log', 'Employees', 'Settings', 'Reports', 'Inventory Management']) {
+      expect(_shown(hidden), isFalse, reason: hidden);
+    }
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an owner sees Discounts and the Order Audit Log', (
+  testWidgets('a manager sees Items with Discounts, the Audit Log, Reports and Employees but no role/user administration or Settings', (
+    tester,
+  ) async {
+    await _pump(tester, ['MANAGER']);
+    await _expandAll(tester);
+    expect(find.text('Discounts'), findsOneWidget);
+    expect(find.text('Order Audit Log'), findsOneWidget);
+    expect(_shown('Reports'), isTrue);
+    expect(_shown('Employees'), isTrue);
+    expect(_shown('Role'), isFalse);
+    expect(_shown('User Account'), isFalse);
+    expect(_shown('Settings'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an owner sees everything, including Role and Settings', (
     tester,
   ) async {
     await _pump(tester, ['OWNER']);
@@ -91,7 +117,33 @@ void main() {
     expect(find.text('Discounts'), findsOneWidget);
     expect(find.text('Order Audit Log'), findsOneWidget);
     expect(find.text('Role'), findsOneWidget);
+    expect(_shown('Settings'), isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a system administrator sees user accounts, roles and settings, and nothing of the till or reports', (
+    tester,
+  ) async {
+    await _pump(tester, ['SYSTEM_ADMIN']);
+    await _expandAll(tester);
+    expect(find.text('Role'), findsOneWidget);
+    expect(find.text('User Account'), findsOneWidget);
+    expect(_shown('Settings'), isTrue);
+    for (final hidden in ['Shifts', 'Items', 'Customers', 'Reports', 'Inventory Management', 'Tables']) {
+      expect(_shown(hidden), isFalse, reason: hidden);
+    }
+  });
+
+  testWidgets('an accountant sees reports (cost included) and the valuation entry of Inventory only', (
+    tester,
+  ) async {
+    await _pump(tester, ['ACCOUNTANT']);
+    await _expandAll(tester);
+    expect(_shown('Reports'), isTrue);
+    expect(_shown('Inventory Valuation'), isTrue);
+    expect(_shown('Stock Lookup'), isFalse);
+    expect(_shown('Items'), isFalse);
+    expect(_shown('Shifts'), isFalse);
   });
 
   testWidgets('the logo avatar falls back to the icon with no logo', (

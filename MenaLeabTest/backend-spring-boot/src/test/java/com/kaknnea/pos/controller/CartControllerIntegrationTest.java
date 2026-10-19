@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import com.kaknnea.pos.testsupport.AsSeededRole;
 import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.CartDtos;
 import com.kaknnea.pos.repository.*;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -90,7 +92,7 @@ class CartControllerIntegrationTest {
         // ============ CREATE CART TESTS ============
 
         @Test
-        @WithMockUser(roles = "CASHIER")
+        @AsSeededRole("CASHIER")
         void testCreateCart_Success() throws Exception {
                 // Given
                 CartDtos.CreateCartRequest request = new CartDtos.CreateCartRequest();
@@ -142,7 +144,7 @@ class CartControllerIntegrationTest {
         // ============ ADD ITEM TO CART TESTS ============
 
         @Test
-        @WithMockUser(roles = "CASHIER")
+        @AsSeededRole("CASHIER")
         void testAddItemToCart_Success() throws Exception {
                 // Given: Create a cart first
                 MvcResult createResult = mockMvc.perform(post("/api/carts")
@@ -166,7 +168,7 @@ class CartControllerIntegrationTest {
         }
 
         @Test
-        @WithMockUser(roles = "CASHIER")
+        @AsSeededRole("CASHIER")
         void testAddItemToCart_InvalidQuantity() throws Exception {
                 // Given: Create a cart
                 MvcResult createResult = mockMvc.perform(post("/api/carts")
@@ -188,7 +190,7 @@ class CartControllerIntegrationTest {
         // ============ GET CART TESTS ============
 
         @Test
-        @WithMockUser(roles = "CASHIER")
+        @AsSeededRole("CASHIER")
         void testGetCart_Success() throws Exception {
                 // Given: Create a cart
                 MvcResult createResult = mockMvc.perform(post("/api/carts")
@@ -209,7 +211,7 @@ class CartControllerIntegrationTest {
         }
 
         @Test
-        @WithMockUser(roles = "CASHIER")
+        @AsSeededRole("CASHIER")
         void testGetCart_NotFound() throws Exception {
                 // When & Then
                 mockMvc.perform(get("/api/carts/999999"))
@@ -219,7 +221,7 @@ class CartControllerIntegrationTest {
         // ============ CLEAR CART TESTS ============
 
         @Test
-        @WithMockUser(roles = "CASHIER")
+        @AsSeededRole("CASHIER")
         void testClearCart_Success() throws Exception {
                 // Given: Create a cart and add item
                 MvcResult createResult = mockMvc.perform(post("/api/carts")
@@ -245,7 +247,7 @@ class CartControllerIntegrationTest {
         // ============ CHECKOUT TESTS ============
 
         @Test
-        @WithMockUser(roles = "CASHIER")
+        @AsSeededRole("CASHIER")
         void testCompleteCart_Success() throws Exception {
                 // Given: Create a cart
                 MvcResult createResult = mockMvc.perform(post("/api/carts")
@@ -264,4 +266,65 @@ class CartControllerIntegrationTest {
                                 .andExpect(jsonPath("$.status", is("COMPLETED")))
                                 .andExpect(jsonPath("$.message", containsString("successfully")));
         }
+
+        // ── roles release: price override / discount on the cart line ──────────────
+
+        @Autowired private org.springframework.jdbc.core.JdbcTemplate policyJdbc;
+
+        private long cartWithOneItem() throws Exception {
+                MvcResult created = mockMvc.perform(post("/api/carts").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"customerId\":" + customer.getId() + ",\"storeId\":" + store.getId() + "}")).andReturn();
+                long cartId = Long.parseLong(created.getResponse().getContentAsString().split("\"id\":")[1].split(",")[0]);
+                mockMvc.perform(post("/api/carts/" + cartId + "/items").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"productId\":" + product.getId() + ",\"quantity\":1}")).andExpect(status().isCreated());
+                return cartId;
+        }
+
+        private long firstItemId(long cartId) {
+                return policyJdbc.queryForObject("select id from cart_items where cart_id = ? limit 1", Long.class, cartId);
+        }
+
+        private String approvalToken(String action, String amount) throws Exception {
+                String body = mockMvc.perform(post("/api/approvals").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"actionType\":\"" + action + "\",\"amount\":" + amount
+                                                + ",\"approverEmail\":\"manager@kaknnea.local\",\"approverPassword\":\"Password123!\",\"reason\":\"cart\"}"))
+                                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+                return com.jayway.jsonpath.JsonPath.read(body, "$.token");
+        }
+
+        private int patchLine(long cartId, String json) throws Exception {
+                return mockMvc.perform(patch("/api/carts/" + cartId + "/items/" + firstItemId(cartId))
+                                .contentType(MediaType.APPLICATION_JSON).content(json)).andReturn().getResponse().getStatus();
+        }
+
+        private int auditViolations(String rule) {
+                return policyJdbc.queryForObject("select count(*) from permission_violations where `rule` = ? and mode = 'AUDIT'", Integer.class, rule);
+        }
+
+        @Test
+        @AsSeededRole("CASHIER")
+        void aCartPriceOverrideAndAnOverLimitDiscountAreLoggedInAuditMode() throws Exception {
+                policyJdbc.update("update system_settings set setting_value = 'AUDIT' where setting_key = 'security.enforcement_mode'");
+                long cartId = cartWithOneItem();
+                assertEquals(200, patchLine(cartId, "{\"unitPrice\":5.00}"));          // same as the catalog price: nothing
+                assertEquals(0, auditViolations("PRICE_OVERRIDE"));
+                assertEquals(200, patchLine(cartId, "{\"unitPrice\":4.00}"));
+                assertEquals(1, auditViolations("PRICE_OVERRIDE"));
+                assertEquals(200, patchLine(cartId, "{\"unitPrice\":5.00,\"discountAmount\":0.50}")); // 10% of 5.00: within the limit
+                assertEquals(0, auditViolations("DISCOUNT_OVER_LIMIT"));
+                assertEquals(200, patchLine(cartId, "{\"discountAmount\":2.50}"));      // 50%
+                assertEquals(1, auditViolations("DISCOUNT_OVER_LIMIT"));
+        }
+
+        @Test
+        @AsSeededRole("CASHIER")
+        void aCartPriceOverrideAndAnOverLimitDiscountNeedApprovalInEnforceMode() throws Exception {
+                policyJdbc.update("update system_settings set setting_value = 'ENFORCE' where setting_key = 'security.enforcement_mode'");
+                long cartId = cartWithOneItem();
+                assertEquals(403, patchLine(cartId, "{\"unitPrice\":4.00}"));
+                assertEquals(403, patchLine(cartId, "{\"discountAmount\":2.50}"));
+                assertEquals(200, patchLine(cartId, "{\"unitPrice\":4.00,\"approvalToken\":\"" + approvalToken("PRICE_OVERRIDE", "1.00") + "\"}"));
+                assertEquals(200, patchLine(cartId, "{\"discountAmount\":2.00,\"approvalToken\":\"" + approvalToken("DISCOUNT_OVER_LIMIT", "2.00") + "\"}"));
+        }
+
 }

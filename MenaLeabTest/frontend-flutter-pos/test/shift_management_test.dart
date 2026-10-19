@@ -1,3 +1,4 @@
+import 'fixtures/role_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,7 +119,7 @@ class _Devices extends DeviceRegisterService {
 }
 
 User _user(List<String> roles, {String name = 'Cashier One', String email = 'c@k', List<String>? permissions}) =>
-    User(id: 1, email: email, fullName: name, roles: roles, permissions: permissions);
+    User(id: 1, email: email, fullName: name, roles: roles, permissions: permissions ?? permissionsForRoles(roles));
 
 Future<void> _pump(WidgetTester tester, _FakeShifts shifts, User user) async {
   tester.view.physicalSize = const Size(900, 1600);
@@ -241,7 +242,7 @@ void main() {
     test('who is offered the approval list', () {
       expect(ShiftAccess.canDecideShifts(_user(['MANAGER'])), isTrue);
       expect(ShiftAccess.canDecideShifts(_user(['OWNER'])), isTrue);
-      expect(ShiftAccess.canDecideShifts(_user(['ADMIN'])), isTrue);
+      expect(ShiftAccess.canDecideShifts(_user(['CUSTOM'], permissions: ['SHIFT_MANAGE'])), isTrue); // any role that holds the permission
       expect(ShiftAccess.canDecideShifts(_user(['CASHIER'], permissions: ['SHIFT_MANAGE'])), isTrue);
       expect(ShiftAccess.canDecideShifts(_user(['CASHIER'], permissions: ['POS_SALE'])), isFalse);
       expect(ShiftAccess.canDecideShifts(null), isFalse);

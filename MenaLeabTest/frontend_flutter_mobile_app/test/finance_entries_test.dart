@@ -1,3 +1,4 @@
+import 'fixtures/role_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,7 @@ const _manager = User(
   email: 'manager@kaknnea.local',
   fullName: 'Manager',
   roles: ['MANAGER'],
+  permissions: kManagerPermissions,
 );
 
 /// Reads the reports (REPORTS_VIEW) but has no expense-management permission.

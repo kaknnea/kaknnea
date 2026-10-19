@@ -37,6 +37,8 @@ public class SaleDtos {
         private BigDecimal otherCharge = BigDecimal.ZERO;
         private BigDecimal depositAmount = BigDecimal.ZERO;
         private BigDecimal invoiceDiscount = BigDecimal.ZERO;
+        /** One-time manager approval tokens (POST /api/approvals) covering a discount over the limit and/or a price override on this sale. */
+        private List<String> approvalTokens;
         /** Human-readable label for {@link #invoiceDiscount} — e.g. a named catalog Discount's nameEn — recorded on the SaleDiscount audit row. Null for a manually-typed amount. See SaleService#persistInvoiceDiscount. */
         private String discountReason;
         /** Null clears any previously-applied reward. See LoyaltyService#applyReward. */
@@ -166,6 +168,9 @@ public class SaleDtos {
         @NotNull
         private List<PaymentRequest> payments;
 
+        /** One-time manager approval tokens (POST /api/approvals) for a reward/discount above the limit redeemed on this bill. */
+        private List<String> approvalTokens;
+
         /**
          * Redeems this reward as part of settling a dining-session bill
          * (SaleService#payDiningSessionBill/#payCombinedDiningSessionBills)
@@ -205,6 +210,8 @@ public class SaleDtos {
         private String managerEmail;
         private String managerPassword;
         private String approvalReason;
+        /** One-time manager approval token (POST /api/approvals, action POS_REFUND) - an alternative to managerEmail/managerPassword, and the only way for a caller without the refund right. */
+        private String approvalToken;
         private Boolean forceApproval = Boolean.FALSE;
         @Valid
         private List<RefundLineRequest> lines;
@@ -219,10 +226,10 @@ public class SaleDtos {
      */
     @Data
     public static class RestoreRequest {
-        @NotNull
+        /** Either managerEmail + managerPassword, or approvalToken (action RESTORE_SALE) - checked in SaleService. */
         private String managerEmail;
-        @NotNull
         private String managerPassword;
+        private String approvalToken;
     }
 
     @Data

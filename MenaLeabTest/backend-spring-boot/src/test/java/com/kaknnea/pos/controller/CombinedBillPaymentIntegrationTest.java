@@ -156,7 +156,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_settlesThreeTables_inOneReceiptThatIdentifiesEachTable() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 2, "r1"); // 5.00
         long t6order = submitWaiterOrder(table6, cake, 1, "r2"); // 4.00
@@ -210,7 +210,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_neverMergesTables_andLeavesUnselectedTablesOpen() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 2, "r5"); // 5.00
         long t6order = submitWaiterOrder(table6, cake, 1, "r6"); // 4.00
@@ -253,7 +253,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_cannotPayTheSameSetOfBillsTwice() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 1, "r8"); // 2.50
         long t6order = submitWaiterOrder(table6, coffee, 1, "r9"); // 2.50
@@ -277,7 +277,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_rejectsIfOneSelectedBillIsAlreadyClosed_andLeavesTheOthersUntouched() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 1, "r10"); // 2.50
         long t6order = submitWaiterOrder(table6, coffee, 1, "r11"); // 2.50
@@ -308,7 +308,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_rejectsDuplicateTableSelection() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 1, "r12");
         accept(t5order);
@@ -322,7 +322,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_rejectsUnderpayment_leavingAllSelectedBillsOpen() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 2, "r13"); // 5.00
         long t6order = submitWaiterOrder(table6, cake, 1, "r14"); // 4.00
@@ -342,7 +342,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void openBillsEndpoint_listsOnlyEligibleOpenBills_forThePicker() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 1, "r15");
         long t6order = submitWaiterOrder(table6, coffee, 1, "r16");
@@ -371,7 +371,7 @@ class CombinedBillPaymentIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_splitAcrossPaymentMethods_stillReusesExistingPaymentMethods() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 2, "r18"); // 5.00
         long t6order = submitWaiterOrder(table6, cake, 1, "r19"); // 4.00
@@ -413,7 +413,7 @@ class CombinedBillPaymentIntegrationTest {
      * /sales/bill/{billNumber}`) still works independently, unchanged.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void combinedPayment_combinedBillNumberIsPersisted_andLookupReconstructsBothTables() throws Exception {
         long t5order = submitWaiterOrder(table5, coffee, 2, "r21"); // 5.00
         long t6order = submitWaiterOrder(table6, cake, 1, "r22"); // 4.00

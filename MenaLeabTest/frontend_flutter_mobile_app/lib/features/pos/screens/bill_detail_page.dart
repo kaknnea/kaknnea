@@ -7,6 +7,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../models/dining_session_models.dart';
 import '../services/print_actions.dart';
 import '../services/sale_service.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// One settled bill (Receipts → Bill) or combined multi-table bill
 /// (Receipts → CBill): every ticket it covered with its items, the totals, and
@@ -253,8 +254,7 @@ class _BillDetailPageState extends ConsumerState<BillDetailPage> {
     );
   }
 
-  static String _qty(double q) =>
-      q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toString();
+  static String _qty(double q) => formatQuantity(q);
 
   static String _dateTime(String iso) {
     final d = DateTime.tryParse(iso)?.toLocal();

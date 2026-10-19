@@ -20,6 +20,7 @@ import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
 import 'receipt_paper_view.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Minimalist thermal receipt preview inspired by Apple / MUJI design.
 /// Black text on white, generous spacing, clean alignment. Optimised for
@@ -297,7 +298,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     buf.writeln();
     for (final line in r.lines) {
       buf.writeln(
-          '  ${line.name.padRight(20)} ${line.qty.toStringAsFixed(0)}${r.fmt(line.lineTotal).padLeft(8)}');
+          '  ${line.name.padRight(20)} ${formatQuantity(line.qty)}${r.fmt(line.lineTotal).padLeft(8)}');
       if (line.modifierSummary != null) {
         buf.writeln('    ${line.modifierSummary}');
       }

@@ -3,6 +3,7 @@ package com.kaknnea.pos.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -172,11 +173,13 @@ public class PurchasingWorkflowDtos {
         private Long goodsReceiptId;
         private Long storeId;
         @NotBlank
+        @Size(max = 120, message = "Invoice number cannot be longer than 120 characters")
         private String invoiceNumber;
         @NotNull
         private LocalDate invoiceDate;
         private LocalDate dueDate;
         private BigDecimal taxAmount = BigDecimal.ZERO;
+        @Size(max = 255, message = "Notes cannot be longer than 255 characters")
         private String notes;
         @Valid
         @NotNull

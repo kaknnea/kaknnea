@@ -41,6 +41,13 @@ public class HeldTicketDtos {
         /** Human-readable label for {@link #invoiceDiscount} — e.g. a named catalog Discount's nameEn. Null for a manually-typed amount. See SaleService#persistInvoiceDiscount. */
         private String discountReason;
 
+        /**
+         * Manager approval tokens (POST /api/approvals) for this save: a discount above the store's limit that this save
+         * raises (action DISCOUNT_OVER_LIMIT, bound to the ticket's total discount), or taking every line off a ticket that was
+         * already sent to the kitchen or paid on (action VOID_SALE).
+         */
+        private List<String> approvalTokens;
+
         @Valid
         private List<LineRequest> items;
 
@@ -49,13 +56,28 @@ public class HeldTicketDtos {
         private List<LineRequest> cart;
     }
 
+    /** DELETE / POST void of a held ticket: why, and the manager's approval when the ticket needs one. */
+    @Data
+    public static class VoidRequest {
+        private String reason;
+        /** One-time token (action VOID_SALE, this ticket, its total) - needed for a ticket sent to the kitchen or paid on, unless the caller holds VOID_SALE. */
+        private String approvalToken;
+    }
+
     @Data
     public static class LineRequest {
         private Long lineId;
         @NotNull
         private BigDecimal qty;
         private BigDecimal unitPrice;
+        /** This line's discount as a TOTAL for the line (all units). */
         private BigDecimal discount;
+        /**
+         * The same discount PER UNIT, under the name the apps' cart item uses ({@code CartItem.discountAmount}). Older apps sent
+         * only this one and the server used to ignore it, so a held ticket lost its line discounts. When both arrive, {@link #discount}
+         * wins.
+         */
+        private BigDecimal discountAmount;
         private String note;
 
         // Which QR self-order submission this line came from, if any — see
@@ -125,6 +147,9 @@ public class HeldTicketDtos {
         private Long predefinedTicketId;
         private String closedReason;
 
+        /** True when deleting this ticket needs VOID_SALE or a manager's approval and a reason: it was sent to the kitchen or has a payment. */
+        private boolean voidNeedsApproval;
+
         /** How this order is served — DINE_IN, TAKEAWAY or DELIVERY. See {@link UpsertRequest#orderMode}. */
         private String orderMode;
 
@@ -149,7 +174,10 @@ public class HeldTicketDtos {
     public static class LineResponse {
         private String id;
         private Integer qty;
+        /** The line's discount as a total for the line. */
         private Double discount;
+        /** The same discount per unit ({@code discount / qty}): the name and meaning the apps' cart item reads back. */
+        private Double discountAmount;
         private Double unitPrice;
         private String note;
         private Long addedAt;

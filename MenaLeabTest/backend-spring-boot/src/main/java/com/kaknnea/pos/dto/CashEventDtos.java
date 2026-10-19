@@ -19,6 +19,9 @@ public class CashEventDtos {
         private String reason;
 
         private Long saleId;
+
+        /** One-time manager approval token (action CASH_EVENT_OVERLIMIT) for a cash-out above the configured limit. */
+        private String approvalToken;
     }
 
     @Data

@@ -31,6 +31,9 @@ class ApplicationIntegrationTest {
         registry.add("spring.datasource.url", mysql::getJdbcUrl);
         registry.add("spring.datasource.username", mysql::getUsername);
         registry.add("spring.datasource.password", mysql::getPassword);
+        // The application has no built-in JWT secret, so this context must be given one. TEST ONLY: a public, clearly fake
+        // value that meets the 32-byte minimum; never use it (or anything like it) for a real environment.
+        registry.add("app.jwt.secret", () -> "TEST-ONLY-NOT-A-REAL-SECRET-application-integration-test-0123456789");
     }
 
     @Test

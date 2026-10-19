@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
@@ -38,11 +40,23 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
   @override
   void initState() {
     super.initState();
+    // Offer the user's selected store first; the picker below lists only their permitted stores.
+    _storeId = ref.read(selectedStoreIdProvider);
     Future.microtask(() async {
       await ref.read(suppliersProvider.notifier).loadSuppliers();
-      await ref.read(locationsProvider.notifier).loadLocations();
       await ref.read(productsProvider.notifier).loadProducts();
     });
+  }
+
+  /// The chosen store, only while it is still one of the user's permitted stores.
+  /// NOTE: this narrows what the form offers; it is not an authorization check - the purchase-order endpoints do
+  /// not authorize by store yet (see the P2C-3C report).
+  int? _permittedStoreId() {
+    final id = _storeId;
+    if (id == null) return null;
+    return ref.read(storeContextProvider).stores.any((s) => s.id == id)
+        ? id
+        : null;
   }
 
   @override
@@ -87,14 +101,39 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
       return;
     }
 
+    final storeId = _permittedStoreId();
+    if (storeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.storeContextSelectFirst),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
     final validLines = <PurchaseOrderLine>[];
     for (final line in _lines) {
-      final qty = double.tryParse(line.qtyCtl.text.trim());
+      final product = line.product;
+      if (product == null) continue;
+      final issue = checkQuantityText(
+        line.qtyCtl.text,
+        allowsFraction: product.stockUnitAllowsFraction,
+        requirePositive: true,
+      );
+      if (issue != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('${product.localizedName(ref.read(appLanguageProvider))}: ${quantityIssueMessage(context, issue)}'),
+              backgroundColor: PosTheme.errorRed),
+        );
+        return;
+      }
+      final qty = double.parse(line.qtyCtl.text.trim());
       final cost = double.tryParse(line.costCtl.text.trim());
-      if (line.product == null || qty == null || qty <= 0) continue;
       validLines.add(
         PurchaseOrderLine(
-          productId: line.product!.id,
+          productId: product.id,
           quantity: qty,
           unitCost: cost ?? 0,
         ),
@@ -117,7 +156,7 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
           .createOrder(
             PurchaseOrder(
               supplierId: _supplierId!,
-              storeId: _storeId,
+              storeId: storeId,
               orderDeadline: _orderDeadline,
               expectedArrival: _expectedArrival,
               taxRate: double.tryParse(_taxRateCtl.text.trim()) ?? 0,
@@ -153,10 +192,13 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
 
   @override
   Widget build(BuildContext context) {
+    // The stores may finish loading after this form opened: offer the selected one then (never overriding a choice).
+    ref.listen<int?>(selectedStoreIdProvider, (_, next) {
+      if (_storeId == null && next != null) setState(() => _storeId = next);
+    });
     final suppliers =
         ref.watch(suppliersProvider).valueOrNull ?? const <Supplier>[];
-    final locations =
-        ref.watch(locationsProvider).valueOrNull ?? const <StoreLocation>[];
+    final stores = ref.watch(storeContextProvider).stores;
     // Only products the backend will actually accept on a PO line
     // (PurchasingWorkflowService requires purchasable AND trackInventory)
     // — otherwise a product could be selected here and only rejected on
@@ -206,15 +248,17 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
+            key: ValueKey(
+              'po-store-${stores.any((s) => s.id == _storeId) ? _storeId : null}',
+            ),
             isExpanded: true,
-            initialValue: _storeId,
+            initialValue: stores.any((s) => s.id == _storeId) ? _storeId : null,
             decoration: InputDecoration(
               labelText: context.l10n.createPurchaseOrderDeliverToStore,
               border: const OutlineInputBorder(),
             ),
-            items: locations
-                .where((l) => l.id != null)
-                .map((l) => DropdownMenuItem(value: l.id, child: Text(l.name)))
+            items: stores
+                .map((s) => DropdownMenuItem(value: s.id, child: Text(s.name)))
                 .toList(),
             onChanged: (v) => setState(() => _storeId = v),
           ),
@@ -378,6 +422,16 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
+              ),
+              inputFormatters: quantityInputFormatters(
+                allowsFraction: line.product?.stockUnitAllowsFraction ?? true,
+              ),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) => validateQuantityField(
+                context,
+                v,
+                allowsFraction: line.product?.stockUnitAllowsFraction ?? true,
+                requirePositive: true,
               ),
               onChanged: (_) => setState(() {}),
             ),

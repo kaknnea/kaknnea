@@ -27,7 +27,7 @@ services:
   # Spring Boot Backend — Java 21
   # ────────────────────────────────────────────────
   backend:
-    image: kaknnea-pos-backend:latest
+    image: ${BACKEND_IMAGE:-kaknnea-pos-backend:latest}
     container_name: kaknnea-backend
     restart: unless-stopped
     env_file: .env.prod
@@ -37,6 +37,11 @@ services:
     environment:
       SERVER_PORT: 8081
       SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # The application never changes the schema in production: it only VALIDATES at start-up and refuses to start while a
+      # migration is pending. Migrations run out of band, before the new version starts (scripts/migrate-db.sh, or the
+      # "migrate" step of .github/workflows/deploy-prod.yml). Do not override this in .env.prod: the deploy refuses a
+      # configuration that resolves it to anything but false.
+      FLYWAY_MIGRATE_ON_STARTUP: "false"
       DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-kaknnea_pos}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -54,7 +59,7 @@ services:
   # nginx also reverse-proxies /api → backend
   # ────────────────────────────────────────────────
   admin:
-    image: kaknnea-pos-admin:latest
+    image: ${ADMIN_IMAGE:-kaknnea-pos-admin:latest}
     container_name: kaknnea-admin
     restart: unless-stopped
     depends_on:

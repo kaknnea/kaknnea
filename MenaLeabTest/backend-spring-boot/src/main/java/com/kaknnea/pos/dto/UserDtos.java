@@ -28,6 +28,13 @@ public class UserDtos {
         private List<String> roles;
     }
 
+    /** One role per user; {@code roles} is a list only so the API can say clearly that more than one is refused. */
+    @Data
+    public static class UserRolesRequest {
+        private List<String> roles;
+        private String reason;
+    }
+
     @Data
     public static class UserStatusRequest {
         private boolean active;

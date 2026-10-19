@@ -149,12 +149,14 @@ class CashEventNotifier extends StateNotifier<CashEventState> {
     required CashEventType type,
     required double amount,
     String? reason,
+    String? approvalToken,
   }) async {
-    await service.createForShift(
+    await service.createForShiftApproved(
       shiftId: shiftId,
       type: type,
       amount: amount,
       reason: reason,
+      approvalToken: approvalToken,
     );
     await loadByShift(shiftId);
   }
@@ -163,6 +165,6 @@ class CashEventNotifier extends StateNotifier<CashEventState> {
 /// Provider for the cash event state notifier.
 final cashEventProvider =
     StateNotifierProvider<CashEventNotifier, CashEventState>((ref) {
-      final CashEventService service = ref.read(cashEventServiceProvider);
-      return CashEventNotifier(service);
-    });
+  final CashEventService service = ref.read(cashEventServiceProvider);
+  return CashEventNotifier(service);
+});

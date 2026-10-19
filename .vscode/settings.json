@@ -4,6 +4,13 @@
   "java.import.maven.enabled": true,
   "java.import.gradle.enabled": false,
   "java.configuration.updateBuildConfiguration": "automatic",
+  "java.compile.nullAnalysis.mode": "disabled",
+
+  // Don't let VS Code overwrite Maven's compiled classes
+  "java.autobuild.enabled": false,
+  // Don't start the app when VS Code's own build fails
+  "java.debug.settings.onBuildFailureProceed": true,
+
   "files.exclude": {
     "**/target": true,
     "**/node_modules": true,
@@ -20,11 +27,8 @@
     "**/target/**": true,
     "**/node_modules/**": true
   },
+
   "chat.tools.terminal.autoApprove": {
-    "/^docker container prune -f && docker network prune -f && cd /Users/sotheakh/Documents/develop/kaknnea-pos && docker compose up --force-recreate -d 2>&1 \\| tail -20$/": {
-      "approve": true,
-      "matchCommandLine": true
-    },
     "/^cd frontend && npm test -- pos-page\\.component\\.spec\\.ts$/": {
       "approve": true,
       "matchCommandLine": true
@@ -38,13 +42,15 @@
       "matchCommandLine": true
     }
   },
+
   "workbench.editor.autoLockGroups": {
     "default": true,
     "chatgpt.conversationEditor": true,
     "workbench.editorinputs.searchEditorInput": true
   },
+
   "typescript.tsdk": "admin-panel-angular/node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": false,
-  "java.compile.nullAnalysis.mode": "disabled",
-  "claudeCode.useTerminal": true
+  "claudeCode.useTerminal": true,
+  "cmake.sourceDirectory": "/home/luffy/KAKNNEA/home_pril/kaknneapos/MenaLeabTest/frontend-flutter-pos/windows"
 }

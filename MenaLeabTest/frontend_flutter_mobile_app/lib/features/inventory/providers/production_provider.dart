@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../models/production_models.dart';
 import '../services/production_service.dart';
 
@@ -8,6 +9,7 @@ import '../services/production_service.dart';
 final recipesProvider =
     StateNotifierProvider<RecipesNotifier, AsyncValue<List<Recipe>>>((ref) {
       final service = ref.watch(productionServiceProvider);
+      ref.watch(sessionUserIdProvider); // reset on logout / account switch
       return RecipesNotifier(service);
     });
 
@@ -51,6 +53,7 @@ final productionOrdersProvider =
       AsyncValue<List<ProductionOrder>>
     >((ref) {
       final service = ref.watch(productionServiceProvider);
+      ref.watch(sessionUserIdProvider); // reset on logout / account switch
       return ProductionOrdersNotifier(service);
     });
 
@@ -83,6 +86,8 @@ class ProductionOrdersNotifier
   }
 
   Future<void> create(ProductionOrder order) async {
+    // A production order is for one store: never created without the (selected) store.
+    if (order.storeId == null) throw const StoreNotSelectedException();
     await _service.createOrder(order);
     await load();
   }

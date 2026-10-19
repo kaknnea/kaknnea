@@ -38,13 +38,13 @@ public class ProductionOrder extends BaseEntity {
     @Column(nullable = false, length = 40)
     private String status;
 
-    @Column(name = "planned_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "planned_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal plannedQuantity;
 
-    @Column(name = "produced_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "produced_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal producedQuantity;
 
-    @Column(name = "waste_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "waste_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal wasteQuantity = BigDecimal.ZERO;
 
     @Column(name = "posted_at")

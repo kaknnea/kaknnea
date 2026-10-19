@@ -108,6 +108,11 @@ abstract class ProductService {
   /// Updates an existing product; returns the updated entity.
   Future<Product> updateProduct(Product product);
 
+  /// Sets the cost of an EXISTING product (`PUT /api/products/{id}/cost`): the only way to change it, because a normal save
+  /// never writes the cost (receipts own it). A reason is required and is kept in the audit log. Returns the updated product.
+  Future<Product> adjustCost(int id, double newCost, String reason) =>
+      throw UnsupportedError('adjustCost is not supported by this ProductService');
+
   /// Deletes the product identified by [id].
   Future<void> deleteProduct(int id);
 }
@@ -230,6 +235,15 @@ class ApiProductService extends ProductService {
     final resp = await _api.put<Map<String, dynamic>>(
       '/api/products/${product.id}',
       data: product.toJson(),
+    );
+    return Product.fromJson(resp);
+  }
+
+  @override
+  Future<Product> adjustCost(int id, double newCost, String reason) async {
+    final resp = await _api.put<Map<String, dynamic>>(
+      '/api/products/$id/cost',
+      data: {'newCost': newCost, 'reason': reason},
     );
     return Product.fromJson(resp);
   }

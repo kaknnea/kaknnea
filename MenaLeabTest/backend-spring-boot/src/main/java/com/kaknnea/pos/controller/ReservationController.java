@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/pos/reservations")
 public class ReservationController {
-    private static final String VIEW = "hasAnyRole('CASHIER','MANAGER','OWNER') or hasAnyAuthority('PERM_RESERVATION_VIEW','PERM_RESERVATION_MANAGE')";
-    private static final String MANAGE = "hasAnyRole('CASHIER','MANAGER','OWNER') or hasAuthority('PERM_RESERVATION_MANAGE')";
+    private static final String VIEW = "hasAnyAuthority('PERM_RESERVATION_VIEW', 'PERM_RESERVATION_MANAGE')";
+    private static final String MANAGE = "hasAuthority('PERM_RESERVATION_MANAGE')";
 
     private final ReservationService reservationService;
 

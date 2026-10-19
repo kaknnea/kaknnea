@@ -19,7 +19,7 @@ public class CreditCollectionController {
     }
 
     @PostMapping("/preview")
-    @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public CreditCollectionDtos.PreviewResponse previewCollection(
             @PathVariable Long customerId,
             @RequestBody CreditCollectionDtos.PreviewRequest request) {
@@ -27,7 +27,7 @@ public class CreditCollectionController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
     public CreditCollectionDtos.CollectResponse collect(
             @PathVariable Long customerId,
             @Valid @RequestBody CreditCollectionDtos.CollectRequest request) {

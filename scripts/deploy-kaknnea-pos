@@ -17,6 +17,65 @@ ENV_FILE="${ENV_FILE:-.env.prod}"
 
 cd "$DEPLOY_DIR"
 
+# Preflight: runs before anything is stopped or started, and never prints an environment value or the contents of an
+# environment file. Compose output is captured and never shown; the only thing taken from it is the NAME of a variable
+# reported as not set (letters, digits and underscores only). Variables that are set but empty are not detected here.
+if ! docker compose version >/dev/null 2>&1; then
+  echo "ERROR: Docker Compose v2 ('docker compose') is not available on this host; nothing was changed." >&2
+  exit 1
+fi
+if [ ! -f "$COMPOSE_FILE" ]; then
+  echo "ERROR: $COMPOSE_FILE not found in $(pwd); nothing was changed." >&2
+  exit 1
+fi
+if [ ! -f "$ENV_FILE" ]; then
+  echo "ERROR: $ENV_FILE not found in $(pwd); nothing was changed." >&2
+  exit 1
+fi
+config_ok=1
+config_out="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" config --quiet 2>&1 >/dev/null)" || config_ok=0
+unset_vars="$(printf '%s\n' "$config_out" | grep -oE '[A-Z][A-Z0-9_]*\\?"? variable is not set' | grep -oE '^[A-Z][A-Z0-9_]*' | sort -u | tr '\n' ' ' || true)"
+unset config_out
+if [ -n "$unset_vars" ]; then
+  echo "ERROR: $ENV_FILE does not define these variables required by $COMPOSE_FILE: $unset_vars; nothing was changed." >&2
+  exit 1
+fi
+if [ "$config_ok" -ne 1 ]; then
+  echo "ERROR: Compose configuration validation failed; details are suppressed so no environment values are printed. Nothing was changed. Run 'docker compose -f $COMPOSE_FILE --env-file $ENV_FILE config --quiet' to investigate." >&2
+  exit 1
+fi
+
+# Guard, before anything is stopped. A release deployed by the GitHub workflow runs SHA-pinned ghcr.io images, while this
+# helper's Compose defaults are the local "kaknnea-pos-*:latest" images. Without an explicit BACKEND_IMAGE / ADMIN_IMAGE the
+# "down" and "up" below would silently replace those containers with whatever local "latest" images exist (or fail after
+# "down" if there are none). So: if a target container currently runs a ghcr.io image and its image variable is unset or
+# empty, stop here. The local build/save/load route is unaffected unless such a container is running. An inspect failure is
+# treated as unsafe, not as permission to fall back to the local defaults. Only image names are read, never the environment.
+if ! container_names="$(docker ps -a --format '{{.Names}}' 2>/dev/null)"; then
+  echo "ERROR: could not list containers, so the local-image fallback cannot be shown to be safe; nothing was changed." >&2
+  exit 1
+fi
+guard_service() {   # $1 = container name, $2 = the image variable's current value
+  local cname="$1" explicit="$2" running_image
+  if [ -n "$explicit" ]; then
+    return 0
+  fi
+  if printf '%s\n' "$container_names" | grep -Fxq "$cname"; then
+    if ! running_image="$(docker inspect --format '{{.Config.Image}}' "$cname" 2>/dev/null)" || [ -z "$running_image" ]; then
+      echo "ERROR: could not inspect $cname, so the local-image fallback cannot be shown to be safe; nothing was changed." >&2
+      exit 1
+    fi
+    case "$running_image" in
+      ghcr.io/*)
+        echo "ERROR: $cname is running a ghcr.io image but BACKEND_IMAGE / ADMIN_IMAGE are not set. Continuing would replace it with the local 'latest' default. Set both variables to the intended image references and run this helper again; nothing was changed." >&2
+        exit 1
+        ;;
+    esac
+  fi
+}
+guard_service kaknnea-backend "${BACKEND_IMAGE:-}"
+guard_service kaknnea-admin "${ADMIN_IMAGE:-}"
+
 # Stop running containers
 if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps | grep -q "Up"; then
   echo "Stopping running containers..."

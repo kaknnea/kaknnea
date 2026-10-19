@@ -11,13 +11,15 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
+import '../../../core/widgets/store_gate.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
-import '../services/inventory_service.dart' show defaultInventoryStoreId;
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 const List<String> _adjustmentReasons = [
   'Received',
@@ -70,11 +72,13 @@ class _StockAdjustmentsScreenState
   @override
   void initState() {
     super.initState();
-    Future.microtask(() async {
-      await ref.read(movementsProvider.notifier).load();
-      if (mounted) setState(() => _hasLoadedOnce = true);
-    });
+    // The movements are loaded by the StoreGate once a store is selected (see _onStoreReady).
     Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
+  }
+
+  Future<void> _onStoreReady() async {
+    await ref.read(movementsProvider.notifier).load();
+    if (mounted) setState(() => _hasLoadedOnce = true);
   }
 
   @override
@@ -116,9 +120,7 @@ class _StockAdjustmentsScreenState
             _fmtDate(m.createdAt),
             m.productName,
             m.movementType.replaceAll('_', ' '),
-            m.quantity.toStringAsFixed(
-              m.quantity.truncateToDouble() == m.quantity ? 0 : 2,
-            ),
+            formatQuantity(m.quantity),
             m.reason ?? '',
             m.storeName ?? '',
             m.createdBy ?? '',
@@ -214,6 +216,15 @@ class _StockAdjustmentsScreenState
           builder: (context, setDialogState) {
             Future<void> save() async {
               final qty = double.tryParse(qtyCtl.text.trim());
+              final pickedProduct = selectedProduct;
+              final quantityIssue = pickedProduct == null
+                  ? null
+                  : checkQuantityText(qtyCtl.text,
+                      allowsFraction: pickedProduct.stockUnitAllowsFraction, signed: true);
+              if (quantityIssue != null && quantityIssue != QuantityIssue.empty) {
+                setDialogState(() => error = quantityIssueMessage(context, quantityIssue));
+                return;
+              }
               if (selectedProduct == null || qty == null || qty == 0) {
                 setDialogState(
                   () => error = context.l10n.stockAdjustmentsPickProductError,
@@ -228,18 +239,23 @@ class _StockAdjustmentsScreenState
                 await ref
                     .read(movementsProvider.notifier)
                     .createAdjustment(
-                      StockAdjustmentRequest(
-                        productId: selectedProduct!.id,
-                        quantity: qty,
-                        storeId: defaultInventoryStoreId,
-                        reason: reason,
-                      ),
+                      productId: selectedProduct!.id,
+                      quantity: qty,
+                      reason: reason,
                     );
                 if (context.mounted) Navigator.of(dialogContext).pop();
               } catch (e) {
+                if (!context.mounted) return;
+                final message = await describeStoreFailure(
+                  context,
+                  ref,
+                  e,
+                  fallback: context.l10n.inventoryFailedToSave,
+                );
+                if (!context.mounted) return;
                 setDialogState(() {
                   saving = false;
-                  error = context.l10n.inventoryFailedToSave('$e');
+                  error = message;
                 });
               }
             }
@@ -286,6 +302,10 @@ class _StockAdjustmentsScreenState
                         keyboardType: const TextInputType.numberWithOptions(
                           signed: true,
                           decimal: true,
+                        ),
+                        inputFormatters: quantityInputFormatters(
+                          allowsFraction: selectedProduct?.stockUnitAllowsFraction ?? true,
+                          signed: true,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -389,22 +409,25 @@ class _StockAdjustmentsScreenState
           ),
         ],
       ),
-      body: SafeArea(
-        child: state.when(
-          data: (movements) {
-            final isSearching = _searchCtl.text.trim().isNotEmpty;
-            if (!isSearching && movements.isEmpty && _hasLoadedOnce) {
-              return _buildEmptyState();
-            }
-            return _buildList(movements, loading: false);
-          },
-          loading: () {
-            if (!_hasLoadedOnce) {
-              return const AdminListSkeletonBody();
-            }
-            return _buildList(const [], loading: true);
-          },
-          error: (e, _) => _buildErrorState('$e'),
+      body: StoreGate(
+        onStoreReady: _onStoreReady,
+        builder: (context, store) => SafeArea(
+          child: state.when(
+            data: (movements) {
+              final isSearching = _searchCtl.text.trim().isNotEmpty;
+              if (!isSearching && movements.isEmpty && _hasLoadedOnce) {
+                return _buildEmptyState();
+              }
+              return _buildList(movements, loading: false);
+            },
+            loading: () {
+              if (!_hasLoadedOnce) {
+                return const AdminListSkeletonBody();
+              }
+              return _buildList(const [], loading: true);
+            },
+            error: (e, _) => _buildErrorState('$e'),
+          ),
         ),
       ),
     );
@@ -607,7 +630,7 @@ class _StockAdjustmentsScreenState
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           trailing: Text(
-            '${isPositive ? '+' : ''}${movement.quantity.toStringAsFixed(movement.quantity.truncateToDouble() == movement.quantity ? 0 : 2)}',
+            '${isPositive ? '+' : ''}${formatQuantity(movement.quantity)}',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,

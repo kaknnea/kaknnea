@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/utils/api_error_text.dart';
+import '../../../core/utils/receipt_date_format.dart';
+import '../widgets/void_reason_dialog.dart';
+import '../../../core/services/approval_coordinator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
@@ -160,6 +166,34 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                         ),
                       ),
                     ),
+                  if (receipt.voided) ...[
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Text(
+                        context.l10n.receiptVoidedLabel,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.5,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      context.l10n.receiptVoidedDetail(
+                        formatReceiptDate(parseBackendTimestamp(receipt.voidedAt) ?? DateTime.now()),
+                        receipt.voidReason ?? '-',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    Text(
+                      context.l10n.receiptVoidedBy(
+                        receipt.voidedBy ?? '-',
+                        receipt.voidApprover ?? '-',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Wrap(
                     alignment: WrapAlignment.center,
@@ -191,6 +225,17 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                             foregroundColor: Colors.redAccent,
                           ),
                         ),
+                      // Void of a completed sale = a full refund of everything paid, with a reason and VOID_SALE or a manager's approval.
+                      if (status == 'PAID')
+                        TextButton.icon(
+                          key: const ValueKey('receipt-void'),
+                          onPressed: () => _voidSale(receipt),
+                          icon: const Icon(Icons.block, size: 18),
+                          label: Text(l10n.receiptsScreenVoidAction),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.redAccent,
+                          ),
+                        ),
                       if (status == 'VOID')
                         TextButton.icon(
                           onPressed: () => _restore(receipt),
@@ -208,7 +253,52 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
     );
   }
 
-  /// Refund the remaining amount in cash; the server needs a manager's login.
+  /// Voids a completed sale: a reason is required, a user without VOID_SALE gets the shared manager approval dialog first (even in
+  /// AUDIT mode), and the server gives everything paid back and records who voided it, why and who approved.
+  Future<void> _voidSale(ReceiptResponse receipt) async {
+    final l10n = context.l10n;
+    final label = receipt.saleNumber ?? l10n.receiptsScreenRefundReceiptFallback(receipt.saleId.toString());
+    final reason = await askVoidReason(
+      context,
+      title: l10n.receiptsScreenVoidTitle,
+      message: l10n.receiptsScreenVoidConfirm(label),
+      confirmLabel: l10n.receiptsScreenVoidConfirmButton,
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await ApprovalCoordinator.run<SaleResponse>(
+        (tokens) => ref.read(saleServiceProvider).voidSale(
+              receipt.saleId,
+              reason: reason,
+              approvalToken: tokens.isEmpty ? null : tokens.first,
+            ),
+        upfront: ApprovalRules.voidNeedsApproval(ref.read(currentUserProvider))
+            ? [
+                ApprovalRequest(
+                  actionType: 'VOID_SALE',
+                  targetId: receipt.saleId,
+                  amount: ApprovalRules.round2(receipt.total),
+                  label: label,
+                ),
+              ]
+            : const [],
+      );
+      await _afterChange();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.receiptsScreenVoidDone), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(apiErrorText(context, e)), backgroundColor: PosTheme.errorRed),
+        );
+      }
+    }
+  }
+
+  /// Refund the remaining amount in cash (see the approval rules in the dialog below).
   Future<void> _refund(ReceiptResponse receipt) async {
     final l10n = context.l10n;
     final remaining = receipt.total - receipt.refundedAmount;
@@ -228,16 +318,33 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
             '${receipt.refundedAmount > 0 ? '\n${l10n.receiptsScreenRefundAlreadyRefundedLine(formatAmount(receipt.refundedAmount, cur))}' : ''}'
             '\n${l10n.receiptsScreenRefundAmountLine(formatAmount(remaining, cur))}'
             '\n\n${l10n.receiptsScreenRefundAmountOnlyNotice}',
-        submit: (reason, email, password) => ref
-            .read(saleServiceProvider)
-            .refundSale(
-              receipt.saleId,
-              amount: remaining,
-              method: 'CASH',
-              reason: reason,
-              managerEmail: email,
-              managerPassword: password,
-            ),
+        // No credentials are typed here. Who must approve: a user WITHOUT the refund right always needs a manager; a holder of
+        // POS_REFUND refunds alone up to the store's refund limit (the OWNER always) and, above it, another user who may refund
+        // approves through the shared dialog (a one-time token from POST /api/approvals).
+        showCredentials: false,
+        submit: (reason, email, password) async {
+          final needsApproval = ApprovalRules.refundNeedsApproval(
+              ref.read(currentUserProvider), ref.read(storePolicyProvider), ApprovalRules.round2(remaining));
+          await ApprovalCoordinator.run<SaleResponse>(
+            (tokens) => ref.read(saleServiceProvider).refundSale(
+                  receipt.saleId,
+                  amount: remaining,
+                  method: 'CASH',
+                  reason: reason,
+                  approvalToken: tokens.isEmpty ? null : tokens.first,
+                ),
+            upfront: needsApproval
+                ? [
+                    ApprovalRequest(
+                      actionType: 'POS_REFUND',
+                      targetId: receipt.saleId,
+                      amount: ApprovalRules.round2(remaining),
+                      label: receipt.saleNumber,
+                    ),
+                  ]
+                : const [],
+          );
+        },
       ),
     );
     if (done != true || !mounted) return;
@@ -266,13 +373,27 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                 receipt.saleId.toString(),
               ),
         ),
-        submit: (reason, email, password) => ref
-            .read(saleServiceProvider)
-            .restoreSale(
-              receipt.saleId,
-              managerEmail: email,
-              managerPassword: password,
-            ),
+        submit: (reason, email, password) async {
+          final needsToken = ApprovalRules.voidNeedsApproval(ref.read(currentUserProvider));
+          final token = needsToken
+              ? await ApprovalCoordinator.issuer(
+                  ApprovalRequest(
+                    actionType: 'RESTORE_SALE',
+                    targetId: receipt.saleId,
+                    amount: ApprovalRules.round2(receipt.total),
+                  ),
+                  email,
+                  password,
+                  reason,
+                )
+              : null;
+          await ref.read(saleServiceProvider).restoreSale(
+                receipt.saleId,
+                managerEmail: needsToken ? null : email,
+                managerPassword: needsToken ? null : password,
+                approvalToken: token,
+              );
+        },
       ),
     );
     if (done != true || !mounted) return;
@@ -299,6 +420,7 @@ class _ManagerActionDialog extends StatefulWidget {
     required this.submit,
     this.askReason = false,
     this.canConfirm = true,
+    this.showCredentials = true,
   });
 
   final String title;
@@ -307,6 +429,9 @@ class _ManagerActionDialog extends StatefulWidget {
   final Color confirmColor;
   final bool askReason;
   final bool canConfirm;
+
+  /// False for a refund: the approval is a separate step (the shared dialog), nothing is typed here but the reason.
+  final bool showCredentials;
   final Future<void> Function(String reason, String email, String password)
   submit;
 
@@ -345,7 +470,7 @@ class _ManagerActionDialogState extends State<_ManagerActionDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e.toString();
+          _error = apiErrorText(context, e);
         });
       }
     }
@@ -374,25 +499,27 @@ class _ManagerActionDialogState extends State<_ManagerActionDialog> {
               ),
               const SizedBox(height: 8),
             ],
-            TextField(
-              controller: _email,
-              enabled: !_busy,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: l10n.receiptsScreenManagerEmailLabel,
-                isDense: true,
+            if (widget.showCredentials) ...[
+              TextField(
+                controller: _email,
+                enabled: !_busy,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: l10n.receiptsScreenManagerEmailLabel,
+                  isDense: true,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _password,
-              enabled: !_busy,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: l10n.receiptsScreenManagerPasswordLabel,
-                isDense: true,
+              const SizedBox(height: 8),
+              TextField(
+                controller: _password,
+                enabled: !_busy,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: l10n.receiptsScreenManagerPasswordLabel,
+                  isDense: true,
+                ),
               ),
-            ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(

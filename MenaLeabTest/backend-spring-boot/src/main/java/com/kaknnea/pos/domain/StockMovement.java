@@ -27,7 +27,7 @@ public class StockMovement {
     @Column(name = "movement_type", nullable = false, length = 20)
     private String movementType;
 
-    @Column(nullable = false, precision = 18, scale = 2)
+    @Column(nullable = false, precision = 22, scale = 6)
     private BigDecimal quantity;
 
     @Column(length = 255)
@@ -38,4 +38,9 @@ public class StockMovement {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
+
+    /** For a COUNT movement: the count line that produced it. NULL for every other movement (and for old COUNT movements). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "inventory_snapshot_id")
+    private InventorySnapshot inventorySnapshot;
 }

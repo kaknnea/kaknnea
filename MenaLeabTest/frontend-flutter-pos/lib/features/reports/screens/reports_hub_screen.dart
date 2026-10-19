@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
-import '../../../core/providers/language_provider.dart';
-import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
-import '../services/report_service.dart';
-import '../models/report_models.dart';
 import '../../pos/screens/x_report_screen.dart';
+import '../../pos/screens/z_report_select_screen.dart';
+import 'daily_report_screen.dart';
 import 'sales_summary_report_screen.dart';
 import 'sales_report_screen.dart';
 import 'category_performance_screen.dart';
@@ -26,7 +23,6 @@ import 'sales_by_item_screen.dart';
 import 'sales_by_modifier_screen.dart';
 import 'discounts_screen.dart';
 import 'taxes_screen.dart';
-import '../widgets/report_skeleton.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/utils/financial_access.dart';
 
@@ -36,9 +32,12 @@ class ReportsHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Financial figures follow the backend's REPORTS_VIEW rule (Owner / Manager / Accountant).
-    final canViewFinancial =
-        FinancialAccess.canViewFinancialReports(ref.watch(currentUserProvider));
+    // Income and expenses follow REPORTS_VIEW / EXPENSE_VIEW; profit, COGS and purchase cost need COST_VIEW.
+    final user = ref.watch(currentUserProvider);
+    final canViewIncome = FinancialAccess.canViewFinancialReports(user);
+    final canViewCost = FinancialAccess.canViewCost(user);
+    final canViewExpenses = FinancialAccess.canViewExpenses(user);
+    final canViewFinancial = canViewIncome || canViewCost || canViewExpenses;
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.reportsTitle),
@@ -140,6 +139,15 @@ class ReportsHubScreen extends ConsumerWidget {
             color: const Color(0xFF00796B),
             onTap: () => _push(context, const XReportScreen()),
           ),
+          // Z Report = the FINAL, stored report of a closed shift (pick the shift first).
+          _reportCard(
+            context,
+            icon: Icons.lock_clock_rounded,
+            title: context.l10n.zReportTitle,
+            subtitle: context.l10n.zReportHubSubtitle,
+            color: const Color(0xFF004D40),
+            onTap: () => _push(context, const ZReportSelectScreen()),
+          ),
           _reportCard(
             context,
             icon: Icons.summarize_rounded,
@@ -194,6 +202,7 @@ class ReportsHubScreen extends ConsumerWidget {
             _sectionHeader(context, context.l10n.reportsHubProfitCostSection,
                 Icons.account_balance_wallet_outlined),
             const SizedBox(height: 8),
+            if (canViewCost)
             _reportCard(
               context,
               icon: Icons.trending_up_rounded,
@@ -202,6 +211,7 @@ class ReportsHubScreen extends ConsumerWidget {
               color: const Color(0xFF00695C),
               onTap: () => _push(context, const ProfitLossScreen()),
             ),
+            if (canViewIncome)
             _reportCard(
               context,
               icon: Icons.point_of_sale_rounded,
@@ -210,6 +220,7 @@ class ReportsHubScreen extends ConsumerWidget {
               color: const Color(0xFF2E7D32),
               onTap: () => _push(context, const IncomeReportScreen()),
             ),
+            if (canViewCost)
             _reportCard(
               context,
               icon: Icons.inventory_2_outlined,
@@ -218,6 +229,7 @@ class ReportsHubScreen extends ConsumerWidget {
               color: const Color(0xFFEF6C00),
               onTap: () => _push(context, const CogsReportScreen()),
             ),
+            if (canViewExpenses)
             _reportCard(
               context,
               icon: Icons.receipt_long_outlined,
@@ -227,6 +239,7 @@ class ReportsHubScreen extends ConsumerWidget {
               onTap: () => _push(context,
                   const FinanceEntriesScreen(kind: FinanceKind.expense)),
             ),
+            if (canViewExpenses)
             _reportCard(
               context,
               icon: Icons.savings_outlined,
@@ -236,6 +249,7 @@ class ReportsHubScreen extends ConsumerWidget {
               onTap: () => _push(context,
                   const FinanceEntriesScreen(kind: FinanceKind.income)),
             ),
+            if (canViewCost)
             _reportCard(
               context,
               icon: Icons.local_shipping_outlined,
@@ -341,297 +355,5 @@ class ReportsHubScreen extends ConsumerWidget {
 
   void _push(BuildContext context, Widget screen) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-  }
-}
-
-// ══════════════════════════════════════════════
-// Daily Report Screen (a business day - NOT the X Report, which is the current shift)
-// ══════════════════════════════════════════════
-
-class DailyReportScreen extends ConsumerStatefulWidget {
-  const DailyReportScreen({super.key});
-
-  @override
-  ConsumerState<DailyReportScreen> createState() => _DailyReportScreenState();
-}
-
-class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
-  String _selectedDate = _today();
-  DailyReportResponse? _data;
-  bool _loading = false;
-  String? _error;
-
-  static String _today() {
-    final d = DateTime.now();
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final svc = ref.read(reportServiceProvider);
-      final data = await svc.dailyReport(_selectedDate);
-      setState(() {
-        _data = data;
-        _loading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final initial = DateTime.tryParse(_selectedDate) ?? now;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(2020),
-      lastDate: now,
-    );
-    if (picked != null) {
-      final ds =
-          '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-      setState(() => _selectedDate = ds);
-      _load();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.reportsHubDailyReportTitle),
-        backgroundColor: PosTheme.primaryGreen,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.calendar_today),
-            onPressed: _pickDate,
-            tooltip: context.l10n.reportsHubChangeDateTooltip,
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _load,
-            tooltip: context.l10n.commonRefresh,
-          ),
-        ],
-      ),
-      body: _loading
-          ? const ReportSkeletonBody()
-          : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.error_outline,
-                            size: 48, color: PosTheme.errorRed),
-                        const SizedBox(height: 12),
-                        Text(_error!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: PosTheme.errorRed)),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                            onPressed: _load,
-                            child: Text(context.l10n.commonRetry)),
-                      ],
-                    ),
-                  ),
-                )
-              : _buildContent(),
-    );
-  }
-
-  Widget _buildContent() {
-    final s = _data?.summary;
-    final cur = watchCurrency(ref);
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // ── Summary card ──
-          if (s != null)
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: PosTheme.dividerColor),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Text(
-                      _selectedDate,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 20),
-                    _metricRow(context.l10n.reportsHubGrossSales, s.grossSales,
-                        currencyCode: cur),
-                    _metricRow(context.l10n.reportsHubNetSales, s.netSales,
-                        currencyCode: cur,
-                        color: PosTheme.primaryGreen,
-                        bold: true),
-                    _metricRow(context.l10n.reportsHubTransactions,
-                        s.salesCount.toDouble(),
-                        isInt: true),
-                    if (s.salesCount > 0)
-                      _metricRow(
-                        context.l10n.reportsHubAvgPerSale,
-                        s.netSales / s.salesCount,
-                        currencyCode: cur,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 16),
-
-          // ── Payment breakdown ──
-          if ((_data?.payments.length ?? 0) > 0) ...[
-            _sectionTitle(context.l10n.reportsHubPaymentBreakdown),
-            const SizedBox(height: 8),
-            ..._data!.payments.map(
-              (p) => _listRow(p.method, formatAmount(p.total, cur),
-                  context.l10n.reportsTxCount(p.count.toString())),
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // ── Top Products ──
-          if ((_data?.topProducts.length ?? 0) > 0) ...[
-            _sectionTitle(context.l10n.reportsHubTopProductsTitle),
-            const SizedBox(height: 8),
-            ..._data!.topProducts.take(5).map(
-                  (p) => _listRow(
-                    _topProductLabel(p),
-                    formatAmount(p.total, cur),
-                    context.l10n.reportsHubQuantitySold(_fmtNum(p.quantity)),
-                  ),
-                ),
-            const SizedBox(height: 16),
-          ],
-
-          // ── Cashiers ──
-          if ((_data?.cashiers.length ?? 0) > 0) ...[
-            _sectionTitle(context.l10n.reportsHubCashierPerformanceSection),
-            const SizedBox(height: 8),
-            ..._data!.cashiers.map(
-              (c) => _listRow(
-                c.cashierName,
-                formatAmount(c.salesTotal, cur),
-                context.l10n.reportsTxCount(c.salesCount.toString()),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // ── Shifts ──
-          if ((_data?.shifts.length ?? 0) > 0) ...[
-            _sectionTitle(context.l10n.navShifts),
-            const SizedBox(height: 8),
-            ..._data!.shifts.map(
-              (s) => _listRow(
-                s.openedBy ?? context.l10n.reportsHubNotAvailable,
-                formatAmount(s.salesTotal, cur),
-                s.status ?? '',
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionTitle(String t) => Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 4),
-        child: Text(t,
-            style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: PosTheme.textHint,
-                fontSize: 13)),
-      );
-
-  Widget _metricRow(String label, double value,
-      {bool bold = false,
-      bool isInt = false,
-      String? currencyCode,
-      Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 14, color: bold ? null : PosTheme.textSecondary)),
-          Text(
-            isInt
-                ? value.toInt().toString()
-                : formatAmount(value, currencyCode),
-            style: TextStyle(
-                fontSize: 15,
-                fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-                color: color),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _listRow(String title, String value, String subtitle) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(title,
-                style:
-                    const TextStyle(fontSize: 14, color: PosTheme.textPrimary),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-          ),
-          const SizedBox(width: 8),
-          Text(value,
-              style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: PosTheme.textPrimary)),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 60,
-            child: Text(subtitle,
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 12, color: PosTheme.textHint)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _fmtNum(double v) => v.toStringAsFixed(2);
-
-  /// Resolves the display name for a top-product row, switching between the
-  /// bilingual DB name's English/Khmer values with the current app language.
-  String _topProductLabel(TopProduct p) {
-    final lang = ref.watch(appLanguageProvider);
-    return resolveBilingual(en: p.nameEn, km: p.nameKm, language: lang);
   }
 }

@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: backend-spring-boot
+        working-directory: MenaLeabTest/backend-spring-boot
 
     steps:
       - name: Checkout
@@ -30,7 +30,7 @@ jobs:
         with:
           path: |
             ~/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('backend-spring-boot/pom.xml') }}
+          key: ${{ runner.os }}-maven-${{ hashFiles('MenaLeabTest/backend-spring-boot/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-
 

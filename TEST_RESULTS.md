@@ -220,7 +220,7 @@ Tests Failed: 0
 
 ```yaml
 JWT:
-  Secret: ChangeThisSecretInProd_32bytesminimum
+  Secret: [REDACTED - former public development default]
   Issuer: kaknnea-pos
   Access Token TTL: 720 minutes (12 hours)
   Algorithm: HS256

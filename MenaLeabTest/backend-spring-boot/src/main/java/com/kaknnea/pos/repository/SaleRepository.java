@@ -33,6 +33,15 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
   boolean existsByLinesProductId(Long productId);
 
+  /**
+   * How many delivery-note lines (of ANY note, cancelled ones included) point at one of these sale lines. A delivery-note
+   * line keeps a foreign key to its sale line for as long as the row exists, whatever the note's status, so a sale line
+   * that is counted here can neither be deleted nor replaced; it is also evidence that stock may have moved for it.
+   * Callers pass a non-empty collection.
+   */
+  @Query("select count(l) from DeliveryNoteLine l where l.saleLine.id in :saleLineIds")
+  long countDeliveryNoteLinesForSaleLines(@Param("saleLineIds") Collection<Long> saleLineIds);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select s from Sale s where s.id = :id")
   Optional<Sale> findByIdForUpdate(@Param("id") Long id);
@@ -375,4 +384,87 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       @Param("productIds") List<Long> productIds,
       @Param("storeId") Long storeId,
       @Param("excludeSaleId") Long excludeSaleId);
+
+  /**
+   * Daily Report sales activity: the sales that became sales (completed_at) in [start, end), one row per shift that
+   * owns them (Sale.shift; null shift = unassigned): shiftId, count, subtotal, discountAmount, tax, charges, total,
+   * creditSalesCount, creditSales. Every amount is the sale's ORIGINAL frozen value: a credit return lowers grandTotal /
+   * taxAmount in place, so the returned part is added back here and shown as its own dated event instead.
+   * No join to payments or lines, so a sale can never be counted twice.
+   */
+  @Query("""
+      select s.shift.id, count(s), coalesce(sum(s.subtotal), 0), coalesce(sum(s.discountAmount), 0),
+             coalesce(sum(s.taxAmount + s.creditReturnTax), 0),
+             coalesce(sum(coalesce(s.deliveryCharge, 0) + coalesce(s.otherCharge, 0)), 0),
+             coalesce(sum(s.grandTotal + s.creditReturnAmount), 0),
+             coalesce(sum(case when s.creditIssuedAt is not null then 1 else 0 end), 0),
+             coalesce(sum(case when s.creditIssuedAt is not null then s.grandTotal + s.creditReturnAmount else 0 end), 0),
+             coalesce(sum(case when sh.closedAt is not null and sh.approvedAt is null and s.completedAt > sh.closedAt
+                               then 1 else 0 end), 0),
+             coalesce(sum(case when sh.closedAt is not null and sh.approvedAt is null and s.completedAt > sh.closedAt
+                               then s.grandTotal + s.creditReturnAmount else 0 end), 0)
+      from Sale s left join s.shift sh
+      where s.completedAt >= :start and s.completedAt < :end and s.status in :statuses
+      group by s.shift.id
+      """)
+  List<Object[]> dailySalesByShift(@Param("start") Instant start, @Param("end") Instant end,
+      @Param("statuses") Collection<String> statuses);
+
+  /** Daily Report top products: productId, name en/km, quantity, lineTotal of the sales completed in [start, end). */
+  @Query("""
+      select p.id, p.nameEn, p.nameKm, coalesce(sum(sl.quantity), 0), coalesce(sum(sl.lineTotal), 0)
+      from SaleLine sl join sl.sale s join sl.product p
+      where s.completedAt >= :start and s.completedAt < :end and s.status in :statuses
+      group by p.id, p.nameEn, p.nameKm
+      order by coalesce(sum(sl.lineTotal), 0) desc
+      """)
+  List<Object[]> dailyTopProducts(@Param("start") Instant start, @Param("end") Instant end,
+      @Param("statuses") Collection<String> statuses, Pageable pageable);
+
+  /** Daily Report cashiers (who created the sale): userId, name, count, total of the sales completed in [start, end). */
+  @Query("""
+      select u.id, u.fullName, count(s), coalesce(sum(s.grandTotal + s.creditReturnAmount), 0)
+      from Sale s join s.createdBy u
+      where s.completedAt >= :start and s.completedAt < :end and s.status in :statuses
+      group by u.id, u.fullName
+      order by coalesce(sum(s.grandTotal + s.creditReturnAmount), 0) desc
+      """)
+  List<Object[]> dailyByCreator(@Param("start") Instant start, @Param("end") Instant end,
+      @Param("statuses") Collection<String> statuses);
+
+  /**
+   * Daily Report late completion for shifts whose count time is NOT their closed_at (counted and waiting for approval,
+   * or approved after a pending count): the completion instant and original total of each sale those shifts own that
+   * was completed in [start, end). The caller compares each against the shift's own count time (kept in its snapshot).
+   * Only the few such shifts are asked about, so this stays one small query.
+   */
+  @Query("""
+      select s.shift.id, s.completedAt, s.grandTotal + s.creditReturnAmount
+      from Sale s
+      where s.completedAt >= :start and s.completedAt < :end and s.status in :statuses and s.shift.id in :shiftIds
+      """)
+  List<Object[]> dailyCompletedForShifts(@Param("start") Instant start, @Param("end") Instant end,
+      @Param("statuses") Collection<String> statuses, @Param("shiftIds") Collection<Long> shiftIds);
+
+  /** Daily Report top products when a store / register / shift filter is on: only the sales owned by [shiftIds]. */
+  @Query("""
+      select p.id, p.nameEn, p.nameKm, coalesce(sum(sl.quantity), 0), coalesce(sum(sl.lineTotal), 0)
+      from SaleLine sl join sl.sale s join sl.product p
+      where s.completedAt >= :start and s.completedAt < :end and s.status in :statuses and s.shift.id in :shiftIds
+      group by p.id, p.nameEn, p.nameKm
+      order by coalesce(sum(sl.lineTotal), 0) desc
+      """)
+  List<Object[]> dailyTopProductsForShifts(@Param("start") Instant start, @Param("end") Instant end,
+      @Param("statuses") Collection<String> statuses, @Param("shiftIds") Collection<Long> shiftIds, Pageable pageable);
+
+  /** Daily Report cashiers (who created the sale) when a scope filter is on: only the sales owned by [shiftIds]. */
+  @Query("""
+      select u.id, u.fullName, count(s), coalesce(sum(s.grandTotal + s.creditReturnAmount), 0)
+      from Sale s join s.createdBy u
+      where s.completedAt >= :start and s.completedAt < :end and s.status in :statuses and s.shift.id in :shiftIds
+      group by u.id, u.fullName
+      order by coalesce(sum(s.grandTotal + s.creditReturnAmount), 0) desc
+      """)
+  List<Object[]> dailyByCreatorForShifts(@Param("start") Instant start, @Param("end") Instant end,
+      @Param("statuses") Collection<String> statuses, @Param("shiftIds") Collection<Long> shiftIds);
 }

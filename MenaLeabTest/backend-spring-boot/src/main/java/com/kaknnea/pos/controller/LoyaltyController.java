@@ -22,25 +22,25 @@ public class LoyaltyController {
     }
 
     @GetMapping("/rewards")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE') or hasAnyRole('CASHIER', 'ACCOUNTANT', 'OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE', 'PERM_CUSTOMER_VIEW')")
     public List<LoyaltyDtos.RewardResponse> listRewards() {
         return loyaltyService.listRewards();
     }
 
     @PostMapping("/rewards")
-    @PreAuthorize("hasAnyAuthority('PERM_LOYALTY_MANAGE') or hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAuthority('PERM_LOYALTY_MANAGE')")
     public LoyaltyDtos.RewardResponse createReward(@Valid @RequestBody LoyaltyDtos.RewardRequest request) {
         return loyaltyService.createReward(request);
     }
 
     @PutMapping("/rewards/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_LOYALTY_MANAGE') or hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAuthority('PERM_LOYALTY_MANAGE')")
     public LoyaltyDtos.RewardResponse updateReward(@PathVariable Long id, @Valid @RequestBody LoyaltyDtos.RewardRequest request) {
         return loyaltyService.updateReward(id, request);
     }
 
     @GetMapping("/customers/{customerId}/points")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE') or hasAnyRole('CASHIER', 'ACCOUNTANT', 'OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE', 'PERM_CUSTOMER_VIEW')")
     public LoyaltyDtos.PointsBalanceResponse getPointsBalance(@PathVariable Long customerId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
@@ -54,7 +54,7 @@ public class LoyaltyController {
      * points outright is the sensitive operation, not viewing them.
      */
     @PostMapping("/customers/{customerId}/points/adjust")
-    @PreAuthorize("hasAnyAuthority('PERM_LOYALTY_MANAGE') or hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAuthority('PERM_LOYALTY_MANAGE')")
     public LoyaltyDtos.PointsBalanceResponse adjustPoints(@PathVariable Long customerId,
             @Valid @RequestBody LoyaltyDtos.PointsAdjustmentRequest request) {
         return loyaltyService.adjustPoints(customerId, request);

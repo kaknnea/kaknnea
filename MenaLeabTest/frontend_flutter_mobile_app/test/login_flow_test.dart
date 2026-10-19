@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_mobile_app/core/models/auth_models.dart';
+import 'package:frontend_flutter_mobile_app/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_mobile_app/features/auth/screens/login_screen.dart';
 import 'package:frontend_flutter_mobile_app/features/auth/widgets/server_address_sheet.dart';
 import 'package:frontend_flutter_mobile_app/features/shell/app_shell.dart';
@@ -36,8 +38,18 @@ void main() {
     expect(find.text('Please enter a value'), findsNWidgets(2));
   });
 
-  testWidgets('app shell shows four tabs and switches to More', (tester) async {
-    await tester.pumpWidget(_wrap(const AppShell()));
+  testWidgets('app shell shows four tabs (for someone who can sell) and switches to More', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentUserProvider.overrideWithValue(const User(
+          id: 1, email: 'c@k', fullName: 'C', roles: ['CASHIER'], permissions: ['POS_SALE'])),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const AppShell(),
+      ),
+    ));
     expect(find.byType(NavigationBar), findsOneWidget);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();

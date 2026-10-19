@@ -34,9 +34,12 @@ done
 
 # ── Backend env validation — detect if wrong env vars leaked in ────────────────
 if docker inspect kaknnea-backend >/dev/null 2>&1; then
-    JWT_CHECK=$(docker inspect kaknnea-backend --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep JWT_SECRET || true)
-    if echo "$JWT_CHECK" | grep -q "ChangeThisSecret"; then
-        ALERT+="🔴 Backend has DEV JWT_SECRET (not prod)!\n"
+    # JWT_SECRET has no default any more and the backend refuses to start with a bad one; only confirm it is set and long
+    # enough. The value goes straight from docker inspect into wc: never stored, printed or passed as an argument.
+    JWT_BYTES=$(docker inspect kaknnea-backend --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^JWT_SECRET=//p' | LC_ALL=C wc -c | tr -d ' ') || JWT_BYTES=0
+    JWT_BYTES=$(( JWT_BYTES > 0 ? JWT_BYTES - 1 : 0 ))
+    if [ "$JWT_BYTES" -lt 32 ]; then
+        ALERT+="🔴 Backend JWT_SECRET is missing or shorter than 32 bytes!\n"
     fi
     DB_CHECK=$(docker inspect kaknnea-backend --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep DB_USER || true)
     if echo "$DB_CHECK" | grep -q "DB_USER=kaknnea$"; then

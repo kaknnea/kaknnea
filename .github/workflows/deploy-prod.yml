@@ -1,9 +1,27 @@
 name: Deploy to production
 
+# TWO different events, on purpose (a tag push alone NEVER deploys):
+#   1. push of a tag "v*"       -> builds and publishes the two images (tagged with the commit SHA). Nothing is deployed.
+#   2. workflow_dispatch        -> the ONLY way to deploy. Run it by hand ("Run workflow", choose the TAG as the ref), type the
+#                                  tag again to confirm, and the "production" environment then waits for its required reviewers.
+#
+# REQUIRED REPOSITORY SETTING (not part of this file, not verified here): Settings > Environments > production > "Required
+# reviewers". Without it the manual dispatch is the only gate. The deploy job needs the environment name "production" below.
+#
+# The deploy runs six steps in this order, and stops at the first that fails:
+#   1 pre-flight check (read-only, backend still running)  2 stop the backend  3 backup + verify the backup file
+#   4 out-of-band migration  5 deploy the image  6 health check
+# The application itself never migrates in production (FLYWAY_MIGRATE_ON_STARTUP=false): it only validates at start-up.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      confirm_tag:
+        description: "Type the release tag again (it must equal the tag selected as the ref above)"
+        required: true
+        type: string
 
 env:
   REGISTRY: ghcr.io
@@ -14,6 +32,8 @@ jobs:
   build-and-push:
     name: Build and push images
     runs-on: ubuntu-latest
+    # A tag push builds and publishes; it does not deploy (see the header).
+    if: github.event_name == 'push'
     permissions:
       contents: read
       packages: write
@@ -35,8 +55,8 @@ jobs:
       - name: Build and push backend image
         uses: docker/build-push-action@v5
         with:
-          context: ./backend-spring-boot
-          file: ./backend-spring-boot/Dockerfile
+          context: ./MenaLeabTest/backend-spring-boot
+          file: ./MenaLeabTest/backend-spring-boot/Dockerfile
           push: true
           tags: |
             ${{ env.BACKEND_IMAGE }}:latest
@@ -54,14 +74,78 @@ jobs:
             ${{ env.ADMIN_IMAGE }}:${{ github.sha }}
             ${{ env.ADMIN_IMAGE }}:${{ github.ref_name }}
 
+  verify-release:
+    name: Verify the release before asking for approval
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: The ref must be a tag, typed again to confirm
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          CONFIRM_TAG: ${{ inputs.confirm_tag }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "ERROR: choose a release TAG as the ref of this run (not a branch); refusing." >&2
+            exit 1
+          fi
+          if [ "$CONFIRM_TAG" != "$REF_NAME" ]; then
+            echo "ERROR: the typed tag does not equal the selected tag; refusing." >&2
+            exit 1
+          fi
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Both images of this commit must already be published by the tag build
+        run: |
+          set -euo pipefail
+          for image in "${{ env.BACKEND_IMAGE }}:${{ github.sha }}" "${{ env.ADMIN_IMAGE }}:${{ github.sha }}"; do
+            if ! docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+              echo "ERROR: $image is not published. The images come from the push of this tag; wait for that run to finish (or re-run it)." >&2
+              exit 1
+            fi
+          done
+          echo "Both images of commit ${{ github.sha }} are published."
+
   deploy:
     name: Deploy on VPS
-    needs: build-and-push
+    needs: verify-release
     runs-on: ubuntu-latest
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'
+    # Manual approval: the production environment's required reviewers must approve before any step below runs.
     environment: production
+    # One production deploy at a time; never cancel one that is running (a cancelled deploy can leave the backend stopped).
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
 
     steps:
+      - name: Validate release tag
+        id: release
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The tag name is user-controlled. It reaches the SSH script only through this step's output, and only after
+          # matching the strict allowlist below (no characters that are special to a shell).
+          if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9A-Za-z._-]+$' || [ "$RELEASE_TAG" = "latest" ]; then
+            echo "ERROR: the release tag is not an allowed release name (expected v followed by letters, digits, '.', '_' or '-'); refusing to deploy." >&2
+            exit 1
+          fi
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
       - name: SSH to VPS and deploy
         uses: appleboy/ssh-action@v1.2.0
         with:
@@ -71,28 +155,245 @@ jobs:
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
           script: |
             set -euo pipefail
-            cd /opt/kaknnea-pos
-            # Optional: update compose file from repo if this folder is a git clone
-            if [ -d .git ]; then
-              git pull --rebase || true
+
+            # Release selection. The deployment uses the immutable commit-SHA tags that the build job published for this
+            # same run, never "latest". RELEASE_TAG was validated by the previous job step; the SHA and the repository
+            # owner are generated by GitHub. Everything is re-checked here, before any file or container is touched.
+            RELEASE_TAG="${{ steps.release.outputs.release_tag }}"
+            RELEASE_SHA="${{ github.sha }}"
+            RELEASE_OWNER="${{ github.repository_owner }}"
+            BACKEND_IMAGE_REF="${{ env.BACKEND_IMAGE }}:${{ github.sha }}"
+            ADMIN_IMAGE_REF="${{ env.ADMIN_IMAGE }}:${{ github.sha }}"
+            if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9A-Za-z._-]+$' || [ "$RELEASE_TAG" = "latest" ]; then
+              echo "ERROR: invalid release tag; refusing to deploy." >&2
+              exit 1
             fi
-            backup-kaknnea-pos
-            # Pull latest GHCR images and restart stack
-            if command -v docker compose >/dev/null 2>&1; then
-              docker compose -f docker-compose.prod.yml pull
-              docker compose -f docker-compose.prod.yml up -d --remove-orphans
-            else
-              docker-compose -f docker-compose.prod.yml pull
-              docker-compose -f docker-compose.prod.yml up -d --remove-orphans
+            if ! printf '%s' "$RELEASE_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "ERROR: invalid release commit SHA; refusing to deploy." >&2
+              exit 1
+            fi
+            if ! printf '%s' "$RELEASE_OWNER" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]*$'; then
+              echo "ERROR: invalid repository owner; refusing to deploy." >&2
+              exit 1
+            fi
+            # Exact identity: each reference must equal the expected repository for that service, under this owner, at
+            # exactly this commit SHA. A swapped, wrong-owner, wrong-SHA, empty, malformed or ":latest" value cannot match.
+            if [ "$BACKEND_IMAGE_REF" != "ghcr.io/$RELEASE_OWNER/kaknnea-pos-backend:$RELEASE_SHA" ]; then
+              echo "ERROR: the backend image reference is not the expected ghcr.io/<owner>/kaknnea-pos-backend:<commit-sha>; refusing to deploy." >&2
+              exit 1
+            fi
+            if [ "$ADMIN_IMAGE_REF" != "ghcr.io/$RELEASE_OWNER/kaknnea-pos-admin:$RELEASE_SHA" ]; then
+              echo "ERROR: the admin image reference is not the expected ghcr.io/<owner>/kaknnea-pos-admin:<commit-sha>; refusing to deploy." >&2
+              exit 1
             fi
 
-            # Wait for backend container to become healthy
-            for i in {1..20}; do
+            # This workflow does not update the checkout in /opt/kaknnea-pos: docker-compose.prod.yml and the VPS scripts
+            # must already be the intended versions (the check below stops the deploy if the Compose file is stale).
+            cd /opt/kaknnea-pos
+
+            # Preflight. Everything in this block runs before the backup and before any deployment action, and nothing
+            # in it prints an environment value or the contents of an environment file.
+            # Compose fills "${VAR}" in docker-compose.prod.yml from --env-file (or, when that is omitted, from an
+            # adjacent .env or the shell), and "environment:" entries override "env_file:", so every Compose command
+            # below passes --env-file explicitly. Docker Compose v2 is required (the backup script also needs it).
+            COMPOSE_FILE="docker-compose.prod.yml"
+            ENV_FILE=".env.prod"
+            # Every Compose call below goes through this function, so the preflight, the pull and the up all receive the
+            # same image references. They are set for each Compose process only and are never written to $ENV_FILE.
+            release_compose() {
+              BACKEND_IMAGE="$BACKEND_IMAGE_REF" ADMIN_IMAGE="$ADMIN_IMAGE_REF" \
+                docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
+            }
+            if ! docker compose version >/dev/null 2>&1; then
+              echo "ERROR: Docker Compose v2 ('docker compose') is not available on this host; refusing to deploy." >&2
+              exit 1
+            fi
+            if [ ! -f "$COMPOSE_FILE" ]; then
+              echo "ERROR: $COMPOSE_FILE not found in $(pwd); refusing to deploy." >&2
+              exit 1
+            fi
+            if [ ! -f "$ENV_FILE" ]; then
+              echo "ERROR: $ENV_FILE not found in $(pwd); refusing to deploy." >&2
+              exit 1
+            fi
+            if [ -e .env ]; then
+              echo "ERROR: a conflicting .env exists next to $ENV_FILE; remove or reconcile it before deploying." >&2
+              exit 1
+            fi
+            # --quiet validates the interpolated configuration without printing it. Compose output is captured and never
+            # shown: the only thing taken from it is the NAME of a variable reported as not set (letters, digits and
+            # underscores only), so no value can reach the log. Variables that are set but empty are not detected here.
+            config_ok=1
+            config_out="$(release_compose config --quiet 2>&1 >/dev/null)" || config_ok=0
+            unset_vars="$(printf '%s\n' "$config_out" | grep -oE '[A-Z][A-Z0-9_]*\\?"? variable is not set' | grep -oE '^[A-Z][A-Z0-9_]*' | sort -u | tr '\n' ' ' || true)"
+            unset config_out
+            if [ -n "$unset_vars" ]; then
+              echo "ERROR: $ENV_FILE does not define these variables required by $COMPOSE_FILE: $unset_vars" >&2
+              exit 1
+            fi
+            if [ "$config_ok" -ne 1 ]; then
+              echo "ERROR: Compose configuration validation failed; details are suppressed so no environment values are logged. Run 'docker compose -f $COMPOSE_FILE --env-file $ENV_FILE config --quiet' on the host to investigate." >&2
+              exit 1
+            fi
+
+            # Prove which service resolves to which image, before anything is backed up or changed. The resolved
+            # configuration is piped straight into awk and never stored or printed: awk emits only "service=image" lines for
+            # the "image:" key of each service (a stale Compose file, or a variable falling back to the local "latest"
+            # default, yields a different value). Plain awk and sed are used; nothing else is assumed to be installed.
+            service_images="$(release_compose config 2>/dev/null | awk -v q="'" '
+              /^[^ ]/ { in_services = ($0 == "services:"); svc = ""; svc_ind = -1; next }
+              in_services {
+                if ($0 ~ /^ *$/) next
+                match($0, /^ */); ind = RLENGTH
+                if (svc_ind < 0) svc_ind = ind
+                if (ind == svc_ind && $0 ~ /^ *[A-Za-z0-9_.-]+: *$/) {
+                  svc = $0; gsub(/^ +/, "", svc); gsub(/: *$/, "", svc); child_ind = -1; next
+                }
+                if (svc != "") {
+                  if (child_ind < 0) child_ind = ind
+                  if (ind == child_ind && $0 ~ /^ *image: /) {
+                    v = $0; sub(/^ *image: */, "", v); gsub(/"/, "", v); gsub(q, "", v); print svc "=" v
+                  }
+                }
+              }')" || service_images=""
+            mapped_backend="$(printf '%s\n' "$service_images" | sed -n 's/^backend=//p')"
+            mapped_admin="$(printf '%s\n' "$service_images" | sed -n 's/^admin=//p')"
+            unset service_images
+            if [ "$mapped_backend" != "$BACKEND_IMAGE_REF" ] || [ "$mapped_admin" != "$ADMIN_IMAGE_REF" ]; then
+              echo "ERROR: $COMPOSE_FILE on this host does not resolve the backend and admin services to the selected images (stale Compose file, or the image variables are not used); refusing to deploy. Nothing was changed." >&2
+              exit 1
+            fi
+
+            # The application must not migrate by itself in production: the resolved Compose configuration has to say so. The output is
+            # only tested, never shown. (A stale Compose file on the host would let the new application migrate at start-up.)
+            if ! release_compose config 2>/dev/null | grep -Eq '^[[:space:]]+FLYWAY_MIGRATE_ON_STARTUP: "?false"?[[:space:]]*$'; then
+              echo "ERROR: $COMPOSE_FILE on this host does not set FLYWAY_MIGRATE_ON_STARTUP to false for the backend (stale Compose file, or an override in $ENV_FILE); refusing to deploy. Nothing was changed." >&2
+              exit 1
+            fi
+
+            # Record what is running now (image references only; the container environment is not read) and what is being
+            # deployed, so the log shows the rollback target and the new release.
+            echo "Currently running: backend=$(docker inspect --format '{{.Config.Image}}' kaknnea-backend 2>/dev/null || echo none) admin=$(docker inspect --format '{{.Config.Image}}' kaknnea-admin 2>/dev/null || echo none)"
+            echo "Deploying release $RELEASE_TAG (commit $RELEASE_SHA): backend=$BACKEND_IMAGE_REF admin=$ADMIN_IMAGE_REF"
+
+            # The migration tool is the NEW release image's own MigrateMain: it carries exactly this release's migration files, starts
+            # no web server and no scheduler, and never prints the database password. Stdin is not a terminal in CI (-T).
+            migrate_tool() {
+              release_compose run --rm --no-deps -T --entrypoint java backend \
+                -cp /app/app.jar -Dloader.main=com.kaknnea.pos.tools.MigrateMain \
+                org.springframework.boot.loader.launch.PropertiesLauncher "$@"
+            }
+            previous_backend_running=false
+            if [ "$(docker inspect --format '{{.State.Running}}' kaknnea-backend 2>/dev/null || echo false)" = "true" ]; then
+              previous_backend_running=true
+            fi
+
+            echo "===== STEP 1/6: pre-flight check (read-only, the current backend is STILL RUNNING) ====="
+            # Run before any downtime: the pre-flight only reads. A BLOCKER (or a pre-flight that cannot run) fails the run here, with the
+            # backend never stopped and the database untouched. The pull does not recreate or restart any container.
+            release_compose pull backend admin
+            if ! migrate_tool preflight; then
+              echo "ERROR: the pre-flight reported a BLOCKER or could not run. Nothing was stopped and the database was NOT changed." >&2
+              exit 1
+            fi
+
+            echo "===== STEP 2/6: stop the running backend ====="
+            # Nothing may write between the backup and the migration, so the backup is consistent and the schema change is not racing
+            # a sale. The admin (nginx) container keeps running.
+            release_compose stop backend
+
+            restart_previous_backend() {
+              if [ "$previous_backend_running" = "true" ]; then
+                docker start kaknnea-backend >/dev/null 2>&1 \
+                  && echo "The previous backend was started again." >&2 \
+                  || echo "WARNING: could not start the previous backend; start it by hand." >&2
+              fi
+            }
+
+            echo "===== STEP 3/6: back up the database, then verify the backup file ====="
+            # The installed helper (not in this repository) is expected to write kaknnea_pos_*.sql.gz into BACKUP_DIR, as scripts/vps-backup.sh
+            # does. Its exit status alone is not trusted: the newest file written since this step began must exist, be non-empty, be a valid
+            # gzip stream and end with the mysqldump completion marker. Only names and sizes are printed, never contents.
+            BACKUP_DIR="${BACKUP_DIR:-/opt/kaknnea-backups}"
+            backup_marker="$(mktemp)"
+            if ! backup-kaknnea-pos; then
+              rm -f "$backup_marker"
+              echo "ERROR: the backup command failed. The database was NOT changed." >&2
+              restart_previous_backend
+              exit 1
+            fi
+            backup_file="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'kaknnea_pos_*.sql.gz' -newer "$backup_marker" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)"
+            rm -f "$backup_marker"
+            backup_ok=1
+            if [ -z "$backup_file" ] || [ ! -f "$backup_file" ]; then
+              echo "ERROR: no new backup file (kaknnea_pos_*.sql.gz) appeared in $BACKUP_DIR." >&2
+              backup_ok=0
+            elif [ ! -s "$backup_file" ]; then
+              echo "ERROR: the backup file $backup_file is empty." >&2
+              backup_ok=0
+            elif ! gzip -t "$backup_file" 2>/dev/null; then
+              echo "ERROR: the backup file $backup_file is not a valid gzip file." >&2
+              backup_ok=0
+            elif ! gzip -dc "$backup_file" | tail -n 1 | grep -q '^-- Dump completed'; then
+              echo "ERROR: the backup file $backup_file does not end with the mysqldump completion marker ('-- Dump completed'); it may be truncated." >&2
+              backup_ok=0
+            fi
+            if [ "$backup_ok" -ne 1 ]; then
+              echo "The database was NOT changed." >&2
+              restart_previous_backend
+              exit 1
+            fi
+            echo "Backup verified: $backup_file ($(stat -c %s "$backup_file") bytes, completion marker present)"
+
+            echo "===== STEP 4/6: out-of-band migration (release image, application stopped) ====="
+            if ! migrate_tool migrate; then
+              echo "ERROR: the migration stopped. The previous backend is left STOPPED on purpose: the schema may be partly changed. Nothing was deployed. Follow ROLLBACK_PLAN.md: fix the cause by hand, run 'migrate-db.sh <backend image> repair', migrate again, or restore the backup." >&2
+              exit 1
+            fi
+            if ! migrate_tool validate; then
+              echo "ERROR: the schema does not validate after the migration; refusing to start the new release." >&2
+              exit 1
+            fi
+
+            echo "===== STEP 5/6: deploy the release image ====="
+            # Recreate only the two application services. mysql and uptime-kuma are neither pulled nor recreated (--no-deps), so
+            # their mutable tags cannot change during an application release.
+            release_compose up -d --no-deps backend admin
+
+            # Confirm both containers are running. If this (or any later check) fails the release may be partially
+            # deployed; there is no automatic rollback, and image rollback does not reverse Flyway schema changes.
+            check_running() {
+              for cname in kaknnea-backend kaknnea-admin; do
+                state="$(docker inspect --format '{{.State.Status}}' "$cname" 2>/dev/null || true)"
+                if [ "$state" != "running" ]; then
+                  echo "ERROR: $cname is not running after deploy; the release may be partially deployed (no automatic rollback)." >&2
+                  exit 1
+                fi
+              done
+            }
+
+            # Confirm the containers were created from the selected images.
+            for pair in "kaknnea-backend|$BACKEND_IMAGE_REF" "kaknnea-admin|$ADMIN_IMAGE_REF"; do
+              cname="${pair%%|*}"
+              want="${pair#*|}"
+              got="$(docker inspect --format '{{.Config.Image}}' "$cname" 2>/dev/null || true)"
+              if [ "$got" != "$want" ]; then
+                echo "ERROR: $cname is not running the selected image after deploy." >&2
+                exit 1
+              fi
+            done
+            check_running
+
+            echo "===== STEP 6/6: health check ====="
+            # The migration is already done (step 4), so the application's start-up is only Spring Boot booting and validating:
+            # 30 attempts x 5 s = 150 s (it used to be 20 x 5 s = 100 s, which also had to cover the migration).
+            for i in {1..30}; do
               if docker exec -i kaknnea-backend curl -s -f -o /dev/null http://localhost:8081/actuator/health; then
                 echo "Backend healthy"
+                check_running
                 exit 0
               fi
-              echo "Waiting for backend health (attempt $i/20)..."
+              echo "Waiting for backend health (attempt $i/30)..."
               sleep 5
             done
 

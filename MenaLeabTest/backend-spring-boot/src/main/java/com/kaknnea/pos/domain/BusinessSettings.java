@@ -204,6 +204,18 @@ public class BusinessSettings extends BaseEntity {
     @Column(name = "loyalty_combined_redeem_enabled", nullable = false)
     private boolean loyaltyCombinedRedeemEnabled = true;
 
+    /** Percent of a line/invoice a till user may discount without a manager's approval (roles release). */
+    @Column(name = "discount_limit_percent", nullable = false, precision = 5, scale = 2)
+    private java.math.BigDecimal discountLimitPercent = new java.math.BigDecimal("10.00");
+
+    /** A cash-out above this amount, in {@link #currency}, needs a manager's approval (roles release). */
+    @Column(name = "cash_out_limit", nullable = false, precision = 18, scale = 2)
+    private java.math.BigDecimal cashOutLimit = new java.math.BigDecimal("100.00");
+
+    /** A CASH refund by a holder of POS_REFUND above this amount, in {@link #currency}, needs another POS_REFUND holder's approval (V174); non-cash refunds always do. */
+    @Column(name = "refund_approval_limit", nullable = false, precision = 18, scale = 2)
+    private java.math.BigDecimal refundApprovalLimit = new java.math.BigDecimal("50.00");
+
     /**
      * Minutes an IN_PROGRESS held ticket (resumed into a cashier's cart)
      * may go without any hold/resume/edit activity before the scheduled

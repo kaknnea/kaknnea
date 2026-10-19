@@ -18,19 +18,19 @@ public class SupplierCatalogController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_SUPPLIER_MANAGE') or hasAuthority('PERM_PURCHASE_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLIER_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE')")
     public List<SupplierCatalogDtos.SupplierCatalogItemResponse> list(@RequestParam Long supplierId) {
         return supplierCatalogService.list(supplierId);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_SUPPLIER_MANAGE') or hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLIER_MANAGE', 'PERM_PURCHASE_MANAGE')")
     public SupplierCatalogDtos.SupplierCatalogItemResponse create(@Valid @RequestBody SupplierCatalogDtos.SupplierCatalogItemRequest request) {
         return supplierCatalogService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_SUPPLIER_MANAGE') or hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLIER_MANAGE', 'PERM_PURCHASE_MANAGE')")
     public SupplierCatalogDtos.SupplierCatalogItemResponse update(@PathVariable Long id, @Valid @RequestBody SupplierCatalogDtos.SupplierCatalogItemRequest request) {
         return supplierCatalogService.update(id, request);
     }

@@ -8,12 +8,10 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../reports/models/report_models.dart';
 import '../models/daily_purchase_models.dart';
 import '../models/purchase_totals.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// 12 -> "12", 2.5 -> "2.5", 33.333 -> "33.33" (no trailing zeros).
-String _qty(double v) {
-  final s = v.toStringAsFixed(2);
-  return s.replaceFirst(RegExp(r'\.?0+$'), '');
-}
+String _qty(double v) => formatQuantity(v);
 
 String _signed(double v) => '${v >= 0 ? '+' : ''}${_qty(v)}';
 

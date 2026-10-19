@@ -18,7 +18,7 @@ public class CategoryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_CATEGORY_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATEGORY_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
     public List<CategoryDtos.CategoryResponse> list() {
         return categoryService.list();
     }

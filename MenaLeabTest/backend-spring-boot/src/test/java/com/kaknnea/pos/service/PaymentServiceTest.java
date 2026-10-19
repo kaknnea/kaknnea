@@ -3,7 +3,9 @@ package com.kaknnea.pos.service;
 import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.PaymentDtos;
 import com.kaknnea.pos.repository.BusinessSettingsRepository;
+import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.CartRepository;
+import com.kaknnea.pos.repository.CustomerCreditAllocationRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.repository.PaymentRepository;
@@ -49,6 +51,9 @@ class PaymentServiceTest {
 
     @Mock
     private CashEventService cashEventService;
+
+    @Mock
+    private CustomerCreditAllocationRepository allocationRepository;
 
     @InjectMocks
     private PaymentService paymentService;
@@ -117,6 +122,8 @@ class PaymentServiceTest {
         receiving.setOpenedBy(cashier);
         lenient().when(userRepository.findByEmail(any())).thenReturn(Optional.of(cashier));
         lenient().when(shiftRepository.findByOpenedByIdAndStatus(eq(7L), eq("OPEN"))).thenReturn(List.of(receiving));
+        // the receiving shift is locked and re-read before a payment is attributed to it (ShiftResolver#lockForReceiving)
+        lenient().when(shiftRepository.lockStatusById(any())).thenReturn("OPEN");
     }
 
     @Test
@@ -306,7 +313,75 @@ class PaymentServiceTest {
 
         // Assert
         assertNotNull(response);
+        verify(allocationRepository).findByPaymentIdOrderByCreatedAtAsc(1L); // guard ran and found nothing
         verify(transactionRepository, times(1)).save(any(Transaction.class));
+    }
+
+    private PaymentDtos.RefundPaymentRequest refundRequest() {
+        return PaymentDtos.RefundPaymentRequest.builder()
+                .paymentId(1L)
+                .refundAmount(new BigDecimal("50.00"))
+                .reason("Customer request")
+                .build();
+    }
+
+    private void verifyNoRefundWrites() {
+        verify(transactionRepository, never()).save(any(Transaction.class));
+        verify(paymentRepository, never()).save(any(Payment.class));
+        verify(cashEventService, never()).recordInternal(any(), any(), any(), any(), any(), any());
+        verify(shiftRepository, never()).findByOpenedByIdAndStatus(any(), any());
+        verify(shiftRepository, never()).lockStatusById(any());
+    }
+
+    @Test
+    void testRefundPayment_RejectedWhenPaymentHasSaleAllocation() {
+        testPayment.setStatus(Payment.PaymentStatus.COMPLETED);
+        testPayment.setCart(null);
+        testPayment.setSale(null); // a repayment is not linked to a sale itself, only through its allocation
+        Sale sale = new Sale();
+        sale.setId(22L);
+        CustomerCreditAllocation allocation = new CustomerCreditAllocation();
+        allocation.setPayment(testPayment);
+        allocation.setTargetType(CustomerCreditAllocation.TargetType.SALE);
+        allocation.setSale(sale);
+        when(paymentRepository.findById(1L)).thenReturn(Optional.of(testPayment));
+        when(allocationRepository.findByPaymentIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(allocation));
+
+        ApiException e = assertThrows(ApiException.class, () -> paymentService.refundPayment(refundRequest()));
+
+        assertTrue(e.getMessage().contains("dedicated reversal workflow"));
+        verifyNoRefundWrites();
+    }
+
+    @Test
+    void testRefundPayment_RejectedWhenPaymentHasOpeningBalanceAllocation() {
+        testPayment.setStatus(Payment.PaymentStatus.COMPLETED);
+        testPayment.setSale(null);
+        CustomerCreditAllocation allocation = new CustomerCreditAllocation();
+        allocation.setPayment(testPayment);
+        allocation.setTargetType(CustomerCreditAllocation.TargetType.OPENING_BALANCE);
+        when(paymentRepository.findById(1L)).thenReturn(Optional.of(testPayment));
+        when(allocationRepository.findByPaymentIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(allocation));
+
+        ApiException e = assertThrows(ApiException.class, () -> paymentService.refundPayment(refundRequest()));
+
+        assertTrue(e.getMessage().contains("dedicated reversal workflow"));
+        verifyNoRefundWrites();
+    }
+
+    @Test
+    void testRefundPayment_SaleLinkedGuardRunsFirstWithExistingMessage() {
+        testPayment.setStatus(Payment.PaymentStatus.COMPLETED);
+        Sale sale = new Sale();
+        sale.setId(22L);
+        testPayment.setSale(sale);
+        when(paymentRepository.findById(1L)).thenReturn(Optional.of(testPayment));
+
+        ApiException e = assertThrows(ApiException.class, () -> paymentService.refundPayment(refundRequest()));
+
+        assertTrue(e.getMessage().contains("refund the sale instead"));
+        verifyNoInteractions(allocationRepository);
+        verifyNoRefundWrites();
     }
 
     @Test

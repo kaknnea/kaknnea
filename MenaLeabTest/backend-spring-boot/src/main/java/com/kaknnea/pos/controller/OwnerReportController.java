@@ -20,14 +20,14 @@ public class OwnerReportController {
     }
 
     @GetMapping("/eod")
-    @PreAuthorize("hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodReportResponse getEodReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return reportService.getEodReport(date);
     }
 
     @PostMapping("/eod/run")
-    @PreAuthorize("hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodRunResponse runEodReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             Authentication authentication) {
@@ -37,14 +37,14 @@ public class OwnerReportController {
     }
 
     @GetMapping("/aging-summary")
-    @PreAuthorize("hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodReportResponse getAgingSummary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return reportService.getEodReport(date);
     }
 
     @GetMapping("/customer-credit")
-    @PreAuthorize("hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodReportResponse getCustomerCredit(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return reportService.getEodReport(date);

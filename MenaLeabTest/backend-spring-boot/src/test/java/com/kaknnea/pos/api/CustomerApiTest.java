@@ -1,5 +1,6 @@
 package com.kaknnea.pos.api;
 
+import com.kaknnea.pos.testsupport.AsSeededRole;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,7 +31,7 @@ public class CustomerApiTest {
     private CustomerRepository customerRepository;
 
     @Test
-    @WithMockUser(roles = "ACCOUNTANT")
+    @AsSeededRole("ACCOUNTANT")
     void testGetCustomerProfile() throws Exception {
         Customer customer = new Customer();
         customer.setCustomerCode("API-CUST-" + System.nanoTime());

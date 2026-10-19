@@ -49,9 +49,17 @@ server:
   address: 0.0.0.0
 
 app:
+  flyway:
+    # true (default, local/dev/tests): the application migrates the schema when it starts.
+    # false (production, FLYWAY_MIGRATE_ON_STARTUP=false): it never migrates; it only VALIDATES and refuses to start while a
+    # migration is pending, failed or altered. The schema is then changed out of band, before the new version starts, with
+    # com.kaknnea.pos.tools.MigrateMain (see MenaLeabTest/release-prep/RELEASE_PLAN.md).
+    migrate-on-startup: ${FLYWAY_MIGRATE_ON_STARTUP:true}
   jwt:
     issuer: kaknnea-pos
-    secret: ${JWT_SECRET:ChangeThisSecretInProd_32bytesminimum}
+    # Required, no default: JWT_SECRET must be set to a securely generated random value of at least 32 bytes
+    # (e.g. `openssl rand -base64 48`). A missing, blank, too-short or known-placeholder value stops startup.
+    secret: ${JWT_SECRET:}
     access-token-minutes: 720
   mail:
     from: ${MAIL_FROM:noreply@kaknnea.com}

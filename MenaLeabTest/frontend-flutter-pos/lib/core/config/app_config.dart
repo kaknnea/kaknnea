@@ -124,7 +124,6 @@ class AppConfig {
   static const Color warningColor = Color(0xFFFFA000); // Amber
 
   // Default IDs
-  static const int defaultStoreId = 1;
   static const String defaultTerminalId = 'T1';
 
   /// Key for storing selected table number in preferences

@@ -1,3 +1,4 @@
+import 'fixtures/role_permissions.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -99,7 +100,7 @@ class _FakeDevices extends DeviceRegisterService {
 }
 
 User _user(List<String> roles, [List<String>? permissions]) =>
-    User(id: 1, email: 'u@k', fullName: 'U', roles: roles, permissions: permissions);
+    User(id: 1, email: 'u@k', fullName: 'U', roles: roles, permissions: permissions ?? permissionsForRoles(roles));
 
 Future<void> _pump(WidgetTester tester, _FakeDevices fake, User user) async {
   tester.view.physicalSize = const Size(900, 1400);
@@ -170,10 +171,10 @@ void main() {
   });
 
   group('who may manage', () {
-    test('OWNER, MANAGER, ADMIN and PERM_SHIFT_MANAGE yes; CASHIER no', () {
+    test('OWNER, MANAGER and any role holding SHIFT_MANAGE yes; CASHIER no', () {
       expect(RegisterAccess.canManageDeviceRegister(_user(['OWNER'])), isTrue);
       expect(RegisterAccess.canManageDeviceRegister(_user(['MANAGER'])), isTrue);
-      expect(RegisterAccess.canManageDeviceRegister(_user(['ADMIN'])), isTrue);
+      expect(RegisterAccess.canManageDeviceRegister(_user(['ADMIN'], ['SHIFT_MANAGE'])), isTrue);
       expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['SHIFT_MANAGE'])), isTrue);
       expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['PERM_SHIFT_MANAGE'])), isTrue);
       expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['POS_SALE'])), isFalse);
@@ -184,7 +185,7 @@ void main() {
     for (final u in <String, User>{
       'OWNER': _user(['OWNER']),
       'MANAGER': _user(['MANAGER']),
-      'ADMIN': _user(['ADMIN']),
+      'ADMIN': _user(['ADMIN'], ['SHIFT_MANAGE']),
       'PERM_SHIFT_MANAGE': _user(['CASHIER'], ['SHIFT_MANAGE']),
     }.entries) {
       testWidgets('${u.key} is offered Assign Register on an unbound device', (tester) async {
@@ -278,7 +279,7 @@ void main() {
 
     testWidgets('remove: confirmation with its own wording, then Not assigned', (tester) async {
       final fake = _FakeDevices(boundRegisterId: 2);
-      await _pump(tester, fake, _user(['ADMIN']));
+      await _pump(tester, fake, _user(['ADMIN'], ['SHIFT_MANAGE']));
       await tester.tap(_k('register-remove'));
       await tester.pumpAndSettle();
       final l10n = _l10n(tester);

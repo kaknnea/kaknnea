@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,11 @@ import 'package:frontend_flutter_mobile_app/features/pos/models/user_account_mod
 import 'package:frontend_flutter_mobile_app/features/pos/providers/role_provider.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/providers/user_account_provider.dart';
 
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/permissions.dart';
 
 class UserAccountScreen extends ConsumerStatefulWidget {
   const UserAccountScreen({super.key});
@@ -57,7 +62,8 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   }
 
   Future<void> _openCreateUserDialog() async {
-    final roles = ref.read(roleProvider).roles;
+    final roleState = ref.read(roleProvider);
+    final roles = roleState.roles.where((r) => roleState.access.canAssign(r.name)).toList();
     final fullNameCtl = TextEditingController();
     final emailCtl = TextEditingController();
     final passwordCtl = TextEditingController();
@@ -201,6 +207,114 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
           },
         );
       },
+    );
+  }
+
+  /// The roles the server lets this user hand out (GET /api/roles/access); a user holding a role outside that list
+  /// (an OWNER or SYSTEM_ADMIN account, for a system administrator) cannot be changed from here.
+  bool _mayChange(UserAccountResponse user) {
+    final access = ref.read(roleProvider).access;
+    return ref.read(currentUserProvider) != null &&
+        Permissions.has(ref.read(currentUserProvider), 'ROLE_MANAGE') &&
+        Permissions.has(ref.read(currentUserProvider), 'USERS_MANAGE') &&
+        user.roles.every(access.canAssign) &&
+        user.email.toLowerCase() != (ref.read(currentUserProvider)?.email ?? '').toLowerCase();
+  }
+
+  Future<void> _openChangeRoleDialog(UserAccountResponse user) async {
+    final roleState = ref.read(roleProvider);
+    final choices = roleState.roles.where((r) => roleState.access.canAssign(r.name)).map((r) => r.name).toList();
+    String? selected = user.roles.isNotEmpty && choices.contains(user.roles.first) ? user.roles.first : (choices.isNotEmpty ? choices.first : null);
+    final reasonCtl = TextEditingController();
+    bool confirming = false;
+    bool saving = false;
+    String? error;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final current = user.roles.isEmpty ? '-' : user.roles.join(', ');
+          Future<void> apply() async {
+            setDialogState(() {
+              saving = true;
+              error = null;
+            });
+            try {
+              await ref.read(userAccountProvider.notifier).assignRole(user.id, selected!, reason: reasonCtl.text);
+              unawaited(ref.read(permissionSyncProvider).refreshNow(force: true));
+              if (context.mounted) Navigator.of(dialogContext).pop();
+              if (mounted) {
+                ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(this.context.l10n.roleChangeDone)));
+              }
+            } catch (e) {
+              // last-owner protection, "only an owner can ...", and the rest: the server's words
+              setDialogState(() {
+                saving = false;
+                confirming = false;
+                error = apiErrorText(context, e);
+              });
+            }
+          }
+
+          return AlertDialog(
+            key: const ValueKey('change-role-dialog'),
+            title: Text(context.l10n.roleChangeTitle(user.fullName)),
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!confirming) ...[
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('change-role-dropdown'),
+                      initialValue: selected,
+                      decoration: InputDecoration(
+                        labelText: context.l10n.userAccountRoleLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: choices.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                      onChanged: (v) => setDialogState(() => selected = v),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reasonCtl,
+                      decoration: InputDecoration(labelText: context.l10n.approvalReasonOptional, isDense: true),
+                    ),
+                  ] else
+                    Text(context.l10n.roleChangeConfirm(user.fullName, current, selected ?? '-'),
+                        key: const ValueKey('change-role-confirm-text')),
+                  if (error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(error!, key: const ValueKey('change-role-error'), style: const TextStyle(color: PosTheme.errorRed)),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.of(dialogContext).pop(),
+                child: Text(context.l10n.commonCancel),
+              ),
+              ElevatedButton(
+                key: const ValueKey('change-role-submit'),
+                onPressed: saving || selected == null || (selected != null && user.roles.length == 1 && user.roles.first == selected)
+                    ? null
+                    : () {
+                        if (!confirming) {
+                          setDialogState(() => confirming = true);
+                        } else {
+                          apply();
+                        }
+                      },
+                style: ElevatedButton.styleFrom(backgroundColor: PosTheme.primaryGreen, foregroundColor: Colors.white),
+                child: Text(confirming ? context.l10n.roleChangeConfirmButton : context.l10n.roleChangeAction),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -484,6 +598,13 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                   ],
                 ),
               ),
+              if (Permissions.has(ref.watch(currentUserProvider), 'ROLE_MANAGE'))
+                IconButton(
+                  key: ValueKey('change-role-${user.id}'),
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  tooltip: _mayChange(user) ? context.l10n.roleChangeAction : context.l10n.roleChangeNotAllowed,
+                  onPressed: _mayChange(user) ? () => _openChangeRoleDialog(user) : null,
+                ),
               Switch(
                 value: user.active,
                 activeThumbColor: PosTheme.primaryGreen,

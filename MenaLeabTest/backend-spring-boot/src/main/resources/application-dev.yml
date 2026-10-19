@@ -9,7 +9,7 @@ app:
     # When true every authenticated request is permitted regardless of role.
     # The JWT filter still runs so you still need a valid token — use this to
     # skip role/permission checks while building new endpoints locally.
-    permit-all: true
+    permit-all: false
   dev:
     # Set to true to skip JWT validation entirely (no token required).
     # Only useful when testing with curl/Postman without a login step.

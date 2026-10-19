@@ -17,6 +17,7 @@ import '../widgets/report_filter_bar.dart';
 import '../widgets/report_skeleton.dart';
 import '../widgets/report_pagination_bar.dart';
 import '../widgets/report_charts.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// Sales by Item — paginated per-product breakdown with a qty/revenue sort
 /// toggle and a top-10 bar chart.
@@ -439,5 +440,5 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
     );
   }
 
-  String _fmtNum(double v) => v.toStringAsFixed(2);
+  String _fmtNum(double v) => formatQuantity(v);
 }

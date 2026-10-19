@@ -78,6 +78,13 @@ public class ReceiptDtos {
         private BigDecimal oldBalance;
         private BigDecimal totalBalance;
         private String status;
+        /** True when this sale was voided (a completed sale voided by a full refund reads REFUNDED and is also marked voided). */
+        private boolean voided;
+        private String voidedAt;
+        private String voidReason;
+        /** Who voided it, and the manager who approved it (full name, else e-mail); the approver is null when the voider held VOID_SALE. */
+        private String voidedBy;
+        private String voidApprover;
         /** ISO-8601 instant this credit sale is due — null for a non-credit sale. */
         private String creditDueAt;
         /** ISO-8601 instant the credit agreement expires — null if unset/non-credit. */

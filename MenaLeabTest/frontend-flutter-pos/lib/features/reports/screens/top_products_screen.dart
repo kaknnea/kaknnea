@@ -8,6 +8,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_skeleton.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Top Products — best-selling items by quantity & revenue.
 class TopProductsScreen extends ConsumerStatefulWidget {
@@ -216,5 +217,5 @@ class _TopProductsScreenState extends ConsumerState<TopProductsScreen> {
     );
   }
 
-  String _fmtNum(double v) => v.toStringAsFixed(2);
+  String _fmtNum(double v) => formatQuantity(v);
 }

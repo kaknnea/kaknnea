@@ -25,7 +25,7 @@ public class StockItem {
     @JoinColumn(name = "store_id", nullable = false)
     private Store store;
 
-    @Column(name = "quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "quantity", nullable = false, precision = 22, scale = 6)
     private BigDecimal quantity;
 
     @Column(name = "low_stock_threshold", nullable = false, precision = 18, scale = 2)

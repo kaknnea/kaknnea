@@ -13,7 +13,9 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../widgets/inventory_store_gate.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Read-only report: current stock-on-hand value per product, plus a
 /// grand total — mirrors InventoryDtos.StockValuationResponse exactly
@@ -34,12 +36,8 @@ class _InventoryValuationScreenState
   int _currentPage = 0;
   bool _generatingPdf = false;
 
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(
-        () => ref.read(inventoryValuationProvider.notifier).loadReport());
-  }
+  /// Runs when this device's store becomes known (and again if it changes): the report is loaded for that store only.
+  Future<void> _reload() => ref.read(inventoryValuationProvider.notifier).loadReport();
 
   @override
   void dispose() {
@@ -69,8 +67,7 @@ class _InventoryValuationScreenState
         .map((i) => [
               i.productName,
               i.sku,
-              i.stock.toStringAsFixed(
-                  i.stock.truncateToDouble() == i.stock ? 0 : 2),
+              formatQuantity(i.stock),
               formatAmount(i.cost, currencyCode),
               formatAmount(i.totalValue, currencyCode),
             ])
@@ -180,7 +177,9 @@ class _InventoryValuationScreenState
           ),
         ],
       ),
-      body: SafeArea(
+      body: InventoryStoreGate(
+        onStoreReady: _reload,
+        builder: (context, store) => SafeArea(
         child: state.when(
           data: (report) {
             if (report == null)
@@ -189,6 +188,7 @@ class _InventoryValuationScreenState
           },
           loading: () => const AdminListSkeletonBody(),
           error: (e, _) => _buildErrorState('$e'),
+        ),
         ),
       ),
     );
@@ -453,8 +453,7 @@ class _InventoryValuationScreenState
               SizedBox(
                 width: 70,
                 child: Text(
-                    item.stock.toStringAsFixed(
-                        item.stock.truncateToDouble() == item.stock ? 0 : 2),
+                    formatQuantity(item.stock),
                     textAlign: TextAlign.right,
                     style: const TextStyle(fontSize: 13)),
               ),

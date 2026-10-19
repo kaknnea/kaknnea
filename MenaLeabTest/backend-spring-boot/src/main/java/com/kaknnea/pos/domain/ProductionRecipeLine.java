@@ -30,6 +30,6 @@ public class ProductionRecipeLine extends BaseEntity {
     @JoinColumn(name = "component_product_id", nullable = false)
     private Product componentProduct;
 
-    @Column(name = "component_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "component_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal componentQuantity;
 }

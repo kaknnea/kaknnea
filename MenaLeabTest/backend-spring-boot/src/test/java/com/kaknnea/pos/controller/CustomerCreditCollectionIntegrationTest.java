@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import com.kaknnea.pos.testsupport.AsSeededRole;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -17,9 +18,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.CustomerCreditOpeningBalance;
 import com.kaknnea.pos.domain.Payment;
+import com.kaknnea.pos.domain.Shift;
+import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.repository.CustomerCreditOpeningBalanceRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.PaymentRepository;
+import com.kaknnea.pos.repository.ShiftRepository;
+import com.kaknnea.pos.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,6 +60,14 @@ class CustomerCreditCollectionIntegrationTest {
   @Autowired
   private ObjectMapper objectMapper;
 
+  @Autowired
+  private UserRepository userRepository;
+
+  @Autowired
+  private ShiftRepository shiftRepository;
+
+  private static final String CASHIER = "cashier@kaknnea.local";
+
   private Customer customer;
   private CustomerCreditOpeningBalance openingBalance;
 
@@ -78,8 +91,22 @@ class CustomerCreditCollectionIntegrationTest {
     openingBalance = openingBalanceRepository.save(openingBalance);
   }
 
+  /**
+   * Collecting a customer payment needs the cashier's OPEN shift (requireShiftForSales stays at its seeded default). Opens
+   * one for the seeded cashier the request is authenticated as; it is rolled back with the test.
+   */
+  private void openShiftForSeededCashier() {
+    User cashier = userRepository.findByEmail(CASHIER)
+        .orElseThrow(() -> new IllegalStateException("Seeded " + CASHIER + " not found"));
+    Shift shift = new Shift();
+    shift.setOpenedBy(cashier);
+    shift.setStatus("OPEN");
+    shift.setOpeningCash(BigDecimal.ZERO);
+    shiftRepository.save(shift);
+  }
+
   @Test
-  @WithMockUser(roles = "CASHIER")
+  @AsSeededRole("CASHIER")
   void previewCollection_returnsFifoOpeningAllocation() throws Exception {
     mockMvc.perform(post("/api/customers/" + customer.getId() + "/collections/preview")
         .contentType(MediaType.APPLICATION_JSON)
@@ -101,8 +128,9 @@ class CustomerCreditCollectionIntegrationTest {
   }
 
   @Test
-  @WithMockUser(roles = "CASHIER")
+  @AsSeededRole(value = "CASHIER", username = CASHIER)
   void collectCollection_withSameIdempotencyKey_returnsSamePayment() throws Exception {
+    openShiftForSeededCashier();
     final String requestBody = """
         {
           "amount": 20.00,
@@ -118,7 +146,7 @@ class CustomerCreditCollectionIntegrationTest {
         .content(requestBody))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.paymentId", notNullValue()))
-        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{5}")))
+        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{4}-\\d{5}")))
         .andExpect(jsonPath("$.amountCollected", is(20.00)))
         .andReturn();
 
@@ -129,7 +157,7 @@ class CustomerCreditCollectionIntegrationTest {
         .contentType(MediaType.APPLICATION_JSON)
         .content(requestBody))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{5}")))
+        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{4}-\\d{5}")))
         .andReturn();
 
     JsonNode secondJson = objectMapper.readTree(second.getResponse().getContentAsString());
@@ -145,8 +173,9 @@ class CustomerCreditCollectionIntegrationTest {
   }
 
   @Test
-  @WithMockUser(roles = "CASHIER")
+  @AsSeededRole(value = "CASHIER", username = CASHIER)
   void creditLedger_afterCollection_includesCollectionEntry() throws Exception {
+    openShiftForSeededCashier();
     mockMvc.perform(post("/api/customers/" + customer.getId() + "/collections")
         .contentType(MediaType.APPLICATION_JSON)
         .content("""
@@ -170,8 +199,9 @@ class CustomerCreditCollectionIntegrationTest {
   }
 
   @Test
-  @WithMockUser(roles = "CASHIER")
+  @AsSeededRole(value = "CASHIER", username = CASHIER)
   void collect_manualAllocations_appliesRequestedTargets() throws Exception {
+    openShiftForSeededCashier();
     mockMvc.perform(post("/api/customers/" + customer.getId() + "/collections")
         .contentType(MediaType.APPLICATION_JSON)
         .content("""
@@ -190,7 +220,7 @@ class CustomerCreditCollectionIntegrationTest {
             }
             """.formatted(openingBalance.getId())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{5}")))
+        .andExpect(jsonPath("$.referenceNumber", matchesPattern("PAY-\\d{4}-\\d{5}")))
         .andExpect(jsonPath("$.amountCollected", is(30.00)))
         .andExpect(jsonPath("$.allocations", hasSize(org.hamcrest.Matchers.greaterThanOrEqualTo(1))));
 
@@ -200,7 +230,7 @@ class CustomerCreditCollectionIntegrationTest {
   }
 
   @Test
-  @WithMockUser(roles = "CASHIER")
+  @org.springframework.security.test.context.support.WithMockUser(authorities = "ROLE_CASHIER")
   void cashier_cannotCreateOrUpdateCustomer() throws Exception {
     mockMvc.perform(post("/api/customers")
         .contentType(MediaType.APPLICATION_JSON)

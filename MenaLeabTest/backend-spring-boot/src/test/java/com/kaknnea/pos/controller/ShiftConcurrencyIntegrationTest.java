@@ -54,6 +54,7 @@ class ShiftConcurrencyIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        SeededUsersStoreAccess.revokeCommitted(jdbc);
         pool.shutdownNow();
         for (Long id : registerIds) {
             for (Long shiftId : jdbc.queryForList("select id from shifts where register_id = ?", Long.class, id)) {
@@ -63,6 +64,7 @@ class ShiftConcurrencyIntegrationTest {
                 }
             }
             jdbc.update("delete from cash_events where shift_id in (select id from shifts where register_id = ?)", id);
+            jdbc.update("delete from shift_z_reports where shift_id in (select id from shifts where register_id = ?)", id);
             jdbc.update("delete from shifts where register_id = ?", id);
             jdbc.update("delete from registers where id = ?", id);
         }
@@ -77,6 +79,7 @@ class ShiftConcurrencyIntegrationTest {
         r.setName("Concurrency");
         r = registerRepository.saveAndFlush(r);
         registerIds.add(r.getId());
+        SeededUsersStoreAccess.grantCommitted(jdbc, r.getStore().getId());
         return r;
     }
 

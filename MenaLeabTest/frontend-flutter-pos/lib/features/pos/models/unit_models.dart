@@ -19,6 +19,10 @@ class Unit {
   final double conversionFactor;
   final bool active;
 
+  /// Whether quantities of this unit may carry a fraction (backend `allowsFraction`; whole-only units reject 2.5).
+  /// Older servers do not send it: treated as true so nothing is blocked client-side.
+  final bool allowsFraction;
+
   /// How many products/supplier catalog rows/derived units currently
   /// reference this unit — used to warn before deactivating one still in
   /// use, mirroring the usage-count fields the backend already computes.
@@ -38,6 +42,7 @@ class Unit {
     required this.baseUnit,
     required this.conversionFactor,
     required this.active,
+    this.allowsFraction = true,
     this.usageCount = 0,
   });
 
@@ -56,6 +61,7 @@ class Unit {
         conversionFactor:
             (json['conversionFactor'] as num?)?.toDouble() ?? 1,
         active: json['active'] as bool? ?? true,
+        allowsFraction: json['allowsFraction'] as bool? ?? true,
         usageCount: (json['usageCount'] as num?)?.toInt() ?? 0,
       );
 }

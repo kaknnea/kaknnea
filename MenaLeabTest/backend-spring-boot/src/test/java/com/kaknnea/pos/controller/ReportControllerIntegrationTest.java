@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
@@ -39,6 +40,7 @@ import com.kaknnea.pos.repository.SupplierRepository;
 import com.kaknnea.pos.repository.UnitRepository;
 
 @SpringBootTest
+@ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -96,7 +98,8 @@ class ReportControllerIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = { "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE" })
+    // a real (seeded) user: goods receipts are authorized against the order's store
+    @WithMockUser(username = "owner@kaknnea.local", authorities = { "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE" })
     void purchaseSummaryEndpoint_returnsProcurementTotalsFromRealWorkflow() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Report Store");
@@ -214,7 +217,7 @@ class ReportControllerIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE", "PERM_POS_SALE", "PERM_SHIFT_MANAGE"
+            "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SHIFT_MANAGE"
     })
     void paymentInOutEndpoint_returnsIncomingAndOutgoingMovements() throws Exception {
         Supplier supplier = createSupplier();
@@ -223,6 +226,7 @@ class ReportControllerIntegrationTest {
         Product purchaseProduct = createPurchasableTrackedProduct("PAY-RPT-" + System.nanoTime(), "Payment Report Item");
         LocalDate today = LocalDate.now();
 
+        SeededUsersStoreAccess.grantAll();
         mockMvc.perform(post("/api/shifts/open")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -435,7 +439,10 @@ class ReportControllerIntegrationTest {
         store.setName(name);
         store.setAddress("Phnom Penh");
         store.setPhone("+855000000");
-        return storeRepository.save(store);
+        Store saved = storeRepository.save(store);
+        // goods receipts are authorized against the order's store: the seeded users must be members of this new one
+        SeededUsersStoreAccess.grantAll();
+        return saved;
     }
 
     private Product createPurchasableTrackedProduct(String sku, String name) {

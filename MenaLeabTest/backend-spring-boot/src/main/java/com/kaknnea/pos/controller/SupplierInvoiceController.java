@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
+import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.service.PurchasingWorkflowService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
@@ -24,7 +25,7 @@ public class SupplierInvoiceController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public Object list(
             @RequestParam(required = false) Integer page,
             @RequestParam(defaultValue = "25") int size,
@@ -42,42 +43,68 @@ public class SupplierInvoiceController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.SupplierInvoiceResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getSupplierInvoice(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasRole('ACCOUNTANT') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
     public PurchasingWorkflowDtos.SupplierInvoiceResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
-        return purchasingWorkflowService.createSupplierInvoice(request);
+        try {
+            return purchasingWorkflowService.createSupplierInvoice(request);
+        } catch (RuntimeException failure) {
+            throw translateNumberConflict(failure);
+        }
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasRole('ACCOUNTANT') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
     public PurchasingWorkflowDtos.SupplierInvoiceResponse update(
             @PathVariable Long id,
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
-        return purchasingWorkflowService.updateSupplierInvoice(id, request);
+        try {
+            return purchasingWorkflowService.updateSupplierInvoice(id, request);
+        } catch (RuntimeException failure) {
+            throw translateNumberConflict(failure);
+        }
     }
 
     @PostMapping("/{id}/void")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasRole('ACCOUNTANT') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
     public PurchasingWorkflowDtos.SupplierInvoiceResponse voidInvoice(@PathVariable Long id) {
         return purchasingWorkflowService.voidSupplierInvoice(id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasRole('ACCOUNTANT') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
     public void delete(@PathVariable Long id) {
         purchasingWorkflowService.deleteSupplierInvoice(id);
     }
 
     @PostMapping("/{id}/match-check")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.PurchaseMatchWarningResponse matchCheck(@PathVariable Long id) {
         return purchasingWorkflowService.invoiceMatchWarnings(id);
+    }
+
+    /**
+     * The service call has already ended - and rolled back, so nothing of the refused bill remains - when its exception
+     * reaches this point: a duplicate number caught by the unique index of V158 comes out of the repository insert (create)
+     * or out of the flush at commit (edit). That refusal becomes the controlled duplicate-number answer, and the V159
+     * CHECK on the number's format (MySQL error 3819 naming that constraint) becomes a controlled 400 as well; every other
+     * failure is rethrown unchanged and keeps whatever handling it had.
+     */
+    static RuntimeException translateNumberConflict(RuntimeException failure) {
+        if (PurchasingWorkflowService.isInvoiceNumberConflict(failure)) {
+            return new ApiException(PurchasingWorkflowService.INVOICE_NUMBER_TAKEN);
+        }
+        // The V159 CHECK on the number's format: a controlled 400 instead of a 500 that would carry the SQL text.
+        if (PurchasingWorkflowService.isInvoiceNumberFormatViolation(failure)) {
+            return new ApiException(PurchasingWorkflowService.INVOICE_NUMBER_NOT_CANONICAL);
+        }
+        return failure;
     }
 }

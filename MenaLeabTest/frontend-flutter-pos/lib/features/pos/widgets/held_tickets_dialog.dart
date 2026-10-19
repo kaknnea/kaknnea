@@ -1,5 +1,6 @@
 import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
+import 'void_reason_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
@@ -127,7 +128,18 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
 
     if (confirmed != true) return;
 
-    await ref.read(heldTicketProvider.notifier).deleteTicket(ticket);
+    // A ticket sent to the kitchen or paid on needs a reason and a manager's approval (the server says which).
+    String? reason;
+    if (ticket.voidNeedsApproval) {
+      if (!context.mounted) return;
+      reason = await askVoidReason(
+        context,
+        title: context.l10n.voidTicketReasonTitle,
+        message: context.l10n.voidTicketReasonHint,
+      );
+      if (reason == null) return;
+    }
+    await ref.read(heldTicketProvider.notifier).deleteTicket(ticket, reason: reason);
 
     if (!context.mounted) return;
 

@@ -101,16 +101,16 @@ class SettingsControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "code": "KHQR",
-                                  "name": "KHQR Wallet",
+                                  "code": "ZZ_WALLET_TEST",
+                                  "name": "ZZ Wallet",
                                   "displayOrder": 55,
                                   "cash": false,
                                   "active": true
                                 }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code", is("KHQR")))
-                .andExpect(jsonPath("$.name", is("KHQR Wallet")))
+                .andExpect(jsonPath("$.code", is("ZZ_WALLET_TEST")))
+                .andExpect(jsonPath("$.name", is("ZZ Wallet")))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -120,7 +120,7 @@ class SettingsControllerIntegrationTest {
 
         mockMvc.perform(get("/api/settings/payment-methods/" + paymentMethodId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code", is("KHQR")));
+                .andExpect(jsonPath("$.code", is("ZZ_WALLET_TEST")));
 
         mockMvc.perform(patch("/api/settings/payment-methods/" + paymentMethodId + "/status")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -405,8 +405,8 @@ class SettingsControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "code": "ABA",
-                                  "name": "ABA Pay",
+                                  "code": "ZZ_DUP_TEST",
+                                  "name": "ZZ Dup Pay",
                                   "displayOrder": 10,
                                   "cash": false,
                                   "active": true
@@ -418,8 +418,8 @@ class SettingsControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "code": "aba",
-                                  "name": "Duplicate ABA",
+                                  "code": "zz_dup_test",
+                                  "name": "Duplicate ZZ Dup",
                                   "displayOrder": 20,
                                   "cash": false,
                                   "active": true

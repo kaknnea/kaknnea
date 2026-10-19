@@ -15,8 +15,11 @@ abstract class ShiftService {
   /// Gets the current shift, or null if none is open.
   Future<Shift?> getCurrentShift();
 
-  /// Opens a new shift with the provided opening cash.
-  Future<Shift> openShift(double openingCash);
+  /// Opens a new shift with the provided opening cash in the user's selected store.
+  ///
+  /// [storeId] is a REQUEST: the backend opens the shift only if the caller has an active membership for it (403
+  /// otherwise). No register id is sent - a store with several registers answers 400 asking for a choice.
+  Future<Shift> openShift(double openingCash, {required int storeId});
 
   Future<Shift> closeShift(int shiftId, double closingCash);
 
@@ -39,10 +42,10 @@ class ApiShiftService extends ShiftService {
   }
 
   @override
-  Future<Shift> openShift(double openingCash) async {
+  Future<Shift> openShift(double openingCash, {required int storeId}) async {
     final response = await api.post(
       '/api/shifts/open',
-      data: {'openingCash': openingCash},
+      data: {'openingCash': openingCash, 'storeId': storeId},
     );
     return Shift.fromJson(response);
   }

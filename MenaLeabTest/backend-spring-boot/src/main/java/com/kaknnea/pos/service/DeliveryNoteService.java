@@ -107,15 +107,37 @@ public class DeliveryNoteService {
         return toResponse(deliveryNoteRepository.save(note));
     }
 
+    /**
+     * Moves a note to {@code status}. Marking a note DELIVERED is the one transition that moves stock, so it takes the
+     * sale row lock FIRST (the order refund, void and payment use for a sale) and then the note row lock, and only after
+     * both are held re-reads the note's status and re-checks the sale. Two requests for the same note therefore take
+     * turns, and the second one finds the note already DELIVERED.
+     *
+     * <p>A repeated DELIVERED request on a note that is already DELIVERED is a safe no-op: it returns the note unchanged
+     * and moves no stock, so a client that retries after a lost response gets the same answer instead of an error.
+     * The other transitions never touch stock and lock only the note.
+     */
     @Transactional
     public DeliveryNoteDtos.DeliveryNoteResponse updateStatus(Long id, String status) {
-        DeliveryNote note = deliveryNoteRepository.findById(id).orElseThrow(() -> new ApiException("Delivery note not found"));
         String normalized = status == null ? "" : status.trim().toUpperCase();
         if (!List.of("DRAFT", "DISPATCHED", "DELIVERED", "CANCELLED").contains(normalized)) {
             throw new ApiException("Unsupported delivery note status");
         }
+        // Unlocked read, only to learn which sale to lock; the status that is judged is the one read under the locks.
+        DeliveryNote unlocked = deliveryNoteRepository.findById(id).orElseThrow(() -> new ApiException("Delivery note not found"));
+        boolean delivering = "DELIVERED".equals(normalized);
+        Sale sale = null;
+        if (delivering) {
+            sale = saleRepository.findByIdForUpdate(unlocked.getSale().getId())
+                    .orElseThrow(() -> new ApiException("Sale not found"));
+        }
+        DeliveryNote note = deliveryNoteRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Delivery note not found"));
+        if (delivering && "DELIVERED".equals(note.getStatus())) {
+            return toResponse(note);
+        }
         assertStatusTransitionAllowed(note.getStatus(), normalized);
-        if ("DELIVERED".equals(normalized)) {
+        if (delivering) {
+            assertSaleStillEligibleForDelivery(sale);
             applyDelivery(note);
         }
         note.setStatus(normalized);
@@ -171,6 +193,15 @@ public class DeliveryNoteService {
         }
     }
 
+    /** The same status rule as note creation, applied again at delivery time on the locked sale: a note created while the sale was open must not deliver after the sale was voided or refunded. */
+    private void assertSaleStillEligibleForDelivery(Sale sale) {
+        String status = sale.getStatus() == null ? "" : sale.getStatus().trim().toUpperCase();
+        if (!DELIVERY_ELIGIBLE_SALE_STATUSES.contains(status)) {
+            throw new ApiException("This delivery note cannot be delivered: its sale is no longer eligible for delivery (status "
+                    + status + ")");
+        }
+    }
+
     private void assertStatusTransitionAllowed(String currentStatus, String nextStatus) {
         String current = currentStatus == null ? "" : currentStatus.trim().toUpperCase();
         if (current.equals(nextStatus)) {
@@ -189,6 +220,24 @@ public class DeliveryNoteService {
 
     private void applyDelivery(DeliveryNote note) {
         Sale sale = note.getSale();
+        // Pass 1 writes nothing. It checks every line's quantity and, if this delivery will move tracked stock, resolves
+        // the store ONCE with the strict rule, so a bad quantity or an ambiguous store refuses the whole delivery before
+        // the first counter, stock row or movement changes.
+        Store store = null;
+        for (DeliveryNoteLine noteLine : note.getLines()) {
+            SaleLine saleLine = noteLine.getSaleLine();
+            BigDecimal deliveredQty = noteLine.getQuantity();
+            BigDecimal remainingDeliveryQty = saleLine.getQuantity().subtract(safeQuantity(saleLine.getDeliveredQuantity()));
+            if (deliveredQty.compareTo(remainingDeliveryQty) > 0) {
+                throw new ApiException("Delivery quantity exceeds remaining undelivered quantity for "
+                        + saleLine.getProduct().getNameEn());
+            }
+            BigDecimal remainingStockQty = saleLine.getQuantity().subtract(safeQuantity(saleLine.getStockDeductedQuantity()));
+            if (store == null && deliveredQty.min(remainingStockQty).compareTo(BigDecimal.ZERO) > 0
+                    && movesTrackedStock(saleLine.getProduct())) {
+                store = InventoryStoreResolver.resolve(sale, null, storeRepository);
+            }
+        }
         for (DeliveryNoteLine noteLine : note.getLines()) {
             SaleLine saleLine = noteLine.getSaleLine();
             BigDecimal deliveredQty = noteLine.getQuantity();
@@ -200,7 +249,7 @@ public class DeliveryNoteService {
             BigDecimal remainingStockQty = saleLine.getQuantity().subtract(safeQuantity(saleLine.getStockDeductedQuantity()));
             BigDecimal stockQtyToDeduct = deliveredQty.min(remainingStockQty);
             if (stockQtyToDeduct.compareTo(BigDecimal.ZERO) > 0) {
-                applyStockForDelivery(sale, saleLine.getProduct(), stockQtyToDeduct, note.getNoteNumber());
+                applyStockForDelivery(sale, saleLine.getProduct(), stockQtyToDeduct, note.getNoteNumber(), store);
                 saleLine.setStockDeductedQuantity(safeQuantity(saleLine.getStockDeductedQuantity()).add(stockQtyToDeduct));
             }
             saleLine.setDeliveredQuantity(safeQuantity(saleLine.getDeliveredQuantity()).add(deliveredQty));
@@ -210,25 +259,39 @@ public class DeliveryNoteService {
                         .compareTo(BigDecimal.ZERO) <= 0));
     }
 
-    private void applyStockForDelivery(Sale sale, Product product, BigDecimal quantity, String noteNumber) {
+    private void applyStockForDelivery(Sale sale, Product product, BigDecimal quantity, String noteNumber, Store store) {
         if (isAssembledBundle(product)) {
             for (var component : product.getBundleComponents()) {
                 applyTrackedStockDeduction(sale,
                         component.getComponentProduct(),
                         quantity.multiply(component.getComponentQuantity()),
                         noteNumber,
-                        product.getNameEn());
+                        product.getNameEn(),
+                        store);
             }
             return;
         }
-        applyTrackedStockDeduction(sale, product, quantity, noteNumber, null);
+        applyTrackedStockDeduction(sale, product, quantity, noteNumber, null, store);
     }
 
-    private void applyTrackedStockDeduction(Sale sale, Product product, BigDecimal quantity, String noteNumber, String sourceProductName) {
+    /** True when delivering this product moves stock: a tracked product, or an assembled bundle with a tracked component. */
+    private boolean movesTrackedStock(Product product) {
+        if (isAssembledBundle(product)) {
+            return product.getBundleComponents().stream().anyMatch(c -> c.getComponentProduct().isTrackInventory());
+        }
+        return product.isTrackInventory();
+    }
+
+    /**
+     * {@code store} was resolved once, strictly, by {@link #applyDelivery} before any write; it is never looked up here,
+     * so a delivery cannot land in "the first store". NOTE (Phase 64C, not done here): the quantity is still deducted in
+     * raw sale units without unit conversion, and the stock row is read without a row lock.
+     */
+    private void applyTrackedStockDeduction(Sale sale, Product product, BigDecimal quantity, String noteNumber,
+            String sourceProductName, Store store) {
         if (!product.isTrackInventory()) {
             return;
         }
-        Store store = resolveSaleStore(sale);
         StockItem item = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
                 .orElseGet(() -> {
                     StockItem stockItem = new StockItem();
@@ -261,14 +324,6 @@ public class DeliveryNoteService {
 
     private boolean isAssembledBundle(Product product) {
         return "BUNDLE".equals(product.getProductType()) && "ASSEMBLED_ON_SALE".equals(product.getBundleMode());
-    }
-
-    private Store resolveSaleStore(Sale sale) {
-        if (sale.getShift() != null && sale.getShift().getStore() != null) {
-            return sale.getShift().getStore();
-        }
-        return storeRepository.findAll().stream().findFirst()
-                .orElseThrow(() -> new ApiException("No store configured"));
     }
 
     private BigDecimal safeQuantity(BigDecimal value) {

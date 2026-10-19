@@ -1783,11 +1783,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String inventoryCountsUnitsOff(Object count) {
-    return '$count unit(s) off';
-  }
-
-  @override
   String get inventoryCountsEnterCountTooltip => 'Enter count';
 
   @override
@@ -5940,6 +5935,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryCountPdfSaveReport => 'Save Count Report PDF';
 
   @override
+  String get inventoryCountSystemAtStart => 'System at start';
+
+  @override
+  String get inventoryCountExpectedAtCount => 'Expected at count';
+
+  @override
+  String get inventoryCountAppliedVariance => 'Applied variance';
+
+  @override
+  String get inventoryCountCountedBy => 'Counted by';
+
+  @override
+  String get inventoryCountCountedAt => 'Counted at';
+
+  @override
+  String get inventoryCountPostedBy => 'Posted by';
+
+  @override
+  String get inventoryCountPostedAt => 'Posted at';
+
+  @override
+  String get inventoryCountExpectedCapturedOnSave =>
+      'captured when you save the count';
+
+  @override
+  String get inventoryCountExpectedRecapturedOnSave =>
+      'captured again when you save the count';
+
+  @override
+  String get inventoryCountNetVariance => 'Net variance';
+
+  @override
+  String get inventoryCountGrossVariance => 'Gross variance';
+
+  @override
+  String get inventoryStoreUnboundTitle =>
+      'This device is not assigned to a register';
+
+  @override
+  String get inventoryStoreUnboundMessage =>
+      'Inventory belongs to a store, and this POS gets its store from its register. Ask a manager to assign this device to an active register, then try again.';
+
+  @override
+  String get inventoryStoreErrorTitle => 'Couldn\'t load this device\'s store';
+
+  @override
+  String inventoryStoreBanner(String name) {
+    return 'Store: $name';
+  }
+
+  @override
+  String get inventoryCountCountedLines => 'Counted lines';
+
+  @override
+  String inventoryCountSummaryProductsCounted(String products, String counted) {
+    return '$products products • $counted counted';
+  }
+
+  @override
+  String inventoryCountSummaryNetGross(String net, String gross) {
+    return 'Net variance: $net • Gross variance: $gross';
+  }
+
+  @override
   String get inventoryDocumentActionsTooltip => 'Print / Save PDF';
 
   @override
@@ -6500,4 +6559,927 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeStatus => 'Status';
+
+  @override
+  String get zReportTitle => 'Z Report';
+
+  @override
+  String get zReportHubSubtitle => 'Final, stored report of a closed shift';
+
+  @override
+  String get zReportFinalBadge => 'FINAL';
+
+  @override
+  String get zReportFinalTitle => 'FINAL SHIFT REPORT';
+
+  @override
+  String get zReportFinalNote =>
+      'Final and unchangeable. These figures were frozen when the shift was finalized.';
+
+  @override
+  String get zReportNumber => 'Report number';
+
+  @override
+  String get zReportClosedAt => 'Closed at';
+
+  @override
+  String get zReportFinalizedAt => 'Finalized at';
+
+  @override
+  String get zReportCountedAt => 'Counted at';
+
+  @override
+  String get zReportClosure => 'Closure';
+
+  @override
+  String get zReportClosedBy => 'Closed by';
+
+  @override
+  String get zReportApprovedBy => 'Approved by';
+
+  @override
+  String get zReportApprovedAt => 'Approved at';
+
+  @override
+  String get zReportApprovalNote => 'Approval note';
+
+  @override
+  String get zReportClosePath => 'Close path';
+
+  @override
+  String get zReportPathCashierClose => 'Cashier close';
+
+  @override
+  String get zReportPathManagerClose => 'Manager close';
+
+  @override
+  String get zReportPathApprovedAfterPending => 'Approved after pending';
+
+  @override
+  String get zReportPathForceClose => 'Force close';
+
+  @override
+  String get zReportVarianceOverThreshold => 'Variance was over the threshold';
+
+  @override
+  String get zReportForceClosedBy => 'Force closed by';
+
+  @override
+  String get zReportAuthorisedBy => 'Authorised by';
+
+  @override
+  String get zReportForceReason => 'Reason';
+
+  @override
+  String get zReportFiguresBasis => 'Figures basis';
+
+  @override
+  String get zReportBasisCashierCount => 'Counted at cashier close';
+
+  @override
+  String get zReportBasisClose => 'Captured at direct shift close';
+
+  @override
+  String get zReportBasisFallback => 'Captured using approval-time fallback';
+
+  @override
+  String get zReportOpenItems => 'OPEN ITEMS AT CLOSE';
+
+  @override
+  String get zReportOpenItemsNote =>
+      'Frozen at the cashier\'s count. Not the current state.';
+
+  @override
+  String get zReportHeldTickets => 'Held tickets';
+
+  @override
+  String get zReportInProgress => 'In progress';
+
+  @override
+  String get zReportOutstandingCredit => 'Outstanding credit';
+
+  @override
+  String get zReportCashReconciliation => 'Cash reconciliation';
+
+  @override
+  String get zReportReconciled => 'Reconciled';
+
+  @override
+  String get zReportNotReconciled => 'Not reconciled';
+
+  @override
+  String get zReportNotFinalizedTitle => 'Z Report not available';
+
+  @override
+  String get zReportNotFinalized => 'This shift has not been finalized yet.';
+
+  @override
+  String get zReportNotFound => 'Z Report not found for this shift.';
+
+  @override
+  String get zReportPermissionDenied =>
+      'You do not have permission to view this Z Report.';
+
+  @override
+  String get zReportLoadFailed => 'Unable to load Z Report.\nPlease try again.';
+
+  @override
+  String get zReportMalformed =>
+      'The server sent an incomplete Z Report, so nothing is shown instead of wrong numbers.';
+
+  @override
+  String get zReportShowingPrevious => 'Showing the last report loaded.';
+
+  @override
+  String get zReportSelectTitle => 'Z Report - choose a shift';
+
+  @override
+  String get zReportSelectHint => 'Only closed shifts have a Z Report.';
+
+  @override
+  String get zReportSelectEmpty => 'No finalized shifts yet';
+
+  @override
+  String get zReportListLoadFailed =>
+      'Unable to load the list of Z Reports.\nPlease try again.';
+
+  @override
+  String get zReportListPermissionDenied =>
+      'You do not have permission to list Z Reports.';
+
+  @override
+  String get zReportPrintFooter => 'FINAL Z REPORT';
+
+  @override
+  String dailyReportBusinessDay(Object date) {
+    return 'Business Day: $date';
+  }
+
+  @override
+  String get dailyReportLiveNote =>
+      'Live business-day report. Figures follow the activity recorded on this date.';
+
+  @override
+  String get dailyReportLoading => 'Loading Daily Report...';
+
+  @override
+  String get dailyReportLoadFailed =>
+      'The Daily Report could not be loaded.\nPlease try again.';
+
+  @override
+  String get dailyReportPermissionDenied =>
+      'You do not have permission to view reports.';
+
+  @override
+  String get dailyReportMalformed =>
+      'The server sent a Daily Report this app cannot read.';
+
+  @override
+  String get dailyReportEmpty => 'No business activity for this date.';
+
+  @override
+  String get dailyReportFilterDate => 'Date';
+
+  @override
+  String get dailyReportFilterStore => 'Store';
+
+  @override
+  String get dailyReportFilterRegister => 'Register';
+
+  @override
+  String get dailyReportFilterShift => 'Shift';
+
+  @override
+  String get dailyReportFilterMethod => 'Payment method';
+
+  @override
+  String get dailyReportFilterAll => 'All';
+
+  @override
+  String get dailyReportSummary => 'Summary';
+
+  @override
+  String get dailyReportSalesSection => 'Sales';
+
+  @override
+  String get dailyReportTotalSales => 'Total Sales (incl. tax)';
+
+  @override
+  String get dailyReportBeforeTax => 'Before Tax';
+
+  @override
+  String get dailyReportTax => 'Tax';
+
+  @override
+  String get dailyReportDiscounts => 'Discounts';
+
+  @override
+  String get dailyReportGrossSales => 'Gross Sales';
+
+  @override
+  String get dailyReportCharges => 'Charges';
+
+  @override
+  String get dailyReportSalesCount => 'Sales count';
+
+  @override
+  String get dailyReportCreditSales => 'Credit Sales';
+
+  @override
+  String get dailyReportSalesNotFiltered =>
+      'All sales - not filtered by payment method';
+
+  @override
+  String get dailyReportPayments => 'Payments Received';
+
+  @override
+  String get dailyReportRefunds => 'Refunds';
+
+  @override
+  String get dailyReportRefundsHint => 'Money paid back to customers';
+
+  @override
+  String get dailyReportRepayments => 'Customer Repayments';
+
+  @override
+  String get dailyReportRepaymentsHint =>
+      'Credit repayments received on this date';
+
+  @override
+  String get dailyReportCash => 'Cash';
+
+  @override
+  String get dailyReportNonCash => 'Non-cash';
+
+  @override
+  String get dailyReportTotal => 'Total';
+
+  @override
+  String get dailyReportNoneRecorded => 'None recorded';
+
+  @override
+  String get dailyReportCashMovement => 'Cash Movement';
+
+  @override
+  String get dailyReportSaleCash => 'Cash sales';
+
+  @override
+  String get dailyReportCashRepayments => 'Cash repayments';
+
+  @override
+  String get dailyReportCashRefunds => 'Cash refunds';
+
+  @override
+  String get dailyReportCashIn => 'Cash in';
+
+  @override
+  String get dailyReportPaidIn => 'Paid in';
+
+  @override
+  String get dailyReportCashOut => 'Cash out';
+
+  @override
+  String get dailyReportPaidOut => 'Paid out';
+
+  @override
+  String get dailyReportNetMovement => 'Net cash movement';
+
+  @override
+  String get dailyReportCashMovementPaymentOnly => 'Cash payment events only';
+
+  @override
+  String get dailyReportCashMovementEmpty =>
+      'No cash movement applies to this payment method';
+
+  @override
+  String get dailyReportCreditReturns => 'Credit Returns';
+
+  @override
+  String get dailyReportCreditReturnsNotFiltered =>
+      'All credit returns - not filtered by payment method';
+
+  @override
+  String get dailyReportReturned => 'Returned';
+
+  @override
+  String get dailyReportReturnedTax => 'Returned tax';
+
+  @override
+  String get dailyReportCashRefunded => 'Cash refunded';
+
+  @override
+  String get dailyReportIncludedInRefunds =>
+      'Included in Refunds - not an additional outflow';
+
+  @override
+  String get dailyReportSourceLive => 'Live';
+
+  @override
+  String get dailyReportSourceAudit => 'Historical audit backfill';
+
+  @override
+  String get dailyReportSourceUndated => 'Historical date fallback';
+
+  @override
+  String dailyReportSourceOther(Object source) {
+    return 'Other source: $source';
+  }
+
+  @override
+  String get dailyReportPrecisionExact => 'Exact date';
+
+  @override
+  String get dailyReportPrecisionFallback =>
+      'Shown on the sale\'s day - the real return date is unknown';
+
+  @override
+  String get dailyReportPrecisionUnknown => 'Date precision unknown';
+
+  @override
+  String get dailyReportLateCompletions => 'Late Completions';
+
+  @override
+  String get dailyReportLateHint =>
+      'Completed after the originating shift was closed.';
+
+  @override
+  String dailyReportLateCount(Object count) {
+    return '$count sales';
+  }
+
+  @override
+  String get dailyReportUnassigned => 'Unassigned / Legacy';
+
+  @override
+  String get dailyReportUnassignedIncluded =>
+      'Records with no shift. Included in the totals above.';
+
+  @override
+  String get dailyReportUnassignedOutside =>
+      'Outside selected scope - not included in the totals above.';
+
+  @override
+  String get dailyReportShifts => 'Shifts';
+
+  @override
+  String dailyReportShiftTitle(Object id) {
+    return 'Shift #$id';
+  }
+
+  @override
+  String get dailyReportShiftsNoRegister => 'Shifts without a register';
+
+  @override
+  String dailyReportOpenedBy(Object name) {
+    return 'Opened by $name';
+  }
+
+  @override
+  String get dailyReportAppearsActivity => 'Had activity';
+
+  @override
+  String get dailyReportAppearsOpened => 'Opened this day';
+
+  @override
+  String get dailyReportAppearsClosed => 'Closed this day';
+
+  @override
+  String get dailyReportAppearsApproved => 'Approved this day';
+
+  @override
+  String get dailyReportAppearsCounted => 'Counted this day';
+
+  @override
+  String get dailyReportSpansDates => 'Spans several dates';
+
+  @override
+  String get dailyReportDateSlice => 'Figures are this date\'s slice only';
+
+  @override
+  String get dailyReportReconciliation => 'Shift Reconciliation';
+
+  @override
+  String get dailyReportReconciliationHint =>
+      'Drawer count facts. Not part of the daily totals.';
+
+  @override
+  String get dailyReportOpeningCash => 'Opening cash';
+
+  @override
+  String get dailyReportCountedCash => 'Counted cash';
+
+  @override
+  String get dailyReportExpectedCash => 'Expected cash';
+
+  @override
+  String get dailyReportVariance => 'Variance';
+
+  @override
+  String get dailyReportCountedAt => 'Counted at';
+
+  @override
+  String get dailyReportZReport => 'Z Report';
+
+  @override
+  String get dailyReportReconLive => 'Live (shift still open)';
+
+  @override
+  String get dailyReportReconPending => 'Pending approval (frozen count)';
+
+  @override
+  String get dailyReportReconFinal => 'Final (Z Report)';
+
+  @override
+  String get dailyReportReconStored => 'Stored shift figures';
+
+  @override
+  String get dailyReportPickDate => 'Change date';
+
+  @override
+  String get dailyReportExportCsv => 'Export CSV';
+
+  @override
+  String get dailyReportExportPdf => 'Export PDF';
+
+  @override
+  String get dailyReportExporting => 'Exporting...';
+
+  @override
+  String dailyReportExportSaved(Object path) {
+    return 'Saved to $path';
+  }
+
+  @override
+  String get dailyReportExportPdfDone => 'The PDF was saved or shared.';
+
+  @override
+  String get dailyReportExportNotCompleted => 'The export was not completed.';
+
+  @override
+  String dailyReportExportFailed(Object error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get dailyReportExportUnsupported =>
+      'Saving files is not supported on this device.';
+
+  @override
+  String get dailyReportAllStores => 'All Stores';
+
+  @override
+  String get dailyReportAllRegisters => 'All Registers';
+
+  @override
+  String get dailyReportAllShifts => 'All Shifts';
+
+  @override
+  String get dailyReportCsvMetric => 'Metric';
+
+  @override
+  String get dailyReportCsvMethod => 'Method';
+
+  @override
+  String get dailyReportCsvCount => 'Count';
+
+  @override
+  String get dailyReportCsvValue => 'Value';
+
+  @override
+  String get dailyReportCsvSource => 'Source';
+
+  @override
+  String get dailyReportCsvDatePrecision => 'Date precision';
+
+  @override
+  String get dailyReportCsvAccountingNote => 'Accounting note';
+
+  @override
+  String get dailyReportCsvIncludedInRefundsFlag => 'Included in refunds';
+
+  @override
+  String get dailyReportCsvAdditionalOutflowFlag => 'Additional cash outflow';
+
+  @override
+  String get dailyReportCsvScope => 'Scope';
+
+  @override
+  String get dailyReportCsvIncludedInTotals => 'Included in totals';
+
+  @override
+  String get dailyReportCsvAppearsBecause => 'Appears because';
+
+  @override
+  String get dailyReportCsvSpansDates => 'Spans dates';
+
+  @override
+  String get dailyReportCsvDateSlice => 'Date slice';
+
+  @override
+  String get dailyReportCsvStatus => 'Status';
+
+  @override
+  String get dailyReportCsvBasis => 'Basis';
+
+  @override
+  String get dailyReportCsvCompletedAfterClose => 'Completed after shift close';
+
+  @override
+  String get dailyReportCsvNotPartOfTotals => 'NOT PART OF DAILY TOTALS';
+
+  @override
+  String get dailyReportCsvCurrency => 'Currency';
+
+  @override
+  String get dailyReportCsvTimezone => 'Timezone';
+
+  @override
+  String get dailyReportCsvBusinessDay => 'Business Day';
+
+  @override
+  String get dailyReportCsvOpenedBy => 'Opened by';
+
+  @override
+  String get unitAllowsFractionTitle => 'Allows fractions';
+
+  @override
+  String get unitAllowsFractionSubtitle =>
+      'Off = whole numbers only (e.g. boxes). Quantities allow up to 3 decimals when on.';
+
+  @override
+  String get quantityErrorInvalid => 'Enter a valid number';
+
+  @override
+  String get quantityErrorTooManyDecimals => 'At most 3 decimal places';
+
+  @override
+  String get quantityErrorWholeOnly => 'This unit allows whole numbers only';
+
+  @override
+  String get quantityErrorNotPositive => 'Must be greater than 0';
+
+  @override
+  String get quantityErrorTooLarge => 'Number is too large';
+
+  @override
+  String get itemManagementAdjustCost => 'Adjust cost';
+
+  @override
+  String get itemManagementAdjustCostTitle => 'Adjust cost';
+
+  @override
+  String itemManagementAdjustCostCurrent(String cost) {
+    return 'Current cost: $cost';
+  }
+
+  @override
+  String get itemManagementAdjustCostNewLabel => 'New cost *';
+
+  @override
+  String get itemManagementAdjustCostReasonLabel => 'Reason *';
+
+  @override
+  String get itemManagementAdjustCostReasonHint => 'Why is the cost changing?';
+
+  @override
+  String get itemManagementCostReadOnlyHint =>
+      'Set by purchases. Use \"Adjust cost\" to correct it.';
+
+  @override
+  String get itemManagementAdjustCostForbidden =>
+      'You do not have permission to adjust product cost. Ask an owner or a manager who can manage products.';
+
+  @override
+  String itemManagementAdjustCostDone(String cost) {
+    return 'Cost adjusted to $cost';
+  }
+
+  @override
+  String get storesRegistersTitle => 'Stores & Registers';
+
+  @override
+  String get storesRegistersSettingsSubtitle =>
+      'Create and edit stores and registers';
+
+  @override
+  String get storesRegistersNotAllowed =>
+      'Only an owner or manager can manage stores and registers.';
+
+  @override
+  String get storesRegistersAddStore => 'Add store';
+
+  @override
+  String get storesRegistersEditStore => 'Edit store';
+
+  @override
+  String get storesRegistersAddRegister => 'Add register';
+
+  @override
+  String get storesRegistersEditRegister => 'Edit register';
+
+  @override
+  String get storesRegistersName => 'Name *';
+
+  @override
+  String get storesRegistersAddress => 'Address';
+
+  @override
+  String get storesRegistersPhone => 'Phone';
+
+  @override
+  String get storesRegistersCode => 'Code *';
+
+  @override
+  String get storesRegistersCodeHint => 'For example REG1';
+
+  @override
+  String get storesRegistersRequired => 'Required';
+
+  @override
+  String get storesRegistersNoStores => 'No stores yet. Add the first store.';
+
+  @override
+  String get storesRegistersNoRegisters => 'No registers in this store yet.';
+
+  @override
+  String get storesRegistersActive => 'Active';
+
+  @override
+  String get storesRegistersInUse => 'shift in progress';
+
+  @override
+  String get storesRegistersSaved => 'Saved';
+
+  @override
+  String get storesRegistersLoadFailed =>
+      'Could not load stores and registers.';
+
+  @override
+  String get storesRegistersForbidden =>
+      'You do not have permission to do this.';
+
+  @override
+  String storesRegistersSaveFailed(String detail) {
+    return 'Could not save: $detail';
+  }
+
+  @override
+  String get approvalDialogTitle => 'Manager approval';
+
+  @override
+  String approvalDialogExplain(String action) {
+    return '$action needs a manager\'s approval. Ask a manager to enter their e-mail and password.';
+  }
+
+  @override
+  String approvalDialogAmount(String amount) {
+    return 'Amount: $amount';
+  }
+
+  @override
+  String get approvalApproverEmail => 'Manager e-mail';
+
+  @override
+  String get approvalApproverPassword => 'Manager password';
+
+  @override
+  String get approvalReasonOptional => 'Reason (optional)';
+
+  @override
+  String get approvalApprove => 'Approve';
+
+  @override
+  String get approvalCredentialsRequired =>
+      'Enter the manager\'s e-mail and password.';
+
+  @override
+  String get approvalCancelled => 'Approval cancelled. Nothing was done.';
+
+  @override
+  String get approvalActionVoidSale => 'Voiding this sale';
+
+  @override
+  String get approvalActionRestoreSale => 'Restoring this sale';
+
+  @override
+  String get approvalActionRefund => 'This refund';
+
+  @override
+  String get approvalActionDiscount => 'A discount above the limit';
+
+  @override
+  String get approvalActionPriceOverride => 'A change of price';
+
+  @override
+  String get approvalActionCashOut => 'A cash-out above the limit';
+
+  @override
+  String get approvalActionUnknown => 'This action';
+
+  @override
+  String get permissionDeniedMessage =>
+      'You do not have permission to do this.';
+
+  @override
+  String get sessionEndedNotice => 'Your session ended, please log in again.';
+
+  @override
+  String get shiftScreenReasonRequired =>
+      'A reason is required for cash in and cash out.';
+
+  @override
+  String get approvalLimitsTitle => 'Approval limits';
+
+  @override
+  String get approvalLimitsHint =>
+      'Above these limits, a cashier needs a manager\'s approval. Cash-out is in the store currency.';
+
+  @override
+  String get approvalLimitDiscountLabel => 'Discount limit (% of the bill)';
+
+  @override
+  String approvalLimitCashOutLabel(String currency) {
+    return 'Cash-out limit ($currency)';
+  }
+
+  @override
+  String get approvalLimitDiscountInvalid =>
+      'The discount limit must be a number from 0 to 100.';
+
+  @override
+  String get approvalLimitCashOutInvalid =>
+      'The cash-out limit must be a number of 0 or more.';
+
+  @override
+  String get approvalLimitsReadOnly =>
+      'You can see these limits but only someone who manages settings can change them.';
+
+  @override
+  String get roleGroupSale => 'Sale (till)';
+
+  @override
+  String get roleGroupManagement => 'Management';
+
+  @override
+  String get roleGroupBoth => 'Both';
+
+  @override
+  String get roleLockedOwner =>
+      'The OWNER role always holds every permission and cannot be edited.';
+
+  @override
+  String get roleOwnerOnlyEdit => 'Only an owner can edit this role.';
+
+  @override
+  String get roleReadOnlyBadge => 'Read only';
+
+  @override
+  String get roleEditorReasonLabel =>
+      'Why are you changing this? (optional, kept in the history)';
+
+  @override
+  String get roleSaved => 'Role saved.';
+
+  @override
+  String get roleAuditButton => 'History';
+
+  @override
+  String get roleAuditTitle => 'Role change history';
+
+  @override
+  String get roleAuditEmpty => 'No role changes recorded yet.';
+
+  @override
+  String roleAuditGrant(String permission, String role) {
+    return '$permission was granted to $role';
+  }
+
+  @override
+  String roleAuditRevoke(String permission, String role) {
+    return '$permission was removed from $role';
+  }
+
+  @override
+  String roleAuditAssign(String user, String role) {
+    return '$user was given the role $role';
+  }
+
+  @override
+  String roleAuditRemoveRole(String user, String role) {
+    return '$user no longer has the role $role';
+  }
+
+  @override
+  String roleAuditOther(String action, String role) {
+    return '$action on $role';
+  }
+
+  @override
+  String roleAuditBy(String actor) {
+    return 'by $actor';
+  }
+
+  @override
+  String roleAuditReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get roleChangeAction => 'Change role';
+
+  @override
+  String roleChangeTitle(String user) {
+    return 'Change the role of $user';
+  }
+
+  @override
+  String roleChangeConfirm(String user, String from, String to) {
+    return 'Change $user from $from to $to? Their permissions change at once.';
+  }
+
+  @override
+  String get roleChangeDone => 'The role was changed.';
+
+  @override
+  String get roleChangeNotAllowed => 'Only an owner can change this account.';
+
+  @override
+  String get roleChangeConfirmButton => 'Change role';
+
+  @override
+  String get myAccountDeviceTitle => 'My account & device';
+
+  @override
+  String get myAccountDevicePreferences => 'Language and appearance';
+
+  @override
+  String get myAccountDevicePrinter => 'This device\'s printer';
+
+  @override
+  String get voidTicketReasonTitle => 'Why is this ticket being deleted?';
+
+  @override
+  String get voidTicketReasonHint =>
+      'This ticket was already sent to the kitchen or paid on, so a reason is kept and a manager approves.';
+
+  @override
+  String get voidReasonLabel => 'Reason (required)';
+
+  @override
+  String get voidReasonRequired => 'A reason is required.';
+
+  @override
+  String get voidTicketDone =>
+      'The ticket was deleted and kept as a voided record.';
+
+  @override
+  String get receiptsScreenVoidAction => 'Void';
+
+  @override
+  String get receiptsScreenVoidTitle => 'Void this sale';
+
+  @override
+  String receiptsScreenVoidConfirm(String sale) {
+    return 'Void $sale? Everything paid is given back (a full refund), the items return to stock, and a manager\'s approval is recorded.';
+  }
+
+  @override
+  String get receiptsScreenVoidConfirmButton => 'Void sale';
+
+  @override
+  String get receiptsScreenVoidDone =>
+      'The sale was voided and the payment given back.';
+
+  @override
+  String get approvalActionVoidTicket => 'Deleting this ticket';
+
+  @override
+  String approvalLimitRefundLabel(String currency) {
+    return 'Refund limit without a second person ($currency)';
+  }
+
+  @override
+  String get approvalLimitRefundInvalid =>
+      'The refund limit must be a number of 0 or more.';
+
+  @override
+  String get refundConfirmNoApproval =>
+      'This refund is within your limit: no approval is needed.';
+
+  @override
+  String get refundConfirmNeedsApproval =>
+      'This refund is above your limit: another user who may refund will be asked to approve it.';
+
+  @override
+  String get receiptVoidedLabel => 'VOIDED';
+
+  @override
+  String receiptVoidedDetail(String when, String reason) {
+    return 'Voided $when. Reason: $reason';
+  }
+
+  @override
+  String receiptVoidedBy(String user, String approver) {
+    return 'By $user, approved by $approver';
+  }
 }

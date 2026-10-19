@@ -442,6 +442,11 @@ public class SettingsDtos {
         private Integer loyaltyEarnRate;
         private Integer loyaltyMinRedeemPoints;
         private Boolean loyaltyCombinedRedeemEnabled;
+
+        // ── Approval limits (roles release) ──
+        private java.math.BigDecimal discountLimitPercent;
+        private java.math.BigDecimal cashOutLimit;
+        private java.math.BigDecimal refundApprovalLimit;
     }
 
     @Data
@@ -467,6 +472,12 @@ public class SettingsDtos {
         private int loyaltyEarnRate;
         private int loyaltyMinRedeemPoints;
         private boolean loyaltyCombinedRedeemEnabled;
+
+        // ── Approval limits (roles release); cashOutLimit is in the business currency ──
+        private java.math.BigDecimal discountLimitPercent;
+        private java.math.BigDecimal cashOutLimit;
+        private java.math.BigDecimal refundApprovalLimit;
+        private String currency;
     }
 
     @Data

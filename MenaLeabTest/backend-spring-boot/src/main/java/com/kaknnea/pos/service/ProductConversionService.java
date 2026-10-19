@@ -12,13 +12,14 @@ import com.kaknnea.pos.repository.ProductRepository;
 import com.kaknnea.pos.repository.ProductUnitConversionRepository;
 import com.kaknnea.pos.repository.StockItemRepository;
 import com.kaknnea.pos.repository.StockMovementRepository;
-import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.UnitRepository;
+import com.kaknnea.pos.security.StoreAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ProductConversionService {
@@ -27,20 +28,20 @@ public class ProductConversionService {
     private final UnitRepository unitRepository;
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
-    private final StoreRepository storeRepository;
+    private final StoreAccessService storeAccess;
 
     public ProductConversionService(ProductUnitConversionRepository conversionRepository,
                                     ProductRepository productRepository,
                                     UnitRepository unitRepository,
                                     StockItemRepository stockItemRepository,
                                     StockMovementRepository stockMovementRepository,
-                                    StoreRepository storeRepository) {
+                                    StoreAccessService storeAccess) {
         this.conversionRepository = conversionRepository;
         this.productRepository = productRepository;
         this.unitRepository = unitRepository;
         this.stockItemRepository = stockItemRepository;
         this.stockMovementRepository = stockMovementRepository;
-        this.storeRepository = storeRepository;
+        this.storeAccess = storeAccess;
     }
 
     @Transactional(readOnly = true)
@@ -116,6 +117,9 @@ public class ProductConversionService {
 
     @Transactional
     public void execute(ProductConversionDtos.ConversionExecuteRequest request) {
+        // A conversion changes one store's stock: authorize that store before anything else is read (a missing store
+        // is a 400 - there is no default store - and a store the caller may not use is a 403).
+        Store store = storeAccess.requireStoreAccess(request.getStoreId());
         ProductUnitConversion conversion = conversionRepository.findById(request.getConversionId())
                 .orElseThrow(() -> new ApiException("Conversion not found"));
         if (!conversion.isActive()) {
@@ -124,18 +128,33 @@ public class ProductConversionService {
         if (request.getSourceQuantity().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Conversion quantity must be greater than zero");
         }
-        Store store = resolveStore(request.getStoreId());
-        StockItem sourceStock = stockItemRepository
-                .findByProductIdAndStoreId(conversion.getSourceProduct().getId(), store.getId())
-                .orElseThrow(() -> new ApiException("Source stock not found"));
+        // Stock rows hold 6 decimals: a wider quantity would be rounded by the database, not moved as sent.
+        QuantityMath.requireStockMovementQuantity(request.getSourceQuantity(), "Conversion quantity",
+                ProductUnitRules.stockAllowsFraction(conversion.getSourceProduct()));
+        // Row locks, product then its stock row, the lower product id first - the order the sale and inventory services
+        // use - so two conversions (or a conversion and a sale) of the same products cannot deadlock or both spend the
+        // same stock. Creating a missing target row is serialized by the target product's lock.
+        Product source = conversion.getSourceProduct();
+        Product target = conversion.getTargetProduct();
+        Optional<StockItem> sourceRow;
+        Optional<StockItem> targetRow;
+        if (source.getId().compareTo(target.getId()) < 0) {
+            sourceRow = lockProductAndStock(source, store);
+            targetRow = lockProductAndStock(target, store);
+        } else {
+            targetRow = lockProductAndStock(target, store);
+            sourceRow = lockProductAndStock(source, store);
+        }
+        StockItem sourceStock = sourceRow.orElseThrow(() -> new ApiException("Source stock not found"));
         if (sourceStock.getQuantity().compareTo(request.getSourceQuantity()) < 0) {
             throw new ApiException("Insufficient source stock");
         }
-        StockItem targetStock = stockItemRepository
-                .findByProductIdAndStoreId(conversion.getTargetProduct().getId(), store.getId())
-                .orElseGet(() -> createStockItem(conversion.getTargetProduct(), store));
+        StockItem targetStock = targetRow.orElseGet(() -> createStockItem(target, store));
 
         BigDecimal targetQuantity = request.getSourceQuantity().multiply(conversion.getRatio());
+        // The converted quantity must also be storable exactly, or the target row would hold a rounded value.
+        QuantityMath.requireExactStockQuantity(targetQuantity, "Converted quantity");
+        QuantityMath.requireUnitQuantity(targetQuantity, "Converted quantity", ProductUnitRules.stockAllowsFraction(target));
         sourceStock.setQuantity(sourceStock.getQuantity().subtract(request.getSourceQuantity()));
         targetStock.setQuantity(targetStock.getQuantity().add(targetQuantity));
         stockItemRepository.save(sourceStock);
@@ -145,6 +164,11 @@ public class ProductConversionService {
                 request.getSourceQuantity().negate(), request.getReason()));
         stockMovementRepository.save(buildMovement(conversion.getTargetProduct(), store, "CONVERSION_IN",
                 targetQuantity, request.getReason()));
+    }
+
+    private Optional<StockItem> lockProductAndStock(Product product, Store store) {
+        productRepository.findByIdForUpdate(product.getId()).orElseThrow(() -> new ApiException("Product not found"));
+        return stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId());
     }
 
     private StockItem createStockItem(Product product, Store store) {
@@ -185,12 +209,6 @@ public class ProductConversionService {
         return (product.getSaleUnit() != null && product.getSaleUnit().getId().equals(unit.getId()))
                 || (product.getPurchaseUnit() != null && product.getPurchaseUnit().getId().equals(unit.getId()))
                 || (product.getStockUnit() != null && product.getStockUnit().getId().equals(unit.getId()));
-    }
-
-    private Store resolveStore(Long storeId) {
-        Long resolvedStoreId = storeId != null ? storeId : 1L;
-        return storeRepository.findById(resolvedStoreId)
-                .orElseThrow(() -> new ApiException("Store not found"));
     }
 
     private ProductConversionDtos.ConversionResponse toResponse(ProductUnitConversion conversion) {

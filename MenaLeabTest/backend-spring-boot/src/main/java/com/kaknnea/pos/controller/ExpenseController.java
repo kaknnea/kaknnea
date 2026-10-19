@@ -17,16 +17,13 @@ public class ExpenseController {
     private final ExpenseService expenseService;
 
     private static final String READ_ACCESS =
-        "hasRole('OWNER') or hasRole('ADMIN') or hasRole('ACCOUNTANT') or hasRole('MANAGER') or hasRole('CASHIER') " +
-        "or hasAuthority('PERM_EXPENSE_MANAGE') or hasAuthority('PERM_EXPENSE_VIEW') or hasAuthority('PERM_ADMIN')";
+        "hasAnyAuthority('PERM_EXPENSE_MANAGE', 'PERM_EXPENSE_VIEW')";
 
     private static final String WRITE_ACCESS =
-        "hasRole('OWNER') or hasRole('ADMIN') or hasRole('MANAGER') " +
-        "or hasAuthority('PERM_EXPENSE_MANAGE') or hasAuthority('PERM_ADMIN')";
+        "hasAuthority('PERM_EXPENSE_MANAGE')";
 
     private static final String APPROVE_ACCESS =
-        "hasRole('OWNER') or hasRole('ADMIN') or hasRole('ACCOUNTANT') " +
-        "or hasAuthority('PERM_ADMIN')";
+        "hasAuthority('PERM_EXPENSE_APPROVE')";
 
     @GetMapping
     @PreAuthorize(READ_ACCESS)

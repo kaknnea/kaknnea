@@ -1,5 +1,9 @@
 # Incident Report: Production Env Mismatch (2026-06-07)
 
+> **Redaction note:** credential values that appeared in this document (database password, JWT signing secret and the former
+> development default) were replaced with `[REDACTED]` in this version. Redacting the current file does not remove them from
+> Git history. If any of them was ever active or reused anywhere, rotate it through the normal secret-management process.
+
 **Severity**: Critical  
 **Duration**: ~14 hours (13:52 UTC Jun 7 → 04:54 UTC Jun 8)  
 **Impact**: All users logged out, backend running with dev credentials  
@@ -43,8 +47,8 @@ Without `--env-file`, Docker Compose reads the default `.env` file, which contai
 | Variable | `.env` (dev — used) | `.env.prod` (should have used) |
 |----------|---------------------|-------------------------------|
 | `DB_USER` | `kaknnea` ❌ | `kaknnea_app` ✅ |
-| `DB_PASSWORD` | `kaknnea` ❌ | `Kpos_Db2024_Secure99` ✅ |
-| `JWT_SECRET` | `ChangeThisSecretInProd_32bytesminimum` ❌ | `KakNneaPosJwtProd...` ✅ |
+| `DB_PASSWORD` | `kaknnea` ❌ | `[REDACTED]` ✅ |
+| `JWT_SECRET` | `[REDACTED - former public development default]` ❌ | `[REDACTED]` ✅ |
 
 ### 2.2 Why It Was Silent
 
@@ -128,7 +132,7 @@ A manual SQL backup was taken before applying the fix:
 
 # ❌ WRONG — never do this manually:
 docker compose -f docker-compose.prod.yml up -d
-```0071731
+```
 
 
 The deploy script (`deploy-kaknnea-pos`) always:
@@ -153,8 +157,8 @@ docker inspect <container> --format '{{range .Config.Env}}{{println .}}{{end}}' 
 Expected output for production:
 ```
 DB_USER=kaknnea_app
-DB_PASSWORD=Kpos_Db2024_Secure99
-JWT_SECRET=KakNneaPosJwtProd2024SecretKeyForProductionUse512bits
+DB_PASSWORD=[REDACTED]
+JWT_SECRET=[REDACTED]
 ```
 
 **Rule 4: Never create temporary DB users as workaround**
@@ -188,7 +192,7 @@ docker-compose.prod.yml      ← Prod container definitions (has env_file: .env.
 ```bash
 # Manual backup before fix
 docker compose -f docker-compose.prod.yml --env-file .env.prod \
-  exec -T mysql mysqldump -u kaknnea_app -p'Kpos_Db2024_Secure99' kaknnea_pos \
+  exec -T mysql mysqldump -u kaknnea_app -p'[REDACTED]' kaknnea_pos \
   | gzip > /opt/kaknnea-backups/kaknnea_pos_pre_fix_$(date +%Y%m%d_%H%M%S).sql.gz
 
 # Restart backend with correct env

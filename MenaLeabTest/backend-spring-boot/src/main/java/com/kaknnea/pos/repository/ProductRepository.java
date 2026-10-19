@@ -5,13 +5,33 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
+        /**
+         * Row lock used to serialise stock-row creation for a product: two first-ever stock-ins for the same
+         * (store, product) cannot both see "no row" and both insert (a gap lock on a missing row would not stop that).
+         */
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select p from Product p where p.id = :id")
+        Optional<Product> findByIdForUpdate(@Param("id") Long id);
+
+        /**
+         * The product's current cost as a CURRENT read under the row lock. Scalar on purpose: an entity query returns the
+         * instance already held by the persistence context (possibly loaded before this transaction waited for the lock),
+         * and a plain read in REPEATABLE READ uses the transaction's snapshot; neither sees a receipt that committed meanwhile.
+         */
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select p.cost from Product p where p.id = :id")
+        Optional<java.math.BigDecimal> findCostForUpdate(@Param("id") Long id);
+
         java.util.Optional<Product> findFirstBySku(String sku);
 
         boolean existsBySku(String sku);

@@ -46,7 +46,7 @@ import com.kaknnea.pos.repository.ProductRepository;
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
-@WithMockUser(username = "owner@kaknnea.local", authorities = { "ROLE_OWNER", "PERM_SHIFT_MANAGE", "PERM_POS_SALE" })
+@WithMockUser(username = "owner@kaknnea.local", authorities = { "ROLE_OWNER", "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT" })
 class ActiveShiftSalesPagingIntegrationTest {
 
     private static final TypeReference<List<Map<String, Object>>> SALE_LIST = new TypeReference<>() {

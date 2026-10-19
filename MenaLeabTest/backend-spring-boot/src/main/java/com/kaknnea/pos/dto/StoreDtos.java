@@ -19,4 +19,11 @@ public class StoreDtos {
         private String address;
         private String phone;
     }
+
+    /** The minimum a transfer-destination picker needs: no address, phone or anything else about the store. */
+    @Data
+    public static class StoreDestinationResponse {
+        private Long id;
+        private String name;
+    }
 }

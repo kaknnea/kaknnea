@@ -81,11 +81,12 @@ public class AuthService {
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)
                 .collect(Collectors.toSet()));
-        if (roles.stream().anyMatch(role -> "OWNER".equals(role) || "ADMIN".equals(role) || "SYSTEM_ADMIN".equals(role))) {
+        // Only the OWNER role holds every permission. (ADMIN does not exist; SYSTEM_ADMIN administers but does not sell.)
+        if (roles.stream().anyMatch("OWNER"::equals)) {
             permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName).toList());
         }
         List<String> permissionList = List.copyOf(permissions);
-        String token = jwtUtil.generateToken(user.getEmail(), roles, permissionList, request.getTerminalId());
+        String token = jwtUtil.generateToken(user.getEmail(), roles, permissionList, request.getTerminalId(), user.getTokenVersion());
         AuthDtos.LoginResponse response = new AuthDtos.LoginResponse();
         response.setToken(token);
         AuthDtos.UserResponse userResponse = new AuthDtos.UserResponse();
@@ -121,16 +122,17 @@ public class AuthService {
         loginAuditRepository.save(audit);
     }
 
+    /**
+     * Containment: this public, unauthenticated endpoint used to return the reset token itself and to answer an unknown
+     * email with "User not found". It now does neither: it looks nobody up, creates and stores no token, and answers
+     * every request that reaches it identically (so the response says nothing about whether an account exists). No
+     * delivery channel exists yet, so email recovery is honestly reported as unavailable. The "token" field stays in the
+     * response shape, always null.
+     */
     public SecurityDtos.PasswordResetResponse requestPasswordReset(SecurityDtos.PasswordResetRequest request) {
-        User user = userRepository.findByEmail(request.getEmail()).orElseThrow(() -> new ApiException("User not found"));
-        var token = new com.kaknnea.pos.domain.PasswordResetToken();
-        token.setUser(user);
-        token.setToken(UUID.randomUUID().toString().replace("-", ""));
-        token.setExpiresAt(Instant.now().plusSeconds(30 * 60));
-        passwordResetTokenRepository.save(token);
         SecurityDtos.PasswordResetResponse resp = new SecurityDtos.PasswordResetResponse();
-        resp.setToken(token.getToken());
-        resp.setMessage("Reset token generated. Deliver via email/SMS in production.");
+        resp.setToken(null);
+        resp.setMessage("Password recovery by email is currently unavailable. Please contact an administrator.");
         return resp;
     }
 
@@ -142,6 +144,7 @@ public class AuthService {
         }
         User user = token.getUser();
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1); // every existing session of this user ends
         userRepository.save(user);
         token.setUsed(true);
         passwordResetTokenRepository.save(token);
@@ -160,6 +163,7 @@ public class AuthService {
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1); // every existing session of this user ends, including this one
         user.setFailedLoginAttempts(0);
         user.setLockoutUntil(null);
         userRepository.save(user);

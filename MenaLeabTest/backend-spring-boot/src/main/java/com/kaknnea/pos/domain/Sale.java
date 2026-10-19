@@ -288,6 +288,11 @@ public class Sale extends BaseEntity {
     @JoinColumn(name = "voided_by_id")
     private User voidedBy;
 
+    /** The manager whose approval let the void through; null when the voider held VOID_SALE or needed no approval (V175). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "void_approver_id")
+    private User voidApprover;
+
     /**
      * Staff review of a customer/waiter-submitted order — orthogonal to
      * {@link #status} (still HOLD/etc. throughout), so accepting/rejecting
@@ -327,6 +332,46 @@ public class Sale extends BaseEntity {
 
     @Column(name = "credit_issued_at")
     private Instant creditIssuedAt;
+
+    /**
+     * The instant this ticket became a financially recognised sale: the moment it was fully paid (PAID) or the credit
+     * was issued (CREDIT). {@code createdAt} is when the ticket was opened; this is when it became a sale, and it is the
+     * date the Daily Report counts the sale on. NULL for tickets that are not sales (DRAFT, HOLD, IN_PROGRESS, VOID).
+     *
+     * <p>Set once and never moved: a later refund, repayment or edit leaves it alone (see {@link #markCompleted}).
+     */
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
+    /** Records the completion instant the first time it is called; any later call (refund, repayment, edit) is a no-op. */
+    public void markCompleted(Instant at) {
+        if (this.completedAt == null && at != null) {
+            this.completedAt = at;
+        }
+    }
+
+    /**
+     * Safety net for every flow that flips the status to PAID / CREDIT (cart payments, credit collection, estimate
+     * conversion ...) without calling {@link #markCompleted} itself. It uses the business timestamps those flows already
+     * stamped - credit_issued_at first (a repaid credit sale was completed when the credit was issued, not when it was
+     * cleared), then paid_at - and only if neither exists falls back to this very save, which is the transition itself.
+     * It never overwrites a value, so a refund can never change it.
+     */
+    @PrePersist
+    @PreUpdate
+    void stampCompletedAt() {
+        if (completedAt != null || status == null) {
+            return;
+        }
+        switch (status) {
+            case "PAID", "CREDIT" ->
+                completedAt = creditIssuedAt != null ? creditIssuedAt : (paidAt != null ? paidAt : Instant.now());
+            case "REFUNDED", "PARTIALLY_REFUNDED" ->
+                completedAt = creditIssuedAt != null ? creditIssuedAt
+                        : (paidAt != null ? paidAt : (getCreatedAt() != null ? getCreatedAt() : Instant.now()));
+            default -> { }
+        }
+    }
 
     public Instant getCreditIssuedAt() { return creditIssuedAt; }
     public void setCreditIssuedAt(Instant v) { this.creditIssuedAt = v; }

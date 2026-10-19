@@ -33,7 +33,7 @@ public class ProductionRecipe extends BaseEntity {
     @JoinColumn(name = "output_product_id", nullable = false)
     private Product outputProduct;
 
-    @Column(name = "output_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "output_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal outputQuantity;
 
     @Column(nullable = false)

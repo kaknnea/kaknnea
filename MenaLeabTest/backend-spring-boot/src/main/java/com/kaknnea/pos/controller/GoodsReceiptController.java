@@ -18,19 +18,19 @@ public class GoodsReceiptController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public List<PurchasingWorkflowDtos.GoodsReceiptResponse> list() {
         return purchasingWorkflowService.listGoodsReceipts();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.GoodsReceiptResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getGoodsReceipt(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE')")
     public PurchasingWorkflowDtos.GoodsReceiptResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.GoodsReceiptRequest request) {
         return purchasingWorkflowService.createGoodsReceipt(request);

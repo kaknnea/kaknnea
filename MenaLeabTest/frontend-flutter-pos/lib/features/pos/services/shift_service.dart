@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
 import '../../../core/models/x_report_model.dart';
+import '../../../core/models/z_report_model.dart';
 import '../models/shift_model.dart';
 
 /// Abstract service for shift operations in POS.
@@ -61,6 +62,13 @@ abstract class ShiftService {
   /// The X Report of the shift this device / register is working with: a read-only snapshot calculated entirely
   /// by the server (`GET /api/shifts/x-report/current`). The register comes from the device's own context.
   Future<XReport> getCurrentXReport() => throw UnimplementedError();
+
+  /// The stored, immutable Z Report of a finalized shift (`GET /api/shifts/{id}/z-report`). Never a recalculation.
+  Future<ZReport> getZReport(int shiftId) => throw UnimplementedError();
+
+  /// The finalized shifts the caller may open as a Z Report (`GET /api/shifts/z-report/history`): their own shifts for
+  /// a cashier, any shift for a manager or report viewer. The server decides; this needs no shift-management right.
+  Future<List<ZReportListItem>> getZReportList() => throw UnimplementedError();
 
   /// All shifts (any status, any cashier/store) — requires
   /// PERM_SHIFT_MANAGE on the backend, unlike the other methods above.
@@ -148,6 +156,18 @@ class ApiShiftService extends ShiftService {
   Future<XReport> getCurrentXReport() async {
     final response = await api.get<Map<String, dynamic>>('/api/shifts/x-report/current');
     return XReport.fromJson(response);
+  }
+
+  @override
+  Future<ZReport> getZReport(int shiftId) async {
+    final response = await api.get<Map<String, dynamic>>('/api/shifts/$shiftId/z-report');
+    return ZReport.fromJson(response);
+  }
+
+  @override
+  Future<List<ZReportListItem>> getZReportList() async {
+    final response = await api.get<List<dynamic>>('/api/shifts/z-report/history');
+    return response.map((e) => ZReportListItem.fromJson(e as Map<String, dynamic>)).toList(growable: false);
   }
 
   @override

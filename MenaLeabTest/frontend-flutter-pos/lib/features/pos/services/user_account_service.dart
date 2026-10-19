@@ -6,6 +6,10 @@ abstract class UserAccountService {
   Future<List<UserAccountResponse>> listUsers();
   Future<UserAccountResponse> createUser(UserAccountCreateRequest request);
   Future<UserAccountResponse> setUserStatus(int id, bool active);
+
+  /// Gives the user exactly one role (`PUT /api/users/{id}/roles`); the server audits it and refuses what it must.
+  Future<UserAccountResponse> assignRole(int id, String role, {String? reason}) =>
+      throw UnimplementedError('assignRole');
 }
 
 class ApiUserAccountService extends UserAccountService {
@@ -28,6 +32,18 @@ class ApiUserAccountService extends UserAccountService {
     final response = await _api.post<Map<String, dynamic>>(
       '/api/users',
       data: request.toJson(),
+    );
+    return UserAccountResponse.fromJson(response);
+  }
+
+  @override
+  Future<UserAccountResponse> assignRole(int id, String role, {String? reason}) async {
+    final response = await _api.put<Map<String, dynamic>>(
+      '/api/users/$id/roles',
+      data: {
+        'roles': [role],
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
     );
     return UserAccountResponse.fromJson(response);
   }

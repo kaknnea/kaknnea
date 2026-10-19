@@ -1,0 +1,75 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/register_option.dart';
+import 'api_service.dart';
+
+/// One store from `GET /api/stores`.
+class StoreRecord {
+  const StoreRecord({required this.id, required this.name, this.address, this.phone});
+
+  final int id;
+  final String name;
+  final String? address;
+  final String? phone;
+
+  factory StoreRecord.fromJson(Map<String, dynamic> json) => StoreRecord(
+        id: (json['id'] as num).toInt(),
+        name: json['name'] as String? ?? '',
+        address: json['address'] as String?,
+        phone: json['phone'] as String?,
+      );
+}
+
+/// Stores and registers: the setup an owner or manager does once (Settings -> Stores & Registers).
+/// The backend is the authority on who may do what (`/api/stores`: PERM_STORE_MANAGE; `/api/registers`:
+/// OWNER, MANAGER, ADMIN, PERM_SHIFT_MANAGE or PERM_SETTINGS_MANAGE); a refused call comes back as an [ApiException].
+class StoreAdminService {
+  StoreAdminService(this._api);
+  final ApiService _api;
+
+  Future<List<StoreRecord>> listStores() async {
+    final json = await _api.get<List<dynamic>>('/api/stores');
+    return json.map((e) => StoreRecord.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<StoreRecord> createStore({required String name, String? address, String? phone}) async {
+    final json = await _api.post<Map<String, dynamic>>('/api/stores', data: _storeBody(name, address, phone));
+    return StoreRecord.fromJson(json);
+  }
+
+  Future<StoreRecord> updateStore(int id, {required String name, String? address, String? phone}) async {
+    final json = await _api.put<Map<String, dynamic>>('/api/stores/$id', data: _storeBody(name, address, phone));
+    return StoreRecord.fromJson(json);
+  }
+
+  Future<List<RegisterOption>> listRegisters() async {
+    final json = await _api.get<List<dynamic>>('/api/registers');
+    return json.map((e) => RegisterOption.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<RegisterOption> createRegister({required int storeId, required String code, required String name}) async {
+    final json = await _api.post<Map<String, dynamic>>(
+      '/api/registers',
+      data: <String, dynamic>{'storeId': storeId, 'code': code, 'name': name},
+    );
+    return RegisterOption.fromJson(json);
+  }
+
+  /// Renames and/or (de)activates a register; a field left null is not changed.
+  Future<RegisterOption> updateRegister(int id, {String? name, bool? active}) async {
+    final json = await _api.put<Map<String, dynamic>>(
+      '/api/registers/$id',
+      data: <String, dynamic>{if (name != null) 'name': name, if (active != null) 'active': active},
+    );
+    return RegisterOption.fromJson(json);
+  }
+
+  static Map<String, dynamic> _storeBody(String name, String? address, String? phone) => <String, dynamic>{
+        'name': name,
+        if (address != null && address.isNotEmpty) 'address': address,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+      };
+}
+
+final Provider<StoreAdminService> storeAdminServiceProvider =
+    Provider<StoreAdminService>((final Ref ref) => StoreAdminService(ref.watch(apiServiceProvider)));

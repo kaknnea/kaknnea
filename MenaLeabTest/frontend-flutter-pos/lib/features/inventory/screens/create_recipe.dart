@@ -5,6 +5,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../models/production_models.dart';
@@ -91,7 +92,12 @@ class _CreateRecipeState extends ConsumerState<CreateRecipe> {
       );
       return;
     }
-    if (outputQty == null || outputQty <= 0) {
+    if (outputQty == null ||
+        outputQty <= 0 ||
+        checkQuantityText(_outputQtyCtl.text,
+                allowsFraction: _outputProduct?.stockUnitAllowsFraction ?? true,
+                requirePositive: true) !=
+            null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.createRecipeEnterValidQuantity), backgroundColor: PosTheme.errorRed),
       );
@@ -100,9 +106,23 @@ class _CreateRecipeState extends ConsumerState<CreateRecipe> {
 
     final lines = <RecipeLine>[];
     for (final c in _components) {
-      final qty = double.tryParse(c.qtyCtl.text.trim());
-      if (c.product == null || qty == null || qty <= 0) continue;
-      lines.add(RecipeLine(componentProductId: c.product!.id, componentQuantity: qty));
+      final product = c.product;
+      if (product == null) continue;
+      final issue = checkQuantityText(
+        c.qtyCtl.text,
+        allowsFraction: product.stockUnitAllowsFraction,
+        requirePositive: true,
+      );
+      if (issue != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('${product.localizedName(ref.read(appLanguageProvider))}: ${quantityIssueMessage(context, issue)}'),
+              backgroundColor: PosTheme.errorRed),
+        );
+        return;
+      }
+      final qty = double.parse(c.qtyCtl.text.trim());
+      lines.add(RecipeLine(componentProductId: product.id, componentQuantity: qty));
     }
     if (lines.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -190,6 +210,10 @@ class _CreateRecipeState extends ConsumerState<CreateRecipe> {
             controller: _outputQtyCtl,
             decoration: InputDecoration(labelText: context.l10n.createRecipeOutputQtyLabel, border: const OutlineInputBorder()),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: quantityInputFormatters(allowsFraction: _outputProduct?.stockUnitAllowsFraction ?? true),
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: (v) => validateQuantityField(context, v,
+                allowsFraction: _outputProduct?.stockUnitAllowsFraction ?? true, requirePositive: true),
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -248,6 +272,10 @@ class _CreateRecipeState extends ConsumerState<CreateRecipe> {
               controller: comp.qtyCtl,
               decoration: InputDecoration(labelText: context.l10n.cartQty, border: const OutlineInputBorder(), isDense: true),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: quantityInputFormatters(allowsFraction: comp.product?.stockUnitAllowsFraction ?? true),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) => validateQuantityField(context, v,
+                  allowsFraction: comp.product?.stockUnitAllowsFraction ?? true, requirePositive: true),
             ),
           ),
           IconButton(

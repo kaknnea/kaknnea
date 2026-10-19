@@ -63,6 +63,16 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
     state = const AsyncValue.data(null);
   }
 
+  /// Replaces the signed-in user (fresh permissions from GET /api/auth/me) and keeps the cached copy in step.
+  /// Ignored when nobody is signed in or the user is a different account.
+  Future<void> updateUser(final User fresh) async {
+    final User? current = state.valueOrNull;
+    if (current == null || current.id != fresh.id) return;
+    if (current == fresh) return;
+    await _authService.saveUser(fresh);
+    state = AsyncValue.data(fresh);
+  }
+
   Future<void> refreshUser() async {
     try {
       final user = await _authService.getCurrentUser();
@@ -88,6 +98,10 @@ final Provider<User?> currentUserProvider = Provider<User?>(
       .watch(authProvider)
       .maybeWhen(data: (final User? user) => user, orElse: () => null),
 );
+
+/// True after the server ended the session on purpose (401 SESSION_REVOKED); the login screen shows why, until the next sign-in.
+final StateProvider<bool> sessionEndedNoticeProvider =
+    StateProvider<bool>((final Ref<bool> ref) => false);
 
 final Provider<bool> isAuthenticatedProvider = Provider<bool>(
   (final Ref<bool> ref) => ref.watch(currentUserProvider) != null,

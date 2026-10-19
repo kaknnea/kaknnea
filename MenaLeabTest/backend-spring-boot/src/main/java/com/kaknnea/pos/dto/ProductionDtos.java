@@ -127,7 +127,7 @@ public class ProductionDtos {
     public static class AvailabilityCheckRequest {
         @NotNull
         private Long recipeId;
-        @NotNull
+        /** Optional: when absent the caller's single permitted store is used. */
         private Long storeId;
         @NotNull
         private BigDecimal producedQuantity;

@@ -68,7 +68,7 @@ class LoyaltyPointsHistoryPagingIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_LOYALTY_MANAGE", "PERM_CUSTOMER_MANAGE", "PERM_POS_SALE"
+            "PERM_LOYALTY_MANAGE", "PERM_CUSTOMER_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"
     })
     void pointsHistory_canBePagedNewestFirst_keepsTheFullBalance_andUnpagedStillReturnsEverything()
             throws Exception {

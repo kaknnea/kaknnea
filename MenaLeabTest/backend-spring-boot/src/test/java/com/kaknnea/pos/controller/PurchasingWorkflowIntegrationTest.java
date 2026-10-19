@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
@@ -33,12 +34,20 @@ import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.SupplierInvoiceRepository;
 import com.kaknnea.pos.repository.SupplierRepository;
 import com.kaknnea.pos.repository.UnitRepository;
+import com.kaknnea.pos.service.EmailService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
 class PurchasingWorkflowIntegrationTest {
+    @Autowired
+    private org.springframework.context.ApplicationContext applicationContext;
+
+    /** Sending a purchase order emails the supplier; the suite must never open a real mail connection. */
+    @MockBean
+    private EmailService emailService;
+
 
     @Autowired
     private MockMvc mockMvc;
@@ -365,6 +374,9 @@ class PurchasingWorkflowIntegrationTest {
         mockMvc.perform(post("/api/purchase-orders/" + purchaseOrderId + "/send"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sentAt").isNotEmpty());
+
+        org.mockito.Mockito.verify(emailService).sendPurchaseOrder(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -470,7 +482,10 @@ class PurchasingWorkflowIntegrationTest {
         store.setName(name);
         store.setAddress("Phnom Penh");
         store.setPhone("+855000000");
-        return storeRepository.save(store);
+        Store saved = storeRepository.save(store);
+        // goods receipts are authorized against the order's store: the seeded users must be members of this new one
+        SeededUsersStoreAccess.grantAll(applicationContext);
+        return saved;
     }
 
     private Product createPurchasableTrackedProduct(String sku, String name) {

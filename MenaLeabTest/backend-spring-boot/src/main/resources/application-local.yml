@@ -2,6 +2,6 @@ app:
   cors:
     allowed-origins: "*"
   security:
-    permit-all: true
+    permit-all: false
   dev:
-    disable-auth: true
+    disable-auth: false

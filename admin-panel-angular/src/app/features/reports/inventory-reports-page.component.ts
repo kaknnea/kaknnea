@@ -573,7 +573,7 @@ export class InventoryReportsPageComponent {
       case 'fast-slow':
         return [{ key: 'product', labelKey: 'reports.inventory.col_product' }, { key: 'soldQty', labelKey: 'reports.inventory.col_sold_qty', align: 'right' }, { key: 'quantity', labelKey: 'reports.inventory.col_current_stock', align: 'right' }, { key: 'avgDailySales', labelKey: 'reports.inventory.col_avg_daily_sales', align: 'right' }, { key: 'turnover', labelKey: 'reports.inventory.col_turnover', align: 'right' }, { key: 'movementType', labelKey: 'reports.inventory.col_movement_type', align: 'center' }, { key: 'recommendation', labelKey: 'reports.inventory.col_recommendation' }];
       case 'variance':
-        return [{ key: 'product', labelKey: 'reports.inventory.col_product' }, { key: 'warehouse', labelKey: 'reports.inventory.col_warehouse' }, { key: 'systemQty', labelKey: 'reports.inventory.col_system_qty', align: 'right' }, { key: 'countedQty', labelKey: 'reports.inventory.col_counted_qty', align: 'right' }, { key: 'difference', labelKey: 'reports.inventory.col_difference', align: 'right' }, { key: 'varianceValue', labelKey: 'reports.inventory.col_variance_value', align: 'right' }, { key: 'status', labelKey: 'reports.inventory.col_status', align: 'center' }];
+        return [{ key: 'product', labelKey: 'reports.inventory.col_product' }, { key: 'warehouse', labelKey: 'reports.inventory.col_warehouse' }, { key: 'systemQty', labelKey: 'reports.inventory.col_system_qty', align: 'right' }, { key: 'expectedAtCount', labelKey: 'reports.inventory.col_expected_at_count', align: 'right' }, { key: 'countedQty', labelKey: 'reports.inventory.col_counted_qty', align: 'right' }, { key: 'difference', labelKey: 'reports.inventory.col_difference', align: 'right' }, { key: 'appliedVariance', labelKey: 'reports.inventory.col_applied_variance', align: 'right' }, { key: 'varianceValue', labelKey: 'reports.inventory.col_variance_value', align: 'right' }, { key: 'status', labelKey: 'reports.inventory.col_status', align: 'center' }];
       case 'transfer':
         return [{ key: 'date', labelKey: 'reports.inventory.col_date' }, { key: 'reference', labelKey: 'reports.inventory.col_reference' }, { key: 'product', labelKey: 'reports.inventory.col_product' }, { key: 'fromWarehouse', labelKey: 'reports.inventory.col_from' }, { key: 'toWarehouse', labelKey: 'reports.inventory.col_to' }, { key: 'quantity', labelKey: 'reports.inventory.col_quantity', align: 'right' }, { key: 'status', labelKey: 'reports.inventory.col_status', align: 'center' }];
       default:
@@ -629,7 +629,9 @@ export class InventoryReportsPageComponent {
       case 'recommendation': return row.recommendation || '-';
       case 'systemQty': return this.formatNumber(Number(row.systemQty ?? row.expectedQuantity ?? row.quantity ?? 0));
       case 'countedQty': return this.formatNumber(Number(row.countedQty ?? row.countedQuantity ?? 0));
-      case 'difference': return this.formatNumber(Number(row.difference ?? row.varianceQuantity ?? 0));
+      case 'difference': return this.formatNumber(Number(row.difference ?? row.varianceQuantity ?? row.variance ?? 0));
+      case 'expectedAtCount': return row.expectedAtCount == null ? '-' : this.formatNumber(Number(row.expectedAtCount));
+      case 'appliedVariance': return row.appliedVariance == null ? '-' : this.formatNumber(Number(row.appliedVariance));
       case 'varianceValue': return this.formatMoney(Number(row.varianceValue || row.value || 0));
       case 'fromWarehouse': return row.fromWarehouse || '-';
       case 'toWarehouse': return row.toWarehouse || '-';

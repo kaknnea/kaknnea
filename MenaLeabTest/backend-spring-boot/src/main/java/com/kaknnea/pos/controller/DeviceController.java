@@ -13,7 +13,7 @@ import java.util.List;
 @RequestMapping("/api/devices")
 public class DeviceController {
 
-    private static final String MANAGE = "hasAnyRole('OWNER', 'MANAGER', 'ADMIN') or hasAuthority('PERM_SHIFT_MANAGE')";
+    private static final String MANAGE = "hasAnyAuthority('PERM_SHIFT_MANAGE', 'PERM_SETTINGS_MANAGE')";
 
     private final DeviceService deviceService;
 

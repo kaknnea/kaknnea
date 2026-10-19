@@ -2,18 +2,26 @@ package com.kaknnea.pos.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.CustomerCreditOpeningBalance;
 import com.kaknnea.pos.domain.Payment;
+import com.kaknnea.pos.domain.Register;
 import com.kaknnea.pos.domain.Sale;
+import com.kaknnea.pos.domain.Shift;
+import com.kaknnea.pos.domain.Store;
+import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.CreditCollectionDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.CustomerAdjustmentRepository;
@@ -23,8 +31,10 @@ import com.kaknnea.pos.repository.CustomerCreditOpeningBalanceRepository;
 import com.kaknnea.pos.repository.CustomerRepository;
 import com.kaknnea.pos.repository.PaymentRepository;
 import com.kaknnea.pos.repository.SaleRepository;
+import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.TransactionRepository;
+import com.kaknnea.pos.util.SecurityUtil;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -32,7 +42,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -67,6 +79,8 @@ class CreditCollectionServiceTest {
     private com.kaknnea.pos.repository.UserRepository userRepository;
     @Mock
     private com.kaknnea.pos.repository.BusinessSettingsRepository businessSettingsRepository;
+    @Mock
+    private ShiftRepository shiftRepository;
 
     private CreditCollectionService service;
 
@@ -87,6 +101,7 @@ class CreditCollectionServiceTest {
         ReflectionTestUtils.setField(service, "loyaltyService", loyaltyService);
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "businessSettingsRepository", businessSettingsRepository);
+        ReflectionTestUtils.setField(service, "shiftRepository", shiftRepository);
         // resolveShiftForCollection() falls back to "is a shift required at all"
         // only once it can't find the actor's own open shift — SecurityUtil
         // has no authenticated user in a plain unit test, so it always takes
@@ -186,7 +201,8 @@ class CreditCollectionServiceTest {
 
         assertNotNull(response);
         assertEquals(99L, response.getPaymentId());
-        assertEquals("PAY-00099", response.getReferenceNumber());
+        // Payment references are formatted PAY-YYYY-NNNNN (DocumentNumberUtil.format), the year being the current one.
+        assertTrue(response.getReferenceNumber().matches("PAY-\\d{4}-00099"), response.getReferenceNumber());
         verify(paymentRepository, never()).save(any(Payment.class));
     }
 
@@ -468,5 +484,154 @@ class CreditCollectionServiceTest {
 
         ApiException exception = assertThrows(ApiException.class, () -> service.createAdjustment(1L, request));
         assertTrue(exception.getMessage().contains("cannot exceed"));
+    }
+
+    // ── store attribution of a customer-level collection ────────────────
+
+    private static Store storeOf(long id) {
+        Store store = new Store();
+        store.setId(id);
+        return store;
+    }
+
+    private static Shift shiftOf(long id, Store store, Register register) {
+        Shift shift = new Shift();
+        shift.setId(id);
+        shift.setStatus("OPEN");
+        shift.setStore(store);
+        shift.setRegister(register);
+        return shift;
+    }
+
+    private static Register registerOf(long id, Store store) {
+        Register register = new Register();
+        ReflectionTestUtils.setField(register, "id", id);
+        register.setStore(store);
+        return register;
+    }
+
+    /** A 10.00 card collection on credit sale 22, as "tester", whose only open shift is {@code operatorShift} (or none). */
+    private Payment collectAs(Shift operatorShift) {
+        Sale creditSale = new Sale();
+        creditSale.setId(22L);
+        creditSale.setCustomer(customer);
+        creditSale.setSaleNumber("INV-22");
+        creditSale.setStatus("CREDIT");
+        creditSale.setGrandTotal(new BigDecimal("50.00"));
+        creditSale.setPaidAmount(new BigDecimal("40.00"));
+        when(paymentRepository.findByReferenceNumber("COLLECT-1-STORE-001")).thenReturn(Optional.empty());
+        when(openingBalanceRepository.findByCustomerIdAndRemainingAmountGreaterThanOrderByCreatedAtAsc(
+                1L, BigDecimal.ZERO)).thenReturn(List.of());
+        when(saleRepository.findByCustomerIdAndStatusOrderByCreditDueAtAscCreatedAtAsc(1L, "CREDIT"))
+                .thenReturn(List.of(creditSale));
+        when(saleRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(creditSale));
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> {
+            Payment saved = invocation.getArgument(0);
+            saved.setId(800L);
+            return saved;
+        });
+        // several stores exist: a first-store fallback would have something to pick
+        lenient().when(storeRepository.findAll()).thenReturn(List.of(storeOf(1L), storeOf(2L)));
+
+        CreditCollectionDtos.AllocationInput saleInput = new CreditCollectionDtos.AllocationInput();
+        saleInput.setTargetType("SALE");
+        saleInput.setSaleId(22L);
+        saleInput.setAllocatedAmount(new BigDecimal("10.00"));
+        CreditCollectionDtos.CollectRequest request = new CreditCollectionDtos.CollectRequest();
+        request.setAmount(new BigDecimal("10.00"));
+        request.setPaymentMethod("CARD"); // no drawer event, so no cash-event wiring is needed here
+        request.setIdempotencyKey("STORE-001");
+        request.setAllocations(List.of(saleInput));
+
+        try (MockedStatic<SecurityUtil> sec = mockStatic(SecurityUtil.class)) {
+            sec.when(SecurityUtil::currentUsername).thenReturn("tester");
+            User operator = new User();
+            operator.setId(7L);
+            when(userRepository.findByEmail("tester")).thenReturn(Optional.of(operator));
+            if (operatorShift != null) {
+                when(shiftRepository.findByOpenedByIdAndStatus(7L, "OPEN")).thenReturn(List.of(operatorShift));
+                when(shiftRepository.lockStatusById(operatorShift.getId())).thenReturn("OPEN");
+            }
+            service.collect(1L, request);
+        }
+
+        ArgumentCaptor<Payment> captor = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(captor.capture());
+        verify(storeRepository, never()).findAll();
+        // the collection itself is unchanged by where it is booked
+        assertEquals("PAID", creditSale.getStatus());
+        verify(transactionRepository).save(any(com.kaknnea.pos.domain.Transaction.class));
+        verify(allocationRepository).save(any(com.kaknnea.pos.domain.CustomerCreditAllocation.class));
+        return captor.getValue();
+    }
+
+    @Test
+    void collect_bookedToTheReceivingShiftsStore_andNeverAFirstStore() {
+        Store shiftStore = storeOf(2L);
+
+        Payment payment = collectAs(shiftOf(70L, shiftStore, registerOf(4L, storeOf(1L))));
+
+        assertSame(shiftStore, payment.getStore(), "the shift's own store wins over its register's");
+        assertEquals(70L, payment.getShift().getId());
+    }
+
+    @Test
+    void collect_whenTheShiftHasNoStore_isBookedToItsRegistersStore() {
+        Store registerStore = storeOf(2L);
+
+        Payment payment = collectAs(shiftOf(70L, null, registerOf(4L, registerStore)));
+
+        assertSame(registerStore, payment.getStore());
+    }
+
+    @Test
+    void collect_whenNeitherShiftNorRegisterHasAStore_leavesTheStoreNull_inAMultiStoreInstall() {
+        Payment payment = collectAs(shiftOf(70L, null, null));
+
+        assertNull(payment.getStore(), "an unknown store stays null, never the first of the two stores");
+        assertEquals(70L, payment.getShift().getId());
+    }
+
+    @Test
+    void collect_whenAShiftHasARegisterWithoutAStore_leavesTheStoreNull() {
+        Payment payment = collectAs(shiftOf(70L, null, registerOf(4L, null)));
+
+        assertNull(payment.getStore());
+    }
+
+    @Test
+    void collect_withNoShiftWhereNoneIsRequired_leavesTheStoreNull() {
+        // setUp(): require_shift_for_sales is OFF, and the caller has no open shift
+        Payment payment = collectAs(null);
+
+        assertNull(payment.getShift());
+        assertNull(payment.getStore(), "no shift and no reliable store: null, not an arbitrary store");
+    }
+
+    @Test
+    void collect_whenAShiftIsRequiredAndNoneIsOpen_isRejectedWithoutAnyWrite() {
+        com.kaknnea.pos.domain.BusinessSettings required = new com.kaknnea.pos.domain.BusinessSettings();
+        required.setRequireShiftForSales(true);
+        lenient().when(businessSettingsRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(required));
+        lenient().when(storeRepository.findAll()).thenReturn(List.of(storeOf(1L), storeOf(2L)));
+        CreditCollectionDtos.CollectRequest request = new CreditCollectionDtos.CollectRequest();
+        request.setAmount(new BigDecimal("10.00"));
+        request.setPaymentMethod("CARD");
+        request.setIdempotencyKey("STORE-002");
+
+        try (MockedStatic<SecurityUtil> sec = mockStatic(SecurityUtil.class)) {
+            sec.when(SecurityUtil::currentUsername).thenReturn("tester");
+            User operator = new User();
+            operator.setId(7L);
+            when(userRepository.findByEmail("tester")).thenReturn(Optional.of(operator));
+            when(shiftRepository.findByOpenedByIdAndStatus(7L, "OPEN")).thenReturn(List.of());
+
+            ApiException e = assertThrows(ApiException.class, () -> service.collect(1L, request));
+
+            assertEquals("Open a shift before collecting customer payments", e.getMessage());
+        }
+        verify(paymentRepository, never()).save(any(Payment.class));
+        verifyNoInteractions(transactionRepository, allocationRepository, saleRepository, openingBalanceRepository);
+        verify(storeRepository, never()).findAll();
     }
 }

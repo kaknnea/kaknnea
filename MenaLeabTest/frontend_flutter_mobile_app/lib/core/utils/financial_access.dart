@@ -1,33 +1,30 @@
 import '../models/auth_models.dart';
+import 'permissions.dart';
 
-/// Who sees the financial screens. These mirror the backend's own
-/// `@PreAuthorize` rules (the backend stays the authority; this only keeps
-/// staff from seeing a tile that would answer 403).
+/// Who sees the financial screens. These mirror the backend's own `@PreAuthorize` rules (the backend stays the authority; this
+/// only keeps staff from seeing a tile that would answer 403). Permissions only: no role name is consulted.
 ///
-/// Viewing and managing are separate: an accountant may read every financial
-/// report without being able to add, edit or delete an expense.
+/// Viewing and managing are separate: an accountant may read every financial report without being able to add, edit or delete an
+/// expense. Cost figures (profit, COGS, purchase cost, valuation, item cost) need `COST_VIEW`.
 class FinancialAccess {
   const FinancialAccess._();
 
-  static bool _hasRole(User? user, Set<String> roles) =>
-      user != null && user.roles.any(roles.contains);
-
-  static bool _hasPermission(User? user, String permission) =>
-      user?.permissions?.contains(permission) ?? false;
-
-  /// Profit & Loss, Income, COGS, Gross Profit, Purchase cost and the
-  /// Expenses / Other income lists: `REPORTS_VIEW`, or OWNER / MANAGER.
+  /// Sales and income reports: `REPORTS_VIEW`.
   static bool canViewFinancialReports(User? user) =>
-      _hasPermission(user, 'REPORTS_VIEW') ||
-      _hasRole(user, const {'OWNER', 'MANAGER'});
+      Permissions.has(user, 'REPORTS_VIEW');
 
-  /// Add / edit / delete an expense: OWNER, ADMIN, MANAGER or `EXPENSE_MANAGE`.
+  /// Anything that shows what an item COST us: profit & loss, COGS, purchase cost, inventory valuation, the cost column.
+  static bool canViewCost(User? user) => Permissions.has(user, 'COST_VIEW');
+
+  /// Read the expenses and other-income lists: `EXPENSE_VIEW` or `EXPENSE_MANAGE`.
+  static bool canViewExpenses(User? user) =>
+      Permissions.hasAny(user, const ['EXPENSE_VIEW', 'EXPENSE_MANAGE']);
+
+  /// Add / edit / delete an expense: `EXPENSE_MANAGE`.
   static bool canManageExpenses(User? user) =>
-      _hasPermission(user, 'EXPENSE_MANAGE') ||
-      _hasRole(user, const {'OWNER', 'ADMIN', 'MANAGER'});
+      Permissions.has(user, 'EXPENSE_MANAGE');
 
-  /// Add / edit / delete other income: as expenses, and ACCOUNTANT too.
+  /// Add / edit / delete other income: `EXPENSE_MANAGE` as well.
   static bool canManageOtherIncome(User? user) =>
-      _hasPermission(user, 'EXPENSE_MANAGE') ||
-      _hasRole(user, const {'OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'});
+      Permissions.has(user, 'EXPENSE_MANAGE');
 }

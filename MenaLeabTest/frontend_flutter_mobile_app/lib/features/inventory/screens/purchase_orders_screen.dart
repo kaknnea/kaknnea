@@ -11,11 +11,13 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
+import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_purchase_order.dart';
 import 'receive_goods_dialog.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -95,7 +97,11 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
   /// Receive Goods: pick what arrived, post the goods receipt (this is what
   /// actually adds the stock), then the list reloads with the new status.
   Future<void> _receiveGoods(PurchaseOrder order) async {
-    final result = await showReceiveGoodsDialog(context, order);
+    final wholeOnly = {
+      for (final product in ref.read(productsProvider).products)
+        if (!product.stockUnitAllowsFraction) product.id,
+    };
+    final result = await showReceiveGoodsDialog(context, order, wholeOnlyProductIds: wholeOnly);
     if (result == null || !mounted) return;
     try {
       final reference = await ref
@@ -222,9 +228,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
           (line) => [
             line.productNameEn ??
                 l10n.reportsProductFallback('${line.productId}'),
-            line.quantity.toStringAsFixed(
-              line.quantity.truncateToDouble() == line.quantity ? 0 : 2,
-            ),
+            formatQuantity(line.quantity),
             formatAmount(line.unitCost, currencyCode),
             formatAmount(
               line.lineTotal ?? line.quantity * line.unitCost,

@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import com.kaknnea.pos.testsupport.AsSeededRole;
 import com.jayway.jsonpath.JsonPath;
 import com.kaknnea.pos.domain.Category;
 import com.kaknnea.pos.domain.Product;
@@ -137,7 +138,7 @@ class HeldTicketLifecycleRegressionTest {
     // ── NEW -> HOLD -> RESUME -> IN_PROGRESS -> HOLD ────────────────────────
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", roles = "CASHIER")
+    @AsSeededRole(value = "CASHIER", username = "cashier@kaknnea.local")
     void newTicket_hold_resume_inProgress_reHold() throws Exception {
         long ticketId = holdNewTicket(coffee);
 
@@ -161,7 +162,7 @@ class HeldTicketLifecycleRegressionTest {
     // ── IN_PROGRESS -> PAY -> PAID ───────────────────────────────────────────
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void inProgress_pay_paid() throws Exception {
         long ticketId = holdNewTicket(coffee);
         mockMvc.perform(patch("/api/pos/open-tickets/{id}", ticketId)
@@ -189,7 +190,7 @@ class HeldTicketLifecycleRegressionTest {
     // ── IN_PROGRESS -> CLEAR/CANCEL (put back on hold) -> HOLD ──────────────
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", roles = "CASHIER")
+    @AsSeededRole(value = "CASHIER", username = "cashier@kaknnea.local")
     void inProgress_clear_backToHold_itemsIntact() throws Exception {
         long ticketId = holdNewTicket(coffee);
         mockMvc.perform(patch("/api/pos/open-tickets/{id}", ticketId)
@@ -209,7 +210,7 @@ class HeldTicketLifecycleRegressionTest {
     // ── VOID -> RESTORE -> HOLD -> RESUME -> empty -> add item -> HOLD ──────
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void void_restore_resumeWhileEmpty_thenAddItem_holdSucceeds() throws Exception {
         long ticketId = holdNewTicket(coffee);
 
@@ -259,7 +260,7 @@ class HeldTicketLifecycleRegressionTest {
     // ── Auto-void ────────────────────────────────────────────────────────────
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", roles = "CASHIER")
+    @AsSeededRole(value = "CASHIER", username = "cashier@kaknnea.local")
     void hold_deletingTheLastItem_autoVoids() throws Exception {
         long ticketId = holdNewTicket(coffee);
 
@@ -271,7 +272,7 @@ class HeldTicketLifecycleRegressionTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", roles = "CASHIER")
+    @AsSeededRole(value = "CASHIER", username = "cashier@kaknnea.local")
     void hold_alreadyEmpty_reSaving_doesNotAutoVoid() throws Exception {
         // A ticket held with zero items in the first place (not the
         // NON-EMPTY -> EMPTY case above).
@@ -295,7 +296,7 @@ class HeldTicketLifecycleRegressionTest {
     // ── Stale recovery ───────────────────────────────────────────────────────
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", roles = "CASHIER")
+    @AsSeededRole(value = "CASHIER", username = "cashier@kaknnea.local")
     void staleRecovery_recentActivity_staysInProgress() throws Exception {
         long ticketId = holdNewTicket(coffee);
         mockMvc.perform(patch("/api/pos/open-tickets/{id}", ticketId)
@@ -313,7 +314,7 @@ class HeldTicketLifecycleRegressionTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", roles = "CASHIER")
+    @AsSeededRole(value = "CASHIER", username = "cashier@kaknnea.local")
     void staleRecovery_staleActivity_releasesToHold_itemsIntact() throws Exception {
         long ticketId = holdNewTicket(cake);
         mockMvc.perform(patch("/api/pos/open-tickets/{id}", ticketId)
@@ -337,7 +338,7 @@ class HeldTicketLifecycleRegressionTest {
 
         mockMvc.perform(post("/api/pos/open-tickets/{id}/release", ticketId)
                         .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
-                                .user("manager@kaknnea.local").roles("MANAGER")))
+                                .user("manager@kaknnea.local").authorities(java.util.Arrays.stream(com.kaknnea.pos.testsupport.TestAuthorities.expand("ROLE_MANAGER")).map(org.springframework.security.core.authority.SimpleGrantedAuthority::new).toList())))
                 .andExpect(status().isBadRequest()); // already HOLD, not IN_PROGRESS — no double-release
     }
 }

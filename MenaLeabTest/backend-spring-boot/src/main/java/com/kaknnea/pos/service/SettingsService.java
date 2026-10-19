@@ -922,6 +922,10 @@ public class SettingsService {
         r.setLoyaltyEarnRate(s.getLoyaltyEarnRate());
         r.setLoyaltyMinRedeemPoints(s.getLoyaltyMinRedeemPoints());
         r.setLoyaltyCombinedRedeemEnabled(s.isLoyaltyCombinedRedeemEnabled());
+        r.setDiscountLimitPercent(s.getDiscountLimitPercent());
+        r.setCashOutLimit(s.getCashOutLimit());
+        r.setRefundApprovalLimit(s.getRefundApprovalLimit());
+        r.setCurrency(s.getCurrency());
         return r;
     }
 
@@ -947,6 +951,24 @@ public class SettingsService {
         if (request.getLoyaltyEarnRate() != null) s.setLoyaltyEarnRate(request.getLoyaltyEarnRate());
         if (request.getLoyaltyMinRedeemPoints() != null) s.setLoyaltyMinRedeemPoints(request.getLoyaltyMinRedeemPoints());
         if (request.getLoyaltyCombinedRedeemEnabled() != null) s.setLoyaltyCombinedRedeemEnabled(request.getLoyaltyCombinedRedeemEnabled());
+        if (request.getDiscountLimitPercent() != null) {
+            if (request.getDiscountLimitPercent().signum() < 0 || request.getDiscountLimitPercent().compareTo(new java.math.BigDecimal("100")) > 0) {
+                throw new com.kaknnea.pos.exception.ApiException("The discount limit must be between 0 and 100 percent");
+            }
+            s.setDiscountLimitPercent(request.getDiscountLimitPercent());
+        }
+        if (request.getCashOutLimit() != null) {
+            if (request.getCashOutLimit().signum() < 0) {
+                throw new com.kaknnea.pos.exception.ApiException("The cash-out limit cannot be negative");
+            }
+            s.setCashOutLimit(request.getCashOutLimit());
+        }
+        if (request.getRefundApprovalLimit() != null) {
+            if (request.getRefundApprovalLimit().signum() < 0) {
+                throw new com.kaknnea.pos.exception.ApiException("The refund approval limit cannot be negative");
+            }
+            s.setRefundApprovalLimit(request.getRefundApprovalLimit());
+        }
         repository.save(s);
         return getPosSettings();
     }

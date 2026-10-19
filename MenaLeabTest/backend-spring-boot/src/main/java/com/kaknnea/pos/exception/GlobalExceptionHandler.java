@@ -22,6 +22,31 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));
     }
 
+    @ExceptionHandler(CartValidationException.class)
+    public ResponseEntity<Map<String, String>> handleCartValidation(CartValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ActionForbiddenException.class)
+    public ResponseEntity<Map<String, String>> handleForbidden(ActionForbiddenException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage(), "code", "FORBIDDEN"));
+    }
+
+    @ExceptionHandler(ApprovalRequiredException.class)
+    public ResponseEntity<Map<String, Object>> handleApprovalRequired(ApprovalRequiredException ex) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("message", ex.getMessage());
+        body.put("code", "APPROVAL_REQUIRED");
+        body.put("actionType", ex.getActionType());
+        if (ex.getTargetId() != null) {
+            body.put("targetId", ex.getTargetId());
+        }
+        if (ex.getAmount() != null) {
+            body.put("amount", ex.getAmount());
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, String>> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Access Denied"));

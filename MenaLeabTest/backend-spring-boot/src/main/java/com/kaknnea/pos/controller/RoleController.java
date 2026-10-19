@@ -5,7 +5,13 @@ import com.kaknnea.pos.domain.Role;
 import com.kaknnea.pos.dto.RolePermissionDtos;
 import com.kaknnea.pos.repository.PermissionRepository;
 import com.kaknnea.pos.repository.RoleRepository;
+import com.kaknnea.pos.exception.ApiException;
+import com.kaknnea.pos.security.AuthorityService;
+import com.kaknnea.pos.service.RoleAuditService;
+import com.kaknnea.pos.util.RoleUtil;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,57 +23,125 @@ public class RoleController {
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
 
-    public RoleController(RoleRepository roleRepository, PermissionRepository permissionRepository) {
+    private final RoleAuditService roleAudit;
+    private final AuthorityService authorityService;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    public RoleController(RoleRepository roleRepository, PermissionRepository permissionRepository,
+            RoleAuditService roleAudit, AuthorityService authorityService, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.roleRepository = roleRepository;
         this.permissionRepository = permissionRepository;
+        this.roleAudit = roleAudit;
+        this.authorityService = authorityService;
     }
 
+    /**
+     * What the caller may do about roles, decided here so no app has to look at role names: {@code editable} are the roles whose
+     * permissions the caller may change, {@code assignable} the roles the caller may give to a user. OWNER is never editable;
+     * SYSTEM_ADMIN is editable and assignable by an owner only (the same rules the PUT endpoints and UserService apply).
+     */
+    @GetMapping("/access")
+    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    public java.util.Map<String, List<String>> access() {
+        boolean owner = RoleUtil.hasRole("OWNER");
+        List<String> editable = new java.util.ArrayList<>();
+        List<String> assignable = new java.util.ArrayList<>();
+        for (Role r : roleRepository.findAll()) {
+            String n = r.getName();
+            if (!LOCKED_ROLES.contains(n) && (owner || !"SYSTEM_ADMIN".equals(n))) {
+                editable.add(n);
+            }
+            if (owner || !(LOCKED_ROLES.contains(n) || "SYSTEM_ADMIN".equals(n))) {
+                assignable.add(n);
+            }
+        }
+        return java.util.Map.of("editable", editable, "assignable", assignable);
+    }
+
+    /** Who changed which role or user role, when and why - newest first (role_permission_audit). */
+    @GetMapping("/audit")
+    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    public List<java.util.Map<String, Object>> audit(@RequestParam(defaultValue = "200") int limit) {
+        int n = Math.max(1, Math.min(limit, 1000));
+        return jdbc.queryForList("select a.id, a.created_at as createdAt, a.action, a.role_name as roleName, a.permission_name as permission, "
+                + "a.user_id as userId, target.email as userEmail, actor.email as changedBy, a.reason "
+                + "from role_permission_audit a left join users actor on actor.id = a.actor_id left join users target on target.id = a.user_id "
+                + "order by a.created_at desc, a.id desc limit ?", n);
+    }
+
+    private static final java.util.Set<String> LOCKED_ROLES = java.util.Set.of("OWNER");
+
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
     public List<Role> list() {
         return roleRepository.findAll();
     }
 
     @GetMapping("/{id}/permissions")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
     public Set<Permission> rolePermissions(@PathVariable Long id) {
         Role role = roleRepository.findById(id).orElseThrow();
         return role.getPermissions();
     }
 
+    /**
+     * Who may edit which role: nobody edits OWNER (it holds every permission, structurally); a role-manager who is not an
+     * OWNER does not edit SYSTEM_ADMIN (their own role). Every grant and revoke is written to role_permission_audit.
+     */
+    private Role requireEditable(Long id) {
+        Role role = roleRepository.findById(id).orElseThrow(() -> new ApiException("Role not found"));
+        if (LOCKED_ROLES.contains(role.getName())) {
+            throw new AccessDeniedException("The OWNER role cannot be edited");
+        }
+        if ("SYSTEM_ADMIN".equals(role.getName()) && !RoleUtil.hasRole("OWNER")) {
+            throw new AccessDeniedException("Only an owner can edit the SYSTEM_ADMIN role");
+        }
+        return role;
+    }
+
     @PutMapping("/{id}/permissions")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @Transactional
     public Role updatePermissions(@PathVariable Long id, @RequestBody RolePermissionDtos.RolePermissionUpdate request) {
-        Role role = roleRepository.findById(id).orElseThrow();
-        role.getPermissions().clear();
+        Role role = requireEditable(id);
+        Set<String> before = role.getPermissions().stream().map(Permission::getName).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+        Set<Permission> wanted = new java.util.LinkedHashSet<>();
         if (request.getPermissions() != null) {
             for (String name : request.getPermissions()) {
-                Permission p = permissionRepository.findByName(name).orElseThrow();
-                role.getPermissions().add(p);
+                wanted.add(permissionRepository.findByName(name).orElseThrow(() -> new ApiException("Unknown permission: " + name)));
             }
         }
-        return roleRepository.save(role);
+        return replace(role, wanted, before, request.getReason());
     }
 
     @PutMapping("/{id}/permissions/grant-all")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @Transactional
     public Role grantAllPermissionsToRole(@PathVariable Long id) {
-        Role role = roleRepository.findById(id).orElseThrow();
-        var allPermissions = permissionRepository.findAll();
-        role.getPermissions().clear();
-        role.getPermissions().addAll(allPermissions);
-        return roleRepository.save(role);
+        Role role = requireEditable(id);
+        Set<String> before = role.getPermissions().stream().map(Permission::getName).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+        return replace(role, new java.util.LinkedHashSet<>(permissionRepository.findAll()), before, "grant all");
     }
 
-    @PutMapping("/permissions/grant-all")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
-    public java.util.List<Role> grantAllPermissionsToAllRoles() {
-        var allPermissions = permissionRepository.findAll();
-        var roles = roleRepository.findAll();
-        for (Role r : roles) {
-            r.getPermissions().clear();
-            r.getPermissions().addAll(allPermissions);
+    private Role replace(Role role, Set<Permission> wanted, Set<String> before, String reason) {
+        Set<String> after = wanted.stream().map(Permission::getName).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+        role.getPermissions().clear();
+        role.getPermissions().addAll(wanted);
+        Role saved = roleRepository.save(role);
+        for (String p : after) {
+            if (!before.contains(p)) {
+                roleAudit.log(role.getId(), role.getName(), null, p, "GRANT", reason);
+            }
         }
-        return roleRepository.saveAll(roles);
+        for (String p : before) {
+            if (!after.contains(p)) {
+                roleAudit.log(role.getId(), role.getName(), null, p, "REVOKE", reason);
+            }
+        }
+        authorityService.invalidateAll();
+        return saved;
     }
+    // The "grant every permission to every role" endpoint (PUT /api/roles/permissions/grant-all) is removed: one call could
+    // hand a cashier the owner's powers and was not audited.
 }

@@ -1,3 +1,5 @@
+import 'fixtures/role_permissions.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         companyProfileProvider.overrideWith((ref) async => {}),
+        currentUserProvider.overrideWithValue(const User(id: 1, email: 'manager@k', fullName: 'Manager', roles: ['MANAGER'], permissions: kManagerPermissions)),
       ],
       child: MaterialApp(
         localizationsDelegates: const [

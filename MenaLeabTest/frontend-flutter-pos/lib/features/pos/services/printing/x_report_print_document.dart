@@ -197,6 +197,31 @@ class XReportPrintDocument {
     required this.sections,
   });
 
+  /// Builds a document from rows another report has already formatted (the Z Report). The 80mm and A4 renderers only
+  /// know rows and sections, so a final report reuses them unchanged: this adds a way in, not a behaviour.
+  factory XReportPrintDocument.assembled({
+    required String businessName,
+    required String title,
+    required String readOnly,
+    required String footer,
+    required DateTime generatedAt,
+    required String generatedLabel,
+    required String pageLabel,
+    required List<XReportPrintRow> header,
+    required List<XReportPrintSection> sections,
+  }) =>
+      XReportPrintDocument._(
+        businessName: businessName,
+        title: title,
+        readOnly: readOnly,
+        footer: footer,
+        generatedAt: generatedAt,
+        generatedLabel: generatedLabel,
+        pageLabel: pageLabel,
+        header: header,
+        sections: sections,
+      );
+
   final String businessName;
   final String title;
   final String readOnly;

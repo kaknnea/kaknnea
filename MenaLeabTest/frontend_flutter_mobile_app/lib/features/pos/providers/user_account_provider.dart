@@ -55,9 +55,14 @@ class UserAccountNotifier extends StateNotifier<UserAccountState> {
     await _service.setUserStatus(id, active);
     await load();
   }
+
+  Future<void> assignRole(int id, String role, {String? reason}) async {
+    await _service.assignRole(id, role, reason: reason);
+    await load();
+  }
 }
 
 final userAccountProvider =
     StateNotifierProvider<UserAccountNotifier, UserAccountState>((ref) {
-      return UserAccountNotifier(ref.watch(userAccountServiceProvider));
-    });
+  return UserAccountNotifier(ref.watch(userAccountServiceProvider));
+});

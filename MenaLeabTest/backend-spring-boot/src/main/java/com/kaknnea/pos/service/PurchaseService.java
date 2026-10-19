@@ -4,11 +4,13 @@ import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.PurchaseDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
+import com.kaknnea.pos.security.StoreAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -19,20 +21,20 @@ public class PurchaseService {
     private final ProductRepository productRepository;
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
-    private final StoreRepository storeRepository;
+    private final StoreAccessService storeAccess;
 
     public PurchaseService(PurchaseRepository purchaseRepository,
                            SupplierRepository supplierRepository,
                            ProductRepository productRepository,
                            StockItemRepository stockItemRepository,
                            StockMovementRepository stockMovementRepository,
-                           StoreRepository storeRepository) {
+                           StoreAccessService storeAccess) {
         this.purchaseRepository = purchaseRepository;
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
         this.stockItemRepository = stockItemRepository;
         this.stockMovementRepository = stockMovementRepository;
-        this.storeRepository = storeRepository;
+        this.storeAccess = storeAccess;
     }
 
     @Transactional(readOnly = true)
@@ -42,6 +44,10 @@ public class PurchaseService {
 
     @Transactional
     public PurchaseDtos.PurchaseResponse create(PurchaseDtos.PurchaseCreateRequest request) {
+        // The destination store names where the stock will land when this purchase is received: it is required (400
+        // "Store is required" when missing - there is no store-1 fallback) and the caller must be authorized for it.
+        // Checked before anything else is read.
+        Store destination = storeAccess.requireStoreAccessOrDefault(request.getStoreId());
         Supplier supplier = supplierRepository.findById(request.getSupplierId())
                 .orElseThrow(() -> new ApiException("Supplier not found"));
         Purchase purchase = new Purchase();
@@ -49,11 +55,7 @@ public class PurchaseService {
         purchase.setStatus("APPROVED");
         purchase.setPaidAmount(BigDecimal.ZERO);
         // Persist the destination store so receive() uses the correct store
-        if (request.getStoreId() != null) {
-            Store store = storeRepository.findById(request.getStoreId())
-                    .orElseThrow(() -> new ApiException("Store not found"));
-            purchase.setStore(store);
-        }
+        purchase.setStore(destination);
 
         List<PurchaseLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
@@ -63,6 +65,17 @@ public class PurchaseService {
             }
             if (!product.isTrackInventory()) {
                 throw new ApiException(product.getNameEn() + " is not inventory tracked");
+            }
+            // Same rules as every other purchasing line: receiving adds this quantity to stock, so a zero or negative
+            // quantity (a hidden stock-out that skips the insufficient-stock check) and a quantity the 2-decimal line
+            // column would round are refused, as is a negative unit cost (it would corrupt the weighted-average cost).
+            if (lineReq.getQuantity() == null || lineReq.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Purchase quantity must be greater than zero");
+            }
+            QuantityMath.requireStockMovementQuantity(lineReq.getQuantity(), "Purchase quantity",
+                    ProductUnitRules.stockAllowsFraction(product));
+            if (lineReq.getUnitCost() == null || lineReq.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException("Unit cost cannot be negative");
             }
             PurchaseLine line = new PurchaseLine();
             line.setPurchase(purchase);
@@ -86,17 +99,30 @@ public class PurchaseService {
 
     @Transactional
     public PurchaseDtos.PurchaseResponse receive(Long id) {
-        Purchase purchase = purchaseRepository.findById(id).orElseThrow(() -> new ApiException("Purchase not found"));
+        if (!purchaseRepository.existsById(id)) {
+            throw new ApiException("Purchase not found");
+        }
+        // The destination is the store the purchase was created for - there is no store-1 fallback. Read as a scalar
+        // so the purchase is NOT loaded (and cached) before the lock below; a purchase with no store (a legacy row)
+        // fails here, clearly, before any stock is touched.
+        Long storeId = purchaseRepository.findStoreIdById(id).orElseThrow(() -> new ApiException(
+                "This purchase has no destination store, so it cannot be received. Set its store first."));
+        storeAccess.requireStoreAccess(storeId);
+        Purchase purchase = purchaseRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ApiException("Purchase not found"));
+        // Re-read under the lock: a second concurrent receive waits, then sees RECEIVED and stops here.
         if (!List.of("DRAFT", "APPROVED").contains(purchase.getStatus())) {
             throw new ApiException("Purchase already received");
         }
-        // Resolve the destination store: use the stored reference, fall back to store 1 for legacy records
-        Store receiveStore = purchase.getStore() != null
-                ? purchase.getStore()
-                : storeRepository.findById(1L).orElseThrow(() -> new ApiException("No store configured"));
+        Store receiveStore = purchase.getStore();
 
-        for (PurchaseLine line : purchase.getLines()) {
-            StockItem stock = stockItemRepository.findByProductIdAndStoreId(line.getProduct().getId(), receiveStore.getId())
+        List<PurchaseLine> lines = new java.util.ArrayList<>(purchase.getLines());
+        lines.sort(Comparator.comparing(line -> line.getProduct().getId()));
+        for (PurchaseLine line : lines) {
+            // Product row first (it also guards the shared weighted-average cost below), then its stock row.
+            productRepository.findByIdForUpdate(line.getProduct().getId())
+                    .orElseThrow(() -> new ApiException("Product not found"));
+            StockItem stock = stockItemRepository.findByProductIdAndStoreIdForUpdate(line.getProduct().getId(), receiveStore.getId())
                     .orElseGet(() -> {
                         StockItem s = new StockItem();
                         s.setProduct(line.getProduct());
@@ -106,19 +132,17 @@ public class PurchaseService {
                         return s;
                     });
             BigDecimal oldQty = stock.getQuantity();
+            // The cost is weighted by the total on hand in ALL stores, read before this receipt is added.
+            BigDecimal onHandBefore = stockItemRepository.totalOnHandLocked(line.getProduct().getId());
             BigDecimal newQty = oldQty.add(line.getQuantity());
             stock.setQuantity(newQty);
             stockItemRepository.save(stock);
 
             // Weighted-average costing; guard against null cost on new products
             Product product = line.getProduct();
-            BigDecimal oldCost = product.getCost() != null ? product.getCost() : BigDecimal.ZERO;
-            if (newQty.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal newCost = oldCost.multiply(oldQty).add(line.getUnitCost().multiply(line.getQuantity()))
-                        .divide(newQty, 2, RoundingMode.HALF_UP);
-                product.setCost(newCost);
-                productRepository.save(product);
-            }
+            BigDecimal newCost = WeightedAverageCost.fold(productRepository.findCostForUpdate(product.getId()).orElse(product.getCost()), onHandBefore, line.getQuantity(), line.getUnitCost());
+            product.setCost(newCost);
+            productRepository.save(product);
 
             StockMovement movement = new StockMovement();
             movement.setProduct(line.getProduct());

@@ -20,6 +20,9 @@ import '../inventory/screens/transfer_orders_screen.dart';
 import '../pos/screens/category_management_screen.dart';
 import '../pos/screens/customer_management_screen.dart';
 import '../pos/screens/discount_management_screen.dart';
+import '../pos/widgets/change_password_dialog.dart';
+import '../../core/providers/theme_provider.dart';
+import '../pos/screens/drawer_permissions.dart';
 import '../pos/screens/employee_management_screen.dart';
 import '../pos/screens/item_management_screen.dart';
 import '../pos/screens/modifier_management.dart';
@@ -42,10 +45,8 @@ import 'company_logo_avatar.dart';
 /// "More" tab: the account header, language, server address, every
 /// management area (grouped), and logout.
 ///
-/// Like the desktop drawer, Discounts and the Order Audit Log are shown only
-/// to OWNER and MANAGER (the backend rejects everyone else). The other areas
-/// are listed for every signed-in user; the backend decides what each role
-/// may actually open, and a refused request shows its error on the screen.
+/// Like the desktop drawer, every entry is shown by permission (see DrawerPermissions); the backend still checks
+/// every request, and a refused request shows its error on the screen.
 class MorePage extends ConsumerWidget {
   const MorePage({super.key});
 
@@ -79,8 +80,7 @@ class MorePage extends ConsumerWidget {
     final profile = ref.watch(companyProfileProvider).valueOrNull;
     final company = watchCompanyName(ref, fallback: l10n.appName);
     final roles = user?.roles ?? const <String>[];
-    final isOwnerOrManager =
-        roles.contains('OWNER') || roles.contains('MANAGER');
+    bool shows(String route) => DrawerPermissions.canOpen(user, route);
 
     void open(Widget page) => Navigator.of(
       context,
@@ -99,6 +99,19 @@ class MorePage extends ConsumerWidget {
       trailing: const Icon(Icons.chevron_right),
       onTap: () => open(page),
     );
+
+    // A menu with only the entries this user may open; nothing at all when none is left.
+    List<Widget> group(IconData icon, String title, List<(String, String, Widget)> entries) {
+      final visible = entries.where((e) => shows(e.$2)).toList();
+      if (visible.isEmpty) return const <Widget>[];
+      return [
+        ExpansionTile(
+          leading: Icon(icon),
+          title: Text(title),
+          children: [for (final e in visible) sub(e.$1, e.$3)],
+        ),
+      ];
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.mobileNavMore)),
@@ -142,100 +155,81 @@ class MorePage extends ConsumerWidget {
             onTap: () => showServerAddressSheet(context),
           ),
           const Divider(),
-          ExpansionTile(
-            leading: const Icon(Icons.storefront_outlined),
-            title: Text(l10n.navShifts),
-            children: [
-              sub(l10n.posDrawerManageShift, const ShiftScreen()),
-              sub(l10n.posDrawerShiftHistory, const ShiftHistoryScreen()),
-            ],
-          ),
-          ExpansionTile(
-            leading: const Icon(Icons.table_restaurant_outlined),
-            title: Text(l10n.navTables),
-            children: [
-              sub(l10n.posDrawerTableList, const TableManagementScreen()),
-              sub(l10n.navReservations, const ReservationListScreen()),
-            ],
-          ),
-          ExpansionTile(
-            leading: const Icon(Icons.sell_outlined),
-            title: Text(l10n.navItems),
-            children: [
-              sub(l10n.posDrawerItemList, const ItemManagementScreen()),
-              sub(l10n.navCategories, const CategoryManagementScreen()),
-              sub(l10n.posDrawerModifiers, const ModifierManagement()),
-              sub(l10n.posDrawerUnits, const UnitManagementScreen()),
-              if (isOwnerOrManager)
-                sub(l10n.posDrawerDiscounts, const DiscountManagementScreen()),
-            ],
-          ),
-          ExpansionTile(
-            leading: const Icon(Icons.people_outline),
-            title: Text(l10n.navCustomers),
-            children: [
-              sub(l10n.posDrawerCustomerList, const CustomerManagementScreen()),
-              sub(l10n.rewardsManagementTitle, const RewardsManagementScreen()),
-            ],
-          ),
-          ExpansionTile(
-            leading: const Icon(Icons.inventory_2_outlined),
-            title: Text(l10n.posDrawerInventoryManagement),
-            children: [
-              sub(l10n.posDrawerStockLookup, const InventoryHubScreen()),
-              sub(l10n.posDrawerPurchaseOrders, const PurchaseOrdersScreen()),
-              sub(l10n.posDrawerSuppliers, const SuppliersScreen()),
-              sub(l10n.posDrawerTransferOrders, const TransferOrdersScreen()),
-              sub(
-                l10n.posDrawerStockAdjustments,
-                const StockAdjustmentsScreen(),
-              ),
-              sub(l10n.posDrawerInventoryCounts, const InventoryCountsScreen()),
-              sub(l10n.posDrawerProductions, const ProductionsScreen()),
-              sub(
-                l10n.posDrawerInventoryHistory,
-                const InventoryHistoryScreen(),
-              ),
-              sub(
-                l10n.posDrawerInventoryValuation,
-                const InventoryValuationScreen(),
-              ),
-              sub(l10n.posDrawerDailyPurchases, const DailyPurchasesScreen()),
-              sub(
-                l10n.posDrawerInventorySummary,
-                const InventorySummaryScreen(),
-              ),
-            ],
-          ),
-          item(Icons.show_chart, l10n.navReports, const ReportsHubScreen()),
-          if (isOwnerOrManager)
+          // Every entry is shown by permission only (see DrawerPermissions): staff never see a tile that would 403, and no
+          // role name is looked at. A menu with no usable entry is hidden.
+          ...group(Icons.storefront_outlined, l10n.navShifts, [
+            (l10n.posDrawerManageShift, 'shifts', const ShiftScreen()),
+            (l10n.posDrawerShiftHistory, 'shift-history', const ShiftHistoryScreen()),
+          ]),
+          ...group(Icons.table_restaurant_outlined, l10n.navTables, [
+            (l10n.posDrawerTableList, 'tables', const TableManagementScreen()),
+            (l10n.navReservations, 'reservations', const ReservationListScreen()),
+          ]),
+          ...group(Icons.sell_outlined, l10n.navItems, [
+            (l10n.posDrawerItemList, 'items', const ItemManagementScreen()),
+            (l10n.navCategories, 'categories', const CategoryManagementScreen()),
+            (l10n.posDrawerModifiers, 'modifiers', const ModifierManagement()),
+            (l10n.posDrawerUnits, 'units', const UnitManagementScreen()),
+            (l10n.posDrawerDiscounts, 'discounts', const DiscountManagementScreen()),
+          ]),
+          ...group(Icons.people_outline, l10n.navCustomers, [
+            (l10n.posDrawerCustomerList, 'customers', const CustomerManagementScreen()),
+            (l10n.rewardsManagementTitle, 'customers', const RewardsManagementScreen()),
+          ]),
+          ...group(Icons.inventory_2_outlined, l10n.posDrawerInventoryManagement, [
+            (l10n.posDrawerStockLookup, 'inventory', const InventoryHubScreen()),
+            (l10n.posDrawerPurchaseOrders, 'purchase-orders', const PurchaseOrdersScreen()),
+            (l10n.posDrawerSuppliers, 'suppliers', const SuppliersScreen()),
+            (l10n.posDrawerTransferOrders, 'transfer-orders', const TransferOrdersScreen()),
+            (l10n.posDrawerStockAdjustments, 'stock-adjustments', const StockAdjustmentsScreen()),
+            (l10n.posDrawerInventoryCounts, 'inventory-counts', const InventoryCountsScreen()),
+            (l10n.posDrawerProductions, 'productions', const ProductionsScreen()),
+            (l10n.posDrawerInventoryHistory, 'inventory-history', const InventoryHistoryScreen()),
+            (l10n.posDrawerInventoryValuation, 'inventory-valuation', const InventoryValuationScreen()),
+            (l10n.posDrawerDailyPurchases, 'daily-purchases', const DailyPurchasesScreen()),
+            (l10n.posDrawerInventorySummary, 'inventory-summary', const InventorySummaryScreen()),
+          ]),
+          if (shows('report-sales-summary') || shows('report-profit-loss') || shows('expenses'))
+            item(Icons.show_chart, l10n.navReports, const ReportsHubScreen()),
+          if (shows('order-audit-log'))
             item(
               Icons.fact_check_outlined,
               l10n.posDrawerOrderAuditLog,
               const OrderAuditLogScreen(),
             ),
-          ExpansionTile(
-            leading: const Icon(Icons.badge_outlined),
-            title: Text(l10n.posDrawerEmployees),
-            children: [
-              sub(
-                l10n.posDrawerEmployeesList,
-                const EmployeeManagementScreen(),
-              ),
-              sub(l10n.posDrawerUserAccount, const UserAccountScreen()),
-              sub(l10n.posDrawerRole, const RoleManagementScreen()),
-              sub(l10n.posDrawerPermission, const PermissionScreen()),
-            ],
-          ),
-          ExpansionTile(
-            leading: const Icon(Icons.settings_outlined),
-            title: Text(l10n.navSettings),
-            children: [
-              sub(l10n.settingsTitle, const SettingsModulesScreen()),
-              sub(l10n.settingsPosSettings, const PosSettingsScreen()),
-              sub(l10n.mobilePrinterTitle, const PrinterSettingsPage()),
-            ],
-          ),
+          ...group(Icons.badge_outlined, l10n.posDrawerEmployees, [
+            (l10n.posDrawerEmployeesList, 'employeelist', const EmployeeManagementScreen()),
+            (l10n.posDrawerUserAccount, 'useraccount', const UserAccountScreen()),
+            (l10n.posDrawerRole, 'accessRole', const RoleManagementScreen()),
+            (l10n.posDrawerPermission, 'permission', const PermissionScreen()),
+          ]),
+          ...group(Icons.settings_outlined, l10n.navSettings, [
+            (l10n.settingsTitle, 'settings', const SettingsModulesScreen()),
+            (l10n.settingsPosSettings, 'settings', const PosSettingsScreen()),
+          ]),
+          // Every signed-in user: their own account and password, appearance, and this device's printer. Company, store,
+          // limits, roles and modules stay behind SETTINGS_MANAGE in the Settings menu above.
+          if (shows('my-account'))
+            ExpansionTile(
+              key: const ValueKey('my-account-device'),
+              leading: const Icon(Icons.manage_accounts_outlined),
+              title: Text(l10n.myAccountDeviceTitle),
+              children: [
+                sub(l10n.mobilePrinterTitle, const PrinterSettingsPage()),
+                ListTile(
+                  contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                  title: Text(l10n.myAccountChangePasswordButton),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showChangePasswordDialog(context, ref),
+                ),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                  title: Text(l10n.settingsDarkMode),
+                  value: ref.watch(themeModeProvider).value == ThemeMode.dark,
+                  onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
+                ),
+              ],
+            ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),

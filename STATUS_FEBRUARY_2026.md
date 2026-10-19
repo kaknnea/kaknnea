@@ -188,7 +188,7 @@ bash scripts/e2e-tests.sh
 # JWT Security
 app:
   jwt:
-    secret: ChangeThisSecretInProd_32bytesminimum
+    secret: ${JWT_SECRET}   # required: no built-in default since the JWT secret remediation
     issuer: kaknnea-pos
     access-token-minutes: 720 # 12 hours
 

@@ -66,6 +66,8 @@ public class CartDtos {
         private BigDecimal unitPrice;     // null = no change
         private BigDecimal discountAmount; // null = no change
         private String note;              // null = no change
+        /** One-time manager approval token (POST /api/approvals) for a price override or a discount above the limit. */
+        private String approvalToken;
     }
 
     /**

@@ -46,9 +46,19 @@ interface CountEntryRow {
   productId: number;
   productNameEn: string;
   productNameKm: string | null;
+  /** System quantity when the count was started (the snapshot). */
   expectedQuantity: number;
+  /** System quantity at the moment the physical count was submitted; null until counted. */
+  expectedAtCount?: number | null;
   countedQuantity: number | null;
+  countedAt?: string | null;
+  countedBy?: string | null;
+  /** counted - expectedAtCount; fixed when the count is submitted. */
   varianceQuantity: number | null;
+  /** The correction added to stock when posted; null until posted. */
+  appliedVariance?: number | null;
+  postedAt?: string | null;
+  postedBy?: string | null;
   countStatus: string | null;
   notes: string | null;
 }
@@ -603,15 +613,15 @@ interface AdjustmentLine {
                     <div class="font-medium text-slate-900">{{ countEntryDisplayName(entry) }}</div>
                     <div *ngIf="countEntrySecondaryName(entry)" class="text-xs text-slate-400">{{ countEntrySecondaryName(entry) }}</div>
                   </td>
-                  <td class="py-2 pr-3 text-right text-slate-600">{{ entry.expectedQuantity }}</td>
+                  <td class="py-2 pr-3 text-right text-slate-600" [attr.title]="'Snapshot: ' + entry.expectedQuantity">{{ entry.expectedAtCount ?? entry.expectedQuantity }}</td>
                   <td class="py-2 pr-3">
-                    <input class="pos-input !min-h-0 w-24 px-2 py-1 text-right" type="number" [ngModel]="entry.countedQuantity" (ngModelChange)="entry.countedQuantity = $event" />
+                    <input class="pos-input !min-h-0 w-24 px-2 py-1 text-right" type="number" [ngModel]="entry.countedQuantity" (ngModelChange)="entry.countedQuantity = $event" [disabled]="entry.countStatus === 'POSTED'" />
                   </td>
                   <td class="py-2 pr-3 text-right text-xs" [class.text-amber-700]="(entry.varianceQuantity ?? 0) !== 0" [class.text-slate-400]="(entry.varianceQuantity ?? 0) === 0">
                     {{ entry.varianceQuantity ?? '—' }}
                   </td>
                   <td class="py-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1 text-xs" (click)="recordCount(entry)">{{ t('common.save') }}</button>
+                    <button class="pos-secondary-button min-h-0 px-3 py-1 text-xs" (click)="recordCount(entry)" [disabled]="entry.countStatus === 'POSTED'">{{ t('common.save') }}</button>
                   </td>
                 </tr>
               </tbody>

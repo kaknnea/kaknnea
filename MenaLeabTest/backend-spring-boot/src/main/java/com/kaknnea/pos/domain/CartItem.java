@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import com.kaknnea.pos.exception.CartValidationException;
 
 @Entity
 @Table(name = "cart_items")
@@ -49,10 +50,10 @@ public class CartItem extends BaseEntity {
      */
     public void updateQuantity(int newQuantity) {
         if (newQuantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be greater than 0");
+            throw new CartValidationException("Quantity must be greater than 0");
         }
         if (newQuantity > 100000) {
-            throw new IllegalArgumentException("Quantity exceeds maximum allowed (100,000)");
+            throw new CartValidationException("Quantity exceeds maximum allowed (100,000)");
         }
         this.quantity = newQuantity;
         calculateTotal();
@@ -83,12 +84,12 @@ public class CartItem extends BaseEntity {
             return;
         }
         if (discountAmount.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Discount amount cannot be negative");
+            throw new CartValidationException("Discount amount cannot be negative");
         }
         BigDecimal safeUnitPrice = unitPrice == null ? BigDecimal.ZERO : unitPrice;
         BigDecimal maxDiscount = safeUnitPrice.multiply(new BigDecimal(quantity));
         if (discountAmount.compareTo(maxDiscount) > 0) {
-            throw new IllegalArgumentException("Discount cannot exceed item total");
+            throw new CartValidationException("Discount cannot exceed item total");
         }
         this.discountAmount = discountAmount;
         calculateTotal();

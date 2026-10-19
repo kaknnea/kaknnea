@@ -43,6 +43,14 @@ public class Shift {
     @Column(name = "approval_note")
     private String approvalNote;
 
+    /**
+     * The Z Report figures frozen at the cashier's count, while the shift is PENDING_APPROVAL (null otherwise).
+     * Internal only - see V153. Not part of any response or audit payload.
+     */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "pending_z_figures", columnDefinition = "LONGTEXT")
+    private String pendingZFigures;
+
     @Column(name = "opened_at", nullable = false)
     private Instant openedAt = Instant.now();
 

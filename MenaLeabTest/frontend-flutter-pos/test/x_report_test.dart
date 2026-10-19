@@ -10,9 +10,12 @@ import 'package:frontend_flutter_pos/features/pos/models/shift_model.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/x_report_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/services/shift_service.dart';
 import 'package:frontend_flutter_pos/features/reports/models/report_models.dart';
+import 'package:frontend_flutter_pos/features/reports/screens/daily_report_screen.dart';
 import 'package:frontend_flutter_pos/features/reports/screens/reports_hub_screen.dart';
 import 'package:frontend_flutter_pos/features/reports/services/report_service.dart';
 
+import 'package:frontend_flutter_pos/features/reports/providers/daily_report_provider.dart';
+import 'daily_report_stub.dart';
 import 'test_l10n_helper.dart';
 import 'x_report_fixture.dart';
 
@@ -59,6 +62,7 @@ Future<void> _pump(WidgetTester tester, _FakeShifts shifts, {Widget home = const
     overrides: [
       shiftServiceProvider.overrideWithValue(shifts),
       reportServiceProvider.overrideWithValue(_FakeReports()),
+      dailyReportServiceProvider.overrideWithValue(StubDailyReportService()),
       currencyCodeProvider.overrideWith((ref) async => 'KHR'),
     ],
     child: MaterialApp(

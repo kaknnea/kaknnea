@@ -47,7 +47,7 @@ class ProductCatalogIntegrationTest {
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
             "ROLE_OWNER",
             "PERM_PRODUCT_MANAGE",
-            "PERM_POS_SALE",
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT",
             "PERM_INVENTORY_MANAGE",
             "PERM_PURCHASE_MANAGE"
     })
@@ -65,6 +65,7 @@ class ProductCatalogIntegrationTest {
                                   "nameKm": "គ្រឿងផ្សំសាកល្បង",
                                   "cost": 2.50,
                                   "price": 0,
+                                  "taxRate": 0,
                                   "active": true,
                                   "sellable": false,
                                   "purchasable": true,
@@ -92,6 +93,7 @@ class ProductCatalogIntegrationTest {
                                   "nameKm": "សេវាកម្មសាកល្បង",
                                   "cost": 0,
                                   "price": 12,
+                                  "taxRate": 0,
                                   "active": true,
                                   "sellable": true,
                                   "purchasable": false,
@@ -128,7 +130,7 @@ class ProductCatalogIntegrationTest {
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
             "ROLE_OWNER",
             "PERM_PRODUCT_MANAGE",
-            "PERM_POS_SALE"
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"
     })
     void priceLists_resolveCommercialPriceAndRejectOverlappingScope() throws Exception {
         Category category = createCategory("Workflow Retail", "លក់រាយលំហូរ");
@@ -144,6 +146,7 @@ class ProductCatalogIntegrationTest {
                                   "nameKm": "ទំនិញបញ្ជីតម្លៃ",
                                   "cost": 5,
                                   "price": 10,
+                                  "taxRate": 0,
                                   "active": true,
                                   "sellable": true,
                                   "purchasable": false,
@@ -210,7 +213,7 @@ class ProductCatalogIntegrationTest {
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
             "ROLE_OWNER",
             "PERM_PRODUCT_MANAGE",
-            "PERM_POS_SALE",
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT",
             "PERM_INVENTORY_MANAGE",
             "PERM_PURCHASE_MANAGE"
     })
@@ -227,6 +230,7 @@ class ProductCatalogIntegrationTest {
                                   "nameKm": "ទំនិញឯកតាលំនាំដើម",
                                   "cost": 1.25,
                                   "price": 2.50,
+                                  "taxRate": 0,
                                   "active": true,
                                   "sellable": true,
                                   "purchasable": true,
@@ -253,7 +257,7 @@ class ProductCatalogIntegrationTest {
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
             "ROLE_OWNER",
             "PERM_PRODUCT_MANAGE",
-            "PERM_POS_SALE",
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT",
             "PERM_INVENTORY_MANAGE",
             "PERM_PURCHASE_MANAGE"
     })
@@ -291,6 +295,7 @@ class ProductCatalogIntegrationTest {
                                   "nameKm": "ទំនិញប្រភព",
                                   "cost": 3,
                                   "price": 5,
+                                  "taxRate": 0,
                                   "active": true,
                                   "sellable": true,
                                   "purchasable": true,
@@ -318,6 +323,7 @@ class ProductCatalogIntegrationTest {
                                   "nameKm": "ទំនិញគោលដៅ",
                                   "cost": 4,
                                   "price": 7,
+                                  "taxRate": 0,
                                   "active": true,
                                   "sellable": true,
                                   "purchasable": true,

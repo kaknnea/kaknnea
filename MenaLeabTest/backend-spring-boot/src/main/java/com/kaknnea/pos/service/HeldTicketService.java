@@ -8,6 +8,7 @@ import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.RestaurantTable;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.SaleLine;
+import com.kaknnea.pos.domain.Shift;
 import com.kaknnea.pos.domain.TicketOperationLog;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.HeldTicketDtos;
@@ -39,6 +40,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -46,6 +49,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class HeldTicketService {
+    private static final Logger log = LoggerFactory.getLogger(HeldTicketService.class);
     private static final Set<String> OPEN_STATUSES = Set.of("HOLD", "IN_PROGRESS", "DRAFT");
 
     private final SaleRepository saleRepository;
@@ -62,6 +66,14 @@ public class HeldTicketService {
     private final AuditService auditService;
     private final BusinessSettingsRepository businessSettingsRepository;
     private ObjectMapper objectMapper;
+
+    /** Roles-release policy (optional so hand-built instances keep working without it). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.KitchenTicketRepository kitchenTicketRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.PaymentRepository paymentRepository;
 
     /**
      * Fallback used only before any {@link BusinessSettings} row exists —
@@ -148,6 +160,12 @@ public class HeldTicketService {
         if (!OPEN_STATUSES.contains(sale.getStatus()) && sale.getId() != null) {
             throw new ApiException("Only open tickets can be updated");
         }
+        // Every save of an existing ticket replaces ALL its lines (syncLinesFromRequest). Lines that stock moved for, or
+        // that a delivery note points at, would lose that history (or fail on the delivery-note foreign key), so such a
+        // ticket is refused here, before anything on it is changed.
+        if (sale.getId() != null) {
+            saleService.requireNoStockOrDeliveryHistory(sale.getLines(), "This ticket cannot be changed");
+        }
         // A rejected order stays status HOLD (see SaleService#reject) even
         // though it's excluded from the session's billable total, so the
         // OPEN_STATUSES check above alone doesn't catch it once its table's
@@ -188,8 +206,7 @@ public class HeldTicketService {
         }
 
         if (request.getShiftId() != null) {
-            sale.setShift(shiftRepository.findById(request.getShiftId())
-                    .orElseThrow(() -> new ApiException("Shift not found")));
+            sale.setShift(requireUsableShift(request.getShiftId(), sale.getShift(), currentActor));
         } else if (sale.getShift() == null && currentActor != null) {
             // Informational (where the ticket was made); payment ownership is resolved when it is paid.
             sale.setShift(ShiftResolver.resolveReceivingShift(shiftRepository, currentActor, null, false));
@@ -254,6 +271,8 @@ public class HeldTicketService {
             sale.setPredefinedTicket(null);
         }
 
+        // What the ticket carried before this save: only a RAISE of the discount needs a manager (see enforceHoldDiscount).
+        BigDecimal previousDiscount = sale.getId() == null ? BigDecimal.ZERO : totalDiscountOf(sale);
         sale.setInvoiceDiscount(request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount());
 
         // Captured BEFORE syncLinesFromRequest mutates sale.getLines() —
@@ -282,6 +301,9 @@ public class HeldTicketService {
             // (table shows AVAILABLE, ticket sits forever as IN_PROGRESS/
             // HOLD with nothing on it).
             RestaurantTable emptiedTable = sale.getTable();
+            // Taking every line off a ticket that was sent to the kitchen or paid on is a void: same approval as deleting it.
+            Long emptiedApprover = requireVoidApprovalIfGuarded(sale, request.getApprovalTokens());
+            saleService.markVoided(sale, "All lines removed", emptiedApprover);
             sale.setStatus("VOID");
             sale.setClosedReason("VOID");
             Sale saved = saleRepository.save(sale);
@@ -302,6 +324,8 @@ public class HeldTicketService {
         // total instead of counting it against itself.
         saleService.validateStockAvailableConsideringOpenOrders(sale);
 
+        enforceHoldDiscount(sale, previousDiscount, request.getApprovalTokens());
+
         recalculateTotals(sale);
 
         Sale saved = saleRepository.save(sale);
@@ -321,13 +345,96 @@ public class HeldTicketService {
 
     @Transactional
     public void softDelete(Long ticketId) {
+        softDelete(ticketId, null, null);
+    }
+
+    /**
+     * Deletes (voids) a held ticket; the row is kept as a voided record (sales.voided_at / voided_by_id / void_reason /
+     * void_approver_id), never removed. A ticket that was sent to the kitchen or has a payment needs VOID_SALE or a manager's
+     * approval token, plus a reason (ENFORCE refuses without; AUDIT mode lets it through and logs the violation). An empty or
+     * never-sent ticket stays free to delete.
+     */
+    @Transactional
+    public void softDelete(Long ticketId, String reason, String approvalToken) {
         Sale sale = requireOpenTicket(ticketId);
+        // Voiding never restores stock; with stock or delivery history that would silently leave it deducted.
+        saleService.requireNoStockOrDeliveryHistory(sale.getLines(), "This ticket cannot be deleted");
+        Long approverId = null;
+        if (voidNeedsApproval(sale)) {
+            approverId = requireVoidApprovalIfGuarded(sale, approvalToken == null ? null : List.of(approvalToken));
+            saleService.requireVoidReason(sale, reason);
+        }
         RestaurantTable table = sale.getTable();
         sale.setStatus("VOID");
         sale.setClosedReason("VOID");
+        saleService.markVoided(sale, reason, approverId);
         saleRepository.save(sale);
         freeTableIfUnused(table, sale.getId());
-        logOperation(sale, "DELETE", null, Map.of("ticketId", ticketId, "closedReason", "VOID"));
+        Map<String, Object> after = new HashMap<>(Map.of("ticketId", ticketId, "closedReason", "VOID"));
+        if (reason != null && !reason.isBlank()) {
+            after.put("reason", reason);
+        }
+        if (approverId != null) {
+            after.put("approverId", approverId);
+        }
+        logOperation(sale, "DELETE", null, after);
+    }
+
+    /** Sent to the kitchen (a kitchen ticket that was not cancelled) or paid on (any payment row or a paid amount). */
+    boolean voidNeedsApproval(Sale sale) {
+        if (sale.getId() == null) {
+            return false;
+        }
+        boolean paid = (sale.getPaidAmount() != null && sale.getPaidAmount().signum() > 0)
+                || (paymentRepository != null && paymentRepository.countBySaleId(sale.getId()) > 0);
+        boolean sentToKitchen = kitchenTicketRepository != null
+                && kitchenTicketRepository.findBySaleId(sale.getId()).filter(t -> !"CANCELLED".equals(t.getStatus())).isPresent();
+        return paid || sentToKitchen;
+    }
+
+    /** The VOID_SALE rule for a ticket that needs it; returns the approving manager's id, or null. */
+    private Long requireVoidApprovalIfGuarded(Sale sale, List<String> tokens) {
+        if (policyGate == null || !voidNeedsApproval(sale)) {
+            return null;
+        }
+        Long storeId = sale.getShift() != null && sale.getShift().getStore() != null ? sale.getShift().getStore().getId() : null;
+        return policyGate.require(PolicyGate.Rule.VOID_WITHOUT_APPROVAL, tokens, sale.getId(),
+                sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal(), storeId, sale.getId(),
+                "delete of a held ticket that was sent to the kitchen or paid on").orElse(null);
+    }
+
+    /** Invoice discount plus every line's discount: the amount the store's discount limit is measured on. */
+    private static BigDecimal totalDiscountOf(Sale sale) {
+        BigDecimal total = sale.getInvoiceDiscount() == null ? BigDecimal.ZERO : sale.getInvoiceDiscount();
+        for (SaleLine line : sale.getLines()) {
+            if (line.getLineDiscount() != null) {
+                total = total.add(line.getLineDiscount());
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Holding a ticket is not a way round the discount limit. When this save RAISES the ticket's discount, the same rule as a
+     * sale applies (DISCOUNT_APPLY up to the store limit, DISCOUNT_OVER_LIMIT beyond it, or a manager's token bound to the ticket's
+     * total discount); a save that keeps or lowers the discount needs nothing, so a ticket approved once is not asked again.
+     */
+    private void enforceHoldDiscount(Sale sale, BigDecimal previousDiscount, List<String> tokens) {
+        if (policyGate == null) {
+            return;
+        }
+        BigDecimal discount = totalDiscountOf(sale).setScale(2, java.math.RoundingMode.HALF_UP);
+        if (discount.compareTo(previousDiscount.setScale(2, java.math.RoundingMode.HALF_UP)) <= 0) {
+            return;
+        }
+        BigDecimal gross = BigDecimal.ZERO;
+        for (SaleLine line : sale.getLines()) {
+            if (line.getUnitPrice() != null && line.getQuantity() != null) {
+                gross = gross.add(line.getUnitPrice().multiply(line.getQuantity()));
+            }
+        }
+        Long storeId = sale.getShift() != null && sale.getShift().getStore() != null ? sale.getShift().getStore().getId() : null;
+        policyGate.requireDiscount(discount, gross, tokens, storeId, sale.getId(), "held ticket");
     }
 
     /**
@@ -482,6 +589,13 @@ public class HeldTicketService {
         if (lastTouched == null || !lastTouched.isBefore(cutoff)) {
             return false;
         }
+        // A draft that stock moved for, or that a delivery note points at, cannot be voided by a background job: the
+        // stock could not be restored reliably. Leave it as it is for a person to resolve; the sweep carries on.
+        if (saleService.hasStockOrDeliveryHistory(sale.getLines())) {
+            log.warn("Abandoned-draft sweep skipped sale #{}: it has stock or delivery history, so it cannot be voided "
+                    + "automatically", saleId);
+            return false;
+        }
 
         RestaurantTable table = sale.getTable();
         sale.setStatus("VOID");
@@ -528,6 +642,18 @@ public class HeldTicketService {
         }
 
         Sale source = requireOpenTicket(ticketId);
+        // Only the lines this request actually moves are touched, so only they are checked - before anything is changed
+        // (the loop below edits the source lines as it goes). An unknown line id is left for the loop to report.
+        List<SaleLine> linesToMove = new ArrayList<>();
+        for (HeldTicketDtos.SplitTargetRequest targetRequest : request.getTargets()) {
+            for (HeldTicketDtos.SplitLineRequest move : targetRequest.getItems()) {
+                source.getLines().stream()
+                        .filter(line -> Objects.equals(line.getId(), move.getLineId()))
+                        .findFirst()
+                        .ifPresent(linesToMove::add);
+            }
+        }
+        saleService.requireNoStockOrDeliveryHistory(linesToMove, "This ticket cannot be split");
         List<HeldTicketDtos.HeldTicketResponse> createdTickets = new ArrayList<>();
 
         for (HeldTicketDtos.SplitTargetRequest targetRequest : request.getTargets()) {
@@ -570,6 +696,11 @@ public class HeldTicketService {
                 if (move.getQty().compareTo(BigDecimal.ZERO) <= 0 || move.getQty().compareTo(sourceLine.getQuantity()) > 0) {
                     throw new ApiException("Invalid split quantity for line " + move.getLineId());
                 }
+                // Same rule as every user-entered quantity: at most 3 decimals (never rounded), and the sale unit's
+                // whole-number rule.
+                QuantityMath.requireEntryQuantity(move.getQty(), "Split quantity for line " + move.getLineId(), true, null);
+                QuantityMath.requireUnitQuantity(move.getQty(), "Split quantity for line " + move.getLineId(),
+                        ProductUnitRules.saleAllowsFraction(sourceLine.getProduct()));
 
                 BigDecimal originalQty = sourceLine.getQuantity();
                 BigDecimal ratio = move.getQty().divide(originalQty, 8, RoundingMode.HALF_UP);
@@ -647,6 +778,13 @@ public class HeldTicketService {
         dedup.remove(target.getId());
         if (dedup.isEmpty()) {
             throw new ApiException("At least one source ticket is required");
+        }
+
+        // Merging empties every source ticket (its lines are cleared and it is voided), so every source is checked before
+        // the first one is touched. The target only receives new lines and is not at risk.
+        for (Long sourceId : dedup) {
+            saleService.requireNoStockOrDeliveryHistory(requireOpenTicket(sourceId).getLines(),
+                    "These tickets cannot be merged");
         }
 
         List<Long> mergedIds = new ArrayList<>();
@@ -848,7 +986,10 @@ public class HeldTicketService {
             BigDecimal unitPrice = baseUnitPrice.add(modifierPriceDelta(req.getSelectedModifiers()));
             line.setUnitPrice(unitPrice);
             TaxCalculator.stampFromProduct(line, product, taxContext);
-            BigDecimal discount = req.getDiscount() == null ? BigDecimal.ZERO : req.getDiscount();
+            // `discount` is the line total; `discountAmount` (the apps' per-unit name) is accepted too and scaled by the quantity.
+            BigDecimal discount = req.getDiscount() != null
+                    ? req.getDiscount()
+                    : (req.getDiscountAmount() != null ? req.getDiscountAmount().multiply(req.getQty()) : BigDecimal.ZERO);
             line.setLineDiscount(discount);
             line.setLineNote(req.getNote());
             line.setModifierSummary(buildModifierSummary(req.getSelectedModifiers()));
@@ -978,6 +1119,7 @@ public class HeldTicketService {
         // is this ticket's current discount label.
         response.setDiscountReason(
                 sale.getDiscounts().isEmpty() ? null : sale.getDiscounts().get(0).getReason());
+        response.setVoidNeedsApproval(voidNeedsApproval(sale));
         response.setCreatedAt(sale.getCreatedAt() == null ? Instant.now().toString() : sale.getCreatedAt().toString());
         response.setUpdatedAt(sale.getUpdatedAt() == null
                 ? response.getCreatedAt()
@@ -1013,6 +1155,9 @@ public class HeldTicketService {
         row.setId(String.valueOf(line.getId()));
         row.setQty(line.getQuantity().setScale(0, RoundingMode.HALF_UP).intValue());
         row.setDiscount(line.getLineDiscount() == null ? 0d : line.getLineDiscount().doubleValue());
+        row.setDiscountAmount(line.getLineDiscount() == null || line.getQuantity().signum() == 0
+                ? 0d
+                : line.getLineDiscount().divide(line.getQuantity(), 4, RoundingMode.HALF_UP).doubleValue());
         row.setUnitPrice(line.getUnitPrice().doubleValue());
         row.setNote(line.getLineNote());
         row.setAddedAt(Instant.now().toEpochMilli());
@@ -1130,6 +1275,43 @@ public class HeldTicketService {
             fallback.put("message", e.getMessage());
             return fallback.toString();
         }
+    }
+
+    /**
+     * A shift a client names explicitly (the field is optional and the apps do not send it): it must exist, be OPEN, and
+     * be the caller's own or one a manager may act on ({@link ShiftResolver#canManageAnyShift()}). When the ticket is
+     * already on a shift whose store is known (its own store, else its register's), the named shift must be in that
+     * same store - there is no cross-store exception, not even for a manager.
+     */
+    private Shift requireUsableShift(Long shiftId, Shift currentShift, User actor) {
+        Shift requested = shiftRepository.findById(shiftId)
+                .orElseThrow(() -> new ApiException("Shift not found"));
+        if (!"OPEN".equals(requested.getStatus())) {
+            throw new ApiException("Shift #" + shiftId + " is not open");
+        }
+        boolean opener = actor != null && actor.getId() != null && requested.getOpenedBy() != null
+                && actor.getId().equals(requested.getOpenedBy().getId());
+        if (!opener && !ShiftResolver.canManageAnyShift()) {
+            throw new ApiException("Shift #" + shiftId + " belongs to another cashier");
+        }
+        Long currentStore = shiftStoreId(currentShift);
+        Long requestedStore = shiftStoreId(requested);
+        if (currentStore != null && requestedStore != null && !currentStore.equals(requestedStore)) {
+            throw new ApiException("Shift #" + shiftId + " belongs to a different store than this ticket");
+        }
+        return requested;
+    }
+
+    /** A shift's own store, else its register's store; null when neither is known. */
+    private static Long shiftStoreId(Shift shift) {
+        if (shift == null) {
+            return null;
+        }
+        if (shift.getStore() != null) {
+            return shift.getStore().getId();
+        }
+        return shift.getRegister() != null && shift.getRegister().getStore() != null
+                ? shift.getRegister().getStore().getId() : null;
     }
 
     private User getCurrentActor() {

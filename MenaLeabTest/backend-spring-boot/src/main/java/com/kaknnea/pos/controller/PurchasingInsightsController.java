@@ -17,13 +17,13 @@ public class PurchasingInsightsController {
     }
 
     @GetMapping("/dashboard")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.PurchaseDashboardResponse dashboard() {
         return purchasingWorkflowService.purchasingDashboard();
     }
 
     @GetMapping("/activities/{documentType}/{documentId}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')")
     public List<PurchasingWorkflowDtos.PurchaseActivityResponse> activities(@PathVariable String documentType, @PathVariable Long documentId) {
         return purchasingWorkflowService.listActivities(documentType.toUpperCase(), documentId);
     }

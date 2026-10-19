@@ -9,6 +9,7 @@ import '../../pos/services/settings_service.dart';
 import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_skeleton.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Stock Movements — in/out movements within a date range.
 class StockMovementScreen extends ConsumerStatefulWidget {
@@ -266,5 +267,5 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
     );
   }
 
-  String _fmtNum(double v) => v.toStringAsFixed(2);
+  String _fmtNum(double v) => formatQuantity(v);
 }

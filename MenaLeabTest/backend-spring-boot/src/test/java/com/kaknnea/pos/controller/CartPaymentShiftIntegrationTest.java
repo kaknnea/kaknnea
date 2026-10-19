@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
  * every other cashier payment: the shift that RECEIVES the money owns it, cash makes exactly one SALE_CASH.
  */
 @SpringBootTest
+@ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -74,7 +76,7 @@ class CartPaymentShiftIntegrationTest {
     private BusinessSettings settings;
 
     private static RequestPostProcessor as(String email, String... authorities) {
-        return user(email).authorities(Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList());
+        return user(email).authorities(Arrays.stream(com.kaknnea.pos.testsupport.TestAuthorities.expand(authorities)).map(SimpleGrantedAuthority::new).toList());
     }
 
     @BeforeEach

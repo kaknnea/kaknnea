@@ -1727,6 +1727,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createTransferOrderToStore => 'To Store *';
 
   @override
+  String get createTransferOrderDestinationsLoading => 'Loading stores...';
+
+  @override
+  String get createTransferOrderDestinationsEmpty =>
+      'No destination stores available';
+
+  @override
+  String get createTransferOrderDestinationsForbidden =>
+      'You don\'t have permission to choose a destination store';
+
+  @override
+  String get createTransferOrderDestinationsError =>
+      'Couldn\'t load the stores. Check the connection and try again.';
+
+  @override
   String inventoryCountsFailedToStart(Object error) {
     return 'Failed to start count: $error';
   }
@@ -1782,11 +1797,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String inventoryCountsProductsCount(Object count) {
     return '$count products';
-  }
-
-  @override
-  String inventoryCountsUnitsOff(Object count) {
-    return '$count unit(s) off';
   }
 
   @override
@@ -5555,6 +5565,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryCountPdfSaveReport => 'Save Count Report PDF';
 
   @override
+  String get inventoryCountSystemAtStart => 'System at start';
+
+  @override
+  String get inventoryCountExpectedAtCount => 'Expected at count';
+
+  @override
+  String get inventoryCountAppliedVariance => 'Applied variance';
+
+  @override
+  String get inventoryCountCountedBy => 'Counted by';
+
+  @override
+  String get inventoryCountCountedAt => 'Counted at';
+
+  @override
+  String get inventoryCountPostedBy => 'Posted by';
+
+  @override
+  String get inventoryCountPostedAt => 'Posted at';
+
+  @override
+  String get inventoryCountExpectedCapturedOnSave =>
+      'captured when you save the count';
+
+  @override
+  String get inventoryCountExpectedRecapturedOnSave =>
+      'captured again when you save the count';
+
+  @override
+  String get inventoryCountNetVariance => 'Net variance';
+
+  @override
+  String get inventoryCountGrossVariance => 'Gross variance';
+
+  @override
+  String get inventoryCountCountedLines => 'Counted lines';
+
+  @override
+  String inventoryCountSummaryProductsCounted(String products, String counted) {
+    return '$products products • $counted counted';
+  }
+
+  @override
+  String inventoryCountSummaryNetGross(String net, String gross) {
+    return 'Net variance: $net • Gross variance: $gross';
+  }
+
+  @override
   String get inventoryDocumentActionsTooltip => 'Print / Save PDF';
 
   @override
@@ -6145,4 +6203,371 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customerManagementReturnedGoods => 'Goods returned';
+
+  @override
+  String get storeContextSelectTitle => 'Select a store';
+
+  @override
+  String get storeContextSelectMessage =>
+      'Choose the store you are working in. Inventory and shifts are recorded for this store.';
+
+  @override
+  String get storeContextNoStoresTitle => 'No store access';
+
+  @override
+  String get storeContextNoStoresMessage =>
+      'Your account has not been given access to any store. Ask an administrator to grant you a store, then refresh.';
+
+  @override
+  String get storeContextAccountTitle => 'This account can\'t use stores';
+
+  @override
+  String get storeContextAccountMessage =>
+      'The server refused to list your stores. Your account may be deactivated or not authorized. Contact an administrator or sign in again.';
+
+  @override
+  String get storeContextLoadFailedTitle => 'Couldn\'t load your stores';
+
+  @override
+  String get storeContextLoading => 'Loading your stores...';
+
+  @override
+  String storeContextRevoked(String store) {
+    return 'Your access to \"$store\" may have been revoked. Choose another store, or ask an administrator.';
+  }
+
+  @override
+  String storeContextBanner(String store) {
+    return 'Store: $store';
+  }
+
+  @override
+  String get storeContextChange => 'Change store';
+
+  @override
+  String storeContextForbidden(String store) {
+    return 'You don\'t have permission to do this in $store.';
+  }
+
+  @override
+  String get storeContextSelectFirst => 'Select a store first.';
+
+  @override
+  String get shiftOpenNeedsRegister =>
+      'This store has several registers. Choosing a register isn\'t available in the mobile app yet - ask a manager to open the shift from the POS.';
+
+  @override
+  String get unitAllowsFractionTitle => 'Allows fractions';
+
+  @override
+  String get unitAllowsFractionSubtitle =>
+      'Off = whole numbers only (e.g. boxes). Quantities allow up to 3 decimals when on.';
+
+  @override
+  String get quantityErrorInvalid => 'Enter a valid number';
+
+  @override
+  String get quantityErrorTooManyDecimals => 'At most 3 decimal places';
+
+  @override
+  String get quantityErrorWholeOnly => 'This unit allows whole numbers only';
+
+  @override
+  String get quantityErrorNotPositive => 'Must be greater than 0';
+
+  @override
+  String get quantityErrorTooLarge => 'Number is too large';
+
+  @override
+  String get itemManagementAdjustCost => 'Adjust cost';
+
+  @override
+  String get itemManagementAdjustCostTitle => 'Adjust cost';
+
+  @override
+  String itemManagementAdjustCostCurrent(String cost) {
+    return 'Current cost: $cost';
+  }
+
+  @override
+  String get itemManagementAdjustCostNewLabel => 'New cost *';
+
+  @override
+  String get itemManagementAdjustCostReasonLabel => 'Reason *';
+
+  @override
+  String get itemManagementAdjustCostReasonHint => 'Why is the cost changing?';
+
+  @override
+  String get itemManagementCostReadOnlyHint =>
+      'Set by purchases. Use \"Adjust cost\" to correct it.';
+
+  @override
+  String get itemManagementAdjustCostForbidden =>
+      'You do not have permission to adjust product cost. Ask an owner or a manager who can manage products.';
+
+  @override
+  String itemManagementAdjustCostDone(String cost) {
+    return 'Cost adjusted to $cost';
+  }
+
+  @override
+  String get approvalDialogTitle => 'Manager approval';
+
+  @override
+  String approvalDialogExplain(String action) {
+    return '$action needs a manager\'s approval. Ask a manager to enter their e-mail and password.';
+  }
+
+  @override
+  String approvalDialogAmount(String amount) {
+    return 'Amount: $amount';
+  }
+
+  @override
+  String get approvalApproverEmail => 'Manager e-mail';
+
+  @override
+  String get approvalApproverPassword => 'Manager password';
+
+  @override
+  String get approvalReasonOptional => 'Reason (optional)';
+
+  @override
+  String get approvalApprove => 'Approve';
+
+  @override
+  String get approvalCredentialsRequired =>
+      'Enter the manager\'s e-mail and password.';
+
+  @override
+  String get approvalCancelled => 'Approval cancelled. Nothing was done.';
+
+  @override
+  String get approvalActionVoidSale => 'Voiding this sale';
+
+  @override
+  String get approvalActionRestoreSale => 'Restoring this sale';
+
+  @override
+  String get approvalActionRefund => 'This refund';
+
+  @override
+  String get approvalActionDiscount => 'A discount above the limit';
+
+  @override
+  String get approvalActionPriceOverride => 'A change of price';
+
+  @override
+  String get approvalActionCashOut => 'A cash-out above the limit';
+
+  @override
+  String get approvalActionUnknown => 'This action';
+
+  @override
+  String get permissionDeniedMessage =>
+      'You do not have permission to do this.';
+
+  @override
+  String get sessionEndedNotice => 'Your session ended, please log in again.';
+
+  @override
+  String get shiftScreenReasonRequired =>
+      'A reason is required for cash in and cash out.';
+
+  @override
+  String get approvalLimitsTitle => 'Approval limits';
+
+  @override
+  String get approvalLimitsHint =>
+      'Above these limits, a cashier needs a manager\'s approval. Cash-out is in the store currency.';
+
+  @override
+  String get approvalLimitDiscountLabel => 'Discount limit (% of the bill)';
+
+  @override
+  String approvalLimitCashOutLabel(String currency) {
+    return 'Cash-out limit ($currency)';
+  }
+
+  @override
+  String get approvalLimitDiscountInvalid =>
+      'The discount limit must be a number from 0 to 100.';
+
+  @override
+  String get approvalLimitCashOutInvalid =>
+      'The cash-out limit must be a number of 0 or more.';
+
+  @override
+  String get approvalLimitsReadOnly =>
+      'You can see these limits but only someone who manages settings can change them.';
+
+  @override
+  String get roleGroupSale => 'Sale (till)';
+
+  @override
+  String get roleGroupManagement => 'Management';
+
+  @override
+  String get roleGroupBoth => 'Both';
+
+  @override
+  String get roleLockedOwner =>
+      'The OWNER role always holds every permission and cannot be edited.';
+
+  @override
+  String get roleOwnerOnlyEdit => 'Only an owner can edit this role.';
+
+  @override
+  String get roleReadOnlyBadge => 'Read only';
+
+  @override
+  String get roleEditorReasonLabel =>
+      'Why are you changing this? (optional, kept in the history)';
+
+  @override
+  String get roleSaved => 'Role saved.';
+
+  @override
+  String get roleAuditButton => 'History';
+
+  @override
+  String get roleAuditTitle => 'Role change history';
+
+  @override
+  String get roleAuditEmpty => 'No role changes recorded yet.';
+
+  @override
+  String roleAuditGrant(String permission, String role) {
+    return '$permission was granted to $role';
+  }
+
+  @override
+  String roleAuditRevoke(String permission, String role) {
+    return '$permission was removed from $role';
+  }
+
+  @override
+  String roleAuditAssign(String user, String role) {
+    return '$user was given the role $role';
+  }
+
+  @override
+  String roleAuditRemoveRole(String user, String role) {
+    return '$user no longer has the role $role';
+  }
+
+  @override
+  String roleAuditOther(String action, String role) {
+    return '$action on $role';
+  }
+
+  @override
+  String roleAuditBy(String actor) {
+    return 'by $actor';
+  }
+
+  @override
+  String roleAuditReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get roleChangeAction => 'Change role';
+
+  @override
+  String roleChangeTitle(String user) {
+    return 'Change the role of $user';
+  }
+
+  @override
+  String roleChangeConfirm(String user, String from, String to) {
+    return 'Change $user from $from to $to? Their permissions change at once.';
+  }
+
+  @override
+  String get roleChangeDone => 'The role was changed.';
+
+  @override
+  String get roleChangeNotAllowed => 'Only an owner can change this account.';
+
+  @override
+  String get roleChangeConfirmButton => 'Change role';
+
+  @override
+  String get myAccountDeviceTitle => 'My account & device';
+
+  @override
+  String get myAccountDevicePreferences => 'Language and appearance';
+
+  @override
+  String get myAccountDevicePrinter => 'This device\'s printer';
+
+  @override
+  String get voidTicketReasonTitle => 'Why is this ticket being deleted?';
+
+  @override
+  String get voidTicketReasonHint =>
+      'This ticket was already sent to the kitchen or paid on, so a reason is kept and a manager approves.';
+
+  @override
+  String get voidReasonLabel => 'Reason (required)';
+
+  @override
+  String get voidReasonRequired => 'A reason is required.';
+
+  @override
+  String get voidTicketDone =>
+      'The ticket was deleted and kept as a voided record.';
+
+  @override
+  String get receiptsScreenVoidAction => 'Void';
+
+  @override
+  String get receiptsScreenVoidTitle => 'Void this sale';
+
+  @override
+  String receiptsScreenVoidConfirm(String sale) {
+    return 'Void $sale? Everything paid is given back (a full refund), the items return to stock, and a manager\'s approval is recorded.';
+  }
+
+  @override
+  String get receiptsScreenVoidConfirmButton => 'Void sale';
+
+  @override
+  String get receiptsScreenVoidDone =>
+      'The sale was voided and the payment given back.';
+
+  @override
+  String get approvalActionVoidTicket => 'Deleting this ticket';
+
+  @override
+  String approvalLimitRefundLabel(String currency) {
+    return 'Refund limit without a second person ($currency)';
+  }
+
+  @override
+  String get approvalLimitRefundInvalid =>
+      'The refund limit must be a number of 0 or more.';
+
+  @override
+  String get refundConfirmNoApproval =>
+      'This refund is within your limit: no approval is needed.';
+
+  @override
+  String get refundConfirmNeedsApproval =>
+      'This refund is above your limit: another user who may refund will be asked to approve it.';
+
+  @override
+  String get receiptVoidedLabel => 'VOIDED';
+
+  @override
+  String receiptVoidedDetail(String when, String reason) {
+    return 'Voided $when. Reason: $reason';
+  }
+
+  @override
+  String receiptVoidedBy(String user, String approver) {
+    return 'By $user, approved by $approver';
+  }
 }

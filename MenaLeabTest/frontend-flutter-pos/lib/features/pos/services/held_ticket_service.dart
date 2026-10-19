@@ -35,6 +35,16 @@ abstract class HeldTicketService {
   /// Release a held ticket
   Future<bool> releaseTicket({required final String ticketId});
 
+  /// Deletes (voids) a held ticket with the reason and, when the ticket was sent to the kitchen or paid on, a manager's one-time
+  /// approval token (`POST /api/pos/open-tickets/{id}/void`). The ticket is kept on the server as a voided record. Implementations
+  /// that keep tickets locally simply release it.
+  Future<bool> voidTicket({
+    required final String ticketId,
+    final String? reason,
+    final String? approvalToken,
+  }) =>
+      releaseTicket(ticketId: ticketId);
+
   /// Manager/admin recovery for a ticket stuck `in_progress` (e.g. the
   /// terminal that resumed it disappeared before Hold/Pay/Clear) — moves it
   /// back to `HOLD` on the backend without touching its items. See
@@ -165,6 +175,22 @@ class ApiHeldTicketService extends HeldTicketService {
   @override
   Future<bool> releaseTicket({required String ticketId}) async {
     await api.delete<void>('${HeldTicketService.endpoint}/$ticketId');
+    return true;
+  }
+
+  @override
+  Future<bool> voidTicket({
+    required String ticketId,
+    String? reason,
+    String? approvalToken,
+  }) async {
+    await api.post<dynamic>(
+      '${HeldTicketService.endpoint}/$ticketId/void',
+      data: {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        if (approvalToken != null) 'approvalToken': approvalToken,
+      },
+    );
     return true;
   }
 

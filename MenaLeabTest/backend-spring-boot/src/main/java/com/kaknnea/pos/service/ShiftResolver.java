@@ -79,10 +79,33 @@ public final class ShiftResolver {
         return header;
     }
 
-    /** OWNER / MANAGER / ADMIN or holders of SHIFT_MANAGE may act on any cashier's shift. */
+    /** Holders of SHIFT_MANAGE (the OWNER role holds every permission) may act on any cashier's shift. */
     public static boolean canManageAnyShift() {
-        return RoleUtil.hasRole("OWNER") || RoleUtil.hasRole("MANAGER") || RoleUtil.hasRole("ADMIN")
-                || RoleUtil.hasAuthority("PERM_SHIFT_MANAGE");
+        return RoleUtil.hasAuthority("PERM_SHIFT_MANAGE");
+    }
+
+    /**
+     * Pins {@code shift} as the receiving shift of the money about to be written, for the rest of the calling
+     * transaction: resolve -> LOCK -> revalidate. Takes the shift row's lock (the same one a close, an approval
+     * and a cash event take) and re-reads its status under it. A close that already won is seen here as CLOSED
+     * and the payment is refused; a payment that wins the lock makes the close wait and then count it. Either
+     * way a payment can never be attributed to a shift that was finalized without it.
+     *
+     * <p>Used for EVERY payment-like write (cash and non-cash alike: sale payments, refunds, credit repayments,
+     * collections). Must run inside the writing transaction - the lock is held until it commits.
+     *
+     * @return {@code shift}, or null when there is no shift (shifts not required)
+     */
+    public static Shift lockForReceiving(ShiftRepository shifts, Shift shift) {
+        if (shift == null || shift.getId() == null) {
+            return shift;
+        }
+        String status = shifts.lockStatusById(shift.getId());
+        if (!"OPEN".equals(status)) {
+            throw new ApiException("Shift #" + shift.getId() + " is " + status
+                    + " and can no longer take payments - the register's current shift must receive them");
+        }
+        return shift;
     }
 
     /**

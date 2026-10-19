@@ -5,7 +5,9 @@ import 'package:frontend_flutter_pos/features/pos/models/role_model.dart';
 abstract class RoleService {
   Future<List<RoleModel>> listRoles();
   Future<List<PermissionModel>> listPermissions();
-  Future<RoleModel> updateRolePermissions(int roleId, List<String> permissionNames);
+  Future<RoleModel> updateRolePermissions(int roleId, List<String> permissionNames, {String? reason});
+  Future<RoleAccess> getAccess();
+  Future<List<RoleAuditEntry>> listAudit({int limit = 200});
 }
 
 class ApiRoleService extends RoleService {
@@ -30,12 +32,27 @@ class ApiRoleService extends RoleService {
 
   @override
   Future<RoleModel> updateRolePermissions(
-      int roleId, List<String> permissionNames) async {
+      int roleId, List<String> permissionNames, {String? reason}) async {
     final response = await _api.put<Map<String, dynamic>>(
       '/api/roles/$roleId/permissions',
-      data: {'permissions': permissionNames},
+      data: {
+        'permissions': permissionNames,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
     );
     return RoleModel.fromJson(response);
+  }
+
+  @override
+  Future<RoleAccess> getAccess() async {
+    final response = await _api.get<Map<String, dynamic>>('/api/roles/access');
+    return RoleAccess.fromJson(response);
+  }
+
+  @override
+  Future<List<RoleAuditEntry>> listAudit({int limit = 200}) async {
+    final response = await _api.get<List<dynamic>>('/api/roles/audit', queryParameters: {'limit': limit});
+    return response.cast<Map<String, dynamic>>().map(RoleAuditEntry.fromJson).toList();
   }
 }
 

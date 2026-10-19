@@ -126,7 +126,12 @@ class HeldOrder {
     this.serverSubtotal,
     this.serverTaxAmount,
     this.serverTotal,
+    this.voidNeedsApproval = false,
   });
+
+  /// True when deleting this ticket needs VOID_SALE or a manager's approval and a reason: the server says so when it was sent to the
+  /// kitchen or has a payment.
+  final bool voidNeedsApproval;
 
   /// The unique identifier of the held order.
   final int id;
@@ -236,6 +241,7 @@ class HeldOrder {
       serverSubtotal: (json['subtotal'] as num?)?.toDouble(),
       serverTaxAmount: (json['taxAmount'] as num?)?.toDouble(),
       serverTotal: (json['total'] as num?)?.toDouble(),
+      voidNeedsApproval: json['voidNeedsApproval'] as bool? ?? false,
     );
   }
 
@@ -275,6 +281,7 @@ class HeldOrder {
     double? serverSubtotal,
     double? serverTaxAmount,
     double? serverTotal,
+    bool? voidNeedsApproval,
   }) {
     return HeldOrder(
       id: id ?? this.id,
@@ -289,6 +296,7 @@ class HeldOrder {
       serverSubtotal: serverSubtotal ?? this.serverSubtotal,
       serverTaxAmount: serverTaxAmount ?? this.serverTaxAmount,
       serverTotal: serverTotal ?? this.serverTotal,
+      voidNeedsApproval: voidNeedsApproval ?? this.voidNeedsApproval,
     );
   }
 
@@ -625,6 +633,17 @@ class CartItem {
       'selectedModifiers': selectedModifiers.map((m) => m.toJson()).toList(),
     if (roundId != null) 'roundId': roundId,
   };
+
+  /// The shape the held-ticket endpoint reads: the local shape plus `discount`, this line's discount as a TOTAL for the line.
+  /// [discountAmount] stays too (it is per unit and what the local copy and older servers use); the server prefers `discount`.
+  Map<String, dynamic> toHeldTicketJson() {
+    final Map<String, dynamic> json = toJson();
+    final double perUnit = discountAmount ?? 0;
+    if (perUnit > 0) {
+      json['discount'] = ((perUnit * qty) * 100).round() / 100;
+    }
+    return json;
+  }
 
   /// Minimal representation suitable for API requests.
   Map<String, dynamic> toApiJson() => <String, dynamic>{

@@ -107,7 +107,24 @@ Secrets are in `/opt/kaknnea-pos/.env.prod` on the VPS (not committed to git).
 
 ## 4. Everyday Docker Operations
 
-All commands run from `/opt/kaknnea-pos` on the VPS.
+All commands run from `/opt/kaknnea-pos` on the VPS (`cd /opt/kaknnea-pos` first; the Compose file and `.env.prod` are
+resolved relative to it).
+
+Commands that parse the configuration or create/recreate containers (`up`, `config`, `pull`, `--force-recreate`) must
+pass `--env-file .env.prod`. Without it Compose fills `${DB_USER}`, `${JWT_SECRET}` and the other variables from an
+adjacent `.env` or the shell, or with blank strings, and those blanks override the values in `env_file:` (this caused the
+June 2026 incident, `docs/INCIDENT_REPORT_2026-06-07.md`). `ps`, `restart`, `stop`, `start` and `down` only act on existing
+containers and are left as they were; they will also need `--env-file .env.prod` once required-variable checks are added to
+`docker-compose.prod.yml` (planned, not yet in place).
+
+**Image references.** `docker-compose.prod.yml` takes its backend and admin images from `BACKEND_IMAGE` and `ADMIN_IMAGE`
+and defaults to the local `kaknnea-pos-backend:latest` / `kaknnea-pos-admin:latest` when they are unset. A release deployed
+by the GitHub workflow runs `ghcr.io/<owner>/kaknnea-pos-{backend,admin}:<commit-sha>` (the deploy log records them). Any
+command that **recreates** those containers (`up`, `up --force-recreate`, `down` followed by `up`, and the helper
+`deploy-kaknnea-pos`) without those two variables would replace them with the local `latest` images, which may be older or
+missing. `restart`, `stop` and `start` do not recreate containers. The approved procedure for recreating them by hand after
+a workflow release is **TO CONFIRM**; do not improvise it on production. Rolling back application images also does not
+reverse Flyway migrations, and a database restore needs its own reviewed plan.
 
 ```bash
 # ── Status ────────────────────────────────────────────
@@ -124,8 +141,16 @@ docker compose -f docker-compose.prod.yml restart admin
 docker compose -f docker-compose.prod.yml restart mysql
 
 # ── Stop / Start entire stack ──────────────────────────
+# Validate FIRST (prints nothing on success). If it reports an error, stop here: do not run `down`.
+docker compose -f docker-compose.prod.yml --env-file .env.prod config --quiet
+# WARNING: docker-compose.prod.yml defaults to the LOCAL "latest" images. After a workflow release, recreating backend/admin
+# without BACKEND_IMAGE / ADMIN_IMAGE can replace the SHA-pinned GHCR containers with local images. Do not run this on
+# production until the intended image references and deployment method are confirmed (TO CONFIRM).
 docker compose -f docker-compose.prod.yml down
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+# Note: `config --quiet` only catches a missing file, invalid YAML or an UNSET variable (Compose reports unset ones as
+# warnings, not errors). A variable that is set but empty is not detected. The repository helper `deploy-kaknnea-pos`
+# (section 5d) runs a similar check before it stops anything.
 
 # ── Shell into container ───────────────────────────────
 docker exec -it kaknnea-backend sh
@@ -224,49 +249,72 @@ If you need to refresh UAT data from production, restore a production backup int
 
 ### 5b. Quick update (code change only)
 
+`docker-compose.prod.yml` uses prebuilt images (`kaknnea-pos-backend:latest`, `kaknnea-pos-admin:latest`) and contains no
+build definitions (`build:`), so there is nothing for `docker compose build` to build on the VPS, and syncing source files
+to the server does not change what runs. The only image-delivery route in tracked source is `deploy-from-local.sh`: it
+builds both images locally, copies them to the VPS, loads them (`docker load`), runs `backup-kaknnea-pos` and then
+`deploy-kaknnea-pos` (see `CI-CD.md`).
+
+> **Backend image path:** `deploy-from-local.sh` now builds the backend from the tracked project
+> `MenaLeabTest/backend-spring-boot` (the old root-level `backend-spring-boot` had no tracked files). This is a static path
+> correction that no build has confirmed. The admin image is built from `admin-panel-angular` with the tracked
+> `Dockerfile.prod`. Image-name alignment and the release baseline are still open (see `CI-CD.md`).
+
 ```bash
-# 1. Make changes locally and commit
-
-# 2. Sync changed files to VPS (exclude heavy dirs)
-sshpass -p 'YOUR_VPS_PASSWORD' rsync -az \
-  --exclude='.git' --exclude='node_modules' --exclude='target/' \
-  --exclude='uploads' --exclude='build' \
-  -e "ssh -o StrictHostKeyChecking=no" \
-  ./ root@38.242.243.27:/opt/kaknnea-pos/
-
-# 3. SSH into VPS and rebuild only the changed service
-ssh root@38.242.243.27
-cd /opt/kaknnea-pos
-
-# Backend change (Java/Spring Boot):
-docker compose -f docker-compose.prod.yml build backend
-docker compose -f docker-compose.prod.yml up -d --force-recreate backend
-
-# Frontend change (Angular/nginx):
-docker compose -f docker-compose.prod.yml build admin
-docker compose -f docker-compose.prod.yml up -d --force-recreate admin
-
-# Both:
-docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml up -d --force-recreate
+# From your local checkout (not the VPS):
+DEPLOY_ENV=prod SYNC_DB=0 SKIP_BACKUP=0 ./deploy-from-local.sh
 ```
+
+To restart one service on the VPS after its image has been loaded, with the environment file explicit:
+
+```bash
+cd /opt/kaknnea-pos
+# WARNING: docker-compose.prod.yml defaults to the LOCAL "latest" images. After a workflow release, recreating backend/admin
+# without BACKEND_IMAGE / ADMIN_IMAGE can replace the SHA-pinned GHCR containers with local images. Do not run this on
+# production until the intended image references and deployment method are confirmed (TO CONFIRM).
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --force-recreate --no-deps backend   # or: admin
+```
+
+> **TO CONFIRM:** how `docker-compose.prod.yml` and the VPS-side scripts (`scripts/`, `/usr/local/bin/*-kaknnea-pos`)
+> are updated on the server. Tracked source does not establish a safe procedure (the old rsync step was removed because it
+> could not be verified). Do not copy files onto the VPS by hand until this is confirmed. The GitHub production workflow
+> **no longer runs `git pull` on the VPS**, so it now depends on the Compose file already on the server being the intended
+> version; it stops before the backup if that file does not map `backend` and `admin` to the selected images. Do not treat
+> the workflow as deployable until this delivery mechanism is established.
+>
+> **Failure and rollback:** if a post-deploy check fails (image reference, a container not running, or the backend health
+> check), the release may be partially deployed (backend and admin are replaced by one command, and nothing rolls back
+> automatically). Rolling back images does not reverse Flyway schema changes already applied by the new backend; a database
+> restore or migration recovery needs its own reviewed plan.
 
 ### 5c. Adding a new Flyway migration
 
-1. Create `backend-spring-boot/src/main/resources/db/migration/V96__your_description.sql`
+1. Create `MenaLeabTest/backend-spring-boot/src/main/resources/db/migration/V96__your_description.sql`
 2. Follow naming: `V{next_number}__{snake_case_description}.sql`
 3. Current latest: **V95** — next should be **V96**
 4. Flyway runs automatically on backend startup — no manual step needed
-5. Rebuild and restart only the backend
+5. Deliver a new backend image (section 5b), then recreate only the backend
 
-### 5d. Full rebuild from scratch on VPS
+### 5d. Restart the whole stack with the VPS helper
+
+The helper does **not** build, pull or load images. It validates the configuration, then stops the stack and starts it
+again with whatever images are already on the VPS. New images arrive only through `deploy-from-local.sh` (section 5b),
+which calls this helper after `docker load`. The production Compose file has no build definitions.
 
 ```bash
 cd /opt/kaknnea-pos
-docker compose -f docker-compose.prod.yml down
-docker compose -f docker-compose.prod.yml build --no-cache
-docker compose -f docker-compose.prod.yml up -d
+# WARNING: docker-compose.prod.yml defaults to the LOCAL "latest" images. After a workflow release, recreating backend/admin
+# without BACKEND_IMAGE / ADMIN_IMAGE can replace the SHA-pinned GHCR containers with local images. Do not run this on
+# production until the intended image references and deployment method are confirmed (TO CONFIRM).
+deploy-kaknnea-pos
 ```
+
+> The repository version of the helper refuses to continue (before `down`) if `kaknnea-backend` or `kaknnea-admin` is
+> running a `ghcr.io` image and `BACKEND_IMAGE` / `ADMIN_IMAGE` are not set. It also still runs a project-wide
+> `up -d --remove-orphans`. Whether the installed VPS copy contains this guard is unconfirmed.
+>
+> **To confirm:** whether `/usr/local/bin/deploy-kaknnea-pos` on the VPS is a symlink to `scripts/deploy-kaknnea-pos` or a
+> stale copy. Until that is checked, the configuration preflight added to the repository script may not be what runs.
 
 ---
 
@@ -307,10 +355,17 @@ automatically reloads nginx inside the container after each successful renewal.
 
 **If the domain changes** (e.g., adding `www`):
 
-1. Update `/opt/kaknnea-pos/admin-panel-angular/nginx.prod.conf` — change `server_name` and cert paths
+1. Update `admin-panel-angular/nginx.prod.conf` **in the repository** (`server_name` and cert paths). `Dockerfile.prod`
+   copies it into the admin image at build time (line 26), so editing a copy on the VPS has no effect on the running stack.
 2. Get new cert: `certbot certonly --standalone -d newdomain.com`
-3. Rebuild admin: `docker compose -f docker-compose.prod.yml build admin && docker compose ... up -d --force-recreate admin`
-4. Update `CORS_ALLOWED_ORIGINS` in `docker-compose.prod.yml` and restart backend
+3. **WARNING:** the recreate commands in steps 3 and 4 default to LOCAL `latest` images; after a workflow release they can
+   replace SHA-pinned GHCR containers unless `BACKEND_IMAGE` / `ADMIN_IMAGE` are confirmed (**TO CONFIRM**). Do not run
+   them on production until the intended image references and deployment method are confirmed.
+   Deliver a new admin image built from the updated file (`deploy-from-local.sh`, section 5b), then recreate it. Validate
+   first with `docker compose -f docker-compose.prod.yml --env-file .env.prod config --quiet`:
+   `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --force-recreate --no-deps admin`
+4. Update `CORS_ALLOWED_ORIGINS` in `docker-compose.prod.yml` and recreate the backend (`up -d --force-recreate --no-deps backend`
+   with `--env-file .env.prod`; a plain `restart` does not re-read the Compose file). The step 3 warning applies.
 
 ---
 
@@ -397,7 +452,7 @@ Stored in `/opt/kaknnea-pos/.env.prod` on VPS (never committed to git).
 | `DB_USER`              | mysql, backend | App DB user                                     |
 | `DB_PASSWORD`          | mysql, backend | App DB password                                 |
 | `DB_ROOT_PASSWORD`     | mysql          | MySQL root password                             |
-| `JWT_SECRET`           | backend        | JWT signing secret (≥32 chars)                  |
+| `JWT_SECRET`           | backend        | JWT signing secret: required, ≥32 bytes, no default |
 | `QR_BASE_URL`          | backend        | Base URL for QR code generation                 |
 | `CORS_ALLOWED_ORIGINS` | backend        | Comma-separated list of allowed browser origins |
 
@@ -407,10 +462,42 @@ Stored in `/opt/kaknnea-pos/.env.prod` on VPS (never committed to git).
    ```
    CORS_ALLOWED_ORIGINS: https://kpos001.kaknnea.com,http://38.242.243.27,https://newapp.kaknnea.com
    ```
-2. Restart backend: `docker compose -f docker-compose.prod.yml up -d --force-recreate backend`
+   **WARNING:** this recreate defaults to the LOCAL `latest` backend image and can replace a SHA-pinned GHCR container after
+   a workflow release. Do not run it on production until the intended image references and deployment method are confirmed
+   (**TO CONFIRM**).
+2. Recreate backend: `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --force-recreate --no-deps backend`
    (No rebuild needed — it's an env var, not compiled code.)
 
 ---
+
+### Generating and rotating `JWT_SECRET`
+
+`JWT_SECRET` has no default. The backend refuses to start when it is missing, blank, shorter than 32 bytes, or equal to a
+known placeholder / documentation example, and the failure message names the setting without printing its value.
+These checks catch careless values only: a long string that is not on the placeholder list is accepted, so the value must
+come from a cryptographic generator. Length alone does not prove strength.
+
+- **Generate** a separate value for every environment (production, UAT, each developer machine), for example
+  `openssl rand -base64 48` (48 random bytes, 64 characters). Keep it in that environment's `.env` file
+  (`chmod 600`, never committed) and never reuse a value from this documentation or from another environment.
+- **Changing it signs everyone out.** Tokens are signed with the current value, so after a change every existing
+  session is rejected and every user (including the POS devices) must log in again. Plan the change for a quiet time.
+- **Suspected exposure is an emergency:** replace the secret immediately and restart the backend. Do not keep accepting the
+  old value to avoid logging users out: anyone holding it can forge tokens for any user, including OWNER, until their
+  12-hour lifetime ends. The application supports one signing key only (no overlap window); a temporary previous-key
+  mechanism for planned rotation would be a separate future change.
+- **Check without revealing it:** compare the length (`printf %s "$JWT_SECRET" | wc -c`, at least 32) and a short prefix of
+  its hash (`printf %s "$JWT_SECRET" | sha256sum | cut -c1-8`) between environments to confirm they differ. Do not print
+  the value, and avoid `docker inspect` / `env`, which show it.
+
+- **Example files hold no secret.** `.env.example`, `.env.prod.example`, `.env.uat.example` and `.env.qrmenu.example` ship with an
+  empty `JWT_SECRET=`; copying one without filling it in makes the backend refuse to start. A value wrapped in angle brackets
+  (such as `<paste-generated-secret-here>`) and every value that has ever been committed as an example are refused too.
+- **UAT bootstrap** (`scripts/bootstrap-uat-vps.sh`) generates a fresh `JWT_SECRET` on the host when it creates `.env.uat`
+  (it is never printed), and stops with an error if an existing `.env.uat` has no JWT_SECRET of at least 32 bytes. If UAT was
+  bootstrapped earlier from an old example file, replace its `JWT_SECRET` now: the backend will refuse the old example values.
+- **Health checks** (`scripts/post-deploy-check.sh`, `scripts/system-health.sh`) only confirm that the backend's `JWT_SECRET` is
+  set and at least 32 bytes; they never print it. The backend's own startup validation is what rejects placeholders.
 
 ## 9. Adding New Features
 
@@ -461,7 +548,7 @@ The Angular app reads the API base URL at runtime — no rebuild needed to chang
 private base = (window as any).__env?.apiUrl || 'http://localhost:8081';
 ```
 
-nginx injects this at request time via `sub_filter`. To change the API URL, update `nginx.prod.conf` and rebuild only the admin image.
+nginx injects this at request time via `sub_filter`. To change the API URL, update `admin-panel-angular/nginx.prod.conf` in the repository; it is copied into the admin image at build time, so a new admin image must be delivered (section 5b).
 
 ---
 
@@ -469,7 +556,7 @@ nginx injects this at request time via `sub_filter`. To change the API URL, upda
 
 ```
 kaknnea-pos/
-├── backend-spring-boot/
+├── MenaLeabTest/backend-spring-boot/
 │   ├── src/main/java/com/kaknnea/pos/
 │   │   ├── config/          # WebMvcConfig (media serving)
 │   │   ├── controller/      # 38 REST controllers
@@ -553,7 +640,7 @@ Base URL: `https://kpos001.kaknnea.com/api`
 ### Login shows "You do not have permission"
 
 - **Cause:** CORS preflight blocked (backend rejecting the browser origin)
-- **Fix:** Add the frontend origin to `CORS_ALLOWED_ORIGINS` in `docker-compose.prod.yml` and restart backend (no rebuild)
+- **Fix:** Add the frontend origin to `CORS_ALLOWED_ORIGINS` in `docker-compose.prod.yml` and recreate the backend with `--env-file .env.prod` (no rebuild; see section 8)
 
 ### Backend container keeps restarting
 
@@ -561,7 +648,7 @@ Base URL: `https://kpos001.kaknnea.com/api`
 docker logs kaknnea-backend --tail 100
 # Common causes:
 # - DB_URL wrong / MySQL not ready → wait or check mysql health
-# - JWT_SECRET missing or too short (must be ≥32 chars)
+# - JWT_SECRET missing, blank, too short (<32 bytes) or a known placeholder (startup stops with a message naming it)
 # - Flyway migration failed → check SQL syntax in latest V*.sql
 ```
 
@@ -617,7 +704,7 @@ ss -tlnp | grep ':80\|:443'
 Before going fully public / onboarding real customers:
 
 - [ ] Change all default passwords (`owner@kaknnea.local` etc.)
-- [ ] Set a strong `JWT_SECRET` (≥32 random characters)
+- [ ] Set a unique `JWT_SECRET` generated with a cryptographic generator (`openssl rand -base64 48`, at least 32 bytes); never reuse documentation examples
 - [ ] Set strong `DB_PASSWORD` and `DB_ROOT_PASSWORD`
 - [ ] Ensure `/opt/kaknnea-pos/.env.prod` is `chmod 600`
 - [ ] Review and lock down `CORS_ALLOWED_ORIGINS` to only known origins
@@ -636,7 +723,7 @@ Before going fully public / onboarding real customers:
   ```
 - [ ] Set up log monitoring (e.g., fail2ban for SSH brute force)
 - [ ] Test backup restore at least once before going live
-- [ ] Rotate JWT_SECRET periodically (forces all sessions to re-login)
+- [ ] Rotate JWT_SECRET periodically (forces all sessions to re-login; see "Generating and rotating `JWT_SECRET`" in section 8)
 
 ---
 
@@ -665,16 +752,24 @@ Two layers of monitoring are in place:
 # 1. Add DNS A record: kmonitor.kaknnea.com → 38.242.243.27
 #    (do this in your DNS provider first, wait for propagation)
 
-# 2. Stop admin to free port 80 for certbot
+# 2. Validate the configuration BEFORE stopping anything (prints nothing on success; if it reports an error, stop here)
 cd /opt/kaknnea-pos
+docker compose -f docker-compose.prod.yml --env-file .env.prod config --quiet
+
+#    Then stop admin to free port 80 for certbot
 docker compose -f docker-compose.prod.yml stop admin
 
 # 3. Get SSL cert for kmonitor subdomain
 certbot certonly --standalone -d kmonitor.kaknnea.com
 
-# 4. Rebuild + start admin (picks up new nginx config + kmonitor cert paths)
-docker compose -f docker-compose.prod.yml build admin
-docker compose -f docker-compose.prod.yml up -d admin uptime-kuma
+# WARNING: the next two commands default to the LOCAL "latest" admin image and can replace a SHA-pinned GHCR container
+# after a workflow release. Do not run them on production until the intended image references are confirmed (TO CONFIRM).
+# 4. Recreate admin (--force-recreate: the container was stopped and may need a new image or config) and start uptime-kuma.
+#    The nginx config is part of the admin image (admin-panel-angular/Dockerfile.prod copies nginx.prod.conf), so if the
+#    kmonitor server block is not in the image currently on the VPS, a new admin image must be delivered first
+#    (deploy-from-local.sh, section 5b). TO CONFIRM whether the deployed image already contains it.
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --force-recreate --no-deps admin
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --no-deps uptime-kuma
 ```
 
 **First-time Uptime Kuma setup (one-time, in browser):**

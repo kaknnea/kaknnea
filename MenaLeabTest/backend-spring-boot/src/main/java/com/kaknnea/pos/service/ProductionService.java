@@ -15,7 +15,7 @@ import com.kaknnea.pos.repository.ProductionOrderRepository;
 import com.kaknnea.pos.repository.ProductionRecipeRepository;
 import com.kaknnea.pos.repository.StockItemRepository;
 import com.kaknnea.pos.repository.StockMovementRepository;
-import com.kaknnea.pos.repository.StoreRepository;
+import com.kaknnea.pos.security.StoreAccessService;
 import com.kaknnea.pos.util.SecurityUtil;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,23 +32,23 @@ public class ProductionService {
     private final ProductionRecipeRepository recipeRepository;
     private final ProductionOrderRepository orderRepository;
     private final ProductRepository productRepository;
-    private final StoreRepository storeRepository;
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final StoreAccessService storeAccess;
 
     public ProductionService(
             ProductionRecipeRepository recipeRepository,
             ProductionOrderRepository orderRepository,
             ProductRepository productRepository,
-            StoreRepository storeRepository,
             StockItemRepository stockItemRepository,
-            StockMovementRepository stockMovementRepository) {
+            StockMovementRepository stockMovementRepository,
+            StoreAccessService storeAccess) {
         this.recipeRepository = recipeRepository;
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
-        this.storeRepository = storeRepository;
         this.stockItemRepository = stockItemRepository;
         this.stockMovementRepository = stockMovementRepository;
+        this.storeAccess = storeAccess;
     }
 
     // -------------------------------------------------------------------------
@@ -70,6 +71,8 @@ public class ProductionService {
     public ProductionDtos.RecipeResponse updateRecipe(Long id, ProductionDtos.RecipeUpdateRequest request) {
         ProductionRecipe recipe = recipeRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Production recipe not found"));
+        requireValidRecipeQuantities(request.getOutputQuantity(), request.getLines());
+        requireRecipeUnitRules(recipe.getOutputProduct(), request.getOutputQuantity(), null, null);
         recipe.setName(request.getName().trim());
         recipe.setOutputQuantity(request.getOutputQuantity());
         recipe.setActive(request.isActive());
@@ -82,6 +85,7 @@ public class ProductionService {
             if (!component.isTrackInventory()) {
                 throw new ApiException(component.getNameEn() + " must track inventory");
             }
+            requireRecipeUnitRules(null, null, component, lineRequest.getComponentQuantity());
             ProductionRecipeLine line = new ProductionRecipeLine();
             line.setRecipe(recipe);
             line.setComponentProduct(component);
@@ -106,6 +110,8 @@ public class ProductionService {
     @Transactional(readOnly = true)
     public ProductionDtos.AvailabilityCheckResponse checkAvailability(
             ProductionDtos.AvailabilityCheckRequest request) {
+        // The stock levels of a store are that store's data: the caller must be authorized for it (400 if missing).
+        request.setStoreId(storeAccess.requireStoreAccessOrDefault(request.getStoreId()).getId());
         ProductionRecipe recipe = recipeRepository.findById(request.getRecipeId())
                 .orElseThrow(() -> new ApiException("Production recipe not found"));
         BigDecimal baseOutput = recipe.getOutputQuantity();
@@ -152,21 +158,41 @@ public class ProductionService {
     // -------------------------------------------------------------------------
 
     @Transactional(readOnly = true)
-    public List<ProductionDtos.ProductionOrderResponse> listOrders() {
-        return orderRepository.findAll().stream().map(this::toOrderResponse).toList();
+    public List<ProductionDtos.ProductionOrderResponse> listOrders(Long storeId) {
+        Set<Long> stores;
+        if (storeId != null) {
+            // An explicit filter is a request for that store's data: authorize it first.
+            storeAccess.requireStoreAccess(storeId);
+            stores = Set.of(storeId);
+        } else {
+            // No filter: every store the caller may use, and nothing else (none at all -> an empty list).
+            stores = storeAccess.permittedStoreIds();
+        }
+        if (stores.isEmpty()) {
+            return List.of();
+        }
+        return orderRepository.findByStoreIdInOrderByIdAsc(stores).stream().map(this::toOrderResponse).toList();
     }
 
     /** Stage 1: Create a DRAFT order — no stock touched. */
     @Transactional
     public ProductionDtos.ProductionOrderResponse createOrder(ProductionDtos.ProductionOrderRequest request) {
+        // Authorize first, before anything else is read: a missing store is a 400, a store the caller may not use is a
+        // 403. There is no default store.
+        Store store = storeAccess.requireStoreAccessOrDefault(request.getStoreId());
         ProductionRecipe recipe = recipeRepository.findById(request.getRecipeId())
                 .orElseThrow(() -> new ApiException("Production recipe not found"));
-        Store store = storeRepository.findById(request.getStoreId() == null ? 1L : request.getStoreId())
-                .orElseThrow(() -> new ApiException("Store not found"));
         BigDecimal baseOutput = recipe.getOutputQuantity();
         if (baseOutput == null || baseOutput.compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Recipe output quantity must be greater than zero");
         }
+        // A zero or negative plan would make the order "consume" a non-positive amount of every ingredient when it is
+        // started (a negative amount ADDS stock); the column holds 2 decimals, so a wider value would be rounded.
+        if (request.getPlannedQuantity() == null || request.getPlannedQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException("Planned quantity must be greater than zero");
+        }
+        QuantityMath.requireStockMovementQuantity(request.getPlannedQuantity(), "Planned quantity",
+                ProductUnitRules.stockAllowsFraction(recipe.getOutputProduct()));
 
         ProductionOrder order = new ProductionOrder();
         order.setRecipe(recipe);
@@ -199,8 +225,7 @@ public class ProductionService {
     /** Stage 2: Start the order — DRAFT → IN_PROGRESS, deduct component stock. */
     @Transactional
     public ProductionDtos.ProductionOrderResponse startOrder(Long id) {
-        ProductionOrder order = orderRepository.findById(id)
-                .orElseThrow(() -> new ApiException("Production order not found"));
+        ProductionOrder order = lockAuthorizedOrder(id);
         if (!"DRAFT".equals(order.getStatus())) {
             throw new ApiException("Only DRAFT orders can be started");
         }
@@ -209,11 +234,12 @@ public class ProductionService {
         BigDecimal baseOutput = recipe.getOutputQuantity();
         BigDecimal ratio = order.getPlannedQuantity().divide(baseOutput, 6, RoundingMode.HALF_UP);
 
-        for (ProductionOrderLine line : order.getLines()) {
+        for (ProductionOrderLine line : orderRepository.findLinesForUpdate(order.getId())) {
             Product component = line.getComponentProduct();
             BigDecimal consumedQty = line.getPlannedQuantity(); // use planned as consumed on start
+            lockProduct(component);
             StockItem stockItem = stockItemRepository
-                    .findByProductIdAndStoreId(component.getId(), store.getId())
+                    .findByProductIdAndStoreIdForUpdate(component.getId(), store.getId())
                     .orElseGet(() -> {
                         StockItem s = new StockItem();
                         s.setProduct(component);
@@ -244,14 +270,20 @@ public class ProductionService {
     @Transactional
     public ProductionDtos.ProductionOrderResponse completeOrder(Long id,
             ProductionDtos.CompleteOrderRequest request) {
-        ProductionOrder order = orderRepository.findById(id)
-                .orElseThrow(() -> new ApiException("Production order not found"));
+        ProductionOrder order = lockAuthorizedOrder(id);
         if (!"IN_PROGRESS".equals(order.getStatus())) {
             throw new ApiException("Only IN_PROGRESS orders can be completed");
         }
+        // Same lock order as start and cancel: order row, then its lines (by component product id), then the products.
+        // The response reports each line's consumedQuantity, which a start that this call waited behind has just
+        // written: read it with the locking query (a current read), not through order.getLines() - a lazy ordinary
+        // read here would use this transaction's pre-wait snapshot and could show 0 consumed.
+        List<ProductionOrderLine> lines = orderRepository.findLinesForUpdate(order.getId());
         if (request.getProducedQuantity().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Produced quantity must be greater than zero");
         }
+        QuantityMath.requireStockMovementQuantity(request.getProducedQuantity(), "Produced quantity",
+                ProductUnitRules.stockAllowsFraction(order.getRecipe().getOutputProduct()));
 
         Store store = order.getStore();
         ProductionRecipe recipe = order.getRecipe();
@@ -260,6 +292,8 @@ public class ProductionService {
         if (wasteQty.compareTo(BigDecimal.ZERO) < 0) {
             throw new ApiException("Waste quantity cannot be negative");
         }
+        QuantityMath.requireStockMovementQuantity(wasteQty, "Waste quantity",
+                ProductUnitRules.stockAllowsFraction(order.getRecipe().getOutputProduct()));
         if (wasteQty.compareTo(producedQty) > 0) {
             throw new ApiException("Waste quantity cannot be more than the produced quantity");
         }
@@ -272,8 +306,9 @@ public class ProductionService {
 
         // Add produced output to stock
         Product outputProduct = recipe.getOutputProduct();
+        lockProduct(outputProduct);
         StockItem outputStock = stockItemRepository
-                .findByProductIdAndStoreId(outputProduct.getId(), store.getId())
+                .findByProductIdAndStoreIdForUpdate(outputProduct.getId(), store.getId())
                 .orElseGet(() -> {
                     StockItem item = new StockItem();
                     item.setProduct(outputProduct);
@@ -298,15 +333,16 @@ public class ProductionService {
 
         order.setStatus("COMPLETED");
         order.setCompletedAt(Instant.now());
-        return toOrderResponse(orderRepository.save(order));
+        // Listed by line id, as order.getLines() is, though they were locked by component product id.
+        return toOrderResponse(orderRepository.save(order),
+                lines.stream().sorted(java.util.Comparator.comparing(ProductionOrderLine::getId)).toList());
     }
 
     /** Stage 4: Cancel the order — DRAFT or IN_PROGRESS → CANCELLED, reverse stock if needed. */
     @Transactional
     public ProductionDtos.ProductionOrderResponse cancelOrder(Long id,
             ProductionDtos.CancelOrderRequest request) {
-        ProductionOrder order = orderRepository.findById(id)
-                .orElseThrow(() -> new ApiException("Production order not found"));
+        ProductionOrder order = lockAuthorizedOrder(id);
         if (!"DRAFT".equals(order.getStatus()) && !"IN_PROGRESS".equals(order.getStatus())) {
             throw new ApiException("Only DRAFT or IN_PROGRESS orders can be cancelled");
         }
@@ -316,11 +352,12 @@ public class ProductionService {
 
         if ("IN_PROGRESS".equals(order.getStatus())) {
             // Reverse component deductions
-            for (ProductionOrderLine line : order.getLines()) {
+            for (ProductionOrderLine line : orderRepository.findLinesForUpdate(order.getId())) {
                 BigDecimal consumed = line.getConsumedQuantity();
                 if (consumed == null || consumed.compareTo(BigDecimal.ZERO) <= 0) continue;
+                lockProduct(line.getComponentProduct());
                 StockItem stockItem = stockItemRepository
-                        .findByProductIdAndStoreId(line.getComponentProduct().getId(), store.getId())
+                        .findByProductIdAndStoreIdForUpdate(line.getComponentProduct().getId(), store.getId())
                         .orElseGet(() -> {
                             StockItem item = new StockItem();
                             item.setProduct(line.getComponentProduct());
@@ -354,12 +391,43 @@ public class ProductionService {
         }
     }
 
+    /**
+     * A recipe's output and component quantities are positive and storable exactly in their {@code DECIMAL(18,2)} columns.
+     * A non-positive component quantity would make a started order consume zero or a negative amount of that ingredient.
+     */
+    private void requireValidRecipeQuantities(BigDecimal outputQuantity,
+            List<ProductionDtos.RecipeLineRequest> lines) {
+        if (outputQuantity == null || outputQuantity.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException("Recipe output quantity must be greater than zero");
+        }
+        QuantityMath.requireDocumentQuantity(outputQuantity, "Recipe output quantity");
+        for (ProductionDtos.RecipeLineRequest lineRequest : lines) {
+            BigDecimal qty = lineRequest.getComponentQuantity();
+            if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Component quantity must be greater than zero");
+            }
+            QuantityMath.requireDocumentQuantity(qty, "Component quantity");
+        }
+    }
+
+    /** The unit rule of the recipe's products: the output quantity follows the output product, each line its component. */
+    private void requireRecipeUnitRules(Product outputProduct, BigDecimal outputQuantity, Product component, BigDecimal componentQuantity) {
+        if (outputProduct != null && outputQuantity != null) {
+            QuantityMath.requireUnitQuantity(outputQuantity, "Recipe output quantity", ProductUnitRules.stockAllowsFraction(outputProduct));
+        }
+        if (component != null && componentQuantity != null) {
+            QuantityMath.requireUnitQuantity(componentQuantity, "Component quantity", ProductUnitRules.stockAllowsFraction(component));
+        }
+    }
+
     private void applyRecipeCreate(ProductionRecipe recipe, ProductionDtos.RecipeRequest request) {
+        requireValidRecipeQuantities(request.getOutputQuantity(), request.getLines());
         Product outputProduct = productRepository.findById(request.getOutputProductId())
                 .orElseThrow(() -> new ApiException("Output product not found"));
         if (!outputProduct.isTrackInventory()) {
             throw new ApiException("Output product must track inventory");
         }
+        requireRecipeUnitRules(outputProduct, request.getOutputQuantity(), null, null);
         recipe.setName(request.getName().trim());
         recipe.setOutputProduct(outputProduct);
         recipe.setOutputQuantity(request.getOutputQuantity());
@@ -374,12 +442,38 @@ public class ProductionService {
             if (!component.isTrackInventory()) {
                 throw new ApiException(component.getNameEn() + " must track inventory");
             }
+            requireRecipeUnitRules(null, null, component, lineRequest.getComponentQuantity());
             ProductionRecipeLine line = new ProductionRecipeLine();
             line.setRecipe(recipe);
             line.setComponentProduct(component);
             line.setComponentQuantity(lineRequest.getComponentQuantity());
             recipe.getLines().add(line);
         }
+    }
+
+    /**
+     * Authorize, then lock, then (the caller) re-validate: the order's store is read as a scalar so the order itself is
+     * NOT loaded - and cached in the persistence context - before the lock; the locking read below therefore returns
+     * a fresh row, and the status the caller checks is the status under the lock. A second concurrent start / complete
+     * / cancel waits here and then sees the first one's result. An unknown id is still the existing 400.
+     *
+     * <p>Caveat for anyone extending this: the scalar read and the authorization above are ordinary reads and so
+     * fix this transaction's REPEATABLE READ snapshot BEFORE the lock wait. Whatever mutable data is read after the
+     * lock must be read with a locking query (as {@code findLinesForUpdate} and the stock / product lock queries
+     * do); an ordinary read, or a lazy collection, can return pre-wait values.
+     */
+    private ProductionOrder lockAuthorizedOrder(Long id) {
+        Long storeId = orderRepository.findStoreIdById(id)
+                .orElseThrow(() -> new ApiException("Production order not found"));
+        storeAccess.requireStoreAccess(storeId);
+        return orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ApiException("Production order not found"));
+    }
+
+    /** Product row lock first, then its stock row - the same order the sale and inventory services use. */
+    private void lockProduct(Product product) {
+        productRepository.findByIdForUpdate(product.getId())
+                .orElseThrow(() -> new ApiException("Product not found"));
     }
 
     private void postMovement(Store store, Product product, BigDecimal quantity,
@@ -422,6 +516,10 @@ public class ProductionService {
     }
 
     private ProductionDtos.ProductionOrderResponse toOrderResponse(ProductionOrder order) {
+        return toOrderResponse(order, order.getLines());
+    }
+
+    private ProductionDtos.ProductionOrderResponse toOrderResponse(ProductionOrder order, List<ProductionOrderLine> lines) {
         ProductionDtos.ProductionOrderResponse response = new ProductionDtos.ProductionOrderResponse();
         response.setId(order.getId());
         response.setOrderNumber(order.getOrderNumber());
@@ -449,7 +547,7 @@ public class ProductionService {
                     .multiply(new BigDecimal("100"))
                     .doubleValue());
         }
-        response.setLines(order.getLines().stream().map(line -> {
+        response.setLines(lines.stream().map(line -> {
             ProductionDtos.ProductionOrderLineResponse lr = new ProductionDtos.ProductionOrderLineResponse();
             lr.setId(line.getId());
             lr.setComponentProductId(line.getComponentProduct().getId());

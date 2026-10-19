@@ -26,6 +26,28 @@ public class AuthDtos {
         private UserResponse user;
     }
 
+    /** GET /api/auth/me: the caller as the server sees them NOW (roles and permissions are read fresh, not from the token). */
+    @Data
+    public static class MeResponse {
+        private Long id;
+        private String email;
+        private String fullName;
+        private List<String> roles;
+        private List<String> permissions;
+        /** The permissions that apply in the current store. With one role per user this equals {@code permissions}; the field exists so apps need no change when a per-store role arrives. */
+        private List<String> effectivePermissions;
+        private List<UserStoreDtos.PermittedStoreResponse> stores;
+        private Long defaultStoreId;
+        /** AUDIT or ENFORCE: whether approval violations are only logged or refused. */
+        private String enforcementMode;
+        private java.math.BigDecimal discountLimitPercent;
+        private java.math.BigDecimal cashEventLimit;
+        /** A holder of POS_REFUND refunds up to this amount without a second person (store currency). */
+        private java.math.BigDecimal refundApprovalLimit;
+        /** True for the OWNER: refunds never need a second person. */
+        private boolean refundApprovalExempt;
+    }
+
     @Data
     public static class UserResponse {
         private Long id;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,11 @@ import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/features/pos/models/role_model.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/role_provider.dart';
 
+import '../../../core/providers/me_provider.dart';
+import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../models/permission_groups.dart';
+import 'role_audit_screen.dart';
 
 class RoleManagementScreen extends ConsumerStatefulWidget {
   const RoleManagementScreen({super.key});
@@ -48,10 +53,21 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
     return roles.where((r) => r.name.toLowerCase().contains(needle)).toList();
   }
 
+  /// Why [role] cannot be edited by this user, or null when it can. The server decides (GET /api/roles/access); OWNER is
+  /// always locked because it holds every permission by design.
+  String? _lockReason(RoleModel role) {
+    if (role.name == 'OWNER') return context.l10n.roleLockedOwner;
+    if (!ref.read(roleProvider).access.canEdit(role.name)) return context.l10n.roleOwnerOnlyEdit;
+    return null;
+  }
+
   Future<void> _openPermissionEditor(RoleModel role) async {
     final allPermissions = ref.read(roleProvider).permissions;
+    final lockReason = _lockReason(role);
+    final readOnly = lockReason != null;
     final selected = <String>{...role.permissions.map((p) => p.name)};
     final permissionSearchCtl = TextEditingController();
+    final reasonCtl = TextEditingController();
     bool saving = false;
     String? error;
 
@@ -68,37 +84,92 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
               try {
                 await ref
                     .read(roleProvider.notifier)
-                    .updateRolePermissions(role.id, selected.toList());
+                    .updateRolePermissions(role.id, selected.toList(), reason: reasonCtl.text);
+                // The edited role may be the caller's own: re-read permissions now (no new sign-in needed).
+                unawaited(ref.read(permissionSyncProvider).refreshNow(force: true));
                 if (context.mounted) Navigator.of(dialogContext).pop();
+                if (mounted) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(this.context.l10n.roleSaved)));
+                }
               } catch (e) {
+                // The server's refusal is shown as it is (last-owner protection, "only an owner can edit this role", ...).
                 setDialogState(() {
                   saving = false;
-                  error = context.l10n.roleManagementScreenSaveFailed(
-                    e.toString(),
-                  );
+                  error = apiErrorText(context, e);
                 });
               }
             }
 
             final needle = permissionSearchCtl.text.trim().toLowerCase();
-            final visiblePermissions = needle.isEmpty
-                ? allPermissions
-                : allPermissions
-                    .where((p) => p.name.toLowerCase().contains(needle))
-                    .toList();
+            final visible = (needle.isEmpty
+                    ? allPermissions
+                    : allPermissions.where((p) => p.name.toLowerCase().contains(needle)).toList())
+                .toList();
+
+            Widget groupSection(PermissionGroup group, String title) {
+              final items = visible.where((p) => PermissionGroups.of(p.name) == group).toList();
+              if (items.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, bottom: 2),
+                    child: Text(title,
+                        key: ValueKey('permission-group-${group.name}'),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black54)),
+                  ),
+                  for (final permission in items)
+                    SwitchListTile(
+                      key: ValueKey('permission-switch-${permission.name}'),
+                      value: selected.contains(permission.name),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(permission.name),
+                      subtitle: permission.description != null && permission.description!.isNotEmpty
+                          ? Text(permission.description!, style: const TextStyle(fontSize: 12))
+                          : null,
+                      // Read-only roles show their switches but cannot move them.
+                      onChanged: readOnly || saving
+                          ? null
+                          : (checked) => setDialogState(() {
+                                if (checked) {
+                                  selected.add(permission.name);
+                                } else {
+                                  selected.remove(permission.name);
+                                }
+                              }),
+                    ),
+                ],
+              );
+            }
 
             return AlertDialog(
-              title: Text(
-                context.l10n.roleManagementScreenPermissionsFor(role.name),
-              ),
+              title: Text(context.l10n.roleManagementScreenPermissionsFor(role.name)),
               content: SizedBox(
-                width: 420,
-                height: 460,
+                width: 460,
+                height: 520,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (readOnly) ...[
+                      Container(
+                        key: const ValueKey('role-locked-banner'),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: PosTheme.warningAmber.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                        child: Row(children: [
+                          const Icon(Icons.lock_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(lockReason)),
+                        ]),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     if (error != null) ...[
                       Text(error!,
+                          key: const ValueKey('role-editor-error'),
                           style: const TextStyle(color: PosTheme.errorRed)),
                       const SizedBox(height: 8),
                     ],
@@ -109,71 +180,55 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
                         hintText: context.l10n.permissionScreenSearchHint,
                         prefixIcon: const Icon(Icons.search, size: 20),
                         isDense: true,
-                        border: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusMedium),
-                        ),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(PosTheme.radiusMedium)),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Expanded(
-                      child: visiblePermissions.isEmpty
-                          ? Center(
-                              child:
-                                  Text(context.l10n.permissionScreenEmpty),
-                            )
+                      child: visible.isEmpty
+                          ? Center(child: Text(context.l10n.permissionScreenEmpty))
                           : ListView(
-                              children: visiblePermissions.map((permission) {
-                                final isChecked =
-                                    selected.contains(permission.name);
-                                return CheckboxListTile(
-                                  value: isChecked,
-                                  dense: true,
-                                  title: Text(permission.name),
-                                  subtitle: permission.description != null &&
-                                          permission.description!.isNotEmpty
-                                      ? Text(
-                                          permission.description!,
-                                          style: const TextStyle(fontSize: 12),
-                                        )
-                                      : null,
-                                  onChanged: (checked) {
-                                    setDialogState(() {
-                                      if (checked == true) {
-                                        selected.add(permission.name);
-                                      } else {
-                                        selected.remove(permission.name);
-                                      }
-                                    });
-                                  },
-                                );
-                              }).toList(),
+                              children: [
+                                groupSection(PermissionGroup.sale, context.l10n.roleGroupSale),
+                                groupSection(PermissionGroup.management, context.l10n.roleGroupManagement),
+                                groupSection(PermissionGroup.both, context.l10n.roleGroupBoth),
+                              ],
                             ),
                     ),
+                    if (!readOnly)
+                      TextField(
+                        key: const ValueKey('role-editor-reason'),
+                        controller: reasonCtl,
+                        enabled: !saving,
+                        decoration: InputDecoration(
+                          labelText: context.l10n.roleEditorReasonLabel,
+                          isDense: true,
+                        ),
+                      ),
                   ],
                 ),
               ),
               actions: [
                 TextButton(
-                  onPressed:
-                      saving ? null : () => Navigator.of(dialogContext).pop(),
+                  onPressed: saving ? null : () => Navigator.of(dialogContext).pop(),
                   child: Text(context.l10n.commonCancel),
                 ),
-                ElevatedButton(
-                  onPressed: saving ? null : save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: PosTheme.primaryGreen,
-                    foregroundColor: Colors.white,
+                if (!readOnly)
+                  ElevatedButton(
+                    key: const ValueKey('role-editor-save'),
+                    onPressed: saving ? null : save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: PosTheme.primaryGreen,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : Text(context.l10n.commonSave),
                   ),
-                  child: saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : Text(context.l10n.commonSave),
-                ),
               ],
             );
           },
@@ -191,6 +246,14 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
         title: Text(context.l10n.roleManagementScreenTitle),
         elevation: 0.5,
         actions: [
+          IconButton(
+            key: const ValueKey('role-audit-button'),
+            icon: const Icon(Icons.history),
+            tooltip: context.l10n.roleAuditButton,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const RoleAuditScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: context.l10n.commonRefresh,
@@ -395,7 +458,18 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
             ),
             style: const TextStyle(fontSize: 13, color: Colors.black54),
           ),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: _lockReason(role) != null
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(context.l10n.roleReadOnlyBadge,
+                        key: ValueKey('role-locked-${role.name}'),
+                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.lock_outline, size: 18, color: Colors.black54),
+                  ],
+                )
+              : const Icon(Icons.chevron_right),
           onTap: () => _openPermissionEditor(role),
         ),
         const Divider(height: 1),

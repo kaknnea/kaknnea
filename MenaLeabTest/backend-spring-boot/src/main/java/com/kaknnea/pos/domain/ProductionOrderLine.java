@@ -30,9 +30,9 @@ public class ProductionOrderLine extends BaseEntity {
     @JoinColumn(name = "component_product_id", nullable = false)
     private Product componentProduct;
 
-    @Column(name = "planned_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "planned_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal plannedQuantity;
 
-    @Column(name = "consumed_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "consumed_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal consumedQuantity;
 }

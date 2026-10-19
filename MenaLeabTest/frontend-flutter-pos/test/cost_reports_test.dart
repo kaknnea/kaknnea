@@ -1,3 +1,4 @@
+import 'fixtures/role_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -986,6 +987,7 @@ void main() {
         email: 'manager@kaknnea.local',
         fullName: 'Manager',
         roles: ['MANAGER'],
+        permissions: kManagerPermissions,
       ),
     );
     Finder title(String text) => find.text(text, skipOffstage: false);
@@ -1008,7 +1010,7 @@ void main() {
         email: 'accountant@kaknnea.local',
         fullName: 'Accountant',
         roles: ['ACCOUNTANT'],
-        permissions: ['REPORTS_VIEW'],
+        permissions: kAccountantPermissions,
       ),
     );
     Finder title(String text) => find.text(text, skipOffstage: false);
@@ -1030,6 +1032,7 @@ void main() {
         email: 'cashier@kaknnea.local',
         fullName: 'Cashier',
         roles: ['CASHIER'],
+        permissions: kCashierPermissions,
       ),
     );
     Finder title(String text) => find.text(text, skipOffstage: false);

@@ -156,7 +156,7 @@ class KitchenSendToggleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_SETTINGS_MANAGE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE", "PERM_DINING_SESSION_VIEW"})
     void acceptingAnOrder_stillSucceeds_whileKitchenSendingIsOff_justWithNoTicket() throws Exception {
         setKitchenSendEnabled(false);
         long saleId = submitQrOrder("kst-1");
@@ -169,7 +169,7 @@ class KitchenSendToggleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void aWalkInsManualSendToKitchen_isRefused_whileOff() throws Exception {
         setKitchenSendEnabled(false);
         long saleId = createWalkInSale();
@@ -182,7 +182,7 @@ class KitchenSendToggleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_SETTINGS_MANAGE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE", "PERM_DINING_SESSION_VIEW"})
     void aTablesManualSendToKitchen_isRefused_whileOff() throws Exception {
         long saleId = submitQrOrder("kst-2");
         mockMvc.perform(post("/api/pos/sales/{id}/accept", saleId)).andExpect(status().isOk());
@@ -196,7 +196,7 @@ class KitchenSendToggleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_SETTINGS_MANAGE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE", "PERM_DINING_SESSION_VIEW"})
     void turningItBackOn_resendsNothingByItself_untilSendToKitchenIsPressed() throws Exception {
         setKitchenSendEnabled(false);
         long tableSaleId = submitQrOrder("kst-3");

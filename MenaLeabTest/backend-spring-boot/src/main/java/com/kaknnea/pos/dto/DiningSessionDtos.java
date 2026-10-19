@@ -222,6 +222,9 @@ public class DiningSessionDtos {
         /** Same meaning as {@code SaleDtos.PayRequest#redeemedRewardId}, applied once across every selected table's combined bill. */
         private Long redeemedRewardId;
 
+        /** One-time manager approval tokens for a reward above the discount limit. */
+        private List<String> approvalTokens;
+
         /** Same meaning as {@code SaleDtos.PayRequest#customerId}. */
         private Long customerId;
     }

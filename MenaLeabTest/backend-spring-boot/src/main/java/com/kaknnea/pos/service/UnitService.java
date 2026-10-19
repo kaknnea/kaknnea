@@ -124,6 +124,11 @@ public class UnitService {
         unit.setNameKm(nameKm);
         unit.setSymbol(symbol);
         unit.setBaseUnitGroup(baseUnitGroup);
+        if (request.getAllowsFraction() != null) {
+            unit.setAllowsFraction(request.getAllowsFraction());
+        } else if (unit.getId() == null) {
+            unit.setAllowsFraction(!"COUNT".equals(baseUnitGroup)); // a new COUNT unit is whole-only unless said otherwise
+        }
         unit.setBaseUnit(baseUnit);
         unit.setBaseUnitFlag(isBaseUnit);
         unit.setConversionFactor(conversionFactor);
@@ -194,6 +199,7 @@ public class UnitService {
         response.setSymbol(unit.getSymbol());
         response.setBaseUnitGroup(unit.getBaseUnitGroup());
         response.setBaseUnit(unit.isBaseUnit());
+        response.setAllowsFraction(unit.isAllowsFraction());
         response.setConversionFactor(unit.getConversionFactor());
         response.setBaseUnitId(unit.getBaseUnit() == null ? null : unit.getBaseUnit().getId());
         response.setBaseUnitCode(unit.getBaseUnit() == null ? null : unit.getBaseUnit().getCode());

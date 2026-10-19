@@ -21,7 +21,7 @@ import com.kaknnea.pos.repository.ProductionOrderRepository;
 import com.kaknnea.pos.repository.ProductionRecipeRepository;
 import com.kaknnea.pos.repository.StockItemRepository;
 import com.kaknnea.pos.repository.StockMovementRepository;
-import com.kaknnea.pos.repository.StoreRepository;
+import com.kaknnea.pos.security.StoreAccessService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -45,7 +45,7 @@ class ProductionServiceCompleteOrderTest {
     @Mock ProductionRecipeRepository recipeRepository;
     @Mock ProductionOrderRepository orderRepository;
     @Mock ProductRepository productRepository;
-    @Mock StoreRepository storeRepository;
+    @Mock StoreAccessService storeAccess;
     @Mock StockItemRepository stockItemRepository;
     @Mock StockMovementRepository stockMovementRepository;
 
@@ -56,7 +56,7 @@ class ProductionServiceCompleteOrderTest {
     @BeforeEach
     void setUp() {
         service = new ProductionService(recipeRepository, orderRepository, productRepository,
-                storeRepository, stockItemRepository, stockMovementRepository);
+                stockItemRepository, stockMovementRepository, storeAccess);
 
         Store store = new Store();
         ReflectionTestUtils.setField(store, "id", 1L);
@@ -83,9 +83,13 @@ class ProductionServiceCompleteOrderTest {
         outputStock.setStore(store);
         outputStock.setQuantity(BigDecimal.ZERO);
 
-        when(orderRepository.findById(7L)).thenReturn(Optional.of(order));
+        // The order's store is read as a scalar, authorized, and only then is the order loaded - under a row lock.
+        when(orderRepository.findStoreIdById(7L)).thenReturn(Optional.of(1L));
+        // lenient: the unauthorized test must (and does) stop before the order is ever locked.
+        lenient().when(orderRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(order));
         // lenient: the two refusal tests stop before reaching these.
-        lenient().when(stockItemRepository.findByProductIdAndStoreId(281L, 1L)).thenReturn(Optional.of(outputStock));
+        lenient().when(productRepository.findByIdForUpdate(281L)).thenReturn(Optional.of(output));
+        lenient().when(stockItemRepository.findByProductIdAndStoreIdForUpdate(281L, 1L)).thenReturn(Optional.of(outputStock));
         lenient().when(orderRepository.save(any(ProductionOrder.class))).thenAnswer(i -> i.getArgument(0));
     }
 
@@ -132,6 +136,31 @@ class ProductionServiceCompleteOrderTest {
     void negativeWasteIsRefused() {
         assertThrows(ApiException.class, () -> service.completeOrder(7L, request("4", "-1")));
 
+        verify(stockMovementRepository, never()).save(any(StockMovement.class));
+    }
+
+    @Test
+    void theOrdersStoreIsAuthorizedBeforeTheOrderIsLocked() {
+        service.completeOrder(7L, request("4", "0"));
+
+        org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(orderRepository, storeAccess);
+        inOrder.verify(orderRepository).findStoreIdById(7L);
+        inOrder.verify(storeAccess).requireStoreAccess(1L);
+        inOrder.verify(orderRepository).findByIdForUpdate(7L);
+    }
+
+    @Test
+    void anUnauthorizedCallerChangesNothingAndNeverLocksTheOrder() {
+        when(storeAccess.requireStoreAccess(1L))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException("Not authorized for this store"));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.completeOrder(7L, request("4", "0")));
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(outputStock.getQuantity()));
+        assertEquals("IN_PROGRESS", order.getStatus());
+        verify(orderRepository, never()).findByIdForUpdate(any());
+        verify(stockItemRepository, never()).findByProductIdAndStoreIdForUpdate(any(), any());
         verify(stockMovementRepository, never()).save(any(StockMovement.class));
     }
 }

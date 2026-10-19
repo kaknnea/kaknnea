@@ -17,6 +17,7 @@ import '../models/report_models.dart';
 import '../widgets/report_filter_bar.dart';
 import '../widgets/report_skeleton.dart';
 import '../widgets/report_pagination_bar.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Receipts — individual sales with items, customers, payments.
 class SalesReportScreen extends ConsumerStatefulWidget {
@@ -487,7 +488,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
     );
   }
 
-  String _fmtNum(double v) => v.toStringAsFixed(2);
+  String _fmtNum(double v) => formatQuantity(v);
 }
 
 class _Badge extends StatelessWidget {

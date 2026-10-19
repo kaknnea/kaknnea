@@ -57,20 +57,23 @@ class StockMovementEntry {
 class StockAdjustmentRequest {
   final int productId;
   final double quantity;
-  final int? storeId;
+
+  /// The selected, permitted store. Required: the backend rejects an adjustment with no store (400) and one for a
+  /// store the caller may not use (403).
+  final int storeId;
   final String? reason;
 
   StockAdjustmentRequest({
     required this.productId,
     required this.quantity,
-    this.storeId,
+    required this.storeId,
     this.reason,
   });
 
   Map<String, dynamic> toJson() => {
     'productId': productId,
     'quantity': quantity,
-    if (storeId != null) 'storeId': storeId,
+    'storeId': storeId,
     if (reason != null) 'reason': reason,
   };
 }
@@ -99,35 +102,128 @@ class InventoryCountItem {
   final int? snapshotId;
   final int productId;
   final String productName;
-  final double expectedStock;
-  final double countedStock;
-  final double discrepancy;
+
+  /// Stock when the count was started (the snapshot).
+  final double snapshotStock;
+
+  /// System quantity at the moment the physical count was submitted. null until
+  /// the line is counted, and on counts made before this was recorded (legacy).
+  final double? expectedAtCount;
+
+  /// What was physically counted. null means NOT COUNTED YET - never the same
+  /// thing as 0, which is a valid count.
+  final double? countedStock;
+
+  /// counted - expectedAtCount, fixed by the backend when the count is
+  /// submitted. null = not counted (not "0", which means counted and matching).
+  final double? discrepancy;
+
+  /// The correction added to stock when the line was posted; null until posted
+  /// (and on legacy lines).
+  final double? appliedVariance;
+  final DateTime? countedAt;
+  final String? countedBy;
+  final DateTime? postedAt;
+  final String? postedBy;
   final String? countStatus;
 
   InventoryCountItem({
     this.snapshotId,
     required this.productId,
     required this.productName,
-    required this.expectedStock,
-    required this.countedStock,
-    required this.discrepancy,
+    required this.snapshotStock,
+    this.expectedAtCount,
+    this.countedStock,
+    this.discrepancy,
+    this.appliedVariance,
+    this.countedAt,
+    this.countedBy,
+    this.postedAt,
+    this.postedBy,
     this.countStatus,
   });
+
+  /// The quantity to compare the physical count with: what the system held when
+  /// it was counted, or - before that - the snapshot.
+  double get expectedStock => expectedAtCount ?? snapshotStock;
+
+  bool get isCounted => countedStock != null;
+
+  bool get isPosted =>
+      (countStatus ?? '').toUpperCase() == 'POSTED' || postedAt != null;
+
+  /// A posted line is final; SNAPSHOT and COUNTED lines can be (re)counted.
+  bool get canEdit => snapshotId != null && !isPosted;
+
+  /// Counted and not yet posted: something the Post action would apply.
+  bool get canPost => isCounted && !isPosted;
+
+  /// Takes part in the variance totals: it has a variance, and it is either POSTED
+  /// (a legacy POSTED line keeps its stored variance - the final recorded result) or
+  /// COUNTED against an expected-at-count the backend froze. A COUNTED line without
+  /// expectedAtCount predates the hybrid model, is not settled (it has to be counted
+  /// again before it can be posted) and is left out; SNAPSHOT lines have no variance.
+  bool get countsTowardVariance {
+    if (discrepancy == null) return false;
+    if (isPosted) return true;
+    return (countStatus ?? '').toUpperCase() == 'COUNTED' &&
+        expectedAtCount != null;
+  }
+
+  static double? _number(Object? value) => (value as num?)?.toDouble();
+
+  static DateTime? _time(Object? value) {
+    if (value is String) return DateTime.tryParse(value);
+    if (value is num) {
+      // Jackson writes an Instant as epoch seconds when timestamps are on.
+      return DateTime.fromMillisecondsSinceEpoch(
+        (value * 1000).round(),
+        isUtc: true,
+      );
+    }
+    return null;
+  }
 
   factory InventoryCountItem.fromJson(Map<String, dynamic> json) {
     return InventoryCountItem(
       snapshotId: (json['snapshotId'] as num?)?.toInt(),
       productId: (json['productId'] as num?)?.toInt() ?? 0,
       productName: json['productNameEn'] as String? ?? '',
-      expectedStock: (json['expectedQuantity'] as num?)?.toDouble() ?? 0,
-      countedStock:
-          (json['countedQuantity'] as num?)?.toDouble() ??
-          (json['expectedQuantity'] as num?)?.toDouble() ??
-          0,
-      discrepancy: (json['varianceQuantity'] as num?)?.toDouble() ?? 0,
+      snapshotStock: _number(json['expectedQuantity']) ?? 0,
+      expectedAtCount: _number(json['expectedAtCount']),
+      countedStock: _number(json['countedQuantity']),
+      discrepancy: _number(json['varianceQuantity']),
+      appliedVariance: _number(json['appliedVariance']),
+      countedAt: _time(json['countedAt']),
+      countedBy: json['countedBy'] as String?,
+      postedAt: _time(json['postedAt']),
+      postedBy: json['postedBy'] as String?,
       countStatus: json['countStatus'] as String?,
     );
   }
+}
+
+/// Net / gross variance of a count, in whole hundredths so that sums of
+/// 2-decimal quantities are exact (0.10 + 0.20 is 30, not 0.30000000000000004).
+/// Based on the physical-count variance (varianceQuantity), never on appliedVariance.
+class CountVarianceSummary {
+  const CountVarianceSummary({
+    required this.netHundredths,
+    required this.grossHundredths,
+    required this.countedLineCount,
+  });
+
+  /// Σ variance - positive: net overage, negative: net shortage.
+  final int netHundredths;
+
+  /// Σ |variance| - positive and negative differences do not cancel.
+  final int grossHundredths;
+
+  /// Lines that take part in the totals (see [InventoryCountItem.countsTowardVariance]).
+  final int countedLineCount;
+
+  double get net => netHundredths / 100;
+  double get gross => grossHundredths / 100;
 }
 
 /// A day's inventory count — grouped client-side from InventoryCountItem
@@ -145,8 +241,31 @@ class InventoryCount {
     this.items = const [],
   });
 
-  int get totalDiscrepancies =>
-      items.fold(0, (sum, item) => sum + item.discrepancy.abs().round());
+  /// The variance totals - the one place they are calculated. Quantities have two
+  /// decimals, so each variance is turned into whole hundredths and summed as
+  /// integers; nothing is rounded line by line.
+  CountVarianceSummary get varianceSummary {
+    var net = 0;
+    var gross = 0;
+    var counted = 0;
+    for (final item in items) {
+      if (!item.countsTowardVariance) continue;
+      final hundredths = (item.discrepancy! * 100).round();
+      net += hundredths;
+      gross += hundredths.abs();
+      counted++;
+    }
+    return CountVarianceSummary(
+      netHundredths: net,
+      grossHundredths: gross,
+      countedLineCount: counted,
+    );
+  }
+
+  /// True when at least one line is counted and not yet posted - the only case
+  /// where posting does anything. A count can mix POSTED, COUNTED and
+  /// uncounted lines.
+  bool get hasUnpostedCountedLines => items.any((item) => item.canPost);
 
   int get itemCount => items.length;
 }
@@ -253,7 +372,11 @@ class PurchaseOrderLine {
   /// How much of this line has still to arrive.
   double get openQuantity {
     final open = quantity - (receivedQuantity ?? 0);
-    return open < 0 ? 0 : open;
+    if (open < 0) return 0;
+    // Purchasing documents hold at most 3 decimals (V161), so the exact difference has at most 3 as well; rounding to 3
+    // removes the floating-point noise (0.3 - 0.1 = 0.19999999999999998) that the server would otherwise refuse when this
+    // value is sent back untouched by the Receive goods dialog, without cutting a real third decimal (1.125 - 0.5).
+    return double.parse(open.toStringAsFixed(3));
   }
 
   factory PurchaseOrderLine.fromJson(Map<String, dynamic> json) =>

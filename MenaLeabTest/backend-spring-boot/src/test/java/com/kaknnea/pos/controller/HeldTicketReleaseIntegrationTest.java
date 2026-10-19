@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import com.kaknnea.pos.testsupport.AsSeededRole;
 import com.jayway.jsonpath.JsonPath;
 import com.kaknnea.pos.domain.Category;
 import com.kaknnea.pos.domain.Product;
@@ -109,7 +110,7 @@ class HeldTicketReleaseIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "manager@kaknnea.local", roles = "MANAGER")
+    @AsSeededRole(value = "MANAGER", username = "manager@kaknnea.local")
     void manager_canRelease_anInProgressTicket_backToHoldWithItemsIntact() throws Exception {
         long ticketId = holdThenResumeTicket();
 
@@ -135,7 +136,7 @@ class HeldTicketReleaseIntegrationTest {
      * override rather than an ordinary ticket action.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", roles = "CASHIER")
+    @AsSeededRole(value = "CASHIER", username = "cashier@kaknnea.local")
     void cashier_cannotRelease_anInProgressTicket() throws Exception {
         long ticketId = holdThenResumeTicket();
 
@@ -147,7 +148,7 @@ class HeldTicketReleaseIntegrationTest {
         // Rejected before any state change — still exactly where the cashier left it.
         mockMvc.perform(post("/api/pos/open-tickets/{id}/release", ticketId)
                         .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
-                                .user("manager@kaknnea.local").roles("MANAGER"))
+                                .user("manager@kaknnea.local").authorities(java.util.Arrays.stream(com.kaknnea.pos.testsupport.TestAuthorities.expand("ROLE_MANAGER")).map(org.springframework.security.core.authority.SimpleGrantedAuthority::new).toList()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isOk())

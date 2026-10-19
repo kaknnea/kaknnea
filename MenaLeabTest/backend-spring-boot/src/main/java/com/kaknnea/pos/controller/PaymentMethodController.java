@@ -29,7 +29,7 @@ public class PaymentMethodController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_SETTINGS_MANAGE', 'PERM_REPORTS_VIEW')")
     public ResponseEntity<List<PaymentMethod>> getAll() {
         return ResponseEntity.ok(paymentMethodRepository.findAllByOrderByDisplayOrderAscNameAsc());
     }

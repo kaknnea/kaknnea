@@ -150,7 +150,7 @@ class FinancialReportingIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", AUTH_REPORTS})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", AUTH_REPORTS, "PERM_COST_VIEW"})
     void aSaleFreezesItsCost_andALaterProductCostChangeDoesNotTouchIt() throws Exception {
         Product coffee = product("Coffee", "4.00", "2.00", 0);
         long saleId = createSale(coffee, 2, "");
@@ -172,7 +172,7 @@ class FinancialReportingIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REFUND", AUTH_REPORTS})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND", AUTH_REPORTS, "PERM_COST_VIEW"})
     void partialRefundsReverseOnlyTheRefundedQuantity() throws Exception {
         Product tea = product("Tea", "10.00", "6.00", 0);
         long saleId = createSale(tea, 4, "");
@@ -200,7 +200,7 @@ class FinancialReportingIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", AUTH_REPORTS})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", AUTH_REPORTS, "PERM_COST_VIEW"})
     void taxIsNotRevenue() throws Exception {
         Product beer = product("Beer", "10.00", "4.00", 0.10);
         long saleId = createSale(beer, 1, "");
@@ -212,7 +212,7 @@ class FinancialReportingIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", AUTH_REPORTS})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", AUTH_REPORTS, "PERM_COST_VIEW"})
     void aCreditSaleIsRevenueOnce_andItsRepaymentIsCashNotMoreRevenue() throws Exception {
         Product feast = product("Feast", "100.00", "60.00", 0);
         Customer customer = new Customer();
@@ -238,7 +238,7 @@ class FinancialReportingIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", AUTH_REPORTS})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", AUTH_REPORTS, "PERM_COST_VIEW"})
     void posAndWaiterSalesBothLandInTheSameReportsWithTheirChannel() throws Exception {
         Product soda = product("Soda", "5.00", "2.00", 0);
         long posSale = createSale(soda, 1, "");
@@ -268,7 +268,7 @@ class FinancialReportingIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = AUTH_REPORTS)
+    @WithMockUser(authorities = {AUTH_REPORTS, "PERM_COST_VIEW"})
     void theFinancialEndpointsAnswerWithTheirShape() throws Exception {
         mockMvc.perform(get("/api/reports/profit-loss").param("from", today).param("to", today))
                 .andExpect(status().isOk())
@@ -288,7 +288,7 @@ class FinancialReportingIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void financialReportsNeedTheReportsPermission() throws Exception {
         mockMvc.perform(get("/api/reports/profit-loss").param("from", today).param("to", today))
                 .andExpect(status().isForbidden());

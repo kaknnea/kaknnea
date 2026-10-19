@@ -39,13 +39,13 @@ class FinancialPermissionsIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void aCashierCannotSeeProfitCogsIncomeOrExpenseReports() throws Exception {
         assertReports(403);
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void aCashierCannotWriteExpensesOrOtherIncome() throws Exception {
         mockMvc.perform(post("/api/expenses").contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"expenseDate\": \"2026-01-01\", \"categoryId\": 1, \"description\": \"x\", \"amount\": 1 }"))
@@ -56,7 +56,7 @@ class FinancialPermissionsIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "manager@kaknnea.local", authorities = {"ROLE_MANAGER"})
+    @org.springframework.security.test.context.support.WithMockUser(username = "manager@kaknnea.local", authorities = {"ROLE_MANAGER", "PERM_REPORTS_VIEW", "PERM_COST_VIEW"})
     void aManagerSeesTheFinancialReports() throws Exception {
         assertReports(200);
     }
@@ -68,21 +68,21 @@ class FinancialPermissionsIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "x@kaknnea.local", authorities = {"PERM_REPORTS_VIEW"})
+    @WithMockUser(username = "x@kaknnea.local", authorities = {"PERM_REPORTS_VIEW", "PERM_COST_VIEW"})
     void theReportsPermissionAloneOpensTheReports() throws Exception {
         assertReports(200);
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"ROLE_CASHIER", "PERM_POS_SALE"})
-    void aCashierCannotReachCustomerRefundsWithoutThePermission() throws Exception {
+    @WithMockUser(username = "accountant@kaknnea.local", authorities = {"ROLE_ACCOUNTANT", "PERM_REPORTS_VIEW"})
+    void aUserWithoutTheRefundPermissionOrTillAccessCannotReachCustomerRefunds() throws Exception {
         mockMvc.perform(post("/api/pos/sales/1/refund").contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"method\": \"CASH\", \"amount\": 1 }"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(username = "accountant@kaknnea.local", authorities = {"ROLE_ACCOUNTANT", "PERM_REPORTS_VIEW"})
+    @com.kaknnea.pos.testsupport.AsSeededRole(value = "ACCOUNTANT", username = "accountant@kaknnea.local")
     void anAccountantSeesTheFinancialReports() throws Exception {
         assertReports(200);
         mockMvc.perform(get("/api/expenses")).andExpect(status().isOk());

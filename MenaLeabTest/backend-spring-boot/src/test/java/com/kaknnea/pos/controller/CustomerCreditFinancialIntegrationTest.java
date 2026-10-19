@@ -2,6 +2,7 @@ package com.kaknnea.pos.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -65,16 +66,31 @@ import org.springframework.transaction.annotation.Transactional;
 @WithMockUser(
         username = CustomerCreditFinancialIntegrationTest.CASHIER,
         authorities = {
-            "ROLE_CASHIER", "PERM_POS_SALE", "PERM_REPORTS_VIEW", "PERM_POS_REFUND", "PERM_EXPENSE_MANAGE",
+            "ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_REPORTS_VIEW", "PERM_COST_VIEW", "PERM_POS_REFUND", "PERM_EXPENSE_MANAGE",
             "PERM_CUSTOMER_MANAGE", "PERM_INVENTORY_MANAGE", "PERM_PURCHASE_MANAGE", "PERM_ADMIN"
         })
 class CustomerCreditFinancialIntegrationTest {
+
+    // Store-scoped inventory trusts only a device bound to a register of that store (P2C-3A): these tests act as
+    // the terminal of the store they use.
+    @Autowired private com.kaknnea.pos.repository.DeviceRepository terminalDevices;
+    @Autowired private com.kaknnea.pos.repository.RegisterRepository terminalRegisters;
+    @Autowired private com.kaknnea.pos.repository.StoreRepository terminalStores;
+    private StoreTerminals terminalSupport;
+
+    private String terminal(long storeId) {
+        if (terminalSupport == null) {
+            terminalSupport = new StoreTerminals(terminalDevices, terminalRegisters, terminalStores);
+        }
+        return terminalSupport.forStore(storeId);
+    }
 
     static final String CASHIER = "cashier@kaknnea.local";
     private static final String APPROVAL = ", \"managerEmail\": \"manager@kaknnea.local\", \"managerPassword\": \"Password123!\"";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private EntityManager entityManager;
+    @Autowired private org.springframework.context.ApplicationContext applicationContext;
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private ProductRepository productRepository;
     @Autowired private UserRepository userRepository;
@@ -539,20 +555,25 @@ class CustomerCreditFinancialIntegrationTest {
     // ── 14. void ────────────────────────────────────────────────────────
 
     @Test
-    void voidingAnUnpaidCreditSaleRemovesRevenueDebtAndPutsStockBack() throws Exception {
+    void aCompletedCreditSaleCannotBeVoidedOrDeleted_revenueDebtAndStockStay() throws Exception {
         Product p = product("10000", "6000", true);
         stockIn(p, 10);
-        Day before = day();
         long id = creditSale(p, 5);
+        Day credited = day();
         assertEquals(5, stock(p), 0.001);
 
         mockMvc.perform(put("/api/pos/sales/{id}/void", id).contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"reason\": \"mistake\" }"))
-                .andExpect(status().isOk());
+                .andExpect(status().is4xxClientError());
+        mockMvc.perform(delete("/api/pos/sales/{id}", id).param("reason", "mistake"))
+                .andExpect(status().is4xxClientError());
 
-        assertDay(day().minus(before), 0, 0, 0, 0, 0, 0);
-        assertEquals(0, balance(), 0.001);
-        assertEquals(10, stock(p), 0.001);
+        entityManager.flush();
+        entityManager.clear();
+        mockMvc.perform(get("/api/pos/sales/{id}", id)).andExpect(jsonPath("$.status").value("CREDIT"));
+        Day after = day();
+        assertEquals(credited.revenue, after.revenue, 0.001);
+        assertEquals(5, stock(p), 0.001);
     }
 
     @Test
@@ -565,24 +586,66 @@ class CustomerCreditFinancialIntegrationTest {
     }
 
     @Test
-    void aPaidSaleCannotBeVoidedSoItsPaymentCannotBeLeftBehindASaleThatReadsVoid() throws Exception {
+    void aPaidSaleIsVoidedByAFullRefund_soItsPaymentIsNeverLeftBehindASaleThatReadsVoid() throws Exception {
         Product p = product("10000", "6000", true);
         stockIn(p, 10);
         long id = createSale(p, 2, null);
         payCash(id, "20000");
         Day paid = day();
+        assertEquals(20000, paid.revenue, 0.001);
 
+        // Voiding a completed sale gives everything back as a refund (status REFUNDED, never VOID with the payment still counting).
         mockMvc.perform(put("/api/pos/sales/{id}/void", id).contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"reason\": \"x\" }"))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isOk());
 
         entityManager.flush();
         entityManager.clear();
-        mockMvc.perform(get("/api/pos/sales/{id}", id)).andExpect(jsonPath("$.status").value("PAID"));
-        assertEquals(8, stock(p), 0.001, "stock stays sold");
+        mockMvc.perform(get("/api/pos/sales/{id}", id)).andExpect(jsonPath("$.status").value("REFUNDED"));
+        assertEquals(10, stock(p), 0.001, "stock is back");
+        assertEquals(1, ((Number) entityManager.createNativeQuery("select count(*) from payments where sale_id = ?1 and amount < 0")
+                .setParameter(1, id).getSingleResult()).intValue(), "the payment was reversed");
         Day after = day();
-        assertEquals(paid.revenue, after.revenue, 0.001);
-        assertEquals(paid.immediate, after.immediate, 0.001);
+        assertEquals(paid.revenue - 20000, after.revenue, 0.001, "the refund takes the revenue back");
+    }
+
+    @Test
+    void aSalePaidWithCashAndAnotherMethodIsVoidedByOneRefundPerMethod() throws Exception {
+        Product p = product("10000", "6000", true);
+        stockIn(p, 10);
+        long id = createSale(p, 2, null);
+        // 20000 = 12000 in cash + 8000 by KHQR
+        mockMvc.perform(post("/api/pos/sales/{id}/pay", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"payments\": [ { \"method\": \"CASH\", \"amount\": 12000 }, { \"method\": \"KHQR\", \"amount\": 8000 } ] }"))
+                .andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(8, stock(p), 0.001, "sold");
+        long cashEventsBefore = ((Number) entityManager.createNativeQuery("select count(*) from cash_events where type = 'REFUND_CASH'").getSingleResult()).longValue();
+
+        mockMvc.perform(put("/api/pos/sales/{id}/void", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"reason\": \"customer returned everything\" }"))
+                .andExpect(status().isOk());
+
+        entityManager.flush();
+        entityManager.clear();
+        mockMvc.perform(get("/api/pos/sales/{id}", id)).andExpect(jsonPath("$.status").value("REFUNDED"));
+        assertEquals(10, stock(p), 0.001, "all the stock is back");
+        @SuppressWarnings("unchecked")
+        java.util.List<Object[]> refunds = entityManager.createNativeQuery(
+                "select method, amount from payments where sale_id = ?1 and amount < 0 order by method").setParameter(1, id).getResultList();
+        assertEquals(2, refunds.size(), "one refund per payment method");
+        assertEquals("CASH", refunds.get(0)[0]);
+        assertEquals(0, new BigDecimal("-12000").compareTo((BigDecimal) refunds.get(0)[1]));
+        assertEquals("KHQR", refunds.get(1)[0]);
+        assertEquals(0, new BigDecimal("-8000").compareTo((BigDecimal) refunds.get(1)[1]));
+        @SuppressWarnings("unchecked")
+        java.util.List<Object[]> drawer = entityManager.createNativeQuery(
+                "select amount from cash_events where type = 'REFUND_CASH' order by id desc").getResultList();
+        assertEquals(cashEventsBefore + 1, drawer.size(), "a drawer event for the cash part only");
+        assertEquals(0, new BigDecimal("-12000").compareTo(new BigDecimal(String.valueOf(drawer.get(0)))), "and for 12000, not 20000");
+        assertEquals(0, new BigDecimal("0").compareTo((BigDecimal) entityManager.createNativeQuery(
+                "select paid_amount from sales where id = ?1").setParameter(1, id).getSingleResult()));
     }
 
     @Test
@@ -679,20 +742,25 @@ class CustomerCreditFinancialIntegrationTest {
     }
 
     @Test
-    void anAmountOnlyRefundOfAnUnpaidCreditSaleReversesRevenueButNotCogs() throws Exception {
-        Product p = product("100000", "60000", false);
+    void aFullAmountOnlyRefundOfAnUnpaidCreditSaleReversesRevenueAndCostBecauseTheGoodsComeBack() throws Exception {
+        // Inventory phase 1: a refund that takes the whole sale back returns the stock the sale deducted, so the cost
+        // of those goods is reversed with it (it used to stay, because no item quantities were sent and none came back).
+        Product p = product("100000", "60000", true);
+        stockIn(p, 10);
         Day before = day();
         long id = creditSale(p, 1);
+        assertEquals(9, stock(p), 0.001);
 
         String body = refund(id, amountRefund("100000"));
 
         assertEquals("REFUNDED", JsonPath.read(body, "$.status"));
         Day d = day().minus(before);
         assertEquals(0, d.revenue, 0.001, "revenue reversed");
-        assertEquals(60000, d.cogs, 0.001, "no goods came back, so the cost stays");
+        assertEquals(0, d.cogs, 0.001, "the goods came back, so their cost is reversed too");
         assertEquals(0, d.receivable, 0.001);
         assertEquals(0, d.refunds, 0.001, "nothing was paid, so no cash goes back");
         assertEquals(0, balance(), 0.001);
+        assertEquals(10, stock(p), 0.001, "the stock is back");
     }
 
     @Test
@@ -777,7 +845,9 @@ class CustomerCreditFinancialIntegrationTest {
 
         mockMvc.perform(post("/api/payments/{id}/refund", paymentId).contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"refundAmount\": 100000, \"reason\": \"x\" }"))
-                .andExpect(status().is4xxClientError());
+                // refused with the standard 403 body (code FORBIDDEN), not a 500
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
@@ -847,6 +917,8 @@ class CustomerCreditFinancialIntegrationTest {
         supplier.setActive(true);
         supplier = supplierRepository.save(supplier);
         Store store = storeRepository.findAll().get(0);
+        // supplier bills are authorized against the bill's store: the seeded cashier must be a member of it
+        SeededUsersStoreAccess.grantAll(applicationContext);
         Product p = product("15000", "0", true);
         p.setPurchasable(true);
         productRepository.saveAndFlush(p);
@@ -1022,15 +1094,15 @@ class CustomerCreditFinancialIntegrationTest {
     // ── fixtures for stock ──────────────────────────────────────────────
 
     private void stockIn(Product p, int qty) throws Exception {
-        mockMvc.perform(post("/api/inventory/stock-in").contentType(MediaType.APPLICATION_JSON)
-                        .content("{ \"productId\": %d, \"quantity\": %d }".formatted(p.getId(), qty)))
+        mockMvc.perform(post("/api/inventory/stock-in").header(StoreTerminals.HEADER, terminal(1L)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"storeId\": 1, \"productId\": %d, \"quantity\": %d }".formatted(p.getId(), qty)))
                 .andExpect(status().isOk());
     }
 
     private double stock(Product p) throws Exception {
         entityManager.flush();
         entityManager.clear();
-        String json = mockMvc.perform(get("/api/inventory/stocks")).andExpect(status().isOk())
+        String json = mockMvc.perform(get("/api/inventory/stocks").param("storeId", "1").header(StoreTerminals.HEADER, terminal(1L))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         java.util.List<Number> q = JsonPath.read(json, "$[?(@.productId == " + p.getId() + ")].quantity");
         return q.stream().mapToDouble(Number::doubleValue).sum();

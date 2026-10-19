@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ShiftRepository extends JpaRepository<Shift, Long> {
     Optional<Shift> findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(Long openedById, String status);
@@ -49,4 +50,28 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             order by s.closedAt desc
             """)
     List<Shift> findCashAdjustmentShifts(Instant start, Instant end);
+
+    /**
+     * Daily Report: the shifts to list for [start, end) as scalar rows - never the Shift or User entities, so no roles are
+     * loaded and no per-opener query is issued. A shift is a candidate when it had financial activity ([ids]), opened or
+     * closed in the range, was approved on or after the start (it may have been COUNTED in the range), or is waiting for
+     * approval (its count time lives in the snapshot, so the caller decides). Columns: id, status, openerId, openerName,
+     * openedAt, closedAt, approvedAt, openingCash, closingCash, expectedCash, variance, registerId, registerCode,
+     * registerName, registerStoreId, registerStoreName, shiftStoreId, shiftStoreName, pendingSnapshot (only for
+     * PENDING_APPROVAL shifts, otherwise empty).
+     */
+    @Query("""
+            select s.id, s.status, ob.id, ob.fullName, s.openedAt, s.closedAt, s.approvedAt, s.openingCash, s.closingCash,
+                   s.expectedCash, s.variance, r.id, r.code, r.name, rs.id, rs.name, ss.id, ss.name,
+                   case when s.status = 'PENDING_APPROVAL' then s.pendingZFigures else '' end
+            from Shift s
+            left join s.openedBy ob left join s.register r left join r.store rs left join s.store ss
+            where s.id in :ids
+               or (s.openedAt >= :start and s.openedAt < :end)
+               or (s.closedAt >= :start and s.closedAt < :end)
+               or (s.approvedAt >= :start and s.openedAt < :end)
+               or (s.status = 'PENDING_APPROVAL' and s.openedAt < :end)
+            """)
+    List<Object[]> dailyShiftRows(@Param("ids") java.util.Collection<Long> ids, @Param("start") Instant start,
+            @Param("end") Instant end);
 }

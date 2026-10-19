@@ -55,3 +55,6 @@ ephemeral/
 .gradle/
 coverage/
 *.log
+
+# Claude Code per-user permission rules: "always allow" can record literal command lines (even secrets) here
+.claude/settings.local.json

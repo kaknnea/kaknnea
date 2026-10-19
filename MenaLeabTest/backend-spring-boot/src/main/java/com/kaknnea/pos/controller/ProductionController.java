@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -55,8 +56,8 @@ public class ProductionController {
 
     @GetMapping("/orders")
     @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
-    public List<ProductionDtos.ProductionOrderResponse> listOrders() {
-        return productionService.listOrders();
+    public List<ProductionDtos.ProductionOrderResponse> listOrders(@RequestParam(required = false) Long storeId) {
+        return productionService.listOrders(storeId);
     }
 
     @PostMapping("/orders")

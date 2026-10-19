@@ -1,3 +1,4 @@
+import 'fixtures/role_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,7 +106,7 @@ class _Devices extends DeviceRegisterService {
 }
 
 User _user(List<String> roles, {String email = 'boss@k', List<String>? permissions}) =>
-    User(id: _meId, email: email, fullName: 'Boss', roles: roles, permissions: permissions);
+    User(id: _meId, email: email, fullName: 'Boss', roles: roles, permissions: permissions ?? permissionsForRoles(roles));
 
 Future<void> _pump(WidgetTester tester, _FakeShifts shifts, User user) async {
   tester.view.physicalSize = const Size(900, 1800);

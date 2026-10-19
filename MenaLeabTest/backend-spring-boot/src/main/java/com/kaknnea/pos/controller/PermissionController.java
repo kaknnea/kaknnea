@@ -19,7 +19,7 @@ public class PermissionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasRole('OWNER')")
+    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
     public List<Permission> list() {
         return permissionRepository.findAll();
     }

@@ -24,7 +24,7 @@ public class SupplierPaymentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public Object list(
             @RequestParam(required = false) Integer page,
             @RequestParam(defaultValue = "25") int size,
@@ -41,20 +41,20 @@ public class SupplierPaymentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.SupplierPaymentResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getSupplierPayment(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasRole('ACCOUNTANT') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
     public PurchasingWorkflowDtos.SupplierPaymentResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierPaymentRequest request) {
         return purchasingWorkflowService.createSupplierPayment(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasRole('ACCOUNTANT') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
     public PurchasingWorkflowDtos.SupplierPaymentResponse update(
             @PathVariable Long id,
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierPaymentRequest request) {
@@ -63,7 +63,7 @@ public class SupplierPaymentController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasRole('ACCOUNTANT') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
     public void delete(@PathVariable Long id) {
         purchasingWorkflowService.deleteSupplierPayment(id);
     }

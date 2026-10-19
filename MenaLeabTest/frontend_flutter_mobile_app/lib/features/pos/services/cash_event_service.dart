@@ -36,6 +36,17 @@ abstract class CashEventService {
     required double amount,
     String? reason,
   });
+
+  /// Like [createForShift], plus a manager's one-time [approvalToken] for a cash-out above the store's limit. Implementations
+  /// that cannot carry a token (fakes, demo data) simply ignore it.
+  Future<CashEvent> createForShiftApproved({
+    required int shiftId,
+    required CashEventType type,
+    required double amount,
+    String? reason,
+    String? approvalToken,
+  }) =>
+      createForShift(shiftId: shiftId, type: type, amount: amount, reason: reason);
 }
 
 /// Concrete implementation of CashEventService using API calls.
@@ -46,9 +57,7 @@ class ApiCashEventService extends CashEventService {
 
   @override
   Future<List<CashEvent>> fetchByShift(int shiftId) async {
-    final response = await _api.get<List<dynamic>>(
-      '/api/shifts/$shiftId/cash-events',
-    );
+    final response = await _api.get<List<dynamic>>('/api/shifts/$shiftId/cash-events');
     return response.map((e) => CashEvent.fromJson(e)).toList();
   }
 
@@ -73,6 +82,16 @@ class ApiCashEventService extends CashEventService {
     required CashEventType type,
     required double amount,
     String? reason,
+  }) =>
+      createForShiftApproved(shiftId: shiftId, type: type, amount: amount, reason: reason);
+
+  @override
+  Future<CashEvent> createForShiftApproved({
+    required int shiftId,
+    required CashEventType type,
+    required double amount,
+    String? reason,
+    String? approvalToken,
   }) async {
     final response = await _api.post<Map<String, dynamic>>(
       '/api/shifts/$shiftId/cash-events',
@@ -80,6 +99,7 @@ class ApiCashEventService extends CashEventService {
         'type': _mapType(type),
         'amount': amount,
         if (reason != null && reason.isNotEmpty) 'reason': reason,
+        if (approvalToken != null) 'approvalToken': approvalToken,
       },
     );
     return CashEvent.fromJson(response);
@@ -108,5 +128,5 @@ class ApiCashEventService extends CashEventService {
 /// Provider for CashEventService using ApiCashEventService.
 final Provider<CashEventService> cashEventServiceProvider =
     Provider<CashEventService>((final ref) {
-      return ApiCashEventService(ref.read(apiServiceProvider));
-    });
+  return ApiCashEventService(ref.read(apiServiceProvider));
+});

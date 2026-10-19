@@ -78,6 +78,36 @@ class HeldTicketServiceTest {
     @InjectMocks
     private HeldTicketService heldTicketService;
 
+    /** The signed-in cashier of the tests that name a shift: the shift's opener, so the explicit shiftId is theirs to use. */
+    private static final com.kaknnea.pos.domain.User CASHIER = cashier(7L);
+
+    private static com.kaknnea.pos.domain.User cashier(long id) {
+        com.kaknnea.pos.domain.User user = new com.kaknnea.pos.domain.User();
+        user.setId(id);
+        return user;
+    }
+
+    private static com.kaknnea.pos.domain.Store store(long id) {
+        com.kaknnea.pos.domain.Store store = new com.kaknnea.pos.domain.Store();
+        store.setId(id);
+        return store;
+    }
+
+    private static com.kaknnea.pos.domain.Shift shift(long id, String status, com.kaknnea.pos.domain.User opener,
+            com.kaknnea.pos.domain.Store store) {
+        com.kaknnea.pos.domain.Shift shift = new com.kaknnea.pos.domain.Shift();
+        shift.setId(id);
+        shift.setStatus(status);
+        shift.setOpenedBy(opener);
+        shift.setStore(store);
+        return shift;
+    }
+
+    /** An OPEN shift opened by {@link #CASHIER}. */
+    private static com.kaknnea.pos.domain.Shift openShift() {
+        return shift(123L, "OPEN", CASHIER, null);
+    }
+
     @BeforeEach
     void setUp() {
         // Inject the ObjectMapper into the HeldTicketService
@@ -148,7 +178,7 @@ class HeldTicketServiceTest {
         req.setCashierId(99L);
         // also supply a shift id so we don't call getCurrentActor for shifts
         req.setShiftId(123L);
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         // empty item list required by validator
         req.setItems(List.of());
 
@@ -174,7 +204,7 @@ class HeldTicketServiceTest {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername)
                     .thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
 
             // ensure logOperation doesn't NPE
             when(ticketOperationLogRepository.save(any()))
@@ -208,7 +238,7 @@ class HeldTicketServiceTest {
         req.setCashierId(99L);
         req.setShiftId(123L);
         req.setItems(List.of());
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
 
         com.kaknnea.pos.domain.CurrencySetting khr = new com.kaknnea.pos.domain.CurrencySetting();
@@ -225,7 +255,7 @@ class HeldTicketServiceTest {
         try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
             when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
                 com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
                 log.setId(1L);
@@ -269,7 +299,7 @@ class HeldTicketServiceTest {
         req.setShiftId(123L);
         req.setCart(List.of(line));
 
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
         when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
         when(saleRepository.save(any(Sale.class)))
@@ -282,7 +312,7 @@ class HeldTicketServiceTest {
         try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
             when(ticketOperationLogRepository.save(any()))
                     .thenAnswer(invocation -> {
                         com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
@@ -326,7 +356,7 @@ class HeldTicketServiceTest {
         req.setCart(List.of(line));
         req.setInvoiceDiscount(BigDecimal.valueOf(0.25));
 
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
         when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
         when(saleRepository.save(any(Sale.class)))
@@ -339,7 +369,7 @@ class HeldTicketServiceTest {
         try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
             when(ticketOperationLogRepository.save(any()))
                     .thenAnswer(invocation -> {
                         com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
@@ -384,7 +414,7 @@ class HeldTicketServiceTest {
         req.setShiftId(123L);
         req.setItems(List.of(line));
 
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
         when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
         doThrow(new ApiException("Insufficient stock for Grilled Meat. Available: 1, requested: 2"))
@@ -393,7 +423,7 @@ class HeldTicketServiceTest {
         try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
 
             ApiException ex = assertThrows(ApiException.class, () -> heldTicketService.upsert(req, null));
             assertTrue(ex.getMessage().contains("Insufficient stock"));
@@ -418,7 +448,7 @@ class HeldTicketServiceTest {
         req.setShiftId(123L);
         req.setItems(List.of(line));
 
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
         when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
         when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> {
@@ -430,7 +460,7 @@ class HeldTicketServiceTest {
         try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
             when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
                 com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
                 log.setId(1L);
@@ -473,7 +503,7 @@ class HeldTicketServiceTest {
         table.setId(3L);
         table.setTableNumber("T3");
         when(tableRepository.findByTableNumber("T3")).thenReturn(Optional.of(table));
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
 
         // The table already has an open dining session — countActiveByTableIdExcluding
@@ -497,7 +527,7 @@ class HeldTicketServiceTest {
         try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
             when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
                 com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
                 log.setId(1L);
@@ -526,7 +556,7 @@ class HeldTicketServiceTest {
         table.setId(4L);
         table.setTableNumber("T4");
         when(tableRepository.findByTableNumber("T4")).thenReturn(Optional.of(table));
-        when(shiftRepository.findById(123L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.Shift()));
+        when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
 
         when(saleRepository.countActiveByTableIdExcluding(eq(4L), any())).thenReturn(1L);
@@ -535,7 +565,7 @@ class HeldTicketServiceTest {
         try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
             sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
             when(userRepository.findByEmail("dummyUser"))
-                    .thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
+                    .thenReturn(Optional.of(CASHIER));
 
             var ex = assertThrows(
                     org.springframework.web.server.ResponseStatusException.class,
@@ -1066,5 +1096,142 @@ class HeldTicketServiceTest {
         }
         verify(saleRepository, never()).save(any());
         verifyNoInteractions(auditService);
+    }
+
+    // ── explicit shiftId (P2) ───────────────────────────────────────────
+
+    /** An open ticket 173 on {@code ticketShift}, upserted by "dummyUser" ({@code actor}) naming {@code requested}. */
+    private HeldTicketDtos.HeldTicketResponse upsertNamingShift(com.kaknnea.pos.domain.Shift ticketShift,
+            com.kaknnea.pos.domain.Shift requested, com.kaknnea.pos.domain.User actor, String role) {
+        Sale existing = new Sale();
+        existing.setId(173L);
+        existing.setStatus("HOLD");
+        existing.setShift(ticketShift);
+        when(saleRepository.findById(173L)).thenReturn(Optional.of(existing));
+        when(shiftRepository.findById(requested.getId())).thenReturn(Optional.of(requested));
+
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setShiftId(requested.getId());
+        req.setItems(List.of());
+
+        var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        if (role != null) {
+            context.setAuthentication(new org.springframework.security.authentication.TestingAuthenticationToken(
+                    "dummyUser", "n/a", role));
+        }
+        org.springframework.security.core.context.SecurityContextHolder.setContext(context);
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser")).thenReturn(Optional.of(actor));
+            lenient().when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            lenient().when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+            return heldTicketService.upsert(req, 173L);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void upsert_withShiftId_acceptsTheOpenersOwnOpenShift() {
+        var resp = upsertNamingShift(null, shift(123L, "OPEN", CASHIER, store(1L)), CASHIER, null);
+
+        assertEquals(123L, resp.getShiftId());
+    }
+
+    @Test
+    void upsert_withShiftId_acceptsAnotherCashiersOpenShift_forAManager_inTheSameStore() {
+        var ticketShift = shift(120L, "OPEN", cashier(8L), store(1L));
+        var requested = shift(123L, "OPEN", cashier(8L), store(1L));
+
+        var resp = upsertNamingShift(ticketShift, requested, CASHIER, "PERM_SHIFT_MANAGE");
+
+        assertEquals(123L, resp.getShiftId());
+    }
+
+    @Test
+    void upsert_withShiftId_rejectsAnotherCashiersShift_forANonManager() {
+        var requested = shift(123L, "OPEN", cashier(8L), store(1L));
+
+        ApiException e = assertThrows(ApiException.class,
+                () -> upsertNamingShift(null, requested, CASHIER, "ROLE_CASHIER"));
+
+        assertTrue(e.getMessage().contains("belongs to another cashier"), e.getMessage());
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    void upsert_withShiftId_rejectsAClosedShift_evenForTheOpener() {
+        ApiException e = assertThrows(ApiException.class,
+                () -> upsertNamingShift(null, shift(123L, "CLOSED", CASHIER, store(1L)), CASHIER, null));
+
+        assertTrue(e.getMessage().contains("is not open"), e.getMessage());
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    void upsert_withShiftId_rejectsAPendingApprovalShift_evenForAManager() {
+        ApiException e = assertThrows(ApiException.class,
+                () -> upsertNamingShift(null, shift(123L, "PENDING_APPROVAL", cashier(8L), store(1L)), CASHIER,
+                        "PERM_SHIFT_MANAGE"));
+
+        assertTrue(e.getMessage().contains("is not open"), e.getMessage());
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    void upsert_withShiftId_rejectsAShiftOfADifferentStoreThanTheTicketsShift_evenForAManager() {
+        var ticketShift = shift(120L, "OPEN", CASHIER, store(1L));
+        var requested = shift(123L, "OPEN", CASHIER, store(2L));
+
+        ApiException e = assertThrows(ApiException.class,
+                () -> upsertNamingShift(ticketShift, requested, CASHIER, "PERM_SHIFT_MANAGE"));
+
+        assertTrue(e.getMessage().contains("different store"), e.getMessage());
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    void upsert_withShiftId_comparesTheTicketsLegacyShiftThroughItsRegisterStore() {
+        var register = new com.kaknnea.pos.domain.Register();
+        register.setStore(store(1L));
+        var ticketShift = shift(120L, "OPEN", CASHIER, null); // legacy: no store of its own
+        ticketShift.setRegister(register);
+        var requested = shift(123L, "OPEN", CASHIER, store(2L));
+
+        assertThrows(ApiException.class, () -> upsertNamingShift(ticketShift, requested, CASHIER, null));
+    }
+
+    @Test
+    void upsert_withoutShiftId_keepsTheTicketsShift_andNeverLooksOneUp() {
+        Sale existing = new Sale();
+        existing.setId(173L);
+        existing.setStatus("HOLD");
+        var ticketShift = shift(120L, "OPEN", CASHIER, store(1L));
+        existing.setShift(ticketShift);
+        when(saleRepository.findById(173L)).thenReturn(Optional.of(existing));
+        HeldTicketDtos.UpsertRequest req = new HeldTicketDtos.UpsertRequest();
+        req.setStatus("HOLD");
+        req.setItems(List.of());
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (var sec = org.mockito.Mockito.mockStatic(com.kaknnea.pos.util.SecurityUtil.class)) {
+            sec.when(com.kaknnea.pos.util.SecurityUtil::currentUsername).thenReturn("dummyUser");
+            when(userRepository.findByEmail("dummyUser")).thenReturn(Optional.of(CASHIER));
+            when(ticketOperationLogRepository.save(any())).thenAnswer(invocation -> {
+                com.kaknnea.pos.domain.TicketOperationLog log = invocation.getArgument(0);
+                log.setId(1L);
+                return log;
+            });
+
+            var resp = heldTicketService.upsert(req, 173L);
+
+            assertEquals(120L, resp.getShiftId());
+        }
+        verify(shiftRepository, never()).findById(any());
     }
 }

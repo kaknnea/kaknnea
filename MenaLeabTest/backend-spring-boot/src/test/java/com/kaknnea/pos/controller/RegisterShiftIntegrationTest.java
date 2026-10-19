@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -56,6 +57,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Two "cashiers" (John and Mary) are two real users; permissions are mocked per request.
  */
 @SpringBootTest
+@ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -88,7 +90,7 @@ class RegisterShiftIntegrationTest {
     private Category category;
 
     private static RequestPostProcessor as(String email, String... authorities) {
-        return user(email).authorities(Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList());
+        return user(email).authorities(Arrays.stream(com.kaknnea.pos.testsupport.TestAuthorities.expand(authorities)).map(SimpleGrantedAuthority::new).toList());
     }
 
     @BeforeEach

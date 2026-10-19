@@ -71,7 +71,7 @@
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <version>1.18.42</version>
-      <optional>true</optional>
+      <scope>provided</scope>
     </dependency>
 
     <dependency>
@@ -168,6 +168,13 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
+        <configuration>
+          <systemPropertyVariables>
+            <!-- Testcontainers 1.19.x (docker-java) talks API 1.32 by default; current Docker engines refuse anything
+                 below 1.40, which made Testcontainers report "no Docker" and skip ApplicationIntegrationTest. -->
+            <api.version>1.44</api.version>
+          </systemPropertyVariables>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

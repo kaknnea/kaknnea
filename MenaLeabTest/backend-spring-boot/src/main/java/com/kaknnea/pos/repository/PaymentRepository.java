@@ -121,4 +121,37 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             group by upper(p.method)
             """)
     List<Object[]> xReportRefundsByMethod(@Param("shiftId") Long shiftId, @Param("status") Payment.PaymentStatus status);
+
+    /**
+     * Daily Report, money RECEIVED in [start, end) (the payment's own timestamp, never the sale's): positive rows that
+     * are not credit repayments, grouped by the RECEIVING shift (Payment.shift; null = unassigned) and method.
+     * Returns shiftId, method, amount, count. Same row rules as the X Report.
+     */
+    @Query("""
+            select p.shift.id, upper(p.method), coalesce(sum(p.amount), 0), count(p) from Payment p
+            where p.createdAt >= :start and p.createdAt < :end and p.amount > 0 and p.status in :statuses
+              and not exists (select 1 from CustomerCreditAllocation a where a.payment = p)
+            group by p.shift.id, upper(p.method)
+            """)
+    List<Object[]> dailyReceivedByShiftMethod(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
+            @Param("statuses") java.util.Collection<Payment.PaymentStatus> statuses);
+
+    /** Daily Report: credit repayments received in [start, end), by receiving shift and method. */
+    @Query("""
+            select p.shift.id, upper(p.method), coalesce(sum(p.amount), 0), count(p) from Payment p
+            where p.createdAt >= :start and p.createdAt < :end and p.amount > 0 and p.status = :status
+              and exists (select 1 from CustomerCreditAllocation a where a.payment = p)
+            group by p.shift.id, upper(p.method)
+            """)
+    List<Object[]> dailyRepaymentsByShiftMethod(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
+            @Param("status") Payment.PaymentStatus status);
+
+    /** Daily Report: refunds paid out in [start, end) (negative REFUNDED rows), by refunding shift and the refund's own method. */
+    @Query("""
+            select p.shift.id, upper(p.method), coalesce(sum(p.amount), 0), count(p) from Payment p
+            where p.createdAt >= :start and p.createdAt < :end and p.amount < 0 and p.status = :status
+            group by p.shift.id, upper(p.method)
+            """)
+    List<Object[]> dailyRefundsByShiftMethod(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
+            @Param("status") Payment.PaymentStatus status);
 }

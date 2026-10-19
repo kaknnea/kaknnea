@@ -36,6 +36,20 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class DeliveryNoteControllerIntegrationTest {
 
+    // Store-scoped inventory trusts only a device bound to a register of that store (P2C-3A): these tests act as
+    // the terminal of the store they use.
+    @Autowired private com.kaknnea.pos.repository.DeviceRepository terminalDevices;
+    @Autowired private com.kaknnea.pos.repository.RegisterRepository terminalRegisters;
+    @Autowired private com.kaknnea.pos.repository.StoreRepository terminalStores;
+    private StoreTerminals terminalSupport;
+
+    private String terminal(long storeId) {
+        if (terminalSupport == null) {
+            terminalSupport = new StoreTerminals(terminalDevices, terminalRegisters, terminalStores);
+        }
+        return terminalSupport.forStore(storeId);
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -90,14 +104,15 @@ class DeliveryNoteControllerIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_INVENTORY_MANAGE"
     })
     void listCreateEditAndTransitionDeliveryNotes() throws Exception {
-        mockMvc.perform(post("/api/inventory/stock-in")
+        mockMvc.perform(post("/api/inventory/stock-in").header(StoreTerminals.HEADER, terminal(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "productId": %d,
+                                  "storeId": 1,
                                   "quantity": 10.00,
                                   "reason": "Delivery note test stock"
                                 }
@@ -154,7 +169,7 @@ class DeliveryNoteControllerIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_INVENTORY_MANAGE"
     })
     void rejectsIneligibleDuplicateAndInvalidTransitions() throws Exception {
         stockIn("10.00", "Delivery note validation stock");
@@ -237,7 +252,7 @@ class DeliveryNoteControllerIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_INVENTORY_MANAGE"
     })
     void rejectsMismatchedSaleAndInvalidQuantity() throws Exception {
         stockIn("10.00", "Delivery note mismatch stock");
@@ -284,7 +299,7 @@ class DeliveryNoteControllerIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_POS_SALE", "PERM_SHIFT_MANAGE", "PERM_INVENTORY_MANAGE"
+            "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SHIFT_MANAGE", "PERM_INVENTORY_MANAGE"
     })
     void deliveredNote_deductsStock_andLaterPaymentOnlyDeductsRemainingQuantity() throws Exception {
         mockMvc.perform(post("/api/shifts/open")
@@ -292,11 +307,12 @@ class DeliveryNoteControllerIntegrationTest {
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/inventory/stock-in")
+        mockMvc.perform(post("/api/inventory/stock-in").header(StoreTerminals.HEADER, terminal(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "productId": %d,
+                                  "storeId": 1,
                                   "quantity": 10.00,
                                   "reason": "Delivery flow stock"
                                 }
@@ -383,11 +399,12 @@ class DeliveryNoteControllerIntegrationTest {
     }
 
     private void stockIn(String quantity, String reason) throws Exception {
-        mockMvc.perform(post("/api/inventory/stock-in")
+        mockMvc.perform(post("/api/inventory/stock-in").header(StoreTerminals.HEADER, terminal(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "productId": %d,
+                                  "storeId": 1,
                                   "quantity": %s,
                                   "reason": "%s"
                                 }

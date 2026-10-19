@@ -3063,6 +3063,8 @@
   "reports.inventory.col_system_qty": "បរិមាណប្រព័ន្ធ",
   "reports.inventory.col_counted_qty": "បរិមាណរាប់",
   "reports.inventory.col_difference": "ខុសគ្នា",
+  "reports.inventory.col_applied_variance": "ការកែតម្រូវដែលបានអនុវត្ត",
+  "reports.inventory.col_expected_at_count": "បរិមាណរំពឹងទុកពេលរាប់",
   "reports.inventory.col_variance_value": "តម្លៃខុសគ្នា",
   "reports.inventory.col_from": "ពី",
   "reports.inventory.col_to": "ទៅ",

@@ -43,6 +43,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(locations = "classpath:application-test.properties")
 class ShiftCashEventIntegrationTest {
 
+    // Store-scoped inventory trusts only a device bound to a register of that store (P2C-3A): these tests act as
+    // the terminal of the store they use.
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    @Autowired private com.kaknnea.pos.repository.DeviceRepository terminalDevices;
+    @Autowired private com.kaknnea.pos.repository.RegisterRepository terminalRegisters;
+    @Autowired private com.kaknnea.pos.repository.StoreRepository terminalStores;
+    private StoreTerminals terminalSupport;
+
+    private String terminal(long storeId) {
+        if (terminalSupport == null) {
+            terminalSupport = new StoreTerminals(terminalDevices, terminalRegisters, terminalStores);
+        }
+        return terminalSupport.forStore(storeId);
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -102,7 +117,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND"
     })
     void cashEvents_areRecordedForManualAndSaleFlows() throws Exception {
         // Open shift.
@@ -184,7 +199,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"
     })
     void salesList_supportsStatusShiftDateAndQueryFilters() throws Exception {
         MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
@@ -251,7 +266,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"
     })
     void paidSale_cannotBeEditedAfterTenderStarts_andNonCashOverpayIsRejected() throws Exception {
         mockMvc.perform(post("/api/shifts/open")
@@ -316,7 +331,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND"
     })
     void receipt_containsShiftStoreAndTenderBreakdown() throws Exception {
         MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
@@ -365,7 +380,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND"
     })
     void refundApproval_isRequiredForManualOrNonCashRefunds() throws Exception {
         mockMvc.perform(post("/api/shifts/open")
@@ -399,11 +414,17 @@ class ShiftCashEventIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PAID"));
 
+        // The caller holds POS_REFUND, so a refund is theirs alone up to the store's refund approval limit (V174); set a low limit
+        // so this 10.00 refund is above it. Above the limit another user who may refund must approve (403 naming the action).
+        jdbcTemplate.update("update business_settings set refund_approval_limit = 5.00");
         mockMvc.perform(post("/api/pos/sales/" + saleId + "/refund")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"amount\":10.00,\"method\":\"KHQR\",\"reason\":\"Gateway reversal\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Manager email is required for this refund"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("APPROVAL_REQUIRED"))
+                .andExpect(jsonPath("$.actionType").value("POS_REFUND"))
+                .andExpect(jsonPath("$.targetId").value(saleId))
+                .andExpect(jsonPath("$.amount").value(10.0));
 
         mockMvc.perform(post("/api/pos/sales/" + saleId + "/refund")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -424,7 +445,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
     })
     void draftAndPartialPayment_doNotDeductStock_untilSaleIsFinalized() throws Exception {
         mockMvc.perform(post("/api/shifts/open")
@@ -445,11 +466,12 @@ class ShiftCashEventIntegrationTest {
         inventoryProduct.setCategory(product.getCategory());
         inventoryProduct = productRepository.save(inventoryProduct);
 
-        mockMvc.perform(post("/api/inventory/stock-in")
+        mockMvc.perform(post("/api/inventory/stock-in").header(StoreTerminals.HEADER, terminal(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "productId": %d,
+                                  "storeId": 1,
                                   "quantity": 10.00,
                                   "reason": "Initial stock"
                                 }
@@ -513,7 +535,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
     })
     void stock_isDeductedOnPayment_andReturnedOnlyForExplicitRefundLines() throws Exception {
         mockMvc.perform(post("/api/shifts/open")
@@ -534,11 +556,12 @@ class ShiftCashEventIntegrationTest {
         inventoryProduct.setCategory(product.getCategory());
         inventoryProduct = productRepository.save(inventoryProduct);
 
-        mockMvc.perform(post("/api/inventory/stock-in")
+        mockMvc.perform(post("/api/inventory/stock-in").header(StoreTerminals.HEADER, terminal(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "productId": %d,
+                                  "storeId": 1,
                                   "quantity": 10.00,
                                   "reason": "Initial stock"
                                 }
@@ -635,7 +658,7 @@ class ShiftCashEventIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_INVENTORY_MANAGE"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_INVENTORY_MANAGE"
     })
     void confirmedInvoice_becomesCollectableCredit_andDeductsStockWithoutUsingHold() throws Exception {
         mockMvc.perform(post("/api/shifts/open")
@@ -665,11 +688,12 @@ class ShiftCashEventIntegrationTest {
         customer.setCreditLimit(new BigDecimal("1000.00"));
         customer = customerRepository.save(customer);
 
-        mockMvc.perform(post("/api/inventory/stock-in")
+        mockMvc.perform(post("/api/inventory/stock-in").header(StoreTerminals.HEADER, terminal(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "productId": %d,
+                                  "storeId": 1,
                                   "quantity": 10.00,
                                   "reason": "Initial stock"
                                 }
@@ -796,7 +820,7 @@ class ShiftCashEventIntegrationTest {
      * with either, one newest-first slice, and a short page marks the end.
      */
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE", "PERM_POS_SALE"})
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void cashEvents_canBePagedNewestFirst_andUnpagedStillReturnsEverything() throws Exception {
         MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -18,7 +18,7 @@ public class PurchaseAttachmentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')")
     public List<PurchasingWorkflowDtos.PurchaseAttachmentResponse> list(
             @RequestParam String documentType,
             @RequestParam Long documentId) {
@@ -26,7 +26,7 @@ public class PurchaseAttachmentController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.PurchaseAttachmentResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.PurchaseAttachmentRequest request) {
         return purchaseAttachmentService.create(request);

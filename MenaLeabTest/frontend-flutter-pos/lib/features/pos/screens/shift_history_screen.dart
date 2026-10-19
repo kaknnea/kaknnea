@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/utils/shift_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/shift_model.dart';
 import '../providers/shift_provider.dart';
+import '../services/shift_service.dart';
 
 class ShiftHistoryScreen extends ConsumerStatefulWidget {
   const ShiftHistoryScreen({super.key});
@@ -170,8 +174,190 @@ class _ShiftHistoryCard extends ConsumerWidget {
                 )),
             ],
           ),
+          if (shift.isOpen && ShiftAccess.canForceClose(ref.watch(currentUserProvider))) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                key: ValueKey('history-force-close-${shift.id}'),
+                onPressed: () => _forceClose(context, ref),
+                icon: const Icon(Icons.admin_panel_settings),
+                label: Text(context.l10n.shiftScreenForceCloseShift),
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Future<void> _forceClose(BuildContext context, WidgetRef ref) async {
+    final user = ref.read(currentUserProvider);
+    final done = await showDialog<_ForceCloseResult>(
+      context: context,
+      builder: (_) => _ForceCloseDialog(
+        shift: shift,
+        initialEmail: ShiftAccess.isManagerOrOwner(user) ? (user?.email ?? '') : '',
+      ),
+    );
+    if (done == null || !context.mounted) return;
+    if (done.closed) {
+      await ref.read(shiftHistoryProvider.notifier).loadHistory();
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done.message)));
+  }
+}
+
+class _ForceCloseResult {
+  const _ForceCloseResult(this.closed, this.message);
+  final bool closed;
+  final String message;
+}
+
+/// Manager force-close of an open shift from Shift History - the way to close an old shift no screen of the current
+/// register shows (for example one opened before registers existed). Same rules as the Shift screen: the counted
+/// cash, a reason, and a manager's or owner's own e-mail and password; the server decides CLOSED or waiting for
+/// approval, and one failed attempt is reported, never retried.
+class _ForceCloseDialog extends ConsumerStatefulWidget {
+  const _ForceCloseDialog({required this.shift, required this.initialEmail});
+
+  final Shift shift;
+  final String initialEmail;
+
+  @override
+  ConsumerState<_ForceCloseDialog> createState() => _ForceCloseDialogState();
+}
+
+class _ForceCloseDialogState extends ConsumerState<_ForceCloseDialog> {
+  late final TextEditingController _count = TextEditingController();
+  late final TextEditingController _reason = TextEditingController();
+  late final TextEditingController _email = TextEditingController(text: widget.initialEmail);
+  final TextEditingController _password = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _count.dispose();
+    _reason.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  bool get _ready =>
+      !_submitting &&
+      double.tryParse(_count.text.trim()) != null &&
+      _reason.text.trim().isNotEmpty &&
+      _email.text.trim().isNotEmpty &&
+      _password.text.isNotEmpty;
+
+  /// A typo in the manager's e-mail or password: the dialog stays open so they can fix it and press again.
+  bool _isCredentialRefusal(Object e) {
+    if (e is! ApiException || e.statusCode != 400) return false;
+    final text = e.message.toLowerCase();
+    return !text.contains('register') &&
+        (text.contains('manager') || text.contains('credential') || text.contains('override reason'));
+  }
+
+  Future<void> _submit() async {
+    final l10n = context.l10n;
+    setState(() => _submitting = true);
+    try {
+      final closed = await ref.read(shiftServiceProvider).forceCloseShift(
+            widget.shift.id,
+            double.parse(_count.text.trim()),
+            managerEmail: _email.text.trim(),
+            managerPassword: _password.text,
+            reason: _reason.text.trim(),
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop(_ForceCloseResult(
+        true,
+        closed.isPendingApproval ? l10n.shiftScreenCloseSentForApproval : l10n.shiftForceCloseDone,
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      if (_isCredentialRefusal(e)) {
+        _password.clear();
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.shiftScreenCloseShiftFailed(e.toString()))));
+        return;
+      }
+      final code = e is ApiException ? e.statusCode : null;
+      final text = e.toString().toLowerCase();
+      final message = code == 403
+          ? l10n.shiftForceCloseNotAllowed
+          : (text.contains('shift not open') || text.contains('shift not found'))
+              ? l10n.shiftForceCloseNoLongerActive
+              : l10n.shiftScreenCloseShiftFailed(e.toString());
+      Navigator.of(context).pop(_ForceCloseResult(false, message));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      key: const ValueKey('history-force-close-dialog'),
+      title: Text(l10n.shiftScreenForceCloseShift),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.shiftForceCloseBody(widget.shift.openedByName ?? '-')),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('history-force-close-count'),
+              controller: _count,
+              enabled: !_submitting,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: l10n.shiftScreenCloseCountLabel, border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('history-force-close-reason'),
+              controller: _reason,
+              enabled: !_submitting,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: l10n.shiftForceCloseReasonLabel, border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('history-force-close-email'),
+              controller: _email,
+              enabled: !_submitting,
+              keyboardType: TextInputType.emailAddress,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: l10n.shiftApprovalManagerEmail, border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('history-force-close-password'),
+              controller: _password,
+              enabled: !_submitting,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: l10n.shiftApprovalManagerPassword, border: const OutlineInputBorder()),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _submitting ? null : () => Navigator.of(context).pop(), child: Text(l10n.commonCancel)),
+        ElevatedButton(
+          key: const ValueKey('history-force-close-submit'),
+          onPressed: _ready ? _submit : null,
+          child: _submitting
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(l10n.shiftScreenForceCloseShift),
+        ),
+      ],
     );
   }
 }

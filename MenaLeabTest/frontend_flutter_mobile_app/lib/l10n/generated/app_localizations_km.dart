@@ -1731,6 +1731,20 @@ class AppLocalizationsKm extends AppLocalizations {
   String get createTransferOrderToStore => 'ទៅហាង *';
 
   @override
+  String get createTransferOrderDestinationsLoading => 'កំពុងផ្ទុកហាង...';
+
+  @override
+  String get createTransferOrderDestinationsEmpty => 'មិនមានហាងទទួលទេ';
+
+  @override
+  String get createTransferOrderDestinationsForbidden =>
+      'អ្នកមិនមានសិទ្ធិជ្រើសរើសហាងទទួលទេ';
+
+  @override
+  String get createTransferOrderDestinationsError =>
+      'មិនអាចផ្ទុកបញ្ជីហាងបានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។';
+
+  @override
   String inventoryCountsFailedToStart(Object error) {
     return 'ចាប់ផ្តើមការរាប់ស្តុកមិនបានសម្រេច៖ $error';
   }
@@ -1787,11 +1801,6 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String inventoryCountsProductsCount(Object count) {
     return 'ផលិតផលចំនួន $count';
-  }
-
-  @override
-  String inventoryCountsUnitsOff(Object count) {
-    return 'ខុសគ្នា $count ឯកតា';
   }
 
   @override
@@ -5572,6 +5581,54 @@ class AppLocalizationsKm extends AppLocalizations {
   String get inventoryCountPdfSaveReport => 'រក្សាទុក PDF របាយការណ៍គណនាស្តុក';
 
   @override
+  String get inventoryCountSystemAtStart => 'ស្តុកពេលចាប់ផ្តើម';
+
+  @override
+  String get inventoryCountExpectedAtCount => 'ស្តុកដែលរំពឹងទុកពេលរាប់';
+
+  @override
+  String get inventoryCountAppliedVariance => 'ភាពខុសគ្នាដែលបានអនុវត្ត';
+
+  @override
+  String get inventoryCountCountedBy => 'រាប់ដោយ';
+
+  @override
+  String get inventoryCountCountedAt => 'រាប់នៅម៉ោង';
+
+  @override
+  String get inventoryCountPostedBy => 'បង្ហោះដោយ';
+
+  @override
+  String get inventoryCountPostedAt => 'បង្ហោះនៅម៉ោង';
+
+  @override
+  String get inventoryCountExpectedCapturedOnSave =>
+      'កត់ត្រានៅពេលអ្នករក្សាទុកការរាប់';
+
+  @override
+  String get inventoryCountExpectedRecapturedOnSave =>
+      'កត់ត្រាម្តងទៀតនៅពេលអ្នករក្សាទុកការរាប់';
+
+  @override
+  String get inventoryCountNetVariance => 'ភាពខុសគ្នាសុទ្ធ';
+
+  @override
+  String get inventoryCountGrossVariance => 'ភាពខុសគ្នាសរុប';
+
+  @override
+  String get inventoryCountCountedLines => 'ជួរដែលបានរាប់';
+
+  @override
+  String inventoryCountSummaryProductsCounted(String products, String counted) {
+    return 'ផលិតផលចំនួន $products • បានរាប់ $counted';
+  }
+
+  @override
+  String inventoryCountSummaryNetGross(String net, String gross) {
+    return 'ភាពខុសគ្នាសុទ្ធ៖ $net • ភាពខុសគ្នាសរុប៖ $gross';
+  }
+
+  @override
   String get inventoryDocumentActionsTooltip => 'បោះពុម្ព / រក្សាទុក PDF';
 
   @override
@@ -6161,4 +6218,371 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get customerManagementReturnedGoods => 'ទំនិញដែលបានប្រគល់វិញ';
+
+  @override
+  String get storeContextSelectTitle => 'ជ្រើសរើសហាង';
+
+  @override
+  String get storeContextSelectMessage =>
+      'ជ្រើសរើសហាងដែលអ្នកកំពុងធ្វើការ។ ស្តុក និងវេនការងារនឹងត្រូវកត់ត្រាសម្រាប់ហាងនេះ។';
+
+  @override
+  String get storeContextNoStoresTitle => 'គ្មានសិទ្ធិចូលប្រើហាង';
+
+  @override
+  String get storeContextNoStoresMessage =>
+      'គណនីរបស់អ្នកមិនទាន់ត្រូវបានផ្តល់សិទ្ធិចូលប្រើហាងណាមួយទេ។ សូមស្នើអ្នកគ្រប់គ្រងឱ្យផ្តល់ហាងមួយ រួចចុចផ្ទុកឡើងវិញ។';
+
+  @override
+  String get storeContextAccountTitle => 'គណនីនេះមិនអាចប្រើហាងបានទេ';
+
+  @override
+  String get storeContextAccountMessage =>
+      'ម៉ាស៊ីនមេបដិសេធមិនបង្ហាញបញ្ជីហាងរបស់អ្នក។ គណនីរបស់អ្នកអាចត្រូវបានបិទ ឬគ្មានសិទ្ធិ។ សូមទាក់ទងអ្នកគ្រប់គ្រង ឬចូលគណនីម្តងទៀត។';
+
+  @override
+  String get storeContextLoadFailedTitle => 'មិនអាចផ្ទុកបញ្ជីហាងរបស់អ្នកបានទេ';
+
+  @override
+  String get storeContextLoading => 'កំពុងផ្ទុកបញ្ជីហាងរបស់អ្នក...';
+
+  @override
+  String storeContextRevoked(String store) {
+    return 'សិទ្ធិរបស់អ្នកចូលប្រើ \"$store\" អាចត្រូវបានដកហូត។ សូមជ្រើសរើសហាងផ្សេង ឬស្នើអ្នកគ្រប់គ្រង។';
+  }
+
+  @override
+  String storeContextBanner(String store) {
+    return 'ហាង៖ $store';
+  }
+
+  @override
+  String get storeContextChange => 'ប្តូរហាង';
+
+  @override
+  String storeContextForbidden(String store) {
+    return 'អ្នកគ្មានសិទ្ធិធ្វើសកម្មភាពនេះក្នុង $store ទេ។';
+  }
+
+  @override
+  String get storeContextSelectFirst => 'សូមជ្រើសរើសហាងជាមុនសិន។';
+
+  @override
+  String get shiftOpenNeedsRegister =>
+      'ហាងនេះមានកាស៊ីសច្រើន។ កម្មវិធីទូរស័ព្ទមិនទាន់អាចជ្រើសរើសកាស៊ីសបានទេ - សូមស្នើអ្នកគ្រប់គ្រងបើកវេនពី POS។';
+
+  @override
+  String get unitAllowsFractionTitle => 'អនុញ្ញាតប្រភាគ';
+
+  @override
+  String get unitAllowsFractionSubtitle =>
+      'បិទ = អនុញ្ញាតតែចំនួនគត់ (ឧ. ប្រអប់)។ ពេលបើក អនុញ្ញាតរហូតដល់ ៣ ខ្ទង់ក្រោយក្បៀស។';
+
+  @override
+  String get quantityErrorInvalid => 'សូមបញ្ចូលលេខត្រឹមត្រូវ';
+
+  @override
+  String get quantityErrorTooManyDecimals =>
+      'អនុញ្ញាតយ៉ាងច្រើន ៣ ខ្ទង់ក្រោយក្បៀស';
+
+  @override
+  String get quantityErrorWholeOnly => 'ឯកតានេះអនុញ្ញាតតែចំនួនគត់';
+
+  @override
+  String get quantityErrorNotPositive => 'ត្រូវតែធំជាង ០';
+
+  @override
+  String get quantityErrorTooLarge => 'ចំនួនធំពេក';
+
+  @override
+  String get itemManagementAdjustCost => 'កែតម្លៃដើម';
+
+  @override
+  String get itemManagementAdjustCostTitle => 'កែតម្លៃដើម';
+
+  @override
+  String itemManagementAdjustCostCurrent(String cost) {
+    return 'តម្លៃដើមបច្ចុប្បន្ន៖ $cost';
+  }
+
+  @override
+  String get itemManagementAdjustCostNewLabel => 'តម្លៃដើមថ្មី *';
+
+  @override
+  String get itemManagementAdjustCostReasonLabel => 'មូលហេតុ *';
+
+  @override
+  String get itemManagementAdjustCostReasonHint => 'ហេតុអ្វីបានជាកែតម្លៃដើម?';
+
+  @override
+  String get itemManagementCostReadOnlyHint =>
+      'កំណត់ដោយការទិញ។ ប្រើ \"កែតម្លៃដើម\" ដើម្បីកែតម្រូវ។';
+
+  @override
+  String get itemManagementAdjustCostForbidden =>
+      'អ្នកមិនមានសិទ្ធិកែតម្លៃដើមទំនិញទេ។ សូមសួរម្ចាស់ ឬអ្នកគ្រប់គ្រងដែលមានសិទ្ធិគ្រប់គ្រងទំនិញ។';
+
+  @override
+  String itemManagementAdjustCostDone(String cost) {
+    return 'បានកែតម្លៃដើមទៅ $cost';
+  }
+
+  @override
+  String get approvalDialogTitle => 'ការអនុម័តពីអ្នកគ្រប់គ្រង';
+
+  @override
+  String approvalDialogExplain(String action) {
+    return '$action ត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង។ សូមឱ្យអ្នកគ្រប់គ្រងបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់របស់គាត់។';
+  }
+
+  @override
+  String approvalDialogAmount(String amount) {
+    return 'ចំនួនទឹកប្រាក់៖ $amount';
+  }
+
+  @override
+  String get approvalApproverEmail => 'អ៊ីមែលអ្នកគ្រប់គ្រង';
+
+  @override
+  String get approvalApproverPassword => 'ពាក្យសម្ងាត់អ្នកគ្រប់គ្រង';
+
+  @override
+  String get approvalReasonOptional => 'មូលហេតុ (មិនបង្ខំ)';
+
+  @override
+  String get approvalApprove => 'អនុម័ត';
+
+  @override
+  String get approvalCredentialsRequired =>
+      'សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់របស់អ្នកគ្រប់គ្រង។';
+
+  @override
+  String get approvalCancelled =>
+      'បានបោះបង់ការអនុម័ត។ មិនមានអ្វីត្រូវបានធ្វើទេ។';
+
+  @override
+  String get approvalActionVoidSale => 'ការលុបចោលការលក់នេះ';
+
+  @override
+  String get approvalActionRestoreSale => 'ការស្ដារការលក់នេះ';
+
+  @override
+  String get approvalActionRefund => 'ការសងប្រាក់វិញនេះ';
+
+  @override
+  String get approvalActionDiscount => 'ការបញ្ចុះតម្លៃលើសកម្រិត';
+
+  @override
+  String get approvalActionPriceOverride => 'ការប្ដូរតម្លៃ';
+
+  @override
+  String get approvalActionCashOut => 'ការដកប្រាក់ចេញលើសកម្រិត';
+
+  @override
+  String get approvalActionUnknown => 'សកម្មភាពនេះ';
+
+  @override
+  String get permissionDeniedMessage => 'អ្នកមិនមានសិទ្ធិធ្វើសកម្មភាពនេះទេ។';
+
+  @override
+  String get sessionEndedNotice => 'សម័យការងាររបស់អ្នកបានបញ្ចប់ សូមចូលម្ដងទៀត។';
+
+  @override
+  String get shiftScreenReasonRequired =>
+      'ត្រូវមានមូលហេតុសម្រាប់ការដាក់ប្រាក់ចូល និងដកប្រាក់ចេញ។';
+
+  @override
+  String get approvalLimitsTitle => 'កម្រិតនៃការអនុម័ត';
+
+  @override
+  String get approvalLimitsHint =>
+      'លើសពីកម្រិតទាំងនេះ អ្នកគិតលុយត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង។ ការដកប្រាក់គិតជារូបិយប័ណ្ណរបស់ហាង។';
+
+  @override
+  String get approvalLimitDiscountLabel => 'កម្រិតបញ្ចុះតម្លៃ (% នៃវិក្កយបត្រ)';
+
+  @override
+  String approvalLimitCashOutLabel(String currency) {
+    return 'កម្រិតដកប្រាក់ចេញ ($currency)';
+  }
+
+  @override
+  String get approvalLimitDiscountInvalid =>
+      'កម្រិតបញ្ចុះតម្លៃត្រូវតែជាលេខពី ០ ដល់ ១០០។';
+
+  @override
+  String get approvalLimitCashOutInvalid =>
+      'កម្រិតដកប្រាក់ចេញត្រូវតែជាលេខ ០ ឬច្រើនជាងនេះ។';
+
+  @override
+  String get approvalLimitsReadOnly =>
+      'អ្នកអាចមើលកម្រិតទាំងនេះបាន ប៉ុន្តែមានតែអ្នកគ្រប់គ្រងការកំណត់ទេដែលអាចកែបាន។';
+
+  @override
+  String get roleGroupSale => 'លក់ (បញ្ជីគិតលុយ)';
+
+  @override
+  String get roleGroupManagement => 'គ្រប់គ្រង';
+
+  @override
+  String get roleGroupBoth => 'ទាំងពីរ';
+
+  @override
+  String get roleLockedOwner =>
+      'តួនាទី OWNER មានគ្រប់សិទ្ធិជានិច្ច ហើយមិនអាចកែបានទេ។';
+
+  @override
+  String get roleOwnerOnlyEdit => 'មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចកែតួនាទីនេះបាន។';
+
+  @override
+  String get roleReadOnlyBadge => 'មើលតែប៉ុណ្ណោះ';
+
+  @override
+  String get roleEditorReasonLabel =>
+      'ហេតុអ្វីបានជាកែ? (មិនបង្ខំ រក្សាទុកក្នុងប្រវត្តិ)';
+
+  @override
+  String get roleSaved => 'បានរក្សាទុកតួនាទី។';
+
+  @override
+  String get roleAuditButton => 'ប្រវត្តិ';
+
+  @override
+  String get roleAuditTitle => 'ប្រវត្តិនៃការកែតួនាទី';
+
+  @override
+  String get roleAuditEmpty => 'មិនទាន់មានការកែតួនាទីត្រូវបានកត់ត្រាទេ។';
+
+  @override
+  String roleAuditGrant(String permission, String role) {
+    return 'បានផ្ដល់ $permission ដល់ $role';
+  }
+
+  @override
+  String roleAuditRevoke(String permission, String role) {
+    return 'បានដក $permission ចេញពី $role';
+  }
+
+  @override
+  String roleAuditAssign(String user, String role) {
+    return '$user ត្រូវបានផ្ដល់តួនាទី $role';
+  }
+
+  @override
+  String roleAuditRemoveRole(String user, String role) {
+    return '$user លែងមានតួនាទី $role';
+  }
+
+  @override
+  String roleAuditOther(String action, String role) {
+    return '$action លើ $role';
+  }
+
+  @override
+  String roleAuditBy(String actor) {
+    return 'ដោយ $actor';
+  }
+
+  @override
+  String roleAuditReason(String reason) {
+    return 'មូលហេតុ៖ $reason';
+  }
+
+  @override
+  String get roleChangeAction => 'ប្ដូរតួនាទី';
+
+  @override
+  String roleChangeTitle(String user) {
+    return 'ប្ដូរតួនាទីរបស់ $user';
+  }
+
+  @override
+  String roleChangeConfirm(String user, String from, String to) {
+    return 'ប្ដូរ $user ពី $from ទៅ $to? សិទ្ធិរបស់គាត់ផ្លាស់ប្ដូរភ្លាមៗ។';
+  }
+
+  @override
+  String get roleChangeDone => 'បានប្ដូរតួនាទី។';
+
+  @override
+  String get roleChangeNotAllowed =>
+      'មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចប្ដូរគណនីនេះបាន។';
+
+  @override
+  String get roleChangeConfirmButton => 'ប្ដូរតួនាទី';
+
+  @override
+  String get myAccountDeviceTitle => 'គណនី និងឧបករណ៍របស់ខ្ញុំ';
+
+  @override
+  String get myAccountDevicePreferences => 'ភាសា និងរូបរាង';
+
+  @override
+  String get myAccountDevicePrinter => 'ម៉ាស៊ីនបោះពុម្ពរបស់ឧបករណ៍នេះ';
+
+  @override
+  String get voidTicketReasonTitle => 'ហេតុអ្វីបានជាលុបសំបុត្រនេះ?';
+
+  @override
+  String get voidTicketReasonHint =>
+      'សំបុត្រនេះត្រូវបានផ្ញើទៅផ្ទះបាយ ឬបានបង់ប្រាក់រួចហើយ ដូច្នេះត្រូវមានមូលហេតុ និងការអនុម័តពីអ្នកគ្រប់គ្រង។';
+
+  @override
+  String get voidReasonLabel => 'មូលហេតុ (ចាំបាច់)';
+
+  @override
+  String get voidReasonRequired => 'ត្រូវមានមូលហេតុ។';
+
+  @override
+  String get voidTicketDone => 'បានលុបសំបុត្រ ហើយរក្សាទុកជាកំណត់ត្រាដែលលុបចោល។';
+
+  @override
+  String get receiptsScreenVoidAction => 'លុបចោល';
+
+  @override
+  String get receiptsScreenVoidTitle => 'លុបចោលការលក់នេះ';
+
+  @override
+  String receiptsScreenVoidConfirm(String sale) {
+    return 'លុបចោល $sale? ប្រាក់ដែលបានបង់ទាំងអស់ត្រូវសងវិញ (សងពេញលេញ) ទំនិញត្រឡប់ចូលស្តុក ហើយការអនុម័តពីអ្នកគ្រប់គ្រងត្រូវបានកត់ត្រា។';
+  }
+
+  @override
+  String get receiptsScreenVoidConfirmButton => 'លុបចោលការលក់';
+
+  @override
+  String get receiptsScreenVoidDone => 'បានលុបចោលការលក់ ហើយសងប្រាក់វិញ។';
+
+  @override
+  String get approvalActionVoidTicket => 'ការលុបសំបុត្រនេះ';
+
+  @override
+  String approvalLimitRefundLabel(String currency) {
+    return 'កម្រិតសងប្រាក់ដោយមិនចាំបាច់មានអ្នកទីពីរ ($currency)';
+  }
+
+  @override
+  String get approvalLimitRefundInvalid =>
+      'កម្រិតសងប្រាក់ត្រូវតែជាលេខ ០ ឬច្រើនជាងនេះ។';
+
+  @override
+  String get refundConfirmNoApproval =>
+      'ការសងប្រាក់នេះនៅក្នុងកម្រិតរបស់អ្នក មិនចាំបាច់មានការអនុម័តទេ។';
+
+  @override
+  String get refundConfirmNeedsApproval =>
+      'ការសងប្រាក់នេះលើសកម្រិតរបស់អ្នក៖ អ្នកប្រើផ្សេងទៀតដែលអាចសងប្រាក់នឹងត្រូវស្នើសុំឱ្យអនុម័ត។';
+
+  @override
+  String get receiptVoidedLabel => 'លុបចោល';
+
+  @override
+  String receiptVoidedDetail(String when, String reason) {
+    return 'លុបចោល $when។ មូលហេតុ៖ $reason';
+  }
+
+  @override
+  String receiptVoidedBy(String user, String approver) {
+    return 'ដោយ $user អនុម័តដោយ $approver';
+  }
 }

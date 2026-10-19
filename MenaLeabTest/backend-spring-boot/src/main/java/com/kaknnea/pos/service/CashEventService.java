@@ -29,6 +29,14 @@ public class CashEventService {
     private final UserRepository userRepository;
     private final AuditService auditService;
 
+    /** Roles-release policy (optional so hand-built instances keep working without it). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SecurityPolicyService securityPolicy;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ApprovalService approvalService;
+
     public CashEventService(
             CashEventRepository cashEventRepository,
             ShiftRepository shiftRepository,
@@ -118,6 +126,7 @@ public class CashEventService {
         // CASH_OUT/PAID_OUT silently inflating expected cash instead of
         // reducing it.
         BigDecimal amount = request.getAmount().abs();
+        applyCashPolicy(shift, type, amount, request);
         if (OUTFLOW_EVENT_TYPES.contains(type)) {
             amount = amount.negate();
         }
@@ -137,8 +146,35 @@ public class CashEventService {
         }
 
         CashEvent saved = cashEventRepository.save(event);
+        if (approvalService != null && request.getApprovalToken() != null) {
+            // links a used large-cash-out approval to this event (a token that was not needed or not used matches nothing)
+            approvalService.attachCashEvent(request.getApprovalToken(), shift.getId(), saved.getId());
+        }
         auditService.log(actor, "CASH_EVENT", "CashEvent", String.valueOf(saved.getId()), null, saved);
         return toResponse(saved);
+    }
+
+    /**
+     * Cash in/out is open to a till user WITH a reason; money leaving the drawer above the configured limit also needs a
+     * manager's approval (SHIFT_MANAGE holders need none). Every event is audit-logged by {@link #create} either way.
+     */
+    private void applyCashPolicy(Shift shift, String type, BigDecimal absAmount, CashEventDtos.CashEventRequest request) {
+        if (policyGate == null || securityPolicy == null) {
+            return;
+        }
+        Long storeId = shift.getStore() != null ? shift.getStore().getId() : null;
+        if (request.getReason() == null || request.getReason().isBlank()) {
+            if (policyGate.enforcing()) {
+                throw new ApiException("A reason is required for a cash event");
+            }
+            policyGate.logViolation(PolicyGate.Rule.CASH_EVENT_NO_REASON, storeId, request.getSaleId(), absAmount, type + " without a reason");
+        }
+        if (OUTFLOW_EVENT_TYPES.contains(type) && absAmount.compareTo(securityPolicy.cashEventLimit()) > 0) {
+            policyGate.require(PolicyGate.Rule.CASH_OVER_LIMIT,
+                    request.getApprovalToken() == null ? null : java.util.List.of(request.getApprovalToken()),
+                    shift.getId(), absAmount, storeId, request.getSaleId(),
+                    type + " above limit " + securityPolicy.cashEventLimit().toPlainString());
+        }
     }
 
     /** System-recorded events that move physical cash (see ShiftCashService). */

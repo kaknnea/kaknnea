@@ -196,7 +196,7 @@ class DiningSessionLifecycleIntegrationTest {
     // --- Flow 1: payment closes the session ---
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
     void paymentFlow_closesSession_andNewOrderOpensAFreshOne() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-life-pay-1"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-life-pay-2"); // 4.00
@@ -258,7 +258,7 @@ class DiningSessionLifecycleIntegrationTest {
      * the Receipts search on the Flutter side) after the fact.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
     void payingASessionWithMultipleTickets_stampsTheSameBillNumberOnEveryTicket() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-life-bill-1"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-life-bill-2"); // 4.00
@@ -288,7 +288,7 @@ class DiningSessionLifecycleIntegrationTest {
      * exclusively a dining-session settlement concept.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
     void aTicketPaidDirectly_neverGetsABillNumber() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-life-nobill-1"); // 2.50
         accept(order101);
@@ -317,7 +317,7 @@ class DiningSessionLifecycleIntegrationTest {
      * event).
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
     void pendingReviewNotifications_surfacesOrdersMissedWhileEveryTerminalWasOffline() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-life-pending-1"); // 2.50
 
@@ -337,7 +337,7 @@ class DiningSessionLifecycleIntegrationTest {
     // --- Flow 2: debt/credit conversion closes the session ---
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
     void creditFlow_closesSession_recordsCustomerDebt_andNewOrderOpensAFreshOne() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-life-credit-1"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-life-credit-2"); // 4.00
@@ -402,7 +402,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
     void creditFlow_withoutCustomer_isRejected() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-life-nocust");
         accept(order101);
@@ -421,7 +421,7 @@ class DiningSessionLifecycleIntegrationTest {
 
     @Test
     @WithMockUser(username = "cashier@kaknnea.local",
-            authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
+            authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE"})
     void rejectedOrder_cannotBeEdited_onceItsSessionIsClosed() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-life-reject-billed"); // 2.50, gets paid
         long order102 = submitWaiterOrder(cake, 1, "round-life-reject-rejected"); // stays HOLD, rejected
@@ -457,7 +457,7 @@ class DiningSessionLifecycleIntegrationTest {
     // session-level bill endpoints covered by Flows 1/2 above. ---
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void perSalePay_singleSale_closesSession() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-persale-pay-1"); // 2.50
         accept(order101);
@@ -476,7 +476,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void perSalePay_multipleSales_payFirst_sessionRemainsOpen() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-persale-pay-2a"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-persale-pay-2b"); // 4.00
@@ -501,7 +501,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void perSalePay_multipleSales_payFinal_closesSession() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-persale-pay-3a"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-persale-pay-3b"); // 4.00
@@ -535,7 +535,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void perSaleCredit_singleSale_closesSession() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-persale-credit-1"); // 2.50
         accept(order101);
@@ -553,7 +553,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void perSaleCredit_multipleSales_creditFirst_sessionRemainsOpen() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-persale-credit-2a"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-persale-credit-2b"); // 4.00
@@ -577,7 +577,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void perSaleCredit_multipleSales_creditFinal_closesSession() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-persale-credit-3a"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-persale-credit-3b"); // 4.00
@@ -609,7 +609,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void perSaleSettlement_closesSession_andNewWaiterOrQrOrderOpensAFreshOne() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-persale-newsession-1"); // 2.50
         accept(order101);
@@ -656,7 +656,7 @@ class DiningSessionLifecycleIntegrationTest {
     // silently disappear into the first one's now-frozen kitchen ticket. ---
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void mixedWaiterAndQrOrders_allShareOneTicket_withSourcePreservedPerOrder() throws Exception {
         assertEquals("AVAILABLE", tableStatus());
 
@@ -719,7 +719,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void qrOnlyOrders_fromDifferentRoundsAndAcceptedInBetween_allShareOneTicket() throws Exception {
         // QR -> QR -> QR, each accepted before the next arrives — no waiter
         // involved at all, proving the same "one active ticket" rule holds
@@ -744,7 +744,7 @@ class DiningSessionLifecycleIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void multipleQrSubmissions_forTheSameTable_neverCreateASecondTicket_regardlessOfWhoSubmittedThem() throws Exception {
         // The backend has no way to tell "customer A's phone" apart from
         // "customer B's phone" scanning the same table QR code — there is

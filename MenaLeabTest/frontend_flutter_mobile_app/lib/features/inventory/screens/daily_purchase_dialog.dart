@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../../../core/widgets/dialog_header.dart';
 import '../models/daily_purchase_models.dart';
 
@@ -147,7 +148,7 @@ class _DailyPurchaseDialogState extends State<DailyPurchaseDialog> {
     String? error;
     if (name.isEmpty) {
       error = l10n.dailyPurchasesNameRequired;
-    } else if (qty == null || qty <= 0) {
+    } else if (checkQuantityText(_qtyCtl.text, requirePositive: true) != null) {
       error = l10n.dailyPurchasesQtyInvalid;
     } else if (price == null || price < 0 || (total != null && total < 0)) {
       error = l10n.dailyPurchasesPriceInvalid;
@@ -222,6 +223,7 @@ class _DailyPurchaseDialogState extends State<DailyPurchaseDialog> {
                       key: const ValueKey('dp-qty'),
                       controller: _qtyCtl,
                       keyboardType: _decimal,
+                      inputFormatters: quantityInputFormatters(),
                       decoration: _dec(l10n.dailyPurchasesQuantity),
                       onChanged: (_) => _onQtyOrPriceChanged(),
                     ),

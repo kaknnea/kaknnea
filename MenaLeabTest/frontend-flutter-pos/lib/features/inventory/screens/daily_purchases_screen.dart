@@ -18,6 +18,7 @@ import '../models/daily_purchase_models.dart';
 import '../services/daily_purchase_service.dart';
 import '../services/inventory_report_pdfs.dart';
 import 'daily_purchase_dialog.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Daily Purchases: things bought day to day with no supplier (market, shop).
 /// Pick a period, see what was spent, add / edit / delete a purchase.
@@ -162,8 +163,7 @@ class _DailyPurchasesScreenState extends ConsumerState<DailyPurchasesScreen> {
     }
   }
 
-  static String _qty(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+  static String _qty(double v) => formatQuantity(v);
 
   bool _generatingPdf = false;
 

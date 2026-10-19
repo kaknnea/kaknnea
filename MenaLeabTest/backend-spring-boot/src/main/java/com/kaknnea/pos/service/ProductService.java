@@ -268,7 +268,13 @@ public class ProductService {
         @Transactional
         public ProductDtos.ProductResponse create(ProductDtos.ProductRequest request) {
                 Product product = new Product();
-                apply(product, request);
+                apply(product, request, true);
+                // The opening stock is written to a stock row: at most 3 decimals as typed, within the row, and the stock
+                // unit's whole-number rule. Checked before anything is saved.
+                if (request.getInitialStock() != null) {
+                        QuantityMath.requireStockMovementQuantity(request.getInitialStock(), "Initial stock",
+                                        ProductUnitRules.stockAllowsFraction(product));
+                }
                 Product saved = productRepository.save(product);
                 if (saved.isTrackInventory()
                                 && request.getInitialStock() != null
@@ -284,7 +290,9 @@ public class ProductService {
 
         @Transactional
         public ProductDtos.ProductResponse update(Long id, ProductDtos.ProductRequest request) {
-                Product product = productRepository.findById(id)
+                // The product row lock a goods receipt holds while it folds a new cost in: an edit saved while a receipt is in
+                // flight waits for it and loads the committed state. The cost is never written here (see apply).
+                Product product = productRepository.findByIdForUpdate(id)
                                 .orElseThrow(() -> new ApiException("Product not found"));
                 Product before = new Product();
                 before.setId(product.getId());
@@ -304,10 +312,42 @@ public class ProductService {
                 before.setLowStockThreshold(product.getLowStockThreshold());
                 before.setVariantLabel(product.getVariantLabel());
                 before.setBundleMode(product.getBundleMode());
-                apply(product, request);
+                apply(product, request, false);
                 Product saved = productRepository.save(product);
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_UPDATE", "Product", String.valueOf(saved.getId()), before, saved);
+                broadcastCatalogUpdated();
+                return toProductResponse(saved);
+        }
+
+        @Transactional
+        public ProductDtos.ProductResponse adjustCost(Long id, ProductDtos.CostAdjustRequest request) {
+                BigDecimal newCost = request == null ? null : request.getNewCost();
+                String reason = request == null || request.getReason() == null ? "" : request.getReason().trim();
+                if (reason.isEmpty()) {
+                        throw new ApiException("A reason is required to adjust a cost");
+                }
+                if (reason.length() > 500) {
+                        throw new ApiException("The reason can have at most 500 characters");
+                }
+                if (newCost == null || newCost.signum() < 0) {
+                        throw new ApiException("The new cost must be zero or more");
+                }
+                if (newCost.stripTrailingZeros().scale() > 2 || newCost.precision() - newCost.scale() > 16) {
+                        throw new ApiException("The cost can have at most 2 decimal places and 16 integer digits");
+                }
+                // The same product-row lock a goods receipt takes (PESSIMISTIC_WRITE), then the CURRENT cost under it: an adjustment
+                // and a receipt of the same product are serialised, never interleaved.
+                Product product = productRepository.findByIdForUpdate(id)
+                                .orElseThrow(() -> new ApiException("Product not found"));
+                BigDecimal oldCost = productRepository.findCostForUpdate(id).orElse(product.getCost());
+                BigDecimal scaled = newCost.setScale(2, java.math.RoundingMode.UNNECESSARY);
+                product.setCost(scaled);
+                Product saved = productRepository.save(product);
+                var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+                auditService.log(actor, "PRODUCT_COST_ADJUST", "Product", String.valueOf(saved.getId()),
+                                java.util.Map.of("cost", oldCost, "sku", saved.getSku()),
+                                java.util.Map.of("cost", scaled, "reason", reason, "sku", saved.getSku()));
                 broadcastCatalogUpdated();
                 return toProductResponse(saved);
         }
@@ -525,7 +565,9 @@ public class ProductService {
                         product.setBarcode(item.barcode);
                         product.setNameEn(item.nameEn);
                         product.setNameKm(item.nameKm);
-                        product.setCost(item.cost);
+                        if (existing == null) {
+                                product.setCost(item.cost); // an existing product keeps the cost receipts gave it
+                        }
                         product.setPrice(item.price);
                         product.setActive(true);
                         product.setSellable(item.sellable);
@@ -620,7 +662,12 @@ public class ProductService {
                 }
         }
 
-        private void apply(Product product, ProductDtos.ProductRequest request) {
+        /**
+         * Copies the request onto the product. The cost is written ONLY for a new product ({@code writeCost}): on an existing
+         * product it belongs to goods receipts (weighted average) and to {@link #adjustCost}, so a stale cost in an edit form is
+         * ignored instead of overwriting a receipt's.
+         */
+        private void apply(Product product, ProductDtos.ProductRequest request, boolean writeCost) {
                 product.setSku(request.getSku().trim());
                 product.setBarcode(request.getBarcode().trim());
                 product.setNameEn(request.getNameEn().trim());
@@ -629,7 +676,9 @@ public class ProductService {
                 product.setDescription(request.getDescription() == null || request.getDescription().isBlank()
                                 ? null
                                 : request.getDescription().trim());
-                product.setCost(request.getCost());
+                if (writeCost) {
+                        product.setCost(request.getCost());
+                }
                 product.setPrice(request.getPrice());
                 if (request.getTaxRate() < 0 || request.getTaxRate() > 1) {
                         throw new ApiException("Tax rate must be between 0% and 100%");
@@ -832,6 +881,13 @@ public class ProductService {
 
         private ProductDtos.ProductResponse toProductResponse(Product product, Long storeId, BigDecimal reservedSaleQty) {
                 ProductDtos.ProductResponse response = productMapper.toResponse(product);
+                // Product cost is only for those who hold COST_VIEW (owner, manager, accountant). A request with no security context
+                // (internal callers, unit tests) is not a user and is left alone.
+                org.springframework.security.core.Authentication caller =
+                                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                if (caller != null && caller.isAuthenticated() && !com.kaknnea.pos.util.RoleUtil.hasAuthority("PERM_COST_VIEW")) {
+                        response.setCost(null);
+                }
                 response.setEffectiveTaxRate(TaxCalculator.effectiveRate(
                                 taxContext(), product.isTaxEnabled(), product.getTaxRate()));
                 Unit defaultUnit = defaultUnit();
@@ -840,6 +896,7 @@ public class ProductService {
                         response.setSaleUnitCode(defaultUnit.getCode());
                 }
                 response.setSaleUnitBaseGroup(unitBaseGroup(product.getSaleUnit(), defaultUnit));
+                response.setSaleUnitAllowsFraction(product.getSaleUnit() == null || product.getSaleUnit().isAllowsFraction());
                 response.setSaleUnitConversionFactor(unitConversionFactor(product.getSaleUnit(), defaultUnit));
                 if (response.getPurchaseUnitId() == null) {
                         response.setPurchaseUnitId(defaultUnit.getId());
@@ -850,6 +907,7 @@ public class ProductService {
                         response.setStockUnitCode(defaultUnit.getCode());
                 }
                 response.setStockUnitBaseGroup(unitBaseGroup(product.getStockUnit(), defaultUnit));
+                response.setStockUnitAllowsFraction(product.getStockUnit() == null || product.getStockUnit().isAllowsFraction());
                 response.setStockUnitConversionFactor(unitConversionFactor(product.getStockUnit(), defaultUnit));
                 BigDecimal quantity = BigDecimal.ZERO;
                 BigDecimal threshold = product.getLowStockThreshold();

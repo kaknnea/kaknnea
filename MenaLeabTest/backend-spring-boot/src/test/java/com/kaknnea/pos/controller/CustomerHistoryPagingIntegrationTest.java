@@ -98,7 +98,7 @@ class CustomerHistoryPagingIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_CUSTOMER_MANAGE"
+            "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_CUSTOMER_MANAGE"
     })
     void history_canBePagedNewestFirst_scopedToTheCustomer_andUnpagedStillReturnsEverything() throws Exception {
         mockMvc.perform(post("/api/shifts/open")

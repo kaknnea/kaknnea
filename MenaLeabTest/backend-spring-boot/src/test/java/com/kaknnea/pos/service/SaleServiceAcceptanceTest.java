@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.kaknnea.pos.domain.BusinessSettings;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.RestaurantTable;
 import com.kaknnea.pos.domain.Sale;
@@ -24,6 +25,7 @@ import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.exception.ApiException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Optional;
 import org.mockito.InOrder;
 import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import com.kaknnea.pos.repository.CurrencySettingRepository;
@@ -273,10 +275,46 @@ class SaleServiceAcceptanceTest {
         assertThrows(ApiException.class, () -> service.reject(99L));
     }
 
+    /**
+     * The automatic kitchen send is controlled by the business setting {@code kitchenSendEnabled}, which defaults to OFF
+     * (see {@code SaleService.accept}). These tests exercise the send, so they switch it on explicitly.
+     */
+    private void kitchenSendingIs(boolean enabled) {
+        BusinessSettings settings = new BusinessSettings();
+        settings.setKitchenSendEnabled(enabled);
+        when(businessSettingsRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(settings));
+    }
+
+    @Test
+    void accept_whenKitchenSendingIsOff_createsNoTicketButStillAcceptsAndBroadcasts() {
+        Sale sale = submittedOrderWithLines("CUSTOMER");
+        when(saleRepository.findById(1L)).thenReturn(Optional.of(sale));
+        kitchenSendingIs(false);
+
+        service.accept(1L);
+
+        assertEquals("ACCEPTED", sale.getAcceptanceStatus());
+        verifyNoInteractions(kitchenTicketService);
+        verify(broadcastService).broadcastOrderAccepted(sale);
+    }
+
+    @Test
+    void accept_whenNoSettingsRowExists_treatsKitchenSendingAsOff() {
+        Sale sale = submittedOrderWithLines("CUSTOMER");
+        when(saleRepository.findById(1L)).thenReturn(Optional.of(sale));
+        when(businessSettingsRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.empty());
+
+        service.accept(1L);
+
+        assertEquals("ACCEPTED", sale.getAcceptanceStatus());
+        verifyNoInteractions(kitchenTicketService);
+    }
+
     @Test
     void accept_createsExactlyOneKitchenTicket() {
         Sale sale = submittedOrderWithLines("CUSTOMER");
         when(saleRepository.findById(1L)).thenReturn(Optional.of(sale));
+        kitchenSendingIs(true);
 
         service.accept(1L);
 
@@ -288,6 +326,7 @@ class SaleServiceAcceptanceTest {
         for (String orderSource : List.of("CUSTOMER", "WAITER")) {
             Sale sale = submittedOrderWithLines(orderSource);
             when(saleRepository.findById(1L)).thenReturn(Optional.of(sale));
+            kitchenSendingIs(true);
 
             service.accept(1L);
 
@@ -310,6 +349,7 @@ class SaleServiceAcceptanceTest {
     void accept_whenTicketCreationFails_propagatesAndNeverBroadcastsAccepted() {
         Sale sale = submittedOrderWithLines("CUSTOMER");
         when(saleRepository.findById(1L)).thenReturn(Optional.of(sale));
+        kitchenSendingIs(true);
         doThrow(new ApiException("A kitchen ticket already exists for this order"))
                 .when(kitchenTicketService).create(anyLong());
 
@@ -326,6 +366,7 @@ class SaleServiceAcceptanceTest {
     void accept_callsKitchenTicketCreationBeforeBroadcastingAccepted() {
         Sale sale = submittedOrderWithLines("CUSTOMER");
         when(saleRepository.findById(1L)).thenReturn(Optional.of(sale));
+        kitchenSendingIs(true);
 
         service.accept(1L);
 

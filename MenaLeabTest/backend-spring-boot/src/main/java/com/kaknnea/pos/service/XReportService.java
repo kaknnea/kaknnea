@@ -92,6 +92,15 @@ public class XReportService {
         return build(shift);
     }
 
+    /**
+     * The X Report's figures for {@code shift}, for the Z Report to freeze at finalization. The same calculation as
+     * the live X Report - nothing new is calculated for Z. Joins the finalizing transaction (it must not be read-only).
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public XReportDtos.XReportResponse snapshotFigures(Shift shift) {
+        return build(shift);
+    }
+
     private XReportDtos.XReportResponse build(Shift shift) {
         Long id = shift.getId();
         ShiftCashService.Breakdown cash = shiftCashService.breakdown(shift);

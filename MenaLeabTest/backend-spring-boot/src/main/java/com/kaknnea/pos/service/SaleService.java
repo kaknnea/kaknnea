@@ -34,6 +34,8 @@ import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
 import com.kaknnea.pos.domain.CustomerCreditAllocation;
+import com.kaknnea.pos.domain.SaleCreditReturn;
+import com.kaknnea.pos.repository.SaleCreditReturnRepository;
 import com.kaknnea.pos.util.DocumentNumberUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import com.kaknnea.pos.util.TaxCalculator;
@@ -63,9 +65,23 @@ public class SaleService {
     private final UserRepository userRepository;
     private final StoreRepository storeRepository;
     private final PasswordEncoder passwordEncoder;
+
+    /** Roles-release policy collaborators. Optional on purpose: hand-built instances (unit tests) run without a policy. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SecurityPolicyService securityPolicy;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ApprovalService approvalService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.StoreAccessService storeAccess;
     private final PriceListService priceListService;
     private final CreditCollectionService creditCollectionService;
     private final CustomerCreditAllocationRepository creditAllocationRepository;
+
+    /** Dated credit-return events (see {@link SaleCreditReturn}); field-injected so the long constructor stays as it is. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private SaleCreditReturnRepository creditReturnRepository;
     private final EmailService emailService;
     private final CurrencySettingRepository currencySettingRepository;
     private final DiningSessionService diningSessionService;
@@ -152,6 +168,7 @@ public class SaleService {
                 return toResponse(existing);
             }
         }
+        requireValidSaleLineQuantities(request); // input-only: before the table, the sale or any line is touched
 
         Sale sale = new Sale();
         sale.setStatus("DRAFT");
@@ -205,6 +222,7 @@ public class SaleService {
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
+            QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
             BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
                 .add(modifierPriceDelta(lineReq.getModifierData()));
             SaleLine line = new SaleLine();
@@ -224,11 +242,13 @@ public class SaleService {
         }).collect(Collectors.toList());
         sale.getLines().clear();
         sale.getLines().addAll(lines);
-        validateSaleStockAvailable(sale);
+        validateSaleStockAvailable(sale, false, null); // draft/edit: read-only check, store may not be known yet
 
+        enforcePricingPolicy(request, sale);
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         sale.setSubtotal(subtotal);
         BigDecimal rewardDiscount = loyaltyService.applyReward(sale, request.getRedeemedRewardId());
+        enforceRewardDiscount(request.getApprovalTokens(), sale, rewardDiscount, subtotal);
         BigDecimal discount = (request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount())
                 .add(rewardDiscount);
         BigDecimal taxable = subtotal.subtract(discount);
@@ -264,7 +284,7 @@ public class SaleService {
     public SaleDtos.SaleResponse hold(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
         if ("PAID".equals(sale.getStatus()) || "VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())
-                || "CREDIT".equals(sale.getStatus())) {
+                || "CREDIT".equals(sale.getStatus()) || isFinanciallyCompleted(sale)) {
             throw new ApiException("Cannot hold finalized sale");
         }
         sale.setStatus("HOLD");
@@ -375,7 +395,8 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse update(Long id, SaleDtos.SaleCreateRequest request) {
-        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        // Locked so the history check below cannot be overtaken by a delivery that is committing.
+        Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
         if (sale.getPaidAmount() != null && sale.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
             throw new ApiException("Sale cannot be edited after payment has started");
         }
@@ -390,6 +411,10 @@ public class SaleService {
         if (sale.getDiningSession() != null && "CLOSED".equals(sale.getDiningSession().getStatus())) {
             throw new ApiException("Cannot edit this order — its dining session has already been closed");
         }
+        requireValidSaleLineQuantities(request); // input-only: before the loaded sale is changed at all
+        // update() replaces every line with a new one: lines that stock moved for, or that a delivery note points at,
+        // would lose their history (or fail on the delivery-note foreign key). Refused before anything is changed.
+        requireNoStockOrDeliveryHistory(sale, "edited");
         sale.setDisplayName(trimToNull(request.getDisplayName()));
         if (request.getCustomerId() != null) {
             sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
@@ -409,6 +434,7 @@ public class SaleService {
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
+            QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
             BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
                 .add(modifierPriceDelta(lineReq.getModifierData()));
             SaleLine line = new SaleLine();
@@ -430,12 +456,14 @@ public class SaleService {
         sale.getLines().addAll(lines);
         // Skip stock validation for estimates (they don't deduct stock)
         if (sale.getStatus() == null || !sale.getStatus().startsWith("ESTIMATE")) {
-            validateSaleStockAvailable(sale);
+            validateSaleStockAvailable(sale, false, null);
         }
 
+        enforcePricingPolicy(request, sale);
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         sale.setSubtotal(subtotal);
         BigDecimal rewardDiscount = loyaltyService.applyReward(sale, request.getRedeemedRewardId());
+        enforceRewardDiscount(request.getApprovalTokens(), sale, rewardDiscount, subtotal);
         BigDecimal discount = (request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount())
                 .add(rewardDiscount);
         BigDecimal taxable = subtotal.subtract(discount);
@@ -477,7 +505,16 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse voidSale(Long id, String reason) {
-        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        return voidSale(id, reason, null);
+    }
+
+    /** @param approvalToken a manager's one-time approval (action VOID_SALE, this sale, its total); needed unless the caller holds VOID_SALE */
+    @Transactional
+    public SaleDtos.SaleResponse voidSale(Long id, String reason, String approvalToken) {
+        // Locked and re-read before any mutable state is judged, so a delivery that is committing is seen, not raced.
+        Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        Long voidApproverId = requireVoidApproval(sale, approvalToken, "void");
+        requireVoidReason(sale, reason);
         boolean wasCredit = sale.getCreditIssuedAt() != null;
         boolean hadRepayments = wasCredit && sale.getPaidAmount() != null
                 && sale.getPaidAmount().compareTo(BigDecimal.ZERO) > 0;
@@ -487,7 +524,17 @@ public class SaleService {
             // traceable. Cancel via refund instead, which preserves history.
             throw new ApiException("Cannot void a credit sale with recorded repayments — refund instead");
         }
+        if (isFinanciallyCompleted(sale)) {
+            // A completed sale is history (Daily, X and Z count it): "void" then means a full refund of everything paid,
+            // authorised by this void approval, recorded with the void's reason, user and approver.
+            return voidCompletedSale(sale, reason, voidApproverId);
+        }
         requireNoRecordedPayments(sale);
+        requireNotFinanciallyCompleted(sale, "void");
+        // Stock that moved for a not-yet-completed sale moved through a delivery note, which deducts the raw sale
+        // quantity with no unit conversion and no record of what it took. Restoring it from today's product settings
+        // would be a guess, so the void is refused instead; nothing below has run yet.
+        requireNoStockOrDeliveryHistory(sale, "voided");
         // A sale whose stock was already deducted (credit, or paid) must give it back: otherwise the
         // sale vanishes from revenue and COGS but the goods stay written off.
         restoreDeductedStock(sale);
@@ -495,6 +542,7 @@ public class SaleService {
         if (reason != null && !reason.isBlank()) {
             sale.setNote(reason);
         }
+        markVoided(sale, reason, voidApproverId);
         // Defensive only: the POS UI never voids a sale that's already
         // reached PAID (see #restore's doc comment above — every ticket a
         // cashier can actually void here is still HOLD/IN_PROGRESS/DRAFT,
@@ -538,6 +586,117 @@ public class SaleService {
      * read VOID while the payment still counts in cash and collections. Refunding is the path
      * that reverses the payment.
      */
+    /**
+     * A sale that has been financially completed (PAID, CREDIT, refunded in part or in full, or simply stamped with
+     * {@code completed_at}) is history: Daily, X and Z already count it. It can never go back to the pre-sale ticket
+     * lifecycle, whatever the state of its shift. Corrections of a completed sale are refunds / credit returns.
+     */
+    private static boolean isFinanciallyCompleted(Sale sale) {
+        String status = sale.getStatus();
+        return sale.getCompletedAt() != null
+                || "PAID".equals(status) || "CREDIT".equals(status)
+                || "PARTIALLY_REFUNDED".equals(status) || "REFUNDED".equals(status);
+    }
+
+    private void requireNotFinanciallyCompleted(Sale sale, String operation) {
+        if (isFinanciallyCompleted(sale)) {
+            throw new ApiException("Cannot " + operation + " a completed sale — it is already part of the financial "
+                    + "history; refund or return it instead");
+        }
+    }
+
+    // ── Phase 2B-3b.64B guards: refunded sales cannot take new money, and lines with stock history cannot be erased ─────
+
+    /**
+     * Payment guard. A refunded or partially refunded sale must never take a new payment: it would turn REFUNDED back
+     * into PAID, and (the refund having cleared its stock marker) deduct the refunded stock a second time. Runs on the
+     * locked sale before anything is written.
+     *
+     * <p>Deliberately silent for the sales {@link #pay} already answers itself, so none of its existing behaviour moves:
+     * VOID and CREDIT (their own rejections), PAID, and any sale that is already fully paid - including a credit sale
+     * whose return left nothing owing - which keeps returning the sale unchanged.
+     */
+    private void requireNoRefundHistoryForPayment(Sale sale, String action) {
+        String status = sale.getStatus();
+        if ("VOID".equals(status) || "CREDIT".equals(status) || "PAID".equals(status)) {
+            return;
+        }
+        BigDecimal paid = sale.getPaidAmount();
+        BigDecimal total = sale.getGrandTotal();
+        if (paid != null && total != null && paid.compareTo(total) >= 0) {
+            return;
+        }
+        if ("REFUNDED".equals(status) || "PARTIALLY_REFUNDED".equals(status) || hasRefundEvidence(sale)) {
+            throw new ApiException("Cannot " + action + " a refunded or partially refunded sale");
+        }
+    }
+
+    /**
+     * Credit guard: a partially refunded sale cannot be converted to credit (it would add a receivable for the refunded
+     * part and re-deduct its stock). VOID, REFUNDED, PAID and CREDIT keep the rejections {@link #credit} already has.
+     */
+    private void requireNoRefundHistoryForCredit(Sale sale) {
+        String status = sale.getStatus();
+        if ("VOID".equals(status) || "REFUNDED".equals(status) || "PAID".equals(status) || "CREDIT".equals(status)) {
+            return;
+        }
+        if ("PARTIALLY_REFUNDED".equals(status)) {
+            throw new ApiException("Cannot credit a partially refunded sale");
+        }
+        if (hasRefundEvidence(sale)) {
+            throw new ApiException("Cannot credit a sale that has been refunded");
+        }
+    }
+
+    /** Evidence of an earlier refund that the status alone might not show: a refunded line quantity or a credit return. */
+    private boolean hasRefundEvidence(Sale sale) {
+        if (sale.getCreditReturnAmount() != null && sale.getCreditReturnAmount().signum() > 0) {
+            return true;
+        }
+        for (SaleLine line : sale.getLines()) {
+            if (line.getRefundedQuantity() != null && line.getRefundedQuantity().signum() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * True when any of these lines has stock history: stock deducted for it, a delivered quantity, or a delivery-note line
+     * (of any note, cancelled included) pointing at it. Package-private: held-ticket mutations use it too.
+     *
+     * <p>Before the deduction ledger exists nothing records what a deduction actually took, so a line like this can be
+     * neither restored reliably nor erased without losing its history (or failing on the delivery-note foreign key).
+     */
+    boolean hasStockOrDeliveryHistory(java.util.Collection<SaleLine> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return false;
+        }
+        List<Long> persistedLineIds = new java.util.ArrayList<>();
+        for (SaleLine line : lines) {
+            if ((line.getStockDeductedQuantity() != null && line.getStockDeductedQuantity().signum() > 0)
+                    || (line.getDeliveredQuantity() != null && line.getDeliveredQuantity().signum() > 0)) {
+                return true;
+            }
+            if (line.getId() != null) {
+                persistedLineIds.add(line.getId());
+            }
+        }
+        return !persistedLineIds.isEmpty() && saleRepository.countDeliveryNoteLinesForSaleLines(persistedLineIds) > 0;
+    }
+
+    /** @throws ApiException (HTTP 400) when {@link #hasStockOrDeliveryHistory} is true; nothing has been written by then. */
+    void requireNoStockOrDeliveryHistory(java.util.Collection<SaleLine> lines, String blockedPhrase) {
+        if (hasStockOrDeliveryHistory(lines)) {
+            throw new ApiException(blockedPhrase + ": stock was already deducted for it, or a delivery note exists for one "
+                    + "of its items, and that cannot be undone automatically yet. Ask a manager to resolve it.");
+        }
+    }
+
+    private void requireNoStockOrDeliveryHistory(Sale sale, String action) {
+        requireNoStockOrDeliveryHistory(sale.getLines(), "This sale cannot be " + action);
+    }
+
     private void requireNoRecordedPayments(Sale sale) {
         String status = sale.getStatus();
         boolean paidStatus = "PAID".equals(status) || "REFUNDED".equals(status) || "PARTIALLY_REFUNDED".equals(status);
@@ -587,7 +746,7 @@ public class SaleService {
                 || (sale.getPaidAmount() != null && sale.getPaidAmount().signum() > 0)) {
             throw new ApiException("This order was already paid before being cancelled — it can't be restored");
         }
-        verifyRestoreApproval(request);
+        verifyRestoreApproval(sale, request);
 
         sale.setStatus("HOLD");
         sale.setClosedReason(null);
@@ -606,7 +765,104 @@ public class SaleService {
         return toResponse(saved);
     }
 
-    private void verifyRestoreApproval(SaleDtos.RestoreRequest request) {
+    /** @return the approving manager's user id, or null when the caller held the right or AUDIT mode let it through. */
+    private Long requireVoidApproval(Sale sale, String approvalToken, String what) {
+        if (policyGate == null) {
+            return null;
+        }
+        return policyGate.require(PolicyGate.Rule.VOID_WITHOUT_APPROVAL, approvalToken == null ? null : List.of(approvalToken), sale.getId(),
+                sale.getGrandTotal(), storeIdOf(sale), sale.getId(), what + " of a " + sale.getStatus() + " sale").orElse(null);
+    }
+
+    /** A void needs a reason: ENFORCE refuses a blank one (400), AUDIT mode allows it and logs the violation. */
+    private static String displayName(User user) {
+        return user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail();
+    }
+
+    void requireVoidReason(Sale sale, String reason) {
+        if (policyGate == null || (reason != null && !reason.isBlank())) {
+            return;
+        }
+        if (policyGate.enforces(PolicyGate.Rule.VOID_NO_REASON)) {
+            throw new ApiException("A reason is required to void a sale");
+        }
+        policyGate.logViolation(PolicyGate.Rule.VOID_NO_REASON, storeIdOf(sale), sale.getId(), sale.getGrandTotal(), "void without a reason");
+    }
+
+    /** Who voided it, when, why and who approved it - kept on the sale itself (sales.voided_at / voided_by_id / void_reason / void_approver_id). */
+    void markVoided(Sale sale, String reason, Long approverId) {
+        sale.setVoidedAt(java.time.Instant.now());
+        sale.setVoidedBy(userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null));
+        sale.setVoidReason(reason == null || reason.isBlank() ? null : (reason.length() > 500 ? reason.substring(0, 500) : reason));
+        sale.setVoidApprover(approverId == null ? null : userRepository.findById(approverId).orElse(null));
+    }
+
+    /**
+     * Voiding a PAID sale: one full refund of everything paid, per payment method (the last one takes any remainder), with the
+     * stock, loyalty and drawer effects of a refund. The void approval stands in for the refund approval. The sale ends REFUNDED
+     * (not VOID) so Daily, X and Z read it as the refund it is; the void's reason, user and approver are recorded on it.
+     * Credit sales and sales already refunded in part are not voided: they are corrected by a return or a refund.
+     */
+    private SaleDtos.SaleResponse voidCompletedSale(Sale sale, String reason, Long approverId) {
+        if (!"PAID".equals(sale.getStatus()) || sale.getCreditIssuedAt() != null) {
+            // credit sales and sales already refunded in part or in full are corrected by a return or a refund
+            requireNotFinanciallyCompleted(sale, "void");
+        }
+        BigDecimal paid = sale.getPaidAmount() == null ? BigDecimal.ZERO : sale.getPaidAmount();
+        if (paid.signum() <= 0) {
+            throw new ApiException("Nothing was paid on this sale, so there is nothing to give back");
+        }
+        java.util.Map<String, BigDecimal> byMethod = new java.util.LinkedHashMap<>();
+        for (Payment p : paymentRepository.findBySaleIdOrderByCreatedAtAscIdAsc(sale.getId())) {
+            if (p.getAmount() == null || p.getAmount().signum() <= 0 || p.getStatus() == Payment.PaymentStatus.REFUNDED
+                    || p.getStatus() == Payment.PaymentStatus.VOID || p.getStatus() == Payment.PaymentStatus.FAILED) {
+                continue;
+            }
+            byMethod.merge(normalizePaymentMethod(p.getMethod()), p.getAmount(), BigDecimal::add);
+        }
+        if (byMethod.isEmpty()) {
+            byMethod.put("CASH", paid);
+        }
+        User approver = approverId == null ? null : userRepository.findById(approverId).orElse(null);
+        BigDecimal left = paid;
+        int i = 0;
+        for (java.util.Map.Entry<String, BigDecimal> e : byMethod.entrySet()) {
+            boolean last = ++i == byMethod.size();
+            BigDecimal part = last ? left : e.getValue().min(left);
+            if (part.signum() <= 0) {
+                continue;
+            }
+            SaleDtos.RefundRequest rr = new SaleDtos.RefundRequest();
+            rr.setAmount(part);
+            rr.setMethod(e.getKey());
+            rr.setReason("Void" + (reason == null || reason.isBlank() ? "" : ": " + reason));
+            refundLocked(sale, rr, true, approver);
+            left = left.subtract(part);
+        }
+        markVoided(sale, reason, approverId);
+        Sale saved = saleRepository.save(sale);
+        var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        auditService.log(actor, "SALE_VOID", "Sale", String.valueOf(saved.getId()), null,
+                "Completed sale voided by full refund of " + paid + ", reason=" + reason + ", approver=" + (approver == null ? "-" : approver.getEmail()));
+        return toResponse(saved);
+    }
+
+    private boolean mayApprove(User manager, String permission) {
+        if (approvalService != null) {
+            return approvalService.holds(manager, permission);
+        }
+        // hand-built instance (no policy wiring): the roles that hold the right in the seed
+        return manager.getRoles().stream().anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()));
+    }
+
+    private void verifyRestoreApproval(Sale sale, SaleDtos.RestoreRequest request) {
+        if (request != null && request.getApprovalToken() != null && !request.getApprovalToken().isBlank() && approvalService != null) {
+            if (approvalService.consume(request.getApprovalToken(), "RESTORE_SALE", sale.getId(), sale.getGrandTotal(),
+                    "RESTORE_SALE:sale:" + sale.getId()).isEmpty()) {
+                throw new ApiException("The manager approval is invalid, expired, already used or for another action");
+            }
+            return;
+        }
         if (request == null || request.getManagerEmail() == null || request.getManagerEmail().isBlank()) {
             throw new ApiException("Manager email is required to restore a voided order");
         }
@@ -615,9 +871,7 @@ public class SaleService {
         }
         User manager = userRepository.findByEmail(request.getManagerEmail())
                 .orElseThrow(() -> new ApiException("Manager not found"));
-        boolean isManager = manager.getRoles().stream()
-                .anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()) || "ADMIN".equals(r.getName()));
-        if (!isManager) {
+        if (!mayApprove(manager, "VOID_SALE")) {
             throw new ApiException("User does not have manager privileges");
         }
         if (!passwordEncoder.matches(request.getManagerPassword(), manager.getPasswordHash())) {
@@ -625,13 +879,24 @@ public class SaleService {
         }
     }
 
-    @Transactional
     public SaleDtos.SaleResponse deleteSale(Long id, String reason) {
-        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        return deleteSale(id, reason, null);
+    }
+
+    /** A sale is never deleted, only voided: "delete" is the void path under its old name and follows the same approval rule. */
+    @Transactional
+    public SaleDtos.SaleResponse deleteSale(Long id, String reason, String approvalToken) {
+        Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        Long deleteApproverId = requireVoidApproval(sale, approvalToken, "delete");
+        requireVoidReason(sale, reason);
         requireNoRecordedPayments(sale);
+        requireNotFinanciallyCompleted(sale, "delete");
+        // deleteSale never restored stock; with stock or delivery history that would silently leave it deducted.
+        requireNoStockOrDeliveryHistory(sale, "deleted");
         sale.setStatus("VOID");
         String deleteReason = reason != null && !reason.isBlank() ? reason : "Deleted by user";
         sale.setNote(deleteReason);
+        markVoided(sale, deleteReason, deleteApproverId);
         Sale saved = saleRepository.save(sale);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "SALE_DELETE", "Sale", String.valueOf(saved.getId()), null, saved);
@@ -665,7 +930,10 @@ public class SaleService {
      */
     private SaleDtos.SaleResponse pay(Long id, SaleDtos.PayRequest request, boolean closeSessionIfSettled,
             boolean settleLoyalty) {
-        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        // Row lock first (the same lock refund and confirm take): a refund that is committing right now is seen, not raced.
+        Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        // Before the shift is resolved (and locked) and long before any payment row, customer, loyalty, cash or stock write.
+        requireNoRefundHistoryForPayment(sale, "take a payment on");
         Shift paymentShift = resolveShiftForSaleProcessing(sale);
         if ("VOID".equals(sale.getStatus())) {
             throw new ApiException("Cannot pay voided sale");
@@ -679,7 +947,7 @@ public class SaleService {
             }
             return toResponse(sale);
         }
-        validateSaleStockAvailable(sale);
+        validateSaleStockAvailable(sale, paymentShift);
         BigDecimal remainingBeforePayment = sale.getGrandTotal().subtract(sale.getPaidAmount());
         BigDecimal requestTotal = BigDecimal.ZERO;
         BigDecimal nonCashTotal = BigDecimal.ZERO;
@@ -727,6 +995,7 @@ public class SaleService {
         if (sale.getPaidAmount().compareTo(sale.getGrandTotal()) >= 0) {
             sale.setStatus("PAID");
             sale.setPaidAt(Instant.now());
+            sale.markCompleted(sale.getPaidAt()); // the sale becomes financially complete with the payment that settles it
             if (!sale.isStockApplied()) {
                 applyStockForSale(sale);
                 sale.setStockApplied(true);
@@ -979,7 +1248,7 @@ public class SaleService {
      * then only clamped if that happens to exceed what one Sale alone can
      * absorb.
      */
-    private BillRewardApplication applyRewardAcrossBill(List<Sale> billableSales, Long rewardId, Long explicitCustomerId) {
+    private BillRewardApplication applyRewardAcrossBill(List<Sale> billableSales, Long rewardId, Long explicitCustomerId, List<String> approvalTokens) {
         Customer customer = null;
         if (explicitCustomerId != null) {
             customer = customerRepository.findById(explicitCustomerId)
@@ -1028,6 +1297,9 @@ public class SaleService {
         // set from the reward's real cost — only the currency amount folded
         // into the anchor's own totals is capped, at what it can still absorb.
         discount = discount.min(saleDiscountCapacity(anchor));
+        if (policyGate != null) {
+            policyGate.requireDiscount(discount, billSubtotal, approvalTokens, storeIdOf(anchor), anchor.getId(), "reward on a table bill");
+        }
 
         // Re-priced through TaxCalculator so the anchor's tax, grand total and
         // discount move together: a reward comes off the price BEFORE tax, so
@@ -1271,7 +1543,7 @@ public class SaleService {
 
         SessionBillContext ctx = loadPayableSessionBill(sessionId);
         BillRewardApplication reward = applyRewardAcrossBill(
-                ctx.billableSales, request.getRedeemedRewardId(), request.getCustomerId());
+                ctx.billableSales, request.getRedeemedRewardId(), request.getCustomerId(), request.getApprovalTokens());
         refreshBill(ctx);
         BigDecimal balanceDue = ctx.bill.getBalanceDue();
         PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
@@ -1364,7 +1636,7 @@ public class SaleService {
         // consults this and always behaves as before.
         boolean combinedLoyaltyEnabled = loyaltyService.isCombinedRedeemEnabled();
         BillRewardApplication reward = combinedLoyaltyEnabled
-                ? applyRewardAcrossBill(allBillableSales, request.getRedeemedRewardId(), request.getCustomerId())
+                ? applyRewardAcrossBill(allBillableSales, request.getRedeemedRewardId(), request.getCustomerId(), request.getApprovalTokens())
                 : BillRewardApplication.NONE;
         contexts.forEach(this::refreshBill);
         BigDecimal balanceDue = contexts.stream()
@@ -1671,7 +1943,9 @@ public class SaleService {
      * once after crediting every billable Sale on it.
      */
     private SaleDtos.SaleResponse credit(Long id, SaleDtos.CreditRequest request, boolean closeSessionIfSettled) {
-        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        // Row lock first, then the eligibility check, then everything that can write (customer balance, credit account, stock).
+        Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireNoRefundHistoryForCredit(sale);
         Shift processingShift = resolveShiftForSaleProcessing(sale);
         if ("VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())) {
             throw new ApiException("Cannot credit voided or refunded sale");
@@ -1723,7 +1997,7 @@ public class SaleService {
         }
 
         enforceCreditLimit(customer, creditAmount);
-        validateSaleStockAvailable(sale);
+        validateSaleStockAvailable(sale, processingShift);
 
         BigDecimal currentBalance = customer.getCreditBalance() == null ? BigDecimal.ZERO : customer.getCreditBalance();
         BigDecimal nextBalance = currentBalance.add(creditAmount);
@@ -1756,6 +2030,7 @@ public class SaleService {
             sale.setNote(notes);
         }
         sale.setCreditIssuedAt(now);
+        sale.markCompleted(now); // completed when the credit is issued, not when it is repaid
         sale.setStatus("CREDIT");
         if (sale.getShift() == null && processingShift != null) {
             sale.setShift(processingShift);
@@ -1775,8 +2050,15 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse confirmInvoice(Long id) {
-        Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
-        if ("VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())) {
+        // Row lock (same as refund): confirmation and a refund of the same sale take turns, so confirm can never
+        // read a pre-refund snapshot and re-deduct stock the refund just put back.
+        Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        // A refunded sale has had its stock deducted and partly/fully returned; stockApplied=false on it does NOT
+        // mean "never deducted". Status alone is not trusted - any refunded line quantity also blocks.
+        boolean anyLineRefunded = sale.getLines().stream()
+                .anyMatch(l -> l.getRefundedQuantity() != null && l.getRefundedQuantity().compareTo(BigDecimal.ZERO) > 0);
+        if ("VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())
+                || "PARTIALLY_REFUNDED".equals(sale.getStatus()) || anyLineRefunded) {
             throw new ApiException("Cannot confirm voided or refunded sale");
         }
         Sale saved = finalizeInvoiceState(sale);
@@ -1822,6 +2104,7 @@ public class SaleService {
             if (sale.getPaidAt() == null) {
                 sale.setPaidAt(Instant.now());
             }
+            sale.markCompleted(sale.getCreditIssuedAt() != null ? sale.getCreditIssuedAt() : sale.getPaidAt());
             if (!sale.isStockApplied()) {
                 applyStockForSale(sale);
             }
@@ -1844,6 +2127,7 @@ public class SaleService {
                 .toInstant();
 
         sale.setCreditIssuedAt(sale.getCreditIssuedAt() != null ? sale.getCreditIssuedAt() : Instant.now());
+        sale.markCompleted(sale.getCreditIssuedAt());
         sale.setCreditTermDays(termDays);
         sale.setCreditDueAt(dueAt);
         if (sale.getSaleNumber() == null) {
@@ -1862,8 +2146,13 @@ public class SaleService {
         // second one sees the first one's reduced totals — so the limits below are enforced
         // transactionally, not by whatever the screen last displayed.
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        return refundLocked(sale, request, false, null);
+    }
+
+    /** The refund itself, on a sale that is already locked. {@code preApproved}: a void approval already covers it (see {@link #voidCompletedSale}). */
+    private SaleDtos.SaleResponse refundLocked(Sale sale, SaleDtos.RefundRequest request, boolean preApproved, User preApprover) {
         if ("CREDIT".equals(sale.getStatus())) {
-            return refundCreditSale(sale, request);
+            return refundCreditSale(sale, request, preApproved, preApprover);
         }
         if (!"PAID".equals(sale.getStatus()) && !"PARTIALLY_REFUNDED".equals(sale.getStatus())) {
             throw new ApiException("Only paid or credit sales can be refunded");
@@ -1876,8 +2165,18 @@ public class SaleService {
             throw new ApiException("Refund exceeds paid amount");
         }
         Shift refundShift = resolveShiftForSaleProcessing(sale);
-        boolean approvalRequired = requiresRefundApproval(sale, request, refundAmount);
-        User approvingManager = approvalRequired ? verifyRefundApproval(request) : null;
+        User tokenApprover = preApproved ? preApprover : refundRightOrToken(sale, request, refundAmount);
+        boolean approvalRequired = !preApproved && refundNeedsApproval(sale, request, refundAmount);
+        User approvingManager = tokenApprover != null ? tokenApprover
+                : (approvalRequired ? verifyRefundApproval(request, sale, refundAmount) : null);
+        // Does this refund take the whole sale back? (the same test as below, on the paid amount it will leave)
+        boolean fullRefund = sale.getPaidAmount().subtract(refundAmount).compareTo(BigDecimal.ZERO) <= 0
+                || refundAmount.compareTo(sale.getGrandTotal()) >= 0;
+        // A full refund that names no items refunds everything still refundable: the stock goes back with it. A partial
+        // refund returns stock only for the items it names; an amount-only partial refund is money only.
+        List<SaleDtos.RefundLineRequest> stockLines = fullRefund ? linesOrRemaining(sale, request.getLines()) : request.getLines();
+        validateReturnLines(sale, stockLines); // nothing is written until every line is known to be good
+        requireInventoryStoreIfStockReturns(sale, stockLines); // before the payment row and the shift back-fill below
         Payment payment = new Payment();
         payment.setSale(sale);
         payment.setCustomer(sale.getCustomer());
@@ -1893,15 +2192,8 @@ public class SaleService {
             sale.setShift(refundShift);
         }
         sale.setPaidAmount(sale.getPaidAmount().subtract(refundAmount));
-        boolean fullRefund = sale.getPaidAmount().compareTo(BigDecimal.ZERO) <= 0
-                || refundAmount.compareTo(sale.getGrandTotal()) >= 0;
-        if (fullRefund) {
-            sale.setStatus("REFUNDED");
-            applyReturnStock(sale, request.getLines());
-        } else {
-            sale.setStatus("PARTIALLY_REFUNDED");
-            applyReturnStock(sale, request.getLines());
-        }
+        sale.setStatus(fullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED");
+        applyReturnStock(sale, stockLines);
         // Same idempotency convention as settlePoints/applyStockForSale —
         // a no-op if this sale never attached a customer or never actually
         // settled points. Proportional for a partial refund, full for a
@@ -1941,7 +2233,7 @@ public class SaleService {
      * <p>If nothing is owed any more the sale becomes REFUNDED (all of it returned) or
      * PARTIALLY_REFUNDED (settled); otherwise it stays CREDIT with the smaller debt.
      */
-    private SaleDtos.SaleResponse refundCreditSale(Sale sale, SaleDtos.RefundRequest request) {
+    private SaleDtos.SaleResponse refundCreditSale(Sale sale, SaleDtos.RefundRequest request, boolean preApproved, User preApprover) {
         BigDecimal grand = sale.getGrandTotal();
         BigDecimal returned = request.getAmount() != null ? request.getAmount() : calculateRefundAmount(sale, request);
         if (returned.compareTo(BigDecimal.ZERO) <= 0) {
@@ -1955,8 +2247,16 @@ public class SaleService {
         BigDecimal cashRefund = paid.subtract(newTotal).max(BigDecimal.ZERO);
 
         Shift refundShift = resolveShiftForSaleProcessing(sale);
-        boolean approvalRequired = requiresRefundApproval(sale, request, returned);
-        User approvingManager = approvalRequired ? verifyRefundApproval(request) : null;
+        User tokenApprover = preApproved ? preApprover : refundRightOrToken(sale, request, returned);
+        boolean approvalRequired = !preApproved && refundNeedsApproval(sale, request, returned);
+        User approvingManager = tokenApprover != null ? tokenApprover
+                : (approvalRequired ? verifyRefundApproval(request, sale, returned) : null);
+
+        boolean returnsEverything = newTotal.signum() == 0;
+        List<SaleDtos.RefundLineRequest> creditStockLines = returnsEverything
+                ? linesOrRemaining(sale, request.getLines()) : request.getLines();
+        validateReturnLines(sale, creditStockLines);
+        requireInventoryStoreIfStockReturns(sale, creditStockLines); // before the payment row and the shift back-fill below
 
         BigDecimal taxPart = grand.signum() == 0
                 ? BigDecimal.ZERO
@@ -1987,9 +2287,9 @@ public class SaleService {
         sale.setTotalAmount(newTotal);
         sale.setTaxAmount(sale.getTaxAmount().subtract(taxPart).max(BigDecimal.ZERO));
 
-        applyReturnStock(sale, request.getLines());
-
         boolean allReturned = newTotal.signum() == 0;
+        applyReturnStock(sale, allReturned ? linesOrRemaining(sale, request.getLines()) : request.getLines());
+
         boolean settled = sale.getPaidAmount().compareTo(newTotal) >= 0;
         if (allReturned) {
             sale.setStatus("REFUNDED");
@@ -2003,6 +2303,8 @@ public class SaleService {
             creditCollectionService.syncBalanceForCustomer(saved.getCustomer().getId());
         }
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        // The dated event: the Daily Report shows this return on the day it happened, not on the sale's day.
+        creditReturnRepository.save(new SaleCreditReturn(saved, refundShift, returned, taxPart, cashRefund, actor));
         auditService.log(actor, "SALE_CREDIT_REFUND", "Sale", String.valueOf(saved.getId()), null,
                 "Returned=" + returned + ", cashRefund=" + cashRefund + ", status=" + saved.getStatus());
         if (cashRefund.signum() > 0 && "CASH".equalsIgnoreCase(request.getMethod())) {
@@ -2015,6 +2317,30 @@ public class SaleService {
                     actor);
         }
         return toResponse(saved);
+    }
+
+    /**
+     * A refund needs the caller's own POS_REFUND right, or a manager's one-time approval token (action POS_REFUND, this sale).
+     * A token, when sent, is consumed and its approver returned (and recorded on the refund) even if the caller holds the right.
+     * A caller with neither is refused in every mode: before this release such a caller never reached the refund at all.
+     */
+    private User refundRightOrToken(Sale sale, SaleDtos.RefundRequest request, BigDecimal refundAmount) {
+        if (policyGate == null || approvalService == null) {
+            return null;
+        }
+        User approver = null;
+        String token = request.getApprovalToken();
+        if (token != null && !token.isBlank()) {
+            Long approverId = approvalService.consume(token, "POS_REFUND", sale.getId(), request.getAmount(),
+                    "POS_REFUND:sale:" + sale.getId()).orElseThrow(() ->
+                            new ApiException("The manager approval is invalid, expired, already used or for another action"));
+            approver = userRepository.findById(approverId).orElse(null);
+        }
+        if (approver == null) {
+            policyGate.require(PolicyGate.Rule.REFUND_WITHOUT_APPROVAL, null, sale.getId(), refundAmount, storeIdOf(sale), sale.getId(),
+                    "refund by a user without the refund right");
+        }
+        return approver;
     }
 
     private boolean requiresRefundApproval(Sale sale, SaleDtos.RefundRequest request, BigDecimal refundAmount) {
@@ -2030,18 +2356,47 @@ public class SaleService {
                 || manualAmountRefund;
     }
 
-    private User verifyRefundApproval(SaleDtos.RefundRequest request) {
+    /**
+     * Who needs a second person for this refund. The OWNER never does. A holder of POS_REFUND refunds CASH alone up to the store's
+     * refund approval limit (business_settings.refund_approval_limit, store currency); above it another holder of POS_REFUND must
+     * approve. A NON-CASH refund (card, KHQR, bank transfer...) always needs that second person, at any amount. A caller without
+     * the right always needs one (and only gets here with a token). Hand-built instances without the policy wiring keep the older
+     * amount/method rules.
+     */
+    private boolean refundNeedsApproval(Sale sale, SaleDtos.RefundRequest request, BigDecimal amount) {
+        if (policyGate == null || securityPolicy == null) {
+            return requiresRefundApproval(sale, request, amount);
+        }
+        if (com.kaknnea.pos.util.RoleUtil.hasRole("OWNER")) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(request.getForceApproval()) || !policyGate.caller("POS_REFUND")) {
+            return true;
+        }
+        if (!"CASH".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
+        return amount.compareTo(securityPolicy.refundApprovalLimit()) > 0;
+    }
+
+    private User verifyRefundApproval(SaleDtos.RefundRequest request, Sale sale, BigDecimal amount) {
         if (request.getManagerEmail() == null || request.getManagerEmail().isBlank()) {
-            throw new ApiException("Manager email is required for this refund");
+            // Answered like every other approval: 403 APPROVAL_REQUIRED naming the action, the sale and the amount, so an app
+            // can open its approval dialog and retry with a token.
+            throw new com.kaknnea.pos.exception.ApprovalRequiredException(
+                    "This refund needs another user who may refund to approve it (a refund above your limit, or not in cash)", "POS_REFUND",
+                    sale.getId(), amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP));
+        }
+        String me = SecurityUtil.currentUsername();
+        if (me != null && me.equalsIgnoreCase(request.getManagerEmail().trim())) {
+            throw new ApiException("You cannot approve your own refund: another user who may refund must approve it");
         }
         if (request.getManagerPassword() == null || request.getManagerPassword().isBlank()) {
             throw new ApiException("Manager password is required for this refund");
         }
         User manager = userRepository.findByEmail(request.getManagerEmail())
                 .orElseThrow(() -> new ApiException("Manager not found"));
-        boolean isManager = manager.getRoles().stream()
-                .anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()) || "ADMIN".equals(r.getName()));
-        if (!isManager) {
+        if (!mayApprove(manager, "POS_REFUND")) {
             throw new ApiException("User does not have manager privileges");
         }
         if (!passwordEncoder.matches(request.getManagerPassword(), manager.getPasswordHash())) {
@@ -2163,6 +2518,16 @@ public class SaleService {
     }
 
     private void applyStockForSale(Sale sale) {
+        // The lines are walked in sale order (the order of the receipt), but the rows they move are locked up front in
+        // ascending product id - the order every other stock writer uses - so the lock order does not depend on it.
+        // Locks are reentrant; a sale with nothing to deduct locks (and resolves a store) for nothing.
+        List<Product> toLock = computeRequiredStockByProduct(sale).values().stream().map(RequiredStock::product).toList();
+        if (!toLock.isEmpty()) {
+            lockStockInProductOrder(resolveSaleInventoryStore(sale), toLock);
+        }
+        // Locks are held; before the first cost snapshot or stock row moves, make sure every line converts exactly, so a
+        // line that cannot be stored exactly is refused before the earlier lines have been deducted.
+        requireExactStockConversions(sale);
         for (SaleLine line : sale.getLines()) {
             BigDecimal remainingToDeduct = remainingStockToDeduct(line);
             if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) {
@@ -2251,7 +2616,11 @@ public class SaleService {
      * own current claim is never counted against itself.
      */
     public void validateStockAvailableConsideringOpenOrders(Sale sale) {
-        Store store = resolveSaleStore(sale);
+        // Read-only availability check (nothing is written here); the strict store rule applies where stock is locked and moved.
+        Store store = resolveSaleStoreForAvailabilityCheck(sale);
+        if (store == null) {
+            return; // store unknown or ambiguous: nothing reliable to check against yet
+        }
         Map<Long, RequiredStock> requiredByProduct = computeRequiredStockByProduct(sale);
         if (requiredByProduct.isEmpty()) {
             return;
@@ -2277,10 +2646,32 @@ public class SaleService {
     }
 
     private void validateSaleStockAvailable(Sale sale) {
-        Store store = resolveSaleStore(sale);
+        validateSaleStockAvailable(sale, null);
+    }
+
+    /** Strict: {@code pendingShift} is the shift that will own the sale if it has none yet (a QR/waiter order being paid). */
+    private void validateSaleStockAvailable(Sale sale, Shift pendingShift) {
+        validateSaleStockAvailable(sale, true, pendingShift);
+    }
+
+    /**
+     * @param strictStore true when stock is about to be taken (pay / credit / confirm): the sale's store must be
+     *     resolvable. False when a draft is only being built or edited and its shift (and so its store) may not be
+     *     known yet - nothing is written there, and the strict check runs again before any stock moves.
+     */
+    private void validateSaleStockAvailable(Sale sale, boolean strictStore, Shift pendingShift) {
+        Store store = strictStore ? resolveSaleInventoryStore(sale, pendingShift) : resolveSaleStoreForAvailabilityCheck(sale);
+        if (store == null) {
+            return; // draft whose store is not known yet: the strict check runs again before any stock moves
+        }
         Map<Long, RequiredStock> requiredByProduct = computeRequiredStockByProduct(sale);
+        // Take every lock first, in ascending product id, whatever order the lines are in; the checks below then run in
+        // line order (so the first insufficient product reported is unchanged) on rows that are already locked.
+        lockStockInProductOrder(store, requiredByProduct.values().stream().map(RequiredStock::product).toList());
         for (RequiredStock required : requiredByProduct.values()) {
-            BigDecimal requiredStockQty = toStockUnitQuantity(required.product(), required.quantity());
+            // The same exact quantity applyStockMovement will deduct; an inexact one is refused here, after the locks.
+            BigDecimal requiredStockQty = toExactStockUnitQuantity(required.product(), required.quantity());
+            lockProductBeforeStock(required.product());
             StockItem stockItem = stockItemRepository
                     .findByProductIdAndStoreIdForUpdate(required.product().getId(), store.getId())
                     .orElseThrow(() -> new ApiException(insufficientStockMessage(required.product(), BigDecimal.ZERO, required.quantity())));
@@ -2374,48 +2765,138 @@ public class SaleService {
     private record RequiredStock(Product product, BigDecimal quantity) {
     }
 
-    private void applyReturnStock(Sale sale, List<SaleDtos.RefundLineRequest> refundLines) {
-        if (refundLines == null || refundLines.isEmpty()) {
-            return;
+    /**
+     * The lines a refund returns stock for. The caller's own lines when it names some; otherwise - only for a refund that
+     * takes the whole sale back - every line's remaining refundable quantity ({@code quantity - refundedQuantity}), so the
+     * stock the sale deducted comes back without the client having to list it.
+     */
+    private List<SaleDtos.RefundLineRequest> linesOrRemaining(Sale sale, List<SaleDtos.RefundLineRequest> requested) {
+        if (requested != null && !requested.isEmpty()) {
+            return requested;
         }
-        java.util.Map<Long, BigDecimal> lineQuantities = new java.util.HashMap<>();
+        List<SaleDtos.RefundLineRequest> remaining = new java.util.ArrayList<>();
+        for (SaleLine line : sale.getLines()) {
+            BigDecimal refundable = line.getQuantity().subtract(safeLineQuantity(line.getRefundedQuantity()));
+            if (refundable.signum() > 0) {
+                SaleDtos.RefundLineRequest r = new SaleDtos.RefundLineRequest();
+                r.setSaleLineId(line.getId());
+                r.setQuantity(refundable);
+                remaining.add(r);
+            }
+        }
+        return remaining;
+    }
+
+    /**
+     * Returns the stock of the refunded lines and records the refunded quantity on them.
+     *
+     * <p>Every line is validated BEFORE anything is changed (and by the callers before any money record is written), so a bad line can never leave an earlier one half applied.
+     * The quantity put back is what the sale really deducted and has not yet given back
+     * ({@code min(refunded quantity, stockDeductedQuantity)}); an assembled bundle puts back its components, exactly as the
+     * sale took them. The caller holds the sale row lock ({@code findByIdForUpdate}) and the stock rows are locked while
+     * they change, so two refunds of the same sale cannot both take the last unit.
+     */
+    /**
+     * Checks refund lines against the sale without changing anything, and returns the quantity per sale line (a line named
+     * twice is summed). Rejects a missing or foreign sale line, a quantity of zero or less, and more than is still
+     * refundable ({@code quantity - refundedQuantity}).
+     */
+    private java.util.Map<Long, BigDecimal> validateReturnLines(Sale sale, List<SaleDtos.RefundLineRequest> refundLines) {
+        java.util.Map<Long, BigDecimal> lineQuantities = new java.util.LinkedHashMap<>();
+        if (refundLines == null || refundLines.isEmpty()) {
+            return lineQuantities;
+        }
         for (SaleDtos.RefundLineRequest refundLine : refundLines) {
+            if (refundLine.getSaleLineId() == null) {
+                throw new ApiException("Refund line is missing its sale line");
+            }
             if (refundLine.getQuantity() == null || refundLine.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Refund quantity must be greater than zero");
             }
             lineQuantities.merge(refundLine.getSaleLineId(), refundLine.getQuantity(), BigDecimal::add);
         }
+        java.util.Map<Long, SaleLine> byId = new java.util.HashMap<>();
+        for (SaleLine line : sale.getLines()) {
+            byId.put(line.getId(), line);
+        }
+        for (java.util.Map.Entry<Long, BigDecimal> e : lineQuantities.entrySet()) {
+            SaleLine line = byId.get(e.getKey());
+            if (line == null) {
+                throw new ApiException("Refund line not found on sale");
+            }
+            BigDecimal refundableQty = line.getQuantity().subtract(safeLineQuantity(line.getRefundedQuantity()));
+            if (e.getValue().compareTo(refundableQty) > 0) {
+                throw new ApiException("Refund quantity exceeds remaining sold quantity");
+            }
+        }
+        return lineQuantities;
+    }
+
+    /**
+     * A refund that puts tracked stock back must know which store it goes to, and that is decided by the sale's own
+     * shift (see {@link InventoryStoreResolver}) - never by whoever processes the refund. Resolved here, before any
+     * write and before a shiftless sale is back-filled with the operator's shift, so an ambiguous multi-store
+     * installation refuses the refund instead of restocking the operator's store. A refund that returns no tracked
+     * stock (money only, or lines with nothing deducted) needs no store and is left alone.
+     */
+    private void requireInventoryStoreIfStockReturns(Sale sale, List<SaleDtos.RefundLineRequest> refundLines) {
+        if (refundLines == null || refundLines.isEmpty()) {
+            return;
+        }
+        java.util.Map<Long, BigDecimal> lineQuantities = validateReturnLines(sale, refundLines);
+        List<Product> restored = new java.util.ArrayList<>();
+        for (SaleLine line : sale.getLines()) {
+            BigDecimal returnQty = lineQuantities.getOrDefault(line.getId(), BigDecimal.ZERO);
+            if (returnQty.signum() > 0 && returnQty.min(safeLineQuantity(line.getStockDeductedQuantity())).signum() > 0) {
+                collectTrackedStockProducts(line, restored);
+            }
+        }
+        if (!restored.isEmpty()) {
+            resolveSaleInventoryStore(sale);
+        }
+    }
+
+    private void applyReturnStock(Sale sale, List<SaleDtos.RefundLineRequest> refundLines) {
+        if (refundLines == null || refundLines.isEmpty()) {
+            return;
+        }
+        // validated again here so this method is safe on its own; the callers validate first so that no money record is
+        // written for a refund whose lines are bad
+        java.util.Map<Long, BigDecimal> lineQuantities = validateReturnLines(sale, refundLines);
+        // lock what is about to be restored in ascending product id, not in line order
+        List<Product> toLock = new java.util.ArrayList<>();
+        for (SaleLine line : sale.getLines()) {
+            BigDecimal returnQty = lineQuantities.getOrDefault(line.getId(), BigDecimal.ZERO);
+            if (returnQty.signum() > 0 && returnQty.min(safeLineQuantity(line.getStockDeductedQuantity())).signum() > 0) {
+                collectTrackedStockProducts(line, toLock);
+            }
+        }
+        if (!toLock.isEmpty()) {
+            lockStockInProductOrder(resolveSaleInventoryStore(sale), toLock);
+        }
+        // apply
         for (SaleLine line : sale.getLines()) {
             BigDecimal returnQty = lineQuantities.getOrDefault(line.getId(), BigDecimal.ZERO);
             if (returnQty.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
-            BigDecimal alreadyRefunded = line.getRefundedQuantity() == null ? BigDecimal.ZERO : line.getRefundedQuantity();
-            BigDecimal refundableQty = line.getQuantity().subtract(alreadyRefunded);
-            if (returnQty.compareTo(refundableQty) > 0) {
-                throw new ApiException("Refund quantity exceeds remaining sold quantity");
-            }
-            if (isAssembledBundle(line.getProduct())) {
-                for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
-                    if (!component.getComponentProduct().isTrackInventory()) {
-                        continue;
+            BigDecimal alreadyRefunded = safeLineQuantity(line.getRefundedQuantity());
+            BigDecimal restoreQty = returnQty.min(safeLineQuantity(line.getStockDeductedQuantity()));
+            if (restoreQty.signum() > 0) {
+                if (isAssembledBundle(line.getProduct())) {
+                    for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
+                        if (!component.getComponentProduct().isTrackInventory()) {
+                            continue;
+                        }
+                        reverseStockMovement(line.getProduct(), component.getComponentProduct(),
+                                restoreQty.multiply(component.getComponentQuantity()), "RETURN", "Bundle refund", sale);
                     }
-                    reverseStockMovement(line.getProduct(), component.getComponentProduct(),
-                            returnQty.multiply(component.getComponentQuantity()), "RETURN", "Bundle refund", sale);
+                } else if (line.getProduct().isTrackInventory()) {
+                    reverseStockMovement(line.getProduct(), line.getProduct(), restoreQty, "RETURN", "Refund", sale);
                 }
-                line.setRefundedQuantity(alreadyRefunded.add(returnQty));
-                reduceStockDeductedQuantity(line, returnQty);
-                continue;
             }
-            // Skip inventory update if product doesn't track inventory
-            if (!line.getProduct().isTrackInventory()) {
-                line.setRefundedQuantity(alreadyRefunded.add(returnQty));
-                reduceStockDeductedQuantity(line, returnQty);
-                continue;
-            }
-            reverseStockMovement(line.getProduct(), line.getProduct(), returnQty, "RETURN", "Refund", sale);
             line.setRefundedQuantity(alreadyRefunded.add(returnQty));
-            reduceStockDeductedQuantity(line, returnQty);
+            reduceStockDeductedQuantity(line, restoreQty);
         }
         sale.setStockApplied(isStockFullyDeducted(sale));
     }
@@ -2429,6 +2910,15 @@ public class SaleService {
         if (!sale.isStockApplied()
                 && sale.getLines().stream().noneMatch(l -> safeLineQuantity(l.getStockDeductedQuantity()).signum() > 0)) {
             return;
+        }
+        List<Product> toLock = new java.util.ArrayList<>();
+        for (SaleLine line : sale.getLines()) {
+            if (safeLineQuantity(line.getStockDeductedQuantity()).signum() > 0) {
+                collectTrackedStockProducts(line, toLock);
+            }
+        }
+        if (!toLock.isEmpty()) {
+            lockStockInProductOrder(resolveSaleInventoryStore(sale), toLock);
         }
         for (SaleLine line : sale.getLines()) {
             BigDecimal deducted = safeLineQuantity(line.getStockDeductedQuantity());
@@ -2454,11 +2944,55 @@ public class SaleService {
         return "BUNDLE".equals(product.getProductType()) && "ASSEMBLED_ON_SALE".equals(product.getBundleMode());
     }
 
+    /**
+     * Lock order for everything that moves stock is Product -> StockItem -> StockMovement (the same as
+     * InventoryService.stockIn/adjust/postCount). The movement insert takes a shared lock on the parent product row
+     * through its foreign key, so a path that locked the stock row first and the product second could deadlock with a
+     * stock-in or adjustment of the same product. Reentrant within one transaction.
+     */
+    private void lockProductBeforeStock(Product product) {
+        productRepository.findByIdForUpdate(product.getId())
+                .orElseThrow(() -> new ApiException("Product not found"));
+    }
+
+    /**
+     * Locks, for each distinct product, its row and then its stock row in {@code store}, in ASCENDING product id - the
+     * order the transfer, production, conversion and inventory writers use - however the caller's list is ordered.
+     * Doing this before any quantity moves means a multi-product sale takes its locks in the same order as every other
+     * writer of those products, so two of them cannot each hold what the other wants next. A missing stock row is not
+     * an error here; the caller decides what that means.
+     */
+    private void lockStockInProductOrder(Store store, java.util.Collection<Product> products) {
+        java.util.Map<Long, Product> byId = new java.util.TreeMap<>();
+        for (Product product : products) {
+            byId.putIfAbsent(product.getId(), product);
+        }
+        for (Product product : byId.values()) {
+            lockProductBeforeStock(product);
+            stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId());
+        }
+    }
+
+    /** The inventory-tracked products whose stock {@code line} moves: its components if it is an assembled bundle, else itself. */
+    private void collectTrackedStockProducts(SaleLine line, List<Product> into) {
+        if (isAssembledBundle(line.getProduct())) {
+            for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
+                if (component.getComponentProduct().isTrackInventory()) {
+                    into.add(component.getComponentProduct());
+                }
+            }
+        } else if (line.getProduct().isTrackInventory()) {
+            into.add(line.getProduct());
+        }
+    }
+
     private void applyStockMovement(Sale sale, Product product, BigDecimal quantity, String type, String reason) {
-        Store store = resolveSaleStore(sale);
+        Store store = resolveSaleInventoryStore(sale);
+        lockProductBeforeStock(product);
         StockItem item = stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId())
                 .orElseThrow(() -> new ApiException(insufficientStockMessage(product, BigDecimal.ZERO, quantity)));
-        BigDecimal stockQuantity = toStockUnitQuantity(product, quantity);
+        // One exact stock-unit quantity, used for the sufficiency check, the stock row and the movement record below.
+        BigDecimal stockQuantity = toExactStockUnitQuantity(product, quantity);
         BigDecimal newQty = item.getQuantity().subtract(stockQuantity);
         if (newQty.compareTo(BigDecimal.ZERO) < 0) {
             throw new ApiException(insufficientStockMessage(product, item.getQuantity(), quantity));
@@ -2476,8 +3010,9 @@ public class SaleService {
     }
 
     private void reverseStockMovement(Product sourceProduct, Product product, BigDecimal quantity, String type, String reason, Sale sale) {
-        Store store = resolveSaleStore(sale);
-        StockItem item = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
+        Store store = resolveSaleInventoryStore(sale);
+        lockProductBeforeStock(product);
+        StockItem item = stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId())
                 .orElseGet(() -> {
                     StockItem s = new StockItem();
                     s.setProduct(product);
@@ -2541,31 +3076,110 @@ public class SaleService {
         return value == null ? BigDecimal.ZERO : value;
     }
 
+    /**
+     * LEGACY, lossy: rounds to 3 decimals (HALF_UP). No longer used by the sale deduction or its stock check - those use
+     * {@link #toExactStockUnitQuantity}. Still used, unchanged, by the cost snapshot ({@link #componentCost}, whose
+     * figures this phase must not move), by the held-ticket availability check, and (via {@link #reverseStockMovement})
+     * by refund and void restores, which are separate paths. Note for the follow-up that converts them: a restore that
+     * still rounds here will not put back exactly what an exact deduction took when the stock quantity has more than
+     * 3 decimals.
+     */
     private BigDecimal toStockUnitQuantity(Product product, BigDecimal saleQuantity) {
         BigDecimal safeSaleQuantity = saleQuantity == null ? BigDecimal.ZERO : saleQuantity;
-        if (!product.isTrackInventory()) {
+        QuantityMath.Factor factor = saleToStockFactor(product);
+        if (factor == null) {
             return safeSaleQuantity;
+        }
+        return safeSaleQuantity.multiply(factor.numerator())
+                .divide(factor.denominator(), 3, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
+    }
+
+    /**
+     * Sale unit to stock unit: {@code quantity x saleFactor / stockFactor}, expressed as one conversion step; or null when
+     * no conversion applies (an untracked product, a missing or identical unit, units of different base groups, or a
+     * non-positive factor), in which case the sale quantity IS the stock quantity. This is exactly the set of cases in
+     * which the legacy conversion returned its input untouched.
+     */
+    private QuantityMath.Factor saleToStockFactor(Product product) {
+        if (!product.isTrackInventory()) {
+            return null;
         }
         Unit saleUnit = product.getSaleUnit();
         Unit stockUnit = product.getStockUnit();
         if (saleUnit == null || stockUnit == null) {
-            return safeSaleQuantity;
+            return null;
         }
         if (saleUnit.getId() != null && saleUnit.getId().equals(stockUnit.getId())) {
-            return safeSaleQuantity;
+            return null;
         }
         if (saleUnit.getBaseUnitGroup() == null || stockUnit.getBaseUnitGroup() == null
                 || !saleUnit.getBaseUnitGroup().equalsIgnoreCase(stockUnit.getBaseUnitGroup())) {
-            return safeSaleQuantity;
+            return null;
         }
         BigDecimal saleFactor = normalizedUnitFactor(saleUnit);
         BigDecimal stockFactor = normalizedUnitFactor(stockUnit);
         if (saleFactor.compareTo(BigDecimal.ZERO) <= 0 || stockFactor.compareTo(BigDecimal.ZERO) <= 0) {
-            return safeSaleQuantity;
+            return null;
         }
-        return safeSaleQuantity.multiply(saleFactor)
-                .divide(stockFactor, 3, RoundingMode.HALF_UP)
-                .stripTrailingZeros();
+        return QuantityMath.Factor.of(saleFactor, stockFactor);
+    }
+
+    /**
+     * Exact sale-unit to stock-unit quantity for the sale deduction: the whole conversion is multiplied out and divided
+     * once, and the result must be a representable stock quantity (at most 6 decimals, 16 integer digits) or the call
+     * fails with an {@link ApiException} naming the product - never rounded, never truncated. When no unit conversion
+     * applies the quantity is only checked, not changed. A bundle component's quantity arrives already multiplied by its
+     * component quantity (an exact BigDecimal product), so the chain is [component quantity] then [sale to stock].
+     */
+    private BigDecimal toExactStockUnitQuantity(Product product, BigDecimal saleQuantity) {
+        BigDecimal safeSaleQuantity = saleQuantity == null ? BigDecimal.ZERO : saleQuantity;
+        String label = productDisplayName(product) + " stock quantity";
+        QuantityMath.Factor factor = saleToStockFactor(product);
+        return factor == null
+                ? QuantityMath.convertExact(safeSaleQuantity, label)
+                : QuantityMath.convertExact(safeSaleQuantity, label, factor);
+    }
+
+    /**
+     * Input-only check of every sale line's quantity (positive, at most 3 decimals, within the DECIMAL(22,3) bound),
+     * run before anything is loaded, built or written. The quantity itself is never altered. No separate sale-line
+     * maximum is applied: none has been confirmed. Money is not validated or rounded here.
+     */
+    private void requireValidSaleLineQuantities(SaleDtos.SaleCreateRequest request) {
+        if (request.getLines() == null) {
+            return;
+        }
+        int number = 0;
+        for (SaleDtos.SaleLineRequest lineReq : request.getLines()) {
+            number++;
+            QuantityMath.requireEntryQuantity(lineReq.getQuantity(), "Line " + number + " quantity", true, null);
+        }
+    }
+
+    /**
+     * Refuses, before any cost snapshot or stock row changes, a line whose stock-unit quantity is not exact. Walks the
+     * lines exactly as {@link #applyStockForSale} does (assembled bundles by component, then tracked products).
+     */
+    private void requireExactStockConversions(Sale sale) {
+        for (SaleLine line : sale.getLines()) {
+            BigDecimal remainingToDeduct = remainingStockToDeduct(line);
+            if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            if (isAssembledBundle(line.getProduct())) {
+                for (ProductBundleComponent component : line.getProduct().getBundleComponents()) {
+                    if (component.getComponentProduct().isTrackInventory()) {
+                        toExactStockUnitQuantity(component.getComponentProduct(),
+                                remainingToDeduct.multiply(component.getComponentQuantity()));
+                    }
+                }
+                continue;
+            }
+            if (line.getProduct().isTrackInventory()) {
+                toExactStockUnitQuantity(line.getProduct(), remainingToDeduct);
+            }
+        }
     }
 
     private BigDecimal normalizedUnitFactor(Unit unit) {
@@ -2583,6 +3197,7 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse createEstimate(SaleDtos.SaleCreateRequest request) {
+        requireValidSaleLineQuantities(request);
         Sale sale = new Sale();
         sale.setStatus("ESTIMATE");
         sale.setClientRef(request.getClientRef());
@@ -2613,6 +3228,7 @@ public class SaleService {
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
+            QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
             BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
                 .add(modifierPriceDelta(lineReq.getModifierData()));
             SaleLine line = new SaleLine();
@@ -2633,6 +3249,7 @@ public class SaleService {
         sale.getLines().clear();
         sale.getLines().addAll(lines);
 
+        enforcePricingPolicy(request, sale); // an estimate is a priced offer: same price and discount rules as a sale
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount();
         BigDecimal taxable = subtotal.subtract(discount);
@@ -3167,10 +3784,10 @@ public class SaleService {
             String query) {
         String normalizedStatus = (status == null || status.isBlank()) ? null : status;
         String normalizedQuery = (query == null || query.isBlank()) ? null : query.trim();
-        return saleRepository.findFiltered(shiftId, normalizedStatus, dateFrom, dateTo).stream()
+        List<Sale> sales = saleRepository.findFiltered(shiftId, normalizedStatus, dateFrom, dateTo).stream()
                 .filter(sale -> matchesQuery(sale, normalizedQuery))
-                .map(this::toResponse)
                 .collect(Collectors.toList());
+        return limitToOwnStore(sales).stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     /**
@@ -3196,6 +3813,11 @@ public class SaleService {
             // Non-negative explicit price — including 0 — is authoritative.
             return requested.max(BigDecimal.ZERO); // explicit override — skip price list
         }
+        return resolveCatalogPrice(lineReq, product, customer);
+    }
+
+    /** The price the server itself would charge: the customer's price list, else the product's price. */
+    private BigDecimal resolveCatalogPrice(SaleDtos.SaleLineRequest lineReq, Product product, Customer customer) {
         if (customer != null) {
             PriceListService.PriceResolution resolution =
                     priceListService.resolvePriceForCustomer(customer, product.getId(), Instant.now());
@@ -3213,6 +3835,113 @@ public class SaleService {
             throw new ApiException("No price configured for product: " + product.getNameEn());
         }
         return basePrice;
+    }
+
+    private BigDecimal catalogPriceOrZero(SaleDtos.SaleLineRequest lineReq, Product product, Customer customer) {
+        try {
+            return resolveCatalogPrice(lineReq, product, customer);
+        } catch (ApiException e) {
+            // "No price configured" = a product whose catalog price is 0 (sells at 0 freely); a minimum-order error falls back to the base price.
+            return product.getPrice() == null ? BigDecimal.ZERO : product.getPrice();
+        }
+    }
+
+    /**
+     * Reprinting a receipt is limited to the current shift or business day for everyone who cannot view reports (a cashier);
+     * managers and above (REPORTS_VIEW) may reprint any receipt. Applies to the receipt view, the PDF and the e-mail.
+     */
+    private void requireReprintAllowed(Sale sale) {
+        if (policyGate == null || policyGate.caller("REPORTS_VIEW")) {
+            return;
+        }
+        boolean today = sale.getCreatedAt() == null || BusinessTime.dateOf(sale.getCreatedAt()).equals(BusinessTime.today());
+        boolean onOpenShift = sale.getShift() != null && "OPEN".equals(sale.getShift().getStatus());
+        if (today || onOpenShift) {
+            return;
+        }
+        policyGate.require(PolicyGate.Rule.RECEIPT_REPRINT_LIMIT, null, sale.getId(), null, storeIdOf(sale), sale.getId(),
+                "reprint of a receipt from " + BusinessTime.dateOf(sale.getCreatedAt()));
+    }
+
+    /** A loyalty reward is money off the bill: above the store's limit it needs the same approval as a manual discount. */
+    private void enforceRewardDiscount(List<String> tokens, Sale sale, BigDecimal rewardDiscount, BigDecimal subtotal) {
+        if (policyGate != null && rewardDiscount != null && rewardDiscount.signum() > 0) {
+            policyGate.requireDiscount(rewardDiscount, subtotal, tokens, storeIdOf(sale), sale.getId(), "loyalty reward");
+        }
+    }
+
+    /**
+     * The receipt list: managers and above (REPORTS_VIEW) see every sale; anyone else sees their own store's sales (the store of
+     * the bound register, or an active membership) and their own sales. This is enforced from the first release in every
+     * mode (the rule is always-enforced); the excess is logged either way.
+     */
+    private List<Sale> limitToOwnStore(List<Sale> sales) {
+        if (policyGate == null || storeAccess == null || policyGate.caller("REPORTS_VIEW")) {
+            return sales;
+        }
+        java.util.Set<Long> permitted = storeAccess.permittedStoreIds();
+        String me = SecurityUtil.currentUsername();
+        List<Sale> own = sales.stream().filter(sale -> {
+            Long store = storeIdOf(sale);
+            boolean mine = sale.getCreatedBy() != null && me != null && me.equalsIgnoreCase(sale.getCreatedBy().getEmail());
+            return mine || (store != null && permitted.contains(store));
+        }).collect(Collectors.toList());
+        if (own.size() == sales.size()) {
+            return sales;
+        }
+        policyGate.logViolation(PolicyGate.Rule.RECEIPT_LIST_OTHER_STORE, null, null, BigDecimal.valueOf(sales.size() - own.size()),
+                (sales.size() - own.size()) + " receipt(s) of another store hidden");
+        return policyGate.enforces(PolicyGate.Rule.RECEIPT_LIST_OTHER_STORE) ? own : sales;
+    }
+
+    private static Long storeIdOf(Sale sale) {
+        // a sale has no store of its own: it belongs to the store of the shift it was made on
+        return sale.getShift() != null && sale.getShift().getStore() != null ? sale.getShift().getStore().getId() : null;
+    }
+
+    /**
+     * Price override and discount rules of the roles release, applied when a sale is created or edited:
+     * <ul>
+     *   <li>a typed price that differs from the catalog price - including 0 on a priced product - is a PRICE_OVERRIDE;</li>
+     *   <li>line discounts plus the invoice discount above the configured percentage of the gross need DISCOUNT_OVER_LIMIT
+     *       (a caller with DISCOUNT_APPLY may discount up to the limit; one without it may not discount at all).</li>
+     * </ul>
+     * Holding the right, or presenting a one-time approval token bound to the amount, lets the sale through; otherwise it is a
+     * violation (logged and allowed in AUDIT mode, refused in ENFORCE mode). See {@link PolicyGate}.
+     */
+    private void enforcePricingPolicy(SaleDtos.SaleCreateRequest request, Sale sale) {
+        if (policyGate == null || securityPolicy == null) {
+            return;
+        }
+        BigDecimal priceDifference = BigDecimal.ZERO;
+        BigDecimal gross = BigDecimal.ZERO;
+        BigDecimal lineDiscounts = BigDecimal.ZERO;
+        for (SaleDtos.SaleLineRequest lr : request.getLines()) {
+            Product product = productRepository.findById(lr.getProductId()).orElseThrow(() -> new ApiException("Product not found"));
+            BigDecimal catalog = catalogPriceOrZero(lr, product, sale.getCustomer());
+            BigDecimal effective = lr.getUnitPrice() != null ? lr.getUnitPrice().max(BigDecimal.ZERO) : catalog;
+            if (lr.getUnitPrice() != null && effective.compareTo(catalog) != 0) {
+                priceDifference = priceDifference.add(effective.subtract(catalog).abs().multiply(lr.getQuantity()));
+            }
+            gross = gross.add(effective.multiply(lr.getQuantity()));
+            if (lr.getLineDiscount() != null) {
+                lineDiscounts = lineDiscounts.add(lr.getLineDiscount());
+            }
+        }
+        Long storeId = storeIdOf(sale);
+        if (priceDifference.signum() > 0) {
+            policyGate.require(PolicyGate.Rule.PRICE_OVERRIDE, request.getApprovalTokens(), null, priceDifference, storeId, sale.getId(),
+                    "typed price differs from catalog");
+        }
+        BigDecimal discount = lineDiscounts.add(request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount());
+        if (discount.signum() > 0 && !policyGate.caller("DISCOUNT_OVER_LIMIT")) {
+            boolean withinLimit = policyGate.caller("DISCOUNT_APPLY") && gross.signum() > 0
+                    && discount.multiply(new BigDecimal("100")).compareTo(gross.multiply(securityPolicy.discountLimitPercent())) <= 0;
+            if (!withinLimit) {
+                policyGate.require(PolicyGate.Rule.DISCOUNT_OVER_LIMIT, request.getApprovalTokens(), null, discount, storeId, sale.getId(),
+                        "discount " + discount.setScale(2, RoundingMode.HALF_UP) + " of " + gross.setScale(2, RoundingMode.HALF_UP));
+            }
+        }
     }
 
     /**
@@ -3345,11 +4074,15 @@ public class SaleService {
     private Shift resolveShiftForSaleProcessing(Sale sale) {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername())
                 .orElseThrow(() -> new ApiException("User not found"));
-        Long expectedStoreId = sale.getShift() != null && sale.getShift().getStore() != null
-                ? sale.getShift().getStore().getId() : null;
+        // The sale's original store: its shift's own store, else that shift's register's store; unknown stays null (no
+        // single-store guess here - that would only decide whether a receiving shift "matches" a store nobody recorded).
+        Store originalStore = shiftStore(sale.getShift());
+        Long expectedStoreId = originalStore == null ? null : originalStore.getId();
         Shift receiving = ShiftResolver.resolveReceivingShift(shiftRepository, actor, expectedStoreId, true);
         if (receiving != null) {
-            return receiving;
+            // resolve -> lock -> revalidate: the payment, refund or repayment about to be written is pinned to a
+            // shift that is still OPEN, so a concurrent close cannot finalize without it.
+            return ShiftResolver.lockForReceiving(shiftRepository, receiving);
         }
         if (isShiftRequiredForSales()) {
             throw new ApiException("Open a shift before processing sales");
@@ -3390,20 +4123,51 @@ public class SaleService {
         };
     }
 
-    /** A payment is booked to the store of the shift that received it, else the sale's store. */
+    /**
+     * A payment is booked to the store of the shift that received it, else the store of the sale's own shift. With neither
+     * the store is unknown and stays null: no store is ever picked just because it comes first.
+     */
     private Store paymentStore(Shift receivingShift, Sale sale) {
-        if (receivingShift != null && receivingShift.getStore() != null) {
-            return receivingShift.getStore();
-        }
-        return resolveSaleStore(sale);
+        Store store = shiftStore(receivingShift);
+        return store != null ? store : shiftStore(sale.getShift());
     }
 
-    private Store resolveSaleStore(Sale sale) {
-        if (sale.getShift() != null && sale.getShift().getStore() != null) {
-            return sale.getShift().getStore();
+    /** A shift's own store, else its register's store (a shift opened before shifts carried a store); null when neither. */
+    private Store shiftStore(Shift shift) {
+        if (shift == null) {
+            return null;
         }
-        return storeRepository.findAll().stream().findFirst()
-                .orElseThrow(() -> new ApiException("No store configured"));
+        if (shift.getStore() != null) {
+            return shift.getStore();
+        }
+        return shift.getRegister() != null ? shift.getRegister().getStore() : null;
+    }
+
+    /**
+     * The store a sale's stock is deducted from / restored to: the store of the shift (or, for a shift opened before
+     * stores were stamped on shifts, of its register). With no such source, the only unambiguous answer is a
+     * single-store installation; with several stores the mutation is rejected rather than landing in "the first" one.
+     */
+    private Store resolveSaleInventoryStore(Sale sale) {
+        return resolveSaleInventoryStore(sale, null);
+    }
+
+    private Store resolveSaleInventoryStore(Sale sale, Shift pendingShift) {
+        // The rule itself lives in InventoryStoreResolver so delivery notes apply exactly the same one.
+        return InventoryStoreResolver.resolve(sale, pendingShift, storeRepository);
+    }
+
+    /**
+     * The store for a read-only stock-availability lookup on a draft: the one {@link InventoryStoreResolver} would give,
+     * or null when it cannot be known unambiguously (no shift store, several stores). The caller skips the optional
+     * check then; stock that is actually taken is always checked against a strictly resolved store.
+     */
+    private Store resolveSaleStoreForAvailabilityCheck(Sale sale) {
+        try {
+            return resolveSaleInventoryStore(sale);
+        } catch (ApiException e) {
+            return null;
+        }
     }
 
     /**
@@ -3716,6 +4480,7 @@ public class SaleService {
     @Transactional(readOnly = true)
     public com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireReprintAllowed(sale);
         var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
         com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse resp = new com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse();
         if (settings != null) {
@@ -3729,6 +4494,14 @@ public class SaleService {
         }
         resp.setSaleId(sale.getId());
         resp.setSaleNumber(displaySaleNumber(sale));
+        if (sale.getVoidedAt() != null) {
+            // a completed sale voided by a full refund reads REFUNDED; the receipt also says it was a void, why, and who approved
+            resp.setVoided(true);
+            resp.setVoidedAt(sale.getVoidedAt().toString());
+            resp.setVoidReason(sale.getVoidReason());
+            resp.setVoidedBy(sale.getVoidedBy() == null ? null : displayName(sale.getVoidedBy()));
+            resp.setVoidApprover(sale.getVoidApprover() == null ? null : displayName(sale.getVoidApprover()));
+        }
         resp.setShiftId(sale.getShift() != null ? sale.getShift().getId() : null);
         resp.setStoreId(sale.getShift() != null && sale.getShift().getStore() != null ? sale.getShift().getStore().getId() : null);
         resp.setStoreName(sale.getShift() != null && sale.getShift().getStore() != null ? sale.getShift().getStore().getName() : null);

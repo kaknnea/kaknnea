@@ -50,6 +50,7 @@ import 'printing/receipt_layout_spec.dart';
 import 'printing/receipt_view_model.dart';
 import 'printing/thermal_printer_service.dart';
 import 'printing/ticket_line_widgets.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// Price and Total column widths (PDF points) of the `pw.Text` receipt's item
 /// table. Narrower than the old single 64pt total column so a Price column
@@ -1353,7 +1354,7 @@ class PrintService {
     );
 
     List<pw.Widget> lineWidgets(ReceiptLineViewModel line, bool isLast) => [
-      itemRow(name: line.name, qty: line.qty.toStringAsFixed(0)),
+      itemRow(name: line.name, qty: formatQuantity(line.qty)),
       // Modifiers/notes are part of WHAT was ordered, so unlike prices
       // they belong on a picking slip.
       if (line.modifierSummary != null && line.modifierSummary!.isNotEmpty)
@@ -1956,7 +1957,7 @@ class PrintService {
             pw.SizedBox(
               width: 32,
               child: _clipped(
-                line.qty.toStringAsFixed(0),
+                formatQuantity(line.qty),
                 pw.TextStyle(
                   fontSize: t.itemQty,
                   fontWeight: _weightFor(PrintTextRole.itemName),

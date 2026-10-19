@@ -81,8 +81,17 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
   Future<void> _loadAll({String? query}) async {
     final notifier = ref.read(productsProvider.notifier);
     await notifier.loadProducts(query: query, categoryId: _filterCategoryId);
-    while (ref.read(productsProvider).hasMore) {
-      await notifier.loadMore();
+    await _loadRemainingPages();
+  }
+
+  /// Pages in the rest of the matching set, one request after the other, and **stops at the first failure**: a failed
+  /// page is reported in `ProductState.loadMoreError` (shown with a Retry button) and is never asked for again by
+  /// itself. This used to be `while (hasMore) await loadMore()`, which re-requested a failing page forever.
+  /// There is deliberately no automatic retry, so there is no back-off to tune: only the user's Retry asks again.
+  Future<void> _loadRemainingPages() async {
+    final notifier = ref.read(productsProvider.notifier);
+    while (mounted && ref.read(productsProvider).hasMore) {
+      if (!await notifier.loadMore()) break;
     }
   }
 
@@ -331,6 +340,11 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
 
               final isSearching = _searchCtl.text.trim().isNotEmpty;
 
+              // A failed load with nothing to show is an error, whether or not a search is typed.
+              if (!state.isLoading && state.products.isEmpty && state.error != null) {
+                return _buildErrorState(state.error!);
+              }
+
               if (!state.isLoading && !isSearching && state.products.isEmpty) {
                 if (state.error != null) {
                   return _buildErrorState(state.error!);
@@ -338,7 +352,14 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                 return _buildEmptyState();
               }
 
-              return _buildItemList(state.products, loading: state.isLoading);
+              final list = _buildItemList(state.products, loading: state.isLoading);
+              if (state.loadMoreError == null) return list;
+              return Column(
+                children: [
+                  _buildLoadMoreError(state.loadMoreError!),
+                  Expanded(child: list),
+                ],
+              );
             },
           ),
         ),
@@ -619,6 +640,27 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     );
   }
 
+  /// A later page failed: the products loaded so far stay on screen; the user decides when to ask again.
+  Widget _buildLoadMoreError(String error) {
+    return Material(
+      color: Colors.red.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.red),
+            const SizedBox(width: 12),
+            Expanded(child: Text(error, maxLines: 2, overflow: TextOverflow.ellipsis)),
+            TextButton(
+              onPressed: _loadRemainingPages,
+              child: Text(context.l10n.commonRetry.toUpperCase()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildErrorState(String error) {
     return Center(
       child: Padding(
@@ -739,6 +781,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final TextEditingController _barcodeCtl;
   late final TextEditingController _priceCtl;
   late final TextEditingController _costCtl;
+  /// The cost on record. Only [_adjustCost] changes it while editing; a save sends it back unchanged.
+  late double _currentCost;
   late final TextEditingController _taxRateCtl;
   late final TextEditingController _initialStockCtl;
   late final TextEditingController _lowStockCtl;
@@ -797,6 +841,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _costCtl = TextEditingController(
       text: p != null ? p.cost.toStringAsFixed(2) : '',
     );
+    _currentCost = p?.cost ?? 0;
     // Shown/entered as a percentage (e.g. "8"), stored as a fraction (0.08)
     // — matches the convention the old store-wide Settings → Tax field used.
     _taxRateCtl = TextEditingController(
@@ -1022,6 +1067,102 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
+  /// The only way to change the cost of an EXISTING product. The Cost field is read-only while editing because a normal save never
+  /// writes the cost (goods receipts own it, as a weighted average). The server requires the permission a product edit needs
+  /// (PERM_PRODUCT_MANAGE) and keeps the reason in the audit log.
+  Future<void> _adjustCost() async {
+    final product = widget.product;
+    if (product == null) return;
+    final l10n = context.l10n;
+    final costCtl = TextEditingController();
+    final reasonCtl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final newCost = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.itemManagementAdjustCostTitle),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.itemManagementAdjustCostCurrent(_currentCost.toStringAsFixed(2))),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: costCtl,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: l10n.itemManagementAdjustCostNewLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final text = (v ?? '').trim();
+                  if (text.isEmpty) return l10n.commonRequired;
+                  // what the backend accepts: zero or more, at most 2 decimals
+                  if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) return l10n.itemManagementInvalidNumber;
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: reasonCtl,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: l10n.itemManagementAdjustCostReasonLabel,
+                  hintText: l10n.itemManagementAdjustCostReasonHint,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) => (v ?? '').trim().isEmpty ? l10n.commonRequired : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.of(dialogContext).pop(double.parse(costCtl.text.trim()));
+            },
+            child: Text(l10n.commonSave),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonCtl.text.trim();
+    if (newCost == null || !mounted) return;
+    try {
+      final updated = await ref.read(productServiceProvider).adjustCost(product.id, newCost, reason);
+      if (!mounted) return;
+      setState(() {
+        _currentCost = updated.cost;
+        _costCtl.text = updated.cost.toStringAsFixed(2);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.itemManagementAdjustCostDone(updated.cost.toStringAsFixed(2))),
+          backgroundColor: PosTheme.successGreen,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final forbidden = e is ApiException && e.statusCode == 403;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(forbidden
+              ? context.l10n.itemManagementAdjustCostForbidden
+              : context.l10n.itemManagementFailedToSave('$e')),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -1085,7 +1226,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         description: _descriptionCtl.text.trim().isEmpty
             ? null
             : _descriptionCtl.text.trim(),
-        cost: cost,
+        // Editing never changes the cost (the server ignores it anyway): send the one on record.
+        cost: widget.isEdit ? _currentCost : cost,
         price: price,
         taxRate: taxRatePercent / 100,
         taxEnabled: _taxEnabled,
@@ -1412,8 +1554,12 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _costCtl,
+                    // While editing the cost is set by purchases; the Adjust cost action below is the deliberate way to correct it.
+                    readOnly: widget.isEdit,
                     decoration: InputDecoration(
                       labelText: context.l10n.formCost,
+                      helperText: widget.isEdit ? context.l10n.itemManagementCostReadOnlyHint : null,
+                      helperMaxLines: 3,
                       prefixText: '${currencySymbol(watchCurrency(ref))} ',
                       border: const OutlineInputBorder(),
                     ),
@@ -1424,6 +1570,15 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 ),
               ],
             ),
+            if (widget.isEdit)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _adjustCost,
+                  icon: const Icon(Icons.tune, size: 18),
+                  label: Text(context.l10n.itemManagementAdjustCost),
+                ),
+              ),
             const SizedBox(height: 12),
             // Every item has its own Taxable switch and its own rate — there is
             // no store-wide rate. The rate is only required (and only used)

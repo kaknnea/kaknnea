@@ -10,7 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "supplier_invoices")
+@Table(name = "supplier_invoices", uniqueConstraints = @UniqueConstraint(
+        name = "uk_supplier_invoices_supplier_number", columnNames = {"supplier_id", "invoice_number"}))
 @Getter
 @Setter
 public class SupplierInvoice extends BaseEntity {

@@ -28,7 +28,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/currency_utils.dart';
+import '../../../core/models/daily_report_model.dart';
 import '../../../core/models/x_report_model.dart';
+import '../../../core/models/z_report_model.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
@@ -52,10 +54,15 @@ import 'printing/receipt_labels.dart';
 import 'printing/receipt_layout_spec.dart';
 import 'printing/receipt_view_model.dart';
 import 'printing/thermal_printer_service.dart';
+import 'printing/daily_report_a4_renderer.dart';
+import 'printing/daily_report_print_document.dart';
 import 'printing/x_report_a4_renderer.dart';
 import 'printing/x_report_print_document.dart';
 import 'printing/x_report_thermal_renderer.dart';
+import 'printing/z_report_a4_renderer.dart';
+import 'printing/z_report_print_document.dart';
 import 'printing/ticket_line_widgets.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Price and Total column widths (PDF points) of the `pw.Text` receipt's item
 /// table. Narrower than the old single 64pt total column so a Price column
@@ -819,6 +826,82 @@ class PrintService {
     if (!ok) throw StateError('The print dialog was not completed');
   }
 
+  /// Prints the Z Report [report] - the stored snapshot the Z Report screen already holds - on the configured 80mm
+  /// thermal printer. It never fetches anything: the bytes come only from [report] (see [ZReportThermalRenderer]),
+  /// printed in the currency frozen into it. Same serialized print queue and transports as every other ESC/POS job;
+  /// with the PDF-driver transport the same layout goes to the system print dialog instead.
+  ///
+  /// Throws when printing fails so the screen can say so and allow a retry; the report is never changed either way.
+  Future<void> printZReportThermal(BuildContext context, ZReport report) async {
+    final labels = ZReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
+    if (!context.mounted) throw StateError('The screen closed before the Z Report could be printed');
+    final doc = ZReportPrintDocument.fromReport(report, labels, currency: currency, businessName: businessName);
+    if (config.transportType == PrinterTransportType.pdfDriver) {
+      final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
+      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(), name: 'z_report_${report.shift.shiftId}');
+      if (!ok) throw StateError('The print dialog was not completed');
+      return;
+    }
+    final bytes = await XReportThermalRenderer(bitmapRenderer: bitmapRenderer)
+        .buildFromDocument(context, doc, config.paperSize);
+    await _ref.read(thermalPrinterServiceProvider).printRaw(bytes, config);
+  }
+
+  /// Prints the Z Report [report] as an A4 PDF through the system print dialog. Like [printZReportThermal] it prints
+  /// only what [report] contains. Throws if the PDF cannot be built or the dialog is not completed.
+  Future<void> printZReportA4(BuildContext context, ZReport report) async {
+    final labels = ZReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final bytes = await const ZReportA4Renderer()
+        .build(report, labels, currency: currency, businessName: businessName);
+    final ok = await showNativePrintDialog(bytes, name: 'z_report_${report.shift.shiftId}');
+    if (!ok) throw StateError('The print dialog was not completed');
+  }
+
+  /// Prints the Daily Report [report] - the one the Daily Report screen is showing, with its filters - on the configured
+  /// 80mm thermal printer. It never fetches anything: the bytes come only from [report] (see
+  /// [DailyReportThermalRenderer]), through the same serialized print queue and transports as every other ESC/POS job;
+  /// with the PDF-driver transport the same layout goes to the system print dialog instead.
+  ///
+  /// Throws when printing fails so the screen can say so and allow a retry; the report is never changed either way.
+  Future<void> printDailyReportThermal(BuildContext context, DailyReport report) async {
+    final labels = DailyReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
+    if (!context.mounted) throw StateError('The screen closed before the Daily Report could be printed');
+    final doc = DailyReportPrintDocument.fromReport(report, labels, currency: currency, businessName: businessName);
+    if (config.transportType == PrinterTransportType.pdfDriver) {
+      final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
+      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(), name: 'daily_report_${report.date}');
+      if (!ok) throw StateError('The print dialog was not completed');
+      return;
+    }
+    final bytes = await XReportThermalRenderer(bitmapRenderer: bitmapRenderer)
+        .buildFromDocument(context, doc, config.paperSize);
+    await _ref.read(thermalPrinterServiceProvider).printRaw(bytes, config);
+  }
+
+  /// Prints the Daily Report [report] as an A4 PDF through the system print dialog. Like [printDailyReportThermal] it
+  /// prints only what [report] contains. Throws if the PDF cannot be built or the dialog is not completed.
+  Future<void> printDailyReportA4(BuildContext context, DailyReport report) async {
+    final labels = DailyReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final bytes = await const DailyReportA4Renderer()
+        .build(report, labels, currency: currency, businessName: businessName);
+    final ok = await showNativePrintDialog(bytes, name: 'daily_report_${report.date}');
+    if (!ok) throw StateError('The print dialog was not completed');
+  }
+
   /// The store name for the printed header; the plain brand name is used when settings cannot be read.
   Future<String?> _xReportBusinessName() async {
     try {
@@ -1285,7 +1368,7 @@ class PrintService {
         ]);
 
     List<pw.Widget> lineWidgets(ReceiptLineViewModel line, bool isLast) => [
-          itemRow(name: line.name, qty: line.qty.toStringAsFixed(0)),
+          itemRow(name: line.name, qty: formatQuantity(line.qty)),
           // Modifiers/notes are part of WHAT was ordered, so unlike prices
           // they belong on a picking slip.
           if (line.modifierSummary != null && line.modifierSummary!.isNotEmpty)
@@ -1775,7 +1858,7 @@ class PrintService {
             pw.SizedBox(
                 width: 32,
                 child: _clipped(
-                    line.qty.toStringAsFixed(0),
+                    formatQuantity(line.qty),
                     pw.TextStyle(
                         fontSize: t.itemQty,
                         fontWeight: _weightFor(PrintTextRole.itemName)),

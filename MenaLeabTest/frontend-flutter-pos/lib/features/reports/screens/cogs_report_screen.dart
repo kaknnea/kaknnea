@@ -8,6 +8,7 @@ import '../services/cost_report_pdfs.dart';
 import '../widgets/cost_report_screen.dart';
 import '../widgets/cost_report_widgets.dart';
 import 'income_report_screen.dart' show channelLabel;
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Cost of goods sold: every sale line of the period with the cost it was
 /// sold at. That cost was frozen when the sale was made, so a later change of
@@ -147,6 +148,5 @@ class CogsReportScreen extends StatelessWidget {
     );
   }
 
-  static String _qty(double v) =>
-      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+  static String _qty(double v) => formatQuantity(v);
 }

@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
  * the cash-event ledger. Every test below reconciles the report against what the endpoints that moved the money say.
  */
 @SpringBootTest
+@ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -80,7 +82,7 @@ class XReportIntegrationTest {
     private Customer customer;
 
     private static RequestPostProcessor as(String email, String... authorities) {
-        return user(email).authorities(Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList());
+        return user(email).authorities(Arrays.stream(com.kaknnea.pos.testsupport.TestAuthorities.expand(authorities)).map(SimpleGrantedAuthority::new).toList());
     }
 
     @BeforeEach
@@ -132,6 +134,7 @@ class XReportIntegrationTest {
     }
 
     private long openShift(RequestPostProcessor who, Long reg) throws Exception {
+        SeededUsersStoreAccess.grantAll();
         String body = mockMvc.perform(post("/api/shifts/open").with(who).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100,\"registerId\":%d}".formatted(reg)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -499,6 +502,7 @@ class XReportIntegrationTest {
         String x = xCurrent(john, null);
         assertEquals("PENDING_APPROVAL", JsonPath.read(x, "$.shift.status"));
         assertTrue((Boolean) JsonPath.read(x, "$.activeShift"));
+        SeededUsersStoreAccess.grantAll();
         mockMvc.perform(post("/api/shifts/open").with(mary).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"openingCash\":1,\"registerId\":%d}".formatted(regA))).andExpect(status().isBadRequest()); // still locked
         assertEquals("PENDING_APPROVAL", JsonPath.read(xOk(shiftA), "$.shift.status")); // reading did not reopen it
@@ -544,7 +548,7 @@ class XReportIntegrationTest {
         xShift(boss, shiftA).andExpect(status().isOk());                         // owner
         xShift(as("manager@kaknnea.local", "ROLE_MANAGER", "PERM_POS_SALE"), shiftA).andExpect(status().isOk());
         xShift(as("accountant@kaknnea.local", "ROLE_ACCOUNTANT", "PERM_REPORTS_VIEW"), shiftA).andExpect(status().isOk());
-        xShift(as("accountant@kaknnea.local", "ROLE_ACCOUNTANT", "PERM_SETTINGS_MANAGE"), shiftA).andExpect(status().isForbidden());
+        xShift(as("accountant@kaknnea.local", "ROLE_CLERK", "PERM_SETTINGS_MANAGE"), shiftA).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/shifts/{id}/x-report", 987654321L).with(boss)).andExpect(status().isBadRequest());
     }
 

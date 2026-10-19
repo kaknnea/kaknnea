@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/inventory_models.dart';
 import '../services/inventory_service.dart';
+import 'inventory_store_provider.dart';
 
 // ─────────────────────────────────────────────────────────────
 // Stock Adjustments / Movements Provider
@@ -12,29 +13,47 @@ final movementsProvider = StateNotifierProvider<MovementsNotifier,
     AsyncValue<List<StockMovementEntry>>>(
   (ref) {
     final service = ref.watch(inventoryServiceProvider);
-    return MovementsNotifier(service);
+    // Watching the store id rebuilds this (empty) when the device's store changes or goes away, so one
+    // store's movements are never shown as another's.
+    final storeId = ref.watch(inventoryStoreIdProvider);
+    return MovementsNotifier(service, storeId);
   },
 );
 
 class MovementsNotifier
     extends StateNotifier<AsyncValue<List<StockMovementEntry>>> {
   final InventoryService _service;
+  final int? _storeId;
 
-  MovementsNotifier(this._service) : super(const AsyncValue.loading());
+  MovementsNotifier(this._service, this._storeId) : super(const AsyncValue.loading());
 
-  Future<void> load({int? productId, int? storeId}) async {
+  /// Without a trusted store nothing is requested (the screens do not even build then).
+  Future<void> load({int? productId}) async {
+    final storeId = _storeId;
+    if (storeId == null) return;
     try {
       state = const AsyncValue.loading();
-      final list =
-          await _service.getMovements(productId: productId, storeId: storeId);
+      final list = await _service.getMovements(productId: productId, storeId: storeId);
       state = AsyncValue.data(list);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
   }
 
-  Future<void> createAdjustment(StockAdjustmentRequest request) async {
-    await _service.createAdjustment(request);
+  /// Adjusts the stock of [productId] in the device's store. The store is not an argument: it is always the trusted one.
+  Future<void> createAdjustment({
+    required int productId,
+    required double quantity,
+    String? reason,
+  }) async {
+    final storeId = _storeId;
+    if (storeId == null) throw const InventoryStoreUnavailableException();
+    await _service.createAdjustment(StockAdjustmentRequest(
+      productId: productId,
+      quantity: quantity,
+      storeId: storeId,
+      reason: reason,
+    ));
     await load();
   }
 }
@@ -46,40 +65,45 @@ final inventoryCountProvider =
     StateNotifierProvider<InventoryCountNotifier, AsyncValue<InventoryCount?>>(
   (ref) {
     final service = ref.watch(inventoryServiceProvider);
-    return InventoryCountNotifier(service);
+    final storeId = ref.watch(inventoryStoreIdProvider); // rebuilt (empty) when the store changes
+    return InventoryCountNotifier(service, storeId);
   },
 );
 
 class InventoryCountNotifier extends StateNotifier<AsyncValue<InventoryCount?>> {
   final InventoryService _service;
   String _snapshotDate = _today();
-  int _storeId = defaultInventoryStoreId;
+  final int? _storeId;
 
-  InventoryCountNotifier(this._service) : super(const AsyncValue.data(null));
+  InventoryCountNotifier(this._service, this._storeId) : super(const AsyncValue.data(null));
 
   static String _today() => DateTime.now().toIso8601String().split('T').first;
 
   String get snapshotDate => _snapshotDate;
 
-  Future<void> load({String? snapshotDate, int? storeId}) async {
+  /// The trusted store, or an error BEFORE any request is made.
+  int _requireStore() => _storeId ?? (throw const InventoryStoreUnavailableException());
+
+  Future<void> load({String? snapshotDate}) async {
     _snapshotDate = snapshotDate ?? _snapshotDate;
-    _storeId = storeId ?? _storeId;
+    final storeId = _storeId;
+    if (storeId == null) return; // no trusted store: nothing is requested
     try {
       state = const AsyncValue.loading();
-      final count = await _service.getCount(_snapshotDate, storeId: _storeId);
+      final count = await _service.getCount(_snapshotDate, storeId: storeId);
       state = AsyncValue.data(count);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
   }
 
+  // The three actions below let a failure propagate: the screen catches it and
+  // shows the backend's message, and the lines already loaded stay exactly as
+  // they were (nothing is marked posted/counted locally before the server
+  // confirms). Only a successful call reloads the count from the backend.
   Future<void> startCount() async {
-    try {
-      await _service.startCount(_snapshotDate, storeId: _storeId);
-      await load();
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    await _service.startCount(_snapshotDate, storeId: _requireStore());
+    await load();
   }
 
   Future<void> recordEntry({
@@ -87,27 +111,19 @@ class InventoryCountNotifier extends StateNotifier<AsyncValue<InventoryCount?>> 
     required double countedQuantity,
     String? notes,
   }) async {
-    try {
-      await _service.recordCountEntry(
-        snapshotDate: _snapshotDate,
-        storeId: _storeId,
-        snapshotId: snapshotId,
-        countedQuantity: countedQuantity,
-        notes: notes,
-      );
-      await load();
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    await _service.recordCountEntry(
+      snapshotDate: _snapshotDate,
+      storeId: _requireStore(),
+      snapshotId: snapshotId,
+      countedQuantity: countedQuantity,
+      notes: notes,
+    );
+    await load();
   }
 
   Future<void> post() async {
-    try {
-      await _service.postCount(_snapshotDate, storeId: _storeId);
-      await load();
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    await _service.postCount(_snapshotDate, storeId: _requireStore());
+    await load();
   }
 }
 
@@ -264,20 +280,24 @@ final inventoryValuationProvider = StateNotifierProvider<
     InventoryValuationNotifier, AsyncValue<InventoryValuationReport?>>(
   (ref) {
     final service = ref.watch(inventoryServiceProvider);
-    return InventoryValuationNotifier(service);
+    final storeId = ref.watch(inventoryStoreIdProvider); // rebuilt (empty) when the store changes
+    return InventoryValuationNotifier(service, storeId);
   },
 );
 
 class InventoryValuationNotifier
     extends StateNotifier<AsyncValue<InventoryValuationReport?>> {
   final InventoryService _service;
+  final int? _storeId;
 
-  InventoryValuationNotifier(this._service) : super(const AsyncValue.data(null));
+  InventoryValuationNotifier(this._service, this._storeId) : super(const AsyncValue.data(null));
 
   Future<void> loadReport() async {
+    final storeId = _storeId;
+    if (storeId == null) return; // no trusted store: nothing is requested
     try {
       state = const AsyncValue.loading();
-      final report = await _service.getValuationReport();
+      final report = await _service.getValuationReport(storeId: storeId);
       state = AsyncValue.data(report);
     } catch (e, st) {
       state = AsyncValue.error(e, st);

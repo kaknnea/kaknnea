@@ -22,8 +22,11 @@ class ShiftNotifier extends StateNotifier<ShiftState> {
   }
 
   /// Open a new shift with optional opening float.
-  Future<void> openShift({double openingFloat = 0.0}) async {
-    final newShift = await service.openShift(openingFloat);
+  Future<void> openShift({
+    double openingFloat = 0.0,
+    required int storeId,
+  }) async {
+    final newShift = await service.openShift(openingFloat, storeId: storeId);
     state = ShiftState(isShiftOpen: true, currentShift: newShift);
   }
 

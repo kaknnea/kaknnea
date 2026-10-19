@@ -7,12 +7,12 @@ import '../../../core/services/api_service.dart';
 /// mapping notes.
 abstract class InventoryService {
   // ── Stock Movements (Stock Adjustments + Inventory History share this) ──
-  Future<List<StockMovementEntry>> getMovements({int? productId, int? storeId});
+  Future<List<StockMovementEntry>> getMovements({int? productId, required int storeId});
   Future<StockMovementEntry> createAdjustment(StockAdjustmentRequest request);
 
   // ── Inventory Counts ──
-  Future<InventoryCount> getCount(String snapshotDate, {int storeId = 1});
-  Future<void> startCount(String snapshotDate, {int storeId = 1});
+  Future<InventoryCount> getCount(String snapshotDate, {required int storeId});
+  Future<void> startCount(String snapshotDate, {required int storeId});
   Future<void> recordCountEntry({
     required String snapshotDate,
     required int storeId,
@@ -20,7 +20,7 @@ abstract class InventoryService {
     required double countedQuantity,
     String? notes,
   });
-  Future<void> postCount(String snapshotDate, {int storeId = 1});
+  Future<void> postCount(String snapshotDate, {required int storeId});
 
   // ── Suppliers ──
   Future<List<Supplier>> getSuppliers();
@@ -52,7 +52,7 @@ abstract class InventoryService {
   Future<TransferOrder> cancelTransferOrder(int id);
 
   // ── Inventory Valuation ──
-  Future<InventoryValuationReport> getValuationReport({int? storeId});
+  Future<InventoryValuationReport> getValuationReport({required int storeId});
 
   // ── Store Locations ──
   Future<List<StoreLocation>> getLocations();
@@ -68,13 +68,11 @@ class ApiInventoryService extends InventoryService {
   @override
   Future<List<StockMovementEntry>> getMovements({
     int? productId,
-    int? storeId,
+    required int storeId,
   }) async {
     final resp = await _api.get<List<dynamic>>(
       '/api/inventory/movements',
-      queryParameters: {
-        if (storeId != null) 'storeId': storeId,
-      },
+      queryParameters: {'storeId': storeId},
     );
     // The backend only filters by storeId; productId isn't a supported
     // query param there, so filter it client-side to keep the filter working.
@@ -109,7 +107,7 @@ class ApiInventoryService extends InventoryService {
 
   // ── Counts ──
   @override
-  Future<InventoryCount> getCount(String snapshotDate, {int storeId = 1}) async {
+  Future<InventoryCount> getCount(String snapshotDate, {required int storeId}) async {
     final resp = await _api.get<List<dynamic>>(
       '/api/inventory/counts',
       queryParameters: {'date': snapshotDate, 'storeId': storeId},
@@ -126,7 +124,7 @@ class ApiInventoryService extends InventoryService {
   }
 
   @override
-  Future<void> startCount(String snapshotDate, {int storeId = 1}) async {
+  Future<void> startCount(String snapshotDate, {required int storeId}) async {
     await _api.post<void>(
       '/api/inventory/snapshots',
       queryParameters: {'date': snapshotDate, 'storeId': storeId},
@@ -154,7 +152,7 @@ class ApiInventoryService extends InventoryService {
   }
 
   @override
-  Future<void> postCount(String snapshotDate, {int storeId = 1}) async {
+  Future<void> postCount(String snapshotDate, {required int storeId}) async {
     await _api.post<Map<String, dynamic>>(
       '/api/inventory/counts/post',
       data: {'snapshotDate': snapshotDate, 'storeId': storeId},
@@ -162,10 +160,10 @@ class ApiInventoryService extends InventoryService {
   }
 
   CountStatus _resolveCountStatus(List<InventoryCountItem> items) {
-    final statuses =
-        items.map((e) => (e.countStatus ?? 'SNAPSHOT').toUpperCase()).toSet();
-    if (statuses.contains('POSTED')) return CountStatus.completed;
-    if (statuses.contains('COUNTED')) return CountStatus.inProgress;
+    // Counted lines still waiting to be posted -> in progress, even if other
+    // lines of the same count were posted earlier.
+    if (items.any((i) => i.canPost)) return CountStatus.inProgress;
+    if (items.any((i) => i.isPosted)) return CountStatus.completed;
     return CountStatus.draft;
   }
 
@@ -295,10 +293,10 @@ class ApiInventoryService extends InventoryService {
 
   // ── Valuation ──
   @override
-  Future<InventoryValuationReport> getValuationReport({int? storeId}) async {
+  Future<InventoryValuationReport> getValuationReport({required int storeId}) async {
     final resp = await _api.get<Map<String, dynamic>>(
       '/api/inventory/valuation',
-      queryParameters: {if (storeId != null) 'storeId': storeId},
+      queryParameters: {'storeId': storeId},
     );
     return InventoryValuationReport.fromJson(resp);
   }
@@ -323,7 +321,3 @@ final inventoryServiceProvider = Provider<InventoryService>((ref) {
   return ApiInventoryService(api);
 });
 
-/// Default store id used across inventory screens until a store picker
-/// exists — matches the backend's single-store assumption elsewhere in
-/// this codebase.
-const int defaultInventoryStoreId = 1;

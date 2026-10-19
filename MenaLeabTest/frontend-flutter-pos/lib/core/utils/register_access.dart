@@ -1,20 +1,16 @@
 import '../models/auth_models.dart';
+import 'permissions.dart';
 
 /// Who may assign / change / remove this POS device's register.
 ///
-/// Mirrors the backend's rule for `/api/devices/{id}/register`
-/// (OWNER, MANAGER, ADMIN, or `PERM_SHIFT_MANAGE`) so a cashier is never shown
-/// an action the server would refuse. The backend stays the authority: this
-/// only decides what is offered.
+/// Mirrors the backend's rule for `/api/devices/{id}/register` (`SHIFT_MANAGE`) so a cashier is never shown an action the
+/// server would refuse. The backend stays the authority: this only decides what is offered. Permissions only.
 class RegisterAccess {
   const RegisterAccess._();
 
-  static const Set<String> _roles = {'OWNER', 'MANAGER', 'ADMIN'};
+  /// Who may create or edit a STORE (`POST/PUT /api/stores`): `STORE_MANAGE`.
+  static bool canManageStores(User? user) => Permissions.has(user, 'STORE_MANAGE');
 
-  static bool canManageDeviceRegister(User? user) {
-    if (user == null) return false;
-    if (user.roles.any(_roles.contains)) return true;
-    final perms = user.permissions ?? const <String>[];
-    return perms.contains('SHIFT_MANAGE') || perms.contains('PERM_SHIFT_MANAGE');
-  }
+  static bool canManageDeviceRegister(User? user) =>
+      Permissions.has(user, 'SHIFT_MANAGE');
 }

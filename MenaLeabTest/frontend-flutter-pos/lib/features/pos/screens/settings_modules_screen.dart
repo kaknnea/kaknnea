@@ -59,7 +59,11 @@ String _mainColorName(AppLocalizations l10n, Color color) {
 }
 
 class SettingsModulesScreen extends ConsumerStatefulWidget {
-  const SettingsModulesScreen({super.key});
+  const SettingsModulesScreen({super.key, this.deviceOnly = false});
+
+  /// True for "My account & device": only the person's own account, language/appearance and this device's printer; nothing of
+  /// the store's settings is loaded or shown (they need SETTINGS_MANAGE on the Settings menu).
+  final bool deviceOnly;
 
   @override
   ConsumerState<SettingsModulesScreen> createState() =>
@@ -161,6 +165,11 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _usbProductCtl = TextEditingController();
     _pairingServerCtl = TextEditingController();
     _khrUsdRateCtl = TextEditingController();
+    if (widget.deviceOnly) {
+      _loading = false;
+      Future.microtask(_loadThermalConfig);
+      return;
+    }
     Future.microtask(_load);
     Future.microtask(_loadThermalConfig);
     Future.microtask(_loadPairingServer);
@@ -734,35 +743,10 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final savedKhrUsdRate = ref.watch(khrUsdExchangeRateProvider);
-    if (!_khrUsdRateSeeded && savedKhrUsdRate != null) {
-      _khrUsdRateCtl.text = _fmtKhrUsdRate(savedKhrUsdRate);
-      _khrUsdRateSeeded = true;
-    }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.settingsTitle),
-        actions: [
-          IconButton(
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
-            tooltip: l10n.commonRefresh,
-          ),
-        ],
-      ),
-      body: _loading
-          ? const FormSectionSkeleton(sectionCount: 4)
-          : _error != null
-              ? _ErrorView(message: _error!, onRetry: _load)
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(PosTheme.spacingLg),
-                    children: [
-                      _SectionCard(
+  /// Name, e-mail, role and "change my password": the signed-in person's own account (no store setting in it).
+  Widget _accountCard(AppLocalizations l10n) {
+    return
+_SectionCard(
                         title: l10n.settingsMyAccount,
                         icon: Icons.account_circle_outlined,
                         children: [
@@ -800,31 +784,12 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                             label: Text(l10n.myAccountChangePasswordButton),
                           ),
                         ],
-                      ),
-                      _SectionCard(
-                        title: l10n.settingsGeneral,
-                        icon: Icons.tune,
-                        children: [
-                          _textField(
-                              _languageCtl, l10n.settingsDefaultLanguage),
-                          _currencyDropdown(),
-                          _textField(
-                              _receiptFooterCtl, l10n.settingsReceiptFooter),
-                          SwitchListTile(
-                            value: _requireShiftForSales,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l10n.settingsRequireShiftForSales),
-                            onChanged: (value) => setState(
-                              () => _requireShiftForSales = value,
-                            ),
-                          ),
-                          SwitchListTile(
-                            value: _showKhqr,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l10n.settingsShowKhqrOnReceipts),
-                            onChanged: (value) =>
-                                setState(() => _showKhqr = value),
-                          ),
+                      );
+  }
+
+  /// Language, dark mode and main color: personal choices of this device, available to everyone.
+  List<Widget> _personalPreferenceTiles(AppLocalizations l10n) {
+    return [
                           ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.language, size: 20),
@@ -909,6 +874,90 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                               ),
                             ),
                           ),
+    ];
+  }
+
+  /// "My account & device": what every signed-in user may set for themselves and this device - their account and password,
+  /// language and appearance, and this device's printer. Store settings (company, tax, limits, roles, modules) stay behind
+  /// SETTINGS_MANAGE on the Settings menu.
+  Widget _deviceOnlyScaffold(AppLocalizations l10n) {
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.myAccountDeviceTitle)),
+      body: ListView(
+        key: const ValueKey('my-account-device'),
+        padding: const EdgeInsets.all(PosTheme.spacingLg),
+        children: [
+          _accountCard(l10n),
+          _SectionCard(
+            title: l10n.myAccountDevicePreferences,
+            icon: Icons.palette_outlined,
+            children: _personalPreferenceTiles(l10n),
+          ),
+          _SectionCard(
+            title: l10n.myAccountDevicePrinter,
+            icon: Icons.print_outlined,
+            children: [_thermalPrinterSection(l10n)],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (widget.deviceOnly) return _deviceOnlyScaffold(l10n);
+    final savedKhrUsdRate = ref.watch(khrUsdExchangeRateProvider);
+    if (!_khrUsdRateSeeded && savedKhrUsdRate != null) {
+      _khrUsdRateCtl.text = _fmtKhrUsdRate(savedKhrUsdRate);
+      _khrUsdRateSeeded = true;
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.settingsTitle),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh),
+            tooltip: l10n.commonRefresh,
+          ),
+        ],
+      ),
+      body: _loading
+          ? const FormSectionSkeleton(sectionCount: 4)
+          : _error != null
+              ? _ErrorView(message: _error!, onRetry: _load)
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(PosTheme.spacingLg),
+                    children: [
+                      _accountCard(l10n),
+                      _SectionCard(
+                        title: l10n.settingsGeneral,
+                        icon: Icons.tune,
+                        children: [
+                          _textField(
+                              _languageCtl, l10n.settingsDefaultLanguage),
+                          _currencyDropdown(),
+                          _textField(
+                              _receiptFooterCtl, l10n.settingsReceiptFooter),
+                          SwitchListTile(
+                            value: _requireShiftForSales,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.settingsRequireShiftForSales),
+                            onChanged: (value) => setState(
+                              () => _requireShiftForSales = value,
+                            ),
+                          ),
+                          SwitchListTile(
+                            value: _showKhqr,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.settingsShowKhqrOnReceipts),
+                            onChanged: (value) =>
+                                setState(() => _showKhqr = value),
+                          ),
+                          ..._personalPreferenceTiles(l10n),
                           _saveButton(
                             l10n.settingsSaveGeneral,
                             _savingGeneral,
@@ -1149,6 +1198,28 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context)
                                 .pushNamed('/register-device'),
+                          ),
+                          ListTile(
+                            key: const ValueKey('settings-stores-registers'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: PosTheme.primaryGreen.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.add_business_outlined,
+                                color: PosTheme.primaryGreen,
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(l10n.storesRegistersTitle),
+                            subtitle: Text(l10n.storesRegistersSettingsSubtitle),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context)
+                                .pushNamed('/stores-registers'),
                           ),
                         ],
                       ),

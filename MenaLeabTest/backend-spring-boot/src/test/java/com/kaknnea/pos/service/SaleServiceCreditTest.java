@@ -114,6 +114,8 @@ class SaleServiceCreditTest {
         User actor = new User();
         actor.setId(99L);
         lenient().when(userRepository.findByEmail(any())).thenReturn(Optional.of(actor));
+        // the receiving shift is locked and re-read before a payment is attributed to it (ShiftResolver#lockForReceiving)
+        lenient().when(shiftRepository.lockStatusById(any())).thenReturn("OPEN");
         lenient().when(shiftRepository.findFirstByOpenedByIdAndStatusOrderByOpenedAtDesc(anyLong(), any()))
                 .thenReturn(Optional.empty());
         // The shift that receives money is the cashier's own open shift (not the ticket's original shift).
@@ -139,7 +141,7 @@ class SaleServiceCreditTest {
     @Test
     void credit_dueDateBeforeSaleDate_rejects() {
         Sale sale = creditableSale();
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         SaleDtos.CreditRequest request = new SaleDtos.CreditRequest();
         request.setDueDate(Instant.now().minus(5, ChronoUnit.DAYS).toString().substring(0, 10));
@@ -151,7 +153,7 @@ class SaleServiceCreditTest {
     @Test
     void credit_expiresBeforeDueDate_rejects() {
         Sale sale = creditableSale();
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         String due = Instant.now().plus(30, ChronoUnit.DAYS).toString().substring(0, 10);
         String expires = Instant.now().plus(10, ChronoUnit.DAYS).toString().substring(0, 10);
@@ -166,7 +168,7 @@ class SaleServiceCreditTest {
     @Test
     void credit_withExplicitDueDate_setsCreditDueAtAndBalance() {
         Sale sale = creditableSale();
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         String due = Instant.now().plus(45, ChronoUnit.DAYS).toString().substring(0, 10);
         SaleDtos.CreditRequest request = new SaleDtos.CreditRequest();
@@ -184,7 +186,7 @@ class SaleServiceCreditTest {
     void credit_noBody_legacyBehaviorUnchanged() {
         Sale sale = creditableSale();
         sale.setPaymentTerms("CREDIT"); // legacy parseCreditTermDays("CREDIT") -> 30 days
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         SaleDtos.SaleResponse resp = service.credit(10L, null);
 
@@ -230,33 +232,89 @@ class SaleServiceCreditTest {
         sale.setStatus("CREDIT");
         sale.setCreditIssuedAt(Instant.now());
         sale.setPaidAmount(new BigDecimal("30.00"));
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         ApiException ex = assertThrows(ApiException.class, () -> service.voidSale(10L, "customer changed mind"));
         assertEquals("Cannot void a credit sale with recorded repayments — refund instead", ex.getMessage());
     }
 
     @Test
-    void voidSale_creditSaleWithNoRepayments_reversesCustomerBalance() {
+    void voidSale_creditSaleWithNoRepayments_isRejectedAndLeavesEverythingUntouched() {
         Sale sale = creditableSale();
         sale.setStatus("CREDIT");
         sale.setCreditIssuedAt(Instant.now());
+        sale.setCompletedAt(sale.getCreditIssuedAt());
         sale.setPaidAmount(BigDecimal.ZERO);
         customer.setCreditBalance(new BigDecimal("100.00"));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
+
+        assertThrows(ApiException.class, () -> service.voidSale(10L, "duplicate order"));
+
+        assertEquals("CREDIT", sale.getStatus());
+        assertEquals(0, customer.getCreditBalance().compareTo(new BigDecimal("100.00")));
+        verify(saleRepository, never()).save(any(Sale.class));
+        verify(creditCollectionService, never()).syncBalanceForCustomer(any());
+    }
+
+    @Test
+    void deleteSale_creditSale_isRejectedAndLeavesTheSaleUntouched() {
+        Sale sale = creditableSale();
+        sale.setStatus("CREDIT");
+        sale.setCreditIssuedAt(Instant.now());
+        sale.setCompletedAt(sale.getCreditIssuedAt());
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
+
+        assertThrows(ApiException.class, () -> service.deleteSale(10L, "oops"));
+
+        assertEquals("CREDIT", sale.getStatus());
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    void hold_anyCompletedSale_isRejectedAndLeavesTheSaleUntouched() {
+        for (String status : new String[] {"PAID", "CREDIT", "PARTIALLY_REFUNDED", "REFUNDED"}) {
+            Sale sale = creditableSale();
+            sale.setStatus(status);
+            Instant completed = Instant.parse("2031-03-10T03:00:00Z");
+            sale.setCompletedAt(completed);
+            when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+
+            assertThrows(ApiException.class, () -> service.hold(10L), status);
+
+            assertEquals(status, sale.getStatus());
+            assertEquals(completed, sale.getCompletedAt());
+        }
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    void hold_aSaleStampedCompletedIsRejectedWhateverItsStatusSays() {
+        Sale sale = creditableSale();
+        sale.setStatus("DRAFT");
+        sale.setCompletedAt(Instant.now());
         when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
 
-        SaleDtos.SaleResponse resp = service.voidSale(10L, "duplicate order");
+        assertThrows(ApiException.class, () -> service.hold(10L));
+        assertEquals("DRAFT", sale.getStatus());
+    }
 
-        assertEquals("VOID", resp.getStatus());
-        assertEquals(0, customer.getCreditBalance().compareTo(BigDecimal.ZERO));
-        verify(creditCollectionService).syncBalanceForCustomer(customer.getId());
+    @Test
+    void hold_andDelete_stillWorkForAnUncompletedTicket() {
+        Sale sale = creditableSale();
+        sale.setStatus("DRAFT");
+        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale)); // deleteSale takes the locked read
+        assertEquals("HOLD", service.hold(10L).getStatus());
+
+        sale.setStatus("IN_PROGRESS");
+        assertEquals("VOID", service.deleteSale(10L, "cleanup").getStatus());
     }
 
     @Test
     void voidSale_unpaidSale_isAllowed() {
         Sale sale = creditableSale();
         sale.setStatus("HOLD");
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         SaleDtos.SaleResponse resp = service.voidSale(10L, "customer left");
 
@@ -265,17 +323,19 @@ class SaleServiceCreditTest {
     }
 
     @Test
-    void voidSale_paidSale_isRejectedAndLeavesTheSaleUntouched() {
+    void voidSale_aSaleAlreadyRefundedInPart_isRejectedAndLeavesTheSaleUntouched() {
+        // A fully PAID sale is now voided by a full refund (see VoidHoldRefundPolicyIntegrationTest); a sale that was already
+        // refunded in part is still corrected by a refund, never voided.
         Sale sale = creditableSale();
-        sale.setStatus("PAID");
-        sale.setPaidAmount(new BigDecimal("100.00"));
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        sale.setStatus("PARTIALLY_REFUNDED");
+        sale.setPaidAmount(new BigDecimal("60.00"));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         ApiException ex = assertThrows(ApiException.class, () -> service.voidSale(10L, "refund requested"));
 
-        assertEquals("Cannot void a sale that has recorded payments — refund it instead so the payment is reversed",
+        assertEquals("Cannot void a completed sale — it is already part of the financial history; refund or return it instead",
                 ex.getMessage());
-        assertEquals("PAID", sale.getStatus());
+        assertEquals("PARTIALLY_REFUNDED", sale.getStatus());
         verify(saleRepository, never()).save(any(Sale.class));
     }
 
@@ -284,7 +344,7 @@ class SaleServiceCreditTest {
         Sale sale = creditableSale();
         sale.setStatus("IN_PROGRESS");
         sale.setPaidAmount(new BigDecimal("40.00"));
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         assertThrows(ApiException.class, () -> service.voidSale(10L, "mistake"));
         assertEquals("IN_PROGRESS", sale.getStatus());
@@ -294,7 +354,7 @@ class SaleServiceCreditTest {
     void voidSale_saleWithAPaymentRow_isRejectedEvenIfPaidAmountIsZero() {
         Sale sale = creditableSale();
         sale.setStatus("HOLD");
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
         when(paymentRepository.countBySaleId(10L)).thenReturn(1L);
 
         assertThrows(ApiException.class, () -> service.voidSale(10L, "mistake"));
@@ -306,7 +366,7 @@ class SaleServiceCreditTest {
         Sale sale = creditableSale();
         sale.setStatus("PAID");
         sale.setPaidAmount(new BigDecimal("100.00"));
-        when(saleRepository.findById(10L)).thenReturn(Optional.of(sale));
+        when(saleRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sale));
 
         assertThrows(ApiException.class, () -> service.deleteSale(10L, "oops"));
         assertEquals("PAID", sale.getStatus());

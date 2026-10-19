@@ -8,12 +8,14 @@ import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_transfer_order.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -145,9 +147,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
           (line) => [
             line.productNameEn ??
                 l10n.reportsProductFallback('${line.productId}'),
-            line.quantity.toStringAsFixed(
-              line.quantity.truncateToDouble() == line.quantity ? 0 : 2,
-            ),
+            formatQuantity(line.quantity),
             line.stockUnitCode ?? '',
           ],
         )
@@ -344,8 +344,11 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
 
   Widget _buildRow(TransferOrder order) {
     final status = order.status.toUpperCase();
+    // Complete / Cancel act on the SOURCE store's stock: offered only where the user may use that store (the backend
+    // refuses anyone else, e.g. someone who only belongs to the receiving store).
     final canAct =
-        status == 'DRAFT' || status == 'PENDING' || status == 'IN_TRANSIT';
+        (status == 'DRAFT' || status == 'PENDING' || status == 'IN_TRANSIT') &&
+        ref.watch(storeContextProvider).stores.any((s) => s.id == order.fromStoreId);
     return Column(
       children: [
         Padding(

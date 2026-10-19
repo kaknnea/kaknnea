@@ -21,7 +21,7 @@ It supports multi-role access (Owner, Manager, Cashier, Accountant) and includes
 ```
 kaknnea-pos/
 ├── admin-panel-angular/    # Angular frontend
-├── backend-spring-boot/    # Spring Boot backend
+├── MenaLeabTest/backend-spring-boot/  # Spring Boot backend
 ├── docker-compose.yml      # Local development docker compose
 ├── docker-compose.prod.yml # Production docker compose
 ├── deploy-from-local.sh    # Local deploy script (build + copy + deploy)
@@ -75,14 +75,14 @@ docker compose down
 #### Run locally
 
 ```bash
-cd backend-spring-boot
+cd MenaLeabTest/backend-spring-boot
 ./mvnw spring-boot:run
 ```
 
 #### Run tests
 
 ```bash
-cd backend-spring-boot
+cd MenaLeabTest/backend-spring-boot
 ./mvnw test
 ```
 
@@ -139,8 +139,8 @@ if (defaultTargetPlatform == TargetPlatfo---
 
 ### Backend
 
-- `backend-spring-boot/src/main/java/com/kaknnea/pos/` - main Java code
-- `backend-spring-boot/src/main/resources/db/migration/` - Flyway migrations
+- `MenaLeabTest/backend-spring-boot/src/main/java/com/kaknnea/pos/` - main Java code
+- `MenaLeabTest/backend-spring-boot/src/main/resources/db/migration/` - Flyway migrations
 
 ### Frontend
 
@@ -158,7 +158,7 @@ if (defaultTargetPlatform == TargetPlatfo---
 
 ### Add a new API endpoint
 
-1. Create/add controller in `backend-spring-boot/src/main/java/com/kaknnea/pos/controller`
+1. Create/add controller in `MenaLeabTest/backend-spring-boot/src/main/java/com/kaknnea/pos/controller`
 2. Add service method in `service/`
 3. Add dto in `dto/` for request+response
 4. Add/update frontend API call (HTTP client in `admin-panel-angular/src/app`)
@@ -176,7 +176,7 @@ if (defaultTargetPlatform == TargetPlatfo---
 ## 8) Tips for the Team
 
 - Use `npm run lint` before pushing frontend changes.
-- Keep database migrations in Flyway (`backend-spring-boot/src/main/resources/db/migration/`).
+- Keep database migrations in Flyway (`MenaLeabTest/backend-spring-boot/src/main/resources/db/migration/`).
 - When deploying, ensure the database is synchronized to avoid "Access Denied" issues.
 
 ---

@@ -8,9 +8,27 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface SupplierInvoiceRepository extends JpaRepository<SupplierInvoice, Long>, JpaSpecificationExecutor<SupplierInvoice> {
     boolean existsByLinesProductId(Long productId);
+
+    /**
+     * How many bills of {@code supplierId} already carry {@code invoiceNumber}, in any status (a VOID bill still reserves
+     * its number). Compared trimmed and case-insensitively - what the column's default collation does anyway, and what
+     * the unique index of V158 on (supplier_id, invoice_number) does. {@code invoiceNumber} is the already-trimmed
+     * request value. This is the friendly early check: two simultaneous requests can both pass it, and it is that
+     * database unique index which stops the second writer.
+     */
+    @Query("select count(i) from SupplierInvoice i where i.supplier.id = :supplierId "
+            + "and lower(trim(i.invoiceNumber)) = lower(:invoiceNumber)")
+    long countByNumberForSupplier(@Param("supplierId") Long supplierId, @Param("invoiceNumber") String invoiceNumber);
+
+    /** Same, ignoring the bill being edited. */
+    @Query("select count(i) from SupplierInvoice i where i.supplier.id = :supplierId and i.id <> :excludeId "
+            + "and lower(trim(i.invoiceNumber)) = lower(:invoiceNumber)")
+    long countByNumberForSupplierExcluding(@Param("supplierId") Long supplierId,
+            @Param("invoiceNumber") String invoiceNumber, @Param("excludeId") Long excludeId);
 
     @Query("""
             select i from SupplierInvoice i

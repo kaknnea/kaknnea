@@ -27,7 +27,7 @@ public class GoodsReceiptLine extends BaseEntity {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(name = "received_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "received_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal receivedQuantity;
 
     @Column(name = "unit_cost", nullable = false, precision = 18, scale = 2)

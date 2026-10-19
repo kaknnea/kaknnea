@@ -16,6 +16,7 @@ import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
+import com.kaknnea.pos.security.StoreAccessService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,13 +42,17 @@ public class ShiftService {
     private final PasswordEncoder passwordEncoder;
     private final RegisterService registerService;
     private final ShiftCashService shiftCashService;
+    private final ZReportService zReportService;
+    private final StoreAccessService storeAccess;
 
     public ShiftService(ShiftRepository shiftRepository, UserRepository userRepository,
             StoreRepository storeRepository, CashEventRepository cashEventRepository, SaleRepository saleRepository, AuditService auditService,
             CashEventService cashEventService,
             PasswordEncoder passwordEncoder,
             RegisterService registerService,
-            ShiftCashService shiftCashService) {
+            ShiftCashService shiftCashService,
+            ZReportService zReportService,
+            StoreAccessService storeAccess) {
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
@@ -58,6 +63,8 @@ public class ShiftService {
         this.passwordEncoder = passwordEncoder;
         this.registerService = registerService;
         this.shiftCashService = shiftCashService;
+        this.zReportService = zReportService;
+        this.storeAccess = storeAccess;
     }
 
     @Transactional(readOnly = true)
@@ -153,7 +160,7 @@ public class ShiftService {
         ShiftDtos.ShiftClosePrecheckResponse precheck = precheckClose(id);
         User approvedBy = null;
         if (precheck.getInProgressCount() > 0) {
-            if (RoleUtil.hasRole("OWNER") || RoleUtil.hasRole("MANAGER")) {
+            if (RoleUtil.hasAuthority("PERM_SHIFT_MANAGE")) {
                 User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
                 approvedBy = actor;
                 if (request.getOverrideReason() == null || request.getOverrideReason().isBlank()) {
@@ -180,7 +187,7 @@ public class ShiftService {
 
         // Check variance threshold
         if (variance.abs().compareTo(VARIANCE_THRESHOLD) > 0) {
-            if (RoleUtil.hasRole("OWNER") || RoleUtil.hasRole("MANAGER")) {
+            if (RoleUtil.hasAuthority("PERM_SHIFT_MANAGE")) {
                 // Manager/Owner can self-approve
                 shift.setStatus("CLOSED");
                 shift.setClosedAt(java.time.Instant.now());
@@ -241,7 +248,24 @@ public class ShiftService {
                     "Shift closed",
                     null,
                     actor);
+            // The shift is final: freeze its Z Report in this same transaction (under the lock already held).
+            String closePath = forceCloseOfOther ? "FORCE_CLOSE"
+                    : (RoleUtil.hasAuthority("PERM_SHIFT_MANAGE")) ? "MANAGER_CLOSE" : "CASHIER_CLOSE";
+            zReportService.finalizeShift(saved, new ZReportService.Finalization(
+                    closePath,
+                    forceCloseOfOther ? actor : null,
+                    forceCloseOfOther ? forceApprover : null,
+                    forceCloseOfOther ? request.getOverrideReason() : null,
+                    VARIANCE_THRESHOLD,
+                    precheck.getOpenHeldCount(),
+                    precheck.getInProgressCount(),
+                    precheck.getOutstandingCreditAmount()));
         } else {
+            // The count is submitted: freeze the report figures NOW, in this same transaction, so the shift is never
+            // pending without them. Approval will build the Z Report from this copy, not from live data.
+            saved.setPendingZFigures(zReportService.capturePending(saved, VARIANCE_THRESHOLD,
+                    precheck.getOpenHeldCount(), precheck.getInProgressCount(), precheck.getOutstandingCreditAmount()));
+            shiftRepository.save(saved);
             auditService.log(actor, "SHIFT_CLOSE_PENDING", "Shift", String.valueOf(saved.getId()), null,
                     "Variance: " + variance + " exceeds threshold, pending manager approval");
         }
@@ -347,6 +371,15 @@ public class ShiftService {
                 String.valueOf(shiftId), null,
                 "Variance: " + shift.getVariance() + ", Note: " + request.getNote());
 
+        // The pending count is now final: freeze the Z Report in this same transaction (under the lock held above).
+        // The final report uses the figures frozen at the cashier's count. Only a shift that went pending before
+        // those were captured has nothing stored, and then (and only then) the open items are read now.
+        ShiftDtos.ShiftClosePrecheckResponse open = saved.getPendingZFigures() == null ? precheckClose(shiftId) : null;
+        zReportService.finalizeShift(saved, new ZReportService.Finalization(
+                "APPROVED_AFTER_PENDING", null, null, null, VARIANCE_THRESHOLD,
+                open == null ? 0 : open.getOpenHeldCount(), open == null ? 0 : open.getInProgressCount(),
+                open == null ? java.math.BigDecimal.ZERO : open.getOutstandingCreditAmount()));
+
         return toResponse(saved);
     }
 
@@ -387,6 +420,7 @@ public class ShiftService {
         shift.setApprovedBy(null);
         shift.setApprovedAt(null);
         shift.setApprovalNote("Recount requested by " + manager.getFullName() + ": " + reason);
+        shift.setPendingZFigures(null); // the rejected count's frozen figures are discarded; the next close takes new ones
         return toResponse(shiftRepository.save(shift));
     }
 
@@ -505,17 +539,50 @@ public class ShiftService {
         return manager;
     }
 
+    /**
+     * The store a shift is opened in.
+     * <ul>
+     *   <li>Bound POS device: unchanged - the register is the bound one and names the store.</li>
+     *   <li>Unbound caller naming a register: the register's store is resolved server-side and the caller must be
+     *       authorized for it ({@link StoreAccessService}: active membership). An unknown register and a register in a
+     *       store the caller may not use are indistinguishable (both 403).</li>
+     *   <li>Unbound caller naming a store: the caller must be authorized for it.</li>
+     *   <li>Neither named: legacy single-store compatibility only - if exactly ONE store exists it is used; with
+     *       several stores this is a 400, never "the first store". This fallback is for opening a shift only and is
+     *       not an authorization for any inventory request.</li>
+     * </ul>
+     */
     private Store resolveStore(ShiftDtos.OpenShiftRequest request) {
         Long storeId = request.getStoreId();
-        if (storeId == null && request.getRegisterId() != null) {
-            // A register belongs to exactly one store, so naming the register names the store.
-            storeId = registerService.storeIdOf(request.getRegisterId());
+        if (ShiftResolver.boundRegisterId() != null) {
+            if (storeId == null && request.getRegisterId() != null) {
+                // A register belongs to exactly one store, so naming the register names the store.
+                storeId = registerService.storeIdOf(request.getRegisterId());
+            }
+            if (storeId != null) {
+                return storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
+            }
+        } else if (request.getRegisterId() != null) {
+            Long registerStoreId = registerService.storeIdOrNull(request.getRegisterId());
+            if (registerStoreId == null) {
+                throw new AccessDeniedException("Not authorized for this store");
+            }
+            Store store = storeAccess.requireStoreAccess(registerStoreId);
+            if (storeId != null && !storeId.equals(registerStoreId)) {
+                throw new ApiException("This register belongs to a different store");
+            }
+            return store;
+        } else if (storeId != null) {
+            return storeAccess.requireStoreAccess(storeId);
         }
-        if (storeId != null) {
-            return storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
+        List<Store> stores = storeRepository.findAll();
+        if (stores.isEmpty()) {
+            throw new ApiException("No store configured");
         }
-        return storeRepository.findAll().stream().findFirst()
-                .orElseThrow(() -> new ApiException("No store configured"));
+        if (stores.size() > 1) {
+            throw new ApiException("Store is required");
+        }
+        return stores.get(0);
     }
 
     private BigDecimal zeroIfNull(BigDecimal value) {

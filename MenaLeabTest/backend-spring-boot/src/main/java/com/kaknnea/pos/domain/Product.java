@@ -6,6 +6,12 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+/**
+ * {@code @DynamicUpdate}: an UPDATE writes only the columns that changed. Without it Hibernate rewrites every column from the
+ * state the entity was loaded with, so ANY save of a product loaded before a goods receipt (an edit, an archive, a modifier
+ * change) would put the old cost back; the weighted-average cost is owned by receipts and by the cost adjustment only.
+ */
+@org.hibernate.annotations.DynamicUpdate
 @Entity
 @Table(name = "products")
 @Getter

@@ -118,7 +118,7 @@ class CartServiceTest {
     @Test
     void testGetCart_Success() {
         // Given
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
 
         // When
         Cart result = cartService.getCart(1L);
@@ -132,7 +132,7 @@ class CartServiceTest {
     @Test
     void testGetCart_NotFound() {
         // Given
-        when(cartRepository.findById(999L)).thenReturn(Optional.empty());
+        when(cartRepository.findWithDetailsById(999L)).thenReturn(Optional.empty());
 
         // When & Then
         assertThrows(ApiException.class, () -> cartService.getCart(999L));
@@ -156,7 +156,7 @@ class CartServiceTest {
     @Test
     void testAddItemToCart_Success() {
         // Given
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
         when(cartItemRepository.findByCartIdAndProductId(1L, 1L)).thenReturn(Optional.empty());
         CartItem savedItem = new CartItem();
@@ -184,7 +184,7 @@ class CartServiceTest {
     @Test
     void testAddItemToCart_ProductNotFound() {
         // Given
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
         when(productRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
@@ -203,7 +203,7 @@ class CartServiceTest {
     @Test
     void testAddItemToCart_DuplicateItem() {
         // Given
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
         when(cartItemRepository.findByCartIdAndProductId(1L, 1L)).thenReturn(Optional.of(cartItem));
 
@@ -233,7 +233,7 @@ class CartServiceTest {
     void testUpdateCartItemQuantity_Success() {
         // Given
         when(cartItemRepository.findById(1L)).thenReturn(Optional.of(cartItem));
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
 
         CartItem updatedItem = new CartItem();
         updatedItem.setId(1L);
@@ -267,7 +267,7 @@ class CartServiceTest {
     void testRemoveItemFromCart_Success() {
         // Given
         when(cartItemRepository.findById(1L)).thenReturn(Optional.of(cartItem));
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
 
         // When
         cartService.removeItemFromCart(1L, 1L);
@@ -280,7 +280,7 @@ class CartServiceTest {
     @Test
     void testRemoveItemFromCart_ItemNotFound() {
         // Given
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
@@ -292,7 +292,7 @@ class CartServiceTest {
     @Test
     void testClearCart_Success() {
         // Given
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
 
         // When
         cartService.clearCart(1L);
@@ -306,7 +306,7 @@ class CartServiceTest {
     @Test
     void testCompleteCart_Success() {
         // Given
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
         when(cartRepository.save(any(Cart.class))).thenReturn(cart);
 
         // When
@@ -322,7 +322,7 @@ class CartServiceTest {
     void testCompleteCart_InvalidState() {
         // Given
         cart.setStatus(Cart.CartStatus.COMPLETED);
-        when(cartRepository.findById(1L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithDetailsById(1L)).thenReturn(Optional.of(cart));
 
         // When & Then
         assertThrows(IllegalStateException.class, () -> cartService.completeCart(1L));

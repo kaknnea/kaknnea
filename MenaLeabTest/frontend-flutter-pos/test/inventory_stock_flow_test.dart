@@ -21,6 +21,7 @@ import 'package:frontend_flutter_pos/features/pos/services/product_service.dart'
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'inventory_store_support.dart';
 import 'test_l10n_helper.dart';
 
 /// In-memory catalog — the shared "database" for both fakes.
@@ -180,9 +181,12 @@ class _MemoryInventoryService implements InventoryService {
             snapshotId: p.id,
             productId: p.id,
             productName: p.nameEn,
-            expectedStock: p.stock,
-            countedStock: counted[p.id] ?? p.stock,
-            discrepancy: (counted[p.id] ?? p.stock) - p.stock,
+            snapshotStock: p.stock,
+            // set only once the line is counted (what the backend freezes at count time)
+            expectedAtCount: counted.containsKey(p.id) ? p.stock : null,
+            countedStock: counted[p.id],
+            discrepancy:
+                counted.containsKey(p.id) ? counted[p.id]! - p.stock : null,
             countStatus: posted
                 ? 'POSTED'
                 : counted.containsKey(p.id)
@@ -269,6 +273,7 @@ Product _testItem() => Product.sample().copyWith(
     overrides: [
       productServiceProvider.overrideWithValue(catalog),
       inventoryServiceProvider.overrideWithValue(inventory),
+      ...trustedStore(), // store 7: nothing in these tests may assume store 1
     ],
   );
   return (container: container, catalog: catalog, inventory: inventory);
@@ -302,29 +307,16 @@ void main() {
     final products = s.container.read(productsProvider.notifier);
     await products.addProduct(_testItem());
     final id = _stockOf(s.container).id;
+    await storeReady(s.container);
     final movements = s.container.read(movementsProvider.notifier);
 
     // Goods received from a supplier: +24.
-    await movements.createAdjustment(
-      StockAdjustmentRequest(
-        productId: id,
-        quantity: 24,
-        storeId: defaultInventoryStoreId,
-        reason: 'Opening stock',
-      ),
-    );
+    await movements.createAdjustment(productId: id, quantity: 24, reason: 'Opening stock');
     await products.loadProducts();
     expect(_stockOf(s.container).stock, 24);
 
     // Breakage / wastage: -21 (a NEGATIVE quantity takes stock out).
-    await movements.createAdjustment(
-      StockAdjustmentRequest(
-        productId: id,
-        quantity: -21,
-        storeId: defaultInventoryStoreId,
-        reason: 'Damaged',
-      ),
-    );
+    await movements.createAdjustment(productId: id, quantity: -21, reason: 'Damaged');
     await products.loadProducts();
     expect(_stockOf(s.container).stock, 3);
 
@@ -333,13 +325,13 @@ void main() {
       {
         'productId': id,
         'quantity': 24.0,
-        'storeId': defaultInventoryStoreId,
+        'storeId': 7, // the device's store, not a default
         'reason': 'Opening stock',
       },
       {
         'productId': id,
         'quantity': -21.0,
-        'storeId': defaultInventoryStoreId,
+        'storeId': 7, // the device's store, not a default
         'reason': 'Damaged',
       },
     ]);
@@ -356,9 +348,10 @@ void main() {
     final products = s.container.read(productsProvider.notifier);
     await products.addProduct(_testItem());
     final id = _stockOf(s.container).id;
+    await storeReady(s.container);
     await s.container
         .read(movementsProvider.notifier)
-        .createAdjustment(StockAdjustmentRequest(productId: id, quantity: 10));
+        .createAdjustment(productId: id, quantity: 10);
 
     final count = s.container.read(inventoryCountProvider.notifier);
     await count.startCount();

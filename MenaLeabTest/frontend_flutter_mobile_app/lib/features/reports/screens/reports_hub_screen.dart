@@ -32,6 +32,7 @@ import 'income_report_screen.dart';
 import 'profit_loss_screen.dart';
 import 'purchase_cost_screen.dart';
 import '../widgets/report_skeleton.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// Reports hub — Loyverse-inspired main reports menu with categorized cards.
 class ReportsHubScreen extends ConsumerWidget {
@@ -39,9 +40,12 @@ class ReportsHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canViewFinancial = FinancialAccess.canViewFinancialReports(
-      ref.watch(currentUserProvider),
-    );
+    // Income and expenses follow REPORTS_VIEW / EXPENSE_VIEW; profit, COGS and purchase cost need COST_VIEW.
+    final user = ref.watch(currentUserProvider);
+    final canViewIncome = FinancialAccess.canViewFinancialReports(user);
+    final canViewCost = FinancialAccess.canViewCost(user);
+    final canViewExpenses = FinancialAccess.canViewExpenses(user);
+    final canViewFinancial = canViewIncome || canViewCost || canViewExpenses;
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.reportsTitle),
@@ -203,6 +207,7 @@ class ReportsHubScreen extends ConsumerWidget {
               Icons.account_balance_wallet_outlined,
             ),
             const SizedBox(height: 8),
+            if (canViewCost)
             _reportCard(
               context,
               icon: Icons.trending_up_rounded,
@@ -211,6 +216,7 @@ class ReportsHubScreen extends ConsumerWidget {
               color: const Color(0xFF00695C),
               onTap: () => _push(context, const ProfitLossScreen()),
             ),
+            if (canViewIncome)
             _reportCard(
               context,
               icon: Icons.point_of_sale_rounded,
@@ -219,6 +225,7 @@ class ReportsHubScreen extends ConsumerWidget {
               color: const Color(0xFF2E7D32),
               onTap: () => _push(context, const IncomeReportScreen()),
             ),
+            if (canViewCost)
             _reportCard(
               context,
               icon: Icons.inventory_2_outlined,
@@ -227,6 +234,7 @@ class ReportsHubScreen extends ConsumerWidget {
               color: const Color(0xFFEF6C00),
               onTap: () => _push(context, const CogsReportScreen()),
             ),
+            if (canViewExpenses)
             _reportCard(
               context,
               icon: Icons.receipt_long_outlined,
@@ -238,6 +246,7 @@ class ReportsHubScreen extends ConsumerWidget {
                 const FinanceEntriesScreen(kind: FinanceKind.expense),
               ),
             ),
+            if (canViewExpenses)
             _reportCard(
               context,
               icon: Icons.savings_outlined,
@@ -249,6 +258,7 @@ class ReportsHubScreen extends ConsumerWidget {
                 const FinanceEntriesScreen(kind: FinanceKind.income),
               ),
             ),
+            if (canViewCost)
             _reportCard(
               context,
               icon: Icons.local_shipping_outlined,
@@ -750,7 +760,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     );
   }
 
-  String _fmtNum(double v) => v.toStringAsFixed(2);
+  String _fmtNum(double v) => formatQuantity(v);
 
   /// Resolves the display name for a top-product row, switching between the
   /// bilingual DB name's English/Khmer values with the current app language.

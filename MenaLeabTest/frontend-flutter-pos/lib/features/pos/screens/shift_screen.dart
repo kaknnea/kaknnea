@@ -9,6 +9,9 @@ import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/device_register_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/shift_access.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/services/approval_coordinator.dart';
+import '../../../core/utils/api_error_text.dart';
 import '../models/shift_model.dart';
 import '../models/cash_event_model.dart';
 import '../providers/cash_event_provider.dart';
@@ -159,7 +162,9 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                 // Solid main-color fill: hover darkens it (a main-color tint
                 // would be invisible on itself).
                 style: ButtonStyle(overlayColor: mainColorOverlay(Colors.black)),
-                onPressed: () => _showOpenShiftDialog(context),
+                onPressed: ShiftAccess.canOpenShift(me)
+                    ? () => _showOpenShiftDialog(context)
+                    : null,
                 icon: const Icon(Icons.lock_open),
                 label: Text(context.l10n.shiftScreenOpenShift),
               ),
@@ -210,6 +215,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      // Cash in / cash out need CASH_EVENT; closing needs SHIFT_CLOSE (one's own shift) or SHIFT_MANAGE (anyone's).
+                      if (ShiftAccess.canRecordCashEvents(me))
                       OutlinedButton.icon(
                         style: _outlinedHoverStyle,
                         onPressed: () => _showCashEventDialog(
@@ -220,6 +227,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         icon: const Icon(Icons.add_circle_outline),
                         label: Text(context.l10n.shiftScreenCashIn),
                       ),
+                      if (ShiftAccess.canRecordCashEvents(me))
                       OutlinedButton.icon(
                         style: _outlinedHoverStyle,
                         onPressed: () => _showCashEventDialog(
@@ -230,6 +238,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         icon: const Icon(Icons.remove_circle_outline),
                         label: Text(context.l10n.shiftScreenCashOut),
                       ),
+                      if (forceClose || ShiftAccess.canCloseOwnShift(me))
                       ElevatedButton.icon(
                         key: ValueKey(forceClose ? 'force-close-shift' : 'close-shift'),
                         style: ButtonStyle(
@@ -671,13 +680,39 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
+              final amount = double.tryParse(amountCtl.text) ?? 0;
+              final reason = reasonCtl.text.trim();
+              // A reason is always sent (the server requires one for every cash event).
+              if (reason.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.l10n.shiftScreenReasonRequired)),
+                );
+                return;
+              }
               try {
-                await ref.read(cashEventProvider.notifier).createForShift(
-                      shiftId: shiftId,
-                      type: type,
-                      amount: double.tryParse(amountCtl.text) ?? 0,
-                      reason: reasonCtl.text.trim(),
-                    );
+                // Cash going out above the store's limit needs a manager. The limit comes from the server (GET /api/auth/me),
+                // and the till asks in AUDIT mode too.
+                final needsApproval = type == CashEventType.cashOut &&
+                    ApprovalRules.cashOutNeedsApproval(
+                        ref.read(currentUserProvider), ref.read(storePolicyProvider), amount);
+                await ApprovalCoordinator.run<void>(
+                  (tokens) => ref.read(cashEventProvider.notifier).createForShift(
+                        shiftId: shiftId,
+                        type: type,
+                        amount: amount,
+                        reason: reason,
+                        approvalToken: tokens.isEmpty ? null : tokens.first,
+                      ),
+                  upfront: needsApproval
+                      ? [
+                          ApprovalRequest(
+                            actionType: 'CASH_EVENT_OVERLIMIT',
+                            targetId: shiftId,
+                            amount: ApprovalRules.round2(amount),
+                          ),
+                        ]
+                      : const [],
+                );
                 if (mounted) Navigator.of(context).pop();
               } catch (e) {
                 if (!mounted) return;
@@ -685,7 +720,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                   SnackBar(
                     content: Text(
                       context.l10n.shiftScreenSaveCashEventFailed(
-                        e.toString(),
+                        apiErrorText(context, e),
                       ),
                     ),
                   ),

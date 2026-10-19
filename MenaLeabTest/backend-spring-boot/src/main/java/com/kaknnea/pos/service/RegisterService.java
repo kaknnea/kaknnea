@@ -105,6 +105,11 @@ public class RegisterService {
 
     /** The store a register belongs to. */
     @Transactional(readOnly = true)
+    /** The register's store id, or null when there is no such register (never throws, so callers can authorize first). */
+    public Long storeIdOrNull(Long registerId) {
+        return registerRepository.findById(registerId).map(r -> r.getStore().getId()).orElse(null);
+    }
+
     public Long storeIdOf(Long registerId) {
         return registerRepository.findById(registerId).orElseThrow(() -> new ApiException("Register not found"))
                 .getStore().getId();

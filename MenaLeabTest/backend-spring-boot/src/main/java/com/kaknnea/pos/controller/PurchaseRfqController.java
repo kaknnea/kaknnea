@@ -18,37 +18,37 @@ public class PurchaseRfqController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public List<PurchasingWorkflowDtos.PurchaseRfqResponse> list() {
         return purchasingWorkflowService.listPurchaseRfqs();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.PurchaseRfqResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getPurchaseRfq(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseRfqResponse create(@Valid @RequestBody PurchasingWorkflowDtos.PurchaseRfqRequest request) {
         return purchasingWorkflowService.createPurchaseRfq(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseRfqResponse update(@PathVariable Long id, @Valid @RequestBody PurchasingWorkflowDtos.PurchaseRfqRequest request) {
         return purchasingWorkflowService.updatePurchaseRfq(id, request);
     }
 
     @PostMapping("/{id}/{action}")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseRfqResponse transition(@PathVariable Long id, @PathVariable String action) {
         return purchasingWorkflowService.transitionPurchaseRfq(id, action);
     }
 
     @PostMapping("/{id}/convert-to-po")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseOrderResponse convertToPurchaseOrder(@PathVariable Long id) {
         return purchasingWorkflowService.convertRfqToPurchaseOrder(id);
     }

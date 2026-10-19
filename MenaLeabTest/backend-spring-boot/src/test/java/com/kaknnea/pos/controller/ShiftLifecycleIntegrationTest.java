@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -45,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  * (recount), audit, CLOSE_SHIFT, and that none of it changes the expected-cash figure.
  */
 @SpringBootTest
+@ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -67,7 +69,7 @@ class ShiftLifecycleIntegrationTest {
     private Category category;
 
     private static RequestPostProcessor as(String email, String... authorities) {
-        return user(email).authorities(Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList());
+        return user(email).authorities(Arrays.stream(com.kaknnea.pos.testsupport.TestAuthorities.expand(authorities)).map(SimpleGrantedAuthority::new).toList());
     }
 
     @BeforeEach

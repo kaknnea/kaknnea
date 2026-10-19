@@ -43,7 +43,7 @@ import com.kaknnea.pos.repository.UnitRepository;
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
-@WithMockUser(username = "cashier@kaknnea.local", authorities = { "ROLE_CASHIER", "PERM_POS_SALE" })
+@WithMockUser(username = "cashier@kaknnea.local", authorities = { "ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT" })
 class PosCatalogPagingIntegrationTest {
 
     private static final TypeReference<List<Map<String, Object>>> PRODUCT_LIST = new TypeReference<>() {

@@ -9,7 +9,11 @@ import 'core/models/auth_models.dart';
 import 'core/navigation/app_navigation_keys.dart';
 import 'core/providers/auth_provider.dart';
 import 'core/providers/language_provider.dart';
+import 'core/providers/me_provider.dart';
+import 'core/services/approval_coordinator.dart';
+import 'core/widgets/approval_dialog.dart';
 import 'core/providers/main_color_provider.dart';
+import 'core/providers/store_context_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/utils/khmer_text_scaler.dart';
 import 'features/pos/providers/catalog_refresh_provider.dart';
@@ -51,8 +55,23 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
     ref.watch(qrOrderEventsProvider);
     ref.watch(orderNotificationsProvider);
     ref.watch(catalogRefreshProvider);
+    // The signed-in user's permitted stores are loaded for the whole session, so an action that needs a store (opening
+    // a shift) does not find them still loading; it is rebuilt empty on logout and on an account switch.
+    ref.watch(storeContextProvider);
     // A 401 from any request clears the session and returns to login.
     ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
+    // 401 SESSION_REVOKED: the server ended this session on purpose (role or password changed, account switched off). Say so on
+    // the login screen, and leave whatever page was open.
+    ApiService.onSessionRevoked = () {
+      ref.read(sessionEndedNoticeProvider.notifier).state = true;
+      appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
+    // 403 FORBIDDEN: the user's rights may have changed on the server: re-read them (GET /api/auth/me).
+    ApiService.onForbidden = () => ref.read(permissionSyncProvider).refreshNow();
+    // Manager approvals (void, refund, discount above the limit, price override, large cash-out) open this dialog.
+    ApprovalCoordinator.prompt = showApprovalDialogOnRoot;
+    // Permissions follow the server: GET /api/auth/me on start, after sign-in and every few minutes.
+    ref.watch(permissionSyncLifecycleProvider);
 
     return MaterialApp(
       title: 'KAKNNEA POS',

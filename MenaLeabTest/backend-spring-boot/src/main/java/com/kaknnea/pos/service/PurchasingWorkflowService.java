@@ -5,6 +5,7 @@ import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
+import com.kaknnea.pos.security.StoreAccessService;
 import com.kaknnea.pos.util.DocumentNumberUtil;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.JoinType;
@@ -29,12 +30,74 @@ import java.util.List;
 @Service
 public class PurchasingWorkflowService {
     private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Phnom_Penh");
+    /** The column sizes of supplier_invoices.invoice_number and .notes. */
+    private static final int MAX_INVOICE_NUMBER_LENGTH = 120;
+    private static final int MAX_INVOICE_NOTES_LENGTH = 255;
+    /** The unique index of V158: one invoice number per supplier. */
+    static final String INVOICE_NUMBER_UNIQUE_INDEX = "uk_supplier_invoices_supplier_number";
+    /** What the client is told when a number is taken - found by the application check or by the unique index. */
+    public static final String INVOICE_NUMBER_TAKEN = "This supplier already has a bill with this invoice number";
+
+    /**
+     * True only if {@code failure} (or something it was caused by) is the database refusing a second bill with the same
+     * number for a supplier - the unique index of V158 - and nothing else: any other constraint, any other database
+     * error and any other exception answer false. Called AFTER the transaction has ended (rolled back), by the web layer.
+     */
+    public static boolean isInvoiceNumberConflict(Throwable failure) {
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < 12; depth++, cause = cause.getCause()) {
+            String message = cause.getMessage();
+            if (cause instanceof java.sql.SQLException && message != null && message.contains("Duplicate entry")
+                    && message.contains(INVOICE_NUMBER_UNIQUE_INDEX)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The CHECK constraint of V159: an invoice number is not empty and has no leading or trailing character 0-32. */
+    static final String INVOICE_NUMBER_CANONICAL_CHECK = "chk_supplier_invoices_number_canonical";
+    /** MySQL's vendor error code for a violated CHECK constraint (ER_CHECK_CONSTRAINT_VIOLATED). */
+    private static final int MYSQL_CHECK_CONSTRAINT_VIOLATED = 3819;
+    /**
+     * The constraint name as a whole identifier: not preceded or followed by another identifier character, so a longer
+     * name that merely starts or ends with it (chk_supplier_invoices_number_canonical_v2) does not match. It does not
+     * depend on how the server quotes the name in its message ('name' on MySQL 8.0/8.4/9.x as observed).
+     */
+    private static final java.util.regex.Pattern INVOICE_NUMBER_CANONICAL_CHECK_NAME = java.util.regex.Pattern.compile(
+            "(?<![A-Za-z0-9_$])" + java.util.regex.Pattern.quote(INVOICE_NUMBER_CANONICAL_CHECK) + "(?![A-Za-z0-9_$])");
+    /** What the client is told when the database refuses a number that is empty or starts/ends with whitespace. */
+    public static final String INVOICE_NUMBER_NOT_CANONICAL = "Invoice number cannot be empty or start or end with whitespace.";
+
+    /**
+     * True only if {@code failure} (or something it was caused by) is MySQL refusing a row because of the V159 CHECK
+     * constraint on the invoice number: a {@link java.sql.SQLException} whose vendor error code is exactly 3819 AND whose
+     * message names {@value #INVOICE_NUMBER_CANONICAL_CHECK} as a whole identifier (a longer name that merely begins or
+     * ends with it does not count). Any other error code, any other constraint, any other
+     * database error and any other exception answer false. Called AFTER the transaction has ended (rolled back), by the
+     * web layer. The application trims every number it stores, so this only fires for a path that bypassed that.
+     */
+    public static boolean isInvoiceNumberFormatViolation(Throwable failure) {
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < 12; depth++, cause = cause.getCause()) {
+            String message = cause.getMessage();
+            if (cause instanceof java.sql.SQLException sqlFailure
+                    && sqlFailure.getErrorCode() == MYSQL_CHECK_CONSTRAINT_VIOLATED
+                    && message != null && INVOICE_NUMBER_CANONICAL_CHECK_NAME.matcher(message).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
     private final PurchaseRfqRepository purchaseRfqRepository;
     private final UserRepository userRepository;
     private final StoreRepository storeRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
+    private final PurchaseOrderLineRepository purchaseOrderLineRepository;
+    private final StoreAccessService storeAccess;
     private final GoodsReceiptRepository goodsReceiptRepository;
     private final SupplierInvoiceRepository supplierInvoiceRepository;
     private final SupplierPaymentRepository supplierPaymentRepository;
@@ -52,6 +115,8 @@ public class PurchasingWorkflowService {
             UserRepository userRepository,
             StoreRepository storeRepository,
             PurchaseOrderRepository purchaseOrderRepository,
+            PurchaseOrderLineRepository purchaseOrderLineRepository,
+            StoreAccessService storeAccess,
             GoodsReceiptRepository goodsReceiptRepository,
             SupplierInvoiceRepository supplierInvoiceRepository,
             SupplierPaymentRepository supplierPaymentRepository,
@@ -67,6 +132,8 @@ public class PurchasingWorkflowService {
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
+        this.purchaseOrderLineRepository = purchaseOrderLineRepository;
+        this.storeAccess = storeAccess;
         this.goodsReceiptRepository = goodsReceiptRepository;
         this.supplierInvoiceRepository = supplierInvoiceRepository;
         this.supplierPaymentRepository = supplierPaymentRepository;
@@ -308,15 +375,91 @@ public class PurchasingWorkflowService {
         return toGoodsReceiptResponse(receipt);
     }
 
+    /**
+     * Posts a goods receipt against an approved / partially received purchase order.
+     *
+     * <p>Lock order (every step is taken before the next, and nothing is written before the last):
+     * <ol>
+     *   <li>the order's store is read as a scalar and authorized ({@link StoreAccessService#requireStoreAccess}) - the
+     *       order itself is NOT loaded yet, so the locking read below returns a fresh row;
+     *   <li>the purchase-order row, then its lines (by line id) - serializes every receipt of the same order, so two
+     *       receipts cannot both spend the same outstanding quantity; status and quantities are validated on what
+     *       these locking reads return;
+     *   <li>every product the receipt touches, in ASCENDING product id, each product row followed by its stock row in
+     *       the order's store - the order the sale, transfer, production, conversion and legacy purchase writers use;
+     *       a missing stock row is created under its product's lock.
+     * </ol>
+     * The receipt store is the PURCHASE ORDER's store; a request that names a different one is refused. There is no
+     * default store. One goods receipt may name a purchase-order line only once.
+     */
     @Transactional
     public PurchasingWorkflowDtos.GoodsReceiptResponse createGoodsReceipt(
             PurchasingWorkflowDtos.GoodsReceiptRequest request) {
-        PurchaseOrder order = purchaseOrderRepository.findById(request.getPurchaseOrderId())
+        Long orderStoreId = purchaseOrderRepository.findStoreIdById(request.getPurchaseOrderId())
+                .orElseThrow(() -> new ApiException("Purchase order not found"));
+        // Authorize before anything is locked or written: a store the caller may not use is a 403.
+        Store store = storeAccess.requireStoreAccess(orderStoreId);
+        if (request.getStoreId() != null && !request.getStoreId().equals(orderStoreId)) {
+            throw new ApiException("Goods receipt store must be the purchase order's store");
+        }
+        PurchaseOrder order = purchaseOrderRepository.findByIdForUpdate(request.getPurchaseOrderId())
                 .orElseThrow(() -> new ApiException("Purchase order not found"));
         if (!List.of("APPROVED", "PARTIALLY_RECEIVED").contains(order.getStatus())) {
             throw new ApiException("Only approved purchase orders can be received");
         }
-        Store store = resolveStore(request.getStoreId(), order.getStore().getId());
+        if (request.getLines() == null || request.getLines().isEmpty()) {
+            throw new ApiException("Add at least one goods receipt line");
+        }
+        List<PurchaseOrderLine> orderLines = purchaseOrderLineRepository.findByPurchaseOrderIdForUpdate(order.getId());
+        java.util.Map<Long, PurchaseOrderLine> orderLinesById = new java.util.LinkedHashMap<>();
+        for (PurchaseOrderLine orderLine : orderLines) {
+            orderLinesById.put(orderLine.getId(), orderLine);
+        }
+
+        // Validate EVERY requested line against the locked, current quantities before anything is changed.
+        List<PurchaseOrderLine> targets = new ArrayList<>();
+        java.util.Set<Long> seenOrderLines = new java.util.HashSet<>();
+        for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
+            if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Received quantity must be greater than zero");
+            }
+            QuantityMath.requireDocumentQuantity(lineRequest.getQuantity(), "Received quantity");
+            if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException("Unit cost cannot be negative");
+            }
+            PurchaseOrderLine orderLine = lineRequest.getPurchaseOrderLineId() == null ? null
+                    : orderLinesById.get(lineRequest.getPurchaseOrderLineId());
+            if (orderLine == null) {
+                throw new ApiException("Purchase order line not found");
+            }
+            QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Received quantity",
+                    ProductUnitRules.stockAllowsFraction(orderLine.getProduct()));
+            if (!seenOrderLines.add(orderLine.getId())) {
+                // Two lines naming the same order line would each be checked against the same outstanding quantity.
+                throw new ApiException("A purchase order line can appear only once in a goods receipt");
+            }
+            BigDecimal openQty = orderLine.getOrderedQuantity().subtract(orderLine.getReceivedQuantity());
+            if (lineRequest.getQuantity().compareTo(openQty) > 0) {
+                throw new ApiException("Received quantity exceeds open quantity");
+            }
+            targets.add(orderLine);
+        }
+
+        // Product row, then its stock row, in ascending product id - each distinct product once.
+        java.util.Map<Long, Product> lockedProducts = new java.util.TreeMap<>();
+        java.util.Map<Long, StockItem> lockedStock = new java.util.HashMap<>();
+        for (PurchaseOrderLine orderLine : targets) {
+            lockedProducts.putIfAbsent(orderLine.getProduct().getId(), orderLine.getProduct());
+        }
+        for (Long productId : lockedProducts.keySet()) {
+            Product product = productRepository.findByIdForUpdate(productId)
+                    .orElseThrow(() -> new ApiException("Product not found"));
+            lockedProducts.put(productId, product);
+            StockItem stockItem = stockItemRepository.findByProductIdAndStoreIdForUpdate(productId, store.getId())
+                    .orElseGet(() -> newStockItem(store, product));
+            lockedStock.put(productId, stockItem);
+        }
+
         GoodsReceipt receipt = new GoodsReceipt();
         receipt.setPurchaseOrder(order);
         receipt.setSupplier(order.getSupplier());
@@ -325,25 +468,10 @@ public class PurchasingWorkflowService {
         receipt.setNotes(request.getNotes());
         receipt.setReceivedAt(Instant.now());
         receipt.setLines(new ArrayList<>());
-        if (request.getLines() == null || request.getLines().isEmpty()) {
-            throw new ApiException("Add at least one goods receipt line");
-        }
         BigDecimal total = BigDecimal.ZERO;
-        for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
-            if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new ApiException("Received quantity must be greater than zero");
-            }
-            if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
-                throw new ApiException("Unit cost cannot be negative");
-            }
-            PurchaseOrderLine orderLine = order.getLines().stream()
-                    .filter(line -> line.getId().equals(lineRequest.getPurchaseOrderLineId()))
-                    .findFirst()
-                    .orElseThrow(() -> new ApiException("Purchase order line not found"));
-            BigDecimal openQty = orderLine.getOrderedQuantity().subtract(orderLine.getReceivedQuantity());
-            if (lineRequest.getQuantity().compareTo(openQty) > 0) {
-                throw new ApiException("Received quantity exceeds open quantity");
-            }
+        for (int i = 0; i < request.getLines().size(); i++) {
+            PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest = request.getLines().get(i);
+            PurchaseOrderLine orderLine = targets.get(i);
             GoodsReceiptLine receiptLine = new GoodsReceiptLine();
             receiptLine.setGoodsReceipt(receipt);
             receiptLine.setPurchaseOrderLine(orderLine);
@@ -360,11 +488,11 @@ public class PurchasingWorkflowService {
         for (GoodsReceiptLine receiptLine : saved.getLines()) {
             PurchaseOrderLine orderLine = receiptLine.getPurchaseOrderLine();
             orderLine.setReceivedQuantity(orderLine.getReceivedQuantity().add(receiptLine.getReceivedQuantity()));
-            receiveIntoStock(store, orderLine.getProduct(), receiptLine.getReceivedQuantity(),
-                    receiptLine.getUnitCost(),
-                    "GRN #" + saved.getId());
+            Long productId = orderLine.getProduct().getId();
+            applyReceiptToStock(lockedStock.get(productId), store, lockedProducts.get(productId),
+                    receiptLine.getReceivedQuantity(), receiptLine.getUnitCost(), "GRN #" + saved.getId());
         }
-        updatePurchaseOrderReceiptStatus(order);
+        updatePurchaseOrderReceiptStatus(order, orderLines);
         purchaseOrderRepository.save(order);
         purchaseActivityService.log("GRN", saved.getId(), "POST", "Goods receipt posted for PO #" + order.getId());
         purchaseActivityService.log("PO", order.getId(), "RECEIVE", "Goods receipt posted: GRN #" + saved.getId());
@@ -398,12 +526,17 @@ public class PurchasingWorkflowService {
     @Transactional
     public PurchasingWorkflowDtos.SupplierInvoiceResponse createSupplierInvoice(
             PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
+        // A bill with no goods receipt receives its stock now. Everything that must be locked and checked for that - the
+        // purchase order, its lines, the products, the stock rows - is locked and checked FIRST, before the bill is
+        // built or saved, so the plain reads below return the freshly locked rows (the persistence context already
+        // holds them) and nothing is written until every check has passed. null: the bill receives nothing.
+        DirectReceiptPlan plan = lockAndPlanDirectReceipt(request);
         SupplierInvoice invoice = new SupplierInvoice();
-        applySupplierInvoice(invoice, request);
+        applySupplierInvoice(invoice, request, null);
         recalculateSupplierInvoiceBalanceAndStatus(invoice);
         SupplierInvoice saved = supplierInvoiceRepository.save(invoice);
-        if (shouldReceiveOnInvoiceSubmit(saved)) {
-            receiveInvoiceIntoStock(saved);
+        if (plan != null && shouldReceiveOnInvoiceSubmit(saved)) {
+            receiveInvoiceIntoStock(saved, plan);
             saved = supplierInvoiceRepository.save(saved);
         }
         purchaseActivityService.log("BILL", saved.getId(), "CREATE", "Supplier bill created");
@@ -419,13 +552,15 @@ public class PurchasingWorkflowService {
             PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
         SupplierInvoice invoice = supplierInvoiceRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        // Authorize the bill's CURRENT store before anything about it (its status, its lines) is acted on.
+        Store currentStore = authorizeInvoiceStore(invoice);
         if (List.of("PAID", "VOID").contains(invoice.getStatus())) {
             throw new ApiException("Paid or void supplier invoices cannot be edited");
         }
         if (invoice.isStockApplied() && invoice.getGoodsReceipt() == null) {
             throw new ApiException("Direct-received supplier bills cannot be edited after posting");
         }
-        applySupplierInvoice(invoice, request);
+        applySupplierInvoice(invoice, request, currentStore);
         if (invoice.getPaidAmount() == null) {
             invoice.setPaidAmount(BigDecimal.ZERO);
         }
@@ -442,6 +577,7 @@ public class PurchasingWorkflowService {
     public PurchasingWorkflowDtos.SupplierInvoiceResponse voidSupplierInvoice(Long id) {
         SupplierInvoice invoice = supplierInvoiceRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        authorizeInvoiceStore(invoice);
         if ("VOID".equalsIgnoreCase(invoice.getStatus())) {
             return toSupplierInvoiceResponse(invoice);
         }
@@ -459,6 +595,7 @@ public class PurchasingWorkflowService {
     public void deleteSupplierInvoice(Long id) {
         SupplierInvoice invoice = supplierInvoiceRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        authorizeInvoiceStore(invoice);
         ensureSupplierInvoiceCanBeRemoved(invoice);
         reverseDirectSupplierBillStock(invoice, "Delete supplier bill " + invoice.getInvoiceNumber());
         purchaseActivityService.log("BILL", invoice.getId(), "DELETE", "Supplier bill deleted");
@@ -493,6 +630,8 @@ public class PurchasingWorkflowService {
             PurchasingWorkflowDtos.SupplierPaymentRequest request) {
         SupplierInvoice invoice = supplierInvoiceRepository.findById(request.getSupplierInvoiceId())
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        // the payment belongs to the bill's store - the request carries no store of its own to trust
+        authorizeInvoiceStore(invoice);
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Payment amount must be greater than zero");
         }
@@ -527,8 +666,14 @@ public class PurchasingWorkflowService {
         SupplierPayment payment = supplierPaymentRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier payment not found"));
         SupplierInvoice currentInvoice = payment.getSupplierInvoice();
+        Store paymentStore = authorizeInvoiceStore(currentInvoice);
         SupplierInvoice targetInvoice = supplierInvoiceRepository.findById(request.getSupplierInvoiceId())
                 .orElseThrow(() -> new ApiException("Supplier invoice not found"));
+        // a payment may be re-pointed at another bill only inside the same store, and only by someone who may use it
+        Store targetStore = authorizeInvoiceStore(targetInvoice);
+        if (!paymentStore.getId().equals(targetStore.getId())) {
+            throw new ApiException("A supplier payment cannot be moved to a bill of another store");
+        }
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException("Payment amount must be greater than zero");
         }
@@ -564,6 +709,7 @@ public class PurchasingWorkflowService {
         SupplierPayment payment = supplierPaymentRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier payment not found"));
         SupplierInvoice invoice = payment.getSupplierInvoice();
+        authorizeInvoiceStore(invoice);
         reverseSupplierPayment(invoice, payment.getAmount());
         supplierInvoiceRepository.save(invoice);
         purchaseActivityService.log("PAYMENT", payment.getId(), "DELETE", "Supplier payment deleted");
@@ -612,11 +758,13 @@ public class PurchasingWorkflowService {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Return quantity must be greater than zero");
             }
+            QuantityMath.requireDocumentQuantity(lineRequest.getQuantity(), "Return quantity");
             if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ApiException("Unit cost cannot be negative");
             }
             Product product = productRepository.findById(lineRequest.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
+            QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Return quantity", ProductUnitRules.stockAllowsFraction(product));
             PurchaseReturnLine line = new PurchaseReturnLine();
             line.setPurchaseReturn(purchaseReturn);
             line.setProduct(product);
@@ -670,11 +818,13 @@ public class PurchasingWorkflowService {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Ordered quantity must be greater than zero");
             }
+            QuantityMath.requireDocumentQuantity(lineRequest.getQuantity(), "Ordered quantity");
             if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ApiException("Unit cost cannot be negative");
             }
             Product product = productRepository.findById(lineRequest.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
+            QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Ordered quantity", ProductUnitRules.stockAllowsFraction(product));
             if (!product.isPurchasable() || !product.isTrackInventory()) {
                 throw new ApiException(product.getNameEn() + " is not allowed for purchasing");
             }
@@ -712,8 +862,10 @@ public class PurchasingWorkflowService {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Requested quantity must be greater than zero");
             }
+            QuantityMath.requireDocumentQuantity(lineRequest.getQuantity(), "Requested quantity");
             Product product = productRepository.findById(lineRequest.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
+            QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Requested quantity", ProductUnitRules.stockAllowsFraction(product));
             PurchaseRfqLine line = new PurchaseRfqLine();
             line.setPurchaseRfq(rfq);
             line.setProduct(product);
@@ -731,7 +883,24 @@ public class PurchasingWorkflowService {
         rfq.setTotalAmount(subtotal);
     }
 
-    private void applySupplierInvoice(SupplierInvoice invoice, PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
+    /**
+     * @param requiredStore null when creating; when editing, the bill's current store - the bill may not be re-pointed
+     *     at documents of another store (nothing is moved between stores).
+     */
+    private void applySupplierInvoice(SupplierInvoice invoice, PurchasingWorkflowDtos.SupplierInvoiceRequest request,
+            Store requiredStore) {
+        // Shape of the text fields first (reveals nothing about any document). The request DTO is validated by the
+        // controller; these checks cover the same limits for any caller of the service, and nothing is truncated.
+        String invoiceNumber = request.getInvoiceNumber() == null ? "" : request.getInvoiceNumber().trim();
+        if (invoiceNumber.isEmpty()) {
+            throw new ApiException("Invoice number is required");
+        }
+        if (invoiceNumber.length() > MAX_INVOICE_NUMBER_LENGTH) {
+            throw new ApiException("Invoice number cannot be longer than " + MAX_INVOICE_NUMBER_LENGTH + " characters");
+        }
+        if (request.getNotes() != null && request.getNotes().length() > MAX_INVOICE_NOTES_LENGTH) {
+            throw new ApiException("Notes cannot be longer than " + MAX_INVOICE_NOTES_LENGTH + " characters");
+        }
         Supplier supplier = supplierRepository.findById(request.getSupplierId())
                 .orElseThrow(() -> new ApiException("Supplier not found"));
         PurchaseOrder order = request.getPurchaseOrderId() == null ? null
@@ -740,14 +909,6 @@ public class PurchasingWorkflowService {
         GoodsReceipt receipt = request.getGoodsReceiptId() == null ? null
                 : goodsReceiptRepository.findById(request.getGoodsReceiptId())
                         .orElseThrow(() -> new ApiException("Goods receipt not found"));
-        invoice.setSupplier(supplier);
-        invoice.setPurchaseOrder(order);
-        invoice.setGoodsReceipt(receipt);
-        invoice.setInvoiceNumber(request.getInvoiceNumber().trim());
-        invoice.setInvoiceDate(request.getInvoiceDate());
-        invoice.setDueDate(request.getDueDate());
-        invoice.setNotes(request.getNotes());
-        invoice.getLines().clear();
         if (request.getLines() == null || request.getLines().isEmpty()) {
             throw new ApiException("Add at least one supplier invoice line");
         }
@@ -757,18 +918,47 @@ public class PurchasingWorkflowService {
         if (receipt != null && !receipt.getSupplier().getId().equals(supplier.getId())) {
             throw new ApiException("Goods receipt supplier does not match the invoice supplier");
         }
-        Store store = resolveInvoiceStore(request.getStoreId(), order, receipt);
+        // Store: authorized and consistent BEFORE the bill is touched.
+        Store store = resolveAuthorizedInvoiceStore(request.getStoreId(), order, receipt);
+        if (requiredStore != null && !requiredStore.getId().equals(store.getId())) {
+            throw new ApiException("A supplier bill cannot be moved to another store");
+        }
+        // a goods receipt named together with a purchase order must be a receipt OF that order (after the store checks)
+        if (receipt != null && order != null && !receipt.getPurchaseOrder().getId().equals(order.getId())) {
+            throw new ApiException("Goods receipt does not belong to the purchase order of this supplier bill");
+        }
+        // One number per supplier, whatever the store and whatever the status (a VOID bill keeps its number reserved).
+        // Runs after the caller is authorized for the bill's store, so it can't be used to probe another store's bills,
+        // and the answer names nothing about the bill that holds the number. This check gives the friendly early answer;
+        // it is not what guarantees uniqueness: two simultaneous requests can both pass it, and the unique index of V158
+        // on (supplier_id, invoice_number) stops the loser (see isInvoiceNumberConflict and the controller translation).
+        long sameNumber = invoice.getId() == null
+                ? supplierInvoiceRepository.countByNumberForSupplier(supplier.getId(), invoiceNumber)
+                : supplierInvoiceRepository.countByNumberForSupplierExcluding(supplier.getId(), invoiceNumber, invoice.getId());
+        if (sameNumber > 0) {
+            throw new ApiException(INVOICE_NUMBER_TAKEN);
+        }
+        invoice.setSupplier(supplier);
+        invoice.setPurchaseOrder(order);
+        invoice.setGoodsReceipt(receipt);
+        invoice.setInvoiceNumber(invoiceNumber);
+        invoice.setInvoiceDate(request.getInvoiceDate());
+        invoice.setDueDate(request.getDueDate());
+        invoice.setNotes(request.getNotes());
+        invoice.getLines().clear();
         invoice.setStore(store);
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Invoice quantity must be greater than zero");
             }
+            QuantityMath.requireDocumentQuantity(lineRequest.getQuantity(), "Invoice quantity");
             if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ApiException("Unit cost cannot be negative");
             }
             Product product = productRepository.findById(lineRequest.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
+            QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Invoice quantity", ProductUnitRules.stockAllowsFraction(product));
             SupplierInvoiceLine line = new SupplierInvoiceLine();
             line.setSupplierInvoice(invoice);
             line.setProduct(product);
@@ -784,6 +974,55 @@ public class PurchasingWorkflowService {
         invoice.setTotalAmount(subtotal.add(taxAmount));
         invoice.setPaidAmount(safeAmount(invoice.getPaidAmount()));
         invoice.setOutstandingAmount(invoice.getTotalAmount().subtract(invoice.getPaidAmount()));
+    }
+
+    /**
+     * Every store a new or edited bill names or derives - the requested one, its goods receipt's, its purchase order's -
+     * must be one the caller may use ({@link StoreAccessService#requireStoreAccess}: membership, or the store of a bound
+     * device; a role grants nothing). Authorization comes FIRST (403, no detail about the other documents) and the
+     * consistency rules after it (400). The result is the store the existing rules pick; there is no default store.
+     */
+    private Store resolveAuthorizedInvoiceStore(Long requestedStoreId, PurchaseOrder order, GoodsReceipt receipt) {
+        java.util.TreeSet<Long> named = new java.util.TreeSet<>();
+        if (requestedStoreId != null) {
+            named.add(requestedStoreId);
+        }
+        if (receipt != null) {
+            named.add(receipt.getStore().getId());
+        }
+        if (order != null) {
+            named.add(order.getStore().getId());
+        }
+        if (named.isEmpty()) {
+            throw new ApiException("Store is required for direct supplier bills");
+        }
+        for (Long storeId : named) {
+            storeAccess.requireStoreAccess(storeId);
+        }
+        if (receipt != null && order != null && !receipt.getStore().getId().equals(order.getStore().getId())) {
+            throw new ApiException("Goods receipt and purchase order must belong to the same store");
+        }
+        return resolveInvoiceStore(requestedStoreId, order, receipt);
+    }
+
+    /**
+     * Authorizes the caller for a STORED bill's store and returns it. The bill's own store is authoritative; a legacy bill
+     * without one falls back to its goods receipt's, then its purchase order's, and with none of those it cannot be
+     * authorized at all. A bill whose linked documents sit in another store is refused rather than guessed at.
+     */
+    private Store authorizeInvoiceStore(SupplierInvoice invoice) {
+        Long storeId = invoice.getStore() != null ? invoice.getStore().getId()
+                : invoice.getGoodsReceipt() != null ? invoice.getGoodsReceipt().getStore().getId()
+                : invoice.getPurchaseOrder() != null ? invoice.getPurchaseOrder().getStore().getId() : null;
+        if (storeId == null) {
+            throw new ApiException("Supplier bill has no store, so it cannot be changed. Set its store first.");
+        }
+        Store store = storeAccess.requireStoreAccess(storeId);
+        if ((invoice.getGoodsReceipt() != null && !invoice.getGoodsReceipt().getStore().getId().equals(storeId))
+                || (invoice.getPurchaseOrder() != null && !invoice.getPurchaseOrder().getStore().getId().equals(storeId))) {
+            throw new ApiException("Supplier bill documents belong to different stores");
+        }
+        return store;
     }
 
     private Store resolveInvoiceStore(Long requestedStoreId, PurchaseOrder order, GoodsReceipt receipt) {
@@ -810,30 +1049,178 @@ public class PurchasingWorkflowService {
         return invoice.getGoodsReceipt() == null && !invoice.isStockApplied();
     }
 
-    private void receiveInvoiceIntoStock(SupplierInvoice invoice) {
+    /**
+     * What a direct bill needs, locked and validated, before it writes anything.
+     *
+     * @param store the store the stock goes to
+     * @param order the locked purchase order, or null for a bill with no purchase order
+     * @param orderLines the order's lines, locked, in line-id order (empty without an order)
+     * @param targets for each bill line, in request order, the locked order line it fulfils (null without an order)
+     * @param products the locked products by id
+     * @param stock the locked (or, for a first-ever receipt, new and not yet saved) stock rows by product id
+     */
+    private record DirectReceiptPlan(Store store, PurchaseOrder order, List<PurchaseOrderLine> orderLines,
+            List<PurchaseOrderLine> targets, java.util.Map<Long, Product> products,
+            java.util.Map<Long, StockItem> stock) {
+    }
+
+    /**
+     * For a bill that receives stock (no goods receipt linked): authorizes, locks and validates, writing nothing.
+     *
+     * <p>Lock order - the order {@link #createGoodsReceipt} uses, so the two serialize on the same purchase order and
+     * cannot hold each other's rows: the order's store is read as a scalar and authorized; then the purchase-order row,
+     * then its lines by line id; the bill's lines are checked against those locked rows; then every product in
+     * ASCENDING id, each product row followed by its stock row in the store (a missing stock row is created under its
+     * product's lock). With no purchase order only the product / stock locks apply. Returns null for a bill that has a
+     * goods receipt, which never receives stock itself.
+     */
+    private DirectReceiptPlan lockAndPlanDirectReceipt(PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
+        if (request.getGoodsReceiptId() != null) {
+            return null;
+        }
+        if (request.getLines() == null || request.getLines().isEmpty()) {
+            throw new ApiException("Add at least one supplier invoice line");
+        }
+        Long orderId = request.getPurchaseOrderId();
+        Store store;
+        PurchaseOrder order = null;
+        List<PurchaseOrderLine> orderLines = List.of();
+        if (orderId == null) {
+            if (request.getStoreId() == null) {
+                throw new ApiException("Store is required for direct supplier bills");
+            }
+            store = storeAccess.requireStoreAccess(request.getStoreId());
+        } else {
+            // The order is read as a scalar, NOT loaded: an entity loaded here would be cached with pre-lock state.
+            Long orderStoreId = purchaseOrderRepository.findStoreIdById(orderId)
+                    .orElseThrow(() -> new ApiException("Purchase order not found"));
+            java.util.TreeSet<Long> named = new java.util.TreeSet<>();
+            named.add(orderStoreId);
+            if (request.getStoreId() != null) {
+                named.add(request.getStoreId());
+            }
+            Store orderStore = null;
+            for (Long storeId : named) {
+                Store authorized = storeAccess.requireStoreAccess(storeId);
+                if (storeId.equals(orderStoreId)) {
+                    orderStore = authorized;
+                }
+            }
+            if (request.getStoreId() != null && !request.getStoreId().equals(orderStoreId)) {
+                throw new ApiException("Purchase order store does not match the supplier bill store");
+            }
+            store = orderStore;
+            Supplier supplier = supplierRepository.findById(request.getSupplierId())
+                    .orElseThrow(() -> new ApiException("Supplier not found"));
+            order = purchaseOrderRepository.findByIdForUpdate(orderId)
+                    .orElseThrow(() -> new ApiException("Purchase order not found"));
+            if (!order.getSupplier().getId().equals(supplier.getId())) {
+                throw new ApiException("Purchase order supplier does not match the invoice supplier");
+            }
+            if (!List.of("APPROVED", "PARTIALLY_RECEIVED").contains(order.getStatus())) {
+                throw new ApiException("Only approved purchase orders can be received");
+            }
+            orderLines = purchaseOrderLineRepository.findByPurchaseOrderIdForUpdate(order.getId());
+        }
+
+        // Check every bill line against the locked, current order lines before anything is changed.
+        java.util.Map<Long, PurchaseOrderLine> orderLinesById = new java.util.LinkedHashMap<>();
+        java.util.Map<Long, List<PurchaseOrderLine>> orderLinesByProduct = new java.util.HashMap<>();
+        for (PurchaseOrderLine orderLine : orderLines) {
+            orderLinesById.put(orderLine.getId(), orderLine);
+            orderLinesByProduct.computeIfAbsent(orderLine.getProduct().getId(), k -> new ArrayList<>()).add(orderLine);
+        }
+        List<PurchaseOrderLine> targets = order == null ? null : new ArrayList<>();
+        java.util.Set<Long> namedOrderLines = new java.util.HashSet<>();
+        java.util.Map<Long, BigDecimal> requestedByOrderLine = new java.util.LinkedHashMap<>();
+        java.util.TreeSet<Long> productIds = new java.util.TreeSet<>();
+        for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
+            if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Invoice quantity must be greater than zero");
+            }
+            QuantityMath.requireDocumentQuantity(lineRequest.getQuantity(), "Invoice quantity");
+            if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException("Unit cost cannot be negative");
+            }
+            productIds.add(lineRequest.getProductId());
+            if (order == null) {
+                continue;
+            }
+            PurchaseOrderLine target;
+            if (lineRequest.getPurchaseOrderLineId() != null) {
+                // an exact line: it must be on THIS order, for THIS product, and named only once
+                target = orderLinesById.get(lineRequest.getPurchaseOrderLineId());
+                if (target == null) {
+                    throw new ApiException("Purchase order line not found");
+                }
+                if (!target.getProduct().getId().equals(lineRequest.getProductId())) {
+                    throw new ApiException("Supplier bill line product does not match the purchase order line");
+                }
+                if (!namedOrderLines.add(target.getId())) {
+                    throw new ApiException("A purchase order line can appear only once in a supplier bill");
+                }
+            } else {
+                // no line named: only an unambiguous product match is accepted - never "the first one"
+                List<PurchaseOrderLine> matches = orderLinesByProduct.getOrDefault(lineRequest.getProductId(), List.of());
+                if (matches.isEmpty()) {
+                    throw new ApiException("A supplier bill line is for a product that is not on the purchase order");
+                }
+                if (matches.size() > 1) {
+                    throw new ApiException("The purchase order has several lines for this product; name the purchase order line");
+                }
+                target = matches.get(0);
+            }
+            QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Invoice quantity",
+                    ProductUnitRules.stockAllowsFraction(target.getProduct()));
+            targets.add(target);
+            requestedByOrderLine.merge(target.getId(), lineRequest.getQuantity(), BigDecimal::add);
+        }
+        // the total asked of each order line - however many bill lines name it - against what is still outstanding
+        for (java.util.Map.Entry<Long, BigDecimal> asked : requestedByOrderLine.entrySet()) {
+            PurchaseOrderLine orderLine = orderLinesById.get(asked.getKey());
+            BigDecimal open = orderLine.getOrderedQuantity().subtract(orderLine.getReceivedQuantity());
+            if (asked.getValue().compareTo(open) > 0) {
+                throw new ApiException("Received quantity exceeds open quantity");
+            }
+        }
+
+        // Product row, then its stock row, in ascending product id - each distinct product once.
+        java.util.Map<Long, Product> products = new java.util.HashMap<>();
+        java.util.Map<Long, StockItem> stock = new java.util.HashMap<>();
+        for (Long productId : productIds) {
+            Product product = productRepository.findByIdForUpdate(productId)
+                    .orElseThrow(() -> new ApiException("Product not found"));
+            if (order != null && !(product.isPurchasable() && product.isTrackInventory())) {
+                throw new ApiException(product.getNameEn() + " is not allowed for purchasing");
+            }
+            products.put(productId, product);
+            stock.put(productId, stockItemRepository.findByProductIdAndStoreIdForUpdate(productId, store.getId())
+                    .orElseGet(() -> newStockItem(store, product)));
+        }
+        return new DirectReceiptPlan(store, order, orderLines, targets, products, stock);
+    }
+
+    /** Applies a planned direct receipt: stock, cost and movements per bill line, then the order lines and status. */
+    private void receiveInvoiceIntoStock(SupplierInvoice invoice, DirectReceiptPlan plan) {
         if (invoice.getStore() == null) {
             throw new ApiException("Store is required before receiving a supplier bill into stock");
         }
-        for (SupplierInvoiceLine line : invoice.getLines()) {
-            receiveIntoStock(invoice.getStore(), line.getProduct(), line.getQuantity(), line.getUnitCost(),
-                    "Supplier bill " + invoice.getInvoiceNumber());
+        List<SupplierInvoiceLine> lines = invoice.getLines();
+        for (SupplierInvoiceLine line : lines) {
+            Long productId = line.getProduct().getId();
+            applyReceiptToStock(plan.stock().get(productId), invoice.getStore(), plan.products().get(productId),
+                    line.getQuantity(), line.getUnitCost(), "Supplier bill " + invoice.getInvoiceNumber());
         }
         invoice.setStockApplied(true);
-        PurchaseOrder order = invoice.getPurchaseOrder();
-        if (order == null) {
+        if (plan.order() == null) {
             return;
         }
-        for (SupplierInvoiceLine invoiceLine : invoice.getLines()) {
-            PurchaseOrderLine orderLine = order.getLines().stream()
-                    .filter(line -> line.getProduct().getId().equals(invoiceLine.getProduct().getId()))
-                    .findFirst()
-                    .orElse(null);
-            if (orderLine != null) {
-                orderLine.setReceivedQuantity(orderLine.getReceivedQuantity().add(invoiceLine.getQuantity()));
-            }
+        for (int i = 0; i < lines.size(); i++) {
+            PurchaseOrderLine orderLine = plan.targets().get(i);
+            orderLine.setReceivedQuantity(orderLine.getReceivedQuantity().add(lines.get(i).getQuantity()));
         }
-        updatePurchaseOrderReceiptStatus(order);
-        purchaseOrderRepository.save(order);
+        updatePurchaseOrderReceiptStatus(plan.order(), plan.orderLines());
+        purchaseOrderRepository.save(plan.order());
     }
 
     private void ensureSupplierInvoiceCanBeRemoved(SupplierInvoice invoice) {
@@ -990,29 +1377,31 @@ public class PurchasingWorkflowService {
         return response;
     }
 
-    private void receiveIntoStock(Store store, Product product, BigDecimal quantity, BigDecimal unitCost,
-            String reason) {
-        StockItem stockItem = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
-                .orElseGet(() -> {
-                    StockItem item = new StockItem();
-                    item.setProduct(product);
-                    item.setStore(store);
-                    item.setQuantity(BigDecimal.ZERO);
-                    item.setLowStockThreshold(product.getLowStockThreshold());
-                    return item;
-                });
+    private StockItem newStockItem(Store store, Product product) {
+        StockItem item = new StockItem();
+        item.setProduct(product);
+        item.setStore(store);
+        item.setQuantity(BigDecimal.ZERO);
+        item.setLowStockThreshold(product.getLowStockThreshold());
+        return item;
+    }
+
+    /**
+     * Adds {@code quantity} to {@code stockItem}, folds {@code unitCost} into the product's weighted-average cost
+     * (rounded to 2 decimals) and records the movement. Shared by the goods receipt and the direct supplier bill; both
+     * pass a stock row and a product they have locked ({@link #lockAndPlanDirectReceipt} for the bill).
+     */
+    private void applyReceiptToStock(StockItem stockItem, Store store, Product product, BigDecimal quantity,
+            BigDecimal unitCost, String reason) {
+        // The cost is weighted by the total on hand in ALL stores (one cost per product), read before this receipt is added.
+        BigDecimal onHandBefore = stockItemRepository.totalOnHandLocked(product.getId());
         BigDecimal previousQty = stockItem.getQuantity();
         BigDecimal nextQty = previousQty.add(quantity);
         stockItem.setQuantity(nextQty);
         stockItem.setLowStockThreshold(product.getLowStockThreshold());
         stockItemRepository.save(stockItem);
-        if (nextQty.compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal oldCost = product.getCost() == null ? BigDecimal.ZERO : product.getCost();
-            BigDecimal weightedCost = oldCost.multiply(previousQty).add(unitCost.multiply(quantity))
-                    .divide(nextQty, 2, RoundingMode.HALF_UP);
-            product.setCost(weightedCost);
-            productRepository.save(product);
-        }
+        product.setCost(WeightedAverageCost.fold(productRepository.findCostForUpdate(product.getId()).orElse(product.getCost()), onHandBefore, quantity, unitCost));
+        productRepository.save(product);
         StockMovement movement = new StockMovement();
         movement.setProduct(product);
         movement.setStore(store);
@@ -1052,9 +1441,13 @@ public class PurchasingWorkflowService {
     }
 
     private void updatePurchaseOrderReceiptStatus(PurchaseOrder order) {
-        boolean allReceived = order.getLines().stream()
+        updatePurchaseOrderReceiptStatus(order, order.getLines());
+    }
+
+    private void updatePurchaseOrderReceiptStatus(PurchaseOrder order, List<PurchaseOrderLine> lines) {
+        boolean allReceived = lines.stream()
                 .allMatch(line -> line.getReceivedQuantity().compareTo(line.getOrderedQuantity()) >= 0);
-        boolean anyReceived = order.getLines().stream()
+        boolean anyReceived = lines.stream()
                 .anyMatch(line -> line.getReceivedQuantity().compareTo(BigDecimal.ZERO) > 0);
         if (allReceived) {
             order.setStatus("RECEIVED");

@@ -27,9 +27,9 @@ import java.util.List;
 @RequestMapping("/api/pos/dining-sessions")
 public class DiningSessionController {
     private static final String VIEW =
-            "hasAnyRole('CASHIER','MANAGER','OWNER') or hasAnyAuthority('PERM_DINING_SESSION_VIEW','PERM_DINING_SESSION_MANAGE')";
+            "hasAnyAuthority('PERM_DINING_SESSION_VIEW', 'PERM_DINING_SESSION_MANAGE')";
     private static final String MANAGE =
-            "hasAnyRole('CASHIER','MANAGER','OWNER') or hasAuthority('PERM_DINING_SESSION_MANAGE')";
+            "hasAuthority('PERM_DINING_SESSION_MANAGE')";
     /** Same gate as the single-sale {@code POST /api/pos/sales/{id}/pay} — paying the whole bill is the same cashier action, just at the session level. */
     private static final String PAY = "hasAuthority('PERM_POS_SALE')";
     /** Same gate as the single-sale {@code POST /api/pos/sales/{id}/credit} — converting the whole bill to debt is the same cashier action, just at the session level. */

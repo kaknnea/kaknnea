@@ -20,6 +20,20 @@ public class StoreService {
         return storeRepository.findAll().stream().map(this::toResponse).toList();
     }
 
+    /** Every store, as id + name only, ordered by name - the choices for where a transfer can send stock. */
+    public List<StoreDtos.StoreDestinationResponse> destinations() {
+        return storeRepository.findAll().stream()
+                .sorted(java.util.Comparator.comparing(Store::getName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Store::getId))
+                .map(store -> {
+                    StoreDtos.StoreDestinationResponse response = new StoreDtos.StoreDestinationResponse();
+                    response.setId(store.getId());
+                    response.setName(store.getName());
+                    return response;
+                })
+                .toList();
+    }
+
     public StoreDtos.StoreResponse create(StoreDtos.StoreRequest request) {
         Store store = new Store();
         apply(store, request);

@@ -22,7 +22,7 @@ public class TransferDtos {
 
     @Data
     public static class TransferCreateRequest {
-        @NotNull
+        /** Optional: when absent the caller's single permitted store is used as the source. */
         private Long fromStoreId;
         @NotNull
         private Long toStoreId;

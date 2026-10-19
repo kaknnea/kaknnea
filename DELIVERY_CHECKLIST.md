@@ -375,7 +375,7 @@ ls -lh frontend/dist/
 
 ### Security Checklist
 
-- [ ] Change JWT_SECRET in .env
+- [ ] Set JWT_SECRET in .env to a freshly generated random value (`openssl rand -base64 48`); the app will not start without one
 - [ ] Change database password
 - [ ] Set `SPRING_PROFILES_ACTIVE=production`
 - [ ] Enable HTTPS with Let's Encrypt
@@ -391,7 +391,8 @@ ls -lh frontend/dist/
 DB_NAME=kaknnea_prod
 DB_USER=prod_user
 DB_PASSWORD=SECURE_PASSWORD_32_CHARS_MINIMUM!
-JWT_SECRET=PRODUCTION_SECRET_32_CHARS_MINIMUM!
+# generate with: openssl rand -base64 48   (required, at least 32 bytes, unique per environment)
+JWT_SECRET=<paste-generated-secret-here>
 SPRING_PROFILES_ACTIVE=production
 FRONTEND_BASE_URL=https://pos.yourdomain.com
 ```

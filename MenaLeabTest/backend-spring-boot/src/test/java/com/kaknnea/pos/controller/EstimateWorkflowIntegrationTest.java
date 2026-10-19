@@ -1,5 +1,6 @@
 package com.kaknnea.pos.controller;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @SpringBootTest
+@ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -82,6 +84,7 @@ class EstimateWorkflowIntegrationTest {
         stockItemRepository.save(si);
 
         // Open a shift via API (handles all required fields)
+        SeededUsersStoreAccess.grantAll();
         mockMvc.perform(post("/api/shifts/open")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"storeId\":%d,\"openingCash\":1000}".formatted(s.getId())))
@@ -89,7 +92,7 @@ class EstimateWorkflowIntegrationTest {
     }
 
     @Test @Order(1)
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void createEstimate() throws Exception {
         mockMvc.perform(post("/api/pos/sales/estimates")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -104,7 +107,7 @@ class EstimateWorkflowIntegrationTest {
     }
 
     @Test @Order(2)
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void fullLifecycle() throws Exception {
         String r1 = mockMvc.perform(post("/api/pos/sales/estimates")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -135,7 +138,7 @@ class EstimateWorkflowIntegrationTest {
     }
 
     @Test @Order(3)
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void declineEstimate() throws Exception {
         String r = mockMvc.perform(post("/api/pos/sales/estimates")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -155,7 +158,7 @@ class EstimateWorkflowIntegrationTest {
     }
 
     @Test @Order(4)
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void cannotConvertUnaccepted() throws Exception {
         String r = mockMvc.perform(post("/api/pos/sales/estimates")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -171,7 +174,7 @@ class EstimateWorkflowIntegrationTest {
     }
 
     @Test @Order(5)
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_POS_SALE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void listEstimates() throws Exception {
         mockMvc.perform(get("/api/pos/sales/estimates"))
             .andExpect(status().isOk())

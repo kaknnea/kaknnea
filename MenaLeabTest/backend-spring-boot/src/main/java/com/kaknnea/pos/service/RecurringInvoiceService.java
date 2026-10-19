@@ -67,6 +67,9 @@ public class RecurringInvoiceService {
         }
         template.setOccurrencesCount(0);
         template.setActive(true);
+        if (request.getLines() != null) {
+            requireValidLines(request.getLines());
+        }
         template.setLinesJson(toJson(request.getLines()));
         var saved = templateRepository.save(template);
         log.info("Created recurring invoice template: id={}, name={}, frequency={}",
@@ -78,6 +81,9 @@ public class RecurringInvoiceService {
     public RecurringInvoiceDtos.TemplateResponse update(Long id, RecurringInvoiceDtos.UpdateRequest request) {
         var template = templateRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Recurring template not found"));
+        if (request.getLines() != null) {
+            requireValidLines(request.getLines()); // before any field of the template is changed
+        }
 
         if (request.getName() != null) template.setName(request.getName());
         if (request.getDescription() != null) template.setDescription(request.getDescription());
@@ -334,15 +340,39 @@ public class RecurringInvoiceService {
         try {
             return lines == null ? "[]" : MAPPER.writeValueAsString(lines);
         } catch (Exception e) {
-            return "[]";
+            throw new ApiException("The invoice lines could not be saved");
         }
     }
 
+    /**
+     * The lines of a template that is about to generate an invoice. Strict: unreadable JSON, no lines, a line without a
+     * product, or a quantity that is not positive / has more than 3 decimals / is over the sale-line limit fails clearly
+     * (the template is then not advanced and no sale is created) instead of generating an invoice with no lines.
+     */
     private List<RecurringInvoiceDtos.RecurringLineItem> parseLines(String json) {
+        if (json == null || json.isBlank()) {
+            throw new ApiException("The recurring template has no invoice lines");
+        }
+        List<RecurringInvoiceDtos.RecurringLineItem> lines;
         try {
-            return MAPPER.readValue(json, new TypeReference<List<RecurringInvoiceDtos.RecurringLineItem>>() {});
+            lines = MAPPER.readValue(json, new TypeReference<List<RecurringInvoiceDtos.RecurringLineItem>>() {});
         } catch (Exception e) {
-            return Collections.emptyList();
+            throw new ApiException("The recurring template's invoice lines are unreadable");
+        }
+        if (lines == null || lines.isEmpty()) {
+            throw new ApiException("The recurring template has no invoice lines");
+        }
+        requireValidLines(lines);
+        return lines;
+    }
+
+    /** Every line needs a product and a quantity the sale path will accept (positive, at most 3 decimals, within the limit). */
+    private void requireValidLines(List<RecurringInvoiceDtos.RecurringLineItem> lines) {
+        for (RecurringInvoiceDtos.RecurringLineItem line : lines) {
+            if (line == null || line.getProductId() == null) {
+                throw new ApiException("Every invoice line needs a product");
+            }
+            QuantityMath.requireEntryQuantity(line.getQuantity(), "Line quantity", true, QuantityMath.MAX_SALE_LINE_QUANTITY);
         }
     }
 

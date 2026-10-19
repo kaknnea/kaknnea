@@ -1,7 +1,9 @@
 package com.kaknnea.pos.dto;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -36,6 +38,17 @@ public class ProductDtos {
         private String componentProductNameEn;
         private String componentProductNameKm;
         private BigDecimal componentQuantity;
+    }
+
+    /** The one deliberate way to set the cost of an EXISTING product (see ProductService#adjustCost). */
+    @Data
+    public static class CostAdjustRequest {
+        @NotNull
+        @DecimalMin("0.00")
+        private BigDecimal newCost;
+        @NotBlank
+        @Size(max = 500)
+        private String reason;
     }
 
     @Data
@@ -151,12 +164,16 @@ public class ProductDtos {
         private String saleUnitCode;
         private String saleUnitBaseGroup;
         private BigDecimal saleUnitConversionFactor;
+        /** False only when the product has a sale unit that is whole-number-only (no unit = fractions allowed). */
+        private boolean saleUnitAllowsFraction = true;
         private Long purchaseUnitId;
         private String purchaseUnitCode;
         private Long stockUnitId;
         private String stockUnitCode;
         private String stockUnitBaseGroup;
         private BigDecimal stockUnitConversionFactor;
+        /** False only when the product has a stock unit that is whole-number-only (no unit = fractions allowed). */
+        private boolean stockUnitAllowsFraction = true;
         private BigDecimal stock;
         private BigDecimal availableSaleQty;
         private boolean outOfStock;

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../services/sale_approvals.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -228,8 +229,8 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
     };
 
     final created = widget.heldTicketId != null
-        ? await saleService.updateSale(widget.heldTicketId!, request)
-        : await saleService.createSale(request);
+        ? await updateSaleApproved(ref, widget.heldTicketId!, request)
+        : await createSaleApproved(ref, request);
 
     // The server computes the real total. If it differs from what the cashier
     // was shown, stop and let them review it before any money is taken.

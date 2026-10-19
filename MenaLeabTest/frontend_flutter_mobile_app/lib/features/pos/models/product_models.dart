@@ -100,6 +100,11 @@ class Product {
   final int? stockUnitId;
   final String? stockUnitCode;
 
+  /// Whether quantities of this product's stock / sale unit may carry a fraction (backend `stockUnitAllowsFraction` /
+  /// `saleUnitAllowsFraction`). Older servers do not send them: true, so nothing is blocked client-side.
+  final bool stockUnitAllowsFraction;
+  final bool saleUnitAllowsFraction;
+
   Product({
     required this.id,
     required this.sku,
@@ -136,6 +141,8 @@ class Product {
     this.purchaseUnitCode,
     this.stockUnitId,
     this.stockUnitCode,
+    this.stockUnitAllowsFraction = true,
+    this.saleUnitAllowsFraction = true,
     this.modifierGroups = const [],
   }) : _effectiveTaxRate = effectiveTaxRate;
 
@@ -178,6 +185,8 @@ class Product {
     purchaseUnitCode: json['purchaseUnitCode'] as String?,
     stockUnitId: (json['stockUnitId'] as num?)?.toInt(),
     stockUnitCode: json['stockUnitCode'] as String?,
+    stockUnitAllowsFraction: json['stockUnitAllowsFraction'] as bool? ?? true,
+    saleUnitAllowsFraction: json['saleUnitAllowsFraction'] as bool? ?? true,
     modifierGroups: json['modifierGroups'] is List
         ? (json['modifierGroups'] as List<dynamic>)
               .whereType<Map>()
@@ -281,6 +290,8 @@ class Product {
     String? purchaseUnitCode,
     int? stockUnitId,
     String? stockUnitCode,
+    bool? stockUnitAllowsFraction,
+    bool? saleUnitAllowsFraction,
     List<ModifierGroupResponse>? modifierGroups,
   }) {
     return Product(
@@ -323,6 +334,8 @@ class Product {
       purchaseUnitCode: purchaseUnitCode ?? this.purchaseUnitCode,
       stockUnitId: stockUnitId ?? this.stockUnitId,
       stockUnitCode: stockUnitCode ?? this.stockUnitCode,
+      stockUnitAllowsFraction: stockUnitAllowsFraction ?? this.stockUnitAllowsFraction,
+      saleUnitAllowsFraction: saleUnitAllowsFraction ?? this.saleUnitAllowsFraction,
       modifierGroups: modifierGroups ?? this.modifierGroups,
     );
   }

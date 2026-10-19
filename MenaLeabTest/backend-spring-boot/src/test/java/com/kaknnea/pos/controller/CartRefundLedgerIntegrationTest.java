@@ -29,6 +29,7 @@ import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.UUID;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
  * REFUND_CASH on the shift that processed the refund; a non-cash refund never touches the drawer.
  */
 @SpringBootTest
+@ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -80,13 +82,13 @@ class CartRefundLedgerIntegrationTest {
     private Customer customer;
 
     private static RequestPostProcessor as(String email, String... authorities) {
-        return user(email).authorities(Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList());
+        return user(email).authorities(Arrays.stream(com.kaknnea.pos.testsupport.TestAuthorities.expand(authorities)).map(SimpleGrantedAuthority::new).toList());
     }
 
     @BeforeEach
     void setUp() throws Exception {
-        john = as("cashier@kaknnea.local", "ROLE_CASHIER", "PERM_POS_SALE", "PERM_POS_REFUND");
-        mary = as("accountant@kaknnea.local", "ROLE_CASHIER", "PERM_POS_SALE", "PERM_POS_REFUND");
+        john = as("cashier@kaknnea.local", "ROLE_CASHIER", "PERM_POS_SALE");
+        mary = as("accountant@kaknnea.local", "ROLE_CASHIER", "PERM_POS_SALE");
         boss = as("owner@kaknnea.local", "ROLE_OWNER", "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_SETTINGS_MANAGE",
                 "PERM_REPORTS_VIEW", "PERM_POS_REFUND");
         BusinessSettings settings = businessSettingsRepository.findFirstByOrderByIdAsc().orElseGet(BusinessSettings::new);
@@ -132,6 +134,7 @@ class CartRefundLedgerIntegrationTest {
     }
 
     private long openShift(RequestPostProcessor who, Long reg) throws Exception {
+        SeededUsersStoreAccess.grantAll();
         String body = mockMvc.perform(post("/api/shifts/open").with(who).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100,\"registerId\":%d}".formatted(reg)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -357,9 +360,9 @@ class CartRefundLedgerIntegrationTest {
     void refundsCannotAddUpToMoreThanWasPaid() throws Exception {
         long pay = cartPayment("CASH");
         refundCart(managerOnB(), regA, pay, "3", null).andExpect(status().isOk());
-        refundCart(managerOnB(), regA, pay, "3", null).andExpect(status().is5xxServerError()); // 3 + 3 > 5
+        refundCart(managerOnB(), regA, pay, "3", null).andExpect(status().isForbidden()); // a refusal: 403 FORBIDDEN, no longer a 500 // 3 + 3 > 5
         refundCart(managerOnB(), regA, pay, "2", null).andExpect(status().isOk());              // 3 + 2 = 5: fully refunded
-        refundCart(managerOnB(), regA, pay, "1", null).andExpect(status().is5xxServerError()); // already fully refunded
+        refundCart(managerOnB(), regA, pay, "1", null).andExpect(status().isForbidden()); // a refusal: 403 FORBIDDEN, no longer a 500 // already fully refunded
         String a = x(shiftA);
         assertEquals(-5.0, n(a, "$.refunds.cashRefunds"), 0.001);
         assertEquals(100.0, n(a, "$.cashDrawer.expectedCash"), 0.001);
@@ -369,7 +372,7 @@ class CartRefundLedgerIntegrationTest {
     @Test
     void anUnknownRefundMethodIsRefusedAndNothingChanges() throws Exception {
         long pay = cartPayment("CASH");
-        refundCart(managerOnB(), regA, pay, "2", "GOLD").andExpect(status().is5xxServerError());
+        refundCart(managerOnB(), regA, pay, "2", "GOLD").andExpect(status().isForbidden()); // a refusal: 403 FORBIDDEN, no longer a 500
         String a = x(shiftA);
         assertEquals(0, eventCount(shiftA, "REFUND_CASH"));
         assertEquals(0.0, n(a, "$.refunds.totalRefunds"), 0.001);

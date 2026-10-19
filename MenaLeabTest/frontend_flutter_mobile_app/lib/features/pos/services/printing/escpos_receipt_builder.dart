@@ -8,6 +8,7 @@ import '../../../../core/utils/print_perf.dart';
 import 'printer_profile.dart';
 import 'receipt_bitmap_renderer.dart';
 import 'receipt_view_model.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// Blank lines fed before the cutter fires. The auto-cutter blade sits a fixed
 /// distance below the print head (~15mm), so the last printed row has to be
@@ -331,7 +332,7 @@ class EscPosReceiptBuilder {
             }
             heading();
             for (final l in group.lines) {
-              item(l.name, l.qty.toStringAsFixed(0), [
+              item(l.name, formatQuantity(l.qty), [
                 if (l.modifierSummary != null && l.modifierSummary!.isNotEmpty)
                   l.modifierSummary!,
                 if (l.note != null && l.note!.isNotEmpty) l.note!,
@@ -348,7 +349,7 @@ class EscPosReceiptBuilder {
           }
           heading();
           for (final l in group.lines) {
-            item(l.name, l.qty.toStringAsFixed(0), [
+            item(l.name, formatQuantity(l.qty), [
               if (l.modifierSummary != null && l.modifierSummary!.isNotEmpty)
                 l.modifierSummary!,
               if (l.note != null && l.note!.isNotEmpty) l.note!,
@@ -358,7 +359,7 @@ class EscPosReceiptBuilder {
       } else {
         heading();
         for (final l in receipt.lines) {
-          item(l.name, l.qty.toStringAsFixed(0), [
+          item(l.name, formatQuantity(l.qty), [
             if (l.modifierSummary != null && l.modifierSummary!.isNotEmpty)
               l.modifierSummary!,
             if (l.note != null && l.note!.isNotEmpty) l.note!,
@@ -441,7 +442,7 @@ class EscPosReceiptBuilder {
     void printLine(ReceiptLineViewModel l) {
       line(l.name, role: PrintTextRole.itemName);
       row(
-        '  ${l.qty.toStringAsFixed(0)} x ${receipt.fmt(l.unitPrice)}',
+        '  ${formatQuantity(l.qty)} x ${receipt.fmt(l.unitPrice)}',
         receipt.fmt(l.lineTotal),
         role: PrintTextRole.itemName,
       );

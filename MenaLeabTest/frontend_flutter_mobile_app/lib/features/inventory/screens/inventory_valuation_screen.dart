@@ -14,6 +14,8 @@ import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/store_gate.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// Read-only report: current stock-on-hand value per product, plus a
 /// grand total — mirrors InventoryDtos.StockValuationResponse exactly
@@ -37,9 +39,7 @@ class _InventoryValuationScreenState
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(inventoryValuationProvider.notifier).loadReport(),
-    );
+    // The report is loaded by the StoreGate once a store is selected (see build).
   }
 
   @override
@@ -73,9 +73,7 @@ class _InventoryValuationScreenState
           (i) => [
             i.productName,
             i.sku,
-            i.stock.toStringAsFixed(
-              i.stock.truncateToDouble() == i.stock ? 0 : 2,
-            ),
+            formatQuantity(i.stock),
             formatAmount(i.cost, currencyCode),
             formatAmount(i.totalValue, currencyCode),
           ],
@@ -196,14 +194,18 @@ class _InventoryValuationScreenState
           ),
         ],
       ),
-      body: SafeArea(
-        child: state.when(
-          data: (report) {
-            if (report == null) return const AdminListSkeletonBody();
-            return _buildContent(report);
-          },
-          loading: () => const AdminListSkeletonBody(),
-          error: (e, _) => _buildErrorState('$e'),
+      body: StoreGate(
+        onStoreReady: () =>
+            ref.read(inventoryValuationProvider.notifier).loadReport(),
+        builder: (context, store) => SafeArea(
+          child: state.when(
+            data: (report) {
+              if (report == null) return const AdminListSkeletonBody();
+              return _buildContent(report);
+            },
+            loading: () => const AdminListSkeletonBody(),
+            error: (e, _) => _buildErrorState('$e'),
+          ),
         ),
       ),
     );
@@ -537,9 +539,7 @@ class _InventoryValuationScreenState
               SizedBox(
                 width: 70,
                 child: Text(
-                  item.stock.toStringAsFixed(
-                    item.stock.truncateToDouble() == item.stock ? 0 : 2,
-                  ),
+                  formatQuantity(item.stock),
                   textAlign: TextAlign.right,
                   style: const TextStyle(fontSize: 13),
                 ),

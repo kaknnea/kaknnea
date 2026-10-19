@@ -15,7 +15,7 @@ import java.time.OffsetDateTime;
 @Slf4j
 @RestController
 @RequestMapping("/api/payments")
-@PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'OWNER')")
+@PreAuthorize("hasAuthority('PERM_POS_SALE')")
 public class PaymentController {
 
     @Autowired
@@ -39,7 +39,7 @@ public class PaymentController {
      * Create a new payment for a cart
      */
     @PostMapping
-    @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER')")
+    @PreAuthorize("hasAuthority('PERM_PAYMENT_PROCESS')")
     public ResponseEntity<PaymentDtos.PaymentResponse> createPayment(
             @RequestBody PaymentDtos.CreatePaymentRequest request) {
         try {
@@ -68,7 +68,7 @@ public class PaymentController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_VOID_SALE')")
     public ResponseEntity<PaymentDtos.PaymentResponse> updatePayment(
             @PathVariable Long id,
             @RequestBody PaymentDtos.UpdatePaymentRequest request) {
@@ -83,7 +83,7 @@ public class PaymentController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_VOID_SALE')")
     public ResponseEntity<PaymentDtos.PaymentResponse> deletePayment(
             @PathVariable Long id,
             @RequestParam(required = false) String reason) {
@@ -131,7 +131,7 @@ public class PaymentController {
      * Process payment (authorize and capture)
      */
     @PostMapping("/{id}/process")
-    @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER')")
+    @PreAuthorize("hasAuthority('PERM_PAYMENT_PROCESS')")
     public ResponseEntity<PaymentDtos.PaymentResponse> processPayment(
             @PathVariable Long id,
             @RequestBody PaymentDtos.ProcessPaymentRequest request) {
@@ -152,7 +152,7 @@ public class PaymentController {
      * Refund payment
      */
     @PostMapping("/{id}/refund")
-    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_POS_REFUND')")
     public ResponseEntity<PaymentDtos.PaymentResponse> refundPayment(
             @PathVariable Long id,
             @RequestBody PaymentDtos.RefundPaymentRequest request) {
@@ -163,7 +163,8 @@ public class PaymentController {
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             log.error("Error refunding payment", e);
-            throw new RuntimeException("Failed to refund payment: " + e.getMessage());
+            // A refusal, not a server fault: 403 with the standard body (code FORBIDDEN), as the role guard it replaced would have.
+            throw new com.kaknnea.pos.exception.ActionForbiddenException("Failed to refund payment: " + e.getMessage());
         }
     }
 
@@ -187,7 +188,7 @@ public class PaymentController {
      * Get daily payments
      */
     @GetMapping("/daily")
-    @PreAuthorize("hasAnyRole('MANAGER', 'OWNER')")
+    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
     public ResponseEntity<PaymentDtos.PaymentListResponse> getDailyPayments() {
         try {
             log.info("Fetching daily payments");

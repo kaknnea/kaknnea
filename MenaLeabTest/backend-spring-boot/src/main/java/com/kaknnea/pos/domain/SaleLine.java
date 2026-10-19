@@ -23,7 +23,7 @@ public class SaleLine {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false, precision = 18, scale = 2)
+    @Column(nullable = false, precision = 22, scale = 3)
     private BigDecimal quantity;
 
     @Column(name = "unit_price", nullable = false, precision = 18, scale = 2)
@@ -62,10 +62,10 @@ public class SaleLine {
     @Column(name = "tax_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
-    @Column(name = "refunded_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "refunded_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal refundedQuantity = BigDecimal.ZERO;
 
-    @Column(name = "delivered_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "delivered_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal deliveredQuantity = BigDecimal.ZERO;
 
     /**
@@ -81,7 +81,7 @@ public class SaleLine {
     @Column(name = "cost_price_at_sale", precision = 18, scale = 4)
     private BigDecimal costPriceAtSale;
 
-    @Column(name = "stock_deducted_quantity", nullable = false, precision = 18, scale = 2)
+    @Column(name = "stock_deducted_quantity", nullable = false, precision = 22, scale = 3)
     private BigDecimal stockDeductedQuantity = BigDecimal.ZERO;
 
     @Column(name = "line_note", length = 500)

@@ -17,12 +17,10 @@ public class ExpenseCategoryController {
     private final ExpenseService expenseService;
 
     private static final String READ_ACCESS =
-        "hasRole('OWNER') or hasRole('ADMIN') or hasRole('ACCOUNTANT') or hasRole('MANAGER') " +
-        "or hasAuthority('PERM_EXPENSE_MANAGE') or hasAuthority('PERM_ADMIN')";
+        "hasAuthority('PERM_EXPENSE_MANAGE')";
 
     private static final String WRITE_ACCESS =
-        "hasRole('OWNER') or hasRole('ADMIN') or hasRole('MANAGER') " +
-        "or hasAuthority('PERM_EXPENSE_MANAGE') or hasAuthority('PERM_ADMIN')";
+        "hasAuthority('PERM_EXPENSE_MANAGE')";
 
     @GetMapping
     @PreAuthorize(READ_ACCESS)

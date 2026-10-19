@@ -1,5 +1,6 @@
 package com.kaknnea.pos.dto;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -30,8 +31,10 @@ public class InventoryDtos {
     public static class StockAdjustRequest {
         @NotNull
         private Long productId;
+        /** Signed delta; zero is rejected in the service. */
         @NotNull
         private BigDecimal quantity;
+        /** Optional: when absent the caller's single permitted store is used (see StoreAccessService#resolveStoreId). */
         private Long storeId;
         private String reason;
     }
@@ -41,7 +44,9 @@ public class InventoryDtos {
         @NotNull
         private Long productId;
         @NotNull
+        @DecimalMin(value = "0", inclusive = false)
         private BigDecimal quantity;
+        /** Optional: when absent the caller's single permitted store is used (StoreAccessService#resolveStoreId). */
         private Long storeId;
         private String reason;
     }
@@ -79,11 +84,13 @@ public class InventoryDtos {
     public static class InventoryCountEntryRequest {
         @NotNull
         private LocalDate snapshotDate;
-        @NotNull
+        /** Optional: when absent the caller's single permitted store is used (StoreAccessService#resolveStoreId). */
         private Long storeId;
         @NotNull
         private Long snapshotId;
+        /** 0 is a valid physical count; negative is not. */
         @NotNull
+        @DecimalMin("0")
         private BigDecimal countedQuantity;
         private String notes;
     }
@@ -92,7 +99,7 @@ public class InventoryDtos {
     public static class InventoryCountPostRequest {
         @NotNull
         private LocalDate snapshotDate;
-        @NotNull
+        /** Optional: when absent the caller's single permitted store is used (StoreAccessService#resolveStoreId). */
         private Long storeId;
     }
 
@@ -102,9 +109,19 @@ public class InventoryDtos {
         private Long productId;
         private String productNameEn;
         private String productNameKm;
+        /** The system quantity when the count was started (the snapshot). */
         private BigDecimal expectedQuantity;
+        /** The system quantity when the physical count was submitted; null until the line is counted. */
+        private BigDecimal expectedAtCount;
         private BigDecimal countedQuantity;
+        private Instant countedAt;
+        private String countedBy;
+        /** counted - expectedAtCount; null until counted. */
         private BigDecimal varianceQuantity;
+        /** The correction added to stock when posted; null until posted. */
+        private BigDecimal appliedVariance;
+        private Instant postedAt;
+        private String postedBy;
         private String countStatus;
         private String notes;
     }

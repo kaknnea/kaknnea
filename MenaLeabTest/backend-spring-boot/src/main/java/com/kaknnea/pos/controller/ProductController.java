@@ -19,7 +19,7 @@ public class ProductController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
     public Page<ProductDtos.ProductResponse> search(@RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Boolean active,
@@ -35,7 +35,7 @@ public class ProductController {
     }
 
     @GetMapping("/pos-catalog")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
     public java.util.List<ProductDtos.ProductResponse> posCatalog(@RequestParam(required = false) Long storeId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
@@ -47,15 +47,14 @@ public class ProductController {
     }
 
     @GetMapping("/inventory-catalog")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE') or hasRole('ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')")
     public java.util.List<ProductDtos.ProductResponse> inventoryCatalog(@RequestParam(required = false) Long storeId) {
         return productService.inventoryCatalog(storeId);
     }
 
     @GetMapping("/purchasable-catalog")
     @PreAuthorize(
-            "hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE') " +
-            "or hasAnyRole('OWNER', 'MANAGER', 'ACCOUNTANT', 'ADMIN')"
+            "hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')"
     )
     public java.util.List<ProductDtos.ProductResponse> purchasableCatalog(@RequestParam(required = false) Long storeId) {
         return productService.purchasableCatalog(storeId);
@@ -85,7 +84,7 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_POS_SALE') or hasRole('ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
     public ProductDtos.ProductResponse getById(@PathVariable Long id) {
         return productService.getById(id);
     }
@@ -95,6 +94,13 @@ public class ProductController {
     public ProductDtos.ProductResponse update(@PathVariable Long id,
             @Valid @RequestBody ProductDtos.ProductRequest request) {
         return productService.update(id, request);
+    }
+
+    @PutMapping("/{id}/cost")
+    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    public ProductDtos.ProductResponse adjustCost(@PathVariable Long id,
+            @Valid @RequestBody ProductDtos.CostAdjustRequest request) {
+        return productService.adjustCost(id, request);
     }
 
     @DeleteMapping("/{id}")

@@ -301,6 +301,9 @@ class _UnitFormScreenState extends ConsumerState<_UnitFormScreen> {
   late final TextEditingController _groupCtl;
   late final TextEditingController _factorCtl;
   bool _isBaseUnit = true;
+
+  /// null = untouched on a new unit: the server then picks the default for the group (COUNT = whole-only).
+  bool? _allowsFraction;
   int? _baseUnitId;
   bool _active = true;
   bool _saving = false;
@@ -318,6 +321,7 @@ class _UnitFormScreenState extends ConsumerState<_UnitFormScreen> {
       text: u == null ? '1' : '${u.conversionFactor}',
     );
     _isBaseUnit = u?.baseUnit ?? true;
+    _allowsFraction = u?.allowsFraction;
     _baseUnitId = u?.baseUnitId;
     _active = u?.active ?? true;
     _groupCtl.addListener(() => setState(() {})); // re-filter base-unit picker
@@ -373,6 +377,7 @@ class _UnitFormScreenState extends ConsumerState<_UnitFormScreen> {
             ? 1
             : double.parse(_factorCtl.text.trim()),
         'active': _active,
+        if (_allowsFraction != null) 'allowsFraction': _allowsFraction,
       };
 
       if (widget.unit != null) {
@@ -512,6 +517,14 @@ class _UnitFormScreenState extends ConsumerState<_UnitFormScreen> {
                   : null,
             ),
             const SizedBox(height: 16),
+            SwitchListTile(
+              value: _allowsFraction ??
+                  (_groupCtl.text.trim().toUpperCase() != 'COUNT'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.unitAllowsFractionTitle),
+              subtitle: Text(context.l10n.unitAllowsFractionSubtitle),
+              onChanged: (v) => setState(() => _allowsFraction = v),
+            ),
             SwitchListTile(
               value: _isBaseUnit,
               contentPadding: EdgeInsets.zero,

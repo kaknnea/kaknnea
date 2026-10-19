@@ -16,6 +16,10 @@ class ProductState {
   final int totalCount;
   final String? error;
 
+  /// Set when loading a LATER page failed: the pages already loaded stay, [hasMore] stays true so the user can retry,
+  /// and nothing retries by itself. Cleared by the next successful page or a fresh load.
+  final String? loadMoreError;
+
   const ProductState({
     this.products = const [],
     this.isLoading = false,
@@ -24,6 +28,7 @@ class ProductState {
     this.currentPage = 0,
     this.totalCount = 0,
     this.error,
+    this.loadMoreError,
   });
 
   ProductState copyWith({
@@ -34,6 +39,9 @@ class ProductState {
     int? currentPage,
     int? totalCount,
     String? error,
+    String? loadMoreError,
+    bool clearError = false,
+    bool clearLoadMoreError = false,
   }) {
     return ProductState(
       products: products ?? this.products,
@@ -42,7 +50,8 @@ class ProductState {
       hasMore: hasMore ?? this.hasMore,
       currentPage: currentPage ?? this.currentPage,
       totalCount: totalCount ?? this.totalCount,
-      error: error ?? this.error,
+      error: clearError ? null : (error ?? this.error),
+      loadMoreError: clearLoadMoreError ? null : (loadMoreError ?? this.loadMoreError),
     );
   }
 }
@@ -149,7 +158,8 @@ class ProductNotifier extends StateNotifier<ProductState> {
 
     state = state.copyWith(
       isLoading: true,
-      error: null,
+      clearError: true,
+      clearLoadMoreError: true,
       currentPage: 0,
       hasMore: true,
       // A loadMore still in flight is about to be discarded as stale (see
@@ -171,13 +181,19 @@ class ProductNotifier extends StateNotifier<ProductState> {
       );
     } catch (e) {
       if (requestId != _requestId) return;
-      state = state.copyWith(isLoading: false, error: e.toString());
+      // A first page that failed has no next page: leaving hasMore true made every caller that pages until hasMore is
+      // false (Item Management) re-request forever.
+      state = state.copyWith(isLoading: false, hasMore: false, error: e.toString());
     }
   }
 
   /// Loads the next page and appends products. Called on scroll-to-bottom.
-  Future<void> loadMore() async {
-    if (state.isLoadingMore || !state.hasMore) return;
+  ///
+  /// Returns false when the page could not be loaded (the failure is in [ProductState.loadMoreError]) or the request
+  /// was superseded by a newer load, so a caller that pages in a loop must stop; true otherwise (also when there was
+  /// nothing to do).
+  Future<bool> loadMore() async {
+    if (state.isLoadingMore || !state.hasMore) return true;
 
     final requestId = _requestId;
     state = state.copyWith(isLoadingMore: true);
@@ -186,7 +202,7 @@ class ProductNotifier extends StateNotifier<ProductState> {
 
     try {
       final list = await _fetch(page: nextPage, size: size);
-      if (requestId != _requestId) return;
+      if (requestId != _requestId) return false;
       final existingIds = state.products.map((p) => p.id).toSet();
       final updatedProducts = [
         ...state.products,
@@ -198,10 +214,13 @@ class ProductNotifier extends StateNotifier<ProductState> {
         hasMore: _moreAfter(list.length, size),
         currentPage: nextPage,
         totalCount: updatedProducts.length,
+        clearLoadMoreError: true,
       );
+      return true;
     } catch (e) {
-      if (requestId != _requestId) return;
-      state = state.copyWith(isLoadingMore: false);
+      if (requestId != _requestId) return false;
+      state = state.copyWith(isLoadingMore: false, loadMoreError: e.toString());
+      return false;
     }
   }
 

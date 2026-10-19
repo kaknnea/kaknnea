@@ -1,28 +1,30 @@
 import '../models/auth_models.dart';
+import 'permissions.dart';
 
 /// Who is offered the shift-approval screen (pending counts, approve / recount).
 ///
-/// Mirrors the backend's `/api/shifts/pending-approval` and decision endpoints
-/// (OWNER, MANAGER, ADMIN, or `PERM_SHIFT_MANAGE`); the backend still checks
-/// every call, and a decision also needs a MANAGER/OWNER's credentials.
+/// Mirrors the backend's `/api/shifts/pending-approval` and decision endpoints (`SHIFT_MANAGE`); the backend still checks every
+/// call, and a decision also needs a manager's credentials. Permissions only.
 class ShiftAccess {
   const ShiftAccess._();
 
-  static bool canDecideShifts(User? user) {
-    if (user == null) return false;
-    if (user.roles.any(const {'OWNER', 'MANAGER', 'ADMIN'}.contains)) return true;
-    final perms = user.permissions ?? const <String>[];
-    return perms.contains('SHIFT_MANAGE') || perms.contains('PERM_SHIFT_MANAGE');
-  }
+  static bool canDecideShifts(User? user) => Permissions.has(user, 'SHIFT_MANAGE');
 
-  /// A MANAGER / OWNER may confirm with their own e-mail; anyone else types a manager's.
-  static bool isManagerOrOwner(User? user) =>
-      user != null && user.roles.any(const {'OWNER', 'MANAGER'}.contains);
+  /// True when the user may approve a shift decision with their own e-mail (they hold `SHIFT_MANAGE`);
+  /// anyone else types a manager's.
+  static bool isManagerOrOwner(User? user) => Permissions.has(user, 'SHIFT_MANAGE');
 
   /// Force-close: closing a shift another cashier opened. Offered only to those the backend lets manage any
-  /// shift (the same group as [canDecideShifts]); the backend re-checks it and a MANAGER / OWNER's credentials
+  /// shift (the same group as [canDecideShifts]); the backend re-checks it and a manager's credentials
   /// are still required.
   static bool canForceClose(User? user) => canDecideShifts(user);
+
+  /// Open a shift on the bound register (`SHIFT_OPEN`) / close one's own shift (`SHIFT_CLOSE`).
+  static bool canOpenShift(User? user) => Permissions.has(user, 'SHIFT_OPEN');
+  static bool canCloseOwnShift(User? user) => Permissions.has(user, 'SHIFT_CLOSE');
+
+  /// Cash in / cash out / open drawer (`CASH_EVENT`).
+  static bool canRecordCashEvents(User? user) => Permissions.has(user, 'CASH_EVENT');
 
   /// True when the shift was opened by someone other than [user]. Unknown opener = treated as their own
   /// (the plain Close Shift; the backend decides).

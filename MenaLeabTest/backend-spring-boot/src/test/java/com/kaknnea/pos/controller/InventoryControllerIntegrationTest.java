@@ -35,6 +35,20 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class InventoryControllerIntegrationTest {
 
+    // Store-scoped inventory trusts only a device bound to a register of that store (P2C-3A): these tests act as
+    // the terminal of the store they use.
+    @Autowired private com.kaknnea.pos.repository.DeviceRepository terminalDevices;
+    @Autowired private com.kaknnea.pos.repository.RegisterRepository terminalRegisters;
+    @Autowired private com.kaknnea.pos.repository.StoreRepository terminalStores;
+    private StoreTerminals terminalSupport;
+
+    private String terminal(long storeId) {
+        if (terminalSupport == null) {
+            terminalSupport = new StoreTerminals(terminalDevices, terminalRegisters, terminalStores);
+        }
+        return terminalSupport.forStore(storeId);
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -109,13 +123,13 @@ class InventoryControllerIntegrationTest {
     @Test
     @WithMockUser(authorities = "PERM_INVENTORY_MANAGE")
     void stockEndpoints_areStoreAware() throws Exception {
-        mockMvc.perform(get("/api/inventory/stocks").param("storeId", storeOne.getId().toString()))
+        mockMvc.perform(get("/api/inventory/stocks").param("storeId", storeOne.getId().toString()).header(StoreTerminals.HEADER, terminal(storeOne.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].storeId").value(storeOne.getId()))
                 .andExpect(jsonPath("$[0].quantity").value(7.0));
 
-        mockMvc.perform(post("/api/inventory/stocks/in")
+        mockMvc.perform(post("/api/inventory/stocks/in").header(StoreTerminals.HEADER, terminal(storeTwo.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "productId", trackedProduct.getId(),
@@ -131,7 +145,7 @@ class InventoryControllerIntegrationTest {
     @Test
     @WithMockUser(authorities = "PERM_INVENTORY_MANAGE")
     void movements_normalizeLegacyTypesAndSnapshotIsPerStore() throws Exception {
-        mockMvc.perform(post("/api/inventory/stocks/adjust")
+        mockMvc.perform(post("/api/inventory/stocks/adjust").header(StoreTerminals.HEADER, terminal(storeOne.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "productId", trackedProduct.getId(),
@@ -141,18 +155,18 @@ class InventoryControllerIntegrationTest {
                         ))))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/inventory/movements").param("storeId", storeOne.getId().toString()))
+        mockMvc.perform(get("/api/inventory/movements").param("storeId", storeOne.getId().toString()).header(StoreTerminals.HEADER, terminal(storeOne.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].movementType").value("ADJUSTMENT"))
                 .andExpect(jsonPath("$[0].storeName").value(storeOne.getName()));
 
         LocalDate snapshotDate = LocalDate.of(2026, 3, 8);
-        mockMvc.perform(post("/api/inventory/snapshots")
+        mockMvc.perform(post("/api/inventory/snapshots").header(StoreTerminals.HEADER, terminal(storeOne.getId()))
                         .param("date", snapshotDate.toString())
                         .param("storeId", storeOne.getId().toString()))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/inventory/snapshots")
+        mockMvc.perform(post("/api/inventory/snapshots").header(StoreTerminals.HEADER, terminal(storeOne.getId()))
                         .param("date", snapshotDate.toString())
                         .param("storeId", storeOne.getId().toString()))
                 .andExpect(status().isBadRequest());

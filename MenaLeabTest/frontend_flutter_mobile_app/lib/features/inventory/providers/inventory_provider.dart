@@ -1,6 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../../../core/services/api_service.dart';
 import '../models/inventory_models.dart';
+import '../models/transfer_destination.dart';
 import '../services/inventory_service.dart';
+
+/// Called when a store-dependent LOAD comes back 403: re-reads the user's stores once (see
+/// StoreContextNotifier.revalidateAfterForbidden) so a revoked store is dropped from the selection.
+typedef ForbiddenHandler = Future<void> Function();
+
+bool _isForbidden(Object error) =>
+    error is ApiException && error.statusCode == 403;
 
 // ─────────────────────────────────────────────────────────────
 // Stock Adjustments / Movements Provider
@@ -14,30 +24,62 @@ final movementsProvider =
       AsyncValue<List<StockMovementEntry>>
     >((ref) {
       final service = ref.watch(inventoryServiceProvider);
-      return MovementsNotifier(service);
+      // Rebuilt (empty) when the store changes and on logout / account switch.
+      ref.watch(sessionUserIdProvider);
+      final storeId = ref.watch(selectedStoreIdProvider);
+      // Captured now: the handler may run after this provider has been rebuilt, when `ref` can no longer be used.
+      final storeContext = ref.read(storeContextProvider.notifier);
+      return MovementsNotifier(
+        service,
+        storeId,
+        storeContext.revalidateAfterForbidden,
+      );
     });
 
 class MovementsNotifier
     extends StateNotifier<AsyncValue<List<StockMovementEntry>>> {
   final InventoryService _service;
+  final int? _storeId;
+  final ForbiddenHandler? _onForbidden;
 
-  MovementsNotifier(this._service) : super(const AsyncValue.loading());
+  MovementsNotifier(this._service, this._storeId, [this._onForbidden])
+    : super(const AsyncValue.loading());
 
-  Future<void> load({int? productId, int? storeId}) async {
+  /// Loads the selected store's movements. With no selected store nothing is requested.
+  Future<void> load({int? productId}) async {
+    final storeId = _storeId;
+    if (storeId == null) return;
     try {
       state = const AsyncValue.loading();
       final list = await _service.getMovements(
         productId: productId,
         storeId: storeId,
       );
+      if (!mounted) return;
       state = AsyncValue.data(list);
     } catch (e, st) {
+      if (_isForbidden(e)) await _onForbidden?.call();
+      if (!mounted) return;
       state = AsyncValue.error(e, st);
     }
   }
 
-  Future<void> createAdjustment(StockAdjustmentRequest request) async {
-    await _service.createAdjustment(request);
+  /// Records a manual adjustment in the selected store.
+  Future<void> createAdjustment({
+    required int productId,
+    required double quantity,
+    String? reason,
+  }) async {
+    final storeId = _storeId;
+    if (storeId == null) throw const StoreNotSelectedException();
+    await _service.createAdjustment(
+      StockAdjustmentRequest(
+        productId: productId,
+        quantity: quantity,
+        storeId: storeId,
+        reason: reason,
+      ),
+    );
     await load();
   }
 }
@@ -50,40 +92,58 @@ final inventoryCountProvider =
       ref,
     ) {
       final service = ref.watch(inventoryServiceProvider);
-      return InventoryCountNotifier(service);
+      // Rebuilt (empty) when the store changes and on logout / account switch.
+      ref.watch(sessionUserIdProvider);
+      final storeId = ref.watch(selectedStoreIdProvider);
+      // Captured now: the handler may run after this provider has been rebuilt, when `ref` can no longer be used.
+      final storeContext = ref.read(storeContextProvider.notifier);
+      return InventoryCountNotifier(
+        service,
+        storeId,
+        storeContext.revalidateAfterForbidden,
+      );
     });
 
 class InventoryCountNotifier
     extends StateNotifier<AsyncValue<InventoryCount?>> {
   final InventoryService _service;
+  final int? _storeId;
+  final ForbiddenHandler? _onForbidden;
   String _snapshotDate = _today();
-  int _storeId = defaultInventoryStoreId;
 
-  InventoryCountNotifier(this._service) : super(const AsyncValue.data(null));
+  InventoryCountNotifier(this._service, this._storeId, [this._onForbidden])
+    : super(const AsyncValue.data(null));
+
+  /// The selected store, or [StoreNotSelectedException]: no count request is ever made without one.
+  int _requireStore() => _storeId ?? (throw const StoreNotSelectedException());
 
   static String _today() => DateTime.now().toIso8601String().split('T').first;
 
   String get snapshotDate => _snapshotDate;
 
-  Future<void> load({String? snapshotDate, int? storeId}) async {
+  Future<void> load({String? snapshotDate}) async {
     _snapshotDate = snapshotDate ?? _snapshotDate;
-    _storeId = storeId ?? _storeId;
+    final storeId = _storeId;
+    if (storeId == null) return; // no selected store: nothing is requested
     try {
       state = const AsyncValue.loading();
-      final count = await _service.getCount(_snapshotDate, storeId: _storeId);
+      final count = await _service.getCount(_snapshotDate, storeId: storeId);
+      if (!mounted) return;
       state = AsyncValue.data(count);
     } catch (e, st) {
+      if (_isForbidden(e)) await _onForbidden?.call();
+      if (!mounted) return;
       state = AsyncValue.error(e, st);
     }
   }
 
+  // The three actions below let a failure propagate: the screen catches it and
+  // shows the backend's message, and the lines already loaded stay exactly as
+  // they were (nothing is marked posted/counted locally before the server
+  // confirms). Only a successful call reloads the count from the backend.
   Future<void> startCount() async {
-    try {
-      await _service.startCount(_snapshotDate, storeId: _storeId);
-      await load();
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    await _service.startCount(_snapshotDate, storeId: _requireStore());
+    await load();
   }
 
   Future<void> recordEntry({
@@ -91,27 +151,19 @@ class InventoryCountNotifier
     required double countedQuantity,
     String? notes,
   }) async {
-    try {
-      await _service.recordCountEntry(
-        snapshotDate: _snapshotDate,
-        storeId: _storeId,
-        snapshotId: snapshotId,
-        countedQuantity: countedQuantity,
-        notes: notes,
-      );
-      await load();
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    await _service.recordCountEntry(
+      snapshotDate: _snapshotDate,
+      storeId: _requireStore(),
+      snapshotId: snapshotId,
+      countedQuantity: countedQuantity,
+      notes: notes,
+    );
+    await load();
   }
 
   Future<void> post() async {
-    try {
-      await _service.postCount(_snapshotDate, storeId: _storeId);
-      await load();
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    await _service.postCount(_snapshotDate, storeId: _requireStore());
+    await load();
   }
 }
 
@@ -121,6 +173,7 @@ class InventoryCountNotifier
 final suppliersProvider =
     StateNotifierProvider<SuppliersNotifier, AsyncValue<List<Supplier>>>((ref) {
       final service = ref.watch(inventoryServiceProvider);
+      ref.watch(sessionUserIdProvider); // reset on logout / account switch
       return SuppliersNotifier(service);
     });
 
@@ -164,6 +217,7 @@ final purchaseOrdersProvider =
       AsyncValue<List<PurchaseOrder>>
     >((ref) {
       final service = ref.watch(inventoryServiceProvider);
+      ref.watch(sessionUserIdProvider); // reset on logout / account switch
       return PurchaseOrdersNotifier(service);
     });
 
@@ -218,6 +272,21 @@ class PurchaseOrdersNotifier
 }
 
 // ─────────────────────────────────────────────────────────────
+// Transfer destinations (the "To store" picker of a new transfer)
+// ─────────────────────────────────────────────────────────────
+/// Every store a transfer can send to - id + name from `GET /api/stores/destinations`. It is its own list because the
+/// destination does not have to be one of the user's stores (a warehouse sends to branches it has no membership in);
+/// choosing one here grants nothing, and the SOURCE store is still checked against the user's memberships.
+///
+/// Loading, an empty list, a refusal (403) and any other failure are the states of the [AsyncValue]; `invalidate` re-asks.
+/// Dropped on logout / account switch and when nothing watches it, so a previous user's list is never shown.
+final transferDestinationsProvider =
+    FutureProvider.autoDispose<List<TransferDestination>>((ref) {
+      ref.watch(sessionUserIdProvider);
+      return ref.watch(inventoryServiceProvider).getTransferDestinations();
+    });
+
+// ─────────────────────────────────────────────────────────────
 // Transfer Orders Provider
 // ─────────────────────────────────────────────────────────────
 final transferOrdersProvider =
@@ -226,6 +295,7 @@ final transferOrdersProvider =
       AsyncValue<List<TransferOrder>>
     >((ref) {
       final service = ref.watch(inventoryServiceProvider);
+      ref.watch(sessionUserIdProvider); // reset on logout / account switch
       return TransferOrdersNotifier(service);
     });
 
@@ -270,49 +340,38 @@ final inventoryValuationProvider =
       AsyncValue<InventoryValuationReport?>
     >((ref) {
       final service = ref.watch(inventoryServiceProvider);
-      return InventoryValuationNotifier(service);
+      // Rebuilt (empty) when the store changes and on logout / account switch.
+      ref.watch(sessionUserIdProvider);
+      final storeId = ref.watch(selectedStoreIdProvider);
+      // Captured now: the handler may run after this provider has been rebuilt, when `ref` can no longer be used.
+      final storeContext = ref.read(storeContextProvider.notifier);
+      return InventoryValuationNotifier(
+        service,
+        storeId,
+        storeContext.revalidateAfterForbidden,
+      );
     });
 
 class InventoryValuationNotifier
     extends StateNotifier<AsyncValue<InventoryValuationReport?>> {
   final InventoryService _service;
+  final int? _storeId;
+  final ForbiddenHandler? _onForbidden;
 
-  InventoryValuationNotifier(this._service)
+  InventoryValuationNotifier(this._service, this._storeId, [this._onForbidden])
     : super(const AsyncValue.data(null));
 
   Future<void> loadReport() async {
+    final storeId = _storeId;
+    if (storeId == null) return; // no selected store: nothing is requested
     try {
       state = const AsyncValue.loading();
-      final report = await _service.getValuationReport();
+      final report = await _service.getValuationReport(storeId: storeId);
+      if (!mounted) return;
       state = AsyncValue.data(report);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
-  }
-}
-
-// ─────────────────────────────────────────────────────────────
-// Locations Provider
-// ─────────────────────────────────────────────────────────────
-final locationsProvider =
-    StateNotifierProvider<LocationsNotifier, AsyncValue<List<StoreLocation>>>((
-      ref,
-    ) {
-      final service = ref.watch(inventoryServiceProvider);
-      return LocationsNotifier(service);
-    });
-
-class LocationsNotifier extends StateNotifier<AsyncValue<List<StoreLocation>>> {
-  final InventoryService _service;
-
-  LocationsNotifier(this._service) : super(const AsyncValue.loading());
-
-  Future<void> loadLocations() async {
-    try {
-      state = const AsyncValue.loading();
-      final list = await _service.getLocations();
-      state = AsyncValue.data(list);
-    } catch (e, st) {
+      if (_isForbidden(e)) await _onForbidden?.call();
+      if (!mounted) return;
       state = AsyncValue.error(e, st);
     }
   }

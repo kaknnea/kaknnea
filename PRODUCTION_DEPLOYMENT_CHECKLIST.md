@@ -53,7 +53,7 @@ Current frontend release standard:
   - [ ] `DB_NAME=kaknnea_pos`
   - [ ] `DB_USER=kaknnea`
   - [ ] `DB_PASSWORD=<secure_password>`
-  - [ ] `JWT_SECRET=<32_char_minimum>`
+  - [ ] `JWT_SECRET=<paste-generated-secret-here>` (generate with `openssl rand -base64 48`)
 - [ ] Update `application.yml` for production settings
 - [ ] Configure CORS settings for production domain
 - [ ] Set up email configuration (if needed)

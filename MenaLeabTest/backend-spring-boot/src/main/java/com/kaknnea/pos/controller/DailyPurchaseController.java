@@ -23,12 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class DailyPurchaseController {
 
     private static final String READ_ACCESS =
-            "hasAnyRole('OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT') "
-                    + "or hasAnyAuthority('PERM_INVENTORY_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE', 'PERM_ADMIN')";
+            "hasAnyAuthority('PERM_INVENTORY_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')";
 
     private static final String WRITE_ACCESS =
-            "hasAnyRole('OWNER', 'ADMIN', 'MANAGER') "
-                    + "or hasAnyAuthority('PERM_INVENTORY_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE', 'PERM_ADMIN')";
+            "hasAnyAuthority('PERM_INVENTORY_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')";
 
     private final DailyPurchaseService dailyPurchaseService;
 

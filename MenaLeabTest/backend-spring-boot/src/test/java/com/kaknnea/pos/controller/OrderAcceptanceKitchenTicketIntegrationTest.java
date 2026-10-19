@@ -199,7 +199,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void customerQrOrder_accept_createsKitchenTicketWithTableItemsAndModifiers() throws Exception {
         long saleId = submitCustomerQrOrder();
 
@@ -238,7 +238,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     // yet to drive one through this controller-level test.
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void acceptTwice_neverCreatesASecondKitchenTicket() throws Exception {
         long saleId = submitCustomerQrOrder();
 
@@ -264,7 +264,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void reject_neverCreatesAKitchenTicket() throws Exception {
         long saleId = submitCustomerQrOrder();
 
@@ -281,7 +281,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     // reviewed yet. ──
 
     @Test
-    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void secondQrOrder_afterFirstAccepted_becomesItsOwnSaleAndKitchenTicket() throws Exception {
         long firstSaleId = submitSimpleQrOrder("round-kt-first", product.getId(), 2);
         mockMvc.perform(post("/api/pos/sales/{id}/accept", firstSaleId))
@@ -323,7 +323,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void secondQrOrder_beforeFirstReviewed_stillCreatesItsOwnSale() throws Exception {
         // Every QR submission gets its own Sale now, mirroring
         // WaiterOrderService — a second round submitted before POS has
@@ -350,7 +350,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
      */
     @Test
     @WithMockUser(username = "cashier@kaknnea.local",
-            authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+            authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void tableFreesOnce_afterRejectedOrderAndPaidOrder_bothSettled() throws Exception {
         // payDiningSessionBill (unlike accept/reject) resolves the current
         // actor into a real Shift, so — mirroring
@@ -448,7 +448,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void kitchenTicketList_paged_putsTicketsInPlayFirstOldestFirst_thenDeliveredNewestFirst() throws Exception {
         List<Long> made = createMixedTickets();
         long a = made.get(0), b = made.get(1), c = made.get(2), d = made.get(3);
@@ -461,7 +461,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void kitchenTicketList_paged_stitchesBackToTheUnpagedList_withNothingSkippedOrRepeated() throws Exception {
         List<Long> made = createMixedTickets();
         long a = made.get(0), b = made.get(1), c = made.get(2), d = made.get(3);
@@ -485,7 +485,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void kitchenTicketList_paged_withStatusFilter_onlyReturnsThatStatus() throws Exception {
         List<Long> made = createMixedTickets();
         long b = made.get(1), d = made.get(3);
@@ -498,7 +498,7 @@ class OrderAcceptanceKitchenTicketIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_POS_SALE")
+    @WithMockUser(authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void awaitingKitchen_listsOnlyOpenOrdersThatHaveNoKitchenTicketYet() throws Exception {
         long submitted = submitSimpleQrOrder("round-aw-submitted", product.getId(), 1);
         long accepted = submitSimpleQrOrder("round-aw-accepted", product.getId(), 1);

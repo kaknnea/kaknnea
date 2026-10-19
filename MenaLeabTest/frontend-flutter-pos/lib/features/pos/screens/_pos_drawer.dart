@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/config/app_version.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
-import '../../../core/utils/financial_access.dart';
+import '../../../core/providers/device_register_provider.dart';
+import '../../../core/utils/permissions.dart';
+import '../../../core/models/auth_models.dart';
+import 'drawer_permissions.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import 'drawer_shell.dart';
 
@@ -108,16 +112,20 @@ class PosDrawer extends ConsumerWidget {
     }
   }
 
+  /// The group with only the entries [shows] allows; nothing at all when none is left (a menu with no usable entry is hidden).
+  static List<Widget> _groupIfAny(_Group g, bool Function(String route) shows) {
+    final visible = g.entries.where((e) => shows(e.route)).toList();
+    if (visible.isEmpty) return const <Widget>[];
+    return <Widget>[_GroupTile(_Group(g.id, g.icon, g.title, visible))];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // Owner/Manager-only entries mirror the backend's own role guards, so
-    // staff never see a tile that would 403.
-    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
-    final isManager = roles.contains('OWNER') || roles.contains('MANAGER');
-    // Financial reports follow the backend's REPORTS_VIEW rule, so an accountant sees them too.
-    final canViewFinancial =
-        FinancialAccess.canViewFinancialReports(ref.watch(currentUserProvider));
+    // Every entry is shown by permission only (see DrawerPermissions): staff never see a tile that would 403, and no role
+    // name is looked at.
+    final user = ref.watch(currentUserProvider);
+    bool shows(String route) => DrawerPermissions.canOpen(user, route);
 
     final inventory = _Group(
       'inventory-management',
@@ -150,9 +158,8 @@ class PosDrawer extends ConsumerWidget {
     final receipts =
         _Group('receipts', Icons.receipt_long_rounded, l10n.navReceipts, [
       _Entry(Icons.receipt_long_rounded, l10n.navReceipts, 'receipts'),
-      if (isManager)
-        _Entry(Icons.fact_check_outlined, l10n.posDrawerOrderAuditLog,
-            'order-audit-log'),
+      _Entry(Icons.fact_check_outlined, l10n.posDrawerOrderAuditLog,
+          'order-audit-log'),
     ]);
     final reports =
         _Group('reports', Icons.trending_up_rounded, l10n.navReports, [
@@ -171,21 +178,18 @@ class PosDrawer extends ConsumerWidget {
           'report-sales-by-modifier'),
       _Entry(Icons.discount_rounded, l10n.reportsDiscounts, 'report-discounts'),
       _Entry(Icons.request_quote_rounded, l10n.reportsTaxes, 'report-taxes'),
-      // Financial figures: REPORTS_VIEW (Owner / Manager / Accountant), like the backend's own guard.
-      if (canViewFinancial) ...[
-        _Entry(Icons.trending_up_rounded, l10n.reportsProfitLossTitle,
-            'report-profit-loss'),
-        _Entry(Icons.point_of_sale_rounded, l10n.reportsIncomeTitle,
-            'report-income'),
-        _Entry(
-            Icons.inventory_2_outlined, l10n.reportsCogsTitle, 'report-cogs'),
-        _Entry(Icons.local_shipping_outlined, l10n.reportsPurchaseCostTitle,
-            'report-purchase-cost'),
-        _Entry(
-            Icons.receipt_long_outlined, l10n.financeExpensesTitle, 'expenses'),
-        _Entry(Icons.savings_outlined, l10n.financeOtherIncomeTitle,
-            'other-income'),
-      ],
+      // Income needs REPORTS_VIEW; anything that shows cost (profit, COGS, purchase cost) needs COST_VIEW.
+      _Entry(Icons.trending_up_rounded, l10n.reportsProfitLossTitle,
+          'report-profit-loss'),
+      _Entry(Icons.point_of_sale_rounded, l10n.reportsIncomeTitle,
+          'report-income'),
+      _Entry(Icons.inventory_2_outlined, l10n.reportsCogsTitle, 'report-cogs'),
+      _Entry(Icons.local_shipping_outlined, l10n.reportsPurchaseCostTitle,
+          'report-purchase-cost'),
+      _Entry(
+          Icons.receipt_long_outlined, l10n.financeExpensesTitle, 'expenses'),
+      _Entry(
+          Icons.savings_outlined, l10n.financeOtherIncomeTitle, 'other-income'),
     ]);
     final items = _Group('items', Icons.sell_rounded, l10n.navItems, [
       _Entry(Icons.list_alt_rounded, l10n.posDrawerItemList, 'items'),
@@ -193,8 +197,7 @@ class PosDrawer extends ConsumerWidget {
       _Entry(Icons.category_outlined, l10n.navCategories, 'categories'),
       _Entry(Icons.tune_rounded, l10n.posDrawerModifiers, 'modifiers'),
       _Entry(Icons.straighten_rounded, l10n.posDrawerUnits, 'units'),
-      if (isManager)
-        _Entry(Icons.percent_rounded, l10n.posDrawerDiscounts, 'discounts'),
+      _Entry(Icons.percent_rounded, l10n.posDrawerDiscounts, 'discounts'),
     ]);
     final employees =
         _Group('employees', Icons.assignment_ind, l10n.posDrawerEmployees, [
@@ -237,37 +240,46 @@ class PosDrawer extends ConsumerWidget {
                 padding: EdgeInsets.zero,
                 children: [
                   gap,
-                  _NavTile(
-                    _Entry(
-                        Icons.dashboard_rounded, l10n.posDrawerRegister, 'pos'),
-                  ),
-                  _NavTile(
-                    _Entry(Icons.history_rounded, l10n.posDrawerHeldTickets,
-                        'open-tickets'),
-                  ),
-                  _GroupTile(inventory),
-                  _GroupTile(receipts),
-                  _GroupTile(reports),
-                  _GroupTile(items),
-                  _GroupTile(employees),
+                  if (shows('pos'))
+                    _NavTile(
+                      _Entry(Icons.dashboard_rounded, l10n.posDrawerRegister,
+                          'pos'),
+                    ),
+                  if (shows('open-tickets'))
+                    _NavTile(
+                      _Entry(Icons.history_rounded, l10n.posDrawerHeldTickets,
+                          'open-tickets'),
+                    ),
+                  ..._groupIfAny(inventory, shows),
+                  ..._groupIfAny(receipts, shows),
+                  ..._groupIfAny(reports, shows),
+                  ..._groupIfAny(items, shows),
+                  ..._groupIfAny(employees, shows),
                   divider,
-                  _GroupTile(customers),
-                  _GroupTile(tables),
-                  _NavTile(
-                    _Entry(Icons.event_seat_rounded, l10n.navReservations,
-                        'reservations'),
-                  ),
-                  _GroupTile(shifts),
+                  ..._groupIfAny(customers, shows),
+                  ..._groupIfAny(tables, shows),
+                  if (shows('reservations'))
+                    _NavTile(
+                      _Entry(Icons.event_seat_rounded, l10n.navReservations,
+                          'reservations'),
+                    ),
+                  ..._groupIfAny(shifts, shows),
                   divider,
-                  _NavTile(
-                    _Entry(
-                        Icons.settings_outlined, l10n.navSettings, 'settings'),
-                  ),
+                  if (shows('my-account'))
+                    _NavTile(
+                      _Entry(Icons.manage_accounts_outlined,
+                          l10n.myAccountDeviceTitle, 'my-account'),
+                    ),
+                  if (shows('settings'))
+                    _NavTile(
+                      _Entry(Icons.settings_outlined, l10n.navSettings,
+                          'settings'),
+                    ),
                   const _LogoutTile(),
                 ],
               ),
             ),
-            const _Footer(),
+            const PosDrawerFooter(),
           ],
         ),
       ),
@@ -345,12 +357,26 @@ class _Header extends ConsumerWidget {
   }
 }
 
-class _Footer extends StatelessWidget {
-  const _Footer();
+/// The drawer footer: the store and register THIS device is assigned to (from the backend, via the register it is
+/// bound to) and the real app version. Nothing is guessed: while the device context is loading or unknown it shows
+/// a dash, and an unassigned device says so.
+class PosDrawerFooter extends ConsumerWidget {
+  const PosDrawerFooter({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final hint = PosTheme.textHintOf(context);
+    final device = ref.watch(deviceRegisterProvider).valueOrNull;
+    final String place;
+    if (device == null) {
+      place = '—';
+    } else if (device.deviceBound) {
+      final store = device.storeName?.trim() ?? '';
+      final register = device.registerLabel ?? '';
+      place = [if (store.isNotEmpty) store, if (register.isNotEmpty) register].join(' · ');
+    } else {
+      place = context.l10n.registerDeviceNotAssigned;
+    }
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -362,12 +388,15 @@ class _Footer extends StatelessWidget {
         children: [
           Icon(Icons.store_outlined, size: 18, color: hint),
           const SizedBox(width: 8),
-          Text(
-            context.l10n.posDrawerStoreName,
-            style: TextStyle(fontSize: 14, color: hint),
+          Expanded(
+            child: Text(
+              place,
+              key: const ValueKey('drawer-footer-place'),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: hint),
+            ),
           ),
-          const Spacer(),
-          Text('v1.0', style: TextStyle(fontSize: 13, color: hint)),
+          Text('v$kAppVersionName', key: const ValueKey('drawer-footer-version'), style: TextStyle(fontSize: 13, color: hint)),
         ],
       ),
     );

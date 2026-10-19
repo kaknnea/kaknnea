@@ -6,6 +6,7 @@
 // success. Provider-level failure/cart-safety behavior is covered
 // separately in held_ticket_provider_release_test.dart.
 
+import 'fixtures/role_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,7 @@ const _manager = User(
   email: 'manager@kaknnea.local',
   fullName: 'Manager User',
   roles: <String>['MANAGER'],
+  permissions: kManagerPermissions,
 );
 
 const _cashier = User(
@@ -128,6 +130,7 @@ const _cashier = User(
   email: 'cashier@kaknnea.local',
   fullName: 'Cashier User',
   roles: <String>['CASHIER'],
+  permissions: kCashierPermissions,
 );
 
 Future<void> _pump(

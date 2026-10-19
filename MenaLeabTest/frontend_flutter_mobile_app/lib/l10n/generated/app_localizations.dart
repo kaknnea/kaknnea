@@ -3377,6 +3377,30 @@ abstract class AppLocalizations {
   /// **'To Store *'**
   String get createTransferOrderToStore;
 
+  /// No description provided for @createTransferOrderDestinationsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading stores...'**
+  String get createTransferOrderDestinationsLoading;
+
+  /// No description provided for @createTransferOrderDestinationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No destination stores available'**
+  String get createTransferOrderDestinationsEmpty;
+
+  /// No description provided for @createTransferOrderDestinationsForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to choose a destination store'**
+  String get createTransferOrderDestinationsForbidden;
+
+  /// No description provided for @createTransferOrderDestinationsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the stores. Check the connection and try again.'**
+  String get createTransferOrderDestinationsError;
+
   /// No description provided for @inventoryCountsFailedToStart.
   ///
   /// In en, this message translates to:
@@ -3472,12 +3496,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} products'**
   String inventoryCountsProductsCount(Object count);
-
-  /// No description provided for @inventoryCountsUnitsOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} unit(s) off'**
-  String inventoryCountsUnitsOff(Object count);
 
   /// No description provided for @inventoryCountsEnterCountTooltip.
   ///
@@ -9983,6 +10001,90 @@ abstract class AppLocalizations {
   /// **'Save Count Report PDF'**
   String get inventoryCountPdfSaveReport;
 
+  /// No description provided for @inventoryCountSystemAtStart.
+  ///
+  /// In en, this message translates to:
+  /// **'System at start'**
+  String get inventoryCountSystemAtStart;
+
+  /// No description provided for @inventoryCountExpectedAtCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected at count'**
+  String get inventoryCountExpectedAtCount;
+
+  /// No description provided for @inventoryCountAppliedVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied variance'**
+  String get inventoryCountAppliedVariance;
+
+  /// No description provided for @inventoryCountCountedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted by'**
+  String get inventoryCountCountedBy;
+
+  /// No description provided for @inventoryCountCountedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted at'**
+  String get inventoryCountCountedAt;
+
+  /// No description provided for @inventoryCountPostedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by'**
+  String get inventoryCountPostedBy;
+
+  /// No description provided for @inventoryCountPostedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted at'**
+  String get inventoryCountPostedAt;
+
+  /// No description provided for @inventoryCountExpectedCapturedOnSave.
+  ///
+  /// In en, this message translates to:
+  /// **'captured when you save the count'**
+  String get inventoryCountExpectedCapturedOnSave;
+
+  /// No description provided for @inventoryCountExpectedRecapturedOnSave.
+  ///
+  /// In en, this message translates to:
+  /// **'captured again when you save the count'**
+  String get inventoryCountExpectedRecapturedOnSave;
+
+  /// No description provided for @inventoryCountNetVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Net variance'**
+  String get inventoryCountNetVariance;
+
+  /// No description provided for @inventoryCountGrossVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Gross variance'**
+  String get inventoryCountGrossVariance;
+
+  /// No description provided for @inventoryCountCountedLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted lines'**
+  String get inventoryCountCountedLines;
+
+  /// No description provided for @inventoryCountSummaryProductsCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'{products} products • {counted} counted'**
+  String inventoryCountSummaryProductsCounted(String products, String counted);
+
+  /// No description provided for @inventoryCountSummaryNetGross.
+  ///
+  /// In en, this message translates to:
+  /// **'Net variance: {net} • Gross variance: {gross}'**
+  String inventoryCountSummaryNetGross(String net, String gross);
+
   /// No description provided for @inventoryDocumentActionsTooltip.
   ///
   /// In en, this message translates to:
@@ -11056,6 +11158,612 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Goods returned'**
   String get customerManagementReturnedGoods;
+
+  /// No description provided for @storeContextSelectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a store'**
+  String get storeContextSelectTitle;
+
+  /// No description provided for @storeContextSelectMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the store you are working in. Inventory and shifts are recorded for this store.'**
+  String get storeContextSelectMessage;
+
+  /// No description provided for @storeContextNoStoresTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No store access'**
+  String get storeContextNoStoresTitle;
+
+  /// No description provided for @storeContextNoStoresMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has not been given access to any store. Ask an administrator to grant you a store, then refresh.'**
+  String get storeContextNoStoresMessage;
+
+  /// No description provided for @storeContextAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This account can\'t use stores'**
+  String get storeContextAccountTitle;
+
+  /// No description provided for @storeContextAccountMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused to list your stores. Your account may be deactivated or not authorized. Contact an administrator or sign in again.'**
+  String get storeContextAccountMessage;
+
+  /// No description provided for @storeContextLoadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your stores'**
+  String get storeContextLoadFailedTitle;
+
+  /// No description provided for @storeContextLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your stores...'**
+  String get storeContextLoading;
+
+  /// No description provided for @storeContextRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Your access to \"{store}\" may have been revoked. Choose another store, or ask an administrator.'**
+  String storeContextRevoked(String store);
+
+  /// No description provided for @storeContextBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Store: {store}'**
+  String storeContextBanner(String store);
+
+  /// No description provided for @storeContextChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change store'**
+  String get storeContextChange;
+
+  /// No description provided for @storeContextForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to do this in {store}.'**
+  String storeContextForbidden(String store);
+
+  /// No description provided for @storeContextSelectFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a store first.'**
+  String get storeContextSelectFirst;
+
+  /// No description provided for @shiftOpenNeedsRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'This store has several registers. Choosing a register isn\'t available in the mobile app yet - ask a manager to open the shift from the POS.'**
+  String get shiftOpenNeedsRegister;
+
+  /// No description provided for @unitAllowsFractionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allows fractions'**
+  String get unitAllowsFractionTitle;
+
+  /// No description provided for @unitAllowsFractionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off = whole numbers only (e.g. boxes). Quantities allow up to 3 decimals when on.'**
+  String get unitAllowsFractionSubtitle;
+
+  /// No description provided for @quantityErrorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid number'**
+  String get quantityErrorInvalid;
+
+  /// No description provided for @quantityErrorTooManyDecimals.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 3 decimal places'**
+  String get quantityErrorTooManyDecimals;
+
+  /// No description provided for @quantityErrorWholeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This unit allows whole numbers only'**
+  String get quantityErrorWholeOnly;
+
+  /// No description provided for @quantityErrorNotPositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Must be greater than 0'**
+  String get quantityErrorNotPositive;
+
+  /// No description provided for @quantityErrorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Number is too large'**
+  String get quantityErrorTooLarge;
+
+  /// No description provided for @itemManagementAdjustCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust cost'**
+  String get itemManagementAdjustCost;
+
+  /// No description provided for @itemManagementAdjustCostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust cost'**
+  String get itemManagementAdjustCostTitle;
+
+  /// No description provided for @itemManagementAdjustCostCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current cost: {cost}'**
+  String itemManagementAdjustCostCurrent(String cost);
+
+  /// No description provided for @itemManagementAdjustCostNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New cost *'**
+  String get itemManagementAdjustCostNewLabel;
+
+  /// No description provided for @itemManagementAdjustCostReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason *'**
+  String get itemManagementAdjustCostReasonLabel;
+
+  /// No description provided for @itemManagementAdjustCostReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is the cost changing?'**
+  String get itemManagementAdjustCostReasonHint;
+
+  /// No description provided for @itemManagementCostReadOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by purchases. Use \"Adjust cost\" to correct it.'**
+  String get itemManagementCostReadOnlyHint;
+
+  /// No description provided for @itemManagementAdjustCostForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to adjust product cost. Ask an owner or a manager who can manage products.'**
+  String get itemManagementAdjustCostForbidden;
+
+  /// No description provided for @itemManagementAdjustCostDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost adjusted to {cost}'**
+  String itemManagementAdjustCostDone(String cost);
+
+  /// No description provided for @approvalDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval'**
+  String get approvalDialogTitle;
+
+  /// No description provided for @approvalDialogExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} needs a manager\'s approval. Ask a manager to enter their e-mail and password.'**
+  String approvalDialogExplain(String action);
+
+  /// No description provided for @approvalDialogAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount: {amount}'**
+  String approvalDialogAmount(String amount);
+
+  /// No description provided for @approvalApproverEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager e-mail'**
+  String get approvalApproverEmail;
+
+  /// No description provided for @approvalApproverPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager password'**
+  String get approvalApproverPassword;
+
+  /// No description provided for @approvalReasonOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get approvalReasonOptional;
+
+  /// No description provided for @approvalApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get approvalApprove;
+
+  /// No description provided for @approvalCredentialsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the manager\'s e-mail and password.'**
+  String get approvalCredentialsRequired;
+
+  /// No description provided for @approvalCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval cancelled. Nothing was done.'**
+  String get approvalCancelled;
+
+  /// No description provided for @approvalActionVoidSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Voiding this sale'**
+  String get approvalActionVoidSale;
+
+  /// No description provided for @approvalActionRestoreSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring this sale'**
+  String get approvalActionRestoreSale;
+
+  /// No description provided for @approvalActionRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'This refund'**
+  String get approvalActionRefund;
+
+  /// No description provided for @approvalActionDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'A discount above the limit'**
+  String get approvalActionDiscount;
+
+  /// No description provided for @approvalActionPriceOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'A change of price'**
+  String get approvalActionPriceOverride;
+
+  /// No description provided for @approvalActionCashOut.
+  ///
+  /// In en, this message translates to:
+  /// **'A cash-out above the limit'**
+  String get approvalActionCashOut;
+
+  /// No description provided for @approvalActionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This action'**
+  String get approvalActionUnknown;
+
+  /// No description provided for @permissionDeniedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to do this.'**
+  String get permissionDeniedMessage;
+
+  /// No description provided for @sessionEndedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended, please log in again.'**
+  String get sessionEndedNotice;
+
+  /// No description provided for @shiftScreenReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A reason is required for cash in and cash out.'**
+  String get shiftScreenReasonRequired;
+
+  /// No description provided for @approvalLimitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval limits'**
+  String get approvalLimitsTitle;
+
+  /// No description provided for @approvalLimitsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Above these limits, a cashier needs a manager\'s approval. Cash-out is in the store currency.'**
+  String get approvalLimitsHint;
+
+  /// No description provided for @approvalLimitDiscountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount limit (% of the bill)'**
+  String get approvalLimitDiscountLabel;
+
+  /// No description provided for @approvalLimitCashOutLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash-out limit ({currency})'**
+  String approvalLimitCashOutLabel(String currency);
+
+  /// No description provided for @approvalLimitDiscountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The discount limit must be a number from 0 to 100.'**
+  String get approvalLimitDiscountInvalid;
+
+  /// No description provided for @approvalLimitCashOutInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The cash-out limit must be a number of 0 or more.'**
+  String get approvalLimitCashOutInvalid;
+
+  /// No description provided for @approvalLimitsReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'You can see these limits but only someone who manages settings can change them.'**
+  String get approvalLimitsReadOnly;
+
+  /// No description provided for @roleGroupSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Sale (till)'**
+  String get roleGroupSale;
+
+  /// No description provided for @roleGroupManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Management'**
+  String get roleGroupManagement;
+
+  /// No description provided for @roleGroupBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get roleGroupBoth;
+
+  /// No description provided for @roleLockedOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'The OWNER role always holds every permission and cannot be edited.'**
+  String get roleLockedOwner;
+
+  /// No description provided for @roleOwnerOnlyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an owner can edit this role.'**
+  String get roleOwnerOnlyEdit;
+
+  /// No description provided for @roleReadOnlyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get roleReadOnlyBadge;
+
+  /// No description provided for @roleEditorReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you changing this? (optional, kept in the history)'**
+  String get roleEditorReasonLabel;
+
+  /// No description provided for @roleSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Role saved.'**
+  String get roleSaved;
+
+  /// No description provided for @roleAuditButton.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get roleAuditButton;
+
+  /// No description provided for @roleAuditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Role change history'**
+  String get roleAuditTitle;
+
+  /// No description provided for @roleAuditEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No role changes recorded yet.'**
+  String get roleAuditEmpty;
+
+  /// No description provided for @roleAuditGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'{permission} was granted to {role}'**
+  String roleAuditGrant(String permission, String role);
+
+  /// No description provided for @roleAuditRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'{permission} was removed from {role}'**
+  String roleAuditRevoke(String permission, String role);
+
+  /// No description provided for @roleAuditAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'{user} was given the role {role}'**
+  String roleAuditAssign(String user, String role);
+
+  /// No description provided for @roleAuditRemoveRole.
+  ///
+  /// In en, this message translates to:
+  /// **'{user} no longer has the role {role}'**
+  String roleAuditRemoveRole(String user, String role);
+
+  /// No description provided for @roleAuditOther.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} on {role}'**
+  String roleAuditOther(String action, String role);
+
+  /// No description provided for @roleAuditBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {actor}'**
+  String roleAuditBy(String actor);
+
+  /// No description provided for @roleAuditReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String roleAuditReason(String reason);
+
+  /// No description provided for @roleChangeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change role'**
+  String get roleChangeAction;
+
+  /// No description provided for @roleChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the role of {user}'**
+  String roleChangeTitle(String user);
+
+  /// No description provided for @roleChangeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Change {user} from {from} to {to}? Their permissions change at once.'**
+  String roleChangeConfirm(String user, String from, String to);
+
+  /// No description provided for @roleChangeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The role was changed.'**
+  String get roleChangeDone;
+
+  /// No description provided for @roleChangeNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an owner can change this account.'**
+  String get roleChangeNotAllowed;
+
+  /// No description provided for @roleChangeConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change role'**
+  String get roleChangeConfirmButton;
+
+  /// No description provided for @myAccountDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My account & device'**
+  String get myAccountDeviceTitle;
+
+  /// No description provided for @myAccountDevicePreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Language and appearance'**
+  String get myAccountDevicePreferences;
+
+  /// No description provided for @myAccountDevicePrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'This device\'s printer'**
+  String get myAccountDevicePrinter;
+
+  /// No description provided for @voidTicketReasonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is this ticket being deleted?'**
+  String get voidTicketReasonTitle;
+
+  /// No description provided for @voidTicketReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This ticket was already sent to the kitchen or paid on, so a reason is kept and a manager approves.'**
+  String get voidTicketReasonHint;
+
+  /// No description provided for @voidReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (required)'**
+  String get voidReasonLabel;
+
+  /// No description provided for @voidReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A reason is required.'**
+  String get voidReasonRequired;
+
+  /// No description provided for @voidTicketDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The ticket was deleted and kept as a voided record.'**
+  String get voidTicketDone;
+
+  /// No description provided for @receiptsScreenVoidAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Void'**
+  String get receiptsScreenVoidAction;
+
+  /// No description provided for @receiptsScreenVoidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Void this sale'**
+  String get receiptsScreenVoidTitle;
+
+  /// No description provided for @receiptsScreenVoidConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Void {sale}? Everything paid is given back (a full refund), the items return to stock, and a manager\'s approval is recorded.'**
+  String receiptsScreenVoidConfirm(String sale);
+
+  /// No description provided for @receiptsScreenVoidConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Void sale'**
+  String get receiptsScreenVoidConfirmButton;
+
+  /// No description provided for @receiptsScreenVoidDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The sale was voided and the payment given back.'**
+  String get receiptsScreenVoidDone;
+
+  /// No description provided for @approvalActionVoidTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting this ticket'**
+  String get approvalActionVoidTicket;
+
+  /// No description provided for @approvalLimitRefundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund limit without a second person ({currency})'**
+  String approvalLimitRefundLabel(String currency);
+
+  /// No description provided for @approvalLimitRefundInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The refund limit must be a number of 0 or more.'**
+  String get approvalLimitRefundInvalid;
+
+  /// No description provided for @refundConfirmNoApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'This refund is within your limit: no approval is needed.'**
+  String get refundConfirmNoApproval;
+
+  /// No description provided for @refundConfirmNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'This refund is above your limit: another user who may refund will be asked to approve it.'**
+  String get refundConfirmNeedsApproval;
+
+  /// No description provided for @receiptVoidedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'VOIDED'**
+  String get receiptVoidedLabel;
+
+  /// No description provided for @receiptVoidedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Voided {when}. Reason: {reason}'**
+  String receiptVoidedDetail(String when, String reason);
+
+  /// No description provided for @receiptVoidedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'By {user}, approved by {approver}'**
+  String receiptVoidedBy(String user, String approver);
 }
 
 class _AppLocalizationsDelegate

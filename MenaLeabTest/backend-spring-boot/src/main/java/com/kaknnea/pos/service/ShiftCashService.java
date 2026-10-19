@@ -52,6 +52,23 @@ public class ShiftCashService {
         return new Breakdown(opening, sales, repayments, refunds, manual, expected);
     }
 
+    /**
+     * Expected cash of many shifts in ONE query, by the same formula as {@link #breakdown}: opening cash plus every
+     * drawer-moving ledger event of the shift. [openingByShiftId] maps each shift id to its opening cash.
+     */
+    public java.util.Map<Long, BigDecimal> expectedCashByShift(java.util.Map<Long, BigDecimal> openingByShiftId) {
+        java.util.Map<Long, BigDecimal> expected = new java.util.HashMap<>();
+        openingByShiftId.forEach((id, opening) -> expected.put(id, zero(opening)));
+        if (openingByShiftId.isEmpty()) {
+            return expected;
+        }
+        for (Object[] row : cashEventRepository.sumByShiftsAndTypes(openingByShiftId.keySet(), DRAWER_TYPES)) {
+            Long id = ((Number) row[0]).longValue();
+            expected.merge(id, zero((BigDecimal) row[1]), BigDecimal::add);
+        }
+        return expected;
+    }
+
     public BigDecimal expectedCash(Shift shift) {
         return breakdown(shift).expectedCash();
     }

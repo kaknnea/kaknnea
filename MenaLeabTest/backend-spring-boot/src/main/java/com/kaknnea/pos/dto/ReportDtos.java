@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -14,9 +15,18 @@ public class ReportDtos {
     @Data
     public static class DailySalesSummary {
         private String date;
+        /** Sum of the sales' item subtotals (line discounts already taken off; before invoice discount, charges and tax). */
         private BigDecimal grossSales;
+        /**
+         * Kept for existing consumers. It is the sales' TOTAL INCLUDING TAX (original grand total), not a before-tax
+         * "net": prefer {@link #totalSales} and {@link #salesBeforeTax}.
+         */
         private BigDecimal netSales;
         private long salesCount;
+        private BigDecimal discounts;
+        private BigDecimal tax;
+        private BigDecimal totalSales;
+        private BigDecimal salesBeforeTax;
     }
 
     @Data
@@ -48,8 +58,15 @@ public class ReportDtos {
         private DailySalesSummary summary;
         private List<TopProduct> topProducts;
         private List<CashierPerformance> cashiers;
+        /** Money RECEIVED that day by method (the same figures as {@code financials.totals.payments.byMethod}). */
         private List<PaymentBreakdown> payments;
         private List<ShiftSummary> shifts;
+        /** The Phase 2G-2 event-dated report: sales, payments, refunds, repayments and cash kept apart, by store / register / shift. */
+        private DailyFinancials financials;
+        /** The filters this report was built with (the same object as {@code financials.filters}); null fields mean "no filter". */
+        private DailyFilters filters;
+        /** What a payment-method filter did to each section; null when no method filter was given. */
+        private DailyFilterSemantics filterSemantics;
     }
 
     @Data
@@ -132,9 +149,15 @@ public class ReportDtos {
         private String product;
         private String store;
         private LocalDate date;
+        /** System quantity when the count was started (snapshot). */
         private BigDecimal systemQty;
+        /** System quantity when the physical count was submitted (null on legacy lines). */
+        private BigDecimal expectedAtCount;
         private BigDecimal countedQty;
+        /** counted - expectedAtCount; stable once the count is submitted. */
         private BigDecimal variance;
+        /** The correction actually applied to stock when posted (null until posted, and on legacy lines). */
+        private BigDecimal appliedVariance;
         private String status;
     }
 
@@ -169,8 +192,14 @@ public class ReportDtos {
         private BigDecimal expectedCash;
         private BigDecimal variance;
         private String status;
+        /** Sales of THIS shift completed on the report date (not all-time). */
         private BigDecimal salesTotal;
         private Long salesCount;
+        private Long storeId;
+        private String storeName;
+        private Long registerId;
+        private String registerCode;
+        private String registerName;
     }
 
     @Data
@@ -648,5 +677,267 @@ public class ReportDtos {
         private LocalDate toDate;
         private Page<TaxReportRow> rows;
         private BigDecimal totalTaxCollected;
+    }
+
+    // ── Phase 2G-2: the event-dated Daily Report ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Everything that happened on one business date, kept in separate ledgers that are never netted together:
+     * sales activity, money received, refunds, credit returns, credit repayments and cash-drawer movement. Each figure
+     * is attributed by the date of ITS OWN event and by the shift that owns it (see {@code DailyFinancialReportService}).
+     * There is deliberately no store-level "expected cash": expected / counted / variance belong to one shift's drawer
+     * and appear only on {@link DailyShift}.
+     */
+    @Data
+    public static class DailyFinancials {
+        private String date;
+        private String timezone;
+        private DailyFilters filters;
+        private DailyFilterSemantics filterSemantics;
+        /** Sum of every store plus {@link #unassigned}. */
+        private DailyTotals totals;
+        private List<DailyStore> stores = new ArrayList<>();
+        /** Legacy rows with no shift (and shifts with no store); never assigned to an invented store or register. */
+        private DailyUnassigned unassigned;
+    }
+
+    @Data
+    public static class DailyStore {
+        private Long storeId;
+        private String storeName;
+        private DailyTotals totals;
+        private List<DailyRegister> registers = new ArrayList<>();
+        /** Shifts of this store that predate registers (no register recorded). */
+        private List<DailyShift> shiftsWithoutRegister = new ArrayList<>();
+    }
+
+    @Data
+    public static class DailyRegister {
+        private Long registerId;
+        private String code;
+        private String name;
+        private DailyTotals totals;
+        private List<DailyShift> shifts = new ArrayList<>();
+    }
+
+    /**
+     * One shift's slice of the day: the events dated on the report date that belong to it. The shift's own reconciliation
+     * (opening, counted, expected, variance) is the separate {@link #reconciliation} block: it describes the WHOLE shift,
+     * is never summed across shifts or registers, and is repeated on every date an overnight shift appears on. Use
+     * {@link #spansDates} / {@link #dateSlice} before presenting a row as a complete shift report.
+     */
+    @Data
+    public static class DailyShift {
+        private Long shiftId;
+        private String status;
+        private Long openedById;
+        private String openedBy;
+        private Instant openedAt;
+        private Instant closedAt;
+        /** Why this shift is on this date's report: OPENED, CLOSED, COUNTED, APPROVED and/or ACTIVITY (a financial event). */
+        private List<String> appearsBecause = new ArrayList<>();
+        /** True when the shift began before this date or was still running after it: the totals are only part of the shift. */
+        private boolean spansDates;
+        /** Same fact, named for clients: the totals cover this date's slice of the shift, not the whole shift. */
+        private boolean dateSlice;
+        private DailyReconciliation reconciliation;
+        private DailyTotals totals;
+    }
+
+    /**
+     * A shift's drawer reconciliation, as the shift itself knows it - never a daily sum and never recalculated from the
+     * Daily Report. {@code source}: LIVE (open shift: opening plus the cash ledger so far), PENDING_SNAPSHOT (counted,
+     * waiting for approval: the figures frozen at the count), Z_FINAL (finalized: the immutable Z Report), STORED_SHIFT
+     * (closed before Z Reports existed: the values stored on the shift).
+     */
+    @Data
+    public static class DailyReconciliation {
+        private String source;
+        private BigDecimal openingCash;
+        private BigDecimal countedCash;
+        private BigDecimal expectedCash;
+        private BigDecimal variance;
+        private Instant countedAt;
+        /** The Z Report number when {@code source} is Z_FINAL. */
+        private String zReportNumber;
+
+        // Lombok's getZReportNumber() would be serialised as "zreportNumber"; name the JSON property explicitly.
+        @com.fasterxml.jackson.annotation.JsonProperty("zReportNumber")
+        public String getZReportNumber() {
+            return zReportNumber;
+        }
+    }
+
+    /**
+     * Activity with no organisational owner. {@code totals} is activity whose row has NO shift (legacy data); it is never
+     * given a store or register. {@code shifts} are shifts that have no store, each with its own totals.
+     * {@code scope} says whether {@code totals} is part of the report's totals: INCLUDED, or OUTSIDE_SELECTED_SCOPE when a
+     * store / register / shift filter is active (the data is still shown, but not added to any total).
+     */
+    @Data
+    public static class DailyUnassigned {
+        private String scope = "INCLUDED";
+        private boolean includedInTotals = true;
+        private DailyTotals totals;
+        private List<DailyShift> shifts = new ArrayList<>();
+    }
+
+    /** The filters a Daily Report was built with. Null = not filtered. */
+    @Data
+    public static class DailyFilters {
+        private String date;
+        private String timezone;
+        private Long storeId;
+        private Long registerId;
+        private Long shiftId;
+        private String paymentMethod;
+    }
+
+    /**
+     * What a payment-method filter did to each section. Values: NOT_FILTERED, FILTERED, NOT_ATTRIBUTABLE (the section is
+     * shown in full because it has no single payment method), PAYMENT_EVENTS_ONLY (cash movement under CASH: only the
+     * ledger events that are payments), EMPTY_FOR_METHOD (cash movement under a non-cash method: there is none).
+     */
+    @Data
+    public static class DailyFilterSemantics {
+        private String sales = "NOT_FILTERED";
+        private String payments = "NOT_FILTERED";
+        private String refunds = "NOT_FILTERED";
+        private String repayments = "NOT_FILTERED";
+        private String creditReturns = "NOT_FILTERED";
+        private String cashMovement = "NOT_FILTERED";
+    }
+
+    @Data
+    public static class DailyTotals {
+        private DailySales sales = new DailySales();
+        private DailyPayments payments = new DailyPayments();
+        private DailyRefunds refunds = new DailyRefunds();
+        private DailyCreditReturns creditReturns = new DailyCreditReturns();
+        private DailyRepayments repayments = new DailyRepayments();
+        private DailyCashMovement cashMovement = new DailyCashMovement();
+    }
+
+    /**
+     * Sales ACTIVITY: sales whose {@code completed_at} falls on the date, grouped by {@code Sale.shift}. Original frozen
+     * values: {@code totalSales = subtotal - discounts + charges + tax}, and later credit returns are NOT subtracted
+     * (they are dated events in {@link DailyCreditReturns}). Not money received.
+     */
+    @Data
+    public static class DailySales {
+        private long salesCount;
+        private BigDecimal subtotal = BigDecimal.ZERO;
+        private BigDecimal discounts = BigDecimal.ZERO;
+        private BigDecimal charges = BigDecimal.ZERO;
+        private BigDecimal tax = BigDecimal.ZERO;
+        /** The grand total including tax. */
+        private BigDecimal totalSales = BigDecimal.ZERO;
+        /** {@code totalSales - tax}. */
+        private BigDecimal salesBeforeTax = BigDecimal.ZERO;
+        private long creditSalesCount;
+        private BigDecimal creditSales = BigDecimal.ZERO;
+        /**
+         * Informational. Sales owned by a shift that were completed AFTER that shift was counted / closed (a ticket left
+         * open at close and paid later). They stay in the report on their completion date; the shift's Z Report, frozen at
+         * the count, does not contain them and is never changed.
+         */
+        private boolean completedAfterShiftClose;
+        private long lateCompletionCount;
+        private BigDecimal lateCompletionTotal = BigDecimal.ZERO;
+    }
+
+    /** Money RECEIVED on the date by the shift that received it ({@code Payment.shift}); cash is the ledger's SALE_CASH. */
+    @Data
+    public static class DailyPayments {
+        private BigDecimal cash = BigDecimal.ZERO;
+        private BigDecimal nonCash = BigDecimal.ZERO;
+        private BigDecimal total = BigDecimal.ZERO;
+        private List<MethodAmount> byMethod = new ArrayList<>();
+    }
+
+    /** Refunds paid out on the date (negative), by the refunding shift and the refund's own method; cash is REFUND_CASH. */
+    @Data
+    public static class DailyRefunds {
+        private BigDecimal cash = BigDecimal.ZERO;
+        private BigDecimal nonCash = BigDecimal.ZERO;
+        private BigDecimal total = BigDecimal.ZERO;
+        private List<MethodAmount> byMethod = new ArrayList<>();
+    }
+
+    /**
+     * Goods returned against CREDIT sales on the date (the debt reduction). {@code cashRefunded} is the money handed back
+     * when the customer had overpaid; it is ALSO in {@link DailyRefunds} (its own refund payment row), so never add the two.
+     *
+     * <p>{@code refunds} lists payment events (money that left), {@code creditReturns} lists business events (goods
+     * returned against debt). {@code cashRefunded} is an informational decomposition of the refund payment row, never an
+     * additional outflow ({@link #cashRefundAccounting} says so in the data). Despite its name it is the money handed
+     * back by whatever method the refund used: it sits in {@code refunds.cash} for a cash refund and in
+     * {@code refunds.nonCash} otherwise. {@code bySource} splits the figures by how the return was recorded.
+     */
+    @Data
+    public static class DailyCreditReturns {
+        private long count;
+        private BigDecimal returnedAmount = BigDecimal.ZERO;
+        private BigDecimal returnedTax = BigDecimal.ZERO;
+        private BigDecimal cashRefunded = BigDecimal.ZERO;
+        private DailyCreditReturnAccounting cashRefundAccounting = new DailyCreditReturnAccounting();
+        private List<DailyCreditReturnSource> bySource = new ArrayList<>();
+    }
+
+    /** How {@code creditReturns.cashRefunded} relates to {@code refunds}: it is already inside it. */
+    @Data
+    public static class DailyCreditReturnAccounting {
+        private boolean includedInRefunds = true;
+        private boolean additionalCashOutflow = false;
+        private String note = "cashRefunded is the money handed back by a credit return; it is already counted in refunds "
+                + "(cash or nonCash by the refund's method). Do not add it to refunds.";
+    }
+
+    /**
+     * Credit returns of one recording source. LIVE = recorded by the return itself (exact instant and shift).
+     * BACKFILL_AUDIT = rebuilt from the audit log (exact date, shift unknown). BACKFILL_UNDATED = the return's date was
+     * lost: it is shown on the day of its sale ({@code datePrecision = SALE_DAY_FALLBACK}), not on a real return date.
+     */
+    @Data
+    public static class DailyCreditReturnSource {
+        private String source;
+        private String datePrecision;
+        private long count;
+        private BigDecimal returnedAmount = BigDecimal.ZERO;
+        private BigDecimal returnedTax = BigDecimal.ZERO;
+        private BigDecimal cashRefunded = BigDecimal.ZERO;
+    }
+
+    /** Credit repayments received on the date (payments carrying a credit allocation); cash is CASH_REPAYMENT. */
+    @Data
+    public static class DailyRepayments {
+        private BigDecimal cash = BigDecimal.ZERO;
+        private BigDecimal nonCash = BigDecimal.ZERO;
+        private BigDecimal total = BigDecimal.ZERO;
+        private List<MethodAmount> byMethod = new ArrayList<>();
+    }
+
+    /**
+     * Physical cash movement dated on the date, straight from the signed cash ledger (outflows are negative):
+     * {@code netMovement = saleCash + cashRepayments + cashRefunds + cashIn + paidIn + cashOut + paidOut}.
+     * Opening / closing / expected cash are NOT part of it.
+     */
+    @Data
+    public static class DailyCashMovement {
+        private BigDecimal saleCash = BigDecimal.ZERO;
+        private BigDecimal cashRepayments = BigDecimal.ZERO;
+        private BigDecimal cashRefunds = BigDecimal.ZERO;
+        private BigDecimal cashIn = BigDecimal.ZERO;
+        private BigDecimal paidIn = BigDecimal.ZERO;
+        private BigDecimal cashOut = BigDecimal.ZERO;
+        private BigDecimal paidOut = BigDecimal.ZERO;
+        private BigDecimal netMovement = BigDecimal.ZERO;
+    }
+
+    @Data
+    public static class MethodAmount {
+        private String method;
+        private BigDecimal total = BigDecimal.ZERO;
+        private long count;
     }
 }

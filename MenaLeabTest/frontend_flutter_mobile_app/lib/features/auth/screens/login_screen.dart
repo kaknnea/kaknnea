@@ -44,6 +44,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref
           .read(authProvider.notifier)
           .login(_email.text.trim(), _password.text.trim());
+      ref.read(sessionEndedNoticeProvider.notifier).state = false;
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -114,6 +115,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
+                    if (ref.watch(sessionEndedNoticeProvider)) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        key: const ValueKey('session-ended-notice'),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF4E5),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: PosTheme.warningAmber),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline, color: PosTheme.warningAmber),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(l10n.sessionEndedNotice)),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 32),
                     TextFormField(
                       controller: _email,

@@ -51,12 +51,16 @@ fi
 
 # 4. Check backend env vars
 echo "--- Backend Config ---"
-JWT=$(docker inspect kaknnea-backend --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep JWT_SECRET || echo "MISSING")
-if echo "$JWT" | grep -q "ChangeThisSecret"; then
-    echo "  ❌ DEV JWT_SECRET detected!"
+# JWT_SECRET: the backend has no default and refuses to start with a missing, short (<32 bytes) or known-placeholder value,
+# so a backend that is running already passed that validation. This only confirms the variable is set and long enough.
+# The value flows straight from docker inspect into wc: it is never stored in a variable, printed or passed as an argument.
+JWT_BYTES=$(docker inspect kaknnea-backend --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^JWT_SECRET=//p' | LC_ALL=C wc -c | tr -d ' ') || JWT_BYTES=0
+JWT_BYTES=$(( JWT_BYTES > 0 ? JWT_BYTES - 1 : 0 ))
+if [ "$JWT_BYTES" -lt 32 ]; then
+    echo "  ❌ JWT_SECRET missing or shorter than 32 bytes"
     FAIL=1
 else
-    echo "  ✅ JWT_SECRET: production"
+    echo "  ✅ JWT_SECRET: set, at least 32 bytes (value not displayed)"
 fi
 
 DBU=$(docker inspect kaknnea-backend --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep DB_USER || echo "MISSING")

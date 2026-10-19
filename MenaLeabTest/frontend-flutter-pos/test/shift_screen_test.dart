@@ -1,3 +1,6 @@
+import 'fixtures/role_permissions.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -126,6 +129,7 @@ class _PagedCashEventService extends CashEventService {
 Widget _buildScreen({CashEventService? cashEvents, bool shiftOpen = false}) =>
     ProviderScope(
       overrides: [
+        currentUserProvider.overrideWithValue(const User(id: 1, email: 'manager@k', fullName: 'Manager', roles: ['MANAGER'], permissions: kManagerPermissions)),
         shiftServiceProvider.overrideWithValue(
           _FakeShiftService()
             ..current = shiftOpen

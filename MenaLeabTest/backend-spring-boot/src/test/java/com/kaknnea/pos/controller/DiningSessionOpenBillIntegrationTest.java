@@ -154,7 +154,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void threeOrdersForOneTable_accumulateIntoOneOpenBill_whileStayingSeparateOrders() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-101"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-102"); // 4.00
@@ -204,7 +204,7 @@ class DiningSessionOpenBillIntegrationTest {
      */
     @Test
     @WithMockUser(username = "cashier@kaknnea.local",
-            authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+            authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void heldTicketWithInvoiceDiscount_showsTheDiscountOnTheOpenBill_andOnThePaidReceipt() throws Exception {
         String holdBody = """
                 { "status": "open", "tableName": "%s",
@@ -238,7 +238,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void resubmittingTheSameOrder_neverDuplicatesItsItemsOnTheBill() throws Exception {
         // A retried submission with the same roundId (e.g. a flaky
         // connection on the waiter's device) must not double the items —
@@ -258,7 +258,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void acceptingTheSameOrderTwice_neverDuplicatesItOnTheBill() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-accept-twice");
         accept(order101);
@@ -274,7 +274,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingAnOrder_removesItFromTheOpenBill_butKeepsItInOrderHistory() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-pay-1"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-pay-2"); // 4.00
@@ -301,7 +301,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void rejectedOrder_neverAppearsOnTheOpenBill() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-reject");
 
@@ -316,7 +316,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void submittingAnOrder_neverCreatesAPaymentOrReceipt() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-no-payment");
 
@@ -336,7 +336,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheWholeBill_settlesEveryOrder_inOneReceipt_andClosesTheSession() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-bill-1"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-bill-2"); // 4.00
@@ -382,7 +382,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheSameBillTwice_isRejected() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-double-pay"); // 2.50
         accept(order101);
@@ -405,7 +405,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingLessThanTheBillBalance_isRejected_andLeavesTheBillOpen() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-underpay"); // 5.00
         accept(order101);
@@ -428,7 +428,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheBill_withCashOverpayment_reportsChangeWithoutOvercreditingAnyOrder() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-change"); // 5.00
         accept(order101);
@@ -450,7 +450,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheBill_withAPendingReviewOrder_isRejectedUntilResolved() throws Exception {
         long order101 = submitWaiterOrder(coffee, 1, "round-pending-accepted");
         long order102 = submitWaiterOrder(cake, 1, "round-pending-submitted");
@@ -477,7 +477,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheBill_splitAcrossMultiplePaymentMethods_stillWorks() throws Exception {
         long order101 = submitWaiterOrder(coffee, 2, "round-split-1"); // 5.00
         long order102 = submitWaiterOrder(cake, 1, "round-split-2"); // 4.00
@@ -518,7 +518,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void whenTicketsHaveDifferentCustomers_theBillsCustomerIsTheFirstTicketsCustomer() throws Exception {
         Customer first = newCustomer("First Ticket Customer");
         Customer second = newCustomer("Second Ticket Customer");
@@ -542,7 +542,7 @@ class DiningSessionOpenBillIntegrationTest {
      * ticket on it — including tickets that belonged to someone else.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheBill_withAPickedCustomer_overridesTheCustomerOnEveryTicket() throws Exception {
         Customer first = newCustomer("First Ticket Customer");
         Customer second = newCustomer("Second Ticket Customer");
@@ -580,7 +580,7 @@ class DiningSessionOpenBillIntegrationTest {
      * always had.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheBill_withoutPickingAnyone_putsTheFirstTicketsCustomerOnEveryTicket() throws Exception {
         Customer first = newCustomer("First Ticket Customer");
         Customer second = newCustomer("Second Ticket Customer");
@@ -608,7 +608,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void payingTheBill_withAnUnknownCustomer_isRejected_andLeavesEveryTicketAsItWas() throws Exception {
         Customer first = newCustomer("First Ticket Customer");
         Customer second = newCustomer("Second Ticket Customer");
@@ -642,7 +642,7 @@ class DiningSessionOpenBillIntegrationTest {
      * walk-in ticket at the front doesn't hide a customer further down.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void whenTheFirstTicketHasNoCustomer_theBillsCustomerIsTheNextTicketsCustomer() throws Exception {
         Customer second = newCustomer("Second Ticket Customer");
         long order101 = submitWaiterOrder(coffee, 2, "round-skip-1"); // walk-in
@@ -677,7 +677,7 @@ class DiningSessionOpenBillIntegrationTest {
      * ticket 4 (opened with "+") can default to them.
      */
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void theTablesCustomerAppearsOnceAnyTicketGetsOne_soLaterTicketsCanFollowIt() throws Exception {
         Customer third = newCustomer("Third Ticket Customer");
         long order1 = submitWaiterOrder(coffee, 1, "round-follow-1");
@@ -737,7 +737,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void overridingTheCustomer_givesTheWholeBillsPointsToThePickedCustomer_andToNobodyElse() throws Exception {
         loyaltyOnWithEarnRateOfOne();
         Customer first = customerWithPoints("First Ticket Customer", 100);
@@ -763,7 +763,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void notPickingAnyone_givesThePointsToTheFirstTicketsCustomer_asBefore() throws Exception {
         loyaltyOnWithEarnRateOfOne();
         Customer first = customerWithPoints("First Ticket Customer", 100);
@@ -786,7 +786,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void aRewardIsPaidForWithThePickedCustomersPoints_notTheTicketsCustomers() throws Exception {
         loyaltyOnWithEarnRateOfOne();
         Reward reward = new Reward();
@@ -824,7 +824,7 @@ class DiningSessionOpenBillIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void aRewardIsRejected_whenThePickedCustomerLacksThePoints_evenIfTheTicketsCustomersHaveThem() throws Exception {
         loyaltyOnWithEarnRateOfOne();
         Reward reward = new Reward();
@@ -853,4 +853,85 @@ class DiningSessionOpenBillIntegrationTest {
         assertEquals(500, pointsOf(first));
         assertEquals(500, pointsOf(second));
     }
+
+    // ── roles release: a loyalty reward is a discount and follows the discount rule ─────────────
+
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.jdbc.core.JdbcTemplate policyJdbc;
+
+    private Reward policyReward() {
+        Reward reward = new Reward();
+        reward.setNameEn("Policy Reward 2 off");
+        reward.setPointsCost(20);
+        reward.setDiscountType("FIXED");
+        reward.setDiscountValue(new BigDecimal("2.00"));
+        reward.setActive(true);
+        return rewardRepository.saveAndFlush(reward);
+    }
+
+    private String rewardApproval() throws Exception {
+        String body = mockMvc.perform(post("/api/approvals").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actionType\":\"DISCOUNT_OVER_LIMIT\",\"amount\":2.00,\"approverEmail\":\"manager@kaknnea.local\","
+                                + "\"approverPassword\":\"Password123!\",\"reason\":\"reward\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(body, "$.token");
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DISCOUNT_APPLY"})
+    void aRewardOverTheDiscountLimitOnATableBillIsLoggedInAuditMode() throws Exception {
+        policyJdbc.update("update system_settings set setting_value = 'AUDIT' where setting_key = 'security.enforcement_mode'");
+        loyaltyOnWithEarnRateOfOne();
+        Reward reward = policyReward();
+        Customer first = customerWithPoints("First Ticket Customer", 5);
+        Customer second = customerWithPoints("Second Ticket Customer", 200);
+        Customer picked = customerWithPoints("Picked At Payment", 50);
+        tableWithTwoTicketsOfDifferentCustomers(first, second, "policy-audit");
+        long sessionId = activeSessionId();
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"customerId\": %d, \"redeemedRewardId\": %d, \"payments\": [ { \"method\": \"CASH\", \"amount\": 7.00 } ] }"
+                                .formatted(picked.getId(), reward.getId())))
+                .andExpect(status().isOk());
+        assertEquals(1, policyJdbc.queryForObject("select count(*) from permission_violations where `rule` = 'DISCOUNT_OVER_LIMIT' "
+                + "and mode = 'AUDIT' and detail like 'reward on a table bill%'", Integer.class));
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DISCOUNT_APPLY"})
+    void aRewardOverTheDiscountLimitOnATableBillNeedsApprovalInEnforceMode() throws Exception {
+        policyJdbc.update("update system_settings set setting_value = 'ENFORCE' where setting_key = 'security.enforcement_mode'");
+        loyaltyOnWithEarnRateOfOne();
+        Reward reward = policyReward();
+        Customer first = customerWithPoints("First Ticket Customer", 5);
+        Customer second = customerWithPoints("Second Ticket Customer", 200);
+        Customer picked = customerWithPoints("Picked At Payment", 50);
+        tableWithTwoTicketsOfDifferentCustomers(first, second, "policy-enforce");
+        long sessionId = activeSessionId();
+        String pay = "{ \"customerId\": %d, \"redeemedRewardId\": %d, %s \"payments\": [ { \"method\": \"CASH\", \"amount\": 7.00 } ] }";
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId).contentType(MediaType.APPLICATION_JSON)
+                        .content(pay.formatted(picked.getId(), reward.getId(), "")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code", is("APPROVAL_REQUIRED")));
+        assertEquals(50, pointsOf(picked), "a refused reward spends no points");
+        mockMvc.perform(post("/api/pos/dining-sessions/{id}/pay", sessionId).contentType(MediaType.APPLICATION_JSON)
+                        .content(pay.formatted(picked.getId(), reward.getId(), "\"approvalTokens\": [\"" + rewardApproval() + "\"],")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW", "PERM_DISCOUNT_APPLY"})
+    void aRewardOnASaleIsAlsoUnderTheDiscountRule() throws Exception {
+        policyJdbc.update("update system_settings set setting_value = 'ENFORCE' where setting_key = 'security.enforcement_mode'");
+        loyaltyOnWithEarnRateOfOne();
+        Reward reward = policyReward();
+        Customer customer = customerWithPoints("Reward Sale Customer", 100);
+        Product p = coffee;
+        String sale = "{ \"customerId\": %d, \"redeemedRewardId\": %d, %s \"lines\": [ { \"productId\": %d, \"quantity\": 1 } ] }";
+        mockMvc.perform(post("/api/pos/sales").contentType(MediaType.APPLICATION_JSON)
+                        .content(sale.formatted(customer.getId(), reward.getId(), "", p.getId())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/pos/sales").contentType(MediaType.APPLICATION_JSON)
+                        .content(sale.formatted(customer.getId(), reward.getId(), "\"approvalTokens\": [\"" + rewardApproval() + "\"],", p.getId())))
+                .andExpect(status().isOk());
+    }
+
 }

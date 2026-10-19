@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import '../config/app_version.dart';
 import 'device_headers.dart';
 import 'terminal_id_service.dart';
 
@@ -91,6 +92,8 @@ class ApiService {
           final RequestOptions options,
           final RequestInterceptorHandler handler,
         ) async {
+          // Say which build this is, on every request (the backend only logs it).
+          options.headers.addAll(AppVersionHeaders.build());
           // Add auth token if available
           final token = await _getAuthToken();
           if (token != null) {
@@ -116,7 +119,16 @@ class ApiService {
             // the app so it can route back to login. Without this the app
             // keeps a dead token and every request fails silently.
             await _clearAuthToken();
+            // SESSION_REVOKED = the server ended this session on purpose (role or password change, account switched off):
+            // tell the app first, so the login screen can say why.
+            if (_bodyCode(error.response?.data) == 'SESSION_REVOKED') {
+              onSessionRevoked?.call();
+            }
             onUnauthorized?.call();
+          } else if (error.response?.statusCode == 403 &&
+              _bodyCode(error.response?.data) == 'FORBIDDEN') {
+            // The server says this user may not do that: the app re-reads its permissions (GET /api/auth/me).
+            onForbidden?.call();
           }
           handler.next(error);
         },
@@ -158,6 +170,31 @@ class ApiService {
   /// Optional callback invoked when the backend rejects the session (HTTP 401).
   /// Set this from app startup (e.g. to trigger logout / navigate to login).
   static void Function()? onUnauthorized;
+
+  /// Called (before [onUnauthorized]) when the 401 carries `code: SESSION_REVOKED`.
+  static void Function()? onSessionRevoked;
+
+  /// Called when a 403 carries `code: FORBIDDEN`, so the app can refresh the user's permissions.
+  static void Function()? onForbidden;
+
+  /// The `code` field of an error body, if it has one.
+  static String? _bodyCode(final Object? data) {
+    try {
+      final Object? decoded = data is String ? jsonDecode(data) : data;
+      if (decoded is Map && decoded['code'] != null) {
+        return decoded['code'].toString();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Map<String, dynamic>? _bodyMap(final Object? data) {
+    try {
+      final Object? decoded = data is String ? jsonDecode(data) : data;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
 
   /// The register the backend reports for this device (null while unbound or
   /// unknown). Kept by DeviceRegisterNotifier; only ever echoed back to the
@@ -291,9 +328,15 @@ class ApiService {
             onRegisterMismatch?.call();
           }
         case 401:
-          message = 'Unauthorized access';
+          message = _bodyCode(data) == 'SESSION_REVOKED'
+              ? (extracted ?? 'Your session ended, please log in again')
+              : 'Unauthorized access';
         case 403:
-          message = 'Access forbidden';
+          // FORBIDDEN and APPROVAL_REQUIRED carry the server's own explanation; any other 403 gets the plain sentence.
+          final String? code403 = _bodyCode(data);
+          message = (code403 == 'FORBIDDEN' || code403 == 'APPROVAL_REQUIRED')
+              ? (extracted ?? 'You do not have permission to do this')
+              : 'You do not have permission to do this';
         case 404:
           message = 'Resource not found';
         case 409:
@@ -317,7 +360,15 @@ class ApiService {
       message = error.message ?? 'Network error';
     }
 
-    return ApiException(message, statusCode: error.response?.statusCode);
+    final body = error.response == null ? null : _bodyMap(error.response!.data);
+    return ApiException(
+      message,
+      statusCode: error.response?.statusCode,
+      code: body?['code']?.toString(),
+      actionType: body?['actionType']?.toString(),
+      targetId: (body?['targetId'] as num?)?.toInt(),
+      amount: (body?['amount'] as num?)?.toDouble(),
+    );
   }
 
   String? _extractMessage(final data) {
@@ -343,10 +394,34 @@ class ApiService {
 
 /// A lightweight API error that preserves HTTP status and a friendly message.
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode});
+  ApiException(
+    this.message, {
+    this.statusCode,
+    this.code,
+    this.actionType,
+    this.targetId,
+    this.amount,
+  });
 
   final String message;
   final int? statusCode;
+
+  /// The server's machine-readable reason (`FORBIDDEN`, `APPROVAL_REQUIRED`, `SESSION_REVOKED`, ...), if it sent one.
+  final String? code;
+
+  /// For `APPROVAL_REQUIRED`: the action to approve, and what the approval token must be bound to.
+  final String? actionType;
+  final int? targetId;
+  final double? amount;
+
+  /// 403 + `APPROVAL_REQUIRED`: a manager's approval would let this action through.
+  bool get isApprovalRequired => statusCode == 403 && code == 'APPROVAL_REQUIRED';
+
+  /// 403 for any other reason: this user may not do that.
+  bool get isForbidden => statusCode == 403 && !isApprovalRequired;
+
+  /// 401 + `SESSION_REVOKED`.
+  bool get isSessionRevoked => statusCode == 401 && code == 'SESSION_REVOKED';
 
   @override
   String toString() => message;

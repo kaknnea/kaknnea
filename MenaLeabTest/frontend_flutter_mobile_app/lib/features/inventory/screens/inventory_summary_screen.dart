@@ -19,6 +19,7 @@ import '../services/inventory_report_pdfs.dart';
 import '../../reports/services/report_service.dart';
 import '../../reports/widgets/report_filter_bar.dart';
 import '../../reports/widgets/report_skeleton.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// Inventory Summary: what happened in stock over a period you pick (Today,
 /// This week, This month, This year, a custom range...) — purchase orders and
@@ -124,8 +125,7 @@ class _InventorySummaryScreenState
     );
   }
 
-  static String _qty(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+  static String _qty(double v) => formatQuantity(v);
 
   bool _generatingPdf = false;
 

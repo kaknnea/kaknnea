@@ -4,12 +4,17 @@ import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.TransferDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
+import com.kaknnea.pos.security.StoreAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -19,37 +24,49 @@ public class StockTransferService {
     private final ProductRepository productRepository;
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final StoreAccessService storeAccess;
 
     public StockTransferService(StockTransferRepository stockTransferRepository,
             StoreRepository storeRepository,
             ProductRepository productRepository,
             StockItemRepository stockItemRepository,
-            StockMovementRepository stockMovementRepository) {
+            StockMovementRepository stockMovementRepository,
+            StoreAccessService storeAccess) {
         this.stockTransferRepository = stockTransferRepository;
         this.storeRepository = storeRepository;
         this.productRepository = productRepository;
         this.stockItemRepository = stockItemRepository;
         this.stockMovementRepository = stockMovementRepository;
+        this.storeAccess = storeAccess;
     }
 
     @Transactional(readOnly = true)
     public List<TransferDtos.TransferResponse> list() {
-        return stockTransferRepository.findTop200ByOrderByIdDesc().stream().map(this::toResponse).collect(Collectors.toList());
+        // Only transfers that touch a store the caller may use - as sender or as receiver. None -> an empty list.
+        Set<Long> stores = storeAccess.permittedStoreIds();
+        if (stores.isEmpty()) {
+            return List.of();
+        }
+        return stockTransferRepository.findTop200ByFromStoreIdInOrToStoreIdInOrderByIdDesc(stores, stores).stream()
+                .map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional
     public TransferDtos.TransferResponse create(TransferDtos.TransferCreateRequest request) {
-        if (request.getFromStoreId() == null || request.getToStoreId() == null) {
+        if (request.getToStoreId() == null) {
             throw new ApiException("Source and destination store are required");
         }
+        // A missing source falls back to the caller's single permitted store (else 400).
+        request.setFromStoreId(storeAccess.resolveStoreId(request.getFromStoreId()));
         if (request.getFromStoreId().equals(request.getToStoreId())) {
             throw new ApiException("Source and destination store must be different");
         }
         if (request.getLines() == null || request.getLines().isEmpty()) {
             throw new ApiException("Add at least one transfer line");
         }
-        Store fromStore = storeRepository.findById(request.getFromStoreId())
-                .orElseThrow(() -> new ApiException("From store not found"));
+        // The SOURCE store is where the stock leaves: the caller must be authorized for it (403 before anything else is
+        // read). The destination only has to exist - a warehouse may send to a branch it has no membership in.
+        Store fromStore = storeAccess.requireStoreAccess(request.getFromStoreId());
         Store toStore = storeRepository.findById(request.getToStoreId())
                 .orElseThrow(() -> new ApiException("To store not found"));
         StockTransfer transfer = new StockTransfer();
@@ -69,6 +86,10 @@ public class StockTransferService {
             if (!product.isTrackInventory()) {
                 throw new ApiException(product.getNameEn() + " is not inventory tracked");
             }
+            // The line column holds 3 decimals and the stock row 6; a wider quantity would move more stock than the document
+            // records. The unit's whole-number rule applies too.
+            QuantityMath.requireStockMovementQuantity(lineReq.getQuantity(), "Transfer quantity",
+                    ProductUnitRules.stockAllowsFraction(product));
             StockTransferLine line = new StockTransferLine();
             line.setTransfer(transfer);
             line.setProduct(product);
@@ -87,17 +108,28 @@ public class StockTransferService {
 
     @Transactional
     public TransferDtos.TransferResponse complete(Long id) {
-        StockTransfer transfer = stockTransferRepository.findById(id)
-                .orElseThrow(() -> new ApiException("Transfer not found"));
+        StockTransfer transfer = lockAuthorizedTransfer(id);
         if (!"DRAFT".equals(transfer.getStatus())) {
             throw new ApiException("Transfer already completed");
         }
-        for (StockTransferLine line : transfer.getLines()) {
-            StockItem fromStock = stockItemRepository
-                    .findByProductIdAndStoreId(line.getProduct().getId(), transfer.getFromStore().getId())
-                    .orElseThrow(() -> new ApiException("From store stock missing"));
-            StockItem toStock = stockItemRepository
-                    .findByProductIdAndStoreId(line.getProduct().getId(), transfer.getToStore().getId())
+        Long fromStoreId = transfer.getFromStore().getId();
+        Long toStoreId = transfer.getToStore().getId();
+        for (StockTransferLine line : linesInLockOrder(transfer)) {
+            Long productId = line.getProduct().getId();
+            // Product first, then the two stock rows with the LOWER store id first: A->B and B->A on the same
+            // product take the same locks in the same order, so opposite transfers cannot deadlock.
+            productRepository.findByIdForUpdate(productId).orElseThrow(() -> new ApiException("Product not found"));
+            Optional<StockItem> fromRow;
+            Optional<StockItem> toRow;
+            if (fromStoreId < toStoreId) {
+                fromRow = stockItemRepository.findByProductIdAndStoreIdForUpdate(productId, fromStoreId);
+                toRow = stockItemRepository.findByProductIdAndStoreIdForUpdate(productId, toStoreId);
+            } else {
+                toRow = stockItemRepository.findByProductIdAndStoreIdForUpdate(productId, toStoreId);
+                fromRow = stockItemRepository.findByProductIdAndStoreIdForUpdate(productId, fromStoreId);
+            }
+            StockItem fromStock = fromRow.orElseThrow(() -> new ApiException("From store stock missing"));
+            StockItem toStock = toRow
                     .orElseGet(() -> {
                         StockItem s = new StockItem();
                         s.setProduct(line.getProduct());
@@ -142,13 +174,33 @@ public class StockTransferService {
 
     @Transactional
     public TransferDtos.TransferResponse cancel(Long id) {
-        StockTransfer transfer = stockTransferRepository.findById(id)
-                .orElseThrow(() -> new ApiException("Transfer not found"));
+        StockTransfer transfer = lockAuthorizedTransfer(id);
         if (!"DRAFT".equals(transfer.getStatus())) {
             throw new ApiException("Only draft transfers can be cancelled");
         }
         transfer.setStatus("CANCELLED");
         return toResponse(stockTransferRepository.save(transfer));
+    }
+
+    /**
+     * Authorize the SOURCE store, then lock the transfer, then (the caller) re-validate the status under the lock. The
+     * source is read as a scalar so the transfer itself is not loaded - and cached - before the lock: the locking
+     * read returns a fresh row, and a second concurrent complete / cancel waits and then sees the first one's result.
+     * An unknown id is still the existing 400.
+     */
+    private StockTransfer lockAuthorizedTransfer(Long id) {
+        Long fromStoreId = stockTransferRepository.findFromStoreIdById(id)
+                .orElseThrow(() -> new ApiException("Transfer not found"));
+        storeAccess.requireStoreAccess(fromStoreId);
+        return stockTransferRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ApiException("Transfer not found"));
+    }
+
+    /** The lines by product id, so every transaction takes its product locks in the same order. */
+    private List<StockTransferLine> linesInLockOrder(StockTransfer transfer) {
+        List<StockTransferLine> lines = new ArrayList<>(transfer.getLines());
+        lines.sort(Comparator.comparing(line -> line.getProduct().getId()));
+        return lines;
     }
 
     private TransferDtos.TransferResponse toResponse(StockTransfer transfer) {

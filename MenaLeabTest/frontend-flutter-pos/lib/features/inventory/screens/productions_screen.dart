@@ -8,12 +8,15 @@ import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../../pos/services/settings_service.dart';
+import '../../pos/providers/product_provider.dart';
 import '../models/production_models.dart';
 import '../providers/production_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
-import '../services/inventory_service.dart' show defaultInventoryStoreId;
+import '../providers/inventory_store_provider.dart';
 import 'create_recipe.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// Production order flow (ProductionService): DRAFT --start--> IN_PROGRESS
 /// --complete--> COMPLETED. DRAFT or IN_PROGRESS --cancel--> CANCELLED.
@@ -99,6 +102,15 @@ class _OrdersTab extends ConsumerStatefulWidget {
 class _OrdersTabState extends ConsumerState<_OrdersTab> {
   bool _generatingPdf = false;
 
+  /// Whether the recipe's output product takes fractional quantities (its stock unit's rule, like the server's). A
+  /// recipe or product that is not loaded imposes no client-side rule; the server still validates.
+  bool _recipeAllowsFraction(int? recipeId) {
+    final recipe = ref.read(recipesProvider).valueOrNull?.where((r) => r.id == recipeId).firstOrNull;
+    if (recipe == null) return true;
+    final product = ref.read(productsProvider).products.where((p) => p.id == recipe.outputProductId).firstOrNull;
+    return product?.stockUnitAllowsFraction ?? true;
+  }
+
   Future<void> _openCreateOrderDialog() async {
     final recipes = ref.read(recipesProvider).valueOrNull?.where((r) => r.active).toList() ?? const <Recipe>[];
     Recipe? selectedRecipe;
@@ -116,7 +128,12 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
           builder: (context, setDialogState) {
             Future<void> checkAvailability() async {
               final qty = double.tryParse(qtyCtl.text.trim());
-              if (selectedRecipe == null || qty == null || qty <= 0) {
+              if (selectedRecipe == null ||
+                  qty == null ||
+                  qty <= 0 ||
+                  checkQuantityText(qtyCtl.text,
+                          allowsFraction: _recipeAllowsFraction(selectedRecipe!.id), requirePositive: true) !=
+                      null) {
                 setDialogState(() =>
                     error = context.l10n.productionsPickRecipeQtyError);
                 return;
@@ -128,7 +145,8 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
               try {
                 final result = await ref.read(productionOrdersProvider.notifier).checkAvailability(
                       recipeId: selectedRecipe!.id!,
-                      storeId: defaultInventoryStoreId,
+                      storeId: ref.read(inventoryStoreIdProvider) ??
+                          (throw const InventoryStoreUnavailableException()),
                       producedQuantity: qty,
                     );
                 setDialogState(() {
@@ -145,7 +163,12 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
 
             Future<void> save() async {
               final qty = double.tryParse(qtyCtl.text.trim());
-              if (selectedRecipe == null || qty == null || qty <= 0) {
+              if (selectedRecipe == null ||
+                  qty == null ||
+                  qty <= 0 ||
+                  checkQuantityText(qtyCtl.text,
+                          allowsFraction: _recipeAllowsFraction(selectedRecipe!.id), requirePositive: true) !=
+                      null) {
                 setDialogState(() =>
                     error = context.l10n.productionsPickRecipeQtyError);
                 return;
@@ -158,7 +181,8 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                 await ref.read(productionOrdersProvider.notifier).create(
                       ProductionOrder(
                         recipeId: selectedRecipe!.id!,
-                        storeId: defaultInventoryStoreId,
+                        storeId: ref.read(inventoryStoreIdProvider) ??
+                          (throw const InventoryStoreUnavailableException()),
                         plannedQuantity: qty,
                         notes: notesCtl.text.trim().isEmpty ? null : notesCtl.text.trim(),
                       ),
@@ -201,6 +225,8 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                             labelText: context.l10n.productionsPlannedQuantityLabel,
                             border: const OutlineInputBorder()),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters:
+                            quantityInputFormatters(allowsFraction: _recipeAllowsFraction(selectedRecipe?.id)),
                         onChanged: (_) => setDialogState(() => availability = null),
                       ),
                       const SizedBox(height: 12),
@@ -300,7 +326,11 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
             Future<void> save() async {
               final produced = double.tryParse(producedCtl.text.trim());
               final waste = double.tryParse(wasteCtl.text.trim()) ?? 0;
-              if (produced == null || produced < 0) {
+              final allowsFraction = _recipeAllowsFraction(order.recipeId);
+              if (produced == null ||
+                  produced < 0 ||
+                  checkQuantityText(producedCtl.text, allowsFraction: allowsFraction) != null ||
+                  checkQuantityText(wasteCtl.text, allowsFraction: allowsFraction, required: false) != null) {
                 setDialogState(() =>
                     error = context.l10n.productionsInvalidProducedQtyError);
                 return;
@@ -338,6 +368,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                           labelText: context.l10n.productionsProducedQuantityLabel,
                           border: const OutlineInputBorder()),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: quantityInputFormatters(allowsFraction: _recipeAllowsFraction(order.recipeId)),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -346,6 +377,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                           labelText: context.l10n.productionsWasteQuantityLabel,
                           border: const OutlineInputBorder()),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: quantityInputFormatters(allowsFraction: _recipeAllowsFraction(order.recipeId)),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -394,11 +426,11 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
           order.recipeName ?? l10n.productionsRecipeFallback('${order.recipeId}')),
       if (order.storeName != null) MapEntry(l10n.formStore, order.storeName!),
       MapEntry(l10n.commonStatus, order.status),
-      MapEntry(l10n.productionsPlannedLabel, '${order.plannedQuantity}'),
+      MapEntry(l10n.productionsPlannedLabel, '${formatQuantity(order.plannedQuantity)}'),
       if (order.producedQuantity != null)
-        MapEntry(l10n.productionsProducedLabel, '${order.producedQuantity}'),
+        MapEntry(l10n.productionsProducedLabel, '${formatQuantity(order.producedQuantity!)}'),
       if (order.wasteQuantity != null && order.wasteQuantity != 0)
-        MapEntry(l10n.productionOrderPdfWasteLabel, '${order.wasteQuantity}'),
+        MapEntry(l10n.productionOrderPdfWasteLabel, '${formatQuantity(order.wasteQuantity!)}'),
       if (order.yieldPercent != null)
         MapEntry(l10n.productionOrderPdfYieldLabel, '${order.yieldPercent}'),
       if (order.startedAt != null)
@@ -414,11 +446,9 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
         .map((line) => [
               line.componentProductNameEn ??
                   l10n.productionsProductFallback('${line.componentProductId}'),
-              line.plannedQuantity.toStringAsFixed(
-                  line.plannedQuantity.truncateToDouble() == line.plannedQuantity ? 0 : 2),
+              formatQuantity(line.plannedQuantity),
               line.consumedQuantity != null
-                  ? line.consumedQuantity!.toStringAsFixed(
-                      line.consumedQuantity!.truncateToDouble() == line.consumedQuantity ? 0 : 2)
+                  ? formatQuantity(line.consumedQuantity!)
                   : '',
             ])
         .toList();
@@ -621,8 +651,8 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                     const SizedBox(height: 4),
                     Text(
                       '${order.recipeName ?? context.l10n.productionsRecipeFallback('${order.recipeId}')} '
-                      '• ${context.l10n.productionsPlannedLabel} ${order.plannedQuantity}'
-                      '${order.producedQuantity != null ? ' • ${context.l10n.productionsProducedLabel} ${order.producedQuantity}' : ''}',
+                      '• ${context.l10n.productionsPlannedLabel} ${formatQuantity(order.plannedQuantity)}'
+                      '${order.producedQuantity != null ? ' • ${context.l10n.productionsProducedLabel} ${formatQuantity(order.producedQuantity!)}' : ''}',
                       style: const TextStyle(fontSize: 13, color: Colors.black54),
                     ),
                   ],

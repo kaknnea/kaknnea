@@ -366,6 +366,16 @@ class SaleService {
         .toList();
   }
 
+  /// Voids a sale - `PUT /api/pos/sales/{id}/void`. A caller without `VOID_SALE` sends a manager's one-time [approvalToken]
+  /// (`POST /api/approvals`, action VOID_SALE, this sale, its total).
+  Future<SaleResponse> voidSale(int saleId, {String? reason, String? approvalToken}) async {
+    final data = await _api.put('/api/pos/sales/$saleId/void', data: {
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+      if (approvalToken != null) 'approvalToken': approvalToken,
+    }) as Map<String, dynamic>;
+    return SaleResponse.fromJson(data);
+  }
+
   Future<SaleResponse> refundSale(
     int saleId, {
     required double amount,
@@ -373,10 +383,12 @@ class SaleService {
     String? reason,
     String? managerEmail,
     String? managerPassword,
+    String? approvalToken,
   }) async {
     final data = await _api.post('/api/pos/sales/$saleId/refund', data: {
       'amount': amount,
       'method': method,
+      if (approvalToken != null) 'approvalToken': approvalToken,
       if (reason != null && reason.isNotEmpty) 'reason': reason,
       if (managerEmail != null && managerEmail.isNotEmpty)
         'managerEmail': managerEmail,
@@ -392,12 +404,14 @@ class SaleService {
   /// `SaleService#restore`'s doc comment (backend) for why.
   Future<SaleResponse> restoreSale(
     int saleId, {
-    required String managerEmail,
-    required String managerPassword,
+    String? managerEmail,
+    String? managerPassword,
+    String? approvalToken,
   }) async {
     final data = await _api.post('/api/pos/sales/$saleId/restore', data: {
-      'managerEmail': managerEmail,
-      'managerPassword': managerPassword,
+      if (managerEmail != null) 'managerEmail': managerEmail,
+      if (managerPassword != null) 'managerPassword': managerPassword,
+      if (approvalToken != null) 'approvalToken': approvalToken,
     }) as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
   }

@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
+import '../widgets/void_reason_dialog.dart';
+import '../../../core/services/approval_coordinator.dart';
+import '../../../core/utils/api_error_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
@@ -1656,6 +1661,32 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     ),
                   ),
                 ),
+              if (receipt.voided) ...[
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    context.l10n.receiptVoidedLabel,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.5,
+                        color: Colors.red),
+                  ),
+                ),
+                Text(
+                  context.l10n.receiptVoidedDetail(
+                      formatReceiptDate(parseBackendTimestamp(receipt.voidedAt) ?? DateTime.now()),
+                      receipt.voidReason ?? '-'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12),
+                ),
+                Text(
+                  context.l10n.receiptVoidedBy(
+                      receipt.voidedBy ?? '-', receipt.voidApprover ?? '-'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
               const SizedBox(height: 14),
 
               // ═══ THREE-DOT MENU + ACTIONS ═══
@@ -1677,6 +1708,17 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       onPressed: () => _showRefundDialog(context, receipt),
                       icon: const Icon(Icons.replay, size: 16),
                       label: Text(context.l10n.receiptsScreenRefund,
+                          style: const TextStyle(fontSize: 13)),
+                      style: TextButton.styleFrom(
+                          foregroundColor: Colors.redAccent),
+                    ),
+                  // Void of a completed sale = a full refund of everything paid, with a reason and VOID_SALE or a manager's approval.
+                  if (receipt.status == 'PAID')
+                    TextButton.icon(
+                      key: const ValueKey('receipt-void'),
+                      onPressed: () => _voidSale(receipt),
+                      icon: const Icon(Icons.block, size: 16),
+                      label: Text(context.l10n.receiptsScreenVoidAction,
                           style: const TextStyle(fontSize: 13)),
                       style: TextButton.styleFrom(
                           foregroundColor: Colors.redAccent),
@@ -1935,14 +1977,64 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     );
   }
 
+  /// Voids a completed sale: a reason is required, a user without VOID_SALE gets the shared manager approval dialog first (even in
+  /// AUDIT mode), and the server gives everything paid back and records who voided it, why and who approved.
+  Future<void> _voidSale(ReceiptResponse receipt) async {
+    final l10n = context.l10n;
+    final label = receipt.saleNumber ?? l10n.receiptsScreenRefundReceiptFallback(receipt.saleId.toString());
+    final reason = await askVoidReason(
+      context,
+      title: l10n.receiptsScreenVoidTitle,
+      message: l10n.receiptsScreenVoidConfirm(label),
+      confirmLabel: l10n.receiptsScreenVoidConfirmButton,
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await ApprovalCoordinator.run<SaleResponse>(
+        (tokens) => ref.read(saleServiceProvider).voidSale(
+              receipt.saleId,
+              reason: reason,
+              approvalToken: tokens.isEmpty ? null : tokens.first,
+            ),
+        upfront: ApprovalRules.voidNeedsApproval(ref.read(currentUserProvider))
+            ? [
+                ApprovalRequest(
+                  actionType: 'VOID_SALE',
+                  targetId: receipt.saleId,
+                  amount: ApprovalRules.round2(receipt.total),
+                  label: label,
+                ),
+              ]
+            : const [],
+      );
+      await ref.read(receiptProvider.notifier).loadReceipt(receipt.saleId);
+      _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.receiptsScreenVoidDone), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(apiErrorText(context, e)), backgroundColor: PosTheme.errorRed),
+        );
+      }
+    }
+  }
+
   void _showRefundDialog(BuildContext context, ReceiptResponse receipt) {
     final remaining = receipt.total - receipt.refundedAmount;
     final cur = readCurrency(ref);
     final reasonCtl = TextEditingController();
-    final managerEmailCtl = TextEditingController();
-    final managerPasswordCtl = TextEditingController();
     bool submitting = false;
     String? error;
+    // Who must approve (the server decides; the app asks first, even in AUDIT mode): a user WITHOUT the refund right always needs
+    // a manager; a holder of POS_REFUND refunds alone up to the store's refund limit (the OWNER always) and, above it, another
+    // user who may refund approves through the shared dialog. No credentials are typed in this dialog.
+    final needsToken = ApprovalRules.refundNeedsApproval(
+        ref.read(currentUserProvider), ref.read(storePolicyProvider), ApprovalRules.round2(remaining));
+    final holdsRight = ApprovalRules.holdsRefundRight(ref.read(currentUserProvider));
 
     showDialog(
       context: context,
@@ -1955,14 +2047,25 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               error = null;
             });
             try {
-              await ref.read(saleServiceProvider).refundSale(
-                    receipt.saleId,
-                    amount: remaining,
-                    method: 'CASH',
-                    reason: reasonCtl.text.trim(),
-                    managerEmail: managerEmailCtl.text.trim(),
-                    managerPassword: managerPasswordCtl.text,
-                  );
+              await ApprovalCoordinator.run<SaleResponse>(
+                (tokens) => ref.read(saleServiceProvider).refundSale(
+                      receipt.saleId,
+                      amount: remaining,
+                      method: 'CASH',
+                      reason: reasonCtl.text.trim(),
+                      approvalToken: tokens.isEmpty ? null : tokens.first,
+                    ),
+                upfront: needsToken
+                    ? [
+                        ApprovalRequest(
+                          actionType: 'POS_REFUND',
+                          targetId: receipt.saleId,
+                          amount: ApprovalRules.round2(remaining),
+                          label: receipt.saleNumber,
+                        ),
+                      ]
+                    : const [],
+              );
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               await ref
@@ -1980,7 +2083,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             } catch (e) {
               setDialogState(() {
                 submitting = false;
-                error = e.toString();
+                error = apiErrorText(context, e);
               });
             }
           }
@@ -2015,25 +2118,16 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                             context.l10n.receiptsScreenReasonOptionalLabel,
                         isDense: true),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: managerEmailCtl,
-                    enabled: !submitting,
-                    decoration: InputDecoration(
-                        labelText: context.l10n.receiptsScreenManagerEmailLabel,
-                        isDense: true),
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: managerPasswordCtl,
-                    enabled: !submitting,
-                    decoration: InputDecoration(
-                        labelText:
-                            context.l10n.receiptsScreenManagerPasswordLabel,
-                        isDense: true),
-                    obscureText: true,
-                  ),
+                  if (holdsRight) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      needsToken
+                          ? context.l10n.refundConfirmNeedsApproval
+                          : context.l10n.refundConfirmNoApproval,
+                      key: const ValueKey('refund-approval-note'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
                   if (error != null) ...[
                     const SizedBox(height: 8),
                     Text(error!,
@@ -2049,6 +2143,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 child: Text(context.l10n.commonCancel),
               ),
               ElevatedButton(
+                key: const ValueKey('refund-confirm'),
                 onPressed: submitting || remaining <= 0 ? null : submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: PosTheme.errorRed,
@@ -2078,6 +2173,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final managerPasswordCtl = TextEditingController();
     bool submitting = false;
     String? error;
+    // Without VOID_SALE a manager approves through the shared dialog; a holder of the right types a manager's credentials here.
+    final needsToken = ApprovalRules.voidNeedsApproval(ref.read(currentUserProvider));
 
     showDialog(
       context: context,
@@ -2090,11 +2187,24 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               error = null;
             });
             try {
-              await ref.read(saleServiceProvider).restoreSale(
-                    receipt.saleId,
-                    managerEmail: managerEmailCtl.text.trim(),
-                    managerPassword: managerPasswordCtl.text,
-                  );
+              await ApprovalCoordinator.run<SaleResponse>(
+                (tokens) => ref.read(saleServiceProvider).restoreSale(
+                      receipt.saleId,
+                      managerEmail: needsToken ? null : managerEmailCtl.text.trim(),
+                      managerPassword: needsToken ? null : managerPasswordCtl.text,
+                      approvalToken: tokens.isEmpty ? null : tokens.first,
+                    ),
+                upfront: needsToken
+                    ? [
+                        ApprovalRequest(
+                          actionType: 'RESTORE_SALE',
+                          targetId: receipt.saleId,
+                          amount: ApprovalRules.round2(receipt.total),
+                          label: receipt.saleNumber,
+                        ),
+                      ]
+                    : const [],
+              );
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               await ref
@@ -2112,7 +2222,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             } catch (e) {
               setDialogState(() {
                 submitting = false;
-                error = e.toString();
+                error = apiErrorText(context, e);
               });
             }
           }
@@ -2130,25 +2240,27 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                             context.l10n.receiptsScreenRefundReceiptFallback(
                                 receipt.saleId.toString())),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: managerEmailCtl,
-                    enabled: !submitting,
-                    decoration: InputDecoration(
-                        labelText: context.l10n.receiptsScreenManagerEmailLabel,
-                        isDense: true),
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: managerPasswordCtl,
-                    enabled: !submitting,
-                    decoration: InputDecoration(
-                        labelText:
-                            context.l10n.receiptsScreenManagerPasswordLabel,
-                        isDense: true),
-                    obscureText: true,
-                  ),
+                  if (!needsToken) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: managerEmailCtl,
+                      enabled: !submitting,
+                      decoration: InputDecoration(
+                          labelText: context.l10n.receiptsScreenManagerEmailLabel,
+                          isDense: true),
+                      keyboardType: TextInputType.emailAddress,
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: managerPasswordCtl,
+                      enabled: !submitting,
+                      decoration: InputDecoration(
+                          labelText:
+                              context.l10n.receiptsScreenManagerPasswordLabel,
+                          isDense: true),
+                      obscureText: true,
+                    ),
+                  ],
                   if (error != null) ...[
                     const SizedBox(height: 8),
                     Text(error!,

@@ -1788,11 +1788,6 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String inventoryCountsUnitsOff(Object count) {
-    return 'ខុសគ្នា $count ឯកតា';
-  }
-
-  @override
   String get inventoryCountsEnterCountTooltip => 'បញ្ចូលចំនួនរាប់';
 
   @override
@@ -5954,6 +5949,70 @@ class AppLocalizationsKm extends AppLocalizations {
   String get inventoryCountPdfSaveReport => 'រក្សាទុក PDF របាយការណ៍គណនាស្តុក';
 
   @override
+  String get inventoryCountSystemAtStart => 'ស្តុកពេលចាប់ផ្តើម';
+
+  @override
+  String get inventoryCountExpectedAtCount => 'ស្តុកដែលរំពឹងទុកពេលរាប់';
+
+  @override
+  String get inventoryCountAppliedVariance => 'ភាពខុសគ្នាដែលបានអនុវត្ត';
+
+  @override
+  String get inventoryCountCountedBy => 'រាប់ដោយ';
+
+  @override
+  String get inventoryCountCountedAt => 'រាប់នៅម៉ោង';
+
+  @override
+  String get inventoryCountPostedBy => 'បង្ហោះដោយ';
+
+  @override
+  String get inventoryCountPostedAt => 'បង្ហោះនៅម៉ោង';
+
+  @override
+  String get inventoryCountExpectedCapturedOnSave =>
+      'កត់ត្រានៅពេលអ្នករក្សាទុកការរាប់';
+
+  @override
+  String get inventoryCountExpectedRecapturedOnSave =>
+      'កត់ត្រាម្តងទៀតនៅពេលអ្នករក្សាទុកការរាប់';
+
+  @override
+  String get inventoryCountNetVariance => 'ភាពខុសគ្នាសុទ្ធ';
+
+  @override
+  String get inventoryCountGrossVariance => 'ភាពខុសគ្នាសរុប';
+
+  @override
+  String get inventoryStoreUnboundTitle =>
+      'ឧបករណ៍នេះមិនទាន់ត្រូវបានកំណត់ទៅម៉ាស៊ីនគិតលុយទេ';
+
+  @override
+  String get inventoryStoreUnboundMessage =>
+      'ស្តុកជាកម្មសិទ្ធិរបស់ហាងមួយ ហើយ POS នេះដឹងហាងរបស់វាតាមរយៈម៉ាស៊ីនគិតលុយ។ សូមឱ្យអ្នកគ្រប់គ្រងកំណត់ឧបករណ៍នេះទៅម៉ាស៊ីនគិតលុយដែលដំណើរការ រួចព្យាយាមម្តងទៀត។';
+
+  @override
+  String get inventoryStoreErrorTitle => 'មិនអាចផ្ទុកហាងរបស់ឧបករណ៍នេះបានទេ';
+
+  @override
+  String inventoryStoreBanner(String name) {
+    return 'ហាង៖ $name';
+  }
+
+  @override
+  String get inventoryCountCountedLines => 'ជួរដែលបានរាប់';
+
+  @override
+  String inventoryCountSummaryProductsCounted(String products, String counted) {
+    return 'ផលិតផលចំនួន $products • បានរាប់ $counted';
+  }
+
+  @override
+  String inventoryCountSummaryNetGross(String net, String gross) {
+    return 'ភាពខុសគ្នាសុទ្ធ៖ $net • ភាពខុសគ្នាសរុប៖ $gross';
+  }
+
+  @override
   String get inventoryDocumentActionsTooltip => 'បោះពុម្ព / រក្សាទុក PDF';
 
   @override
@@ -6513,4 +6572,927 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get financeStatus => 'ស្ថានភាព';
+
+  @override
+  String get zReportTitle => 'របាយការណ៍ Z';
+
+  @override
+  String get zReportHubSubtitle =>
+      'របាយការណ៍ចុងក្រោយដែលបានរក្សាទុកនៃវេនដែលបានបិទ';
+
+  @override
+  String get zReportFinalBadge => 'ចុងក្រោយ';
+
+  @override
+  String get zReportFinalTitle => 'របាយការណ៍វេនចុងក្រោយ';
+
+  @override
+  String get zReportFinalNote =>
+      'ចុងក្រោយ និងមិនអាចកែប្រែបាន។ តួលេខទាំងនេះត្រូវបានកក់ទុកនៅពេលវេនត្រូវបានបញ្ចប់។';
+
+  @override
+  String get zReportNumber => 'លេខរបាយការណ៍';
+
+  @override
+  String get zReportClosedAt => 'បិទនៅ';
+
+  @override
+  String get zReportFinalizedAt => 'បញ្ចប់នៅ';
+
+  @override
+  String get zReportCountedAt => 'រាប់នៅ';
+
+  @override
+  String get zReportClosure => 'ការបិទវេន';
+
+  @override
+  String get zReportClosedBy => 'បិទដោយ';
+
+  @override
+  String get zReportApprovedBy => 'អនុម័តដោយ';
+
+  @override
+  String get zReportApprovedAt => 'អនុម័តនៅ';
+
+  @override
+  String get zReportApprovalNote => 'កំណត់ចំណាំការអនុម័ត';
+
+  @override
+  String get zReportClosePath => 'ប្រភេទនៃការបិទ';
+
+  @override
+  String get zReportPathCashierClose => 'អ្នកគិតលុយបិទ';
+
+  @override
+  String get zReportPathManagerClose => 'អ្នកគ្រប់គ្រងបិទ';
+
+  @override
+  String get zReportPathApprovedAfterPending => 'អនុម័តបន្ទាប់ពីរង់ចាំ';
+
+  @override
+  String get zReportPathForceClose => 'បិទដោយបង្ខំ';
+
+  @override
+  String get zReportVarianceOverThreshold => 'ភាពខុសគ្នាលើសកម្រិតកំណត់';
+
+  @override
+  String get zReportForceClosedBy => 'បិទដោយបង្ខំដោយ';
+
+  @override
+  String get zReportAuthorisedBy => 'ផ្តល់សិទ្ធិដោយ';
+
+  @override
+  String get zReportForceReason => 'មូលហេតុ';
+
+  @override
+  String get zReportFiguresBasis => 'មូលដ្ឋាននៃតួលេខ';
+
+  @override
+  String get zReportBasisCashierCount => 'រាប់នៅពេលអ្នកគិតលុយបិទ';
+
+  @override
+  String get zReportBasisClose => 'កត់ត្រានៅពេលបិទវេនដោយផ្ទាល់';
+
+  @override
+  String get zReportBasisFallback => 'កត់ត្រាដោយប្រើតួលេខនៅពេលអនុម័ត';
+
+  @override
+  String get zReportOpenItems => 'ធាតុនៅបើកពេលបិទវេន';
+
+  @override
+  String get zReportOpenItemsNote =>
+      'កក់ទុកនៅពេលអ្នកគិតលុយរាប់។ មិនមែនស្ថានភាពបច្ចុប្បន្នទេ។';
+
+  @override
+  String get zReportHeldTickets => 'សំបុត្រដែលទុក';
+
+  @override
+  String get zReportInProgress => 'កំពុងដំណើរការ';
+
+  @override
+  String get zReportOutstandingCredit => 'ឥណទានជំពាក់';
+
+  @override
+  String get zReportCashReconciliation => 'ការផ្ទៀងផ្ទាត់សាច់ប្រាក់';
+
+  @override
+  String get zReportReconciled => 'ផ្ទៀងផ្ទាត់ត្រូវគ្នា';
+
+  @override
+  String get zReportNotReconciled => 'ផ្ទៀងផ្ទាត់មិនត្រូវគ្នា';
+
+  @override
+  String get zReportNotFinalizedTitle => 'គ្មានរបាយការណ៍ Z';
+
+  @override
+  String get zReportNotFinalized => 'វេននេះមិនទាន់ត្រូវបានបញ្ចប់នៅឡើយទេ។';
+
+  @override
+  String get zReportNotFound => 'រកមិនឃើញរបាយការណ៍ Z សម្រាប់វេននេះទេ។';
+
+  @override
+  String get zReportPermissionDenied => 'អ្នកគ្មានសិទ្ធិមើលរបាយការណ៍ Z នេះទេ។';
+
+  @override
+  String get zReportLoadFailed =>
+      'មិនអាចផ្ទុករបាយការណ៍ Z បានទេ។\nសូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get zReportMalformed =>
+      'ម៉ាស៊ីនបម្រើបានផ្ញើរបាយការណ៍ Z មិនពេញលេញ ដូច្នេះមិនបង្ហាញអ្វីជំនួសឲ្យតួលេខខុស។';
+
+  @override
+  String get zReportShowingPrevious =>
+      'កំពុងបង្ហាញរបាយការណ៍ដែលបានផ្ទុកចុងក្រោយ។';
+
+  @override
+  String get zReportSelectTitle => 'របាយការណ៍ Z - ជ្រើសរើសវេន';
+
+  @override
+  String get zReportSelectHint => 'មានតែវេនដែលបានបិទប៉ុណ្ណោះដែលមានរបាយការណ៍ Z។';
+
+  @override
+  String get zReportSelectEmpty => 'មិនទាន់មានវេនដែលបានបញ្ចប់ទេ';
+
+  @override
+  String get zReportListLoadFailed =>
+      'មិនអាចផ្ទុកបញ្ជីរបាយការណ៍ Z បានទេ។\nសូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get zReportListPermissionDenied =>
+      'អ្នកគ្មានសិទ្ធិមើលបញ្ជីរបាយការណ៍ Z ទេ។';
+
+  @override
+  String get zReportPrintFooter => 'របាយការណ៍ Z ចុងក្រោយ';
+
+  @override
+  String dailyReportBusinessDay(Object date) {
+    return 'ថ្ងៃអាជីវកម្ម៖ $date';
+  }
+
+  @override
+  String get dailyReportLiveNote =>
+      'របាយការណ៍អាជីវកម្មប្រចាំថ្ងៃបន្តផ្ទាល់។ តួលេខតាមសកម្មភាពដែលបានកត់ត្រាក្នុងថ្ងៃនេះ។';
+
+  @override
+  String get dailyReportLoading => 'កំពុងផ្ទុករបាយការណ៍ប្រចាំថ្ងៃ...';
+
+  @override
+  String get dailyReportLoadFailed =>
+      'មិនអាចផ្ទុករបាយការណ៍ប្រចាំថ្ងៃបានទេ។\nសូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get dailyReportPermissionDenied => 'អ្នកគ្មានសិទ្ធិមើលរបាយការណ៍ទេ។';
+
+  @override
+  String get dailyReportMalformed =>
+      'ម៉ាស៊ីនមេបានផ្ញើរបាយការណ៍ប្រចាំថ្ងៃដែលកម្មវិធីមិនអាចអានបាន។';
+
+  @override
+  String get dailyReportEmpty => 'មិនមានសកម្មភាពអាជីវកម្មសម្រាប់ថ្ងៃនេះទេ។';
+
+  @override
+  String get dailyReportFilterDate => 'កាលបរិច្ឆេទ';
+
+  @override
+  String get dailyReportFilterStore => 'ហាង';
+
+  @override
+  String get dailyReportFilterRegister => 'ឡុកគិតលុយ';
+
+  @override
+  String get dailyReportFilterShift => 'វេន';
+
+  @override
+  String get dailyReportFilterMethod => 'វិធីសាស្ត្របង់ប្រាក់';
+
+  @override
+  String get dailyReportFilterAll => 'ទាំងអស់';
+
+  @override
+  String get dailyReportSummary => 'សង្ខេប';
+
+  @override
+  String get dailyReportSalesSection => 'ការលក់';
+
+  @override
+  String get dailyReportTotalSales => 'ការលក់សរុប (រួមពន្ធ)';
+
+  @override
+  String get dailyReportBeforeTax => 'មុនពន្ធ';
+
+  @override
+  String get dailyReportTax => 'ពន្ធ';
+
+  @override
+  String get dailyReportDiscounts => 'បញ្ចុះតម្លៃ';
+
+  @override
+  String get dailyReportGrossSales => 'ការលក់មុនបញ្ចុះតម្លៃ';
+
+  @override
+  String get dailyReportCharges => 'ថ្លៃសេវា';
+
+  @override
+  String get dailyReportSalesCount => 'ចំនួនការលក់';
+
+  @override
+  String get dailyReportCreditSales => 'ការលក់ជំពាក់';
+
+  @override
+  String get dailyReportSalesNotFiltered =>
+      'ការលក់ទាំងអស់ - មិនត្រូវបានត្រងតាមវិធីបង់ប្រាក់';
+
+  @override
+  String get dailyReportPayments => 'ការទូទាត់ដែលបានទទួល';
+
+  @override
+  String get dailyReportRefunds => 'ការសងប្រាក់វិញ';
+
+  @override
+  String get dailyReportRefundsHint => 'ប្រាក់ដែលបានសងអតិថិជនវិញ';
+
+  @override
+  String get dailyReportRepayments => 'ការសងបំណុលរបស់អតិថិជន';
+
+  @override
+  String get dailyReportRepaymentsHint => 'ការសងបំណុលដែលបានទទួលក្នុងថ្ងៃនេះ';
+
+  @override
+  String get dailyReportCash => 'សាច់ប្រាក់';
+
+  @override
+  String get dailyReportNonCash => 'មិនមែនសាច់ប្រាក់';
+
+  @override
+  String get dailyReportTotal => 'សរុប';
+
+  @override
+  String get dailyReportNoneRecorded => 'មិនមាន';
+
+  @override
+  String get dailyReportCashMovement => 'ចលនាសាច់ប្រាក់';
+
+  @override
+  String get dailyReportSaleCash => 'ការលក់ជាសាច់ប្រាក់';
+
+  @override
+  String get dailyReportCashRepayments => 'ការសងបំណុលជាសាច់ប្រាក់';
+
+  @override
+  String get dailyReportCashRefunds => 'ការសងសាច់ប្រាក់វិញ';
+
+  @override
+  String get dailyReportCashIn => 'ដាក់ប្រាក់ចូល';
+
+  @override
+  String get dailyReportPaidIn => 'បង់ចូល';
+
+  @override
+  String get dailyReportCashOut => 'ដកប្រាក់ចេញ';
+
+  @override
+  String get dailyReportPaidOut => 'បង់ចេញ';
+
+  @override
+  String get dailyReportNetMovement => 'ចលនាសាច់ប្រាក់សុទ្ធ';
+
+  @override
+  String get dailyReportCashMovementPaymentOnly =>
+      'តែព្រឹត្តិការណ៍ទូទាត់ជាសាច់ប្រាក់';
+
+  @override
+  String get dailyReportCashMovementEmpty =>
+      'គ្មានចលនាសាច់ប្រាក់សម្រាប់វិធីបង់ប្រាក់នេះទេ';
+
+  @override
+  String get dailyReportCreditReturns => 'ការប្រគល់ទំនិញលក់ជំពាក់';
+
+  @override
+  String get dailyReportCreditReturnsNotFiltered =>
+      'ការប្រគល់ទំនិញទាំងអស់ - មិនត្រូវបានត្រងតាមវិធីបង់ប្រាក់';
+
+  @override
+  String get dailyReportReturned => 'ទំនិញដែលបានប្រគល់';
+
+  @override
+  String get dailyReportReturnedTax => 'ពន្ធដែលបានប្រគល់';
+
+  @override
+  String get dailyReportCashRefunded => 'សាច់ប្រាក់ដែលបានសងវិញ';
+
+  @override
+  String get dailyReportIncludedInRefunds =>
+      'រួមបញ្ចូលក្នុងការសងប្រាក់វិញរួចហើយ - មិនមែនជាការចេញប្រាក់បន្ថែមទេ';
+
+  @override
+  String get dailyReportSourceLive => 'បន្តផ្ទាល់';
+
+  @override
+  String get dailyReportSourceAudit => 'ទិន្នន័យប្រវត្តិពីកំណត់ហេតុ';
+
+  @override
+  String get dailyReportSourceUndated => 'ទិន្នន័យប្រវត្តិ (កាលបរិច្ឆេទជំនួស)';
+
+  @override
+  String dailyReportSourceOther(Object source) {
+    return 'ប្រភពផ្សេង៖ $source';
+  }
+
+  @override
+  String get dailyReportPrecisionExact => 'កាលបរិច្ឆេទពិតប្រាកដ';
+
+  @override
+  String get dailyReportPrecisionFallback =>
+      'បង្ហាញក្នុងថ្ងៃលក់ - មិនដឹងថ្ងៃប្រគល់ពិតប្រាកដទេ';
+
+  @override
+  String get dailyReportPrecisionUnknown => 'មិនដឹងភាពជាក់លាក់នៃកាលបរិច្ឆេទ';
+
+  @override
+  String get dailyReportLateCompletions => 'ការលក់បញ្ចប់យឺត';
+
+  @override
+  String get dailyReportLateHint => 'បញ្ចប់បន្ទាប់ពីវេនដើមត្រូវបានបិទ។';
+
+  @override
+  String dailyReportLateCount(Object count) {
+    return '$count ការលក់';
+  }
+
+  @override
+  String get dailyReportUnassigned => 'មិនបានកំណត់ / ទិន្នន័យចាស់';
+
+  @override
+  String get dailyReportUnassignedIncluded =>
+      'កំណត់ត្រាដែលគ្មានវេន។ រួមបញ្ចូលក្នុងសរុបខាងលើ។';
+
+  @override
+  String get dailyReportUnassignedOutside =>
+      'នៅក្រៅវិសាលភាពដែលបានជ្រើស - មិនរួមបញ្ចូលក្នុងសរុបខាងលើទេ។';
+
+  @override
+  String get dailyReportShifts => 'វេន';
+
+  @override
+  String dailyReportShiftTitle(Object id) {
+    return 'វេន #$id';
+  }
+
+  @override
+  String get dailyReportShiftsNoRegister => 'វេនដែលគ្មានឡុកគិតលុយ';
+
+  @override
+  String dailyReportOpenedBy(Object name) {
+    return 'បើកដោយ $name';
+  }
+
+  @override
+  String get dailyReportAppearsActivity => 'មានសកម្មភាព';
+
+  @override
+  String get dailyReportAppearsOpened => 'បើកក្នុងថ្ងៃនេះ';
+
+  @override
+  String get dailyReportAppearsClosed => 'បិទក្នុងថ្ងៃនេះ';
+
+  @override
+  String get dailyReportAppearsApproved => 'អនុម័តក្នុងថ្ងៃនេះ';
+
+  @override
+  String get dailyReportAppearsCounted => 'រាប់ក្នុងថ្ងៃនេះ';
+
+  @override
+  String get dailyReportSpansDates => 'គ្របដណ្តប់ច្រើនថ្ងៃ';
+
+  @override
+  String get dailyReportDateSlice => 'តួលេខជាចំណែកនៃថ្ងៃនេះប៉ុណ្ណោះ';
+
+  @override
+  String get dailyReportReconciliation => 'ការផ្ទៀងផ្ទាត់វេន';
+
+  @override
+  String get dailyReportReconciliationHint =>
+      'ទិន្នន័យរាប់ថតប្រាក់។ មិនមែនជាផ្នែកនៃសរុបប្រចាំថ្ងៃទេ។';
+
+  @override
+  String get dailyReportOpeningCash => 'សាច់ប្រាក់ដើមវេន';
+
+  @override
+  String get dailyReportCountedCash => 'សាច់ប្រាក់ដែលបានរាប់';
+
+  @override
+  String get dailyReportExpectedCash => 'សាច់ប្រាក់រំពឹងទុក';
+
+  @override
+  String get dailyReportVariance => 'ភាពខុសគ្នា';
+
+  @override
+  String get dailyReportCountedAt => 'រាប់នៅម៉ោង';
+
+  @override
+  String get dailyReportZReport => 'របាយការណ៍ Z';
+
+  @override
+  String get dailyReportReconLive => 'បន្តផ្ទាល់ (វេនកំពុងបើក)';
+
+  @override
+  String get dailyReportReconPending =>
+      'រង់ចាំការអនុម័ត (ការរាប់ត្រូវបានបង្កក)';
+
+  @override
+  String get dailyReportReconFinal => 'ចុងក្រោយ (របាយការណ៍ Z)';
+
+  @override
+  String get dailyReportReconStored => 'តួលេខវេនដែលបានរក្សាទុក';
+
+  @override
+  String get dailyReportPickDate => 'ប្តូរកាលបរិច្ឆេទ';
+
+  @override
+  String get dailyReportExportCsv => 'ទាញយក CSV';
+
+  @override
+  String get dailyReportExportPdf => 'ទាញយក PDF';
+
+  @override
+  String get dailyReportExporting => 'កំពុងទាញយក...';
+
+  @override
+  String dailyReportExportSaved(Object path) {
+    return 'បានរក្សាទុកនៅ $path';
+  }
+
+  @override
+  String get dailyReportExportPdfDone => 'PDF ត្រូវបានរក្សាទុក ឬចែករំលែក។';
+
+  @override
+  String get dailyReportExportNotCompleted => 'ការទាញយកមិនទាន់បានបញ្ចប់ទេ។';
+
+  @override
+  String dailyReportExportFailed(Object error) {
+    return 'ការទាញយកបរាជ័យ៖ $error';
+  }
+
+  @override
+  String get dailyReportExportUnsupported =>
+      'ឧបករណ៍នេះមិនគាំទ្រការរក្សាទុកឯកសារទេ។';
+
+  @override
+  String get dailyReportAllStores => 'ហាងទាំងអស់';
+
+  @override
+  String get dailyReportAllRegisters => 'ឡុកគិតលុយទាំងអស់';
+
+  @override
+  String get dailyReportAllShifts => 'វេនទាំងអស់';
+
+  @override
+  String get dailyReportCsvMetric => 'រង្វាស់';
+
+  @override
+  String get dailyReportCsvMethod => 'វិធីសាស្ត្រ';
+
+  @override
+  String get dailyReportCsvCount => 'ចំនួន';
+
+  @override
+  String get dailyReportCsvValue => 'តម្លៃ';
+
+  @override
+  String get dailyReportCsvSource => 'ប្រភព';
+
+  @override
+  String get dailyReportCsvDatePrecision => 'ភាពជាក់លាក់នៃកាលបរិច្ឆេទ';
+
+  @override
+  String get dailyReportCsvAccountingNote => 'កំណត់ចំណាំគណនេយ្យ';
+
+  @override
+  String get dailyReportCsvIncludedInRefundsFlag => 'រួមក្នុងការសងប្រាក់វិញ';
+
+  @override
+  String get dailyReportCsvAdditionalOutflowFlag => 'ការចេញសាច់ប្រាក់បន្ថែម';
+
+  @override
+  String get dailyReportCsvScope => 'វិសាលភាព';
+
+  @override
+  String get dailyReportCsvIncludedInTotals => 'រួមក្នុងសរុប';
+
+  @override
+  String get dailyReportCsvAppearsBecause => 'មូលហេតុដែលបង្ហាញ';
+
+  @override
+  String get dailyReportCsvSpansDates => 'គ្របដណ្តប់ច្រើនថ្ងៃ';
+
+  @override
+  String get dailyReportCsvDateSlice => 'ចំណែកនៃថ្ងៃ';
+
+  @override
+  String get dailyReportCsvStatus => 'ស្ថានភាព';
+
+  @override
+  String get dailyReportCsvBasis => 'មូលដ្ឋាន';
+
+  @override
+  String get dailyReportCsvCompletedAfterClose => 'បញ្ចប់បន្ទាប់ពីបិទវេន';
+
+  @override
+  String get dailyReportCsvNotPartOfTotals => 'មិនមែនជាផ្នែកនៃសរុបប្រចាំថ្ងៃ';
+
+  @override
+  String get dailyReportCsvCurrency => 'រូបិយប័ណ្ណ';
+
+  @override
+  String get dailyReportCsvTimezone => 'ល្វែងម៉ោង';
+
+  @override
+  String get dailyReportCsvBusinessDay => 'ថ្ងៃអាជីវកម្ម';
+
+  @override
+  String get dailyReportCsvOpenedBy => 'បើកដោយ';
+
+  @override
+  String get unitAllowsFractionTitle => 'អនុញ្ញាតប្រភាគ';
+
+  @override
+  String get unitAllowsFractionSubtitle =>
+      'បិទ = អនុញ្ញាតតែចំនួនគត់ (ឧ. ប្រអប់)។ ពេលបើក អនុញ្ញាតរហូតដល់ ៣ ខ្ទង់ក្រោយក្បៀស។';
+
+  @override
+  String get quantityErrorInvalid => 'សូមបញ្ចូលលេខត្រឹមត្រូវ';
+
+  @override
+  String get quantityErrorTooManyDecimals =>
+      'អនុញ្ញាតយ៉ាងច្រើន ៣ ខ្ទង់ក្រោយក្បៀស';
+
+  @override
+  String get quantityErrorWholeOnly => 'ឯកតានេះអនុញ្ញាតតែចំនួនគត់';
+
+  @override
+  String get quantityErrorNotPositive => 'ត្រូវតែធំជាង ០';
+
+  @override
+  String get quantityErrorTooLarge => 'ចំនួនធំពេក';
+
+  @override
+  String get itemManagementAdjustCost => 'កែតម្លៃដើម';
+
+  @override
+  String get itemManagementAdjustCostTitle => 'កែតម្លៃដើម';
+
+  @override
+  String itemManagementAdjustCostCurrent(String cost) {
+    return 'តម្លៃដើមបច្ចុប្បន្ន៖ $cost';
+  }
+
+  @override
+  String get itemManagementAdjustCostNewLabel => 'តម្លៃដើមថ្មី *';
+
+  @override
+  String get itemManagementAdjustCostReasonLabel => 'មូលហេតុ *';
+
+  @override
+  String get itemManagementAdjustCostReasonHint => 'ហេតុអ្វីបានជាកែតម្លៃដើម?';
+
+  @override
+  String get itemManagementCostReadOnlyHint =>
+      'កំណត់ដោយការទិញ។ ប្រើ \"កែតម្លៃដើម\" ដើម្បីកែតម្រូវ។';
+
+  @override
+  String get itemManagementAdjustCostForbidden =>
+      'អ្នកមិនមានសិទ្ធិកែតម្លៃដើមទំនិញទេ។ សូមសួរម្ចាស់ ឬអ្នកគ្រប់គ្រងដែលមានសិទ្ធិគ្រប់គ្រងទំនិញ។';
+
+  @override
+  String itemManagementAdjustCostDone(String cost) {
+    return 'បានកែតម្លៃដើមទៅ $cost';
+  }
+
+  @override
+  String get storesRegistersTitle => 'ហាង និងម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get storesRegistersSettingsSubtitle =>
+      'បង្កើត និងកែហាង និងម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get storesRegistersNotAllowed =>
+      'មានតែម្ចាស់ ឬអ្នកគ្រប់គ្រងប៉ុណ្ណោះដែលអាចគ្រប់គ្រងហាង និងម៉ាស៊ីនគិតលុយ។';
+
+  @override
+  String get storesRegistersAddStore => 'បន្ថែមហាង';
+
+  @override
+  String get storesRegistersEditStore => 'កែហាង';
+
+  @override
+  String get storesRegistersAddRegister => 'បន្ថែមម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get storesRegistersEditRegister => 'កែម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get storesRegistersName => 'ឈ្មោះ *';
+
+  @override
+  String get storesRegistersAddress => 'អាសយដ្ឋាន';
+
+  @override
+  String get storesRegistersPhone => 'ទូរស័ព្ទ';
+
+  @override
+  String get storesRegistersCode => 'កូដ *';
+
+  @override
+  String get storesRegistersCodeHint => 'ឧទាហរណ៍ REG1';
+
+  @override
+  String get storesRegistersRequired => 'ចាំបាច់';
+
+  @override
+  String get storesRegistersNoStores => 'មិនទាន់មានហាងទេ។ សូមបន្ថែមហាងដំបូង។';
+
+  @override
+  String get storesRegistersNoRegisters => 'ហាងនេះមិនទាន់មានម៉ាស៊ីនគិតលុយទេ។';
+
+  @override
+  String get storesRegistersActive => 'កំពុងប្រើ';
+
+  @override
+  String get storesRegistersInUse => 'កំពុងមានវេនធ្វើការ';
+
+  @override
+  String get storesRegistersSaved => 'បានរក្សាទុក';
+
+  @override
+  String get storesRegistersLoadFailed =>
+      'មិនអាចផ្ទុកហាង និងម៉ាស៊ីនគិតលុយបានទេ។';
+
+  @override
+  String get storesRegistersForbidden => 'អ្នកមិនមានសិទ្ធិធ្វើសកម្មភាពនេះទេ។';
+
+  @override
+  String storesRegistersSaveFailed(String detail) {
+    return 'មិនអាចរក្សាទុកបានទេ៖ $detail';
+  }
+
+  @override
+  String get approvalDialogTitle => 'ការអនុម័តពីអ្នកគ្រប់គ្រង';
+
+  @override
+  String approvalDialogExplain(String action) {
+    return '$action ត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង។ សូមឱ្យអ្នកគ្រប់គ្រងបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់របស់គាត់។';
+  }
+
+  @override
+  String approvalDialogAmount(String amount) {
+    return 'ចំនួនទឹកប្រាក់៖ $amount';
+  }
+
+  @override
+  String get approvalApproverEmail => 'អ៊ីមែលអ្នកគ្រប់គ្រង';
+
+  @override
+  String get approvalApproverPassword => 'ពាក្យសម្ងាត់អ្នកគ្រប់គ្រង';
+
+  @override
+  String get approvalReasonOptional => 'មូលហេតុ (មិនបង្ខំ)';
+
+  @override
+  String get approvalApprove => 'អនុម័ត';
+
+  @override
+  String get approvalCredentialsRequired =>
+      'សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់របស់អ្នកគ្រប់គ្រង។';
+
+  @override
+  String get approvalCancelled =>
+      'បានបោះបង់ការអនុម័ត។ មិនមានអ្វីត្រូវបានធ្វើទេ។';
+
+  @override
+  String get approvalActionVoidSale => 'ការលុបចោលការលក់នេះ';
+
+  @override
+  String get approvalActionRestoreSale => 'ការស្ដារការលក់នេះ';
+
+  @override
+  String get approvalActionRefund => 'ការសងប្រាក់វិញនេះ';
+
+  @override
+  String get approvalActionDiscount => 'ការបញ្ចុះតម្លៃលើសកម្រិត';
+
+  @override
+  String get approvalActionPriceOverride => 'ការប្ដូរតម្លៃ';
+
+  @override
+  String get approvalActionCashOut => 'ការដកប្រាក់ចេញលើសកម្រិត';
+
+  @override
+  String get approvalActionUnknown => 'សកម្មភាពនេះ';
+
+  @override
+  String get permissionDeniedMessage => 'អ្នកមិនមានសិទ្ធិធ្វើសកម្មភាពនេះទេ។';
+
+  @override
+  String get sessionEndedNotice => 'សម័យការងាររបស់អ្នកបានបញ្ចប់ សូមចូលម្ដងទៀត។';
+
+  @override
+  String get shiftScreenReasonRequired =>
+      'ត្រូវមានមូលហេតុសម្រាប់ការដាក់ប្រាក់ចូល និងដកប្រាក់ចេញ។';
+
+  @override
+  String get approvalLimitsTitle => 'កម្រិតនៃការអនុម័ត';
+
+  @override
+  String get approvalLimitsHint =>
+      'លើសពីកម្រិតទាំងនេះ អ្នកគិតលុយត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង។ ការដកប្រាក់គិតជារូបិយប័ណ្ណរបស់ហាង។';
+
+  @override
+  String get approvalLimitDiscountLabel => 'កម្រិតបញ្ចុះតម្លៃ (% នៃវិក្កយបត្រ)';
+
+  @override
+  String approvalLimitCashOutLabel(String currency) {
+    return 'កម្រិតដកប្រាក់ចេញ ($currency)';
+  }
+
+  @override
+  String get approvalLimitDiscountInvalid =>
+      'កម្រិតបញ្ចុះតម្លៃត្រូវតែជាលេខពី ០ ដល់ ១០០។';
+
+  @override
+  String get approvalLimitCashOutInvalid =>
+      'កម្រិតដកប្រាក់ចេញត្រូវតែជាលេខ ០ ឬច្រើនជាងនេះ។';
+
+  @override
+  String get approvalLimitsReadOnly =>
+      'អ្នកអាចមើលកម្រិតទាំងនេះបាន ប៉ុន្តែមានតែអ្នកគ្រប់គ្រងការកំណត់ទេដែលអាចកែបាន។';
+
+  @override
+  String get roleGroupSale => 'លក់ (បញ្ជីគិតលុយ)';
+
+  @override
+  String get roleGroupManagement => 'គ្រប់គ្រង';
+
+  @override
+  String get roleGroupBoth => 'ទាំងពីរ';
+
+  @override
+  String get roleLockedOwner =>
+      'តួនាទី OWNER មានគ្រប់សិទ្ធិជានិច្ច ហើយមិនអាចកែបានទេ។';
+
+  @override
+  String get roleOwnerOnlyEdit => 'មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចកែតួនាទីនេះបាន។';
+
+  @override
+  String get roleReadOnlyBadge => 'មើលតែប៉ុណ្ណោះ';
+
+  @override
+  String get roleEditorReasonLabel =>
+      'ហេតុអ្វីបានជាកែ? (មិនបង្ខំ រក្សាទុកក្នុងប្រវត្តិ)';
+
+  @override
+  String get roleSaved => 'បានរក្សាទុកតួនាទី។';
+
+  @override
+  String get roleAuditButton => 'ប្រវត្តិ';
+
+  @override
+  String get roleAuditTitle => 'ប្រវត្តិនៃការកែតួនាទី';
+
+  @override
+  String get roleAuditEmpty => 'មិនទាន់មានការកែតួនាទីត្រូវបានកត់ត្រាទេ។';
+
+  @override
+  String roleAuditGrant(String permission, String role) {
+    return 'បានផ្ដល់ $permission ដល់ $role';
+  }
+
+  @override
+  String roleAuditRevoke(String permission, String role) {
+    return 'បានដក $permission ចេញពី $role';
+  }
+
+  @override
+  String roleAuditAssign(String user, String role) {
+    return '$user ត្រូវបានផ្ដល់តួនាទី $role';
+  }
+
+  @override
+  String roleAuditRemoveRole(String user, String role) {
+    return '$user លែងមានតួនាទី $role';
+  }
+
+  @override
+  String roleAuditOther(String action, String role) {
+    return '$action លើ $role';
+  }
+
+  @override
+  String roleAuditBy(String actor) {
+    return 'ដោយ $actor';
+  }
+
+  @override
+  String roleAuditReason(String reason) {
+    return 'មូលហេតុ៖ $reason';
+  }
+
+  @override
+  String get roleChangeAction => 'ប្ដូរតួនាទី';
+
+  @override
+  String roleChangeTitle(String user) {
+    return 'ប្ដូរតួនាទីរបស់ $user';
+  }
+
+  @override
+  String roleChangeConfirm(String user, String from, String to) {
+    return 'ប្ដូរ $user ពី $from ទៅ $to? សិទ្ធិរបស់គាត់ផ្លាស់ប្ដូរភ្លាមៗ។';
+  }
+
+  @override
+  String get roleChangeDone => 'បានប្ដូរតួនាទី។';
+
+  @override
+  String get roleChangeNotAllowed =>
+      'មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចប្ដូរគណនីនេះបាន។';
+
+  @override
+  String get roleChangeConfirmButton => 'ប្ដូរតួនាទី';
+
+  @override
+  String get myAccountDeviceTitle => 'គណនី និងឧបករណ៍របស់ខ្ញុំ';
+
+  @override
+  String get myAccountDevicePreferences => 'ភាសា និងរូបរាង';
+
+  @override
+  String get myAccountDevicePrinter => 'ម៉ាស៊ីនបោះពុម្ពរបស់ឧបករណ៍នេះ';
+
+  @override
+  String get voidTicketReasonTitle => 'ហេតុអ្វីបានជាលុបសំបុត្រនេះ?';
+
+  @override
+  String get voidTicketReasonHint =>
+      'សំបុត្រនេះត្រូវបានផ្ញើទៅផ្ទះបាយ ឬបានបង់ប្រាក់រួចហើយ ដូច្នេះត្រូវមានមូលហេតុ និងការអនុម័តពីអ្នកគ្រប់គ្រង។';
+
+  @override
+  String get voidReasonLabel => 'មូលហេតុ (ចាំបាច់)';
+
+  @override
+  String get voidReasonRequired => 'ត្រូវមានមូលហេតុ។';
+
+  @override
+  String get voidTicketDone => 'បានលុបសំបុត្រ ហើយរក្សាទុកជាកំណត់ត្រាដែលលុបចោល។';
+
+  @override
+  String get receiptsScreenVoidAction => 'លុបចោល';
+
+  @override
+  String get receiptsScreenVoidTitle => 'លុបចោលការលក់នេះ';
+
+  @override
+  String receiptsScreenVoidConfirm(String sale) {
+    return 'លុបចោល $sale? ប្រាក់ដែលបានបង់ទាំងអស់ត្រូវសងវិញ (សងពេញលេញ) ទំនិញត្រឡប់ចូលស្តុក ហើយការអនុម័តពីអ្នកគ្រប់គ្រងត្រូវបានកត់ត្រា។';
+  }
+
+  @override
+  String get receiptsScreenVoidConfirmButton => 'លុបចោលការលក់';
+
+  @override
+  String get receiptsScreenVoidDone => 'បានលុបចោលការលក់ ហើយសងប្រាក់វិញ។';
+
+  @override
+  String get approvalActionVoidTicket => 'ការលុបសំបុត្រនេះ';
+
+  @override
+  String approvalLimitRefundLabel(String currency) {
+    return 'កម្រិតសងប្រាក់ដោយមិនចាំបាច់មានអ្នកទីពីរ ($currency)';
+  }
+
+  @override
+  String get approvalLimitRefundInvalid =>
+      'កម្រិតសងប្រាក់ត្រូវតែជាលេខ ០ ឬច្រើនជាងនេះ។';
+
+  @override
+  String get refundConfirmNoApproval =>
+      'ការសងប្រាក់នេះនៅក្នុងកម្រិតរបស់អ្នក មិនចាំបាច់មានការអនុម័តទេ។';
+
+  @override
+  String get refundConfirmNeedsApproval =>
+      'ការសងប្រាក់នេះលើសកម្រិតរបស់អ្នក៖ អ្នកប្រើផ្សេងទៀតដែលអាចសងប្រាក់នឹងត្រូវស្នើសុំឱ្យអនុម័ត។';
+
+  @override
+  String get receiptVoidedLabel => 'លុបចោល';
+
+  @override
+  String receiptVoidedDetail(String when, String reason) {
+    return 'លុបចោល $when។ មូលហេតុ៖ $reason';
+  }
+
+  @override
+  String receiptVoidedBy(String user, String approver) {
+    return 'ដោយ $user អនុម័តដោយ $approver';
+  }
 }

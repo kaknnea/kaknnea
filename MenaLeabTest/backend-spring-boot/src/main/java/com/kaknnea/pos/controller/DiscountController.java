@@ -20,11 +20,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DiscountController {
     private static final String READ_ACCESS =
-            "hasAnyAuthority('PERM_DISCOUNT_MANAGE', 'PERM_POS_SALE') "
-                    + "or hasAnyRole('CASHIER', 'ACCOUNTANT', 'OWNER', 'MANAGER')";
+            "hasAnyAuthority('PERM_DISCOUNT_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')";
 
     private static final String MANAGE_ACCESS =
-            "hasAnyAuthority('PERM_DISCOUNT_MANAGE') or hasAnyRole('OWNER', 'MANAGER')";
+            "hasAuthority('PERM_DISCOUNT_MANAGE')";
 
     private final DiscountService discountService;
 

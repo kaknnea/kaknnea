@@ -1833,7 +1833,8 @@ export class ProductsPageComponent {
       return;
     }
     const reason = this.stockAdjustmentReason().trim() || 'Manual adjustment';
-    this.api.post('/api/inventory/stocks/adjust', { productId: product.id, quantity, reason }).subscribe({
+    // The inventory API requires an explicit store; this page has no store selector, so it uses the same default store (1) as the inventory page.
+    this.api.post('/api/inventory/stocks/adjust', { productId: product.id, storeId: 1, quantity, reason }).subscribe({
       next: () => {
         this.toast.success(this.t('products.toast.stock_updated'));
         this.loadProducts();

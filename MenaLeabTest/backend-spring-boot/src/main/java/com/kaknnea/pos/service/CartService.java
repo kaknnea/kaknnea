@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import com.kaknnea.pos.exception.CartValidationException;
 
 @Slf4j
 @Service
@@ -24,6 +25,10 @@ import java.util.Optional;
 public class CartService {
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
+
+    /** Roles-release price/discount policy; optional so hand-built instances (unit tests) run without it. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
     private final StoreRepository storeRepository;
@@ -278,10 +283,10 @@ public class CartService {
      */
     private void validateQuantity(int quantity) {
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be greater than 0");
+            throw new CartValidationException("Quantity must be greater than 0");
         }
         if (quantity > 10000) {
-            throw new IllegalArgumentException("Quantity cannot exceed 10000");
+            throw new CartValidationException("Quantity cannot exceed 10000");
         }
     }
 
@@ -300,17 +305,32 @@ public class CartService {
         }
 
         boolean recalculate = false;
+        java.util.List<String> tokens = request.getApprovalToken() == null ? null : java.util.List.of(request.getApprovalToken());
 
         if (request.getUnitPrice() != null) {
             BigDecimal newPrice = request.getUnitPrice();
             if (newPrice.compareTo(BigDecimal.ZERO) < 0) {
                 throw new ApiException("Unit price cannot be negative");
             }
+            if (policyGate != null && item.getProduct() != null) {
+                // The cart is where the cashier edits a line: a price other than the catalog price is a PRICE_OVERRIDE.
+                BigDecimal catalog = item.getProduct().getPrice() == null ? BigDecimal.ZERO : item.getProduct().getPrice();
+                if (newPrice.compareTo(catalog) != 0) {
+                    policyGate.require(PolicyGate.Rule.PRICE_OVERRIDE, tokens, null,
+                            newPrice.subtract(catalog).abs().multiply(new BigDecimal(item.getQuantity())), null, null,
+                            "cart line price differs from catalog");
+                }
+            }
             item.setUnitPrice(newPrice);
             recalculate = true;
         }
 
         if (request.getDiscountAmount() != null) {
+            if (policyGate != null) {
+                BigDecimal gross = (item.getUnitPrice() == null ? BigDecimal.ZERO : item.getUnitPrice())
+                        .multiply(new BigDecimal(item.getQuantity()));
+                policyGate.requireDiscount(request.getDiscountAmount(), gross, tokens, null, null, "cart line discount");
+            }
             item.applyDiscount(request.getDiscountAmount());
             recalculate = false; // applyDiscount already recalculates
         }

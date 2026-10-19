@@ -7,6 +7,7 @@ import com.kaknnea.pos.domain.CustomerCreditOpeningBalance;
 import com.kaknnea.pos.domain.Payment;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.Shift;
+import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.domain.Transaction;
 import com.kaknnea.pos.domain.BusinessSettings;
 import com.kaknnea.pos.dto.CreditCollectionDtos;
@@ -145,9 +146,7 @@ public class CreditCollectionService {
         Payment payment = Payment.builder()
                 .customer(customer)
                 .shift(collectionShift)
-                .store(collectionShift != null && collectionShift.getStore() != null
-                        ? collectionShift.getStore()
-                        : storeRepository.findAll().stream().findFirst().orElse(null))
+                .store(collectionStore(collectionShift))
                 .amount(amount)
                 .currency("USD")
                 .status(Payment.PaymentStatus.COMPLETED)
@@ -186,6 +185,21 @@ public class CreditCollectionService {
         return buildCollectResponse(customer, payment);
     }
 
+    /**
+     * The store a customer-level collection is booked to: the receiving shift's own store, else its register's store.
+     * Unknown stays null - a collection can settle several sales and opening balances (of different stores), so no sale
+     * decides it, and no store is ever picked just because it comes first.
+     */
+    private Store collectionStore(Shift receivingShift) {
+        if (receivingShift == null) {
+            return null;
+        }
+        if (receivingShift.getStore() != null) {
+            return receivingShift.getStore();
+        }
+        return receivingShift.getRegister() != null ? receivingShift.getRegister().getStore() : null;
+    }
+
     private Shift resolveShiftForCollection() {
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         // The shift of the cashier / register taking the money (never another store's shift).
@@ -193,7 +207,8 @@ public class CreditCollectionService {
                 ? null
                 : ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, true);
         if (currentShift != null) {
-            return currentShift;
+            // resolve -> lock -> revalidate (see ShiftResolver#lockForReceiving)
+            return ShiftResolver.lockForReceiving(shiftRepository, currentShift);
         }
         boolean shiftRequired = businessSettingsRepository.findFirstByOrderByIdAsc()
                 .map(BusinessSettings::isRequireShiftForSales)

@@ -117,6 +117,9 @@ public class PaymentService {
         request.validate();
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new RuntimeException("Payment not found with ID: " + paymentId));
+        requireShiftEditable(payment);
+        // A generic edit can turn any payment into a COMPLETED one, so no payment is editable through it.
+        rejectFinancialMutation(payment, "edited");
 
         Customer affectedCustomer = resolvePaymentCustomer(payment);
         List<CustomerCreditAllocation> oldAllocations = allocationRepository.findByPaymentIdOrderByCreatedAtAsc(paymentId);
@@ -153,6 +156,10 @@ public class PaymentService {
     public PaymentDtos.PaymentResponse deletePayment(Long paymentId, String reason) {
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new RuntimeException("Payment not found with ID: " + paymentId));
+        requireShiftEditable(payment);
+        if (isFinancialPayment(payment)) {
+            rejectFinancialMutation(payment, "deleted");
+        }
         Customer affectedCustomer = resolvePaymentCustomer(payment);
         List<CustomerCreditAllocation> oldAllocations = allocationRepository.findByPaymentIdOrderByCreatedAtAsc(paymentId);
         reversePaymentEffects(payment, oldAllocations);
@@ -296,7 +303,52 @@ public class PaymentService {
                 .map(BusinessSettings::isRequireShiftForSales).orElse(true)) {
             throw new com.kaknnea.pos.exception.ApiException("Open a shift before processing payments");
         }
-        return shift;
+        // resolve -> lock -> revalidate (see ShiftResolver#lockForReceiving): cash and non-cash alike.
+        return ShiftResolver.lockForReceiving(shiftRepository, shift);
+    }
+
+
+    /**
+     * A payment belongs to the shift that received it. Once that shift is no longer OPEN (PENDING_APPROVAL or CLOSED)
+     * its payments are history - the count, the expected cash and every report were taken from them - so they can
+     * be neither edited nor deleted. Takes the shift lock, so an edit cannot slip in while a close is deciding.
+     * A payment with no shift (shifts were not required) has nothing to protect.
+     */
+    /**
+     * A payment that has taken part in the books - captured (COMPLETED), refunded, voided, tied to a sale, owned by a
+     * shift, or allocated to a customer's credit - is a financial event. Its amount, method, sign, shift and sale
+     * were copied into the sale's paid amount, the cash ledger, the customer balance and the X / Z / Daily reports,
+     * and this system has no adjustment ledger to keep those in step, so the row must never be rewritten or removed:
+     * the correction of a payment is a refund (or a credit return), which is a new dated event. This holds whether the
+     * owning shift is OPEN or not. Only a payment that never reached the books (a PENDING / PROCESSING / FAILED cart
+     * payment with no sale, shift or allocation) can still be deleted.
+     */
+    private boolean isFinancialPayment(Payment payment) {
+        Payment.PaymentStatus status = payment.getStatus();
+        return status == Payment.PaymentStatus.COMPLETED
+                || status == Payment.PaymentStatus.REFUNDED
+                || status == Payment.PaymentStatus.VOID
+                || payment.getSale() != null
+                || payment.getShift() != null
+                || (payment.getId() != null && !allocationRepository.findByPaymentIdOrderByCreatedAtAsc(payment.getId()).isEmpty());
+    }
+
+    private void rejectFinancialMutation(Payment payment, String operation) {
+        // always throws: callers decide when a payment is protected
+        throw new com.kaknnea.pos.exception.ApiException("Payment #" + payment.getId() + " is part of the financial history "
+                + "and cannot be " + operation + " - correct it with a refund (or credit return) instead");
+    }
+
+    private void requireShiftEditable(Payment payment) {
+        if (payment.getShift() == null || payment.getShift().getId() == null) {
+            return;
+        }
+        String status = shiftRepository.lockStatusById(payment.getShift().getId());
+        if (!"OPEN".equals(status)) {
+            throw new com.kaknnea.pos.exception.ApiException("Payment #" + payment.getId() + " belongs to shift #"
+                    + payment.getShift().getId() + ", which is " + status
+                    + " - its payments can no longer be edited or deleted");
+        }
     }
 
     // Refund payment
@@ -316,6 +368,14 @@ public class PaymentService {
         if (payment.getSale() != null) {
             throw new com.kaknnea.pos.exception.ApiException(
                     "This payment belongs to a sale — refund the sale instead (POST /api/pos/sales/{id}/refund)");
+        }
+        // A payment that settled customer credit (it has allocations) is a repayment: this generic path would not
+        // re-open the sale / opening balance it paid down, so the customer balance and the reports would disagree.
+        if (payment.getId() != null
+                && !allocationRepository.findByPaymentIdOrderByCreatedAtAsc(payment.getId()).isEmpty()) {
+            throw new com.kaknnea.pos.exception.ApiException(
+                    "This payment settled customer credit — a credit repayment cannot be refunded here; "
+                            + "customer-credit repayments require a dedicated reversal workflow");
         }
         // Refunds already made against this payment count: two partial refunds may not add up to more than was paid.
         BigDecimal refundAmount = request.getRefundAmount();

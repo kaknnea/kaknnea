@@ -50,7 +50,8 @@ cat > .env << EOF
 DB_NAME=kaknnea_pos
 DB_USER=kaknnea
 DB_PASSWORD=kaknnea
-JWT_SECRET=ChangeThisInProduction_32bytesminimum!
+# generate with: openssl rand -base64 48   (required, at least 32 bytes, unique per environment)
+JWT_SECRET=<paste-generated-secret-here>
 EOF
 ```
 
@@ -398,7 +399,8 @@ DB_USER=kaknnea
 DB_PASSWORD=kaknnea
 
 # Security
-JWT_SECRET=ChangeThisInProduction_32bytesminimum!
+# generate with: openssl rand -base64 48   (required, at least 32 bytes, unique per environment)
+JWT_SECRET=<paste-generated-secret-here>
 
 # Application
 SPRING_PROFILES_ACTIVE=development
@@ -467,7 +469,7 @@ docker compose up -e BACKEND_PORT=8081
 
 ### Security Checklist
 
-- [ ] Change JWT_SECRET in .env
+- [ ] Set JWT_SECRET in .env to a freshly generated random value (`openssl rand -base64 48`); the app will not start without one
 - [ ] Change database password
 - [ ] Set `SPRING_PROFILES_ACTIVE=production`
 - [ ] Enable HTTPS (Nginx, Let's Encrypt)

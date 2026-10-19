@@ -23,7 +23,7 @@ public class SupplierInvoiceLine extends BaseEntity {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false, precision = 18, scale = 2)
+    @Column(nullable = false, precision = 22, scale = 3)
     private BigDecimal quantity;
 
     @Column(name = "unit_cost", nullable = false, precision = 18, scale = 2)

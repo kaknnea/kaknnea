@@ -3471,12 +3471,6 @@ abstract class AppLocalizations {
   /// **'{count} products'**
   String inventoryCountsProductsCount(Object count);
 
-  /// No description provided for @inventoryCountsUnitsOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} unit(s) off'**
-  String inventoryCountsUnitsOff(Object count);
-
   /// No description provided for @inventoryCountsEnterCountTooltip.
   ///
   /// In en, this message translates to:
@@ -10633,6 +10627,114 @@ abstract class AppLocalizations {
   /// **'Save Count Report PDF'**
   String get inventoryCountPdfSaveReport;
 
+  /// No description provided for @inventoryCountSystemAtStart.
+  ///
+  /// In en, this message translates to:
+  /// **'System at start'**
+  String get inventoryCountSystemAtStart;
+
+  /// No description provided for @inventoryCountExpectedAtCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected at count'**
+  String get inventoryCountExpectedAtCount;
+
+  /// No description provided for @inventoryCountAppliedVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied variance'**
+  String get inventoryCountAppliedVariance;
+
+  /// No description provided for @inventoryCountCountedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted by'**
+  String get inventoryCountCountedBy;
+
+  /// No description provided for @inventoryCountCountedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted at'**
+  String get inventoryCountCountedAt;
+
+  /// No description provided for @inventoryCountPostedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by'**
+  String get inventoryCountPostedBy;
+
+  /// No description provided for @inventoryCountPostedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted at'**
+  String get inventoryCountPostedAt;
+
+  /// No description provided for @inventoryCountExpectedCapturedOnSave.
+  ///
+  /// In en, this message translates to:
+  /// **'captured when you save the count'**
+  String get inventoryCountExpectedCapturedOnSave;
+
+  /// No description provided for @inventoryCountExpectedRecapturedOnSave.
+  ///
+  /// In en, this message translates to:
+  /// **'captured again when you save the count'**
+  String get inventoryCountExpectedRecapturedOnSave;
+
+  /// No description provided for @inventoryCountNetVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Net variance'**
+  String get inventoryCountNetVariance;
+
+  /// No description provided for @inventoryCountGrossVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Gross variance'**
+  String get inventoryCountGrossVariance;
+
+  /// No description provided for @inventoryStoreUnboundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is not assigned to a register'**
+  String get inventoryStoreUnboundTitle;
+
+  /// No description provided for @inventoryStoreUnboundMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Inventory belongs to a store, and this POS gets its store from its register. Ask a manager to assign this device to an active register, then try again.'**
+  String get inventoryStoreUnboundMessage;
+
+  /// No description provided for @inventoryStoreErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this device\'s store'**
+  String get inventoryStoreErrorTitle;
+
+  /// No description provided for @inventoryStoreBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Store: {name}'**
+  String inventoryStoreBanner(String name);
+
+  /// No description provided for @inventoryCountCountedLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted lines'**
+  String get inventoryCountCountedLines;
+
+  /// No description provided for @inventoryCountSummaryProductsCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'{products} products • {counted} counted'**
+  String inventoryCountSummaryProductsCounted(String products, String counted);
+
+  /// No description provided for @inventoryCountSummaryNetGross.
+  ///
+  /// In en, this message translates to:
+  /// **'Net variance: {net} • Gross variance: {gross}'**
+  String inventoryCountSummaryNetGross(String net, String gross);
+
   /// No description provided for @inventoryDocumentActionsTooltip.
   ///
   /// In en, this message translates to:
@@ -11670,6 +11772,1662 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Status'**
   String get financeStatus;
+
+  /// No description provided for @zReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Z Report'**
+  String get zReportTitle;
+
+  /// No description provided for @zReportHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Final, stored report of a closed shift'**
+  String get zReportHubSubtitle;
+
+  /// No description provided for @zReportFinalBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'FINAL'**
+  String get zReportFinalBadge;
+
+  /// No description provided for @zReportFinalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'FINAL SHIFT REPORT'**
+  String get zReportFinalTitle;
+
+  /// No description provided for @zReportFinalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Final and unchangeable. These figures were frozen when the shift was finalized.'**
+  String get zReportFinalNote;
+
+  /// No description provided for @zReportNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Report number'**
+  String get zReportNumber;
+
+  /// No description provided for @zReportClosedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed at'**
+  String get zReportClosedAt;
+
+  /// No description provided for @zReportFinalizedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Finalized at'**
+  String get zReportFinalizedAt;
+
+  /// No description provided for @zReportCountedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted at'**
+  String get zReportCountedAt;
+
+  /// No description provided for @zReportClosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Closure'**
+  String get zReportClosure;
+
+  /// No description provided for @zReportClosedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed by'**
+  String get zReportClosedBy;
+
+  /// No description provided for @zReportApprovedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by'**
+  String get zReportApprovedBy;
+
+  /// No description provided for @zReportApprovedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved at'**
+  String get zReportApprovedAt;
+
+  /// No description provided for @zReportApprovalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval note'**
+  String get zReportApprovalNote;
+
+  /// No description provided for @zReportClosePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Close path'**
+  String get zReportClosePath;
+
+  /// No description provided for @zReportPathCashierClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashier close'**
+  String get zReportPathCashierClose;
+
+  /// No description provided for @zReportPathManagerClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager close'**
+  String get zReportPathManagerClose;
+
+  /// No description provided for @zReportPathApprovedAfterPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved after pending'**
+  String get zReportPathApprovedAfterPending;
+
+  /// No description provided for @zReportPathForceClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Force close'**
+  String get zReportPathForceClose;
+
+  /// No description provided for @zReportVarianceOverThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Variance was over the threshold'**
+  String get zReportVarianceOverThreshold;
+
+  /// No description provided for @zReportForceClosedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Force closed by'**
+  String get zReportForceClosedBy;
+
+  /// No description provided for @zReportAuthorisedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorised by'**
+  String get zReportAuthorisedBy;
+
+  /// No description provided for @zReportForceReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get zReportForceReason;
+
+  /// No description provided for @zReportFiguresBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Figures basis'**
+  String get zReportFiguresBasis;
+
+  /// No description provided for @zReportBasisCashierCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted at cashier close'**
+  String get zReportBasisCashierCount;
+
+  /// No description provided for @zReportBasisClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Captured at direct shift close'**
+  String get zReportBasisClose;
+
+  /// No description provided for @zReportBasisFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Captured using approval-time fallback'**
+  String get zReportBasisFallback;
+
+  /// No description provided for @zReportOpenItems.
+  ///
+  /// In en, this message translates to:
+  /// **'OPEN ITEMS AT CLOSE'**
+  String get zReportOpenItems;
+
+  /// No description provided for @zReportOpenItemsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen at the cashier\'s count. Not the current state.'**
+  String get zReportOpenItemsNote;
+
+  /// No description provided for @zReportHeldTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Held tickets'**
+  String get zReportHeldTickets;
+
+  /// No description provided for @zReportInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get zReportInProgress;
+
+  /// No description provided for @zReportOutstandingCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding credit'**
+  String get zReportOutstandingCredit;
+
+  /// No description provided for @zReportCashReconciliation.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash reconciliation'**
+  String get zReportCashReconciliation;
+
+  /// No description provided for @zReportReconciled.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconciled'**
+  String get zReportReconciled;
+
+  /// No description provided for @zReportNotReconciled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reconciled'**
+  String get zReportNotReconciled;
+
+  /// No description provided for @zReportNotFinalizedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Z Report not available'**
+  String get zReportNotFinalizedTitle;
+
+  /// No description provided for @zReportNotFinalized.
+  ///
+  /// In en, this message translates to:
+  /// **'This shift has not been finalized yet.'**
+  String get zReportNotFinalized;
+
+  /// No description provided for @zReportNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Z Report not found for this shift.'**
+  String get zReportNotFound;
+
+  /// No description provided for @zReportPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view this Z Report.'**
+  String get zReportPermissionDenied;
+
+  /// No description provided for @zReportLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load Z Report.\nPlease try again.'**
+  String get zReportLoadFailed;
+
+  /// No description provided for @zReportMalformed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent an incomplete Z Report, so nothing is shown instead of wrong numbers.'**
+  String get zReportMalformed;
+
+  /// No description provided for @zReportShowingPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last report loaded.'**
+  String get zReportShowingPrevious;
+
+  /// No description provided for @zReportSelectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Z Report - choose a shift'**
+  String get zReportSelectTitle;
+
+  /// No description provided for @zReportSelectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only closed shifts have a Z Report.'**
+  String get zReportSelectHint;
+
+  /// No description provided for @zReportSelectEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No finalized shifts yet'**
+  String get zReportSelectEmpty;
+
+  /// No description provided for @zReportListLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load the list of Z Reports.\nPlease try again.'**
+  String get zReportListLoadFailed;
+
+  /// No description provided for @zReportListPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to list Z Reports.'**
+  String get zReportListPermissionDenied;
+
+  /// No description provided for @zReportPrintFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'FINAL Z REPORT'**
+  String get zReportPrintFooter;
+
+  /// No description provided for @dailyReportBusinessDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Business Day: {date}'**
+  String dailyReportBusinessDay(Object date);
+
+  /// No description provided for @dailyReportLiveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Live business-day report. Figures follow the activity recorded on this date.'**
+  String get dailyReportLiveNote;
+
+  /// No description provided for @dailyReportLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Daily Report...'**
+  String get dailyReportLoading;
+
+  /// No description provided for @dailyReportLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The Daily Report could not be loaded.\nPlease try again.'**
+  String get dailyReportLoadFailed;
+
+  /// No description provided for @dailyReportPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view reports.'**
+  String get dailyReportPermissionDenied;
+
+  /// No description provided for @dailyReportMalformed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent a Daily Report this app cannot read.'**
+  String get dailyReportMalformed;
+
+  /// No description provided for @dailyReportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No business activity for this date.'**
+  String get dailyReportEmpty;
+
+  /// No description provided for @dailyReportFilterDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dailyReportFilterDate;
+
+  /// No description provided for @dailyReportFilterStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get dailyReportFilterStore;
+
+  /// No description provided for @dailyReportFilterRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Register'**
+  String get dailyReportFilterRegister;
+
+  /// No description provided for @dailyReportFilterShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get dailyReportFilterShift;
+
+  /// No description provided for @dailyReportFilterMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method'**
+  String get dailyReportFilterMethod;
+
+  /// No description provided for @dailyReportFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get dailyReportFilterAll;
+
+  /// No description provided for @dailyReportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get dailyReportSummary;
+
+  /// No description provided for @dailyReportSalesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales'**
+  String get dailyReportSalesSection;
+
+  /// No description provided for @dailyReportTotalSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Sales (incl. tax)'**
+  String get dailyReportTotalSales;
+
+  /// No description provided for @dailyReportBeforeTax.
+  ///
+  /// In en, this message translates to:
+  /// **'Before Tax'**
+  String get dailyReportBeforeTax;
+
+  /// No description provided for @dailyReportTax.
+  ///
+  /// In en, this message translates to:
+  /// **'Tax'**
+  String get dailyReportTax;
+
+  /// No description provided for @dailyReportDiscounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Discounts'**
+  String get dailyReportDiscounts;
+
+  /// No description provided for @dailyReportGrossSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Gross Sales'**
+  String get dailyReportGrossSales;
+
+  /// No description provided for @dailyReportCharges.
+  ///
+  /// In en, this message translates to:
+  /// **'Charges'**
+  String get dailyReportCharges;
+
+  /// No description provided for @dailyReportSalesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales count'**
+  String get dailyReportSalesCount;
+
+  /// No description provided for @dailyReportCreditSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Sales'**
+  String get dailyReportCreditSales;
+
+  /// No description provided for @dailyReportSalesNotFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'All sales - not filtered by payment method'**
+  String get dailyReportSalesNotFiltered;
+
+  /// No description provided for @dailyReportPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments Received'**
+  String get dailyReportPayments;
+
+  /// No description provided for @dailyReportRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds'**
+  String get dailyReportRefunds;
+
+  /// No description provided for @dailyReportRefundsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Money paid back to customers'**
+  String get dailyReportRefundsHint;
+
+  /// No description provided for @dailyReportRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer Repayments'**
+  String get dailyReportRepayments;
+
+  /// No description provided for @dailyReportRepaymentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit repayments received on this date'**
+  String get dailyReportRepaymentsHint;
+
+  /// No description provided for @dailyReportCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash'**
+  String get dailyReportCash;
+
+  /// No description provided for @dailyReportNonCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-cash'**
+  String get dailyReportNonCash;
+
+  /// No description provided for @dailyReportTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get dailyReportTotal;
+
+  /// No description provided for @dailyReportNoneRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'None recorded'**
+  String get dailyReportNoneRecorded;
+
+  /// No description provided for @dailyReportCashMovement.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Movement'**
+  String get dailyReportCashMovement;
+
+  /// No description provided for @dailyReportSaleCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash sales'**
+  String get dailyReportSaleCash;
+
+  /// No description provided for @dailyReportCashRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash repayments'**
+  String get dailyReportCashRepayments;
+
+  /// No description provided for @dailyReportCashRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash refunds'**
+  String get dailyReportCashRefunds;
+
+  /// No description provided for @dailyReportCashIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash in'**
+  String get dailyReportCashIn;
+
+  /// No description provided for @dailyReportPaidIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid in'**
+  String get dailyReportPaidIn;
+
+  /// No description provided for @dailyReportCashOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash out'**
+  String get dailyReportCashOut;
+
+  /// No description provided for @dailyReportPaidOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid out'**
+  String get dailyReportPaidOut;
+
+  /// No description provided for @dailyReportNetMovement.
+  ///
+  /// In en, this message translates to:
+  /// **'Net cash movement'**
+  String get dailyReportNetMovement;
+
+  /// No description provided for @dailyReportCashMovementPaymentOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash payment events only'**
+  String get dailyReportCashMovementPaymentOnly;
+
+  /// No description provided for @dailyReportCashMovementEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No cash movement applies to this payment method'**
+  String get dailyReportCashMovementEmpty;
+
+  /// No description provided for @dailyReportCreditReturns.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Returns'**
+  String get dailyReportCreditReturns;
+
+  /// No description provided for @dailyReportCreditReturnsNotFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'All credit returns - not filtered by payment method'**
+  String get dailyReportCreditReturnsNotFiltered;
+
+  /// No description provided for @dailyReportReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned'**
+  String get dailyReportReturned;
+
+  /// No description provided for @dailyReportReturnedTax.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned tax'**
+  String get dailyReportReturnedTax;
+
+  /// No description provided for @dailyReportCashRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash refunded'**
+  String get dailyReportCashRefunded;
+
+  /// No description provided for @dailyReportIncludedInRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Included in Refunds - not an additional outflow'**
+  String get dailyReportIncludedInRefunds;
+
+  /// No description provided for @dailyReportSourceLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get dailyReportSourceLive;
+
+  /// No description provided for @dailyReportSourceAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical audit backfill'**
+  String get dailyReportSourceAudit;
+
+  /// No description provided for @dailyReportSourceUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical date fallback'**
+  String get dailyReportSourceUndated;
+
+  /// No description provided for @dailyReportSourceOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other source: {source}'**
+  String dailyReportSourceOther(Object source);
+
+  /// No description provided for @dailyReportPrecisionExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact date'**
+  String get dailyReportPrecisionExact;
+
+  /// No description provided for @dailyReportPrecisionFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown on the sale\'s day - the real return date is unknown'**
+  String get dailyReportPrecisionFallback;
+
+  /// No description provided for @dailyReportPrecisionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Date precision unknown'**
+  String get dailyReportPrecisionUnknown;
+
+  /// No description provided for @dailyReportLateCompletions.
+  ///
+  /// In en, this message translates to:
+  /// **'Late Completions'**
+  String get dailyReportLateCompletions;
+
+  /// No description provided for @dailyReportLateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed after the originating shift was closed.'**
+  String get dailyReportLateHint;
+
+  /// No description provided for @dailyReportLateCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} sales'**
+  String dailyReportLateCount(Object count);
+
+  /// No description provided for @dailyReportUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassigned / Legacy'**
+  String get dailyReportUnassigned;
+
+  /// No description provided for @dailyReportUnassignedIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Records with no shift. Included in the totals above.'**
+  String get dailyReportUnassignedIncluded;
+
+  /// No description provided for @dailyReportUnassignedOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside selected scope - not included in the totals above.'**
+  String get dailyReportUnassignedOutside;
+
+  /// No description provided for @dailyReportShifts.
+  ///
+  /// In en, this message translates to:
+  /// **'Shifts'**
+  String get dailyReportShifts;
+
+  /// No description provided for @dailyReportShiftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift #{id}'**
+  String dailyReportShiftTitle(Object id);
+
+  /// No description provided for @dailyReportShiftsNoRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Shifts without a register'**
+  String get dailyReportShiftsNoRegister;
+
+  /// No description provided for @dailyReportOpenedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened by {name}'**
+  String dailyReportOpenedBy(Object name);
+
+  /// No description provided for @dailyReportAppearsActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Had activity'**
+  String get dailyReportAppearsActivity;
+
+  /// No description provided for @dailyReportAppearsOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened this day'**
+  String get dailyReportAppearsOpened;
+
+  /// No description provided for @dailyReportAppearsClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed this day'**
+  String get dailyReportAppearsClosed;
+
+  /// No description provided for @dailyReportAppearsApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved this day'**
+  String get dailyReportAppearsApproved;
+
+  /// No description provided for @dailyReportAppearsCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted this day'**
+  String get dailyReportAppearsCounted;
+
+  /// No description provided for @dailyReportSpansDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Spans several dates'**
+  String get dailyReportSpansDates;
+
+  /// No description provided for @dailyReportDateSlice.
+  ///
+  /// In en, this message translates to:
+  /// **'Figures are this date\'s slice only'**
+  String get dailyReportDateSlice;
+
+  /// No description provided for @dailyReportReconciliation.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift Reconciliation'**
+  String get dailyReportReconciliation;
+
+  /// No description provided for @dailyReportReconciliationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawer count facts. Not part of the daily totals.'**
+  String get dailyReportReconciliationHint;
+
+  /// No description provided for @dailyReportOpeningCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening cash'**
+  String get dailyReportOpeningCash;
+
+  /// No description provided for @dailyReportCountedCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted cash'**
+  String get dailyReportCountedCash;
+
+  /// No description provided for @dailyReportExpectedCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected cash'**
+  String get dailyReportExpectedCash;
+
+  /// No description provided for @dailyReportVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Variance'**
+  String get dailyReportVariance;
+
+  /// No description provided for @dailyReportCountedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted at'**
+  String get dailyReportCountedAt;
+
+  /// No description provided for @dailyReportZReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Z Report'**
+  String get dailyReportZReport;
+
+  /// No description provided for @dailyReportReconLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live (shift still open)'**
+  String get dailyReportReconLive;
+
+  /// No description provided for @dailyReportReconPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending approval (frozen count)'**
+  String get dailyReportReconPending;
+
+  /// No description provided for @dailyReportReconFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'Final (Z Report)'**
+  String get dailyReportReconFinal;
+
+  /// No description provided for @dailyReportReconStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored shift figures'**
+  String get dailyReportReconStored;
+
+  /// No description provided for @dailyReportPickDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Change date'**
+  String get dailyReportPickDate;
+
+  /// No description provided for @dailyReportExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get dailyReportExportCsv;
+
+  /// No description provided for @dailyReportExportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF'**
+  String get dailyReportExportPdf;
+
+  /// No description provided for @dailyReportExporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting...'**
+  String get dailyReportExporting;
+
+  /// No description provided for @dailyReportExportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {path}'**
+  String dailyReportExportSaved(Object path);
+
+  /// No description provided for @dailyReportExportPdfDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF was saved or shared.'**
+  String get dailyReportExportPdfDone;
+
+  /// No description provided for @dailyReportExportNotCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The export was not completed.'**
+  String get dailyReportExportNotCompleted;
+
+  /// No description provided for @dailyReportExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String dailyReportExportFailed(Object error);
+
+  /// No description provided for @dailyReportExportUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving files is not supported on this device.'**
+  String get dailyReportExportUnsupported;
+
+  /// No description provided for @dailyReportAllStores.
+  ///
+  /// In en, this message translates to:
+  /// **'All Stores'**
+  String get dailyReportAllStores;
+
+  /// No description provided for @dailyReportAllRegisters.
+  ///
+  /// In en, this message translates to:
+  /// **'All Registers'**
+  String get dailyReportAllRegisters;
+
+  /// No description provided for @dailyReportAllShifts.
+  ///
+  /// In en, this message translates to:
+  /// **'All Shifts'**
+  String get dailyReportAllShifts;
+
+  /// No description provided for @dailyReportCsvMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Metric'**
+  String get dailyReportCsvMetric;
+
+  /// No description provided for @dailyReportCsvMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get dailyReportCsvMethod;
+
+  /// No description provided for @dailyReportCsvCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get dailyReportCsvCount;
+
+  /// No description provided for @dailyReportCsvValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get dailyReportCsvValue;
+
+  /// No description provided for @dailyReportCsvSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get dailyReportCsvSource;
+
+  /// No description provided for @dailyReportCsvDatePrecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Date precision'**
+  String get dailyReportCsvDatePrecision;
+
+  /// No description provided for @dailyReportCsvAccountingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounting note'**
+  String get dailyReportCsvAccountingNote;
+
+  /// No description provided for @dailyReportCsvIncludedInRefundsFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'Included in refunds'**
+  String get dailyReportCsvIncludedInRefundsFlag;
+
+  /// No description provided for @dailyReportCsvAdditionalOutflowFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional cash outflow'**
+  String get dailyReportCsvAdditionalOutflowFlag;
+
+  /// No description provided for @dailyReportCsvScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Scope'**
+  String get dailyReportCsvScope;
+
+  /// No description provided for @dailyReportCsvIncludedInTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'Included in totals'**
+  String get dailyReportCsvIncludedInTotals;
+
+  /// No description provided for @dailyReportCsvAppearsBecause.
+  ///
+  /// In en, this message translates to:
+  /// **'Appears because'**
+  String get dailyReportCsvAppearsBecause;
+
+  /// No description provided for @dailyReportCsvSpansDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Spans dates'**
+  String get dailyReportCsvSpansDates;
+
+  /// No description provided for @dailyReportCsvDateSlice.
+  ///
+  /// In en, this message translates to:
+  /// **'Date slice'**
+  String get dailyReportCsvDateSlice;
+
+  /// No description provided for @dailyReportCsvStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get dailyReportCsvStatus;
+
+  /// No description provided for @dailyReportCsvBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Basis'**
+  String get dailyReportCsvBasis;
+
+  /// No description provided for @dailyReportCsvCompletedAfterClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed after shift close'**
+  String get dailyReportCsvCompletedAfterClose;
+
+  /// No description provided for @dailyReportCsvNotPartOfTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'NOT PART OF DAILY TOTALS'**
+  String get dailyReportCsvNotPartOfTotals;
+
+  /// No description provided for @dailyReportCsvCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get dailyReportCsvCurrency;
+
+  /// No description provided for @dailyReportCsvTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'Timezone'**
+  String get dailyReportCsvTimezone;
+
+  /// No description provided for @dailyReportCsvBusinessDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Business Day'**
+  String get dailyReportCsvBusinessDay;
+
+  /// No description provided for @dailyReportCsvOpenedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened by'**
+  String get dailyReportCsvOpenedBy;
+
+  /// No description provided for @unitAllowsFractionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allows fractions'**
+  String get unitAllowsFractionTitle;
+
+  /// No description provided for @unitAllowsFractionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off = whole numbers only (e.g. boxes). Quantities allow up to 3 decimals when on.'**
+  String get unitAllowsFractionSubtitle;
+
+  /// No description provided for @quantityErrorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid number'**
+  String get quantityErrorInvalid;
+
+  /// No description provided for @quantityErrorTooManyDecimals.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 3 decimal places'**
+  String get quantityErrorTooManyDecimals;
+
+  /// No description provided for @quantityErrorWholeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This unit allows whole numbers only'**
+  String get quantityErrorWholeOnly;
+
+  /// No description provided for @quantityErrorNotPositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Must be greater than 0'**
+  String get quantityErrorNotPositive;
+
+  /// No description provided for @quantityErrorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Number is too large'**
+  String get quantityErrorTooLarge;
+
+  /// No description provided for @itemManagementAdjustCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust cost'**
+  String get itemManagementAdjustCost;
+
+  /// No description provided for @itemManagementAdjustCostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust cost'**
+  String get itemManagementAdjustCostTitle;
+
+  /// No description provided for @itemManagementAdjustCostCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current cost: {cost}'**
+  String itemManagementAdjustCostCurrent(String cost);
+
+  /// No description provided for @itemManagementAdjustCostNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New cost *'**
+  String get itemManagementAdjustCostNewLabel;
+
+  /// No description provided for @itemManagementAdjustCostReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason *'**
+  String get itemManagementAdjustCostReasonLabel;
+
+  /// No description provided for @itemManagementAdjustCostReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is the cost changing?'**
+  String get itemManagementAdjustCostReasonHint;
+
+  /// No description provided for @itemManagementCostReadOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by purchases. Use \"Adjust cost\" to correct it.'**
+  String get itemManagementCostReadOnlyHint;
+
+  /// No description provided for @itemManagementAdjustCostForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to adjust product cost. Ask an owner or a manager who can manage products.'**
+  String get itemManagementAdjustCostForbidden;
+
+  /// No description provided for @itemManagementAdjustCostDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost adjusted to {cost}'**
+  String itemManagementAdjustCostDone(String cost);
+
+  /// No description provided for @storesRegistersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stores & Registers'**
+  String get storesRegistersTitle;
+
+  /// No description provided for @storesRegistersSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and edit stores and registers'**
+  String get storesRegistersSettingsSubtitle;
+
+  /// No description provided for @storesRegistersNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an owner or manager can manage stores and registers.'**
+  String get storesRegistersNotAllowed;
+
+  /// No description provided for @storesRegistersAddStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Add store'**
+  String get storesRegistersAddStore;
+
+  /// No description provided for @storesRegistersEditStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit store'**
+  String get storesRegistersEditStore;
+
+  /// No description provided for @storesRegistersAddRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Add register'**
+  String get storesRegistersAddRegister;
+
+  /// No description provided for @storesRegistersEditRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit register'**
+  String get storesRegistersEditRegister;
+
+  /// No description provided for @storesRegistersName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name *'**
+  String get storesRegistersName;
+
+  /// No description provided for @storesRegistersAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get storesRegistersAddress;
+
+  /// No description provided for @storesRegistersPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get storesRegistersPhone;
+
+  /// No description provided for @storesRegistersCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code *'**
+  String get storesRegistersCode;
+
+  /// No description provided for @storesRegistersCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example REG1'**
+  String get storesRegistersCodeHint;
+
+  /// No description provided for @storesRegistersRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get storesRegistersRequired;
+
+  /// No description provided for @storesRegistersNoStores.
+  ///
+  /// In en, this message translates to:
+  /// **'No stores yet. Add the first store.'**
+  String get storesRegistersNoStores;
+
+  /// No description provided for @storesRegistersNoRegisters.
+  ///
+  /// In en, this message translates to:
+  /// **'No registers in this store yet.'**
+  String get storesRegistersNoRegisters;
+
+  /// No description provided for @storesRegistersActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get storesRegistersActive;
+
+  /// No description provided for @storesRegistersInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'shift in progress'**
+  String get storesRegistersInUse;
+
+  /// No description provided for @storesRegistersSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get storesRegistersSaved;
+
+  /// No description provided for @storesRegistersLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load stores and registers.'**
+  String get storesRegistersLoadFailed;
+
+  /// No description provided for @storesRegistersForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to do this.'**
+  String get storesRegistersForbidden;
+
+  /// No description provided for @storesRegistersSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save: {detail}'**
+  String storesRegistersSaveFailed(String detail);
+
+  /// No description provided for @approvalDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval'**
+  String get approvalDialogTitle;
+
+  /// No description provided for @approvalDialogExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} needs a manager\'s approval. Ask a manager to enter their e-mail and password.'**
+  String approvalDialogExplain(String action);
+
+  /// No description provided for @approvalDialogAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount: {amount}'**
+  String approvalDialogAmount(String amount);
+
+  /// No description provided for @approvalApproverEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager e-mail'**
+  String get approvalApproverEmail;
+
+  /// No description provided for @approvalApproverPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager password'**
+  String get approvalApproverPassword;
+
+  /// No description provided for @approvalReasonOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get approvalReasonOptional;
+
+  /// No description provided for @approvalApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get approvalApprove;
+
+  /// No description provided for @approvalCredentialsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the manager\'s e-mail and password.'**
+  String get approvalCredentialsRequired;
+
+  /// No description provided for @approvalCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval cancelled. Nothing was done.'**
+  String get approvalCancelled;
+
+  /// No description provided for @approvalActionVoidSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Voiding this sale'**
+  String get approvalActionVoidSale;
+
+  /// No description provided for @approvalActionRestoreSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring this sale'**
+  String get approvalActionRestoreSale;
+
+  /// No description provided for @approvalActionRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'This refund'**
+  String get approvalActionRefund;
+
+  /// No description provided for @approvalActionDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'A discount above the limit'**
+  String get approvalActionDiscount;
+
+  /// No description provided for @approvalActionPriceOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'A change of price'**
+  String get approvalActionPriceOverride;
+
+  /// No description provided for @approvalActionCashOut.
+  ///
+  /// In en, this message translates to:
+  /// **'A cash-out above the limit'**
+  String get approvalActionCashOut;
+
+  /// No description provided for @approvalActionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This action'**
+  String get approvalActionUnknown;
+
+  /// No description provided for @permissionDeniedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to do this.'**
+  String get permissionDeniedMessage;
+
+  /// No description provided for @sessionEndedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended, please log in again.'**
+  String get sessionEndedNotice;
+
+  /// No description provided for @shiftScreenReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A reason is required for cash in and cash out.'**
+  String get shiftScreenReasonRequired;
+
+  /// No description provided for @approvalLimitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval limits'**
+  String get approvalLimitsTitle;
+
+  /// No description provided for @approvalLimitsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Above these limits, a cashier needs a manager\'s approval. Cash-out is in the store currency.'**
+  String get approvalLimitsHint;
+
+  /// No description provided for @approvalLimitDiscountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount limit (% of the bill)'**
+  String get approvalLimitDiscountLabel;
+
+  /// No description provided for @approvalLimitCashOutLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash-out limit ({currency})'**
+  String approvalLimitCashOutLabel(String currency);
+
+  /// No description provided for @approvalLimitDiscountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The discount limit must be a number from 0 to 100.'**
+  String get approvalLimitDiscountInvalid;
+
+  /// No description provided for @approvalLimitCashOutInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The cash-out limit must be a number of 0 or more.'**
+  String get approvalLimitCashOutInvalid;
+
+  /// No description provided for @approvalLimitsReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'You can see these limits but only someone who manages settings can change them.'**
+  String get approvalLimitsReadOnly;
+
+  /// No description provided for @roleGroupSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Sale (till)'**
+  String get roleGroupSale;
+
+  /// No description provided for @roleGroupManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Management'**
+  String get roleGroupManagement;
+
+  /// No description provided for @roleGroupBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get roleGroupBoth;
+
+  /// No description provided for @roleLockedOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'The OWNER role always holds every permission and cannot be edited.'**
+  String get roleLockedOwner;
+
+  /// No description provided for @roleOwnerOnlyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an owner can edit this role.'**
+  String get roleOwnerOnlyEdit;
+
+  /// No description provided for @roleReadOnlyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get roleReadOnlyBadge;
+
+  /// No description provided for @roleEditorReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you changing this? (optional, kept in the history)'**
+  String get roleEditorReasonLabel;
+
+  /// No description provided for @roleSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Role saved.'**
+  String get roleSaved;
+
+  /// No description provided for @roleAuditButton.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get roleAuditButton;
+
+  /// No description provided for @roleAuditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Role change history'**
+  String get roleAuditTitle;
+
+  /// No description provided for @roleAuditEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No role changes recorded yet.'**
+  String get roleAuditEmpty;
+
+  /// No description provided for @roleAuditGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'{permission} was granted to {role}'**
+  String roleAuditGrant(String permission, String role);
+
+  /// No description provided for @roleAuditRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'{permission} was removed from {role}'**
+  String roleAuditRevoke(String permission, String role);
+
+  /// No description provided for @roleAuditAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'{user} was given the role {role}'**
+  String roleAuditAssign(String user, String role);
+
+  /// No description provided for @roleAuditRemoveRole.
+  ///
+  /// In en, this message translates to:
+  /// **'{user} no longer has the role {role}'**
+  String roleAuditRemoveRole(String user, String role);
+
+  /// No description provided for @roleAuditOther.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} on {role}'**
+  String roleAuditOther(String action, String role);
+
+  /// No description provided for @roleAuditBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {actor}'**
+  String roleAuditBy(String actor);
+
+  /// No description provided for @roleAuditReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String roleAuditReason(String reason);
+
+  /// No description provided for @roleChangeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change role'**
+  String get roleChangeAction;
+
+  /// No description provided for @roleChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the role of {user}'**
+  String roleChangeTitle(String user);
+
+  /// No description provided for @roleChangeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Change {user} from {from} to {to}? Their permissions change at once.'**
+  String roleChangeConfirm(String user, String from, String to);
+
+  /// No description provided for @roleChangeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The role was changed.'**
+  String get roleChangeDone;
+
+  /// No description provided for @roleChangeNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an owner can change this account.'**
+  String get roleChangeNotAllowed;
+
+  /// No description provided for @roleChangeConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change role'**
+  String get roleChangeConfirmButton;
+
+  /// No description provided for @myAccountDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My account & device'**
+  String get myAccountDeviceTitle;
+
+  /// No description provided for @myAccountDevicePreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Language and appearance'**
+  String get myAccountDevicePreferences;
+
+  /// No description provided for @myAccountDevicePrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'This device\'s printer'**
+  String get myAccountDevicePrinter;
+
+  /// No description provided for @voidTicketReasonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is this ticket being deleted?'**
+  String get voidTicketReasonTitle;
+
+  /// No description provided for @voidTicketReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This ticket was already sent to the kitchen or paid on, so a reason is kept and a manager approves.'**
+  String get voidTicketReasonHint;
+
+  /// No description provided for @voidReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (required)'**
+  String get voidReasonLabel;
+
+  /// No description provided for @voidReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A reason is required.'**
+  String get voidReasonRequired;
+
+  /// No description provided for @voidTicketDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The ticket was deleted and kept as a voided record.'**
+  String get voidTicketDone;
+
+  /// No description provided for @receiptsScreenVoidAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Void'**
+  String get receiptsScreenVoidAction;
+
+  /// No description provided for @receiptsScreenVoidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Void this sale'**
+  String get receiptsScreenVoidTitle;
+
+  /// No description provided for @receiptsScreenVoidConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Void {sale}? Everything paid is given back (a full refund), the items return to stock, and a manager\'s approval is recorded.'**
+  String receiptsScreenVoidConfirm(String sale);
+
+  /// No description provided for @receiptsScreenVoidConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Void sale'**
+  String get receiptsScreenVoidConfirmButton;
+
+  /// No description provided for @receiptsScreenVoidDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The sale was voided and the payment given back.'**
+  String get receiptsScreenVoidDone;
+
+  /// No description provided for @approvalActionVoidTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting this ticket'**
+  String get approvalActionVoidTicket;
+
+  /// No description provided for @approvalLimitRefundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund limit without a second person ({currency})'**
+  String approvalLimitRefundLabel(String currency);
+
+  /// No description provided for @approvalLimitRefundInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The refund limit must be a number of 0 or more.'**
+  String get approvalLimitRefundInvalid;
+
+  /// No description provided for @refundConfirmNoApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'This refund is within your limit: no approval is needed.'**
+  String get refundConfirmNoApproval;
+
+  /// No description provided for @refundConfirmNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'This refund is above your limit: another user who may refund will be asked to approve it.'**
+  String get refundConfirmNeedsApproval;
+
+  /// No description provided for @receiptVoidedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'VOIDED'**
+  String get receiptVoidedLabel;
+
+  /// No description provided for @receiptVoidedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Voided {when}. Reason: {reason}'**
+  String receiptVoidedDetail(String when, String reason);
+
+  /// No description provided for @receiptVoidedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'By {user}, approved by {approver}'**
+  String receiptVoidedBy(String user, String approver);
 }
 
 class _AppLocalizationsDelegate

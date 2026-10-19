@@ -17,6 +17,9 @@ import 'core/providers/auth_provider.dart';
 import 'core/providers/device_register_provider.dart';
 import 'core/providers/language_provider.dart';
 import 'core/providers/main_color_provider.dart';
+import 'core/providers/me_provider.dart';
+import 'core/services/approval_coordinator.dart';
+import 'core/widgets/approval_dialog.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
 import 'core/utils/khmer_text_scaler.dart';
@@ -36,6 +39,7 @@ import 'features/pos/screens/receipts_screen.dart';
 import 'features/pos/screens/shift_history_screen.dart';
 import 'features/pos/screens/shift_screen.dart';
 import 'features/pos/screens/register_device_screen.dart';
+import 'features/pos/screens/stores_registers_screen.dart';
 import 'features/pos/screens/table_management_screen.dart';
 import 'features/pos/screens/create_table.dart';
 import 'features/pos/screens/reservation_list_screen.dart';
@@ -121,6 +125,22 @@ class PosApp extends ConsumerWidget {
     // auth_service.dart's `logout()`) so the app returns to the login
     // screen instead of holding a dead token.
     ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
+
+    // 401 SESSION_REVOKED: the server ended this session on purpose (role or password changed, account switched off). Say so on
+    // the login screen, and leave whatever page was open.
+    ApiService.onSessionRevoked = () {
+      ref.read(sessionEndedNoticeProvider.notifier).state = true;
+      appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
+
+    // 403 FORBIDDEN: the user's rights may have changed on the server: re-read them (GET /api/auth/me).
+    ApiService.onForbidden = () => ref.read(permissionSyncProvider).refreshNow();
+
+    // Manager approvals (void, refund, discount above the limit, price override, large cash-out) open this dialog.
+    ApprovalCoordinator.prompt = showApprovalDialogOnRoot;
+
+    // Permissions follow the server: GET /api/auth/me on start, after sign-in and every few minutes.
+    ref.watch(permissionSyncLifecycleProvider);
 
     // The backend disagreed with the register this POS thought it had: reload
     // the device context. The failed request is not retried (no money moves twice).
@@ -222,9 +242,13 @@ class PosApp extends ConsumerWidget {
 
 final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
   '/settings': (final BuildContext context) => const SettingsModulesScreen(),
+  '/my-account': (final BuildContext context) =>
+      const SettingsModulesScreen(deviceOnly: true),
   '/pos-settings': (final BuildContext context) => const PosSettingsScreen(),
   '/register-device': (final BuildContext context) =>
       const RegisterDeviceScreen(),
+  '/stores-registers': (final BuildContext context) =>
+      const StoresRegistersScreen(),
   '/customers': (final BuildContext context) =>
       const CustomerManagementScreen(),
   '/rewards': (final BuildContext context) => const RewardsManagementScreen(),

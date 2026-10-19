@@ -5,10 +5,13 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../providers/inventory_store_provider.dart';
+import '../widgets/inventory_store_gate.dart';
 
 class _DraftLine {
   Product? product;
@@ -24,7 +27,6 @@ class CreateTransferOrder extends ConsumerStatefulWidget {
 
 class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
   final _notesCtl = TextEditingController();
-  int? _fromStoreId;
   int? _toStoreId;
   final List<_DraftLine> _lines = [_DraftLine()];
   bool _saving = false;
@@ -57,13 +59,16 @@ class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
   }
 
   Future<void> _save() async {
-    if (_fromStoreId == null || _toStoreId == null) {
+    // The stock leaves THIS device's store: the source is never typed or picked, it is the register's store, and the
+    // backend refuses any other source. The destination may be any store (e.g. warehouse -> branch).
+    final fromStoreId = ref.read(inventoryStoreIdProvider);
+    if (fromStoreId == null || _toStoreId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.createTransferOrderSelectBothStores), backgroundColor: PosTheme.errorRed),
       );
       return;
     }
-    if (_fromStoreId == _toStoreId) {
+    if (fromStoreId == _toStoreId) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text(context.l10n.createTransferOrderStoresMustDiffer), backgroundColor: PosTheme.errorRed),
@@ -73,9 +78,22 @@ class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
 
     final validLines = <TransferOrderLine>[];
     for (final line in _lines) {
-      final qty = double.tryParse(line.qtyCtl.text.trim());
-      if (line.product == null || qty == null || qty <= 0) continue;
-      validLines.add(TransferOrderLine(productId: line.product!.id, quantity: qty));
+      final product = line.product;
+      if (product == null) continue;
+      final issue = checkQuantityText(
+        line.qtyCtl.text,
+        allowsFraction: product.stockUnitAllowsFraction,
+        requirePositive: true,
+      );
+      if (issue != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('${product.localizedName(ref.read(appLanguageProvider))}: ${quantityIssueMessage(context, issue)}'),
+              backgroundColor: PosTheme.errorRed),
+        );
+        return;
+      }
+      validLines.add(TransferOrderLine(productId: product.id, quantity: double.parse(line.qtyCtl.text.trim())));
     }
     if (validLines.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -88,7 +106,7 @@ class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
     try {
       await ref.read(transferOrdersProvider.notifier).createOrder(
             TransferOrder(
-              fromStoreId: _fromStoreId!,
+              fromStoreId: fromStoreId,
               toStoreId: _toStoreId!,
               notes: _notesCtl.text.trim().isEmpty ? null : _notesCtl.text.trim(),
               lines: validLines,
@@ -127,20 +145,22 @@ class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
           ),
         ],
       ),
-      body: ListView(
+      body: InventoryStoreGate(
+        builder: (context, store) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Row(
             children: [
               Expanded(
+                // Fixed to this device's store (no onChanged): it is where the stock is taken from.
                 child: DropdownButtonFormField<int>(
-                  initialValue: _fromStoreId,
+                  key: ValueKey('transfer-from-${store.storeId}'),
+                  initialValue: store.storeId,
                   decoration: InputDecoration(labelText: context.l10n.createTransferOrderFromStore, border: const OutlineInputBorder()),
-                  items: locations
-                      .where((l) => l.id != null)
-                      .map((l) => DropdownMenuItem(value: l.id, child: Text(l.name)))
-                      .toList(),
-                  onChanged: (v) => setState(() => _fromStoreId = v),
+                  items: [
+                    DropdownMenuItem(value: store.storeId, child: Text(store.storeName ?? '#${store.storeId}')),
+                  ],
+                  onChanged: null,
                 ),
               ),
               const SizedBox(width: 12),
@@ -149,7 +169,7 @@ class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
                   initialValue: _toStoreId,
                   decoration: InputDecoration(labelText: context.l10n.createTransferOrderToStore, border: const OutlineInputBorder()),
                   items: locations
-                      .where((l) => l.id != null)
+                      .where((l) => l.id != null && l.id != store.storeId)
                       .map((l) => DropdownMenuItem(value: l.id, child: Text(l.name)))
                       .toList(),
                   onChanged: (v) => setState(() => _toStoreId = v),
@@ -178,6 +198,7 @@ class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
           const Divider(),
           for (int i = 0; i < _lines.length; i++) _buildLineRow(i, products, lang),
         ],
+      ),
       ),
     );
   }
@@ -209,6 +230,10 @@ class _CreateTransferOrderState extends ConsumerState<CreateTransferOrder> {
               controller: line.qtyCtl,
               decoration: InputDecoration(labelText: context.l10n.cartQty, border: const OutlineInputBorder(), isDense: true),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: quantityInputFormatters(allowsFraction: line.product?.stockUnitAllowsFraction ?? true),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) => validateQuantityField(context, v,
+                  allowsFraction: line.product?.stockUnitAllowsFraction ?? true, requirePositive: true),
             ),
           ),
           IconButton(

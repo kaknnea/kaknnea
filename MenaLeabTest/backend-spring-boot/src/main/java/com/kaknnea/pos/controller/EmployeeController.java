@@ -15,10 +15,10 @@ import java.util.List;
 public class EmployeeController {
     private final EmployeeService employeeService;
 
-    private static final String EMPLOYEE_READ = "hasRole('OWNER') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('ACCOUNTANT') or hasAuthority('PERM_EMPLOYEE_VIEW') or hasAuthority('PERM_EMPLOYEE_MANAGE') or hasAuthority('PERM_ADMIN')";
-    private static final String EMPLOYEE_WRITE = "hasRole('OWNER') or hasRole('ADMIN') or hasRole('MANAGER') or hasAuthority('PERM_EMPLOYEE_MANAGE') or hasAuthority('PERM_ADMIN')";
-    private static final String PAYROLL_READ = "hasRole('OWNER') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('ACCOUNTANT') or hasAuthority('PERM_PAYROLL_VIEW') or hasAuthority('PERM_PAYROLL_MANAGE') or hasAuthority('PERM_ADMIN')";
-    private static final String PAYROLL_WRITE = "hasRole('OWNER') or hasRole('ADMIN') or hasRole('ACCOUNTANT') or hasAuthority('PERM_PAYROLL_MANAGE') or hasAuthority('PERM_ADMIN')";
+    private static final String EMPLOYEE_READ = "hasAnyAuthority('PERM_EMPLOYEE_VIEW', 'PERM_EMPLOYEE_MANAGE')";
+    private static final String EMPLOYEE_WRITE = "hasAuthority('PERM_EMPLOYEE_MANAGE')";
+    private static final String PAYROLL_READ = "hasAnyAuthority('PERM_PAYROLL_VIEW', 'PERM_PAYROLL_MANAGE')";
+    private static final String PAYROLL_WRITE = "hasAuthority('PERM_PAYROLL_MANAGE')";
 
     @GetMapping("/api/employees")
     @PreAuthorize(EMPLOYEE_READ)

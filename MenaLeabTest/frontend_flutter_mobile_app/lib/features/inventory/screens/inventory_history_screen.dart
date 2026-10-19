@@ -17,6 +17,8 @@ import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/store_gate.dart';
+import 'package:frontend_flutter_mobile_app/core/utils/quantity_format.dart';
 
 /// Read-only log of every stock movement (sales, purchases, adjustments,
 /// transfers, production, returns, ...) — same backend data as Stock
@@ -42,11 +44,15 @@ class _InventoryHistoryScreenState
   @override
   void initState() {
     super.initState();
-    Future.microtask(() async {
-      await ref.read(movementsProvider.notifier).load();
-      await ref.read(productsProvider.notifier).loadProducts();
-      if (mounted) setState(() => _hasLoadedOnce = true);
-    });
+    // The movements are loaded by the StoreGate once a store is selected (see _onStoreReady).
+    Future.microtask(() => ref.read(productsProvider.notifier).loadProducts());
+  }
+
+  Future<void> _onStoreReady() async {
+    await ref
+        .read(movementsProvider.notifier)
+        .load(productId: _productFilterId);
+    if (mounted) setState(() => _hasLoadedOnce = true);
   }
 
   void _applyProductFilter(int? productId) {
@@ -86,9 +92,7 @@ class _InventoryHistoryScreenState
             _fmtDate(m.createdAt),
             m.productName,
             m.movementType.replaceAll('_', ' '),
-            m.quantity.toStringAsFixed(
-              m.quantity.truncateToDouble() == m.quantity ? 0 : 2,
-            ),
+            formatQuantity(m.quantity),
             m.reason ?? '',
             m.storeName ?? '',
             m.createdBy ?? '',
@@ -203,17 +207,20 @@ class _InventoryHistoryScreenState
           ),
         ],
       ),
-      body: SafeArea(
-        child: state.when(
-          data: (movements) =>
-              _buildList(movements, products, lang, loading: false),
-          loading: () {
-            if (!_hasLoadedOnce) {
-              return const AdminListSkeletonBody();
-            }
-            return _buildList(const [], products, lang, loading: true);
-          },
-          error: (e, _) => _buildErrorState('$e'),
+      body: StoreGate(
+        onStoreReady: _onStoreReady,
+        builder: (context, store) => SafeArea(
+          child: state.when(
+            data: (movements) =>
+                _buildList(movements, products, lang, loading: false),
+            loading: () {
+              if (!_hasLoadedOnce) {
+                return const AdminListSkeletonBody();
+              }
+              return _buildList(const [], products, lang, loading: true);
+            },
+            error: (e, _) => _buildErrorState('$e'),
+          ),
         ),
       ),
     );
@@ -411,7 +418,7 @@ class _InventoryHistoryScreenState
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           trailing: Text(
-            '${isPositive ? '+' : ''}${movement.quantity.toStringAsFixed(movement.quantity.truncateToDouble() == movement.quantity ? 0 : 2)}',
+            '${isPositive ? '+' : ''}${formatQuantity(movement.quantity)}',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,

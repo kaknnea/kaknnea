@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/services/approval_coordinator.dart';
+import '../../../core/utils/permissions.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -22,6 +24,7 @@ import '../widgets/bill_preview_screen.dart';
 import '../widgets/customer_picker_dialog.dart';
 import '../widgets/dining_session_ticket_card.dart';
 import '../widgets/qr_order_badge.dart';
+import '../widgets/void_reason_dialog.dart';
 import 'combined_bill_customer_screen.dart';
 import 'payment_screen.dart';
 
@@ -263,6 +266,36 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
   /// "Print" action on a ticket card: builds the current-state bill and
   /// pushes [BillPreviewScreen] to preview/print it — same preview-before-
   /// print step `held_tickets_dialog.dart`'s "Print Bill" already uses.
+  /// Deletes a held ticket. One that was sent to the kitchen or paid on asks why and needs a manager's approval (the server says
+  /// which); an empty or never-sent ticket is deleted at once, as before. Either way the server keeps it as a voided record.
+  Future<void> _deleteTicket(HeldOrder ticket) async {
+    String? reason;
+    if (ticket.voidNeedsApproval) {
+      reason = await askVoidReason(
+        context,
+        title: context.l10n.voidTicketReasonTitle,
+        message: context.l10n.voidTicketReasonHint,
+      );
+      if (reason == null) return;
+    }
+    final notifier = ref.read(heldTicketProvider.notifier);
+    await notifier.deleteTicket(ticket, reason: reason);
+    if (!mounted) return;
+    final error = ref.read(heldTicketProvider).error;
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error == const ApprovalCancelled().toString() ? context.l10n.approvalCancelled : error),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+    } else if (ticket.voidNeedsApproval) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.voidTicketDone)),
+      );
+    }
+  }
+
   Future<void> _openBillPreview(HeldOrder ticket) async {
     final receipt = await _buildBillReceipt(ticket);
     if (receipt == null || !mounted) return;
@@ -325,18 +358,10 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
     }
   }
 
-  /// Only OWNER/MANAGER/ADMIN may force-release a stuck ticket — mirrors
-  /// the backend's own `hasAnyRole('OWNER','MANAGER','ADMIN')` guard on
-  /// `POST /api/pos/open-tickets/{id}/release` (see
-  /// `_receiptsExpansionMenu`'s doc comment in `_pos_drawer.dart` for the
-  /// same role-gating pattern elsewhere in this app). An ordinary cashier
-  /// simply never sees the stuck-tickets section at all.
-  bool _canReleaseStuckTickets(WidgetRef ref) {
-    final roles = ref.watch(currentUserProvider)?.roles ?? const <String>[];
-    return roles.contains('OWNER') ||
-        roles.contains('MANAGER') ||
-        roles.contains('ADMIN');
-  }
+  /// Only holders of `HELD_TICKET_RELEASE` may force-release a stuck ticket - mirrors the backend's guard on
+  /// `POST /api/pos/open-tickets/{id}/release`. An ordinary cashier simply never sees the stuck-tickets section at all.
+  bool _canReleaseStuckTickets(WidgetRef ref) =>
+      ref.can('HELD_TICKET_RELEASE');
 
   @override
   Widget build(BuildContext context) {
@@ -567,9 +592,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                               // down the whole stack and building a brand new one.
                               navigator.popUntil((route) => route.isFirst);
                             },
-                            onDelete: () => ref
-                                .read(heldTicketProvider.notifier)
-                                .deleteTicket(ticket),
+                            onDelete: () => _deleteTicket(ticket),
                             onPrint: () => _openBillPreview(ticket),
                           );
                         },

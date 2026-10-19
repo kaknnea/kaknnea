@@ -15,6 +15,7 @@ import '../services/settings_service.dart';
 import '../utils/held_order_totals.dart';
 import '../utils/held_ticket_session_grouping.dart';
 import '../widgets/session_card.dart';
+import '../widgets/void_reason_dialog.dart';
 
 /// Phone "Tickets" tab: table sessions first (each with its orders), then
 /// individual held tickets. Resume puts a ticket back into the cart; the
@@ -113,7 +114,18 @@ class _HeldTicketsPageState extends ConsumerState<HeldTicketsPage> {
       ),
     );
     if (ok != true) return;
-    await ref.read(heldTicketProvider.notifier).deleteTicket(ticket);
+    // A ticket sent to the kitchen or paid on needs a reason and a manager's approval (the server says which).
+    String? reason;
+    if (ticket.voidNeedsApproval) {
+      if (!mounted) return;
+      reason = await askVoidReason(
+        context,
+        title: l10n.voidTicketReasonTitle,
+        message: l10n.voidTicketReasonHint,
+      );
+      if (reason == null) return;
+    }
+    await ref.read(heldTicketProvider.notifier).deleteTicket(ticket, reason: reason);
     if (!mounted) return;
     final error = ref.read(heldTicketProvider).error;
     ScaffoldMessenger.of(context).showSnackBar(

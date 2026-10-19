@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/sale_approvals.dart';
+import '../../../core/utils/api_error_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -39,6 +41,7 @@ import '../widgets/customer_picker_dialog.dart';
 import '../widgets/reward_picker_dialog.dart';
 import '../providers/customer_display_provider.dart';
 import '../providers/customer_provider.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Enums
@@ -1027,8 +1030,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // SaleService.update (backend) — both leave table/dining-session
       // untouched, so this never disturbs the ticket's session.
       final SaleResponse saleResponse = widget.heldTicketId != null
-          ? await saleService.updateSale(widget.heldTicketId!, request)
-          : await saleService.createSale(request);
+          ? await updateSaleApproved(ref, widget.heldTicketId!, request)
+          : await createSaleApproved(ref, request);
       final saleId = saleResponse.id;
 
       // The backend has now priced the sale. If its total differs from the
@@ -1158,7 +1161,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.paymentScreenSaleFailed('$e')),
+            content: Text(context.l10n.paymentScreenSaleFailed(apiErrorText(context, e))),
             backgroundColor: PosTheme.errorRed,
             action: SnackBarAction(
               label: context.l10n.commonRetry,
@@ -1434,8 +1437,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // resumed held ticket is updated-then-credited on its own existing
       // Sale row instead of creating a second Sale and voiding the first.
       final SaleResponse saleResponse = widget.heldTicketId != null
-          ? await saleService.updateSale(widget.heldTicketId!, request)
-          : await saleService.createSale(request);
+          ? await updateSaleApproved(ref, widget.heldTicketId!, request)
+          : await createSaleApproved(ref, request);
       final saleId = saleResponse.id;
       _savedSaleItems = saleItems;
 
@@ -1501,7 +1504,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.paymentScreenCreditSaleFailed('$e')),
+            content: Text(context.l10n.paymentScreenCreditSaleFailed(apiErrorText(context, e))),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -2231,9 +2234,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 color: PosTheme.primaryGreen.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(6)),
             child: Text(
-                item.quantity == item.quantity.roundToDouble()
-                    ? item.quantity.toInt().toString()
-                    : item.quantity.toString(),
+                formatQuantity(item.quantity),
                 style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
@@ -3530,8 +3531,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       );
     }
 
-    String qtyText(double q) =>
-        q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toString();
+    String qtyText(double q) => formatQuantity(q);
 
     return [
       line(l10n.receiptItem, l10n.receiptQty, l10n.receiptPrice,

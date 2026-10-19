@@ -274,6 +274,15 @@ if [[ "$SYNC_DB" == "1" ]]; then
   fi
 fi
 
+# The two image references are passed to the remote helper below (inside a single-quoted SSH argument), so refuse anything
+# outside a plain image-reference character set before building or transferring anything.
+for _img in "$BACKEND_IMAGE" "$ADMIN_IMAGE"; do
+  if [[ ! "$_img" =~ ^[A-Za-z0-9][A-Za-z0-9._/:-]*$ ]]; then
+    echo "ERROR: BACKEND_IMAGE / ADMIN_IMAGE contain characters that are not allowed in an image reference." >&2
+    exit 1
+  fi
+done
+
 info "Building Docker images locally..."
 
 info "Building frontend image: $ADMIN_IMAGE"
@@ -283,7 +292,7 @@ docker build --platform=linux/amd64 --pull -t "$ADMIN_IMAGE" \
 
 info "Building backend image: $BACKEND_IMAGE"
 docker build --platform=linux/amd64 --pull -t "$BACKEND_IMAGE" \
-  backend-spring-boot
+  MenaLeabTest/backend-spring-boot
 
 info "Exporting images to tar files..."
 docker save -o "$ADMIN_TAR" "$ADMIN_IMAGE"
@@ -296,7 +305,7 @@ info "Copying image tar files to VPS..."
 SCP_CMD "$ADMIN_TAR" "$BACKEND_TAR" "$VPS_HOST":"$REMOTE_DIR/"
 
 info "Loading images and running backup + deploy on VPS..."
-SSH_CMD "$VPS_HOST" "BACKUP_CMD='$BACKUP_CMD' DEPLOY_CMD='$DEPLOY_CMD' SKIP_BACKUP='$SKIP_BACKUP' FIX_REMOTE_PERMS='${FIX_REMOTE_PERMS:-0}' REMOTE_DIR='$REMOTE_DIR' ADMIN_TAR='$ADMIN_TAR' BACKEND_TAR='$BACKEND_TAR' REMOTE_BACKEND_CONTAINER='$REMOTE_BACKEND_CONTAINER' bash -s" <<'EOF'
+SSH_CMD "$VPS_HOST" "BACKUP_CMD='$BACKUP_CMD' DEPLOY_CMD='$DEPLOY_CMD' SKIP_BACKUP='$SKIP_BACKUP' FIX_REMOTE_PERMS='${FIX_REMOTE_PERMS:-0}' REMOTE_DIR='$REMOTE_DIR' ADMIN_TAR='$ADMIN_TAR' BACKEND_TAR='$BACKEND_TAR' LOCAL_BACKEND_IMAGE='$BACKEND_IMAGE' LOCAL_ADMIN_IMAGE='$ADMIN_IMAGE' REMOTE_BACKEND_CONTAINER='$REMOTE_BACKEND_CONTAINER' bash -s" <<'EOF'
 set -euo pipefail
 cd "$REMOTE_DIR"
 
@@ -327,7 +336,9 @@ fi
 if [[ "$SKIP_BACKUP" != "1" ]]; then
   "$BACKUP_CMD"
 fi
-"$DEPLOY_CMD"
+# The images loaded above are intentionally the local ones. Pass both references explicitly to the helper, for this one
+# invocation only (nothing is written to .env.prod), so its guard against replacing ghcr.io containers does not need a bypass.
+BACKEND_IMAGE="$LOCAL_BACKEND_IMAGE" ADMIN_IMAGE="$LOCAL_ADMIN_IMAGE" "$DEPLOY_CMD"
 
 echo '>>> Verifying backend health on VPS...'
 # Backend port is not published on the host; check health from inside the backend container.

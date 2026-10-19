@@ -2,43 +2,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_mobile_app/core/models/auth_models.dart';
 import 'package:frontend_flutter_mobile_app/core/utils/financial_access.dart';
 
+import 'fixtures/role_permissions.dart';
+
 User _user(List<String> roles, [List<String>? permissions]) => User(
-  id: 1,
-  email: 'u@kaknnea.local',
-  fullName: 'U',
-  roles: roles,
-  permissions: permissions,
-);
+      id: 1,
+      email: 'u@kaknnea.local',
+      fullName: 'U',
+      roles: roles,
+      permissions: permissions ?? permissionsForRoles(roles),
+    );
 
-/// Mirrors the backend: REPORTS_VIEW (or OWNER/MANAGER) reads the financial
-/// reports; managing expenses / other income is a separate permission.
+/// Permissions only, never role names: REPORTS_VIEW reads sales and income, COST_VIEW reads anything that shows cost, and
+/// managing expenses is a separate permission.
 void main() {
-  group('canViewFinancialReports', () {
-    test('owner and manager', () {
+  group('canViewFinancialReports (REPORTS_VIEW)', () {
+    test('owner, manager and accountant hold it', () {
       expect(FinancialAccess.canViewFinancialReports(_user(['OWNER'])), isTrue);
-      expect(
-        FinancialAccess.canViewFinancialReports(_user(['MANAGER'])),
-        isTrue,
-      );
+      expect(FinancialAccess.canViewFinancialReports(_user(['MANAGER'])), isTrue);
+      expect(FinancialAccess.canViewFinancialReports(_user(['ACCOUNTANT'])), isTrue);
     });
 
-    test('an accountant with REPORTS_VIEW', () {
-      expect(
-        FinancialAccess.canViewFinancialReports(
-          _user(['ACCOUNTANT'], ['REPORTS_VIEW']),
-        ),
-        isTrue,
-      );
-    });
-
-    test('a cashier and a signed-out user do not', () {
-      expect(
-        FinancialAccess.canViewFinancialReports(
-          _user(['CASHIER'], ['POS_SALE']),
-        ),
-        isFalse,
-      );
+    test('a cashier, a system administrator and a signed-out user do not', () {
+      expect(FinancialAccess.canViewFinancialReports(_user(['CASHIER'])), isFalse);
+      expect(FinancialAccess.canViewFinancialReports(_user(['SYSTEM_ADMIN'])), isFalse);
       expect(FinancialAccess.canViewFinancialReports(null), isFalse);
+    });
+
+    test('the role name alone gives nothing: a MANAGER with no permissions sees nothing', () {
+      expect(FinancialAccess.canViewFinancialReports(_user(['MANAGER'], const [])), isFalse);
+      expect(FinancialAccess.canViewCost(_user(['OWNER'], const [])), isFalse);
+    });
+
+    test('an edited role is respected: any role holding the permission can', () {
+      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['REPORTS_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['PERM_REPORTS_VIEW'])), isTrue);
+    });
+  });
+
+  group('cost needs COST_VIEW', () {
+    test('manager and accountant see cost, a cashier does not', () {
+      expect(FinancialAccess.canViewCost(_user(['MANAGER'])), isTrue);
+      expect(FinancialAccess.canViewCost(_user(['ACCOUNTANT'])), isTrue);
+      expect(FinancialAccess.canViewCost(_user(['CASHIER'])), isFalse);
+    });
+
+    test('REPORTS_VIEW alone does not show cost', () {
+      expect(FinancialAccess.canViewCost(_user(['X'], ['REPORTS_VIEW'])), isFalse);
     });
   });
 
@@ -46,24 +55,23 @@ void main() {
     test('REPORTS_VIEW alone cannot add or edit expenses', () {
       final viewer = _user(['ACCOUNTANT'], ['REPORTS_VIEW']);
       expect(FinancialAccess.canManageExpenses(viewer), isFalse);
+      expect(FinancialAccess.canManageOtherIncome(viewer), isFalse);
     });
 
-    test('EXPENSE_MANAGE or an owner/manager role can', () {
-      expect(
-        FinancialAccess.canManageExpenses(
-          _user(['ACCOUNTANT'], ['REPORTS_VIEW', 'EXPENSE_MANAGE']),
-        ),
-        isTrue,
-      );
-      expect(FinancialAccess.canManageExpenses(_user(['MANAGER'])), isTrue);
+    test('EXPENSE_MANAGE can', () {
+      final u = _user(['ACCOUNTANT'], ['REPORTS_VIEW', 'EXPENSE_MANAGE']);
+      expect(FinancialAccess.canManageExpenses(u), isTrue);
+      expect(FinancialAccess.canManageOtherIncome(u), isTrue);
+    });
+
+    test('EXPENSE_VIEW reads expenses without managing them', () {
+      final u = _user(['X'], ['EXPENSE_VIEW']);
+      expect(FinancialAccess.canViewExpenses(u), isTrue);
+      expect(FinancialAccess.canManageExpenses(u), isFalse);
+    });
+
+    test('a cashier manages nothing', () {
       expect(FinancialAccess.canManageExpenses(_user(['CASHIER'])), isFalse);
-    });
-
-    test('other income also lets the accountant role manage it', () {
-      expect(
-        FinancialAccess.canManageOtherIncome(_user(['ACCOUNTANT'])),
-        isTrue,
-      );
       expect(FinancialAccess.canManageOtherIncome(_user(['CASHIER'])), isFalse);
     });
   });

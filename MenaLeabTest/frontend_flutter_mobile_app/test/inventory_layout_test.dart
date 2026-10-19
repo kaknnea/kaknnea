@@ -19,18 +19,23 @@ import 'package:frontend_flutter_mobile_app/l10n/generated/app_localizations.dar
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_backend.dart';
+import 'support/store_context_support.dart';
 
 /// Every inventory list endpoint answers with an empty list.
 FakeBackend _empty() => FakeBackend({
+  // The signed-in user's one permitted store (the gated screens need a selected store).
+  '/api/users/me/stores': [
+    {'id': 1, 'name': 'Main Store With A Long Name', 'address': null},
+  ],
   '/api/inventory/valuation': {'items': [], 'totalValue': 0},
 }, fallback: <dynamic>[]);
 
 const _long = 'A Rather Long Product Name That Must Not Break The Row';
 final _store = {'id': 1, 'name': 'Main Store With A Long Name', 'active': true};
 final _data = FakeBackend({
-  '/api/stores': [
-    _store,
-    {..._store, 'id': 2, 'name': 'Second'},
+  // The signed-in user's one permitted store (the gated screens need a selected store).
+  '/api/users/me/stores': [
+    {'id': _store['id'], 'name': _store['name'], 'address': 'A Rather Long Street Name, Phnom Penh'},
   ],
   '/api/products/pos-catalog': [
     {
@@ -164,7 +169,10 @@ final _data = FakeBackend({
 Widget _app(Widget home) {
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
-    overrides: [currencyCodeProvider.overrideWith((ref) async => 'USD')],
+    overrides: [
+      currencyCodeProvider.overrideWith((ref) async => 'USD'),
+      signedInAs(testUser),
+    ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

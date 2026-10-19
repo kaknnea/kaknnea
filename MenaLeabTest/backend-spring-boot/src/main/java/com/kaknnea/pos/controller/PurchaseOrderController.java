@@ -23,7 +23,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public Object list(
             @RequestParam(required = false) Integer page,
             @RequestParam(defaultValue = "25") int size,
@@ -41,27 +41,27 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN', 'ACCOUNTANT')")
+    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
     public PurchasingWorkflowDtos.PurchaseOrderResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getPurchaseOrder(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseOrderResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.PurchaseOrderRequest request) {
         return purchasingWorkflowService.createPurchaseOrder(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseOrderResponse update(@PathVariable Long id,
             @Valid @RequestBody PurchasingWorkflowDtos.PurchaseOrderRequest request) {
         return purchasingWorkflowService.updatePurchaseOrder(id, request);
     }
 
     @PostMapping("/{id}/{action}")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseOrderResponse transition(@PathVariable Long id, @PathVariable String action) {
         return purchasingWorkflowService.transitionPurchaseOrder(id, action);
     }

@@ -7,6 +7,7 @@ import '../../../core/utils/print_khmer_boost.dart';
 import '../services/printing/receipt_labels.dart';
 import '../services/printing/receipt_layout_spec.dart';
 import '../services/printing/receipt_view_model.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 /// The logical width [ReceiptContent] is designed and measured at in the
 /// primary on-screen preview ([ReceiptPreviewScreen], via [ReceiptPaperView]
@@ -803,7 +804,7 @@ class ReceiptContent extends StatelessWidget {
                   bold: PrintTextRole.itemName.isBold,
                   boost: false,
                   maxLines: 1),
-              qty: line.qty.toStringAsFixed(0),
+              qty: formatQuantity(line.qty),
               // No amount — see this method's doc comment.
               amount: '',
               t: t,
@@ -986,7 +987,7 @@ class ReceiptContent extends StatelessWidget {
                     bold: PrintTextRole.itemName.isBold,
                     boost: false,
                     maxLines: 1),
-                qty: line.qty.toStringAsFixed(0),
+                qty: formatQuantity(line.qty),
                 amount: '',
                 t: t,
                 qtyBold: PrintTextRole.itemName.isBold,
@@ -1026,7 +1027,7 @@ class ReceiptContent extends StatelessWidget {
           // cut-off would drop exactly the part that tells items apart.
           leading: _Text(line.name, t.itemName,
               bold: PrintTextRole.itemName.isBold, boost: false, maxLines: 3),
-          qty: line.qty.toStringAsFixed(0),
+          qty: formatQuantity(line.qty),
           price: receipt.fmt(_linePrice(line)),
           priceBold: PrintTextRole.itemName.isBold,
           amount: receipt.fmt(line.lineTotal),

@@ -42,6 +42,7 @@ public class SecurityConfig {
     };
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final OwnerAuthorityFilter ownerAuthorityFilter;
 
     @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost,http://localhost:3000,http://127.0.0.1:3000}")
     private String allowedOriginsRaw;
@@ -54,8 +55,9 @@ public class SecurityConfig {
     @Value("${app.dev.disable-auth:false}")
     private boolean devDisableAuth;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter) {
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter, OwnerAuthorityFilter ownerAuthorityFilter) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.ownerAuthorityFilter = ownerAuthorityFilter;
     }
 
     @Bean
@@ -82,6 +84,7 @@ public class SecurityConfig {
                     chain.doFilter(req, res);
                 }
             }, UsernamePasswordAuthenticationFilter.class);
+            http.addFilterAfter(ownerAuthorityFilter, UsernamePasswordAuthenticationFilter.class);
         } else if (devPermitAll) {
             // DEV ONLY: token still required but role checks are skipped
             http.authorizeHttpRequests(auth -> auth
@@ -91,9 +94,11 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, STATIC_WEB_APP_PATHS).permitAll()
                     .anyRequest().authenticated());
             http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            http.addFilterAfter(ownerAuthorityFilter, JwtAuthFilter.class);
         } else {
             // PRODUCTION: full role enforcement
             http.authorizeHttpRequests(auth -> auth
+                    .requestMatchers("/api/auth/me", "/api/auth/change-password").authenticated()
                     // Permit both /auth/... and /api/auth/... since frontend may call either path
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
                             "/actuator/health", "/media/**", "/api/settings/public/**", "/api/public/qr/**", "/ws/**").permitAll()
@@ -101,10 +106,20 @@ public class SecurityConfig {
                     // (src/main/resources/static) — the browser must load index.html/JS/assets
                     // before the app can even show a login screen to obtain a JWT.
                     .requestMatchers(HttpMethod.GET, STATIC_WEB_APP_PATHS).permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**")
-                    .hasAnyRole("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT", "ADMIN")
                     .anyRequest().authenticated());
             http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            http.addFilterAfter(ownerAuthorityFilter, JwtAuthFilter.class);
+            // The session endpoints answer 401 (not 403) when there is no valid session, so an app knows to sign in again.
+            var sessionEndpoints = new org.springframework.security.web.util.matcher.OrRequestMatcher(
+                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/me"),
+                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/change-password"));
+            var entryPoints = new java.util.LinkedHashMap<org.springframework.security.web.util.matcher.RequestMatcher,
+                    org.springframework.security.web.AuthenticationEntryPoint>();
+            entryPoints.put(sessionEndpoints, new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED));
+            var delegating = new org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint(entryPoints);
+            // every other anonymous request keeps the answer it always had (403)
+            delegating.setDefaultEntryPoint(new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.FORBIDDEN));
+            http.exceptionHandling(e -> e.authenticationEntryPoint(delegating));
         }
 
         return http.build();

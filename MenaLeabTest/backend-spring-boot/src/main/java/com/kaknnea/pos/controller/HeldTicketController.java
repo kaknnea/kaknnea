@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping({"/api/pos/open-tickets", "/api/pos/held-tickets"})
-@PreAuthorize("hasAnyRole('CASHIER','MANAGER','OWNER')")
+@PreAuthorize("hasAuthority('PERM_POS_SALE')")
 public class HeldTicketController {
     private final HeldTicketService heldTicketService;
 
@@ -72,14 +72,24 @@ public class HeldTicketController {
         return heldTicketService.assign(id, request);
     }
 
+    /**
+     * Deletes (voids) a held ticket. An empty or never-sent ticket needs nothing; one sent to the kitchen or paid on needs VOID_SALE or
+     * a manager's approval token, and a reason. The ticket is kept as a voided record, never removed. Older apps send no body.
+     */
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
-        heldTicketService.softDelete(id);
+    public void delete(@PathVariable Long id, @RequestBody(required = false) HeldTicketDtos.VoidRequest request) {
+        heldTicketService.softDelete(id, request == null ? null : request.getReason(), request == null ? null : request.getApprovalToken());
+    }
+
+    /** Same as DELETE, for clients that cannot send a body with DELETE. */
+    @PostMapping("/{id}/void")
+    public void voidTicket(@PathVariable Long id, @RequestBody(required = false) HeldTicketDtos.VoidRequest request) {
+        heldTicketService.softDelete(id, request == null ? null : request.getReason(), request == null ? null : request.getApprovalToken());
     }
 
     /** Manager/admin recovery for a ticket stuck IN_PROGRESS — see HeldTicketService#release. */
     @PostMapping("/{id}/release")
-    @PreAuthorize("hasAuthority('PERM_HELD_TICKET_RELEASE') or hasAnyRole('OWNER', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_HELD_TICKET_RELEASE')")
     public HeldTicketDtos.HeldTicketResponse release(
             @PathVariable Long id,
             @RequestBody(required = false) HeldTicketDtos.ReleaseRequest request) {

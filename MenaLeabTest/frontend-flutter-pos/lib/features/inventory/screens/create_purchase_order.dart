@@ -6,6 +6,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
@@ -88,11 +89,25 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
 
     final validLines = <PurchaseOrderLine>[];
     for (final line in _lines) {
-      final qty = double.tryParse(line.qtyCtl.text.trim());
+      final product = line.product;
+      if (product == null) continue;
+      final issue = checkQuantityText(
+        line.qtyCtl.text,
+        allowsFraction: product.stockUnitAllowsFraction,
+        requirePositive: true,
+      );
+      if (issue != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('${product.localizedName(ref.read(appLanguageProvider))}: ${quantityIssueMessage(context, issue)}'),
+              backgroundColor: PosTheme.errorRed),
+        );
+        return;
+      }
+      final qty = double.parse(line.qtyCtl.text.trim());
       final cost = double.tryParse(line.costCtl.text.trim());
-      if (line.product == null || qty == null || qty <= 0) continue;
       validLines.add(PurchaseOrderLine(
-        productId: line.product!.id,
+        productId: product.id,
         quantity: qty,
         unitCost: cost ?? 0,
       ));
@@ -345,6 +360,12 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
                   isDense: true),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: quantityInputFormatters(
+                  allowsFraction: line.product?.stockUnitAllowsFraction ?? true),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) => validateQuantityField(context, v,
+                  allowsFraction: line.product?.stockUnitAllowsFraction ?? true,
+                  requirePositive: true),
               onChanged: (_) => setState(() {}),
             ),
           ),

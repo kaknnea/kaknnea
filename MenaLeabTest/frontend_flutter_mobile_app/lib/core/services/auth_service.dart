@@ -105,6 +105,12 @@ class AuthService {
     return token != null && user != null;
   }
 
+  /// Stores a refreshed copy of the signed-in user (new permissions after a role change).
+  Future<void> saveUser(final User user) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(AppConfig.userKey, json.encode(user.toJson()));
+  }
+
   /// Persists the token + user returned by the ONLINE `login()` call above
   /// into SharedPreferences.
   Future<void> _saveAuthData(final AuthResponse authResponse) async {

@@ -12,8 +12,10 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../providers/inventory_store_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_transfer_order.dart';
+import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -126,8 +128,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
     final rows = order.lines
         .map((line) => [
               line.productNameEn ?? l10n.reportsProductFallback('${line.productId}'),
-              line.quantity.toStringAsFixed(
-                  line.quantity.truncateToDouble() == line.quantity ? 0 : 2),
+              formatQuantity(line.quantity),
               line.stockUnitCode ?? '',
             ])
         .toList();
@@ -293,7 +294,10 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
 
   Widget _buildRow(TransferOrder order) {
     final status = order.status.toUpperCase();
-    final canAct = status == 'DRAFT' || status == 'PENDING' || status == 'IN_TRANSIT';
+    // Complete / Cancel act on the SOURCE store's stock, which only that store's devices may do (the backend refuses
+    // anyone else), so they are offered only where this device's store is the source.
+    final canAct = (status == 'DRAFT' || status == 'PENDING' || status == 'IN_TRANSIT') &&
+        ref.watch(inventoryStoreIdProvider) == order.fromStoreId;
     return Column(
       children: [
         Padding(

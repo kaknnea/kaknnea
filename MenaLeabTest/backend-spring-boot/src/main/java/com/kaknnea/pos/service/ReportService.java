@@ -78,6 +78,10 @@ public class ReportService {
                         .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         private final ShiftCashService shiftCashService;
 
+        /** Field-injected so the long constructor (and the tests that call it) stays as it is. */
+        @org.springframework.beans.factory.annotation.Autowired
+        private DailyFinancialReportService dailyFinancialReportService;
+
         private final SaleRepository saleRepository;
         private final PurchaseRepository purchaseRepository;
         private final PurchaseOrderRepository purchaseOrderRepository;
@@ -147,68 +151,52 @@ public class ReportService {
                 this.payrollRunRepository = payrollRunRepository;
         }
 
+        /**
+         * The Daily Report for one business date (Asia/Phnom_Penh). Sales, money received, refunds, credit returns,
+         * repayments and cash movement are separate ledgers, each dated by its own event and owned by its own shift - see
+         * {@link DailyFinancialReportService}. The legacy top-level fields are filled from the same figures so existing
+         * consumers keep working: {@code summary.netSales} is the total INCLUDING tax, {@code payments} is money received.
+         */
         public ReportDtos.DailyReportResponse dailyReport(LocalDate date) {
-                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(date);
-                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(date);
-                List<Sale> sales = filterSalesByRange(start, end);
+                return dailyReport(date, DailyFinancialReportService.Filter.NONE);
+        }
 
-                BigDecimal gross = sales.stream().map(Sale::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal net = sales.stream().map(Sale::getGrandTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-                long count = sales.size();
+        /**
+         * The same report narrowed by store / register / shift / payment method. A store, register or shift filter selects
+         * by the shift that OWNS each ledger entry; a payment-method filter applies to the money sections only (the response
+         * says so in {@code filterSemantics}). Unknown ids are a 404, inconsistent combinations and unknown methods a 400.
+         */
+        public ReportDtos.DailyReportResponse dailyReport(LocalDate date, DailyFinancialReportService.Filter filter) {
+                ReportDtos.DailyFinancials fin = dailyFinancialReportService.build(date, filter);
+                ReportDtos.DailySales sales = fin.getTotals().getSales();
 
                 ReportDtos.DailySalesSummary summary = new ReportDtos.DailySalesSummary();
                 summary.setDate(date.toString());
-                summary.setGrossSales(gross);
-                summary.setNetSales(net);
-                summary.setSalesCount(count);
+                summary.setGrossSales(sales.getSubtotal());
+                summary.setNetSales(sales.getTotalSales());
+                summary.setSalesCount(sales.getSalesCount());
+                summary.setDiscounts(sales.getDiscounts());
+                summary.setTax(sales.getTax());
+                summary.setTotalSales(sales.getTotalSales());
+                summary.setSalesBeforeTax(sales.getSalesBeforeTax());
 
-                Map<Long, List<SaleLine>> byProduct = sales.stream()
-                                .flatMap(s -> s.getLines().stream())
-                                .collect(Collectors.groupingBy(sl -> sl.getProduct().getId()));
-
-                List<ReportDtos.TopProduct> topProducts = byProduct.entrySet().stream().map(entry -> {
-                        var lineList = entry.getValue();
-                        var product = lineList.get(0).getProduct();
-                        BigDecimal qty = lineList.stream().map(SaleLine::getQuantity).reduce(BigDecimal.ZERO,
-                                        BigDecimal::add);
-                        BigDecimal total = lineList.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO,
-                                        BigDecimal::add);
-                        ReportDtos.TopProduct tp = new ReportDtos.TopProduct();
-                        tp.setProductId(product.getId());
-                        tp.setNameEn(product.getNameEn());
-                        tp.setNameKm(product.getNameKm());
-                        tp.setQuantity(qty);
-                        tp.setTotal(total);
-                        return tp;
-                }).sorted(Comparator.comparing(ReportDtos.TopProduct::getTotal).reversed()).limit(10)
-                                .collect(Collectors.toList());
-
-                Map<Long, List<Sale>> byCashier = sales.stream()
-                                .filter(s -> s.getCreatedBy() != null)
-                                .collect(Collectors.groupingBy(s -> s.getCreatedBy().getId()));
-
-                List<ReportDtos.CashierPerformance> cashiers = byCashier.entrySet().stream().map(entry -> {
-                        var list = entry.getValue();
-                        var user = list.get(0).getCreatedBy();
-                        BigDecimal total = list.stream().map(Sale::getGrandTotal).reduce(BigDecimal.ZERO,
-                                        BigDecimal::add);
-                        ReportDtos.CashierPerformance perf = new ReportDtos.CashierPerformance();
-                        perf.setCashierId(user.getId());
-                        perf.setCashierName(user.getFullName());
-                        perf.setSalesTotal(total);
-                        perf.setSalesCount(list.size());
-                        return perf;
-                }).sorted(Comparator.comparing(ReportDtos.CashierPerformance::getSalesTotal).reversed())
-                                .collect(Collectors.toList());
+                List<ReportDtos.PaymentBreakdown> payments = fin.getTotals().getPayments().getByMethod().stream().map(m -> {
+                        ReportDtos.PaymentBreakdown row = new ReportDtos.PaymentBreakdown();
+                        row.setMethod(m.getMethod());
+                        row.setTotal(m.getTotal());
+                        row.setCount(m.getCount());
+                        return row;
+                }).collect(Collectors.toList());
 
                 ReportDtos.DailyReportResponse resp = new ReportDtos.DailyReportResponse();
                 resp.setSummary(summary);
-                resp.setTopProducts(topProducts);
-                resp.setCashiers(cashiers);
-                // What each method kept: cash handed over minus the change given back (see PaymentNetting).
-                List<ReportDtos.PaymentBreakdown> payments = PaymentNetting.breakdown(sales);
+                resp.setTopProducts(dailyFinancialReportService.topProducts(date, fin));
+                resp.setCashiers(dailyFinancialReportService.cashiers(date, fin));
                 resp.setPayments(payments);
-                resp.setShifts(shiftSummariesByRange(start, end));
+                resp.setShifts(dailyFinancialReportService.shiftSummaries(fin));
+                resp.setFinancials(fin);
+                resp.setFilters(fin.getFilters());
+                resp.setFilterSemantics(fin.getFilterSemantics());
                 return resp;
         }
 
@@ -1206,46 +1194,18 @@ public class ReportService {
 
         @Transactional(readOnly = true)
         public ReportDtos.DailyZReport dailyZReport(LocalDate date) {
-                var start = com.kaknnea.pos.util.BusinessTime.startOfDay(date);
-                var end = com.kaknnea.pos.util.BusinessTime.endExclusive(date);
-                List<Sale> sales = filterSalesByRange(start, end);
+                ReportDtos.DailyFinancials fin = dailyFinancialReportService.build(date);
+                ReportDtos.DailySales sales = fin.getTotals().getSales();
 
                 ReportDtos.DailyZReport report = new ReportDtos.DailyZReport();
                 report.setDate(date.toString());
-                report.setTransactionCount(sales.size());
-
-                BigDecimal totalSales = sales.stream().map(Sale::getGrandTotal).reduce(BigDecimal.ZERO,
-                                BigDecimal::add);
-                report.setTotalSales(totalSales);
-
-                Map<String, BigDecimal> methodTotals = PaymentNetting.methodTotals(sales);
+                report.setTransactionCount((int) sales.getSalesCount());
+                report.setTotalSales(sales.getTotalSales());
+                Map<String, BigDecimal> methodTotals = new java.util.LinkedHashMap<>();
+                fin.getTotals().getPayments().getByMethod().forEach(m -> methodTotals.put(m.getMethod(), m.getTotal()));
                 report.setPaymentMethodBreakdown(methodTotals);
-
-                Map<Long, List<SaleLine>> byProduct = sales.stream()
-                                .flatMap(s -> s.getLines() == null ? java.util.stream.Stream.empty()
-                                                : s.getLines().stream())
-                                .collect(Collectors.groupingBy(sl -> sl.getProduct().getId()));
-
-                List<ReportDtos.TopProduct> topProducts = byProduct.entrySet().stream().map(entry -> {
-                        var lineList = entry.getValue();
-                        var product = lineList.get(0).getProduct();
-                        BigDecimal qty = lineList.stream().map(SaleLine::getQuantity).reduce(BigDecimal.ZERO,
-                                        BigDecimal::add);
-                        BigDecimal total = lineList.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO,
-                                        BigDecimal::add);
-                        ReportDtos.TopProduct tp = new ReportDtos.TopProduct();
-                        tp.setProductId(product.getId());
-                        tp.setNameEn(product.getNameEn());
-                        tp.setNameKm(product.getNameKm());
-                        tp.setQuantity(qty);
-                        tp.setTotal(total);
-                        return tp;
-                }).sorted(Comparator.comparing(ReportDtos.TopProduct::getTotal).reversed()).limit(10)
-                                .collect(Collectors.toList());
-                report.setTopProducts(topProducts);
-
-                report.setShifts(shiftSummariesByRange(start, end));
-
+                report.setTopProducts(dailyFinancialReportService.topProducts(date, fin));
+                report.setShifts(dailyFinancialReportService.shiftSummaries(fin));
                 return report;
         }
 
@@ -1845,8 +1805,10 @@ public class ReportService {
                 row.setStore(snapshot.getStore() != null ? snapshot.getStore().getName() : "-");
                 row.setDate(snapshot.getSnapshotDate());
                 row.setSystemQty(snapshot.getQuantity());
+                row.setExpectedAtCount(snapshot.getExpectedAtCount());
                 row.setCountedQty(snapshot.getCountedQuantity());
                 row.setVariance(snapshot.getVarianceQuantity());
+                row.setAppliedVariance(snapshot.getAppliedVariance());
                 row.setStatus(snapshot.getCountStatus());
                 return row;
         }
@@ -2111,7 +2073,10 @@ public class ReportService {
                                                 item.setQuantity(line.getQuantity());
                                                 item.setUnitPrice(line.getUnitPrice());
                                                 item.setTotalPrice(line.getLineTotal());
-                                                BigDecimal unitCost = line.getProduct().getCost() == null ? BigDecimal.ZERO : line.getProduct().getCost();
+                                                // The cost frozen on the line when stock was deducted, so an old sale does not change when the
+                                                // product's cost moves later. Lines that predate the snapshot have none: they keep the current cost.
+                                                BigDecimal unitCost = line.getCostPriceAtSale() != null ? line.getCostPriceAtSale()
+                                                                : (line.getProduct().getCost() == null ? BigDecimal.ZERO : line.getProduct().getCost());
                                                 item.setUnitCost(unitCost);
                                                 item.setTotalCost(unitCost.multiply(line.getQuantity()));
                                                 item.setDiscount(line.getLineDiscount());

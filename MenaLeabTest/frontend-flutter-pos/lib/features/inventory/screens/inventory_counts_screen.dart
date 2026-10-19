@@ -8,9 +8,13 @@ import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/quantity_input.dart';
 import '../../pos/services/settings_service.dart';
+import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../widgets/inventory_store_gate.dart';
+import '../utils/inventory_count_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 
 /// Inventory Counts — today's stock take: start a count (snapshots every
@@ -30,13 +34,11 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
   bool _posting = false;
   bool _generatingPdf = false;
 
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() async {
-      await ref.read(inventoryCountProvider.notifier).load();
-      if (mounted) setState(() => _hasLoadedOnce = true);
-    });
+  /// Runs when this device's store becomes known (and again if it changes): the count is loaded for that store only.
+  Future<void> _reload() async {
+    if (mounted) setState(() => _hasLoadedOnce = false);
+    await ref.read(inventoryCountProvider.notifier).load();
+    if (mounted) setState(() => _hasLoadedOnce = true);
   }
 
   Future<void> _startCount() async {
@@ -46,7 +48,9 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.inventoryCountsFailedToStart('$e')), backgroundColor: PosTheme.errorRed),
+          SnackBar(
+              content: Text(context.l10n.inventoryCountsFailedToStart('$e')),
+              backgroundColor: PosTheme.errorRed),
         );
       }
     } finally {
@@ -55,9 +59,20 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
   }
 
   Future<void> _editCount(InventoryCountItem item) async {
-    if (item.snapshotId == null) return;
+    if (!item.canEdit) return; // a POSTED line is final
+    final countedBefore = item.countedStock;
+    // The counted product's stock-unit rule (whole numbers only for e.g. a box); unknown product: no client-side rule.
+    final allowsFraction = ref
+            .read(productsProvider)
+            .products
+            .where((p) => p.id == item.productId)
+            .firstOrNull
+            ?.stockUnitAllowsFraction ??
+        true;
     final ctl = TextEditingController(
-      text: item.countedStock.toStringAsFixed(item.countedStock.truncateToDouble() == item.countedStock ? 0 : 2),
+      // Nothing is pre-filled for a line that has not been counted: the user
+      // enters what is physically there (0 is a valid count).
+      text: countedBefore == null ? '' : _fmt(countedBefore),
     );
     final notesCtl = TextEditingController();
 
@@ -70,8 +85,14 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
           builder: (context, setDialogState) {
             Future<void> save() async {
               final counted = double.tryParse(ctl.text.trim());
+              final quantityIssue = checkQuantityText(ctl.text, allowsFraction: allowsFraction);
+              if (quantityIssue != null && quantityIssue != QuantityIssue.empty && quantityIssue != QuantityIssue.invalid) {
+                setDialogState(() => error = quantityIssueMessage(context, quantityIssue));
+                return;
+              }
               if (counted == null || counted < 0) {
-                setDialogState(() => error = context.l10n.inventoryCountsEnterValidQuantity);
+                setDialogState(() =>
+                    error = context.l10n.inventoryCountsEnterValidQuantity);
                 return;
               }
               setDialogState(() {
@@ -82,7 +103,9 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                 await ref.read(inventoryCountProvider.notifier).recordEntry(
                       snapshotId: item.snapshotId!,
                       countedQuantity: counted,
-                      notes: notesCtl.text.trim().isEmpty ? null : notesCtl.text.trim(),
+                      notes: notesCtl.text.trim().isEmpty
+                          ? null
+                          : notesCtl.text.trim(),
                     );
                 if (context.mounted) Navigator.of(dialogContext).pop();
               } catch (e) {
@@ -100,8 +123,22 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('${context.l10n.inventoryCountsExpectedPrefix}: ${item.expectedStock.toStringAsFixed(item.expectedStock.truncateToDouble() == item.expectedStock ? 0 : 2)}',
-                        style: const TextStyle(color: Colors.black54)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${context.l10n.inventoryCountSystemAtStart}: ${_fmt(item.snapshotStock)}',
+                          style: const TextStyle(color: Colors.black54),
+                        ),
+                        const SizedBox(height: 4),
+                        // The backend captures the system stock at the moment the count is saved; Flutter never sends it.
+                        Text(
+                          '${context.l10n.inventoryCountExpectedAtCount}: '
+                          '${item.isCounted ? context.l10n.inventoryCountExpectedRecapturedOnSave : context.l10n.inventoryCountExpectedCapturedOnSave}',
+                          style: const TextStyle(color: Colors.black54),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: ctl,
@@ -110,7 +147,9 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                         labelText: context.l10n.inventoryCountsCountedQtyLabel,
                         border: const OutlineInputBorder(),
                       ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: quantityInputFormatters(allowsFraction: allowsFraction),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -122,14 +161,16 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                     ),
                     if (error != null) ...[
                       const SizedBox(height: 12),
-                      Text(error!, style: const TextStyle(color: PosTheme.errorRed)),
+                      Text(error!,
+                          style: const TextStyle(color: PosTheme.errorRed)),
                     ],
                   ],
                 ),
               ),
               actions: [
                 TextButton(
-                  onPressed: saving ? null : () => Navigator.of(dialogContext).pop(),
+                  onPressed:
+                      saving ? null : () => Navigator.of(dialogContext).pop(),
                   child: Text(context.l10n.commonCancel.toUpperCase()),
                 ),
                 ElevatedButton(
@@ -142,7 +183,8 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
                       : Text(context.l10n.commonSave.toUpperCase()),
                 ),
@@ -169,7 +211,8 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(context.l10n.inventoryCountsPostAction.toUpperCase(), style: const TextStyle(color: Colors.red)),
+            child: Text(context.l10n.inventoryCountsPostAction.toUpperCase(),
+                style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -181,13 +224,17 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
       await ref.read(inventoryCountProvider.notifier).post();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.inventoryCountsPostedSuccess), backgroundColor: PosTheme.successGreen),
+          SnackBar(
+              content: Text(context.l10n.inventoryCountsPostedSuccess),
+              backgroundColor: PosTheme.successGreen),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.inventoryCountsFailedToPost('$e')), backgroundColor: PosTheme.errorRed),
+          SnackBar(
+              content: Text(context.l10n.inventoryCountsFailedToPost('$e')),
+              backgroundColor: PosTheme.errorRed),
         );
       }
     } finally {
@@ -195,18 +242,17 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
     }
   }
 
-  /// The physical walk-around count sheet: expected/system quantity is
+  /// The physical walk-around count sheet: the system quantity at the start of the count is
   /// shown as reference (the on-screen count-entry dialog already shows it
   /// too — see _editCount above — so the sheet isn't hiding anything the
   /// app itself doesn't already reveal), with a blank "Counted" column to
   /// fill in by hand and a blank Notes column.
-  Future<Uint8List?> _buildSheetPdf(InventoryCount? count, String snapshotDate) async {
+  Future<Uint8List?> _buildSheetPdf(
+      InventoryCount? count, String snapshotDate) async {
     if (count == null) return null;
     final l10n = context.l10n;
     final company = await ref.read(settingsServiceProvider).getCompanyProfile();
-    final rows = count.items
-        .map((i) => [i.productName, _fmt(i.expectedStock), '', ''])
-        .toList();
+    final rows = countSheetRows(count);
 
     return A4ReportPdf.build(
       title: l10n.inventoryCountPdfSheetTitle,
@@ -214,12 +260,7 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
       businessName: '${company['businessName'] ?? ''}',
       businessAddress: '${company['address'] ?? ''}',
       businessPhone: '${company['phone'] ?? ''}',
-      columns: [
-        l10n.receiptItem,
-        l10n.inventoryCountPdfExpectedLabel,
-        l10n.inventoryCountPdfCountedLabel,
-        l10n.inventoryNotesLabel,
-      ],
+      columns: countSheetColumns(l10n),
       rows: rows,
       columnAlignments: const {1: pw.Alignment.centerRight},
       generatedAt: DateTime.now(),
@@ -228,23 +269,17 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
     );
   }
 
-  /// Reconciliation report: expected vs. counted vs. variance, using the
-  /// same backend-computed `discrepancy` shown on screen — not
-  /// recalculated here. No SKU/location/"counted by" fields exist on
-  /// InventoryCountItem, so those columns are omitted rather than invented.
-  Future<Uint8List?> _buildReportPdf(InventoryCount? count, String snapshotDate) async {
+  /// Reconciliation report. One row per line: the system quantity when the count
+  /// started, the system quantity when it was physically counted, the count, the
+  /// variance (counted - expected at count) and the variance actually applied to
+  /// stock when posted - all straight from the backend, nothing recalculated here.
+  /// A missing value is printed as "-", never as 0. Who counted / posted and when
+  /// goes in the last column.
+  Future<Uint8List?> _buildReportPdf(
+      InventoryCount? count, String snapshotDate) async {
     if (count == null) return null;
     final l10n = context.l10n;
     final company = await ref.read(settingsServiceProvider).getCompanyProfile();
-    final rows = count.items
-        .map((i) => [
-              i.productName,
-              _fmt(i.expectedStock),
-              _fmt(i.countedStock),
-              '${i.discrepancy > 0 ? '+' : ''}${_fmt(i.discrepancy)}',
-              i.countStatus ?? '',
-            ])
-        .toList();
 
     return A4ReportPdf.build(
       title: l10n.inventoryCountPdfReportTitle,
@@ -252,23 +287,17 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
       businessName: '${company['businessName'] ?? ''}',
       businessAddress: '${company['address'] ?? ''}',
       businessPhone: '${company['phone'] ?? ''}',
-      columns: [
-        l10n.receiptItem,
-        l10n.inventoryCountPdfExpectedLabel,
-        l10n.inventoryCountPdfCountedLabel,
-        l10n.inventoryCountPdfVarianceLabel,
-        l10n.commonStatus,
-      ],
-      rows: rows,
+      columns: countReportColumns(l10n),
+      rows: countReportRows(count, l10n),
       columnAlignments: const {
         1: pw.Alignment.centerRight,
         2: pw.Alignment.centerRight,
         3: pw.Alignment.centerRight,
+        4: pw.Alignment.centerRight,
+        5: pw.Alignment.centerRight,
       },
-      summary: [
-        MapEntry(l10n.inventoryValuationProductsLabel, '${count.itemCount}'),
-        MapEntry(l10n.inventoryCountPdfVarianceLabel, '${count.totalDiscrepancies}'),
-      ],
+      summary: countReportSummary(count, l10n),
+      landscape: true,
       generatedAt: DateTime.now(),
       generatedLabel: l10n.reportPdfGeneratedLabel,
       pageLabel: l10n.reportPdfPageLabel,
@@ -295,24 +324,31 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
     }
   }
 
-  Future<void> _printSheet(InventoryCount? count, String snapshotDate) => _runPdfAction(
+  Future<void> _printSheet(InventoryCount? count, String snapshotDate) =>
+      _runPdfAction(
         () => _buildSheetPdf(count, snapshotDate),
-        (bytes) => Printing.layoutPdf(onLayout: (_) => bytes, name: 'count_sheet'),
+        (bytes) =>
+            Printing.layoutPdf(onLayout: (_) => bytes, name: 'count_sheet'),
       );
 
-  Future<void> _saveSheet(InventoryCount? count, String snapshotDate) => _runPdfAction(
+  Future<void> _saveSheet(InventoryCount? count, String snapshotDate) =>
+      _runPdfAction(
         () => _buildSheetPdf(count, snapshotDate),
         (bytes) => Printing.sharePdf(bytes: bytes, filename: 'count_sheet.pdf'),
       );
 
-  Future<void> _printCountReport(InventoryCount? count, String snapshotDate) => _runPdfAction(
+  Future<void> _printCountReport(InventoryCount? count, String snapshotDate) =>
+      _runPdfAction(
         () => _buildReportPdf(count, snapshotDate),
-        (bytes) => Printing.layoutPdf(onLayout: (_) => bytes, name: 'count_report'),
+        (bytes) =>
+            Printing.layoutPdf(onLayout: (_) => bytes, name: 'count_report'),
       );
 
-  Future<void> _saveCountReport(InventoryCount? count, String snapshotDate) => _runPdfAction(
+  Future<void> _saveCountReport(InventoryCount? count, String snapshotDate) =>
+      _runPdfAction(
         () => _buildReportPdf(count, snapshotDate),
-        (bytes) => Printing.sharePdf(bytes: bytes, filename: 'count_report.pdf'),
+        (bytes) =>
+            Printing.sharePdf(bytes: bytes, filename: 'count_report.pdf'),
       );
 
   @override
@@ -358,13 +394,17 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
               },
               itemBuilder: (context) => [
                 PopupMenuItem(
-                    value: 'printSheet', child: Text(context.l10n.inventoryCountPdfPrintSheet)),
+                    value: 'printSheet',
+                    child: Text(context.l10n.inventoryCountPdfPrintSheet)),
                 PopupMenuItem(
-                    value: 'saveSheet', child: Text(context.l10n.inventoryCountPdfSaveSheet)),
+                    value: 'saveSheet',
+                    child: Text(context.l10n.inventoryCountPdfSaveSheet)),
                 PopupMenuItem(
-                    value: 'printReport', child: Text(context.l10n.inventoryCountPdfPrintReport)),
+                    value: 'printReport',
+                    child: Text(context.l10n.inventoryCountPdfPrintReport)),
                 PopupMenuItem(
-                    value: 'saveReport', child: Text(context.l10n.inventoryCountPdfSaveReport)),
+                    value: 'saveReport',
+                    child: Text(context.l10n.inventoryCountPdfSaveReport)),
               ],
             ),
           IconButton(
@@ -374,13 +414,16 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: InventoryStoreGate(
+        onStoreReady: _reload,
+        builder: (context, store) => SafeArea(
         child: state.when(
           data: (count) => _buildContent(count, notifier.snapshotDate),
           loading: () => _hasLoadedOnce
               ? _buildContent(null, notifier.snapshotDate)
               : const AdminListSkeletonBody(),
           error: (e, _) => _buildErrorState('$e'),
+        ),
         ),
       ),
     );
@@ -408,19 +451,25 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(context.l10n.inventoryCountsForDate(snapshotDate),
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          Text(
+                              context.l10n.inventoryCountsForDate(snapshotDate),
+                              style: const TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 4),
                             decoration: BoxDecoration(
-                              color: _statusColor(status).withValues(alpha: 0.12),
+                              color:
+                                  _statusColor(status).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               status.label.toUpperCase(),
                               style: TextStyle(
-                                  fontSize: 11, fontWeight: FontWeight.w700, color: _statusColor(status)),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: _statusColor(status)),
                             ),
                           ),
                         ],
@@ -433,35 +482,46 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                             backgroundColor: PosTheme.primaryGreen,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(160, 50),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(3)),
                           ),
                           icon: _starting
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
                                 )
                               : const Icon(Icons.playlist_add_check),
-                          label: Text(context.l10n.inventoryCountsStartCount.toUpperCase(),
-                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                          label: Text(
+                              context.l10n.inventoryCountsStartCount
+                                  .toUpperCase(),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                         )
-                      else if (status != CountStatus.completed)
+                      else if (count?.hasUnpostedCountedLines ?? false)
                         ElevatedButton.icon(
                           onPressed: _posting ? null : _postCount,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: PosTheme.warningAmber,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(140, 50),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(3)),
                           ),
                           icon: _posting
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
                                 )
                               : const Icon(Icons.check_circle_outline),
-                          label: Text(context.l10n.inventoryCountsPostCountButton.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          label: Text(
+                              context.l10n.inventoryCountsPostCountButton
+                                  .toUpperCase(),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                         ),
                     ],
                   ),
@@ -474,29 +534,54 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.playlist_add_check, size: 44, color: Colors.grey.shade400),
+                          Icon(Icons.playlist_add_check,
+                              size: 44, color: Colors.grey.shade400),
                           const SizedBox(height: 12),
                           Text(context.l10n.inventoryCountsEmptyTitle,
                               style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w500, color: Colors.black54)),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.black54)),
                           const SizedBox(height: 4),
                           Text(context.l10n.inventoryCountsEmptySubtitle,
-                              style: const TextStyle(fontSize: 13, color: Colors.black45)),
+                              style: const TextStyle(
+                                  fontSize: 13, color: Colors.black45)),
                         ],
                       ),
                     ),
                   )
                 else ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 28, vertical: 14),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(context.l10n.navItems,
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black54)),
                         ),
-                        Text('${context.l10n.inventoryCountsProductsCount('${count!.itemCount}')} • ${context.l10n.inventoryCountsUnitsOff('${count.totalDiscrepancies}')}',
-                            style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                        Flexible(
+                          // Flexible + wrapping text: both lines stay inside a 360 dp phone.
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                countSummaryCountsLine(count!, context.l10n),
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(
+                                    fontSize: 13, color: Colors.black54),
+                              ),
+                              Text(
+                                countSummaryVarianceLine(count, context.l10n),
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(
+                                    fontSize: 13, color: Colors.black54),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -525,38 +610,97 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
   }
 
   Widget _buildRow(InventoryCountItem item) {
-    final discrepancy = item.discrepancy;
-    final hasDiscrepancy = discrepancy != 0;
+    final l = context.l10n;
+    final discrepancy =
+        item.discrepancy; // null = not counted; 0 = counted and matching
+    final expectedAtCount =
+        item.expectedAtCount; // null = not counted yet (or a legacy line)
+    final counted = item.countedStock;
+    final stateLabel = item.isPosted
+        ? 'POSTED'
+        : item.isCounted
+            ? 'COUNTED'
+            : 'NOT COUNTED';
+    final stateColor = item.isPosted
+        ? PosTheme.successGreen
+        : item.isCounted
+            ? PosTheme.warningAmber
+            : Colors.black45;
+    final varianceColor = discrepancy == null
+        ? Colors.black45
+        : discrepancy == 0
+            ? PosTheme.successGreen
+            : PosTheme.errorRed;
+    const small = TextStyle(fontSize: 12, color: Colors.black54);
     return Column(
       children: [
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
           title: Text(item.productName,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-          subtitle: Text(
-            'Expected ${_fmt(item.expectedStock)} • Counted ${_fmt(item.countedStock)}',
-            style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Two different system quantities: the snapshot, and what the system held
+              // when the physical count was submitted.
+              Text(
+                '${l.inventoryCountSystemAtStart}: ${_fmt(item.snapshotStock)} • '
+                '${l.inventoryCountExpectedAtCount}: ${expectedAtCount == null ? '—' : _fmt(expectedAtCount)}',
+                style: small,
+              ),
+              Text(
+                '${l.inventoryCountPdfCountedLabel}: ${counted == null ? '—' : _fmt(counted)} • '
+                '${l.inventoryCountPdfVarianceLabel}: ${_signed(discrepancy)} • '
+                '${l.inventoryCountAppliedVariance}: ${_signed(item.appliedVariance)}',
+                style: small,
+              ),
+              Text(
+                '${l.inventoryCountCountedBy}: ${_text(item.countedBy)} • '
+                '${l.inventoryCountCountedAt}: ${_when(item.countedAt)}',
+                style: small,
+              ),
+              Text(
+                '${l.inventoryCountPostedBy}: ${_text(item.postedBy)} • '
+                '${l.inventoryCountPostedAt}: ${_when(item.postedAt)}',
+                style: small,
+              ),
+              Text(
+                stateLabel,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: stateColor),
+              ),
+            ],
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (hasDiscrepancy)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: PosTheme.errorRed.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    '${discrepancy > 0 ? '+' : ''}${_fmt(discrepancy)}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: PosTheme.errorRed),
-                  ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: varianceColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
                 ),
+                child: Text(
+                  _signed(discrepancy),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: varianceColor),
+                ),
+              ),
               const SizedBox(width: 8),
               IconButton(
-                icon: const Icon(Icons.edit_outlined, size: 20),
+                // A posted line is final: shown, never editable.
+                icon: Icon(
+                    item.isPosted ? Icons.lock_outline : Icons.edit_outlined,
+                    size: 20),
                 tooltip: context.l10n.inventoryCountsEnterCountTooltip,
-                onPressed: () => _editCount(item),
+                onPressed: item.canEdit ? () => _editCount(item) : null,
               ),
             ],
           ),
@@ -566,7 +710,12 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
     );
   }
 
-  String _fmt(double v) => v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2);
+  String _fmt(double v) => countFmt(v);
+  String _text(String? v) => countText(v);
+  String _when(DateTime? t) => countWhen(t);
+
+  /// "—" for no value (not counted), "0" for zero, "+3" / "-2" otherwise.
+  String _signed(double? v) => countSigned(v);
 
   Widget _buildErrorState(String error) {
     return Center(

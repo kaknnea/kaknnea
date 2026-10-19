@@ -41,6 +41,10 @@ public class User extends BaseEntity {
     @Column(name = "lockout_until")
     private Instant lockoutUntil;
 
+    /** Bumped when the user is disabled/enabled or the password changes; a token issued with another value is rejected. */
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),

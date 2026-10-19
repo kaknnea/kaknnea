@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/services/approval_coordinator.dart';
 import '../models/cart_models.dart';
 import '../models/table_models.dart';
 import 'bill_print_status_provider.dart';
@@ -117,7 +120,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       final data = {
         if (ticketId != null) 'id': ticketId.toString(),
         'status': 'open',
-        'cart': items.map((e) => e.toJson()).toList(),
+        'cart': items.map((e) => e.toHeldTicketJson()).toList(),
         'invoiceDiscount': ref.read(cartProvider).discountAmount,
         // The cart's own order type (the Dine In / Takeaway / Delivery chip
         // in the cart panel). Sent on every hold so a ticket held with no
@@ -144,7 +147,30 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       if (customerId != null) {
         data['customerId'] = customerId;
       }
-      final created = await service.holdTicket(ticketData: data);
+      // Holding is not a way round the discount limit: a discount that is above the store's limit (or that the user may not give
+      // at all) is approved by a manager at hold time, even in AUDIT mode. The server decides what it accepts; it asks again
+      // with a 403 for anything the app did not foresee.
+      final invoiceDiscount = ref.read(cartProvider).discountAmount;
+      final gross = items.fold<double>(0, (sum, e) => sum + e.unitPrice * e.qty);
+      final needsApproval = ApprovalRules.discountNeedsApproval(
+        ref.read(currentUserProvider),
+        ref.read(storePolicyProvider),
+        ApprovalRules.round2(invoiceDiscount),
+        ApprovalRules.round2(gross),
+      );
+      final Map<String, dynamic>? created = await ApprovalCoordinator.run<Map<String, dynamic>?>(
+        (tokens) => service.holdTicket(
+          ticketData: tokens.isEmpty ? data : {...data, 'approvalTokens': tokens},
+        ),
+        upfront: needsApproval && invoiceDiscount > _alreadyApprovedDiscount(ticketId)
+            ? [
+                ApprovalRequest(
+                  actionType: 'DISCOUNT_OVER_LIMIT',
+                  amount: ApprovalRules.round2(invoiceDiscount),
+                ),
+              ]
+            : const [],
+      );
       await loadHeldTickets();
       // The backend links the ticket to its table's dining session on this
       // save — reload the session list right away so the Tickets tab shows
@@ -161,6 +187,16 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       state = state.copyWith(error: e.toString());
       return null;
     }
+  }
+
+  /// The invoice discount the held ticket [ticketId] already carries (it was approved when it was first held): holding it again
+  /// with the same or a lower discount asks nobody. 0 for a ticket that is not held yet.
+  double _alreadyApprovedDiscount(int? ticketId) {
+    if (ticketId == null) return 0;
+    for (final t in state.tickets) {
+      if (t.id == ticketId) return t.invoiceDiscount ?? 0;
+    }
+    return 0;
   }
 
   /// Ticket ids with a [restoreTicket] still in flight — a double-tap on the
@@ -210,7 +246,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           ticketData: {
             'id': ticket.id.toString(),
             'status': _inProgressStatus,
-            'cart': ticket.cartItems!.map((e) => e.toJson()).toList(),
+            'cart': ticket.cartItems!.map((e) => e.toHeldTicketJson()).toList(),
             'invoiceDiscount': ticket.invoiceDiscount ?? 0,
             if (ticket.discountReason != null)
               'discountReason': ticket.discountReason,
@@ -279,7 +315,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
           ticketData: {
             'id': ticketId.toString(),
             'status': 'open',
-            'cart': cartState.items.map((e) => e.toJson()).toList(),
+            'cart': cartState.items.map((e) => e.toHeldTicketJson()).toList(),
             'invoiceDiscount': cartState.discountAmount,
             if (cartState.discountReason != null)
               'discountReason': cartState.discountReason,
@@ -336,21 +372,56 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     final ticketId = ref.read(cartProvider).heldTicketId;
     if (ticketId != null) {
       try {
-        await service.releaseTicket(ticketId: ticketId.toString());
+        // A ticket already sent to the kitchen or paid on needs a manager's approval and a reason; the server answers
+        // 403 APPROVAL_REQUIRED (naming the ticket and its total) and the shared dialog asks. Cancelling from the till
+        // records this fixed reason.
+        await ApprovalCoordinator.run<bool>(
+          (tokens) => service.voidTicket(
+            ticketId: ticketId.toString(),
+            reason: 'Cancelled from the till',
+            approvalToken: tokens.isEmpty ? null : tokens.first,
+          ),
+        );
         await loadHeldTickets();
       } catch (e) {
         state = state.copyWith(error: e.toString());
+        if (e is ApprovalCancelled) return; // the cashier changed their mind: the ticket and the cart stay as they are
       }
     }
     await ref.read(cartProvider.notifier).clear();
   }
 
+  /// Deletes (voids) a held ticket with a reason and, when the ticket was sent to the kitchen or paid on, a manager's approval
+  /// (asked up front when the server said so, and on a 403 APPROVAL_REQUIRED). Throws on failure or cancellation so the screen can
+  /// show why; reloads the list on success.
+  Future<void> voidTicket(HeldOrder ticket, {String? reason}) async {
+    final user = ref.read(currentUserProvider);
+    await ApprovalCoordinator.run<bool>(
+      (tokens) => service.voidTicket(
+        ticketId: ticket.id.toString(),
+        reason: reason,
+        approvalToken: tokens.isEmpty ? null : tokens.first,
+      ),
+      upfront: ticket.voidNeedsApproval && ApprovalRules.voidNeedsApproval(user)
+          ? [
+              ApprovalRequest(
+                actionType: 'VOID_SALE',
+                targetId: ticket.id,
+                amount: ApprovalRules.round2(ticket.serverTotal ?? 0),
+              ),
+            ]
+          : const [],
+    );
+    await ref.read(billPrintStatusProvider.notifier).clear(ticket.id);
+    await loadHeldTickets();
+  }
+
   /// Directly release (delete) a held ticket without restoring it.
-  Future<void> deleteTicket(HeldOrder ticket) async {
+  Future<void> deleteTicket(HeldOrder ticket, {String? reason}) async {
     try {
-      await service.releaseTicket(ticketId: ticket.id.toString());
-      await ref.read(billPrintStatusProvider.notifier).clear(ticket.id);
-      await loadHeldTickets();
+      // The server keeps the ticket as a voided record. One sent to the kitchen or paid on needs a reason and a manager's approval
+      // (see [voidTicket]); an empty or never-sent ticket is deleted at once, as before.
+      await voidTicket(ticket, reason: reason);
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
@@ -404,7 +475,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
       final data = {
         'id': ticket.id.toString(),
         'status': ticket.status,
-        'cart': ticket.cartItems?.map((e) => e.toJson()).toList() ?? [],
+        'cart': ticket.cartItems?.map((e) => e.toHeldTicketJson()).toList() ?? [],
         'invoiceDiscount': ticket.invoiceDiscount ?? 0,
         if (ticket.discountReason != null)
           'discountReason': ticket.discountReason,

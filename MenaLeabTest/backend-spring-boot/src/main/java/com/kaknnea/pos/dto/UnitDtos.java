@@ -22,6 +22,8 @@ public class UnitDtos {
         private String baseUnitGroup;
         private Long baseUnitId;
         private boolean baseUnit = true;
+        /** Null on create: whole-only for the COUNT group, fractions allowed otherwise. Null on update: unchanged. */
+        private Boolean allowsFraction;
         @NotNull
         @DecimalMin(value = "0.000001")
         private BigDecimal conversionFactor = BigDecimal.ONE;
@@ -48,6 +50,7 @@ public class UnitDtos {
         private String baseUnitNameEn;
         private String baseUnitNameKm;
         private boolean baseUnit;
+        private boolean allowsFraction = true;
         private BigDecimal conversionFactor;
         private boolean active = true;
         private long productUsageCount;

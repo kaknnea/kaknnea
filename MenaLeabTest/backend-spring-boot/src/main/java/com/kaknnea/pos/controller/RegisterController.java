@@ -14,7 +14,7 @@ import java.util.List;
 public class RegisterController {
 
     private static final String MANAGE =
-            "hasAnyRole('OWNER', 'MANAGER', 'ADMIN') or hasAnyAuthority('PERM_SHIFT_MANAGE', 'PERM_SETTINGS_MANAGE')";
+            "hasAnyAuthority('PERM_SHIFT_MANAGE', 'PERM_SETTINGS_MANAGE')";
 
     private final RegisterService registerService;
 

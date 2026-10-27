@@ -133,6 +133,55 @@ class StoreScopeGuardTest {
         verify(gate, never()).logViolationDurably(any(), any(), any(), any(), any());
     }
 
+    // ── a list asked for one store (the receipts list behind the owner's store switcher) ──
+
+    @Test
+    void severalStores_anAllStoresCallerOnADeviceBoundToAnotherStore_getsTheStoreTheyAsked() {
+        // The device is bound to store 2 (the caller's usable stores hold just that one), the owner asks for store 3.
+        when(access.hasAllStoresAccess()).thenReturn(true);
+        when(access.usableStoreIds()).thenReturn(Set.of(2L));
+
+        StoreScopeGuard.ListScope scope = guard.listScope(3L, "receipt");
+
+        assertTrue(scope.shows(3L), "the store asked for is shown");
+        assertFalse(scope.shows(2L), "the device's own store does not leak into the answer");
+        assertFalse(scope.shows(null), "a row with no store is not part of an explicit store");
+        verify(gate, never()).logViolationDurably(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void severalStores_anAllStoresCallerAskingForNoStore_seesEveryStore() {
+        when(access.hasAllStoresAccess()).thenReturn(true);
+        when(access.usableStoreIds()).thenReturn(Set.of(2L));
+
+        StoreScopeGuard.ListScope scope = guard.listScope(null, "receipt");
+
+        assertTrue(scope.shows(2L));
+        assertTrue(scope.shows(3L));
+    }
+
+    @Test
+    void severalStores_aCashierOnABoundDevice_cannotAskForAnotherStore() {
+        when(access.hasAllStoresAccess()).thenReturn(false);
+        when(access.usableStoreIds()).thenReturn(Set.of(2L));
+        when(access.canUseStore(3L)).thenReturn(false);
+        when(gate.enforces(PolicyGate.Rule.STORE_SCOPE_VIOLATION)).thenReturn(true);
+
+        assertThrows(AccessDeniedException.class, () -> guard.listScope(3L, "receipt"));
+    }
+
+    @Test
+    void severalStores_aCashierOnABoundDevice_isNarrowedToTheirStore_whenTheyAskForNone() {
+        when(access.hasAllStoresAccess()).thenReturn(false);
+        when(access.usableStoreIds()).thenReturn(Set.of(2L));
+        when(gate.enforcing()).thenReturn(true);
+
+        StoreScopeGuard.ListScope scope = guard.listScope(null, "receipt");
+
+        assertTrue(scope.shows(2L));
+        assertFalse(scope.shows(3L));
+    }
+
     // ── held tickets ────────────────────────────────────────────────────
 
     @Test

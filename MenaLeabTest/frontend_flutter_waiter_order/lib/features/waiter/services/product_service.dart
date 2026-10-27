@@ -4,8 +4,10 @@ import '../../../core/services/api_service.dart';
 import '../models/waiter_product.dart';
 
 /// `GET /api/products/pos-catalog` — the same staff catalog endpoint the POS
-/// sale grid pages through (permission `PERM_POS_SALE`, which the waiter's
-/// staff account already has). Not the unauthenticated
+/// sale grid pages through. The server accepts `CATALOG_ITEMS_VIEW` or any
+/// till permission (`POS_REGISTER_VIEW`, `POS_REGISTER_SELL`, ...); the
+/// waiter's staff account normally gets it through `POS_REGISTER_VIEW`. The
+/// legacy `POS_SALE` is no longer accepted. Not the unauthenticated
 /// `/api/public/qr/products` — that's for anonymous customers; this app is
 /// an authenticated staff app.
 class ProductService {

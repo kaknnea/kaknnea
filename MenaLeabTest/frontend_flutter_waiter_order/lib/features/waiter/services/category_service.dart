@@ -4,9 +4,11 @@ import '../../../core/services/api_service.dart';
 import '../models/waiter_category.dart';
 
 /// `GET /api/categories` — the same staff category list endpoint the POS
-/// app uses (permission `PERM_CATEGORY_MANAGE` or `PERM_POS_SALE`, which
-/// the waiter's staff account already has via `PERM_POS_SALE`). Returns a
-/// flat list, not paginated.
+/// app uses. The server accepts `CATALOG_CATEGORIES_VIEW` or any till
+/// permission (`POS_REGISTER_VIEW`, `POS_REGISTER_SELL`, `POS_REGISTER_PAY`,
+/// `POS_REGISTER_PAY_LATER`); the waiter's staff account normally gets it
+/// through `POS_REGISTER_VIEW`. The legacy `POS_SALE` is no longer accepted.
+/// Returns a flat list, not paginated.
 class CategoryService {
   CategoryService(this._apiService);
   final ApiService _apiService;

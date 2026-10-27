@@ -23,6 +23,8 @@ import '../../../core/widgets/print_font_scale_control.dart';
 import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../../../core/services/store_scoped_reads.dart';
 import '../providers/receipt_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/printer_profile.dart';
@@ -73,6 +75,16 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   final TextEditingController _searchCtl = TextEditingController();
   bool _showAllSales = false;
 
+  /// Top Management looking at a store other than the one this device is bound to (the top-bar switcher). The "Shift" list is the
+  /// open shift of THIS device's register (`GET /api/pos/sales/active-shift`, resolved by the server from the device binding), so it
+  /// cannot show another store: the open shift(s) of that store are looked up (`GET /api/shifts?storeId=`) and their sales read by
+  /// shift id. A cashier has no switcher, so the active store is always the device's and nothing changes for them.
+  bool get _viewingOtherStore {
+    final active = ref.read(activeStoreIdProvider);
+    final device = StoreScopedReads.deviceStoreId;
+    return active != null && device != null && active != device;
+  }
+
   /// Set from [ReceiptsScreen.initialDate] — while non-null, [_refresh] and
   /// the AppBar title reflect that this is a single day's drill-down, not
   /// the current shift or the (unfiltered) "All" toggle. Cleared if the
@@ -118,11 +130,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     _filterDate = widget.initialDate;
     _listScrollCtl.addListener(_onReceiptListScroll);
     Future.microtask(() {
-      if (_filterDate != null) {
-        ref.read(receiptProvider.notifier).loadSalesForDate(_filterDate!);
-      } else {
-        ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
-      }
+      _refresh();
       if (widget.initialSaleId != null) {
         ref.read(receiptProvider.notifier).loadReceipt(widget.initialSaleId!);
       }
@@ -174,6 +182,13 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(receiptProvider);
     final displaySales = state.filteredSales;
+    // The store the app works in changed (the owner's top-bar switcher, or the device moved to another register): the list on screen
+    // and the receipt open beside it belong to the previous store - drop the receipt and read the list again for the new one.
+    ref.listen<int?>(activeStoreIdProvider, (previous, next) {
+      if (previous == null || next == null || previous == next || !mounted) return;
+      ref.read(receiptProvider.notifier).clearSelection();
+      _refresh();
+    });
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: true,
@@ -221,8 +236,17 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           status:
               backendStatusQueryFor(ref.read(receiptProvider).statusFilter));
     } else {
-      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
+      _loadShiftList();
     }
+  }
+
+  /// The "Shift" list: this device's register shift, or - Top Management looking at another store - that store's open shift(s).
+  Future<void> _loadShiftList() {
+    final notifier = ref.read(receiptProvider.notifier);
+    if (_viewingOtherStore) {
+      return notifier.loadOpenShiftSalesOfStore(ref.read(activeStoreIdProvider)!);
+    }
+    return notifier.loadActiveShiftSales(paged: true);
   }
 
   /// May the user print / save / e-mail a receipt created at [createdAt]? A user without the reprint-any right (POS_RECEIPTS_REPRINT_ANY)
@@ -746,9 +770,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ref.read(receiptProvider.notifier).loadAllSales(
                     status: backendStatusQueryFor(state.statusFilter));
               } else {
-                ref
-                    .read(receiptProvider.notifier)
-                    .loadActiveShiftSales(paged: true);
+                _loadShiftList();
               }
             },
             style: _segmentedButtonStyle().copyWith(
@@ -1024,9 +1046,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             await ref.read(receiptProvider.notifier).loadAllSales(
                 status: backendStatusQueryFor(state.statusFilter));
           } else {
-            await ref
-                .read(receiptProvider.notifier)
-                .loadActiveShiftSales(paged: true);
+            await _loadShiftList();
           }
         }
 

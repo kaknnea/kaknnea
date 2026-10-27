@@ -35,6 +35,8 @@ class StoreScopedReads {
 
   static const Set<String> _lists = <String>{
     '/api/pos/sales',
+    // the register's catalog: its stock is the selected store's (without this the server falls back to the device's store)
+    '/api/products/pos-catalog',
     '/api/tables',
     '/api/tables/active',
     '/api/tables/stats',

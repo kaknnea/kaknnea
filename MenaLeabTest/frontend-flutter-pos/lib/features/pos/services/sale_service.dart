@@ -491,6 +491,16 @@ class SaleService {
         .toList();
   }
 
+  /// One shift's sales by id (`GET /api/pos/sales?shiftId=`): how a store other than the device's shows its open shift, since
+  /// [getActiveShiftSales] is resolved by the server from the device's own register.
+  Future<List<SaleResponse>> listShiftSales(int shiftId, {String status = 'PAID'}) async {
+    final data = await _api.get<List<dynamic>>(
+      '/api/pos/sales',
+      queryParameters: {'shiftId': shiftId, 'status': status},
+    );
+    return data.cast<Map<String, dynamic>>().map(SaleResponse.fromJson).toList();
+  }
+
   List<PaymentMethodDto> _fallbackMethods() {
     return [
       PaymentMethodDto(

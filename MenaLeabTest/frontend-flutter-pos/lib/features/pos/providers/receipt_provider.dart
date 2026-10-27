@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
 import '../services/sale_service.dart';
+import '../services/shift_service.dart';
 
 /// Which shape the Receipts list/search renders in — every individual
 /// ticket (the long-standing default), one row per shared bill number, or
@@ -263,9 +264,12 @@ class ReceiptState {
 }
 
 class ReceiptNotifier extends StateNotifier<ReceiptState> {
-  ReceiptNotifier(this._service) : super(ReceiptState.initial());
+  ReceiptNotifier(this._service, [this._shifts]) : super(ReceiptState.initial());
 
   final SaleService _service;
+
+  /// Looks up the open shifts of a store other than this device's ([loadOpenShiftSalesOfStore]).
+  final ShiftService? _shifts;
 
   /// Page size of the receipts list's own load-a-little-then-more-on-scroll
   /// mode ([loadActiveShiftSales] with `paged: true`).
@@ -319,6 +323,30 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
         error: e.toString(),
         clearSelectedReceipt: true,
       );
+    }
+  }
+
+  /// The "Shift" list of a store OTHER than the one this device is bound to (Top Management, top-bar switcher). The server resolves
+  /// `/api/pos/sales/active-shift` from the device's own register, so it cannot answer for another store: the store's OPEN shifts are
+  /// looked up (`GET /api/shifts?storeId=`) and each one's sales read by id (`GET /api/pos/sales?shiftId=`), newest first. No open
+  /// shift gives an empty list (the screen's empty state), not the device's shift. Not paged.
+  Future<void> loadOpenShiftSalesOfStore(int storeId, {String status = 'PAID'}) async {
+    _pagedMode = false;
+    state = state.copyWith(loading: true, clearError: true, hasMore: false, isLoadingMore: false, currentPage: 0);
+    final requestId = ++_requestId;
+    try {
+      final shifts = await _shifts!.listShifts(storeId: storeId);
+      final open = shifts.where((shift) => shift.isOpen);
+      final sales = <SaleResponse>[];
+      for (final shift in open) {
+        sales.addAll(await _service.listShiftSales(shift.id, status: status));
+      }
+      sales.sort((a, b) => b.id.compareTo(a.id));
+      if (requestId != _requestId) return;
+      state = state.copyWith(loading: false, sales: sales, clearSelectedReceipt: sales.isEmpty);
+    } catch (e) {
+      if (requestId != _requestId) return;
+      state = state.copyWith(loading: false, error: e.toString(), clearSelectedReceipt: true);
     }
   }
 
@@ -430,6 +458,11 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
         clearSelectedReceipt: true,
       );
     }
+  }
+
+  /// The receipt (or bill) open in the detail pane belongs to the store that was just left: close it.
+  void clearSelection() {
+    state = state.copyWith(clearSelectedReceipt: true, clearSelectedBill: true);
   }
 
   void setSearchQuery(String query) {
@@ -582,5 +615,5 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
 
 final receiptProvider =
     StateNotifierProvider<ReceiptNotifier, ReceiptState>((ref) {
-  return ReceiptNotifier(ref.watch(saleServiceProvider));
+  return ReceiptNotifier(ref.watch(saleServiceProvider), ref.watch(shiftServiceProvider));
 });

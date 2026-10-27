@@ -70,6 +70,10 @@ abstract class ShiftService {
   /// a cashier, any shift for a manager or report viewer. The server decides; this needs no shift-management right.
   Future<List<ZReportListItem>> getZReportList() => throw UnimplementedError();
 
+  /// The shifts of [storeId] (`GET /api/shifts?storeId=`), any status - requires PERM_SHIFTS_HISTORY_VIEW. Used to find the open
+  /// shift(s) of a store other than the one this device is bound to.
+  Future<List<Shift>> listShifts({int? storeId}) => throw UnimplementedError();
+
   /// All shifts (any status, any cashier/store) — requires
   /// PERM_SHIFTS_HISTORY_VIEW on the backend, unlike the other methods above.
   Future<List<Shift>> getShiftHistory();
@@ -200,6 +204,15 @@ class ApiShiftService extends ShiftService {
     return response
         .map((e) => Shift.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<List<Shift>> listShifts({int? storeId}) async {
+    final response = await api.get<List<dynamic>>(
+      '/api/shifts',
+      queryParameters: {if (storeId != null) 'storeId': storeId},
+    );
+    return response.map((e) => Shift.fromJson(e as Map<String, dynamic>)).toList();
   }
 }
 

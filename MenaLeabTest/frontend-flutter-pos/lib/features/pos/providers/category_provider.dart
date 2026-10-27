@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../models/product_models.dart';
 import '../services/category_service.dart';
@@ -24,7 +25,12 @@ final categoriesProvider =
     StateNotifierProvider<CategoryNotifier, AsyncValue<List<Category>>>((ref) {
   final service = ref.watch(productServiceProvider);
   final categoryService = ref.watch(categoryServiceProvider);
-  return CategoryNotifier(service, categoryService);
+  final notifier = CategoryNotifier(service, categoryService);
+  // A different store (the owner's switcher, or the device moved to another register): read the list again, no restart.
+  ref.listen<int?>(activeStoreIdProvider, (previous, next) {
+    if (previous != null && next != null && previous != next) notifier.loadCategories();
+  });
+  return notifier;
 });
 
 class CategoryNotifier extends StateNotifier<AsyncValue<List<Category>>> {

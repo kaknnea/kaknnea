@@ -17,6 +17,7 @@ import 'package:frontend_flutter_pos/features/pos/services/cart_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fixtures/idle_device_register.dart';
 import 'test_l10n_helper.dart';
 
 class _NoopCartService extends CartService {
@@ -42,6 +43,7 @@ User _user(List<String> roles) =>
 Future<ProviderContainer> _pump(WidgetTester tester, {required List<String> roles, List<PermittedStore> stores = _stores}) async {
   SharedPreferences.setMockInitialValues({});
   final container = ProviderContainer(overrides: [
+    idleDeviceRegister,
     if (roles.contains('OWNER')) storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
     currentUserProvider.overrideWithValue(_user(roles)),
     myStoresProvider.overrideWith((ref) async => stores),
@@ -109,6 +111,7 @@ void main() {
     Future<void> pumpWith(String role) async {
       SharedPreferences.setMockInitialValues({});
       final container = ProviderContainer(overrides: [
+    idleDeviceRegister,
         if (role == 'OWNER') storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
         currentUserProvider.overrideWithValue(_user([role])),
         myStoresProvider.overrideWith((ref) async => _stores),
@@ -162,6 +165,7 @@ void main() {
   testWidgets('"All stores" is not offered where allowAllStores is false (the Register)', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(overrides: [
+    idleDeviceRegister,
       storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
       currentUserProvider.overrideWithValue(_user(['OWNER'])),
       myStoresProvider.overrideWith((ref) async => _stores),
@@ -199,6 +203,7 @@ void main() {
     Future<ProviderContainer> pumpWithCart(WidgetTester tester, {required bool withItem}) async {
       SharedPreferences.setMockInitialValues({'app_language': 'en'});
       final container = ProviderContainer(overrides: [
+    idleDeviceRegister,
         storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
         currentUserProvider.overrideWithValue(_user(['OWNER'])),
         myStoresProvider.overrideWith((ref) async => _stores),

@@ -18,6 +18,7 @@ import 'package:frontend_flutter_pos/features/pos/services/settings_service.dart
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures/role_permissions.dart';
+import 'fixtures/idle_device_register.dart';
 import 'test_l10n_helper.dart';
 
 class _FakeApi extends ApiService {
@@ -77,6 +78,7 @@ Future<_FakeApi> _pump(WidgetTester tester, User user, {int? store, List<Permitt
   final api = _FakeApi();
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      idleDeviceRegister,
       settingsServiceProvider.overrideWithValue(SettingsService(api)),
       currentUserProvider.overrideWithValue(user),
       // /api/auth/me: the owner may use every store (a branch manager may not)

@@ -17,6 +17,7 @@ import '../services/store_scoped_reads.dart';
 import '../utils/settings_access.dart';
 import '../utils/user_access.dart';
 import 'auth_provider.dart';
+import 'device_register_provider.dart';
 import 'me_provider.dart';
 import 'my_stores_provider.dart';
 
@@ -135,9 +136,10 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
   }
 
   void _apply({final int? selectedId, final bool allStores = false, final bool remember = true}) {
-    state = StoreContextState(selectedId: selectedId, allStores: allStores, epoch: state.epoch + 1);
+    // The request-side values first: a listener that reloads a screen the moment the new state is published must already send the new store.
     StoreScopedReads.switcherStoreId = selectedId;
     StoreScopedReads.allStoresView = allStores;
+    state = StoreContextState(selectedId: selectedId, allStores: allStores, epoch: state.epoch + 1);
     if (remember) _remember(allStores ? _allValue : '$selectedId');
   }
 
@@ -169,6 +171,9 @@ final StateNotifierProvider<StoreContextNotifier, StoreContextState> storeContex
 /// while unknown or for the owner's "All stores" view.
 final Provider<int?> activeStoreIdProvider = Provider<int?>((final Ref ref) {
   final ctx = ref.watch(storeContextProvider);
+  // A device bound / rebound / unbound changes its store (set in StoreScopedReads.deviceStoreId by the device provider before it publishes):
+  // watching it recomputes this, so every screen that follows the active store reloads without an app restart.
+  ref.watch(deviceRegisterProvider);
   if (ctx.allStores) return null;
   return ctx.selectedId ?? StoreScopedReads.deviceStoreId ?? ref.watch(pickedStoreIdProvider);
 });

@@ -70,6 +70,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     // be checked out in the new store), and held tickets, dining sessions and tables are reloaded for the new store.
     ref.listen<int?>(activeStoreIdProvider, (previous, next) {
       if (previous == null || next == null || previous == next) return;
+      // the catalog's stock and the category tabs belong to the store (a device moved to another register changes it without the switcher)
+      ref.read(productsProvider.notifier).loadProducts(paged: true);
+      ref.read(categoriesProvider.notifier).loadCategories();
       ref.read(cartProvider.notifier).clear();
       ref.read(tableSelectionProvider.notifier).select(null);
       ref.read(heldTicketProvider.notifier).loadHeldTickets();

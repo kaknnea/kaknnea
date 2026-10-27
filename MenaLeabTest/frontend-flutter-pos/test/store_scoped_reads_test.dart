@@ -13,7 +13,7 @@ void main() {
   test('lists, store-scoped reports and the finance reports get the store; other reads and writes do not', () {
     StoreScopedReads.deviceStoreId = 4;
     for (final path in [
-      '/api/pos/sales', '/api/tables', '/api/tables/active', '/api/tables/stats', '/api/pos/reservations', '/api/pos/dining-sessions/open', '/api/pos/open-tickets', '/api/pos/held-tickets', '/api/pos/predefined-tickets', '/api/pos/predefined-tickets/occupancy', '/api/shifts', '/api/shifts/history', '/api/shifts/pending-approval', '/api/purchase-orders',
+      '/api/pos/sales', '/api/products/pos-catalog', '/api/tables', '/api/tables/active', '/api/tables/stats', '/api/pos/reservations', '/api/pos/dining-sessions/open', '/api/pos/open-tickets', '/api/pos/held-tickets', '/api/pos/predefined-tickets', '/api/pos/predefined-tickets/occupancy', '/api/shifts', '/api/shifts/history', '/api/shifts/pending-approval', '/api/purchase-orders',
       '/api/purchase-returns', '/api/goods-receipts', '/api/purchases', '/api/purchase-rfqs', '/api/supplier-invoices',
       '/api/reports/daily', '/api/reports/sales', '/api/reports/monthly', '/api/reports/stock-movements',
       // the finance reports are store-scoped on the server (V180)
@@ -31,6 +31,19 @@ void main() {
     final post = _req('POST', '/api/purchase-orders');
     StoreScopedReads.addTo(post);
     expect(post.queryParameters.containsKey('storeId'), isFalse);
+  });
+
+  test('the register catalog follows the owner\'s switcher, not the device\'s store; "All stores" does not widen it', () {
+    StoreScopedReads.deviceStoreId = 1;
+    StoreScopedReads.switcherStoreId = 2;
+    final o = _req('GET', '/api/products/pos-catalog', {'page': 0, 'size': 24});
+    StoreScopedReads.addTo(o);
+    expect(o.queryParameters['storeId'], 2);
+
+    StoreScopedReads.allStoresView = true; // selling is bound to one store: the catalog is never combined
+    final again = _req('GET', '/api/products/pos-catalog');
+    StoreScopedReads.addTo(again);
+    expect(again.queryParameters['storeId'], 2);
   });
 
   test('"All stores" leaves the store off the finance reports too (a combined P&L)', () {

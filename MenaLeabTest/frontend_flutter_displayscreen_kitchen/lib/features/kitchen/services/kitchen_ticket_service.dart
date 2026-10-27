@@ -8,13 +8,20 @@ import '../models/kitchen_ticket.dart';
 /// only carries ids/status (see `kitchen_ticket_events_client.dart`), so a
 /// `KITCHEN_TICKET_CREATED` event is hydrated with a call here before it's
 /// shown.
+///
+/// What the signed-in kitchen account needs on the server: `DINING_KITCHEN_VIEW`
+/// to read tickets and `DINING_KITCHEN_OPERATE` to start cooking and finish a
+/// ticket. (`DINING_KITCHEN_DELIVER`, "customer received", is the waiter app's
+/// action, not this display's.) This app makes no permission decision of its
+/// own: the server answers 403 to an account without them.
 class KitchenTicketService {
   KitchenTicketService(this._apiService);
   final ApiService _apiService;
 
-  /// `GET /api/pos/kitchen-tickets/{id}` — same permission
-  /// (`PERM_POS_SALE`) as the POS app already requires for its own staff
-  /// accounts, see `KitchenTicketController` on the backend.
+  /// `GET /api/pos/kitchen-tickets/{id}` — needs `DINING_KITCHEN_VIEW` (or any
+  /// other kitchen right: `DINING_KITCHEN_SEND`, `_OPERATE`, `_CANCEL` or
+  /// `_DELIVER`), see `KitchenTicketController` on the backend. The legacy
+  /// `POS_SALE` / `KITCHEN_OPERATE` names are no longer accepted.
   Future<KitchenTicket> getById(final int kitchenTicketId) async {
     return _apiService.get<KitchenTicket>(
       '/api/pos/kitchen-tickets/$kitchenTicketId',
@@ -31,7 +38,8 @@ class KitchenTicketService {
   /// get printed — see `kitchen_tickets_provider.dart`'s `_printTicket`)
   /// until it happened to change status while the display *was* connected.
   /// Called with `['WAITING', 'COOKING']` once the socket (re)connects — see
-  /// `kitchen_tickets_provider.dart`.
+  /// `kitchen_tickets_provider.dart`. Needs `DINING_KITCHEN_VIEW` (or any other
+  /// kitchen right).
   Future<List<KitchenTicket>> list({final List<String>? status}) async {
     return _apiService.get<List<KitchenTicket>>(
       '/api/pos/kitchen-tickets',
@@ -42,9 +50,10 @@ class KitchenTicketService {
     );
   }
 
-  /// `POST /api/pos/kitchen-tickets/{id}/start-cooking` — WAITING ->
-  /// COOKING (see `KitchenTicketService#startCooking` on the backend). That
-  /// call, inside the same request, also persists the new status and
+  /// `POST /api/pos/kitchen-tickets/{id}/start-cooking` — needs
+  /// `DINING_KITCHEN_OPERATE`. WAITING -> COOKING (see
+  /// `KitchenTicketService#startCooking` on the backend). That call, inside
+  /// the same request, also persists the new status and
   /// broadcasts `KITCHEN_STATUS_CHANGED` over `/ws/qr-orders` — the same
   /// feed the POS app is already connected to, so this one call is both
   /// "call the backend status API" and "publish the updated status".
@@ -57,7 +66,8 @@ class KitchenTicketService {
     );
   }
 
-  /// `POST /api/pos/kitchen-tickets/{id}/finish` — COOKING -> FINISHED.
+  /// `POST /api/pos/kitchen-tickets/{id}/finish` — needs
+  /// `DINING_KITCHEN_OPERATE`. COOKING -> FINISHED.
   /// Same shape as [startCooking]: persists the status and broadcasts
   /// `KITCHEN_STATUS_CHANGED` in one call. The backend rejects this with an
   /// error (see `KitchenTicketService#finish`'s `requireStatus(ticket,

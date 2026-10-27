@@ -10,6 +10,8 @@ import '../services/printing/kitchen_ticket_pdf_service.dart';
 import '../services/printing/kitchen_ticket_printer_service.dart';
 import '../services/printing/printer_permission.dart';
 import '../services/printing/printer_profile.dart';
+import '../services/printing/usb_printer_channel.dart';
+import '../services/printing/usb_printer_picker.dart';
 
 /// Settings → Kitchen Printer: pick the transport (Bluetooth/USB/Network)
 /// and address the kitchen ticket printer, and send a test ticket. Same UX
@@ -285,7 +287,18 @@ class _KitchenPrinterSettingsScreenState
                 );
               },
             ),
-          if (_transportType == PrinterTransportType.usb) ...[
+          if (_transportType == PrinterTransportType.usb &&
+              UsbPrinterChannel.isSupported)
+            UsbPrinterPicker(
+              vendorId: int.tryParse(_usbVendorCtl.text.trim()),
+              productId: int.tryParse(_usbProductCtl.text.trim()),
+              onSelected: (vid, pid) => setState(() {
+                _usbVendorCtl.text = '$vid';
+                _usbProductCtl.text = '$pid';
+              }),
+            ),
+          if (_transportType == PrinterTransportType.usb &&
+              !UsbPrinterChannel.isSupported) ...[
             _textField(_usbVendorCtl, 'Vendor ID',
                 keyboardType: TextInputType.number),
             _textField(_usbProductCtl, 'Product ID',

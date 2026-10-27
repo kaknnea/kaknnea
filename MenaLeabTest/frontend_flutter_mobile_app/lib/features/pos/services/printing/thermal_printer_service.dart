@@ -12,6 +12,7 @@ import 'printer_permission.dart';
 import 'printer_profile.dart';
 import 'printer_transport.dart';
 import 'receipt_view_model.dart';
+import 'usb_printer_transport.dart';
 
 const _printerConfigPrefKey = 'thermal_printer_config';
 
@@ -77,6 +78,11 @@ class ThermalPrinterService {
           throw StateError('No printer IP address configured');
         }
         return NetworkPrinterTransport(host, port: config.networkPort);
+      case PrinterTransportType.usb:
+        return UsbPrinterTransport(
+          vendorId: config.usbVendorId,
+          productId: config.usbProductId,
+        );
       case PrinterTransportType.pdfDriver:
         throw StateError(
           'pdfDriver is handled by PrintService, not ThermalPrinterService',

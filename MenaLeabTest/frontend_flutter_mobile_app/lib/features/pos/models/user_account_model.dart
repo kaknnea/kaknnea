@@ -6,12 +6,16 @@ class UserAccountResponse {
   final bool active;
   final List<String> roles;
 
+  /// True when the server says THIS account holds SYSTEM_GLOBAL_ACCESS (it may use every store). Never inferred from a role name.
+  final bool allStoresAccess;
+
   UserAccountResponse({
     required this.id,
     required this.email,
     required this.fullName,
     required this.active,
     required this.roles,
+    this.allStoresAccess = false,
   });
 
   factory UserAccountResponse.fromJson(Map<String, dynamic> json) {
@@ -25,6 +29,7 @@ class UserAccountResponse {
               ?.map((e) => e.toString())
               .toList() ??
           const [],
+      allStoresAccess: json['allStoresAccess'] == true,
     );
   }
 }

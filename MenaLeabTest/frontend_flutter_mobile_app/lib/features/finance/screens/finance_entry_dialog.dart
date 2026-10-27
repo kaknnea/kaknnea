@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/store_scoped_reads.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/dialog_header.dart';
 import '../models/finance_models.dart';
@@ -52,6 +55,10 @@ class _FinanceEntryDialogState extends ConsumerState<_FinanceEntryDialog> {
   int? _categoryId;
   List<FinanceCategory> _categories = const [];
   bool _loadingCategories = true;
+  // the store of the entry: a store id, or -1 = company-wide (only offered to a user with access to every store)
+  static const int _companyWideChoice = -1;
+  List<({int id, String name})> _stores = const [];
+  int? _storeChoice;
   String? _error;
 
   @override
@@ -72,8 +79,38 @@ class _FinanceEntryDialogState extends ConsumerState<_FinanceEntryDialog> {
       _method = e.paymentMethod;
       _categoryId = e.categoryId;
     }
+    if (e != null) {
+      _storeChoice = e.companyWide ? _companyWideChoice : e.storeId;
+    }
     _loadCategories();
+    _loadStores();
   }
+
+  bool get _mayChooseCompanyWide => ref.read(storePolicyProvider).allStoresAccess;
+
+  /// The stores the user may put an entry in. With one store and no company-wide right there is nothing to choose, so nothing is shown and
+  /// nothing sent: the server uses the caller's own store.
+  Future<void> _loadStores() async {
+    try {
+      final rows = await ref.read(apiServiceProvider).get<List<dynamic>>('/api/users/me/stores');
+      final stores = rows
+          .whereType<Map<String, dynamic>>()
+          .map((m) => (id: (m['id'] as num).toInt(), name: '${m['name'] ?? m['storeName'] ?? ''}'))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _stores = stores;
+        if (_storeChoice == null && (stores.length > 1 || _mayChooseCompanyWide)) {
+          final current = StoreScopedReads.currentStoreId;
+          _storeChoice = stores.any((s) => s.id == current) ? current : (stores.isEmpty ? null : stores.first.id);
+        }
+      });
+    } catch (_) {
+      // no list of stores: the form simply sends none and the server uses the caller's own store
+    }
+  }
+
+  bool get _showStoreChoice => _stores.length > 1 || (_mayChooseCompanyWide && _stores.isNotEmpty);
 
   @override
   void dispose() {
@@ -203,6 +240,8 @@ class _FinanceEntryDialogState extends ConsumerState<_FinanceEntryDialog> {
         reference: _refCtl.text,
         note: _noteCtl.text,
         payerName: _payerCtl.text,
+        storeId: _showStoreChoice && _storeChoice != null && _storeChoice != _companyWideChoice ? _storeChoice : null,
+        companyWide: _showStoreChoice && _storeChoice == _companyWideChoice,
       ),
     );
   }
@@ -274,6 +313,21 @@ class _FinanceEntryDialogState extends ConsumerState<_FinanceEntryDialog> {
                   ],
                 ),
               const SizedBox(height: 12),
+              if (_showStoreChoice) ...[
+                DropdownButtonFormField<int>(
+                  key: const ValueKey('finance-store'),
+                  initialValue: _storeChoice,
+                  isExpanded: true,
+                  decoration: _dec(l10n.financeStoreField),
+                  items: [
+                    for (final st in _stores) DropdownMenuItem<int>(value: st.id, child: Text(st.name)),
+                    if (_mayChooseCompanyWide)
+                      DropdownMenuItem<int>(value: _companyWideChoice, child: Text(l10n.financeCompanyWideOption)),
+                  ],
+                  onChanged: (v) => setState(() => _storeChoice = v),
+                ),
+                const SizedBox(height: 12),
+              ],
               TextField(
                 key: const ValueKey('finance-description'),
                 controller: _descCtl,

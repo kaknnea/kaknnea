@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/hover_builder.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../../../core/widgets/store_switcher.dart';
 import '../models/report_models.dart';
 
 /// Immutable filter state driven by [ReportFilterBar]. Screens hold one of
@@ -837,9 +840,32 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
               const SizedBox(width: 8),
               _buildEmployeeControl(),
             ],
+            // several stores: the store (or "All stores" for an all-stores user); the screen reloads with its same filter
+            _StoreChoice(onChanged: () => widget.onChanged(widget.value)),
           ],
         ),
       ),
     );
+  }
+}
+
+/// The store switcher of the report screens. Choosing a store (or "All stores") reloads the report: it hands the unchanged filter back to the
+/// screen, which reads again with the new store. Nothing for a single-store user.
+class _StoreChoice extends ConsumerStatefulWidget {
+  const _StoreChoice({required this.onChanged});
+
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_StoreChoice> createState() => _StoreChoiceState();
+}
+
+class _StoreChoiceState extends ConsumerState<_StoreChoice> {
+  @override
+  Widget build(BuildContext context) {
+    if (context.getElementForInheritedWidgetOfExactType<UncontrolledProviderScope>() == null) return const SizedBox.shrink();
+    ref.listen<int?>(selectedStoreIdProvider, (_, __) => widget.onChanged());
+    ref.listen<bool>(allStoresViewProvider, (_, __) => widget.onChanged());
+    return const Padding(padding: EdgeInsets.only(left: 8), child: StoreSwitcher(includeAllStores: true));
   }
 }

@@ -10,10 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../providers/pos_ui_prefs_provider.dart';
 import '../services/settings_service.dart';
-import '../../../core/providers/auth_provider.dart';
-import '../../../core/providers/me_provider.dart';
+import 'store_settings_screen.dart';
 import '../../../core/utils/l10n_extensions.dart';
-import '../../../core/utils/permissions.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
 
 class PosSettingsScreen extends ConsumerStatefulWidget {
@@ -41,7 +39,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   bool _autoPrintReceipt = false;
   bool _receiptShowCustomer = true;
   bool _receiptShowBarcode = false;
-  int _receiptPaperWidth = 58;
 
   // Discount
   bool _requireDiscountReason = false;
@@ -54,7 +51,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   bool _enableKitchenDisplay = false;
   // Lives on /api/settings/general, not /pos — see [kitchenSendEnabledProvider].
   bool _kitchenSendEnabled = false;
-  late final TextEditingController _kitchenPrinterNameCtl;
 
   // Stock Alert
   bool _lowStockAlert = true;
@@ -66,34 +62,21 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   late final TextEditingController _loyaltyMinRedeemPointsCtl;
   bool _loyaltyCombinedRedeemEnabled = true;
 
-  // Approval limits (store settings, in the store currency)
-  late final TextEditingController _discountLimitCtl;
-  late final TextEditingController _cashOutLimitCtl;
-  late final TextEditingController _refundLimitCtl;
-  String _currency = '';
 
   @override
   void initState() {
     super.initState();
-    _kitchenPrinterNameCtl = TextEditingController();
     _lowStockAlertEmailCtl = TextEditingController();
     _loyaltyEarnRateCtl = TextEditingController();
     _loyaltyMinRedeemPointsCtl = TextEditingController();
-    _discountLimitCtl = TextEditingController();
-    _cashOutLimitCtl = TextEditingController();
-    _refundLimitCtl = TextEditingController();
     Future.microtask(_load);
   }
 
   @override
   void dispose() {
-    _kitchenPrinterNameCtl.dispose();
     _lowStockAlertEmailCtl.dispose();
     _loyaltyEarnRateCtl.dispose();
     _loyaltyMinRedeemPointsCtl.dispose();
-    _discountLimitCtl.dispose();
-    _cashOutLimitCtl.dispose();
-    _refundLimitCtl.dispose();
     super.dispose();
   }
 
@@ -117,11 +100,9 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
       _autoPrintReceipt = pos['autoPrintReceipt'] as bool? ?? false;
       _receiptShowCustomer = pos['receiptShowCustomer'] as bool? ?? true;
       _receiptShowBarcode = pos['receiptShowBarcode'] as bool? ?? false;
-      _receiptPaperWidth = pos['receiptPaperWidth'] as int? ?? 58;
       _requireDiscountReason = pos['requireDiscountReason'] as bool? ?? false;
       _requirePinForPos = pos['requirePinForPos'] as bool? ?? false;
       _enableKitchenDisplay = pos['enableKitchenDisplay'] as bool? ?? false;
-      _kitchenPrinterNameCtl.text = pos['kitchenPrinterName'] as String? ?? '';
       _lowStockAlert = pos['lowStockAlert'] as bool? ?? true;
       _lowStockAlertEmailCtl.text = pos['lowStockAlertEmail'] as String? ?? '';
       _loyaltyEnabled = pos['loyaltyEnabled'] as bool? ?? true;
@@ -131,10 +112,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
           ((pos['loyaltyMinRedeemPoints'] as num?)?.toInt() ?? 0).toString();
       _loyaltyCombinedRedeemEnabled =
           pos['loyaltyCombinedRedeemEnabled'] as bool? ?? true;
-      _discountLimitCtl.text = _plain(pos['discountLimitPercent']);
-      _cashOutLimitCtl.text = _plain(pos['cashOutLimit']);
-      _refundLimitCtl.text = _plain(pos['refundApprovalLimit']);
-      _currency = pos['currency']?.toString() ?? '';
 
       if (discount['presets'] is List) {
         _discountPresets = List<Map<String, dynamic>>.from(
@@ -152,37 +129,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   }
 
   /// 10.00 -> "10", 400000.00 -> "400000", 2.5 -> "2.5".
-  static String _plain(Object? v) {
-    final n = (v as num?)?.toDouble();
-    if (n == null) return '';
-    return n == n.roundToDouble() ? n.round().toString() : n.toString();
-  }
-
   Future<void> _save() async {
-    // Limits are validated here (the server validates again): the discount limit is a percentage, the cash-out limit a plain amount.
-    final canEditLimits = Permissions.has(ref.read(currentUserProvider), 'SETTINGS_MANAGE');
-    double? discountLimit;
-    double? cashOutLimit;
-    double? refundLimit;
-    if (canEditLimits) {
-      discountLimit = double.tryParse(_discountLimitCtl.text.trim());
-      cashOutLimit = double.tryParse(_cashOutLimitCtl.text.trim());
-      refundLimit = double.tryParse(_refundLimitCtl.text.trim());
-      String? problem;
-      if (discountLimit == null || discountLimit < 0 || discountLimit > 100) {
-        problem = context.l10n.approvalLimitDiscountInvalid;
-      } else if (cashOutLimit == null || cashOutLimit < 0) {
-        problem = context.l10n.approvalLimitCashOutInvalid;
-      } else if (refundLimit == null || refundLimit < 0) {
-        problem = context.l10n.approvalLimitRefundInvalid;
-      }
-      if (problem != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(problem), backgroundColor: PosTheme.errorRed),
-        );
-        return;
-      }
-    }
     setState(() => _saving = true);
     try {
       final service = ref.read(settingsServiceProvider);
@@ -195,11 +142,9 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
         'autoPrintReceipt': _autoPrintReceipt,
         'receiptShowCustomer': _receiptShowCustomer,
         'receiptShowBarcode': _receiptShowBarcode,
-        'receiptPaperWidth': _receiptPaperWidth,
         'requireDiscountReason': _requireDiscountReason,
         'requirePinForPos': _requirePinForPos,
         'enableKitchenDisplay': _enableKitchenDisplay,
-        'kitchenPrinterName': _kitchenPrinterNameCtl.text.trim(),
         'lowStockAlert': _lowStockAlert,
         'lowStockAlertEmail': _lowStockAlertEmailCtl.text.trim(),
         'loyaltyEnabled': _loyaltyEnabled,
@@ -208,14 +153,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
         'loyaltyMinRedeemPoints':
             int.tryParse(_loyaltyMinRedeemPointsCtl.text.trim()) ?? 0,
         'loyaltyCombinedRedeemEnabled': _loyaltyCombinedRedeemEnabled,
-        if (canEditLimits) 'discountLimitPercent': discountLimit,
-        if (canEditLimits) 'cashOutLimit': cashOutLimit,
-        if (canEditLimits) 'refundApprovalLimit': refundLimit,
       });
-      if (canEditLimits) {
-        // the app reads the limits from the server: refresh them now instead of at the next scheduled sync
-        ref.read(permissionSyncProvider).refreshNow(force: true);
-      }
       await service.updateGeneral({'kitchenSendEnabled': _kitchenSendEnabled});
       ref.invalidate(posSettingsProvider);
       ref.invalidate(kitchenSendEnabledProvider);
@@ -246,6 +184,14 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
       appBar: AppBar(
         title: Text(context.l10n.settingsPosSettings),
         actions: [
+          IconButton(
+            key: const ValueKey('open-store-settings'),
+            icon: const Icon(Icons.storefront_outlined),
+            tooltip: context.l10n.storeSettingsTitle,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const StoreSettingsScreen()),
+            ),
+          ),
           if (_saving)
             const Padding(
               padding: EdgeInsets.all(12),
@@ -347,12 +293,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                   title: context.l10n.receiptTitle,
                   icon: Icons.receipt_long,
                   children: [
-                    _dropdownField(
-                      context.l10n.posSettingsScreenPaperWidth,
-                      _receiptPaperWidth.toString(),
-                      ['58', '80'],
-                      (v) => setState(() => _receiptPaperWidth = int.parse(v!)),
-                    ),
                     SwitchListTile(
                       value: _autoPrintReceipt,
                       contentPadding: EdgeInsets.zero,
@@ -463,27 +403,22 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                     ),
                   ],
                 ),
-                // ── Approval limits ──
+                // ── Limits live in "Company & store settings" ──
                 _SectionCard(
-                  title: context.l10n.approvalLimitsTitle,
+                  title: context.l10n.storeSettingsTitle,
                   icon: Icons.admin_panel_settings_outlined,
                   children: [
-                    Text(context.l10n.approvalLimitsHint, style: const TextStyle(fontSize: 12)),
-                    if (!Permissions.has(ref.watch(currentUserProvider), 'SETTINGS_MANAGE'))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(context.l10n.approvalLimitsReadOnly,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(context.l10n.settingsLimitsMoved, style: const TextStyle(fontSize: 12)),
+                    ListTile(
+                      key: const ValueKey('settings-limits-link'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.storefront_outlined),
+                      title: Text(context.l10n.storeSettingsTitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const StoreSettingsScreen()),
                       ),
-                    _textField(_discountLimitCtl, context.l10n.approvalLimitDiscountLabel,
-                        enabled: Permissions.has(ref.watch(currentUserProvider), 'SETTINGS_MANAGE'),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-                    _textField(_cashOutLimitCtl, context.l10n.approvalLimitCashOutLabel(_currency),
-                        enabled: Permissions.has(ref.watch(currentUserProvider), 'SETTINGS_MANAGE'),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-                        _textField(_refundLimitCtl, context.l10n.approvalLimitRefundLabel(_currency),
-                            enabled: Permissions.has(ref.watch(currentUserProvider), 'SETTINGS_MANAGE'),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                    ),
                   ],
                 ),
                 // ── Kitchen Display ──
@@ -510,11 +445,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                       onChanged: (v) =>
                           setState(() => _enableKitchenDisplay = v),
                     ),
-                    if (_enableKitchenDisplay)
-                      _textField(
-                        _kitchenPrinterNameCtl,
-                        context.l10n.posSettingsScreenKitchenPrinterLabel,
-                      ),
                   ],
                 ),
                 // ── Stock Alerts ──

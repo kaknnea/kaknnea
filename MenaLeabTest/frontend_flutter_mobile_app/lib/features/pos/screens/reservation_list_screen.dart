@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -76,7 +77,7 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(PosTheme.spacingMd),
@@ -172,7 +173,7 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
                   ),
           ),
         ],
-      ),
+      ))]),
     );
   }
 

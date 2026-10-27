@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -117,7 +118,7 @@ class _TablePickerPageState extends ConsumerState<TablePickerPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.tableSelectorTitle)),
-      body: tablesState.when(
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: tablesState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(e.toString())),
         data: (page) {
@@ -197,7 +198,7 @@ class _TablePickerPageState extends ConsumerState<TablePickerPage> {
             ],
           );
         },
-      ),
+      ))]),
     );
   }
 }

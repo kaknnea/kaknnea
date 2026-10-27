@@ -41,6 +41,13 @@ class SettingsService {
     return _api.get<Map<String, dynamic>>('/api/settings/business');
   }
 
+  /// The receipt header of one STORE (name, address, phone, tax-id line, footer): the store's own values where it has them, the company's
+  /// otherwise - the same `/api/settings/business` answer, asked for a store.
+  Future<Map<String, dynamic>> getStoreBusinessHeader(int storeId) async {
+    return _api.get<Map<String, dynamic>>('/api/settings/business',
+        queryParameters: <String, dynamic>{'storeId': storeId});
+  }
+
   Future<Map<String, dynamic>> updateCompanyProfile(
     Map<String, dynamic> request,
   ) async {

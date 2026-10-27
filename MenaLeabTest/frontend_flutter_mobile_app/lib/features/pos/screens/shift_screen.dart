@@ -7,7 +7,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../../../core/services/approval_coordinator.dart';
 import '../../../core/utils/api_error_text.dart';
-import '../../../core/utils/permissions.dart';
+import '../../../core/utils/shift_access.dart';
 import '../models/cash_event_model.dart';
 import '../providers/cash_event_provider.dart';
 import '../providers/shift_provider.dart';
@@ -114,7 +114,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                 style: ButtonStyle(
                   overlayColor: mainColorOverlay(Colors.black),
                 ),
-                onPressed: Permissions.has(me, 'SHIFT_OPEN')
+                onPressed: ShiftAccess.canOpenShift(me)
                     ? () => _showOpenShiftDialog(context)
                     : null,
                 icon: const Icon(Icons.lock_open),
@@ -161,8 +161,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      // Cash in / cash out need CASH_EVENT; closing needs SHIFT_CLOSE (or SHIFT_MANAGE).
-                      if (Permissions.has(me, 'CASH_EVENT'))
+                      // Cash in and cash out are one right each (SHIFTS_CASH_IN / SHIFTS_CASH_OUT); closing one's own shift is SHIFTS_CURRENT_CLOSE.
+                      if (ShiftAccess.canCashIn(me))
                         OutlinedButton.icon(
                           style: _outlinedHoverStyle,
                           onPressed: () => _showCashEventDialog(
@@ -173,7 +173,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                           icon: const Icon(Icons.add_circle_outline),
                           label: Text(context.l10n.shiftScreenCashIn),
                         ),
-                      if (Permissions.has(me, 'CASH_EVENT'))
+                      if (ShiftAccess.canCashOut(me))
                         OutlinedButton.icon(
                           style: _outlinedHoverStyle,
                           onPressed: () => _showCashEventDialog(
@@ -184,7 +184,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                           icon: const Icon(Icons.remove_circle_outline),
                           label: Text(context.l10n.shiftScreenCashOut),
                         ),
-                      if (Permissions.hasAny(me, const ['SHIFT_CLOSE', 'SHIFT_MANAGE']))
+                      if (ShiftAccess.canCloseOwnShift(me))
                       ElevatedButton.icon(
                         style: ButtonStyle(
                           overlayColor: mainColorOverlay(Colors.black),

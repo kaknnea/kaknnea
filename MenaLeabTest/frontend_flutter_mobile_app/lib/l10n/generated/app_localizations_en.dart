@@ -6570,4 +6570,160 @@ class AppLocalizationsEn extends AppLocalizations {
   String receiptVoidedBy(String user, String approver) {
     return 'By $user, approved by $approver';
   }
+
+  @override
+  String get needsStoreTitle => 'Needs a store';
+
+  @override
+  String get needsStoreIntro =>
+      'These were created before their store was known. Choose a store for each one; nothing here is ever voided automatically.';
+
+  @override
+  String get needsStoreTickets => 'Open tickets';
+
+  @override
+  String get needsStoreTables => 'Tables';
+
+  @override
+  String get needsStoreReservations => 'Reservations';
+
+  @override
+  String get needsStoreEmpty => 'Nothing needs a store.';
+
+  @override
+  String get needsStoreAssign => 'Assign store';
+
+  @override
+  String get needsStoreChoose => 'Choose a store';
+
+  @override
+  String get needsStoreAssigned => 'Store assigned';
+
+  @override
+  String needsStoreOverdueHours(int hours) {
+    return '$hours h without a store';
+  }
+
+  @override
+  String get needsStoreAssignHere => 'Assign to this store';
+
+  @override
+  String get needsStoreLoadFailed => 'Could not load the list.';
+
+  @override
+  String get storeSettingsTitle => 'Company & store settings';
+
+  @override
+  String get storeSettingsCompanySection => 'Company';
+
+  @override
+  String get storeSettingsCompanyHint =>
+      'These values apply to every store that has not set its own.';
+
+  @override
+  String storeSettingsThisStore(String name) {
+    return 'This store: $name';
+  }
+
+  @override
+  String storeSettingsInherited(String value) {
+    return 'Company value: $value';
+  }
+
+  @override
+  String get storeSettingsOwn => 'This store\'s own value';
+
+  @override
+  String get storeSettingsUseCompany => 'Use company value';
+
+  @override
+  String get storeSettingsSave => 'Save';
+
+  @override
+  String get storeSettingsSaved => 'Saved';
+
+  @override
+  String get storeSettingsChooseStore =>
+      'Choose the store you are working in first.';
+
+  @override
+  String get storeSettingsLoadFailed => 'Could not load or save the settings.';
+
+  @override
+  String get storeSettingsOn => 'On';
+
+  @override
+  String get storeSettingsOff => 'Off';
+
+  @override
+  String get storeSettingDiscountLimit => 'Discount without approval (%)';
+
+  @override
+  String get storeSettingCashOutLimit => 'Cash-out without approval';
+
+  @override
+  String get storeSettingRefundLimit => 'Cash refund without approval';
+
+  @override
+  String get storeSettingAlertHours =>
+      'Hours before an unplaced ticket is highlighted';
+
+  @override
+  String get storeSettingStaleTimeout =>
+      'Minutes before an abandoned held ticket is released';
+
+  @override
+  String get storeSettingRequireShift => 'Require an open shift for sales';
+
+  @override
+  String get storeSettingDisplayName => 'Receipt: shop name';
+
+  @override
+  String get storeSettingAddress => 'Receipt: address';
+
+  @override
+  String get storeSettingPhone => 'Receipt: phone';
+
+  @override
+  String get storeSettingTaxIdLine => 'Receipt: tax id line';
+
+  @override
+  String get storeSettingFooter => 'Receipt: footer text';
+
+  @override
+  String get settingsLimitsMoved =>
+      'Approval limits are company settings. Change them in Company & store settings.';
+
+  @override
+  String get storeSettingInvoicePrefix => 'Document number prefix';
+
+  @override
+  String get storeSettingInvoicePrefixHint =>
+      'e.g. A- gives A-00001. Only new documents use it; documents already issued keep their numbers.';
+
+  @override
+  String get storeSettingsNotSet => 'Not set';
+
+  @override
+  String get storeSettingsNotSetPrefix => 'Not set (standard number format)';
+
+  @override
+  String get financeStoreField => 'Store';
+
+  @override
+  String get financeCompanyWideOption => 'Company-wide (not allocated)';
+
+  @override
+  String reportStoreLine(String name) {
+    return 'Store: $name';
+  }
+
+  @override
+  String get reportCompanyWideTitle => 'Company-wide (not allocated)';
+
+  @override
+  String get reportByStoreTitle => 'By store';
+
+  @override
+  String get storeSwitcherAllStores => 'All stores';
 }

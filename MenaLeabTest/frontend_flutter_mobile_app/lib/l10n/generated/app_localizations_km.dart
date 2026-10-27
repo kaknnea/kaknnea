@@ -6585,4 +6585,160 @@ class AppLocalizationsKm extends AppLocalizations {
   String receiptVoidedBy(String user, String approver) {
     return 'ដោយ $user អនុម័តដោយ $approver';
   }
+
+  @override
+  String get needsStoreTitle => 'ត្រូវការហាង';
+
+  @override
+  String get needsStoreIntro =>
+      'ទាំងនេះត្រូវបានបង្កើតមុនពេលដឹងហាង។ សូមជ្រើសរើសហាងសម្រាប់នីមួយៗ ហើយគ្មានអ្វីត្រូវបានលុបចោលដោយស្វ័យប្រវត្តិទេ។';
+
+  @override
+  String get needsStoreTickets => 'សំបុត្របើក';
+
+  @override
+  String get needsStoreTables => 'តុ';
+
+  @override
+  String get needsStoreReservations => 'ការកក់';
+
+  @override
+  String get needsStoreEmpty => 'គ្មានអ្វីត្រូវការហាងទេ។';
+
+  @override
+  String get needsStoreAssign => 'កំណត់ហាង';
+
+  @override
+  String get needsStoreChoose => 'ជ្រើសរើសហាង';
+
+  @override
+  String get needsStoreAssigned => 'បានកំណត់ហាង';
+
+  @override
+  String needsStoreOverdueHours(int hours) {
+    return '$hours ម៉ោង គ្មានហាង';
+  }
+
+  @override
+  String get needsStoreAssignHere => 'កំណត់ទៅហាងនេះ';
+
+  @override
+  String get needsStoreLoadFailed => 'មិនអាចផ្ទុកបញ្ជីបានទេ។';
+
+  @override
+  String get storeSettingsTitle => 'ការកំណត់ក្រុមហ៊ុន និងហាង';
+
+  @override
+  String get storeSettingsCompanySection => 'ក្រុមហ៊ុន';
+
+  @override
+  String get storeSettingsCompanyHint =>
+      'តម្លៃទាំងនេះប្រើសម្រាប់គ្រប់ហាងដែលមិនបានកំណត់តម្លៃផ្ទាល់ខ្លួន។';
+
+  @override
+  String storeSettingsThisStore(String name) {
+    return 'ហាងនេះ៖ $name';
+  }
+
+  @override
+  String storeSettingsInherited(String value) {
+    return 'តម្លៃក្រុមហ៊ុន៖ $value';
+  }
+
+  @override
+  String get storeSettingsOwn => 'តម្លៃផ្ទាល់ខ្លួនរបស់ហាងនេះ';
+
+  @override
+  String get storeSettingsUseCompany => 'ប្រើតម្លៃក្រុមហ៊ុន';
+
+  @override
+  String get storeSettingsSave => 'រក្សាទុក';
+
+  @override
+  String get storeSettingsSaved => 'បានរក្សាទុក';
+
+  @override
+  String get storeSettingsChooseStore =>
+      'សូមជ្រើសរើសហាងដែលអ្នកកំពុងធ្វើការជាមុនសិន។';
+
+  @override
+  String get storeSettingsLoadFailed => 'មិនអាចផ្ទុក ឬរក្សាទុកការកំណត់បានទេ។';
+
+  @override
+  String get storeSettingsOn => 'បើក';
+
+  @override
+  String get storeSettingsOff => 'បិទ';
+
+  @override
+  String get storeSettingDiscountLimit => 'បញ្ចុះតម្លៃដោយមិនចាំបាច់អនុម័ត (%)';
+
+  @override
+  String get storeSettingCashOutLimit => 'ដកសាច់ប្រាក់ដោយមិនចាំបាច់អនុម័ត';
+
+  @override
+  String get storeSettingRefundLimit => 'សងប្រាក់សុទ្ធដោយមិនចាំបាច់អនុម័ត';
+
+  @override
+  String get storeSettingAlertHours =>
+      'ម៉ោងមុនពេលសំបុត្រដែលមិនទាន់មានហាងត្រូវបានបន្លិច';
+
+  @override
+  String get storeSettingStaleTimeout =>
+      'នាទីមុនពេលសំបុត្រទុកដែលត្រូវបានបោះបង់ត្រូវបានដោះលែង';
+
+  @override
+  String get storeSettingRequireShift => 'តម្រូវឱ្យមានវេនបើកសម្រាប់ការលក់';
+
+  @override
+  String get storeSettingDisplayName => 'បង្កាន់ដៃ៖ ឈ្មោះហាង';
+
+  @override
+  String get storeSettingAddress => 'បង្កាន់ដៃ៖ អាសយដ្ឋាន';
+
+  @override
+  String get storeSettingPhone => 'បង្កាន់ដៃ៖ ទូរស័ព្ទ';
+
+  @override
+  String get storeSettingTaxIdLine => 'បង្កាន់ដៃ៖ បន្ទាត់លេខសម្គាល់ពន្ធ';
+
+  @override
+  String get storeSettingFooter => 'បង្កាន់ដៃ៖ អត្ថបទបាតក្រោម';
+
+  @override
+  String get settingsLimitsMoved =>
+      'ដែនកំណត់នៃការអនុម័តជាការកំណត់របស់ក្រុមហ៊ុន។ ផ្លាស់ប្តូរវានៅក្នុងការកំណត់ក្រុមហ៊ុន និងហាង។';
+
+  @override
+  String get storeSettingInvoicePrefix => 'បុព្វបទលេខឯកសារ';
+
+  @override
+  String get storeSettingInvoicePrefixHint =>
+      'ឧ. A- ផ្តល់ A-00001។ មានតែឯកសារថ្មីប៉ុណ្ណោះដែលប្រើវា ឯកសារដែលបានចេញរួចរក្សាលេខដដែល។';
+
+  @override
+  String get storeSettingsNotSet => 'មិនបានកំណត់';
+
+  @override
+  String get storeSettingsNotSetPrefix => 'មិនបានកំណត់ (ទម្រង់លេខស្តង់ដារ)';
+
+  @override
+  String get financeStoreField => 'ហាង';
+
+  @override
+  String get financeCompanyWideOption => 'ទូទាំងក្រុមហ៊ុន (មិនបែងចែក)';
+
+  @override
+  String reportStoreLine(String name) {
+    return 'ហាង៖ $name';
+  }
+
+  @override
+  String get reportCompanyWideTitle => 'ទូទាំងក្រុមហ៊ុន (មិនបែងចែក)';
+
+  @override
+  String get reportByStoreTitle => 'តាមហាង';
+
+  @override
+  String get storeSwitcherAllStores => 'គ្រប់ហាង';
 }

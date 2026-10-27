@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend_flutter_mobile_app/core/models/auth_models.dart';
 import 'package:frontend_flutter_mobile_app/core/models/permitted_store.dart';
 import 'package:frontend_flutter_mobile_app/core/providers/auth_provider.dart';
@@ -49,6 +50,9 @@ Future<_Session> _ready(
 }
 
 void main() {
+  // the last store the user chose is remembered between runs; every test starts with none remembered
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('loading the permitted stores', () {
     test('nobody is signed in: nothing is requested', () async {
       final s = await _ready([storeA], user: null);
@@ -227,15 +231,24 @@ void main() {
         expect(s.state.selected, storeA);
         expect(s.state.stores, [storeA]);
 
+        // another account with several stores does not inherit it: nothing of the first user's choice leaks across accounts
+        s.signIn(null);
+        await s.settle();
         s.service.stores = [storeA, storeB];
-        s.signIn(testUser);
+        s.signIn(otherUser);
         await s.settle();
         expect(
           s.state.status,
           StoreContextStatus.needsSelection,
-          reason: 'the earlier choice was not remembered',
+          reason: "the other account has not chosen: the first user's choice is not theirs",
         );
         expect(s.container.read(selectedStoreIdProvider), isNull);
+
+        // the same user signing back in gets THEIR last used store as the default (multi-store step 3)
+        s.signIn(testUser);
+        await s.settle();
+        expect(s.state.status, StoreContextStatus.ready);
+        expect(s.container.read(selectedStoreIdProvider), storeB.id, reason: 'their own last used store');
       },
     );
 

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend_flutter_mobile_app/core/models/permitted_store.dart';
 import 'package:frontend_flutter_mobile_app/core/providers/store_context_provider.dart';
 import 'package:frontend_flutter_mobile_app/core/services/api_service.dart';
@@ -53,6 +54,9 @@ Future<void> _pump(
 }
 
 void main() {
+  // the last store the user chose is remembered between runs; every test starts with none remembered
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('loading: a spinner, and the content is not built', (
     tester,
   ) async {

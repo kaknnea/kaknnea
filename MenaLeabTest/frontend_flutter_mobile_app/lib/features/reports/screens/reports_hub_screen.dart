@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
@@ -6,6 +7,7 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/financial_access.dart';
+import '../../../core/utils/reports_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../core/services/printing/a4_report_pdf.dart';
@@ -40,12 +42,13 @@ class ReportsHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Income and expenses follow REPORTS_VIEW / EXPENSE_VIEW; profit, COGS and purchase cost need COST_VIEW.
+    // Income follows REPORTS_FINANCE_VIEW, expenses and other income their own FINANCE_*_VIEW; profit, COGS and purchase cost need REPORTS_PROFIT_VIEW.
     final user = ref.watch(currentUserProvider);
     final canViewIncome = FinancialAccess.canViewFinancialReports(user);
-    final canViewCost = FinancialAccess.canViewCost(user);
+    final canViewCost = ReportsAccess.canViewProfit(user);
     final canViewExpenses = FinancialAccess.canViewExpenses(user);
-    final canViewFinancial = canViewIncome || canViewCost || canViewExpenses;
+    final canViewOtherIncome = FinancialAccess.canViewOtherIncome(user);
+    final canViewFinancial = canViewIncome || canViewCost || canViewExpenses || canViewOtherIncome;
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.reportsTitle),
@@ -56,6 +59,7 @@ class ReportsHubScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const CurrentStoreLine(),
           // ── Sales Reports section ──
           _sectionHeader(
             context,
@@ -246,7 +250,7 @@ class ReportsHubScreen extends ConsumerWidget {
                 const FinanceEntriesScreen(kind: FinanceKind.expense),
               ),
             ),
-            if (canViewExpenses)
+            if (canViewOtherIncome)
             _reportCard(
               context,
               icon: Icons.savings_outlined,

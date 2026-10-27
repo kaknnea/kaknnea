@@ -12,10 +12,10 @@ User _user(List<String> roles, [List<String>? permissions]) => User(
       permissions: permissions ?? permissionsForRoles(roles),
     );
 
-/// Permissions only, never role names: REPORTS_VIEW reads sales and income, COST_VIEW reads anything that shows cost, and
-/// managing expenses is a separate permission.
+/// Permissions only, never role names: REPORTS_FINANCE_VIEW reads the income report, COST_VIEW reads anything that shows cost, and
+/// each expense / other-income action is its own FINANCE_* permission.
 void main() {
-  group('canViewFinancialReports (REPORTS_VIEW)', () {
+  group('canViewFinancialReports (REPORTS_FINANCE_VIEW)', () {
     test('owner, manager and accountant hold it', () {
       expect(FinancialAccess.canViewFinancialReports(_user(['OWNER'])), isTrue);
       expect(FinancialAccess.canViewFinancialReports(_user(['MANAGER'])), isTrue);
@@ -34,8 +34,8 @@ void main() {
     });
 
     test('an edited role is respected: any role holding the permission can', () {
-      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['REPORTS_VIEW'])), isTrue);
-      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['PERM_REPORTS_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['REPORTS_FINANCE_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['PERM_REPORTS_FINANCE_VIEW'])), isTrue);
     });
   });
 
@@ -46,26 +46,26 @@ void main() {
       expect(FinancialAccess.canViewCost(_user(['CASHIER'])), isFalse);
     });
 
-    test('REPORTS_VIEW alone does not show cost', () {
-      expect(FinancialAccess.canViewCost(_user(['X'], ['REPORTS_VIEW'])), isFalse);
+    test('REPORTS_FINANCE_VIEW alone does not show cost', () {
+      expect(FinancialAccess.canViewCost(_user(['X'], ['REPORTS_FINANCE_VIEW'])), isFalse);
     });
   });
 
   group('managing is separate from viewing', () {
-    test('REPORTS_VIEW alone cannot add or edit expenses', () {
-      final viewer = _user(['ACCOUNTANT'], ['REPORTS_VIEW']);
+    test('REPORTS_FINANCE_VIEW alone cannot add or edit expenses', () {
+      final viewer = _user(['ACCOUNTANT'], ['REPORTS_FINANCE_VIEW']);
       expect(FinancialAccess.canManageExpenses(viewer), isFalse);
       expect(FinancialAccess.canManageOtherIncome(viewer), isFalse);
     });
 
-    test('EXPENSE_MANAGE can', () {
-      final u = _user(['ACCOUNTANT'], ['REPORTS_VIEW', 'EXPENSE_MANAGE']);
+    test('any one of create / edit / delete can', () {
+      final u = _user(['ACCOUNTANT'], ['REPORTS_FINANCE_VIEW', 'FINANCE_EXPENSES_CREATE', 'FINANCE_INCOME_DELETE']);
       expect(FinancialAccess.canManageExpenses(u), isTrue);
       expect(FinancialAccess.canManageOtherIncome(u), isTrue);
     });
 
-    test('EXPENSE_VIEW reads expenses without managing them', () {
-      final u = _user(['X'], ['EXPENSE_VIEW']);
+    test('FINANCE_EXPENSES_VIEW reads expenses without managing them', () {
+      final u = _user(['X'], ['FINANCE_EXPENSES_VIEW']);
       expect(FinancialAccess.canViewExpenses(u), isTrue);
       expect(FinancialAccess.canManageExpenses(u), isFalse);
     });

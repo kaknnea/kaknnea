@@ -9,6 +9,7 @@ import 'package:frontend_flutter_mobile_app/core/providers/currency_provider.dar
 import 'package:frontend_flutter_mobile_app/core/services/api_service.dart';
 import 'package:frontend_flutter_mobile_app/core/services/auth_service.dart';
 import 'package:frontend_flutter_mobile_app/features/shell/company_logo_avatar.dart';
+import 'package:frontend_flutter_mobile_app/features/pos/screens/store_settings_screen.dart';
 import 'package:frontend_flutter_mobile_app/features/shell/more_page.dart';
 import 'package:frontend_flutter_mobile_app/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -121,6 +122,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('"Company & store settings" is its own entry under Settings, for those who hold SETTINGS_MANAGE', (tester) async {
+    await _pump(tester, ['OWNER']);
+    await _expandAll(tester);
+    expect(find.text('Company & store settings'), findsOneWidget);
+    await tester.ensureVisible(find.text('Company & store settings'));
+    await tester.tap(find.text('Company & store settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StoreSettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('a cashier has no Settings menu, so no "Company & store settings" either', (tester) async {
+    await _pump(tester, ['CASHIER']);
+    await _expandAll(tester);
+    expect(_shown('Company & store settings'), isFalse);
+  });
+
   testWidgets('a system administrator sees user accounts, roles and settings, and nothing of the till or reports', (
     tester,
   ) async {
@@ -129,9 +146,12 @@ void main() {
     expect(find.text('Role'), findsOneWidget);
     expect(find.text('User Account'), findsOneWidget);
     expect(_shown('Settings'), isTrue);
-    for (final hidden in ['Shifts', 'Items', 'Customers', 'Reports', 'Inventory Management', 'Tables']) {
+    for (final hidden in ['Shifts', 'Customers', 'Reports', 'Inventory Management', 'Tables', 'Discounts']) {
       expect(_shown(hidden), isFalse, reason: hidden);
     }
+    // the system administrator holds the unit rights (V194), so the Items menu offers Units and nothing else
+    expect(_shown('Units'), isTrue);
+    expect(_shown('Add Item'), isFalse);
   });
 
   testWidgets('an accountant sees reports (cost included) and the valuation entry of Inventory only', (

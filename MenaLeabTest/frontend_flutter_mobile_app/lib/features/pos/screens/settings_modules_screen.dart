@@ -77,9 +77,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _phoneCtl;
   late final TextEditingController _websiteCtl;
   late final TextEditingController _menuBaseUrlCtl;
-  late final TextEditingController _printerNameCtl;
-  late final TextEditingController _printerTypeCtl;
-  late final TextEditingController _printerAddressCtl;
   late final TextEditingController _printerFooterCtl;
 
   bool _requireShiftForSales = false;
@@ -116,9 +113,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _phoneCtl = TextEditingController();
     _websiteCtl = TextEditingController();
     _menuBaseUrlCtl = TextEditingController();
-    _printerNameCtl = TextEditingController();
-    _printerTypeCtl = TextEditingController();
-    _printerAddressCtl = TextEditingController();
     _printerFooterCtl = TextEditingController();
     _globalTaxRateCtl = TextEditingController(text: '0');
     _pairingServerCtl = TextEditingController();
@@ -137,9 +131,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _phoneCtl.dispose();
     _websiteCtl.dispose();
     _menuBaseUrlCtl.dispose();
-    _printerNameCtl.dispose();
-    _printerTypeCtl.dispose();
-    _printerAddressCtl.dispose();
     _printerFooterCtl.dispose();
     _globalTaxRateCtl.dispose();
     _pairingServerCtl.dispose();
@@ -238,9 +229,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _phoneCtl.text = '${company['phone'] ?? ''}';
       _websiteCtl.text = '${company['website'] ?? ''}';
       _menuBaseUrlCtl.text = '${company['menuBaseUrl'] ?? ''}';
-      _printerNameCtl.text = '${printers['printerName'] ?? ''}';
-      _printerTypeCtl.text = '${printers['printerType'] ?? ''}';
-      _printerAddressCtl.text = '${printers['printerAddress'] ?? ''}';
       _printerFooterCtl.text = '${printers['invoiceFooter'] ?? ''}';
       _requireShiftForSales = general['requireShiftForSales'] as bool? ?? false;
       _showKhqr = general['showKhqr'] as bool? ?? false;
@@ -393,9 +381,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     setState(() => _savingPrinters = true);
     try {
       await service.updatePrinters({
-        'printerName': _printerNameCtl.text.trim(),
-        'printerType': _printerTypeCtl.text.trim(),
-        'printerAddress': _printerAddressCtl.text.trim(),
         'invoiceFooter': _printerFooterCtl.text.trim(),
       });
       _toast(l10n.settingsPrinters);
@@ -855,9 +840,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                     title: l10n.settingsPrinters,
                     icon: Icons.print_outlined,
                     children: [
-                      _textField(_printerNameCtl, l10n.formName),
-                      _textField(_printerTypeCtl, l10n.printerTransportType),
-                      _textField(_printerAddressCtl, l10n.printerIpAddress),
                       _textField(_printerFooterCtl, l10n.settingsReceiptFooter),
                       _saveButton(
                         l10n.settingsSavePrinters,

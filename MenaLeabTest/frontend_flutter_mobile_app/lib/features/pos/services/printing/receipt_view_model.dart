@@ -195,12 +195,16 @@ class KhrUsdExchangeDisplay {
 /// the thermal ESC/POS + bitmap pipeline ([EscPosReceiptBuilder]) all render
 /// from the *same* [ReceiptViewModel] instead of three independently
 /// formatted copies of the same receipt, so they can never drift apart.
+/// A header line, or null when it is missing or blank - a store with no tax-id line prints no line.
+String? nonBlankLine(String? v) => v == null || v.trim().isEmpty ? null : v.trim();
+
 class ReceiptViewModel {
   const ReceiptViewModel({
     required this.language,
     required this.businessName,
     this.address,
     this.phone,
+    this.taxIdLine,
     this.website,
     required this.invoiceNumber,
     required this.date,
@@ -247,6 +251,9 @@ class ReceiptViewModel {
   final String businessName;
   final String? address;
   final String? phone;
+
+  /// The store's tax-id line, printed under the phone; null (never an empty line) when the sale's store has none.
+  final String? taxIdLine;
 
   /// Website/link shown at the bottom of the receipt footer (Settings →
   /// Company Profile) — never rendered at all when null/empty (§ "Empty
@@ -579,6 +586,7 @@ class ReceiptViewModel {
       businessName: r.businessName ?? r.storeName ?? l10n.appName,
       address: r.address,
       phone: r.phone,
+      taxIdLine: nonBlankLine(r.taxIdLine),
       website: r.website,
       invoiceNumber: r.saleNumber ?? '#${r.saleId}',
       date: createdAtLocal != null
@@ -660,6 +668,7 @@ class ReceiptViewModel {
     String? businessName,
     String? businessAddress,
     String? businessPhone,
+    String? businessTaxIdLine,
     String? website,
     String? currency,
     String? footer,
@@ -688,6 +697,7 @@ class ReceiptViewModel {
       businessName: businessName ?? l10n.appName,
       address: businessAddress,
       phone: businessPhone,
+      taxIdLine: nonBlankLine(businessTaxIdLine),
       website: website,
       invoiceNumber: invoiceNumber ?? 'N/A',
       isBill: isBill,
@@ -783,6 +793,7 @@ class ReceiptViewModel {
     String? businessName,
     String? businessAddress,
     String? businessPhone,
+    String? businessTaxIdLine,
     String? website,
     String? currency,
     String? saleDate,
@@ -826,6 +837,7 @@ class ReceiptViewModel {
       businessName: businessName ?? l10n.appName,
       address: businessAddress,
       phone: businessPhone,
+      taxIdLine: nonBlankLine(businessTaxIdLine),
       website: website,
       invoiceNumber: invoiceNumber ?? 'N/A',
       discountAmount: discountAmount,

@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/store_scoped_reads.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -109,6 +112,21 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => CreateTable(initialTable: table)),
     );
+  }
+
+  /// Places a table that has no store in the store the app is working in (table management; owners and managers).
+  Future<void> _assignStore(RestaurantTable table) async {
+    final storeId = StoreScopedReads.currentStoreId;
+    if (storeId == null) return;
+    try {
+      await ref.read(apiServiceProvider).put<dynamic>('/api/tables/${table.id}/store', data: {'storeId': storeId});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.needsStoreAssigned)));
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: PosTheme.errorRed));
+    }
   }
 
   Future<void> _openTableQr(RestaurantTable table) async {
@@ -221,7 +239,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
             ),
           ],
         ),
-        body: SafeArea(
+        body: Column(children: [const CurrentStoreLine(), Expanded(child: SafeArea(
           child: state.when(
             data: (page) {
               final tables = page.content;
@@ -241,7 +259,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
             },
             error: (error, _) => _buildErrorState('$error'),
           ),
-        ),
+        ))]),
       ),
     );
   }
@@ -629,6 +647,12 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                   ],
                 ],
               ),
+              if (table.storeId == null && StoreScopedReads.currentStoreId != null)
+                TextButton(
+                  key: ValueKey('assign-store-${table.id}'),
+                  onPressed: () => _assignStore(table),
+                  child: Text(context.l10n.needsStoreAssignHere),
+                ),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: context.l10n.tableManagementGenerateQrTooltip,

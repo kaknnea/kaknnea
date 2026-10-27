@@ -12,7 +12,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/l10n_extensions.dart';
-import '../../../core/utils/permissions.dart';
+import '../../../core/utils/user_access.dart';
 
 class UserAccountScreen extends ConsumerStatefulWidget {
   const UserAccountScreen({super.key});
@@ -215,8 +215,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   bool _mayChange(UserAccountResponse user) {
     final access = ref.read(roleProvider).access;
     return ref.read(currentUserProvider) != null &&
-        Permissions.has(ref.read(currentUserProvider), 'ROLE_MANAGE') &&
-        Permissions.has(ref.read(currentUserProvider), 'USERS_MANAGE') &&
+        UserAccess.canAssignRoles(ref.read(currentUserProvider)) &&
         user.roles.every(access.canAssign) &&
         user.email.toLowerCase() != (ref.read(currentUserProvider)?.email ?? '').toLowerCase();
   }
@@ -578,27 +577,40 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
-                      children: user.roles
-                          .map(
-                            (r) => Chip(
-                              label: Text(
-                                r,
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: PosTheme.primaryGreen.withValues(
-                                alpha: 0.12,
-                              ),
+                      children: [
+                        ...user.roles.map(
+                          (r) => Chip(
+                            label: Text(
+                              r,
+                              style: const TextStyle(fontSize: 11),
                             ),
-                          )
-                          .toList(),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor: PosTheme.primaryGreen.withValues(
+                              alpha: 0.12,
+                            ),
+                          ),
+                        ),
+                        // "All stores" only when the server flags THIS account allStoresAccess (SYSTEM_GLOBAL_ACCESS) - never from a role name.
+                        if (user.allStoresAccess)
+                          Chip(
+                            key: ValueKey('store-badge-${user.id}'),
+                            avatar: const Icon(Icons.store_outlined, size: 14),
+                            label: Text(
+                              context.l10n.storeSwitcherAllStores,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              if (Permissions.has(ref.watch(currentUserProvider), 'ROLE_MANAGE'))
+              if (UserAccess.canAssignRoles(ref.watch(currentUserProvider)))
                 IconButton(
                   key: ValueKey('change-role-${user.id}'),
                   icon: const Icon(Icons.manage_accounts_outlined),

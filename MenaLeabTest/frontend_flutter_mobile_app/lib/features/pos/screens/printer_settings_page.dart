@@ -16,6 +16,8 @@ import '../services/printing/printer_permission.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/sample_receipt.dart';
 import '../services/printing/thermal_printer_service.dart';
+import '../services/printing/usb_printer_channel.dart';
+import '../services/printing/usb_printer_picker.dart';
 
 /// Settings → Printers for a phone: choose Bluetooth (Android only), Wi-Fi or
 /// the system print dialog, pick the paper width, save, and print a test.
@@ -34,6 +36,8 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
   String? _btName;
   final _host = TextEditingController();
   final _port = TextEditingController(text: '9100');
+  int? _usbVendorId;
+  int? _usbProductId;
   bool _reverseFeed = false;
 
   List<BluetoothInfo> _paired = const [];
@@ -44,6 +48,9 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
 
   /// Classic Bluetooth SPP printers cannot be reached from iOS.
   bool get _bluetoothAvailable => defaultTargetPlatform != TargetPlatform.iOS;
+
+  /// USB-OTG host mode is Android-only.
+  bool get _usbAvailable => UsbPrinterChannel.isSupported;
 
   @override
   void initState() {
@@ -66,12 +73,16 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
           config.transportType == PrinterTransportType.bluetooth &&
               !_bluetoothAvailable
           ? PrinterTransportType.network
+          : config.transportType == PrinterTransportType.usb && !_usbAvailable
+          ? PrinterTransportType.network
           : config.transportType;
       _paper = config.paperSize;
       _btAddress = config.bluetoothAddress;
       _btName = config.bluetoothName;
       _host.text = config.networkHost ?? '';
       _port.text = '${config.networkPort}';
+      _usbVendorId = config.usbVendorId;
+      _usbProductId = config.usbProductId;
       _reverseFeed = config.reverseFeedDots > 0;
       _loaded = true;
     });
@@ -85,6 +96,8 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
     bluetoothName: _btName,
     networkHost: _host.text.trim().isEmpty ? null : _host.text.trim(),
     networkPort: int.tryParse(_port.text.trim()) ?? 9100,
+    usbVendorId: _usbVendorId,
+    usbProductId: _usbProductId,
     // 96 dots is about 12 mm, the value the desktop app uses.
     reverseFeedDots: _reverseFeed ? 96 : 0,
   );
@@ -222,6 +235,12 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
                     icon: const Icon(Icons.bluetooth),
                     label: Text(l10n.mobilePrinterBluetooth),
                   ),
+                if (_usbAvailable)
+                  const ButtonSegment(
+                    value: PrinterTransportType.usb,
+                    icon: Icon(Icons.usb),
+                    label: Text('USB'),
+                  ),
                 ButtonSegment(
                   value: PrinterTransportType.network,
                   icon: const Icon(Icons.wifi),
@@ -251,6 +270,15 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
             ],
             const SizedBox(height: 16),
             if (_type == PrinterTransportType.bluetooth) ..._bluetooth(l10n),
+            if (_type == PrinterTransportType.usb && _usbAvailable)
+              UsbPrinterPicker(
+                vendorId: _usbVendorId,
+                productId: _usbProductId,
+                onSelected: (vid, pid) => setState(() {
+                  _usbVendorId = vid;
+                  _usbProductId = pid;
+                }),
+              ),
             if (_type == PrinterTransportType.network) ..._wifi(l10n),
             if (_type == PrinterTransportType.pdfDriver)
               Text(l10n.mobilePrinterSystemHint),

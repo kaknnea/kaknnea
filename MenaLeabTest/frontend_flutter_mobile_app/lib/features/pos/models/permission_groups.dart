@@ -9,29 +9,20 @@ class PermissionGroups {
   const PermissionGroups._();
 
   static const Set<String> _sale = {
-    'POS_SALE',
-    'PAYMENT_PROCESS',
     'VOID_SALE',
     'POS_REFUND',
     'DINING_SESSION_VIEW',
-    'DINING_SESSION_MANAGE',
     'RESERVATION_VIEW',
-    'RESERVATION_MANAGE',
     'DISCOUNT_APPLY',
     'DISCOUNT_OVER_LIMIT',
     'PRICE_OVERRIDE',
     'SHIFT_OPEN',
     'SHIFT_CLOSE',
     'CASH_EVENT',
-    'KITCHEN_OPERATE',
   };
 
   static const Set<String> _both = {
     'HELD_TICKET_RELEASE',
-    'CUSTOMER_MANAGE',
-    'CUSTOMER_VIEW',
-    'SHIFT_MANAGE',
-    'CUSTOMER_CREDIT_MANAGE',
   };
 
   static PermissionGroup of(final String permission) {

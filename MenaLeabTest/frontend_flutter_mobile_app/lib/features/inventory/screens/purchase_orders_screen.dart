@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -335,7 +336,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: SafeArea(
         child: state.when(
           data: (orders) {
             if (orders.isEmpty && _hasLoadedOnce) return _buildEmptyState();
@@ -347,7 +348,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
           },
           error: (e, _) => _buildErrorState('$e'),
         ),
-      ),
+      ))]),
     );
   }
 

@@ -338,10 +338,9 @@ void main() {
       }
     });
 
-    testWidgets('ACCOUNTANT: only More (no bar at all, one destination adds nothing)', (tester) async {
+    testWidgets('ACCOUNTANT: Receipts (the view-all / reprint-any rights open it, as in the POS app) and More, no till tabs', (tester) async {
       await pumpShell(tester, _user('ACCOUNTANT'));
-      expect(find.byType(NavigationBar), findsNothing);
-      expect(find.byType(MorePage), findsOneWidget);
+      expect(tabs(tester), {'Register': false, 'Tickets': false, 'Receipts': true, 'More': true});
     });
 
     testWidgets('SYSTEM_ADMIN: only More', (tester) async {
@@ -350,8 +349,15 @@ void main() {
       expect(find.byType(MorePage), findsOneWidget);
     });
 
-    testWidgets('a role edited to hold POS_SALE only: the three till tabs and More', (tester) async {
-      await pumpShell(tester, User(id: 3, email: 'x@k', fullName: 'X', roles: const ['CUSTOM'], permissions: const ['POS_SALE']));
+    testWidgets('a role edited to hold the till rights only (register, held tickets, receipts): the three till tabs and More', (tester) async {
+      await pumpShell(
+          tester,
+          User(
+              id: 3,
+              email: 'x@k',
+              fullName: 'X',
+              roles: const ['CUSTOM'],
+              permissions: const ['POS_REGISTER_VIEW', 'DINING_TICKETS_VIEW', 'POS_RECEIPTS_VIEW']));
       expect(tabs(tester), {'Register': true, 'Tickets': true, 'Receipts': true, 'More': true});
     });
   });

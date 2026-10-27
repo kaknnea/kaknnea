@@ -58,6 +58,23 @@ class IncomeReportScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
+        if (r.storeName != null && r.storeName!.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              l10n.reportStoreLine(r.storeName!),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+        if (r.companyWide != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              '${l10n.reportCompanyWideTitle}: ${l10n.profitOtherIncome} ${money(r.companyWide!.otherIncome)}',
+              key: const ValueKey('income-company-wide'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         LayoutBuilder(
           builder: (context, box) {
             final w = (box.maxWidth - 12) / 2;

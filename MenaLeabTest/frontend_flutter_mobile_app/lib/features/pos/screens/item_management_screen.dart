@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/store_picker_field.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -13,6 +14,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pos_filter_chip.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/widgets/pos_filter_dropdown.dart';
 import '../providers/product_provider.dart';
 import '../models/modifier_models.dart';
@@ -1213,6 +1215,17 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       // Blank is fine while Taxable is off (a rate can stay on file unused).
       final taxRatePercent = double.tryParse(_taxRateCtl.text.trim()) ?? 0;
       final stock = int.tryParse(_initialStockCtl.text) ?? 0;
+      // Opening stock of a NEW product goes to the store chosen in the app (a store the user is a member of).
+      final openingStoreId = widget.isEdit ? null : ref.read(selectedStoreIdProvider);
+      if (!widget.isEdit && _trackInventory && stock > 0 && openingStoreId == null) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(context.l10n.storeContextSelectFirst),
+              backgroundColor: PosTheme.errorRed),
+        );
+        return;
+      }
 
       final product = Product(
         id: widget.product?.id ?? 0,
@@ -1239,6 +1252,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         lowStockThreshold: (int.tryParse(_lowStockCtl.text) ?? 5).toDouble(),
         categoryId: _categoryId,
         stock: stock.toDouble(),
+        openingStockStoreId: openingStoreId,
         // This form has no UI for parent/variant — carry the existing
         // product's values through unchanged rather than dropping them,
         // which previously reset them to null (clearing the parent link)
@@ -1323,6 +1337,13 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         );
       }
     }
+  }
+
+  /// "Store: <name>" under Initial Stock of a new product: where the opening stock will go (the store chosen in the app).
+  String? _openingStoreHelper() {
+    if (widget.isEdit) return null;
+    final store = ref.watch(selectedStoreProvider);
+    return store == null ? null : context.l10n.storeContextBanner(store.name);
   }
 
   @override
@@ -1731,6 +1752,8 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       controller: _initialStockCtl,
                       decoration: InputDecoration(
                         labelText: context.l10n.itemManagementInitialStockLabel,
+                        // where a new product's opening stock will go: the store chosen in the app
+                        helperText: _openingStoreHelper(),
                         border: const OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
@@ -1750,6 +1773,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   ),
                 ],
               ),
+              if (!widget.isEdit) const StorePickerField(),
               const SizedBox(height: 8),
               SwitchListTile(
                 value: _purchasable,

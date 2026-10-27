@@ -90,6 +90,9 @@ class Product {
   final String? parentProductNameEn;
   final String? variantLabel;
   final double stock;
+
+  /// Create only: the store the opening stock goes to (sent as `storeId`). Null = let the server use the caller's own store.
+  final int? openingStockStoreId;
   final double? availableSaleQty;
   final bool outOfStock;
   final bool lowStock;
@@ -132,6 +135,7 @@ class Product {
     this.parentProductNameEn,
     this.variantLabel,
     this.stock = 0,
+    this.openingStockStoreId,
     this.availableSaleQty,
     this.outOfStock = false,
     this.lowStock = false,
@@ -226,6 +230,7 @@ class Product {
     // create form silently did nothing — every new product started at
     // zero stock regardless of what was typed here.
     'initialStock': stock,
+    if (openingStockStoreId != null) 'storeId': openingStockStoreId,
     if (parentProductId != null) 'parentProductId': parentProductId,
     if (saleUnitId != null) 'saleUnitId': saleUnitId,
     if (purchaseUnitId != null) 'purchaseUnitId': purchaseUnitId,

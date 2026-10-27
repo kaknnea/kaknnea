@@ -900,7 +900,49 @@ class AmountBucket {
 ///   net margin %      = net profit / total income
 ///
 /// Purchases are not here: stock bought reaches profit only through COGS.
+/// The figures of one store, or of the company-wide rows (no store tag, never allocated), inside a profit and loss or income report.
+class ProfitLossSection {
+  final int? storeId;
+  final String storeName;
+  final double salesRevenue;
+  final double cogs;
+  final double otherIncome;
+  final double expenses;
+  final double operatingExpenses;
+  final double netProfit;
+
+  const ProfitLossSection({
+    this.storeId,
+    this.storeName = '',
+    this.salesRevenue = 0,
+    this.cogs = 0,
+    this.otherIncome = 0,
+    this.expenses = 0,
+    this.operatingExpenses = 0,
+    this.netProfit = 0,
+  });
+
+  factory ProfitLossSection.fromJson(Map<String, dynamic> json) => ProfitLossSection(
+        storeId: (json['storeId'] as num?)?.toInt(),
+        storeName: json['storeName'] as String? ?? '',
+        salesRevenue: _num(json['salesRevenue']),
+        cogs: _num(json['cogs']),
+        otherIncome: _num(json['otherIncome']),
+        expenses: _num(json['expenses']),
+        operatingExpenses: _num(json['operatingExpenses']),
+        netProfit: _num(json['netProfit']),
+      );
+}
+
 class ProfitLossReport {
+  /// The store this report is for; null = every store together (or a one-store shop).
+  final String? storeName;
+
+  /// Rows with no store tag, apart from the store's figures; null in a one-store shop.
+  final ProfitLossSection? companyWide;
+
+  /// The combined view's breakdown, one section per store; empty for one store's report and in a one-store shop.
+  final List<ProfitLossSection> byStore;
   final double salesRevenue;
   final double refundedRevenue;
   final double taxCollected;
@@ -927,6 +969,9 @@ class ProfitLossReport {
   final List<AmountBucket> expenseByCategory;
 
   const ProfitLossReport({
+    this.storeName,
+    this.companyWide,
+    this.byStore = const [],
     this.salesRevenue = 0,
     this.refundedRevenue = 0,
     this.taxCollected = 0,
@@ -953,6 +998,13 @@ class ProfitLossReport {
   factory ProfitLossReport.fromJson(Map<String, dynamic> json) {
     final t = (json['totals'] as Map<String, dynamic>?) ?? const {};
     return ProfitLossReport(
+      storeName: json['storeName'] as String?,
+      companyWide: json['companyWide'] is Map<String, dynamic>
+          ? ProfitLossSection.fromJson(json['companyWide'] as Map<String, dynamic>)
+          : null,
+      byStore: (json['byStore'] as List<dynamic>? ?? const [])
+          .map((e) => ProfitLossSection.fromJson(e as Map<String, dynamic>))
+          .toList(),
       salesRevenue: _num(t['salesRevenue']),
       refundedRevenue: _num(t['refundedRevenue']),
       taxCollected: _num(t['taxCollected']),
@@ -1116,6 +1168,9 @@ class IncomeRow {
 
 /// Sales revenue and other income, kept apart — `GET /api/reports/income`.
 class IncomeReport {
+  /// The store this report is for (null = every store / a one-store shop) and the company-wide other income, apart from it.
+  final String? storeName;
+  final ProfitLossSection? companyWide;
   final double salesRevenue;
   final double otherIncome;
   final double totalIncome;
@@ -1134,6 +1189,8 @@ class IncomeReport {
   final double creditSalesRevenue;
 
   const IncomeReport({
+    this.storeName,
+    this.companyWide,
     this.immediatePayments = 0,
     this.creditRepayments = 0,
     this.refundsPaid = 0,
@@ -1154,6 +1211,10 @@ class IncomeReport {
     final t = (json['totals'] as Map<String, dynamic>?) ?? const {};
     final c = (json['collectionTotals'] as Map<String, dynamic>?) ?? const {};
     return IncomeReport(
+      storeName: json['storeName'] as String?,
+      companyWide: json['companyWide'] is Map<String, dynamic>
+          ? ProfitLossSection.fromJson(json['companyWide'] as Map<String, dynamic>)
+          : null,
       immediatePayments: _num(c['immediatePayments']),
       creditRepayments: _num(c['creditRepayments']),
       refundsPaid: _num(c['refundsPaid']),

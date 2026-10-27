@@ -9,6 +9,9 @@ class ReceiptResponse {
   final String? website;
   final String? currency;
   final String? footer;
+
+  /// The store's tax-id line for the header; null when the sale's store has none.
+  final String? taxIdLine;
   final int saleId;
   final String? saleNumber;
   final int? shiftId;
@@ -79,6 +82,7 @@ class ReceiptResponse {
     this.website,
     this.currency,
     this.footer,
+    this.taxIdLine,
     required this.saleId,
     this.saleNumber,
     this.shiftId,
@@ -129,6 +133,7 @@ class ReceiptResponse {
       website: json['website'] as String?,
       currency: json['currency'] as String?,
       footer: json['footer'] as String?,
+      taxIdLine: json['taxIdLine'] as String?,
       saleId: (json['saleId'] as num?)?.toInt() ?? 0,
       saleNumber: json['saleNumber'] as String?,
       shiftId: (json['shiftId'] as num?)?.toInt(),

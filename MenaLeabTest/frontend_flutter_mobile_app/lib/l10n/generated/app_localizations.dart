@@ -11764,6 +11764,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'By {user}, approved by {approver}'**
   String receiptVoidedBy(String user, String approver);
+
+  /// No description provided for @needsStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a store'**
+  String get needsStoreTitle;
+
+  /// No description provided for @needsStoreIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These were created before their store was known. Choose a store for each one; nothing here is ever voided automatically.'**
+  String get needsStoreIntro;
+
+  /// No description provided for @needsStoreTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Open tickets'**
+  String get needsStoreTickets;
+
+  /// No description provided for @needsStoreTables.
+  ///
+  /// In en, this message translates to:
+  /// **'Tables'**
+  String get needsStoreTables;
+
+  /// No description provided for @needsStoreReservations.
+  ///
+  /// In en, this message translates to:
+  /// **'Reservations'**
+  String get needsStoreReservations;
+
+  /// No description provided for @needsStoreEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needs a store.'**
+  String get needsStoreEmpty;
+
+  /// No description provided for @needsStoreAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign store'**
+  String get needsStoreAssign;
+
+  /// No description provided for @needsStoreChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a store'**
+  String get needsStoreChoose;
+
+  /// No description provided for @needsStoreAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Store assigned'**
+  String get needsStoreAssigned;
+
+  /// No description provided for @needsStoreOverdueHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h without a store'**
+  String needsStoreOverdueHours(int hours);
+
+  /// No description provided for @needsStoreAssignHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign to this store'**
+  String get needsStoreAssignHere;
+
+  /// No description provided for @needsStoreLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the list.'**
+  String get needsStoreLoadFailed;
+
+  /// No description provided for @storeSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company & store settings'**
+  String get storeSettingsTitle;
+
+  /// No description provided for @storeSettingsCompanySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get storeSettingsCompanySection;
+
+  /// No description provided for @storeSettingsCompanyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'These values apply to every store that has not set its own.'**
+  String get storeSettingsCompanyHint;
+
+  /// No description provided for @storeSettingsThisStore.
+  ///
+  /// In en, this message translates to:
+  /// **'This store: {name}'**
+  String storeSettingsThisStore(String name);
+
+  /// No description provided for @storeSettingsInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Company value: {value}'**
+  String storeSettingsInherited(String value);
+
+  /// No description provided for @storeSettingsOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'This store\'s own value'**
+  String get storeSettingsOwn;
+
+  /// No description provided for @storeSettingsUseCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Use company value'**
+  String get storeSettingsUseCompany;
+
+  /// No description provided for @storeSettingsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get storeSettingsSave;
+
+  /// No description provided for @storeSettingsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get storeSettingsSaved;
+
+  /// No description provided for @storeSettingsChooseStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the store you are working in first.'**
+  String get storeSettingsChooseStore;
+
+  /// No description provided for @storeSettingsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load or save the settings.'**
+  String get storeSettingsLoadFailed;
+
+  /// No description provided for @storeSettingsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get storeSettingsOn;
+
+  /// No description provided for @storeSettingsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get storeSettingsOff;
+
+  /// No description provided for @storeSettingDiscountLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount without approval (%)'**
+  String get storeSettingDiscountLimit;
+
+  /// No description provided for @storeSettingCashOutLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash-out without approval'**
+  String get storeSettingCashOutLimit;
+
+  /// No description provided for @storeSettingRefundLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash refund without approval'**
+  String get storeSettingRefundLimit;
+
+  /// No description provided for @storeSettingAlertHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours before an unplaced ticket is highlighted'**
+  String get storeSettingAlertHours;
+
+  /// No description provided for @storeSettingStaleTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes before an abandoned held ticket is released'**
+  String get storeSettingStaleTimeout;
+
+  /// No description provided for @storeSettingRequireShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Require an open shift for sales'**
+  String get storeSettingRequireShift;
+
+  /// No description provided for @storeSettingDisplayName.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: shop name'**
+  String get storeSettingDisplayName;
+
+  /// No description provided for @storeSettingAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: address'**
+  String get storeSettingAddress;
+
+  /// No description provided for @storeSettingPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: phone'**
+  String get storeSettingPhone;
+
+  /// No description provided for @storeSettingTaxIdLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: tax id line'**
+  String get storeSettingTaxIdLine;
+
+  /// No description provided for @storeSettingFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: footer text'**
+  String get storeSettingFooter;
+
+  /// No description provided for @settingsLimitsMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval limits are company settings. Change them in Company & store settings.'**
+  String get settingsLimitsMoved;
+
+  /// No description provided for @storeSettingInvoicePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Document number prefix'**
+  String get storeSettingInvoicePrefix;
+
+  /// No description provided for @storeSettingInvoicePrefixHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. A- gives A-00001. Only new documents use it; documents already issued keep their numbers.'**
+  String get storeSettingInvoicePrefixHint;
+
+  /// No description provided for @storeSettingsNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get storeSettingsNotSet;
+
+  /// No description provided for @storeSettingsNotSetPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set (standard number format)'**
+  String get storeSettingsNotSetPrefix;
+
+  /// No description provided for @financeStoreField.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get financeStoreField;
+
+  /// No description provided for @financeCompanyWideOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Company-wide (not allocated)'**
+  String get financeCompanyWideOption;
+
+  /// No description provided for @reportStoreLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Store: {name}'**
+  String reportStoreLine(String name);
+
+  /// No description provided for @reportCompanyWideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company-wide (not allocated)'**
+  String get reportCompanyWideTitle;
+
+  /// No description provided for @reportByStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'By store'**
+  String get reportByStoreTitle;
+
+  /// No description provided for @storeSwitcherAllStores.
+  ///
+  /// In en, this message translates to:
+  /// **'All stores'**
+  String get storeSwitcherAllStores;
 }
 
 class _AppLocalizationsDelegate

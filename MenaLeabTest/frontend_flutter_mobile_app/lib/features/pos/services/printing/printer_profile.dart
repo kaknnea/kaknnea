@@ -26,9 +26,10 @@ enum PrinterPaperSize {
 
 /// How the app reaches the physical printer on a phone. [pdfDriver] hands a
 /// PDF to the system print dialog (any printer the phone can already print
-/// to). [bluetooth] (Android only) and [network] (Wi-Fi, raw TCP port 9100)
-/// send raw ESC/POS bytes straight to a thermal printer.
-enum PrinterTransportType { pdfDriver, bluetooth, network }
+/// to). [bluetooth] (Android only), [usb] (Android USB-OTG only) and
+/// [network] (Wi-Fi, raw TCP port 9100) send raw ESC/POS bytes straight to a
+/// thermal printer.
+enum PrinterTransportType { pdfDriver, bluetooth, network, usb }
 
 /// A saved printer configuration, persisted in Settings.
 class PrinterConfig {
@@ -41,6 +42,8 @@ class PrinterConfig {
     this.bluetoothName,
     this.networkHost,
     this.networkPort = 9100,
+    this.usbVendorId,
+    this.usbProductId,
     this.reverseFeedDots = 0,
   });
 
@@ -60,6 +63,10 @@ class PrinterConfig {
   final String? bluetoothName;
   final String? networkHost;
   final int networkPort;
+
+  /// USB-OTG printer identity; null matches the first USB printer found.
+  final int? usbVendorId;
+  final int? usbProductId;
 
   /// Dots of paper pulled back into the printer (`ESC j`) before printing, to
   /// trim the blank gap at the top. 0 turns it off. Off by default on phones:
@@ -82,6 +89,8 @@ class PrinterConfig {
     bluetoothName: json['bluetoothName'] as String?,
     networkHost: json['networkHost'] as String?,
     networkPort: (json['networkPort'] as num?)?.toInt() ?? 9100,
+    usbVendorId: (json['usbVendorId'] as num?)?.toInt(),
+    usbProductId: (json['usbProductId'] as num?)?.toInt(),
     reverseFeedDots: (json['reverseFeedDots'] as num?)?.toInt() ?? 0,
   );
 
@@ -94,6 +103,8 @@ class PrinterConfig {
     if (bluetoothName != null) 'bluetoothName': bluetoothName,
     if (networkHost != null) 'networkHost': networkHost,
     'networkPort': networkPort,
+    if (usbVendorId != null) 'usbVendorId': usbVendorId,
+    if (usbProductId != null) 'usbProductId': usbProductId,
     'reverseFeedDots': reverseFeedDots,
   };
 
@@ -106,6 +117,8 @@ class PrinterConfig {
     String? bluetoothName,
     String? networkHost,
     int? networkPort,
+    int? usbVendorId,
+    int? usbProductId,
     int? reverseFeedDots,
   }) => PrinterConfig(
     transportType: transportType ?? this.transportType,
@@ -116,6 +129,8 @@ class PrinterConfig {
     bluetoothName: bluetoothName ?? this.bluetoothName,
     networkHost: networkHost ?? this.networkHost,
     networkPort: networkPort ?? this.networkPort,
+    usbVendorId: usbVendorId ?? this.usbVendorId,
+    usbProductId: usbProductId ?? this.usbProductId,
     reverseFeedDots: reverseFeedDots ?? this.reverseFeedDots,
   );
 

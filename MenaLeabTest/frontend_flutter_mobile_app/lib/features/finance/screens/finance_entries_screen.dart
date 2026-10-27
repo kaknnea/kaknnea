@@ -314,6 +314,7 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
             r.categoryName(khmer: khmer),
             r.date,
             r.paymentMethod.replaceAll('_', ' '),
+            if (r.companyWide) l10n.financeCompanyWideOption else if (r.storeName.isNotEmpty) r.storeName,
             if (r.payerName.isNotEmpty) r.payerName,
             if (r.reference.isNotEmpty) r.reference,
             if (!r.isApproved) l10n.financeStatusDraft,

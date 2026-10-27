@@ -123,6 +123,10 @@ class RestaurantTable {
   /// backend last returned from `/api/tables` or `/api/tables/{id}`.
   final String? qrToken;
 
+  /// The store this table belongs to (V177); null until a manager places it.
+  final int? storeId;
+  final String? storeName;
+
   RestaurantTable({
     required this.id,
     required this.tableNumber,
@@ -135,6 +139,8 @@ class RestaurantTable {
     this.section,
     this.notes,
     this.qrToken,
+    this.storeId,
+    this.storeName,
   });
 
   /// Helper to copy with minimal fields; used when only tableName is known.
@@ -150,6 +156,8 @@ class RestaurantTable {
     String? section,
     String? notes,
     String? qrToken,
+    int? storeId,
+    String? storeName,
   }) {
     return RestaurantTable(
       id: id ?? this.id,
@@ -163,6 +171,8 @@ class RestaurantTable {
       section: section ?? this.section,
       notes: notes ?? this.notes,
       qrToken: qrToken ?? this.qrToken,
+      storeId: storeId ?? this.storeId,
+      storeName: storeName ?? this.storeName,
     );
   }
 
@@ -191,6 +201,8 @@ class RestaurantTable {
       section: json['section'] as String?,
       notes: json['notes'] as String?,
       qrToken: json['qrToken'] as String?,
+      storeId: (json['storeId'] as num?)?.toInt(),
+      storeName: json['storeName'] as String?,
     );
   }
 
@@ -231,12 +243,16 @@ class TableCreateRequest {
   final String? section;
   final String? notes;
 
+  /// The table's store; when left out the server uses the caller's own store.
+  final int? storeId;
+
   TableCreateRequest({
     required this.tableNumber,
     this.displayName,
     required this.capacity,
     this.section,
     this.notes,
+    this.storeId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -245,6 +261,7 @@ class TableCreateRequest {
     'capacity': capacity,
     if (section != null) 'section': section,
     if (notes != null) 'notes': notes,
+    if (storeId != null) 'storeId': storeId,
   };
 }
 

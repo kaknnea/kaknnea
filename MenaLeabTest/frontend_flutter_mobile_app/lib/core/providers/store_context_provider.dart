@@ -7,10 +7,12 @@
 // provider watches [selectedStoreIdProvider] / [sessionUserIdProvider], so nothing of a previous user or store survives.
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/permitted_store.dart';
 import '../services/api_service.dart';
 import '../services/store_context_service.dart';
+import '../services/store_scoped_reads.dart';
 import 'auth_provider.dart';
 
 enum StoreContextStatus {
@@ -112,6 +114,13 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
     if (userId != null) load();
   }
 
+  /// Whatever the state becomes, the store-scoped reads (reports, receipts, lists) follow the selected store.
+  @override
+  set state(final StoreContextState value) {
+    super.state = value;
+    StoreScopedReads.chosenStoreId = value.isReady ? value.selectedId : null;
+  }
+
   final StoreContextService _service;
   final int? _userId;
   Future<StoreRevalidation>? _revalidating;
@@ -130,7 +139,14 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
     try {
       final stores = await _service.fetchMyStores();
       if (!mounted) return;
-      _apply(stores, preferId: state.selectedId);
+      // the store chosen in this session, else the one used last time (when it is still one of the user's stores)
+      var prefer = state.selectedId;
+      if (prefer == null && stores.length > 1) {
+        final last = await _lastUsedStoreId();
+        if (!mounted) return;
+        if (last != null && stores.any((s) => s.id == last)) prefer = last;
+      }
+      _apply(stores, preferId: prefer);
     } catch (error) {
       if (!mounted) return;
       _fail(error);
@@ -146,6 +162,32 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
       stores: state.stores,
       selectedId: storeId,
     );
+    _rememberStore(storeId);
+  }
+
+  // per user: another account on the same device never inherits this one's store
+  String get _lastStoreKey => 'last_used_store_id_${_userId ?? 0}';
+
+  Future<int?> _lastUsedStoreId() async {
+    try {
+      return (await SharedPreferences.getInstance()).getInt(_lastStoreKey);
+    } catch (_) {
+      return null; // no storage (tests, private mode): simply no default
+    }
+  }
+
+  Future<void> _rememberStore(final int storeId) async {
+    try {
+      await (await SharedPreferences.getInstance()).setInt(_lastStoreKey, storeId);
+    } catch (_) {
+      // a store that cannot be remembered is not an error
+    }
+  }
+
+  @override
+  void dispose() {
+    StoreScopedReads.chosenStoreId = null;
+    super.dispose();
   }
 
   /// A store-dependent request came back 403. Re-reads the memberships ONCE (concurrent callers share the same
@@ -232,6 +274,15 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
     return null;
   }
 }
+
+/// "All stores" on the report screens (an all-stores user only): the reports are the combined view with their per-store breakdown, while
+/// every other screen stays on the selected store. Choosing a store (the switcher) turns it off. It follows [StoreScopedReads.allStoresView].
+final StateProvider<bool> allStoresViewProvider = StateProvider<bool>((final ref) {
+  ref.watch(sessionUserIdProvider); // a new session starts on the selected store
+  StoreScopedReads.allStoresView = false;
+  ref.listenSelf((_, final next) => StoreScopedReads.allStoresView = next);
+  return false;
+});
 
 /// The id of the signed-in user, or null. Providers that hold user- or store-specific data watch it so they are
 /// rebuilt empty on logout, on a 401 logout and on an account switch.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
@@ -197,7 +198,7 @@ class _HeldTicketsPageState extends ConsumerState<HeldTicketsPage> {
           ),
         ),
       ),
-      body: loading
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _refresh,
@@ -249,7 +250,7 @@ class _HeldTicketsPageState extends ConsumerState<HeldTicketsPage> {
                         ],
                       ],
                     ),
-            ),
+            ))]),
     );
   }
 }

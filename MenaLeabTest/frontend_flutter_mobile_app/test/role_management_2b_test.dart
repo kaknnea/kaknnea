@@ -28,6 +28,7 @@ final _permissions = [
   _p(3, 'SHIFT_MANAGE'),
   _p(4, 'SETTINGS_MANAGE'),
   _p(5, 'ROLE_MANAGE'),
+  _p(6, 'HELD_TICKET_RELEASE'),
 ];
 
 RoleModel _role(int id, String name, List<PermissionModel> p) => RoleModel(id: id, name: name, permissions: p);
@@ -119,6 +120,9 @@ void main() {
       expect(find.byKey(const ValueKey('role-locked-banner')), findsOneWidget);
       expect(find.text(_l10n.roleLockedOwner), findsOneWidget);
       for (final p in _permissions) {
+        // the editor is a lazy list: scroll the switch into view before looking for it
+        await tester.scrollUntilVisible(find.byKey(ValueKey('permission-switch-${p.name}')), 80,
+            scrollable: find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)).first);
         expect(find.byKey(ValueKey('permission-switch-${p.name}')), findsOneWidget);
         expect(_switchEnabled(tester, p.name), isFalse, reason: p.name);
       }
@@ -163,10 +167,11 @@ void main() {
       final mgmtY = tester.getTopLeft(find.byKey(const ValueKey('permission-group-management'))).dy;
       final bothY = tester.getTopLeft(find.byKey(const ValueKey('permission-group-both'))).dy;
       expect(saleY < mgmtY && mgmtY < bothY, isTrue);
-      // CASH_EVENT is a sale permission, SETTINGS_MANAGE management, SHIFT_MANAGE both
+      // CASH_EVENT is a sale permission, SETTINGS_MANAGE and SHIFT_MANAGE management, HELD_TICKET_RELEASE both
       expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-CASH_EVENT'))).dy, lessThan(mgmtY));
       expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-SETTINGS_MANAGE'))).dy, greaterThan(mgmtY));
-      expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-SHIFT_MANAGE'))).dy, greaterThan(bothY));
+      expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-SHIFT_MANAGE'))).dy, lessThan(bothY));
+      expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-HELD_TICKET_RELEASE'))).dy, greaterThan(bothY));
 
       expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('permission-switch-POS_SALE'))).value, isTrue);
       expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('permission-switch-CASH_EVENT'))).value, isFalse);
@@ -270,6 +275,14 @@ void main() {
       expect(find.widgetWithText(DropdownMenuItem<String>, 'SYSTEM_ADMIN'), findsNothing, reason: 'SYSTEM_ADMIN cannot be given');
     });
 
+    testWidgets('the "All stores" badge follows the account\'s own allStoresAccess flag, never its role name', (tester) async {
+      await pumpUsers(tester, owner, _ownerAccess);
+      expect(find.byKey(const ValueKey('store-badge-1')), findsOneWidget, reason: 'flagged by the server');
+      expect(find.descendant(of: find.byKey(const ValueKey('store-badge-1')), matching: find.text('All stores')), findsOneWidget);
+      expect(find.byKey(const ValueKey('store-badge-2')), findsNothing, reason: 'SYSTEM_ADMIN without the flag');
+      expect(find.byKey(const ValueKey('store-badge-3')), findsNothing, reason: 'CASHIER without the flag');
+    });
+
     testWidgets('choose a role -> a confirmation names both roles -> confirm calls the server once with the reason', (tester) async {
       await pumpUsers(tester, sysAdmin, _sysAdminAccess);
       await tester.tap(find.byKey(const ValueKey('change-role-3')));
@@ -325,7 +338,7 @@ class _FakeUsers extends UserAccountService {
   Object? error;
   @override
   Future<List<UserAccountResponse>> listUsers() async => [
-        UserAccountResponse(id: 1, email: 'owner@kaknnea.local', fullName: 'The Owner', active: true, roles: const ['OWNER']),
+        UserAccountResponse(id: 1, email: 'owner@kaknnea.local', fullName: 'The Owner', active: true, roles: const ['OWNER'], allStoresAccess: true),
         UserAccountResponse(id: 2, email: 'sysadmin@kaknnea.local', fullName: 'Sys Admin', active: true, roles: const ['SYSTEM_ADMIN']),
         UserAccountResponse(id: 3, email: 'cara@kaknnea.local', fullName: 'Cara Cashier', active: true, roles: const ['CASHIER']),
       ];

@@ -40,7 +40,7 @@ import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/receipt_models.dart';
 import '../models/payment_models.dart' show PaymentMethodX;
-import 'printing/escpos_receipt_builder.dart' show thermalCutBytes;
+import 'printing/escpos_receipt_builder.dart' show thermalCutBytes, bandedImageRaster;
 import 'printing/khmer_pdf_font.dart';
 import 'printing/printer_pdf_format.dart';
 import 'printing/printer_profile.dart';
@@ -454,7 +454,7 @@ class PrintService {
         ),
         paperSize,
       );
-      bytes += generator.imageRaster(image, align: PosAlign.center);
+      bytes += bandedImageRaster(generator, image, align: PosAlign.center);
     } else {
       void line(
         String text, {
@@ -794,7 +794,7 @@ class PrintService {
         ),
         paperSize,
       );
-      bytes += generator.imageRaster(image, align: PosAlign.left);
+      bytes += bandedImageRaster(generator, image, align: PosAlign.left);
     } else {
       void line(
         String text, {
@@ -1497,6 +1497,16 @@ class PrintService {
         if (r.phone != null && r.phone!.isNotEmpty)
           _clipped(
             labels.telFormat(r.phone!),
+            pw.TextStyle(
+              fontSize: t.businessInfo,
+              fontWeight: _weightFor(PrintTextRole.address),
+              color: _grey,
+            ),
+            textAlign: pw.TextAlign.center,
+          ),
+        if (r.taxIdLine != null)
+          _clipped(
+            r.taxIdLine!,
             pw.TextStyle(
               fontSize: t.businessInfo,
               fontWeight: _weightFor(PrintTextRole.address),

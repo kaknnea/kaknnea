@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../config/app_version.dart';
+import 'store_scoped_reads.dart';
 
 /// ONLINE: thin wrapper around Dio that every Api***Service in the app calls
 /// to talk to the backend over HTTP (get/post/put/patch/delete/download/
@@ -106,6 +107,8 @@ class ApiService {
               if (token != null) {
                 options.headers['Authorization'] = 'Bearer $token';
               }
+              // Store-scoped reads (reports, receipts, shift and purchasing lists) say which store they are for.
+              StoreScopedReads.addTo(options);
               handler.next(options);
             },
         onError:

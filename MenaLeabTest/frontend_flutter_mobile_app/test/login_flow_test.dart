@@ -9,6 +9,8 @@ import 'package:frontend_flutter_mobile_app/features/shell/app_shell.dart';
 import 'package:frontend_flutter_mobile_app/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fixtures/role_permissions.dart';
+
 Widget _wrap(Widget child) => ProviderScope(
   child: MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -42,7 +44,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         currentUserProvider.overrideWithValue(const User(
-          id: 1, email: 'c@k', fullName: 'C', roles: ['CASHIER'], permissions: ['POS_SALE'])),
+          id: 1, email: 'c@k', fullName: 'C', roles: ['CASHIER'], permissions: kCashierPermissions)),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

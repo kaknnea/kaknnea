@@ -1,4 +1,6 @@
+import '../../core/widgets/store_switcher.dart';
 import 'package:flutter/material.dart';
+import '../pos/screens/needs_store_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers/auth_provider.dart';
@@ -29,6 +31,7 @@ import '../pos/screens/modifier_management.dart';
 import '../pos/screens/order_audit_log_screen.dart';
 import '../pos/screens/permission_screen.dart';
 import '../pos/screens/pos_settings_screen.dart';
+import '../pos/screens/store_settings_screen.dart';
 import '../pos/screens/printer_settings_page.dart';
 import '../pos/screens/reservation_list_screen.dart';
 import '../pos/screens/rewards_management_screen.dart';
@@ -114,7 +117,7 @@ class MorePage extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.mobileNavMore)),
+      appBar: AppBar(title: Text(l10n.mobileNavMore), actions: const [StoreSwitcher(), SizedBox(width: 8)]),
       body: ListView(
         children: [
           ListTile(
@@ -133,6 +136,8 @@ class MorePage extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          // the store switcher (several stores only): the current store for every screen
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: StoreSwitcher())),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.language),
@@ -164,6 +169,7 @@ class MorePage extends ConsumerWidget {
           ...group(Icons.table_restaurant_outlined, l10n.navTables, [
             (l10n.posDrawerTableList, 'tables', const TableManagementScreen()),
             (l10n.navReservations, 'reservations', const ReservationListScreen()),
+            (l10n.needsStoreTitle, 'needs-store', const NeedsStoreScreen()),
           ]),
           ...group(Icons.sell_outlined, l10n.navItems, [
             (l10n.posDrawerItemList, 'items', const ItemManagementScreen()),
@@ -206,6 +212,7 @@ class MorePage extends ConsumerWidget {
           ...group(Icons.settings_outlined, l10n.navSettings, [
             (l10n.settingsTitle, 'settings', const SettingsModulesScreen()),
             (l10n.settingsPosSettings, 'settings', const PosSettingsScreen()),
+            (l10n.storeSettingsTitle, 'settings', const StoreSettingsScreen()),
           ]),
           // Every signed-in user: their own account and password, appearance, and this device's printer. Company, store,
           // limits, roles and modules stay behind SETTINGS_MANAGE in the Settings menu above.

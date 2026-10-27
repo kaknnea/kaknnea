@@ -481,6 +481,15 @@ class ReceiptContent extends StatelessWidget {
               boost: false,
             ),
           ),
+        if (receipt.taxIdLine != null)
+          Center(
+            child: _Text(
+              receipt.taxIdLine!,
+              t.businessInfo,
+              bold: PrintTextRole.address.isBold,
+              boost: false,
+            ),
+          ),
         const _Spacer(3),
         _dashed,
         const _Spacer(5),

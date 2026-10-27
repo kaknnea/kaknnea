@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import static org.hamcrest.Matchers.nullValue;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties")
 // a seeded owner: the settings audit log needs a real acting user
 @WithMockUser(username = "owner@kaknnea.local", authorities = {"ROLE_OWNER", "PERM_SETTINGS_MANAGE"})

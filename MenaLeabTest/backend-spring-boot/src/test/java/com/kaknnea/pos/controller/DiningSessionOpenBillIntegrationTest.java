@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import com.kaknnea.pos.domain.BusinessSettings;
 import com.kaknnea.pos.domain.Category;
 import com.kaknnea.pos.domain.Customer;
@@ -53,6 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties")
 class DiningSessionOpenBillIntegrationTest {
 

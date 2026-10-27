@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties")
 class DeliveryNoteControllerIntegrationTest {
 

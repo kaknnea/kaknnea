@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -44,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties")
 @WithMockUser(username = "cashier@kaknnea.local", authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
 class WaiterQrOrderStockCheckIntegrationTest {

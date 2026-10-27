@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -62,6 +63,7 @@ import org.springframework.web.socket.WebSocketSession;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties")
 class MultiStoreStep8IntegrationTest {
 

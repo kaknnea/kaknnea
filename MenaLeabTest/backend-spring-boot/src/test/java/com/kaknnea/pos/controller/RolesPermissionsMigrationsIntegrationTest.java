@@ -1279,7 +1279,7 @@ class RolesPermissionsMigrationsIntegrationTest {
 
     @Test
     void securitySettingsHaveSafeDefaults() {
-        assertEquals("AUDIT", setting("security.enforcement_mode"));
+        assertEquals("ENFORCE", setting("security.enforcement_mode"));
         assertEquals("10", setting("security.discount_limit_percent"));
         assertTrue(new java.math.BigDecimal(setting("security.cash_event_limit")).signum() > 0);
     }

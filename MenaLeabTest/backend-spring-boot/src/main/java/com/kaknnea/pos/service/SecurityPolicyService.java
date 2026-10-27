@@ -27,9 +27,9 @@ public class SecurityPolicyService {
         return v.isEmpty() ? null : v.get(0);
     }
 
-    /** AUDIT unless the setting says ENFORCE exactly: a missing or odd value never turns enforcement on by accident. */
+    /** ENFORCE unless the setting says AUDIT exactly: a missing or odd value never relaxes enforcement by accident. */
     public Mode mode() {
-        return "ENFORCE".equalsIgnoreCase(setting(KEY_MODE)) ? Mode.ENFORCE : Mode.AUDIT;
+        return "AUDIT".equalsIgnoreCase(setting(KEY_MODE)) ? Mode.AUDIT : Mode.ENFORCE;
     }
 
     /** The store of the current request (bound device / single store); null when unclear. Resolved lazily: the resolver reaches PolicyGate, which reaches this class. */

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties")
 @WithMockUser(
         username = SalesReportSaleTimeCostIntegrationTest.CASHIER,

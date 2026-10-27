@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -62,6 +63,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties",
         properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 class DailyReportIntegrationTest {

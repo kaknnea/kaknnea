@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.kaknnea.pos.testsupport.LegacyAuditMode;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -25,6 +26,7 @@ import java.time.LocalDate;
 @ExtendWith(SeededUsersStoreAccess.class)
 @AutoConfigureMockMvc
 @Transactional
+@LegacyAuditMode
 @TestPropertySource(locations = "classpath:application-test.properties")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class EstimateWorkflowIntegrationTest {

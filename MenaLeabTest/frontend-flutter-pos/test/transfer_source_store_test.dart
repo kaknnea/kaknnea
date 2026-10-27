@@ -3,6 +3,7 @@
 // branch), and the list offers Complete / Cancel only for transfers this store sends.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/inventory/models/inventory_models.dart';
 import 'package:frontend_flutter_pos/features/inventory/screens/create_transfer_order.dart';
@@ -61,6 +62,7 @@ Future<void> _pump(WidgetTester tester, Widget home, _FakeTransferService servic
   await tester.pumpWidget(ProviderScope(
     overrides: [
       ...device,
+      currentUserProvider.overrideWith((ref) => testInventoryManager),
       inventoryServiceProvider.overrideWithValue(service),
       productServiceProvider.overrideWithValue(_FakeProducts()),
     ],

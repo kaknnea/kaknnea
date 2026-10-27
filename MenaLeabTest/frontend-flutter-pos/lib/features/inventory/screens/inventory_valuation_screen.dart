@@ -13,7 +13,9 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../providers/inventory_store_filter_provider.dart';
 import '../widgets/inventory_store_gate.dart';
+import '../widgets/store_filter_bar.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
@@ -142,6 +144,11 @@ class _InventoryValuationScreenState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(inventoryValuationProvider);
+    // Switching "All stores" on or off (top management's filter bar) re-reads the report for the new scope.
+    // (After the rebuild: the report provider is replaced by this very change, so reloading right now would hit the old one.)
+    ref.listen<bool>(inventoryAllStoresActiveProvider, (_, __) => Future.microtask(() {
+          if (mounted) _reload();
+        }));
 
     return Scaffold(
       appBar: AppBar(
@@ -177,19 +184,27 @@ class _InventoryValuationScreenState
           ),
         ],
       ),
-      body: InventoryStoreGate(
-        onStoreReady: _reload,
-        builder: (context, store) => SafeArea(
-        child: state.when(
-          data: (report) {
-            if (report == null)
-              return const AdminListSkeletonBody();
-            return _buildContent(report);
-          },
-          loading: () => const AdminListSkeletonBody(),
-          error: (e, _) => _buildErrorState('$e'),
-        ),
-        ),
+      body: Column(
+        children: [
+          const StoreFilterBar(),
+          Expanded(
+            child: InventoryStoreGate(
+              readsAllStores: true,
+              onStoreReady: _reload,
+              builder: (context, store) => SafeArea(
+                child: state.when(
+                  data: (report) {
+                    if (report == null)
+                      return const AdminListSkeletonBody();
+                    return _buildContent(report);
+                  },
+                  loading: () => const AdminListSkeletonBody(),
+                  error: (e, _) => _buildErrorState('$e'),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -447,6 +462,10 @@ class _InventoryValuationScreenState
                       Text('${context.l10n.formSku}: ${item.sku}',
                           style: const TextStyle(
                               fontSize: 11, color: Colors.black45)),
+                    if (ref.watch(inventoryAllStoresActiveProvider) && (item.storeName ?? '').isNotEmpty)
+                      Text(item.storeName!,
+                          key: ValueKey('valuation-row-store-${item.productId}-${item.storeId}'),
+                          style: const TextStyle(fontSize: 11, color: Colors.black54)),
                   ],
                 ),
               ),

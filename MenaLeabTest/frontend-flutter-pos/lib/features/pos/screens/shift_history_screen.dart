@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
@@ -49,7 +50,7 @@ class _ShiftHistoryScreenState extends ConsumerState<ShiftHistoryScreen> {
           ),
         ],
       ),
-      body: _buildBody(context, state),
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: _buildBody(context, state))]),
     );
   }
 

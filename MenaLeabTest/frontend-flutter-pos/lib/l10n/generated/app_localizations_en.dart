@@ -4089,6 +4089,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load the register information.';
 
   @override
+  String get registerDeviceForceUnbind => 'Force Unbind';
+
+  @override
+  String get registerDeviceForceUnbinding => 'Unbinding...';
+
+  @override
+  String get registerDeviceForceUnbindTitle => 'Force unbind the other device?';
+
+  @override
+  String get registerDeviceForceUnbindBody =>
+      'The POS device that currently holds this Register will lose it and must be assigned a Register again. This POS will then be assigned to the Register.';
+
+  @override
+  String get registerDeviceForceUnbindAction => 'Force Unbind';
+
+  @override
   String shiftScreenCashier(String name) {
     return 'Cashier: $name';
   }
@@ -4140,6 +4156,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shiftScreenCloseSentForApproval =>
       'Sent for manager approval. The register stays locked until a manager decides.';
+
+  @override
+  String get shiftScreenPrintZReport => 'Print Z Report';
 
   @override
   String get shiftScreenClosedOk => 'Shift closed';
@@ -7224,6 +7243,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get storesRegistersUnbindAll => 'Unbind all devices';
+
+  @override
+  String storesRegistersUnbindAllTitle(String store) {
+    return 'Unbind all devices in $store?';
+  }
+
+  @override
+  String get storesRegistersUnbindAllBody =>
+      'Every POS device in this store will lose its register and must be assigned one again before it can sell. This cannot be undone.\n\nIt is refused, and nothing is unbound, while any register in this store has an open shift or one waiting for manager approval. Close or approve those shifts first.';
+
+  @override
+  String get storesRegistersUnbindAllAction => 'Unbind all';
+
+  @override
+  String storesRegistersUnbindAllDone(int count) {
+    return 'Devices unbound: $count';
+  }
+
+  @override
+  String storesRegistersUnbindAllFailed(String detail) {
+    return 'Could not unbind devices: $detail';
+  }
+
+  @override
   String get approvalDialogTitle => 'Manager approval';
 
   @override
@@ -7482,4 +7526,1023 @@ class AppLocalizationsEn extends AppLocalizations {
   String receiptVoidedBy(String user, String approver) {
     return 'By $user, approved by $approver';
   }
+
+  @override
+  String get storePickerTitle => 'Select a store';
+
+  @override
+  String get storePickerMessage =>
+      'Choose the store you are working in. Stock and reports are for this store.';
+
+  @override
+  String get needsStoreTitle => 'Needs a store';
+
+  @override
+  String get needsStoreIntro =>
+      'These were created before their store was known. Choose a store for each one; nothing here is ever voided automatically.';
+
+  @override
+  String get needsStoreTickets => 'Open tickets';
+
+  @override
+  String get needsStoreTables => 'Tables';
+
+  @override
+  String get needsStoreReservations => 'Reservations';
+
+  @override
+  String get needsStoreEmpty => 'Nothing needs a store.';
+
+  @override
+  String get needsStoreAssign => 'Assign store';
+
+  @override
+  String get needsStoreChoose => 'Choose a store';
+
+  @override
+  String get needsStoreAssigned => 'Store assigned';
+
+  @override
+  String needsStoreOverdueHours(int hours) {
+    return '$hours h without a store';
+  }
+
+  @override
+  String get needsStoreAssignHere => 'Assign to this store';
+
+  @override
+  String get needsStoreLoadFailed => 'Could not load the list.';
+
+  @override
+  String get storeSettingsTitle => 'Company & store settings';
+
+  @override
+  String get storeSettingsCompanySection => 'Company';
+
+  @override
+  String get storeSettingsCompanyHint =>
+      'These values apply to every store that has not set its own.';
+
+  @override
+  String storeSettingsThisStore(String name) {
+    return 'This store: $name';
+  }
+
+  @override
+  String storeSettingsInherited(String value) {
+    return 'Company value: $value';
+  }
+
+  @override
+  String get storeSettingsOwn => 'This store\'s own value';
+
+  @override
+  String get storeSettingsUseCompany => 'Use company value';
+
+  @override
+  String get storeSettingsSave => 'Save';
+
+  @override
+  String get storeSettingsSaved => 'Saved';
+
+  @override
+  String get storeSettingsChooseStore =>
+      'Choose the store you are working in first.';
+
+  @override
+  String get storeSettingsLoadFailed => 'Could not load or save the settings.';
+
+  @override
+  String get storeSettingsOn => 'On';
+
+  @override
+  String get storeSettingsOff => 'Off';
+
+  @override
+  String get storeSettingDiscountLimit => 'Discount without approval (%)';
+
+  @override
+  String get storeSettingCashOutLimit => 'Cash-out without approval';
+
+  @override
+  String get storeSettingRefundLimit => 'Cash refund without approval';
+
+  @override
+  String get storeSettingAlertHours =>
+      'Hours before an unplaced ticket is highlighted';
+
+  @override
+  String get storeSettingStaleTimeout =>
+      'Minutes before an abandoned held ticket is released';
+
+  @override
+  String get storeSettingRequireShift => 'Require an open shift for sales';
+
+  @override
+  String get storeSettingDisplayName => 'Receipt: shop name';
+
+  @override
+  String get storeSettingAddress => 'Receipt: address';
+
+  @override
+  String get storeSettingPhone => 'Receipt: phone';
+
+  @override
+  String get storeSettingTaxIdLine => 'Receipt: tax id line';
+
+  @override
+  String get storeSettingFooter => 'Receipt: footer text';
+
+  @override
+  String get settingsLimitsMoved =>
+      'Approval limits are company settings. Change them in Company & store settings.';
+
+  @override
+  String get storeSettingInvoicePrefix => 'Document number prefix';
+
+  @override
+  String get storeSettingInvoicePrefixHint =>
+      'e.g. A- gives A-00001. Only new documents use it; documents already issued keep their numbers.';
+
+  @override
+  String get storeSettingsNotSet => 'Not set';
+
+  @override
+  String get storeSettingsNotSetPrefix => 'Not set (standard number format)';
+
+  @override
+  String get financeStoreField => 'Store';
+
+  @override
+  String get financeCompanyWideOption => 'Company-wide (not allocated)';
+
+  @override
+  String reportStoreLine(String name) {
+    return 'Store: $name';
+  }
+
+  @override
+  String get reportCompanyWideTitle => 'Company-wide (not allocated)';
+
+  @override
+  String get reportByStoreTitle => 'By store';
+
+  @override
+  String get dailyCloseTitle => 'Store daily close';
+
+  @override
+  String get dailyCloseDate => 'Date';
+
+  @override
+  String get dailyCloseShifts => 'Shifts closed';
+
+  @override
+  String get dailyCloseZReports => 'Z Reports';
+
+  @override
+  String get dailyCloseVoids => 'Voids';
+
+  @override
+  String get dailyCloseNoShifts => 'No shift was closed on this day.';
+
+  @override
+  String get dailyCloseLoadFailed => 'Could not load the daily close.';
+
+  @override
+  String get dailyCloseNote =>
+      'Added up from the Z Reports of this store\'s shifts';
+
+  @override
+  String get dailyCloseAddress => 'Address';
+
+  @override
+  String get dailyClosePhone => 'Phone';
+
+  @override
+  String get settingsCatAccountTitle => 'My account';
+
+  @override
+  String get settingsCatAccountSubtitle =>
+      'Your profile, password and sign-out';
+
+  @override
+  String get settingsCatGeneralTitle => 'General';
+
+  @override
+  String get settingsCatGeneralSubtitle =>
+      'Language, default currency, shifts and appearance';
+
+  @override
+  String get settingsCatBusinessTitle => 'Business & Tax';
+
+  @override
+  String get settingsCatBusinessSubtitle =>
+      'Company profile, logo, contact details and tax';
+
+  @override
+  String get settingsCatPaymentsTitle => 'Payments & Currency';
+
+  @override
+  String get settingsCatPaymentsSubtitle =>
+      'Payment methods, currencies and exchange rates';
+
+  @override
+  String get settingsCatHardwareTitle => 'Printers & Hardware';
+
+  @override
+  String get settingsCatHardwareSubtitle =>
+      'Receipt printers (USB, Bluetooth, Wi-Fi), paper size and test print';
+
+  @override
+  String get settingsCatNetworkTitle => 'Network & Sync';
+
+  @override
+  String get settingsCatNetworkSubtitle =>
+      'Pairing server address for customer and kitchen screens';
+
+  @override
+  String get settingsCatPosTitle => 'POS, Stores & Rewards';
+
+  @override
+  String get settingsCatPosSubtitle =>
+      'POS options, register devices, stores and rewards';
+
+  @override
+  String get storeContextSelectTitle => 'Select a store';
+
+  @override
+  String get storeSwitcherAllStores => 'All stores';
+
+  @override
+  String get storeBadgeFixedTooltip => 'Store is fixed for your account';
+
+  @override
+  String get ownerEodTitle => 'Owner end of day';
+
+  @override
+  String get ownerEodRun => 'Run end of day';
+
+  @override
+  String ownerEodRunConfirm(String date) {
+    return 'Run the end of day for $date? This saves the day\'s figures.';
+  }
+
+  @override
+  String get ownerEodRunDone => 'End of day saved';
+
+  @override
+  String get ownerEodDate => 'Date';
+
+  @override
+  String get ownerEodNetSales => 'Net sales';
+
+  @override
+  String get ownerEodCashCollected => 'Cash collected';
+
+  @override
+  String get ownerEodNewCredit => 'New credit';
+
+  @override
+  String get ownerEodArBalance => 'Receivables balance';
+
+  @override
+  String get ownerEodOverdue => 'Overdue over 30 days';
+
+  @override
+  String get ownerEodSalesCount => 'Sales';
+
+  @override
+  String get ownerEodPaymentsCount => 'Payments';
+
+  @override
+  String get ownerEodCollections => 'Collected by payment method';
+
+  @override
+  String get ownerEodAging => 'Receivables aging';
+
+  @override
+  String get ownerEodCustomerCredit => 'Customer credit';
+
+  @override
+  String get ownerEodInvoices => 'Open invoices';
+
+  @override
+  String get ownerEodSnapshot => 'Saved end of day';
+
+  @override
+  String get ownerEodLive => 'Live figures (not yet run)';
+
+  @override
+  String get ownerEodNoData => 'Nothing for this day';
+
+  @override
+  String ownerEodInvoiceCount(String count) {
+    return '$count invoices';
+  }
+
+  @override
+  String ownerEodDaysOutstanding(String days) {
+    return '$days days';
+  }
+
+  @override
+  String terminalStoreMismatch(String terminalStore, String activeStore) {
+    return 'Terminal is bound to $terminalStore. Cannot process checkout for $activeStore.';
+  }
+
+  @override
+  String get storeSwitchDiscardTitle => 'Discard Cart?';
+
+  @override
+  String get storeSwitchDiscardMessage =>
+      'Switching stores will clear the current cart items. Do you want to proceed?';
+
+  @override
+  String get storeSwitchDiscardConfirm => 'Discard & Switch';
+
+  @override
+  String get createEmployeeAddNewPosition => 'Add new position…';
+
+  @override
+  String get createEmployeeAddNewDepartment => 'Add new department…';
+
+  @override
+  String get createEmployeeNewPositionTitle => 'New position';
+
+  @override
+  String get createEmployeeNewDepartmentTitle => 'New department';
+
+  @override
+  String get createEmployeePositionDepartmentLabel => 'Department (optional)';
+
+  @override
+  String get storeAssignmentLabel => 'Store Assignment';
+
+  @override
+  String get storeAssignmentChoose => 'Choose a store';
+
+  @override
+  String get storeAssignmentNone => 'No store';
+
+  @override
+  String storeAssignmentSaveFailed(String error) {
+    return 'Saved, but the store assignment failed: $error';
+  }
+
+  @override
+  String employeeAssignedStore(String name) {
+    return 'Assigned Store: $name';
+  }
+
+  @override
+  String get storeSettingThemeColor => 'Theme Color';
+
+  @override
+  String get storeSettingColorCustom => 'Custom';
+
+  @override
+  String get storeSettingColorHint => 'Hex colour, e.g. #00897B';
+
+  @override
+  String get storeSettingColorInvalid =>
+      'Enter a colour like #00897B (six hex digits).';
+
+  @override
+  String get storeSettingColorTeal => 'Teal';
+
+  @override
+  String get storeSettingColorBlue => 'Blue';
+
+  @override
+  String get storeSettingColorRed => 'Red';
+
+  @override
+  String get storeSettingColorOrange => 'Orange';
+
+  @override
+  String get storeSettingColorPurple => 'Purple';
+
+  @override
+  String get storeSettingColorDark => 'Dark';
+
+  @override
+  String get settingsCatStoreProfileTitle => 'Store profile';
+
+  @override
+  String get settingsCatStoreProfileSubtitle =>
+      'Name, address, phone and tax line printed for your store';
+
+  @override
+  String get settingsStoreProfile => 'Store profile';
+
+  @override
+  String settingsStoreOnlyHint(String name) {
+    return 'These settings apply to your store only: $name';
+  }
+
+  @override
+  String get settingsNoStoreForSettings =>
+      'No store is assigned to this account or device, so there is nothing to configure.';
+
+  @override
+  String get userPermissionsButtonTooltip => 'Permissions';
+
+  @override
+  String userPermissionsDialogTitle(String name) {
+    return 'Permissions - $name';
+  }
+
+  @override
+  String userPermissionsRoleHint(String roles) {
+    return 'Role: $roles. You can only give permissions you have yourself.';
+  }
+
+  @override
+  String get userPermissionsNoneToGive => 'You have no permissions to give.';
+
+  @override
+  String get userPermissionsGroupSale => 'Till & service';
+
+  @override
+  String get userPermissionsGroupManagement => 'Management';
+
+  @override
+  String get userPermissionsFromRole => 'From role';
+
+  @override
+  String get roleTopManagementOnlyEdit =>
+      'Only Top Management can modify global role templates. Please assign individual user permissions instead.';
+
+  @override
+  String get inventoryAllStoresReadOnly =>
+      'All stores - read only. Pick one store to create or change anything.';
+
+  @override
+  String permRecommendedFor(String roles) {
+    return 'Recommended for $roles';
+  }
+
+  @override
+  String get permInvPurchasesCreate =>
+      'Create and edit purchase orders (submit, send, close)';
+
+  @override
+  String get permInvPurchasesApprove => 'Approve purchase orders';
+
+  @override
+  String get permInvPurchasesCancel => 'Cancel purchase orders';
+
+  @override
+  String get permInvPurchasesReceive => 'Receive goods';
+
+  @override
+  String get permInvPurchasesReturn => 'Return goods to a supplier';
+
+  @override
+  String get permInvTransfersCreate => 'Create transfers';
+
+  @override
+  String get permInvTransfersComplete => 'Complete transfers';
+
+  @override
+  String get permInvTransfersCancel => 'Cancel transfers';
+
+  @override
+  String get permInvAdjustmentsCreate => 'Create adjustments';
+
+  @override
+  String get permInvAdjustmentsStockIn => 'Add stock directly (stock-in)';
+
+  @override
+  String get permInvAdjustmentsConvert => 'Convert products';
+
+  @override
+  String get permInvCountsStart => 'Start a count';
+
+  @override
+  String get permInvCountsEnter => 'Enter counted quantities';
+
+  @override
+  String get permInvCountsPost => 'Post a count';
+
+  @override
+  String get permInvProductionRecipeManage => 'Manage recipes';
+
+  @override
+  String get permInvProductionCreate => 'Create production orders';
+
+  @override
+  String get permInvProductionStart => 'Start production orders';
+
+  @override
+  String get permInvProductionComplete => 'Complete production orders';
+
+  @override
+  String get permInvProductionCancel => 'Cancel production orders';
+
+  @override
+  String get permInvSuppliersManage => 'Add and edit suppliers';
+
+  @override
+  String get permInvSuppliersDelete => 'Delete suppliers';
+
+  @override
+  String get permInvDailyPurchaseManage => 'Add and edit daily purchases';
+
+  @override
+  String get permInvDailyPurchaseDelete => 'Delete daily purchases';
+
+  @override
+  String get permCatalogItemsCreate => 'Add Item';
+
+  @override
+  String get permCatalogItemsEdit => 'Edit Item';
+
+  @override
+  String get permCatalogItemsCostAdjust => 'Adjust Cost';
+
+  @override
+  String get permCatalogItemsDelete => 'Delete Item';
+
+  @override
+  String get permCatalogCategoriesCreate => 'Add Category';
+
+  @override
+  String get permCatalogCategoriesEdit => 'Edit Category';
+
+  @override
+  String get permCatalogModifiersCreate => 'Add Modifier';
+
+  @override
+  String get permCatalogModifiersEdit => 'Edit Modifier';
+
+  @override
+  String get permCatalogModifiersDelete => 'Delete Modifier';
+
+  @override
+  String get permCatalogModifiersAssign => 'Assign Modifiers to Items';
+
+  @override
+  String get permCatalogUnitsCreate => 'Add Unit';
+
+  @override
+  String get permCatalogUnitsEdit => 'Edit Unit (and switch on / off)';
+
+  @override
+  String get permCatalogDiscountsCreate => 'Add Discount';
+
+  @override
+  String get permCatalogDiscountsEdit => 'Edit Discount';
+
+  @override
+  String get permCatalogDiscountsDelete => 'Delete Discount';
+
+  @override
+  String get permCatalogPriceLists => 'Price Lists';
+
+  @override
+  String get permCatalogPriceListsManage => 'Manage Price Lists';
+
+  @override
+  String get permRoleCashiers => 'Cashiers';
+
+  @override
+  String get permRoleManagers => 'Managers';
+
+  @override
+  String get permRoleAccountants => 'Accountants';
+
+  @override
+  String get permRoleOwners => 'Owners';
+
+  @override
+  String permOpens(String items) {
+    return 'Opens: $items';
+  }
+
+  @override
+  String get permGroupOther => 'Other permissions';
+
+  @override
+  String get permPaymentProcess => 'Take payments';
+
+  @override
+  String get permDiscountApply => 'Give discounts at the till';
+
+  @override
+  String get permDiscountOverLimit => 'Give discounts above the limit';
+
+  @override
+  String get permPriceOverride => 'Change a price at the till';
+
+  @override
+  String get permVoidSale => 'Void a sale';
+
+  @override
+  String get permRefund => 'Refund a sale';
+
+  @override
+  String get permHeldTicketRelease => 'Release a held ticket';
+
+  @override
+  String get permKitchen => 'Kitchen and waiter orders';
+
+  @override
+  String get permDiningView => 'See dining sessions';
+
+  @override
+  String get permDiningManage => 'Manage dining sessions';
+
+  @override
+  String get permExpenseManage => 'Add and edit expenses and other income';
+
+  @override
+  String get permExpenseApprove => 'Approve expenses and other income';
+
+  @override
+  String get permEmployeeManage => 'Add and edit employees';
+
+  @override
+  String get permPayrollView => 'See payroll';
+
+  @override
+  String get permPayrollManage => 'Create, approve and pay payroll runs';
+
+  @override
+  String get permCustomerCredit => 'Customer credit';
+
+  @override
+  String get permReservationManage => 'Create and change reservations';
+
+  @override
+  String get permShiftOpen => 'Open a shift';
+
+  @override
+  String get permShiftClose => 'Close your own shift';
+
+  @override
+  String get permCashEvent => 'Cash in and cash out';
+
+  @override
+  String get permGroupPosSales => 'POS & Sales';
+
+  @override
+  String get permPosRegisterSell => 'Sell';
+
+  @override
+  String get permPosRegisterPay => 'Pay';
+
+  @override
+  String get permPosRegisterPayLater => 'Pay Later';
+
+  @override
+  String get permPosRegisterDiscount => 'Discount';
+
+  @override
+  String get permPosRegisterDiscountOverLimit => 'Discount Over Limit';
+
+  @override
+  String get permPosRegisterPriceOverride => 'Price Override';
+
+  @override
+  String get permPosReceiptsViewAll => 'View All Stores';
+
+  @override
+  String get permPosReceiptsReprintAny => 'Reprint Any Date';
+
+  @override
+  String get permPosReceiptsRefund => 'Refund';
+
+  @override
+  String get permPosReceiptsRefundApprove => 'Refund Approver';
+
+  @override
+  String get permPosReceiptsVoid => 'Void';
+
+  @override
+  String get permPosReceiptsRestore => 'Restore';
+
+  @override
+  String get navDiningTickets => 'Dining & Tickets';
+
+  @override
+  String get permDiningKitchen => 'Kitchen';
+
+  @override
+  String get permDiningTablesEdit => 'Edit / Status';
+
+  @override
+  String get permDiningTablesDelete => 'Delete';
+
+  @override
+  String get permDiningTablesQr => 'Generate QR';
+
+  @override
+  String get permDiningTablesQrRegenerate => 'Regenerate QR';
+
+  @override
+  String get permDiningTablesAssignStore => 'Assign Store';
+
+  @override
+  String get permDiningReservationsCreate => 'Create';
+
+  @override
+  String get permDiningReservationsArrive => 'Arrive / Seat';
+
+  @override
+  String get permDiningReservationsCancel => 'Cancel / No-show';
+
+  @override
+  String get permDiningTicketsRelease => 'Release Stuck Ticket';
+
+  @override
+  String get permDiningTicketsVoid => 'Void';
+
+  @override
+  String get permDiningTicketsMove => 'Move Table';
+
+  @override
+  String get permDiningTicketsSplitMerge => 'Split / Merge';
+
+  @override
+  String get permDiningTicketsCloseSession => 'Close Session';
+
+  @override
+  String get permDiningKitchenSend => 'Send to Kitchen';
+
+  @override
+  String get permDiningKitchenOperate => 'Operate / Bump';
+
+  @override
+  String get permDiningKitchenCancel => 'Cancel';
+
+  @override
+  String get permDiningKitchenDeliver => 'Mark Delivered';
+
+  @override
+  String get navShiftsCash => 'Shifts & Cash';
+
+  @override
+  String get permShiftsCurrent => 'Current Shift';
+
+  @override
+  String get permShiftsCurrentOpen => 'Open Shift';
+
+  @override
+  String get permShiftsCurrentClose => 'Close Own Shift';
+
+  @override
+  String get permShiftsCurrentForceClose => 'Force Close Others';
+
+  @override
+  String get permShiftsVarianceApprove => 'Approve Variances';
+
+  @override
+  String get permShiftsCash => 'Cash Events';
+
+  @override
+  String get permShiftsCashIn => 'Cash In / Paid In';
+
+  @override
+  String get permShiftsCashOut => 'Cash Out / Paid Out';
+
+  @override
+  String get permShiftsCashOutOverLimit => 'Cash Out Over Limit';
+
+  @override
+  String get permShiftsCashOpenDrawer => 'Open Drawer';
+
+  @override
+  String get permShiftsReportsViewAll => 'View All Cashiers';
+
+  @override
+  String get permShiftsZreportDailyClose => 'Store Daily Close';
+
+  @override
+  String get permShiftsRegisters => 'Registers & Devices';
+
+  @override
+  String get permShiftsRegistersManage => 'Manage Registers';
+
+  @override
+  String get permShiftsRegistersBindDevice => 'Bind Devices';
+
+  @override
+  String get permSettingsStoreValues => 'Store Values & Limits';
+
+  @override
+  String get permSettingsGeneralManage => 'Change General Settings';
+
+  @override
+  String get permSettingsCompanyManage => 'Edit Company Profile';
+
+  @override
+  String get permSettingsTaxManage => 'Change Tax Settings';
+
+  @override
+  String get permSettingsPaymentMethodsManage => 'Manage Payment Methods';
+
+  @override
+  String get permSettingsCurrenciesManage => 'Manage Currencies';
+
+  @override
+  String get permSettingsCurrenciesRateManage => 'Change Exchange Rates';
+
+  @override
+  String get permSettingsPrintersManage => 'Change Printer Settings';
+
+  @override
+  String get permSettingsPosManage => 'Change POS Settings';
+
+  @override
+  String get permSettingsPosSecurityManage => 'PIN, Discount Reason & Presets';
+
+  @override
+  String get permSettingsStoreManage => 'Edit Store Values';
+
+  @override
+  String get permSettingsCompanyDefaultsManage => 'Edit Company Defaults';
+
+  @override
+  String get permSettingsLimitsManage => 'Change Approval Limits';
+
+  @override
+  String get settingsNoPermissionToChange =>
+      'You don\'t have permission to change this.';
+
+  @override
+  String get permGroupCustomersLoyalty => 'Customers & Loyalty';
+
+  @override
+  String get permCustomersCreditAccounts => 'Credit Accounts';
+
+  @override
+  String get permCustomersLoyaltyPoints => 'Loyalty Points';
+
+  @override
+  String get permCustomersListEdit => 'Edit Customer';
+
+  @override
+  String get permCustomersListDelete => 'Delete Customer';
+
+  @override
+  String get permCustomersCreditLimit => 'Credit Limit';
+
+  @override
+  String get permCustomersCreditHold => 'Credit Hold';
+
+  @override
+  String get permCustomersCreditCollect => 'Collect Payment';
+
+  @override
+  String get permCustomersCreditOpeningBalance => 'Opening Balance';
+
+  @override
+  String get permCustomersCreditAdjust => 'Credit/Debit Notes';
+
+  @override
+  String get permCustomersLoyaltyAdjustPoints => 'Adjust Points';
+
+  @override
+  String get permCustomersRewardsManage => 'Manage Rewards';
+
+  @override
+  String get customerManagementCreditHoldLabel => 'Credit hold';
+
+  @override
+  String get customerManagementCreditHoldHint =>
+      'Blocks new credit sales for this customer';
+
+  @override
+  String get navReportsHub => 'Reports Hub';
+
+  @override
+  String get permReportsDaily => 'Daily Reports';
+
+  @override
+  String get permReportsSales => 'Sales Reports';
+
+  @override
+  String get permReportsStaff => 'Staff Reports';
+
+  @override
+  String get permReportsTaxes => 'Taxes';
+
+  @override
+  String get permReportsInventory => 'Inventory Reports';
+
+  @override
+  String get permReportsFinance => 'Finance Reports';
+
+  @override
+  String get permReportsProfit => 'Profit & Cost';
+
+  @override
+  String get permReportsAudit => 'Audit';
+
+  @override
+  String get permReportsExport => 'Export';
+
+  @override
+  String get navFinance => 'Finance';
+
+  @override
+  String get permFinanceExpensesCreate => 'Add Expense';
+
+  @override
+  String get permFinanceExpensesEdit => 'Edit Expense';
+
+  @override
+  String get permFinanceExpensesDelete => 'Delete Expense';
+
+  @override
+  String get permFinanceExpensesApprove => 'Approve Expense';
+
+  @override
+  String get permFinanceIncomeCreate => 'Add Income';
+
+  @override
+  String get permFinanceIncomeEdit => 'Edit Income';
+
+  @override
+  String get permFinanceIncomeDelete => 'Delete Income';
+
+  @override
+  String get permFinanceIncomeApprove => 'Approve Income';
+
+  @override
+  String get permFinanceCategoriesManage => 'Manage Categories';
+
+  @override
+  String get permGroupEmployeesIdentity => 'Employees & Identity';
+
+  @override
+  String get permHrEmployeesSalaryView => 'See Salary';
+
+  @override
+  String get permHrEmployeesCreate => 'Add Employee';
+
+  @override
+  String get permHrEmployeesEdit => 'Edit Employee';
+
+  @override
+  String get permHrEmployeesDelete => 'Delete Employee';
+
+  @override
+  String get permHrPositionsManage => 'Manage Positions';
+
+  @override
+  String get permHrDepartmentsManage => 'Manage Departments';
+
+  @override
+  String get permUsersCreate => 'Add User';
+
+  @override
+  String get permUsersStatusManage => 'Enable / Disable User';
+
+  @override
+  String get permUsersRoleAssign => 'Assign Roles';
+
+  @override
+  String get permUsersPermissionsManage => 'Edit User Permissions';
+
+  @override
+  String get permUsersStoresManage => 'Assign Stores';
+
+  @override
+  String get permRolesPermissionsEdit => 'Edit Role Permissions';
+
+  @override
+  String get permRolesGrantAll => 'Grant All Permissions';
+
+  @override
+  String get permRolesAuditView => 'Audit Log';
+
+  @override
+  String get roleEditNeedsPermission =>
+      'You do not have permission to edit role permissions.';
+
+  @override
+  String get deviceGateUnboundTitle => 'Device Not Bound';
+
+  @override
+  String get deviceGateUnboundBody =>
+      'This POS device is not assigned to a register yet. Assign it to a register before selling or opening a shift.';
+
+  @override
+  String get deviceGateOpenSetup => 'Open Register & POS Device';
+
+  @override
+  String get deviceGateNotRegisteredTitle => 'Device not registered';
+
+  @override
+  String get deviceGateNotRegisteredBody =>
+      'This device is not registered to a POS terminal. Please ask a manager.';
+
+  @override
+  String get deviceGateRefresh => 'Check again';
+
+  @override
+  String get deviceGateLoadFailedBody =>
+      'Could not check this device\'s register. Check the connection and try again.';
 }

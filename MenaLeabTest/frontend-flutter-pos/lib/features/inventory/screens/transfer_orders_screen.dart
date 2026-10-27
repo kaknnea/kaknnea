@@ -7,12 +7,20 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/inventory_access.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../providers/inventory_all_stores_reads.dart';
 import '../providers/inventory_provider.dart';
+import '../providers/inventory_store_filter_provider.dart';
 import '../providers/inventory_store_provider.dart';
+import '../widgets/current_store_line.dart';
+import '../widgets/store_filter_bar.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_transfer_order.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
@@ -37,20 +45,40 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
   void initState() {
     super.initState();
     Future.microtask(() async {
-      await ref.read(transferOrdersProvider.notifier).loadOrders();
+      // A user who can switch stores reads the filter bar's list (barTransfersProvider), not this one.
+      if (!ref.read(canSwitchStoreProvider)) await ref.read(transferOrdersProvider.notifier).loadOrders();
       if (mounted) setState(() => _hasLoadedOnce = true);
     });
+  }
+
+  /// "All stores" (top management's filter bar): a read-only consolidated list - creating, completing or cancelling a transfer needs one store.
+  bool get _all => ref.watch(inventoryAllStoresActiveProvider);
+
+  /// A user who can switch stores reads the list the filter bar describes (every store, or the picked store's); everyone else keeps
+  /// the list of their own stores.
+  bool get _byBar => ref.watch(canSwitchStoreProvider);
+
+  void _reloadOrders() {
+    if (ref.read(canSwitchStoreProvider)) {
+      ref.invalidate(barTransfersProvider);
+    } else {
+      ref.read(transferOrdersProvider.notifier).loadOrders();
+    }
   }
 
   Future<void> _openCreate() async {
     final result = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => const CreateTransferOrder()));
-    if (result == true && mounted) setState(() => _currentPage = 0);
+    if (result == true && mounted) {
+      ref.invalidate(barTransfersProvider);
+      setState(() => _currentPage = 0);
+    }
   }
 
   Future<void> _complete(TransferOrder order) async {
     try {
       await ref.read(transferOrdersProvider.notifier).completeOrder(order.id!);
+      ref.invalidate(barTransfersProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -91,6 +119,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
     if (confirmed != true) return;
     try {
       await ref.read(transferOrdersProvider.notifier).cancelOrder(order.id!);
+      ref.invalidate(barTransfersProvider);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -182,9 +211,16 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
     }
   }
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(transferOrdersProvider);
+    _user = ref.watch(currentUserProvider);
+    final AsyncValue<List<TransferOrder>> state =
+        _byBar ? ref.watch(barTransfersProvider) : ref.watch(transferOrdersProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -194,22 +230,30 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: context.l10n.commonRefresh,
-            onPressed: () => ref.read(transferOrdersProvider.notifier).loadOrders(),
+            onPressed: _reloadOrders,
           ),
         ],
       ),
-      body: SafeArea(
-        child: state.when(
-          data: (orders) {
-            if (orders.isEmpty && _hasLoadedOnce) return _buildEmptyState();
-            return _buildList(orders, loading: false);
-          },
-          loading: () {
-            if (!_hasLoadedOnce) return const AdminListSkeletonBody();
-            return _buildList(const [], loading: true);
-          },
-          error: (e, _) => _buildErrorState('$e'),
-        ),
+      body: Column(
+        children: [
+          const StoreFilterBar(),
+          const CurrentStoreLine(readsAllStores: true),
+          Expanded(
+            child: SafeArea(
+              child: state.when(
+                data: (orders) {
+                  if (orders.isEmpty && (_hasLoadedOnce || _byBar)) return _buildEmptyState();
+                  return _buildList(orders, loading: false);
+                },
+                loading: () {
+                  if (!_hasLoadedOnce || _byBar) return const AdminListSkeletonBody();
+                  return _buildList(const [], loading: true);
+                },
+                error: (e, _) => _buildErrorState('$e'),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -225,7 +269,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
     final pageOrders = sorted.sublist(startIndex, endIndex);
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(transferOrdersProvider.notifier).loadOrders(),
+      onRefresh: () async => _reloadOrders(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(28),
@@ -239,8 +283,8 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
-                        onPressed: _openCreate,
+                      Visibility(visible: _can(InventoryAccess.transfersCreate), child: ElevatedButton.icon(
+                        onPressed: _all ? null : _openCreate,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
                           foregroundColor: Colors.white,
@@ -250,7 +294,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
                         icon: const Icon(Icons.add),
                         label: Text(context.l10n.transferOrdersNewButton,
                             style: const TextStyle(fontWeight: FontWeight.bold)),
-                      ),
+                      )),
                       const Spacer(),
                       Text(context.l10n.transferOrdersCount('${sorted.length}'),
                           style: const TextStyle(color: Colors.black54)),
@@ -297,6 +341,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
     // Complete / Cancel act on the SOURCE store's stock, which only that store's devices may do (the backend refuses
     // anyone else), so they are offered only where this device's store is the source.
     final canAct = (status == 'DRAFT' || status == 'PENDING' || status == 'IN_TRANSIT') &&
+        !_all &&
         ref.watch(inventoryStoreIdProvider) == order.fromStoreId;
     return Column(
       children: [
@@ -349,7 +394,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
                   PopupMenuItem(value: 'save', child: Text(context.l10n.commonSavePdf)),
                 ],
               ),
-              if (canAct && order.id != null) ...[
+              if (canAct && order.id != null && (_can(InventoryAccess.transfersComplete) || _can(InventoryAccess.transfersCancel))) ...[
                 const SizedBox(width: 8),
                 PopupMenuButton<String>(
                   onSelected: (value) {
@@ -357,11 +402,13 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
                     if (value == 'cancel') _cancel(order);
                   },
                   itemBuilder: (context) => [
-                    PopupMenuItem(
-                        value: 'complete',
-                        child: Text(context.l10n.transferOrdersMarkComplete)),
-                    PopupMenuItem(
-                        value: 'cancel', child: Text(context.l10n.commonCancel)),
+                    if (_can(InventoryAccess.transfersComplete))
+                      PopupMenuItem(
+                          value: 'complete',
+                          child: Text(context.l10n.transferOrdersMarkComplete)),
+                    if (_can(InventoryAccess.transfersCancel))
+                      PopupMenuItem(
+                          value: 'cancel', child: Text(context.l10n.commonCancel)),
                   ],
                 ),
               ],
@@ -456,13 +503,13 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 18, color: Colors.black54)),
                   const SizedBox(height: 28),
-                  ElevatedButton.icon(
-                    onPressed: _openCreate,
+                  Visibility(visible: _can(InventoryAccess.transfersCreate), child: ElevatedButton.icon(
+                    onPressed: _all ? null : _openCreate,
                     style: ElevatedButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(180, 54)),
                     icon: const Icon(Icons.add),
                     label: Text(context.l10n.transferOrdersNewButton,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -484,7 +531,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
             Text(error, textAlign: TextAlign.center),
             const SizedBox(height: 20),
             ElevatedButton(
-              onPressed: () => ref.read(transferOrdersProvider.notifier).loadOrders(),
+              onPressed: _reloadOrders,
               child: Text(context.l10n.commonRetry.toUpperCase()),
             ),
           ],

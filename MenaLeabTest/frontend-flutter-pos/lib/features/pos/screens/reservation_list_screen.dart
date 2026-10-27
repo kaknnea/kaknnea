@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../core/widgets/pos_filter_chip.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/reservation_models.dart';
 import '../providers/reservation_provider.dart';
@@ -59,7 +62,9 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
       appBar: AppBar(
         title: Text(l10n.reservationsTitle),
         actions: [
+          if (DiningAccess.canCreateReservation(ref.watch(currentUserProvider)))
           IconButton(
+            key: const ValueKey('reservation-new-button'),
             icon: const Icon(Icons.add),
             tooltip: l10n.reservationNew,
             onPressed: () async {
@@ -72,7 +77,7 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(PosTheme.spacingMd),
@@ -156,7 +161,7 @@ class _ReservationListScreenState extends ConsumerState<ReservationListScreen> {
                       ),
           ),
         ],
-      ),
+      ))]),
     );
   }
 

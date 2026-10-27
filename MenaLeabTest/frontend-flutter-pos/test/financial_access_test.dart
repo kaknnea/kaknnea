@@ -12,10 +12,10 @@ User _user(List<String> roles, [List<String>? permissions]) => User(
       permissions: permissions ?? permissionsForRoles(roles),
     );
 
-/// Permissions only, never role names: REPORTS_VIEW reads sales and income, COST_VIEW reads anything that shows cost, and
-/// managing expenses is a separate permission.
+/// Permissions only, never role names: REPORTS_FINANCE_VIEW reads the income report, COST_VIEW reads anything that shows cost, and
+/// managing expenses is a separate permission (the FINANCE_* rights). The purged REPORTS_VIEW / EXPENSE_* permissions grant nothing.
 void main() {
-  group('canViewFinancialReports (REPORTS_VIEW)', () {
+  group('canViewFinancialReports (REPORTS_FINANCE_VIEW)', () {
     test('owner, manager and accountant hold it', () {
       expect(FinancialAccess.canViewFinancialReports(_user(['OWNER'])), isTrue);
       expect(FinancialAccess.canViewFinancialReports(_user(['MANAGER'])), isTrue);
@@ -34,8 +34,9 @@ void main() {
     });
 
     test('an edited role is respected: any role holding the permission can', () {
-      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['REPORTS_VIEW'])), isTrue);
-      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['PERM_REPORTS_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['REPORTS_FINANCE_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['PERM_REPORTS_FINANCE_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewFinancialReports(_user(['CUSTOM'], ['REPORTS_VIEW'])), isFalse, reason: 'purged');
     });
   });
 
@@ -46,28 +47,66 @@ void main() {
       expect(FinancialAccess.canViewCost(_user(['CASHIER'])), isFalse);
     });
 
-    test('REPORTS_VIEW alone does not show cost', () {
-      expect(FinancialAccess.canViewCost(_user(['X'], ['REPORTS_VIEW'])), isFalse);
+    test('REPORTS_FINANCE_VIEW alone does not show cost', () {
+      expect(FinancialAccess.canViewCost(_user(['X'], ['REPORTS_FINANCE_VIEW'])), isFalse);
     });
   });
 
   group('managing is separate from viewing', () {
-    test('REPORTS_VIEW alone cannot add or edit expenses', () {
-      final viewer = _user(['ACCOUNTANT'], ['REPORTS_VIEW']);
+    test('the two views alone cannot add or edit expenses', () {
+      final viewer = _user(['ACCOUNTANT'], ['FINANCE_EXPENSES_VIEW', 'FINANCE_INCOME_VIEW']);
       expect(FinancialAccess.canManageExpenses(viewer), isFalse);
       expect(FinancialAccess.canManageOtherIncome(viewer), isFalse);
     });
 
-    test('EXPENSE_MANAGE can', () {
-      final u = _user(['ACCOUNTANT'], ['REPORTS_VIEW', 'EXPENSE_MANAGE']);
+    test('the granular create / edit / delete rights manage; the purged EXPENSE_MANAGE does not', () {
+      final u = _user(['ACCOUNTANT'], ['FINANCE_EXPENSES_EDIT', 'FINANCE_INCOME_DELETE']);
       expect(FinancialAccess.canManageExpenses(u), isTrue);
       expect(FinancialAccess.canManageOtherIncome(u), isTrue);
+      final purged = _user(['ACCOUNTANT'], ['REPORTS_VIEW', 'EXPENSE_MANAGE']);
+      expect(FinancialAccess.canManageExpenses(purged), isFalse);
+      expect(FinancialAccess.canManageOtherIncome(purged), isFalse);
     });
 
-    test('EXPENSE_VIEW reads expenses without managing them', () {
-      final u = _user(['X'], ['EXPENSE_VIEW']);
+    test('FINANCE_EXPENSES_VIEW reads expenses without managing them; the purged EXPENSE_VIEW reads nothing', () {
+      final u = _user(['X'], ['FINANCE_EXPENSES_VIEW']);
       expect(FinancialAccess.canViewExpenses(u), isTrue);
       expect(FinancialAccess.canManageExpenses(u), isFalse);
+      expect(FinancialAccess.canViewExpenses(_user(['X'], ['EXPENSE_VIEW'])), isFalse);
+    });
+
+    test('the granular rights are separate: each opens only its own action (V197)', () {
+      final create = _user(['X'], ['FINANCE_EXPENSES_CREATE']);
+      expect(FinancialAccess.canAddExpense(create), isTrue);
+      expect(FinancialAccess.canEditExpense(create), isFalse);
+      expect(FinancialAccess.canDeleteExpense(create), isFalse);
+      expect(FinancialAccess.canManageExpenseCategories(create), isFalse);
+      expect(FinancialAccess.canAddOtherIncome(create), isFalse, reason: 'the expense right is not the income right');
+      final income = _user(['X'], ['FINANCE_INCOME_EDIT', 'FINANCE_INCOME_CATEGORIES_MANAGE']);
+      expect(FinancialAccess.canEditOtherIncome(income), isTrue);
+      expect(FinancialAccess.canManageOtherIncomeCategories(income), isTrue);
+      expect(FinancialAccess.canDeleteOtherIncome(income), isFalse);
+      expect(FinancialAccess.canEditExpense(income), isFalse);
+      final legacy = _user(['X'], ['EXPENSE_MANAGE']);
+      for (final can in [
+        FinancialAccess.canAddExpense, FinancialAccess.canEditExpense, FinancialAccess.canDeleteExpense, FinancialAccess.canManageExpenseCategories,
+        FinancialAccess.canAddOtherIncome, FinancialAccess.canEditOtherIncome, FinancialAccess.canDeleteOtherIncome, FinancialAccess.canManageOtherIncomeCategories,
+      ]) {
+        expect(can(legacy), isFalse, reason: 'EXPENSE_MANAGE was purged');
+      }
+      expect(FinancialAccess.canApproveExpense(legacy), isFalse, reason: 'approving is EXPENSE_APPROVE, not EXPENSE_MANAGE');
+      expect(FinancialAccess.canApproveExpense(_user(['X'], ['EXPENSE_APPROVE'])), isTrue);
+      expect(FinancialAccess.canApproveOtherIncome(_user(['X'], ['FINANCE_INCOME_APPROVE'])), isTrue);
+    });
+
+    test('viewing: the section views only; the purged REPORTS_VIEW opens nothing', () {
+      expect(FinancialAccess.canViewExpenses(_user(['X'], ['FINANCE_EXPENSES_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewOtherIncome(_user(['X'], ['FINANCE_EXPENSES_VIEW'])), isFalse);
+      expect(FinancialAccess.canViewOtherIncome(_user(['X'], ['FINANCE_INCOME_VIEW'])), isTrue);
+      expect(FinancialAccess.canViewOtherIncome(_user(['X'], ['REPORTS_VIEW'])), isFalse);
+      expect(FinancialAccess.canViewExpenses(_user(['X'], ['REPORTS_VIEW'])), isFalse);
+      expect(FinancialAccess.canOpenFinance(_user(['X'], ['REPORTS_VIEW'])), isFalse);
+      expect(FinancialAccess.canOpenFinance(_user(['X'], ['FINANCE_EXPENSES_CREATE', 'EXPENSE_APPROVE'])), isFalse, reason: 'an action opens no menu');
     });
 
     test('a cashier manages nothing', () {

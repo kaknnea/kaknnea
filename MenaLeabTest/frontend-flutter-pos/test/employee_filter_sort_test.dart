@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/widgets/pos_filter_dropdown.dart';
 import 'package:frontend_flutter_pos/features/pos/models/employee_model.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/employee_management_screen.dart';
@@ -63,7 +65,10 @@ class _RecordingEmployeeService extends EmployeeService {
 
 void main() {
   Widget buildScreen(_RecordingEmployeeService service) => ProviderScope(
-        overrides: [employeeServiceProvider.overrideWithValue(service)],
+        overrides: [
+          employeeServiceProvider.overrideWithValue(service),
+          currentUserProvider.overrideWithValue(const User(id: 1, email: 'hr@k', fullName: 'HR', roles: ['X'], permissions: ['HR_EMPLOYEES_VIEW', 'HR_EMPLOYEES_SALARY_VIEW', 'HR_EMPLOYEES_CREATE', 'HR_EMPLOYEES_EDIT', 'HR_EMPLOYEES_DELETE'])),
+        ],
         child: MaterialApp(
           localizationsDelegates: testLocalizationsDelegates,
           supportedLocales: testSupportedLocales,

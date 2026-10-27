@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -188,7 +189,7 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
       appBar: AppBar(
         title: Text(l10n.tableSelectorTitle),
       ),
-      body: SafeArea(
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: SafeArea(
         child: state.when(
           data: (page) {
             final sections = _sections(page.content);
@@ -219,7 +220,7 @@ class _TableSelectionScreenState extends ConsumerState<TableSelectionScreen> {
             ),
           ),
         ),
-      ),
+      ))]),
     );
   }
 

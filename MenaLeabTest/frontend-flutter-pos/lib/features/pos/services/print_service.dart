@@ -15,6 +15,8 @@
 // — the same values receipt_preview_screen.dart's on-screen widgets were
 // measured from — so the printed PDF cannot silently drift back into a
 // different-looking document than what the cashier saw on screen.
+import '../../../core/models/daily_close_model.dart';
+import 'printing/daily_close_print_document.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -44,7 +46,7 @@ import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/receipt_models.dart';
 import '../screens/payment_screen.dart' show PaymentMethodX;
-import 'printing/escpos_receipt_builder.dart' show thermalCutBytes;
+import 'printing/escpos_receipt_builder.dart' show thermalCutBytes, bandedImageRaster;
 import 'settings_service.dart';
 import 'printing/khmer_pdf_font.dart';
 import 'printing/printer_pdf_format.dart';
@@ -433,7 +435,7 @@ class PrintService {
         ),
         paperSize,
       );
-      bytes += generator.imageRaster(image, align: PosAlign.center);
+      bytes += bandedImageRaster(generator, image, align: PosAlign.center);
     } else {
       void line(String text,
           {bool bold = false, PosTextSize size = PosTextSize.size1}) {
@@ -748,7 +750,7 @@ class PrintService {
         ),
         paperSize,
       );
-      bytes += generator.imageRaster(image, align: PosAlign.left);
+      bytes += bandedImageRaster(generator, image, align: PosAlign.left);
     } else {
       void line(String text,
           {PosAlign align = PosAlign.left, bool bold = false}) {
@@ -861,6 +863,39 @@ class PrintService {
     final bytes = await const ZReportA4Renderer()
         .build(report, labels, currency: currency, businessName: businessName);
     final ok = await showNativePrintDialog(bytes, name: 'z_report_${report.shift.shiftId}');
+    if (!ok) throw StateError('The print dialog was not completed');
+  }
+
+  /// Prints the store daily close [close] (multi-store decision 38) on the configured 80mm thermal printer, under the store's header.
+  /// Like the Z Report it prints only what [close] contains.
+  Future<void> printDailyCloseThermal(BuildContext context, DailyClose close) async {
+    final labels = ZReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
+    if (!context.mounted) throw StateError('The screen closed before the daily close could be printed');
+    final doc = DailyClosePrintDocument.fromClose(close, labels, currency: currency, businessName: businessName);
+    if (config.transportType == PrinterTransportType.pdfDriver) {
+      final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
+      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(), name: 'daily_close_${close.date}');
+      if (!ok) throw StateError('The print dialog was not completed');
+      return;
+    }
+    final bytes = await XReportThermalRenderer(bitmapRenderer: bitmapRenderer)
+        .buildFromDocument(context, doc, config.paperSize);
+    await _ref.read(thermalPrinterServiceProvider).printRaw(bytes, config);
+  }
+
+  /// Prints the store daily close [close] as an A4 PDF through the system print dialog.
+  Future<void> printDailyCloseA4(BuildContext context, DailyClose close) async {
+    final labels = ZReportPrintLabels.fromL10n(AppLocalizations.of(context));
+    final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
+    final businessName = await _xReportBusinessName();
+    final doc = DailyClosePrintDocument.fromClose(close, labels, currency: currency, businessName: businessName);
+    final bytes = await const ZReportA4Renderer().buildFromDocument(doc, labels);
+    final ok = await showNativePrintDialog(bytes, name: 'daily_close_${close.date}');
     if (!ok) throw StateError('The print dialog was not completed');
   }
 
@@ -1494,6 +1529,14 @@ class PrintService {
         if (r.phone != null && r.phone!.isNotEmpty)
           _clipped(
               labels.telFormat(r.phone!),
+              pw.TextStyle(
+                  fontSize: t.businessInfo,
+                  fontWeight: _weightFor(PrintTextRole.address),
+                  color: _grey),
+              textAlign: pw.TextAlign.center),
+        if (r.taxIdLine != null)
+          _clipped(
+              r.taxIdLine!,
               pw.TextStyle(
                   fontSize: t.businessInfo,
                   fontWeight: _weightFor(PrintTextRole.address),

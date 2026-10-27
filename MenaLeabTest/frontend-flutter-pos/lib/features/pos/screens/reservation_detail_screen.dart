@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/reservation_models.dart';
 import '../providers/reservation_provider.dart';
@@ -208,36 +210,44 @@ class _ReservationDetailScreenState extends ConsumerState<ReservationDetailScree
     }
     final status = _reservation!.status;
     final buttons = <Widget>[];
+    // Arrive / Seat / Complete = the guest's visit (DINING_RESERVATIONS_ARRIVE); Cancel / No-show = giving the booking up
+    // (DINING_RESERVATIONS_CANCEL). A button without its permission is hidden.
+    final user = ref.watch(currentUserProvider);
+    final canArrive = DiningAccess.canArriveReservation(user);
+    final canCancel = DiningAccess.canCancelReservation(user);
 
     if (status == ReservationStatus.confirmed) {
       if (_reservation!.late) {
+        if (canCancel)
         buttons.add(_actionButton(
           l10n.reservationMarkNoShow,
           Icons.person_off_outlined,
           () => _runAction((id) => ref.read(reservationProvider.notifier).markNoShow(id)),
           color: PosTheme.errorRed,
         ));
-      } else {
+      } else if (canArrive) {
         buttons.add(_actionButton(
           l10n.reservationMarkArrived,
           Icons.directions_walk,
           () => _runAction((id) => ref.read(reservationProvider.notifier).arrive(id)),
         ));
       }
-      buttons.add(_actionButton(
-        l10n.reservationCancel,
-        Icons.cancel_outlined,
-        _confirmCancel,
-        color: PosTheme.errorRed,
-        outlined: true,
-      ));
-    } else if (status == ReservationStatus.arrived) {
+      if (canCancel) {
+        buttons.add(_actionButton(
+          l10n.reservationCancel,
+          Icons.cancel_outlined,
+          _confirmCancel,
+          color: PosTheme.errorRed,
+          outlined: true,
+        ));
+      }
+    } else if (status == ReservationStatus.arrived && canArrive) {
       buttons.add(_actionButton(
         l10n.reservationSeatCustomer,
         Icons.table_restaurant_outlined,
         () => _runAction((id) => ref.read(reservationProvider.notifier).seat(id)),
       ));
-    } else if (status == ReservationStatus.seated) {
+    } else if (status == ReservationStatus.seated && canArrive) {
       buttons.add(_actionButton(
         l10n.reservationComplete,
         Icons.check_circle_outline,

@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/models/customer_models.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/customer_management_screen.dart';
@@ -83,6 +85,8 @@ Future<void> _open(
       customerServiceProvider
           .overrideWithValue(_FakeCustomerService(customers)),
       currencyCodeProvider.overrideWith((ref) async => 'USD'),
+      // the Add button and the delete controls need CUSTOMERS_LIST_CREATE / CUSTOMERS_LIST_DELETE 
+      currentUserProvider.overrideWithValue(const User(id: 1, email: 'm@k', fullName: 'M', roles: ['MANAGER'], permissions: ['CUSTOMERS_LIST_VIEW', 'CUSTOMERS_LIST_CREATE', 'CUSTOMERS_LIST_EDIT', 'CUSTOMERS_LIST_DELETE'])),
     ],
     child: const MaterialApp(
       localizationsDelegates: testLocalizationsDelegates,

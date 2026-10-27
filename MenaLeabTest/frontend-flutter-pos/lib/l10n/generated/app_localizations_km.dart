@@ -4099,6 +4099,22 @@ class AppLocalizationsKm extends AppLocalizations {
       'មិនអាចផ្ទុកព័ត៌មានម៉ាស៊ីនគិតលុយបានទេ។';
 
   @override
+  String get registerDeviceForceUnbind => 'ផ្តាច់ឧបករណ៍';
+
+  @override
+  String get registerDeviceForceUnbinding => 'កំពុងផ្តាច់...';
+
+  @override
+  String get registerDeviceForceUnbindTitle => 'ផ្តាច់ឧបករណ៍ផ្សេងទៀតដោយបង្ខំ?';
+
+  @override
+  String get registerDeviceForceUnbindBody =>
+      'ឧបករណ៍ POS ដែលកំពុងប្រើម៉ាស៊ីនគិតលុយនេះនឹងបាត់បង់ការកំណត់ ហើយត្រូវកំណត់ម៉ាស៊ីនគិតលុយឡើងវិញ។ បន្ទាប់មក POS នេះនឹងត្រូវបានកំណត់ទៅម៉ាស៊ីនគិតលុយនេះ។';
+
+  @override
+  String get registerDeviceForceUnbindAction => 'ផ្តាច់ឧបករណ៍';
+
+  @override
   String shiftScreenCashier(String name) {
     return 'អ្នកគិតលុយ៖ $name';
   }
@@ -4150,6 +4166,9 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get shiftScreenCloseSentForApproval =>
       'បានផ្ញើទៅអ្នកគ្រប់គ្រងដើម្បីអនុម័ត។ ម៉ាស៊ីនគិតលុយនៅតែចាក់សោរ រហូតដល់អ្នកគ្រប់គ្រងសម្រេច។';
+
+  @override
+  String get shiftScreenPrintZReport => 'បោះពុម្ពរបាយការណ៍ Z';
 
   @override
   String get shiftScreenClosedOk => 'បានបិទវេន';
@@ -7238,6 +7257,31 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
+  String get storesRegistersUnbindAll => 'ផ្តាច់ឧបករណ៍ទាំងអស់';
+
+  @override
+  String storesRegistersUnbindAllTitle(String store) {
+    return 'ផ្តាច់ឧបករណ៍ទាំងអស់ក្នុង $store?';
+  }
+
+  @override
+  String get storesRegistersUnbindAllBody =>
+      'ឧបករណ៍ POS ទាំងអស់ក្នុងហាងនេះនឹងបាត់បង់ម៉ាស៊ីនគិតលុយ ហើយត្រូវកំណត់ម៉ាស៊ីនគិតលុយឡើងវិញមុននឹងលក់បាន។ សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។\n\nប្រសិនបើម៉ាស៊ីនគិតលុយណាមួយក្នុងហាងនេះមានវេនបើក ឬកំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង នឹងមិនអាចធ្វើបាន ហើយគ្មានអ្វីត្រូវបានផ្តាច់ទេ។ សូមបិទ ឬអនុម័តវេនទាំងនោះជាមុនសិន។';
+
+  @override
+  String get storesRegistersUnbindAllAction => 'ផ្តាច់ទាំងអស់';
+
+  @override
+  String storesRegistersUnbindAllDone(int count) {
+    return 'បានផ្តាច់ឧបករណ៍៖ $count';
+  }
+
+  @override
+  String storesRegistersUnbindAllFailed(String detail) {
+    return 'មិនអាចផ្តាច់ឧបករណ៍បានទេ៖ $detail';
+  }
+
+  @override
   String get approvalDialogTitle => 'ការអនុម័តពីអ្នកគ្រប់គ្រង';
 
   @override
@@ -7495,4 +7539,1024 @@ class AppLocalizationsKm extends AppLocalizations {
   String receiptVoidedBy(String user, String approver) {
     return 'ដោយ $user អនុម័តដោយ $approver';
   }
+
+  @override
+  String get storePickerTitle => 'ជ្រើសរើសហាង';
+
+  @override
+  String get storePickerMessage =>
+      'ជ្រើសរើសហាងដែលអ្នកកំពុងធ្វើការ។ ស្តុក និងរបាយការណ៍គឺសម្រាប់ហាងនេះ។';
+
+  @override
+  String get needsStoreTitle => 'ត្រូវការហាង';
+
+  @override
+  String get needsStoreIntro =>
+      'ទាំងនេះត្រូវបានបង្កើតមុនពេលដឹងហាង។ សូមជ្រើសរើសហាងសម្រាប់នីមួយៗ ហើយគ្មានអ្វីត្រូវបានលុបចោលដោយស្វ័យប្រវត្តិទេ។';
+
+  @override
+  String get needsStoreTickets => 'សំបុត្របើក';
+
+  @override
+  String get needsStoreTables => 'តុ';
+
+  @override
+  String get needsStoreReservations => 'ការកក់';
+
+  @override
+  String get needsStoreEmpty => 'គ្មានអ្វីត្រូវការហាងទេ។';
+
+  @override
+  String get needsStoreAssign => 'កំណត់ហាង';
+
+  @override
+  String get needsStoreChoose => 'ជ្រើសរើសហាង';
+
+  @override
+  String get needsStoreAssigned => 'បានកំណត់ហាង';
+
+  @override
+  String needsStoreOverdueHours(int hours) {
+    return '$hours ម៉ោង គ្មានហាង';
+  }
+
+  @override
+  String get needsStoreAssignHere => 'កំណត់ទៅហាងនេះ';
+
+  @override
+  String get needsStoreLoadFailed => 'មិនអាចផ្ទុកបញ្ជីបានទេ។';
+
+  @override
+  String get storeSettingsTitle => 'ការកំណត់ក្រុមហ៊ុន និងហាង';
+
+  @override
+  String get storeSettingsCompanySection => 'ក្រុមហ៊ុន';
+
+  @override
+  String get storeSettingsCompanyHint =>
+      'តម្លៃទាំងនេះប្រើសម្រាប់គ្រប់ហាងដែលមិនបានកំណត់តម្លៃផ្ទាល់ខ្លួន។';
+
+  @override
+  String storeSettingsThisStore(String name) {
+    return 'ហាងនេះ៖ $name';
+  }
+
+  @override
+  String storeSettingsInherited(String value) {
+    return 'តម្លៃក្រុមហ៊ុន៖ $value';
+  }
+
+  @override
+  String get storeSettingsOwn => 'តម្លៃផ្ទាល់ខ្លួនរបស់ហាងនេះ';
+
+  @override
+  String get storeSettingsUseCompany => 'ប្រើតម្លៃក្រុមហ៊ុន';
+
+  @override
+  String get storeSettingsSave => 'រក្សាទុក';
+
+  @override
+  String get storeSettingsSaved => 'បានរក្សាទុក';
+
+  @override
+  String get storeSettingsChooseStore =>
+      'សូមជ្រើសរើសហាងដែលអ្នកកំពុងធ្វើការជាមុនសិន។';
+
+  @override
+  String get storeSettingsLoadFailed => 'មិនអាចផ្ទុក ឬរក្សាទុកការកំណត់បានទេ។';
+
+  @override
+  String get storeSettingsOn => 'បើក';
+
+  @override
+  String get storeSettingsOff => 'បិទ';
+
+  @override
+  String get storeSettingDiscountLimit => 'បញ្ចុះតម្លៃដោយមិនចាំបាច់អនុម័ត (%)';
+
+  @override
+  String get storeSettingCashOutLimit => 'ដកសាច់ប្រាក់ដោយមិនចាំបាច់អនុម័ត';
+
+  @override
+  String get storeSettingRefundLimit => 'សងប្រាក់សុទ្ធដោយមិនចាំបាច់អនុម័ត';
+
+  @override
+  String get storeSettingAlertHours =>
+      'ម៉ោងមុនពេលសំបុត្រដែលមិនទាន់មានហាងត្រូវបានបន្លិច';
+
+  @override
+  String get storeSettingStaleTimeout =>
+      'នាទីមុនពេលសំបុត្រទុកដែលត្រូវបានបោះបង់ត្រូវបានដោះលែង';
+
+  @override
+  String get storeSettingRequireShift => 'តម្រូវឱ្យមានវេនបើកសម្រាប់ការលក់';
+
+  @override
+  String get storeSettingDisplayName => 'បង្កាន់ដៃ៖ ឈ្មោះហាង';
+
+  @override
+  String get storeSettingAddress => 'បង្កាន់ដៃ៖ អាសយដ្ឋាន';
+
+  @override
+  String get storeSettingPhone => 'បង្កាន់ដៃ៖ ទូរស័ព្ទ';
+
+  @override
+  String get storeSettingTaxIdLine => 'បង្កាន់ដៃ៖ បន្ទាត់លេខសម្គាល់ពន្ធ';
+
+  @override
+  String get storeSettingFooter => 'បង្កាន់ដៃ៖ អត្ថបទបាតក្រោម';
+
+  @override
+  String get settingsLimitsMoved =>
+      'ដែនកំណត់នៃការអនុម័តជាការកំណត់របស់ក្រុមហ៊ុន។ ផ្លាស់ប្តូរវានៅក្នុងការកំណត់ក្រុមហ៊ុន និងហាង។';
+
+  @override
+  String get storeSettingInvoicePrefix => 'បុព្វបទលេខឯកសារ';
+
+  @override
+  String get storeSettingInvoicePrefixHint =>
+      'ឧ. A- ផ្តល់ A-00001។ មានតែឯកសារថ្មីប៉ុណ្ណោះដែលប្រើវា ឯកសារដែលបានចេញរួចរក្សាលេខដដែល។';
+
+  @override
+  String get storeSettingsNotSet => 'មិនបានកំណត់';
+
+  @override
+  String get storeSettingsNotSetPrefix => 'មិនបានកំណត់ (ទម្រង់លេខស្តង់ដារ)';
+
+  @override
+  String get financeStoreField => 'ហាង';
+
+  @override
+  String get financeCompanyWideOption => 'ទូទាំងក្រុមហ៊ុន (មិនបែងចែក)';
+
+  @override
+  String reportStoreLine(String name) {
+    return 'ហាង៖ $name';
+  }
+
+  @override
+  String get reportCompanyWideTitle => 'ទូទាំងក្រុមហ៊ុន (មិនបែងចែក)';
+
+  @override
+  String get reportByStoreTitle => 'តាមហាង';
+
+  @override
+  String get dailyCloseTitle => 'បិទបញ្ជីប្រចាំថ្ងៃរបស់ហាង';
+
+  @override
+  String get dailyCloseDate => 'កាលបរិច្ឆេទ';
+
+  @override
+  String get dailyCloseShifts => 'វេនដែលបានបិទ';
+
+  @override
+  String get dailyCloseZReports => 'របាយការណ៍ Z';
+
+  @override
+  String get dailyCloseVoids => 'ការលុបចោល';
+
+  @override
+  String get dailyCloseNoShifts => 'គ្មានវេនណាបិទនៅថ្ងៃនេះទេ។';
+
+  @override
+  String get dailyCloseLoadFailed => 'មិនអាចផ្ទុកការបិទបញ្ជីប្រចាំថ្ងៃបានទេ។';
+
+  @override
+  String get dailyCloseNote => 'បូកពីរបាយការណ៍ Z នៃវេនរបស់ហាងនេះ';
+
+  @override
+  String get dailyCloseAddress => 'អាសយដ្ឋាន';
+
+  @override
+  String get dailyClosePhone => 'ទូរស័ព្ទ';
+
+  @override
+  String get settingsCatAccountTitle => 'គណនីរបស់ខ្ញុំ';
+
+  @override
+  String get settingsCatAccountSubtitle =>
+      'ព័ត៌មានផ្ទាល់ខ្លួន ពាក្យសម្ងាត់ និងការចាកចេញ';
+
+  @override
+  String get settingsCatGeneralTitle => 'ទូទៅ';
+
+  @override
+  String get settingsCatGeneralSubtitle =>
+      'ភាសា រូបិយប័ណ្ណលំនាំដើម វេន និងរូបរាង';
+
+  @override
+  String get settingsCatBusinessTitle => 'អាជីវកម្ម និងពន្ធ';
+
+  @override
+  String get settingsCatBusinessSubtitle =>
+      'ព័ត៌មានក្រុមហ៊ុន និមិត្តសញ្ញា ទំនាក់ទំនង និងពន្ធ';
+
+  @override
+  String get settingsCatPaymentsTitle => 'ការទូទាត់ និងរូបិយប័ណ្ណ';
+
+  @override
+  String get settingsCatPaymentsSubtitle =>
+      'វិធីទូទាត់ រូបិយប័ណ្ណ និងអត្រាប្តូរប្រាក់';
+
+  @override
+  String get settingsCatHardwareTitle => 'ម៉ាស៊ីនបោះពុម្ព និងឧបករណ៍';
+
+  @override
+  String get settingsCatHardwareSubtitle =>
+      'ម៉ាស៊ីនបោះពុម្ពវិក្កយបត្រ (USB ប៊្លូធូស Wi-Fi) ទំហំក្រដាស និងការសាកល្បង';
+
+  @override
+  String get settingsCatNetworkTitle => 'បណ្តាញ និងការភ្ជាប់';
+
+  @override
+  String get settingsCatNetworkSubtitle =>
+      'អាសយដ្ឋានម៉ាស៊ីនមេសម្រាប់ភ្ជាប់អេក្រង់អតិថិជន និងផ្ទះបាយ';
+
+  @override
+  String get settingsCatPosTitle => 'POS ហាង និងរង្វាន់';
+
+  @override
+  String get settingsCatPosSubtitle =>
+      'ជម្រើស POS ឧបករណ៍ចុះឈ្មោះ ហាង និងរង្វាន់';
+
+  @override
+  String get storeContextSelectTitle => 'ជ្រើសរើសហាង';
+
+  @override
+  String get storeSwitcherAllStores => 'គ្រប់ហាង';
+
+  @override
+  String get storeBadgeFixedTooltip => 'ហាងត្រូវបានកំណត់សម្រាប់គណនីរបស់អ្នក';
+
+  @override
+  String get ownerEodTitle => 'បិទបញ្ជីប្រចាំថ្ងៃរបស់ម្ចាស់';
+
+  @override
+  String get ownerEodRun => 'បិទបញ្ជីប្រចាំថ្ងៃ';
+
+  @override
+  String ownerEodRunConfirm(String date) {
+    return 'បិទបញ្ជីប្រចាំថ្ងៃសម្រាប់ $date? នេះនឹងរក្សាទុកតួលេខនៃថ្ងៃនេះ។';
+  }
+
+  @override
+  String get ownerEodRunDone => 'បានរក្សាទុកការបិទបញ្ជីប្រចាំថ្ងៃ';
+
+  @override
+  String get ownerEodDate => 'កាលបរិច្ឆេទ';
+
+  @override
+  String get ownerEodNetSales => 'ការលក់សុទ្ធ';
+
+  @override
+  String get ownerEodCashCollected => 'សាច់ប្រាក់ដែលប្រមូលបាន';
+
+  @override
+  String get ownerEodNewCredit => 'ឥណទានថ្មី';
+
+  @override
+  String get ownerEodArBalance => 'សមតុល្យគណនីទទួល';
+
+  @override
+  String get ownerEodOverdue => 'ហួសកំណត់លើស ៣០ ថ្ងៃ';
+
+  @override
+  String get ownerEodSalesCount => 'ការលក់';
+
+  @override
+  String get ownerEodPaymentsCount => 'ការទូទាត់';
+
+  @override
+  String get ownerEodCollections => 'ប្រមូលតាមវិធីទូទាត់';
+
+  @override
+  String get ownerEodAging => 'អាយុគណនីទទួល';
+
+  @override
+  String get ownerEodCustomerCredit => 'ឥណទានអតិថិជន';
+
+  @override
+  String get ownerEodInvoices => 'វិក្កយបត្រមិនទាន់បង់';
+
+  @override
+  String get ownerEodSnapshot => 'ការបិទបញ្ជីដែលបានរក្សាទុក';
+
+  @override
+  String get ownerEodLive => 'តួលេខបច្ចុប្បន្ន (មិនទាន់បិទបញ្ជី)';
+
+  @override
+  String get ownerEodNoData => 'គ្មានទិន្នន័យសម្រាប់ថ្ងៃនេះ';
+
+  @override
+  String ownerEodInvoiceCount(String count) {
+    return '$count វិក្កយបត្រ';
+  }
+
+  @override
+  String ownerEodDaysOutstanding(String days) {
+    return '$days ថ្ងៃ';
+  }
+
+  @override
+  String terminalStoreMismatch(String terminalStore, String activeStore) {
+    return 'ស្ថានីយនេះត្រូវបានភ្ជាប់ទៅ $terminalStore។ មិនអាចទូទាត់សម្រាប់ $activeStore បានទេ។';
+  }
+
+  @override
+  String get storeSwitchDiscardTitle => 'បោះបង់កន្ត្រក?';
+
+  @override
+  String get storeSwitchDiscardMessage =>
+      'ការប្តូរហាងនឹងលុបទំនិញក្នុងកន្ត្រកបច្ចុប្បន្ន។ តើអ្នកចង់បន្តទេ?';
+
+  @override
+  String get storeSwitchDiscardConfirm => 'បោះបង់ & ប្តូរ';
+
+  @override
+  String get createEmployeeAddNewPosition => 'បន្ថែមមុខតំណែងថ្មី…';
+
+  @override
+  String get createEmployeeAddNewDepartment => 'បន្ថែមនាយកដ្ឋានថ្មី…';
+
+  @override
+  String get createEmployeeNewPositionTitle => 'មុខតំណែងថ្មី';
+
+  @override
+  String get createEmployeeNewDepartmentTitle => 'នាយកដ្ឋានថ្មី';
+
+  @override
+  String get createEmployeePositionDepartmentLabel => 'នាយកដ្ឋាន (ស្រេចចិត្ត)';
+
+  @override
+  String get storeAssignmentLabel => 'ការកំណត់ហាង';
+
+  @override
+  String get storeAssignmentChoose => 'សូមជ្រើសរើសហាង';
+
+  @override
+  String get storeAssignmentNone => 'គ្មានហាង';
+
+  @override
+  String storeAssignmentSaveFailed(String error) {
+    return 'បានរក្សាទុក ប៉ុន្តែការកំណត់ហាងបរាជ័យ៖ $error';
+  }
+
+  @override
+  String employeeAssignedStore(String name) {
+    return 'ហាងដែលបានកំណត់៖ $name';
+  }
+
+  @override
+  String get storeSettingThemeColor => 'ពណ៌ចម្បង';
+
+  @override
+  String get storeSettingColorCustom => 'ផ្ទាល់ខ្លួន';
+
+  @override
+  String get storeSettingColorHint => 'ពណ៌ជាលេខ hex ឧ. #00897B';
+
+  @override
+  String get storeSettingColorInvalid =>
+      'សូមបញ្ចូលពណ៌ដូច #00897B (លេខ hex ប្រាំមួយខ្ទង់)។';
+
+  @override
+  String get storeSettingColorTeal => 'បៃតងទឹកប៉ាល់';
+
+  @override
+  String get storeSettingColorBlue => 'ខៀវ';
+
+  @override
+  String get storeSettingColorRed => 'ក្រហម';
+
+  @override
+  String get storeSettingColorOrange => 'ទឹកក្រូច';
+
+  @override
+  String get storeSettingColorPurple => 'ស្វាយ';
+
+  @override
+  String get storeSettingColorDark => 'ងងឹត';
+
+  @override
+  String get settingsCatStoreProfileTitle => 'ព័ត៌មានហាង';
+
+  @override
+  String get settingsCatStoreProfileSubtitle =>
+      'ឈ្មោះ អាសយដ្ឋាន ទូរស័ព្ទ និងបន្ទាត់ពន្ធរបស់ហាងអ្នក';
+
+  @override
+  String get settingsStoreProfile => 'ព័ត៌មានហាង';
+
+  @override
+  String settingsStoreOnlyHint(String name) {
+    return 'ការកំណត់ទាំងនេះប្រើសម្រាប់ហាងរបស់អ្នកប៉ុណ្ណោះ៖ $name';
+  }
+
+  @override
+  String get settingsNoStoreForSettings =>
+      'គ្មានហាងត្រូវបានកំណត់ឱ្យគណនី ឬឧបករណ៍នេះទេ ដូច្នេះគ្មានអ្វីត្រូវកំណត់ឡើយ។';
+
+  @override
+  String get userPermissionsButtonTooltip => 'Permissions';
+
+  @override
+  String userPermissionsDialogTitle(String name) {
+    return 'Permissions - $name';
+  }
+
+  @override
+  String userPermissionsRoleHint(String roles) {
+    return 'Role: $roles. You can only give permissions you have yourself.';
+  }
+
+  @override
+  String get userPermissionsNoneToGive => 'You have no permissions to give.';
+
+  @override
+  String get userPermissionsGroupSale => 'Till & service';
+
+  @override
+  String get userPermissionsGroupManagement => 'Management';
+
+  @override
+  String get userPermissionsFromRole => 'From role';
+
+  @override
+  String get roleTopManagementOnlyEdit =>
+      'Only Top Management can modify global role templates. Please assign individual user permissions instead.';
+
+  @override
+  String get inventoryAllStoresReadOnly =>
+      'All stores - read only. Pick one store to create or change anything.';
+
+  @override
+  String permRecommendedFor(String roles) {
+    return 'Recommended for $roles';
+  }
+
+  @override
+  String get permInvPurchasesCreate =>
+      'បង្កើត និងកែប្រែបញ្ជាទិញ (ដាក់ស្នើ ផ្ញើ បិទ)';
+
+  @override
+  String get permInvPurchasesApprove => 'អនុម័តបញ្ជាទិញ';
+
+  @override
+  String get permInvPurchasesCancel => 'បោះបង់បញ្ជាទិញ';
+
+  @override
+  String get permInvPurchasesReceive => 'ទទួលទំនិញ';
+
+  @override
+  String get permInvPurchasesReturn => 'ប្រគល់ទំនិញជូនអ្នកផ្គត់ផ្គង់វិញ';
+
+  @override
+  String get permInvTransfersCreate => 'បង្កើតការផ្ទេរស្តុក';
+
+  @override
+  String get permInvTransfersComplete => 'បញ្ចប់ការផ្ទេរស្តុក';
+
+  @override
+  String get permInvTransfersCancel => 'បោះបង់ការផ្ទេរស្តុក';
+
+  @override
+  String get permInvAdjustmentsCreate => 'បង្កើតការកែតម្រូវស្តុក';
+
+  @override
+  String get permInvAdjustmentsStockIn => 'បន្ថែមស្តុកដោយផ្ទាល់';
+
+  @override
+  String get permInvAdjustmentsConvert => 'បម្លែងផលិតផល';
+
+  @override
+  String get permInvCountsStart => 'ចាប់ផ្តើមការរាប់ស្តុក';
+
+  @override
+  String get permInvCountsEnter => 'បញ្ចូលចំនួនដែលបានរាប់';
+
+  @override
+  String get permInvCountsPost => 'បង្ហោះលទ្ធផលរាប់ស្តុក';
+
+  @override
+  String get permInvProductionRecipeManage => 'គ្រប់គ្រងរូបមន្ត';
+
+  @override
+  String get permInvProductionCreate => 'បង្កើតបញ្ជាផលិតកម្ម';
+
+  @override
+  String get permInvProductionStart => 'ចាប់ផ្តើមបញ្ជាផលិតកម្ម';
+
+  @override
+  String get permInvProductionComplete => 'បញ្ចប់បញ្ជាផលិតកម្ម';
+
+  @override
+  String get permInvProductionCancel => 'បោះបង់បញ្ជាផលិតកម្ម';
+
+  @override
+  String get permInvSuppliersManage => 'បន្ថែម និងកែប្រែអ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get permInvSuppliersDelete => 'លុបអ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get permInvDailyPurchaseManage => 'បន្ថែម និងកែប្រែការទិញប្រចាំថ្ងៃ';
+
+  @override
+  String get permInvDailyPurchaseDelete => 'លុបការទិញប្រចាំថ្ងៃ';
+
+  @override
+  String get permCatalogItemsCreate => 'បន្ថែមទំនិញ';
+
+  @override
+  String get permCatalogItemsEdit => 'កែសម្រួលទំនិញ';
+
+  @override
+  String get permCatalogItemsCostAdjust => 'កែតម្លៃដើម';
+
+  @override
+  String get permCatalogItemsDelete => 'លុបទំនិញ';
+
+  @override
+  String get permCatalogCategoriesCreate => 'បន្ថែមប្រភេទ';
+
+  @override
+  String get permCatalogCategoriesEdit => 'កែសម្រួលប្រភេទ';
+
+  @override
+  String get permCatalogModifiersCreate => 'បន្ថែមជម្រើស';
+
+  @override
+  String get permCatalogModifiersEdit => 'កែសម្រួលជម្រើស';
+
+  @override
+  String get permCatalogModifiersDelete => 'លុបជម្រើស';
+
+  @override
+  String get permCatalogModifiersAssign => 'អនុវត្តជម្រើសទៅលើទំនិញ';
+
+  @override
+  String get permCatalogUnitsCreate => 'បន្ថែមឯកតា';
+
+  @override
+  String get permCatalogUnitsEdit => 'កែសម្រួលឯកតា (បើក/បិទ)';
+
+  @override
+  String get permCatalogDiscountsCreate => 'បន្ថែមបញ្ចុះតម្លៃ';
+
+  @override
+  String get permCatalogDiscountsEdit => 'កែសម្រួលបញ្ចុះតម្លៃ';
+
+  @override
+  String get permCatalogDiscountsDelete => 'លុបបញ្ចុះតម្លៃ';
+
+  @override
+  String get permCatalogPriceLists => 'បញ្ជីតម្លៃ';
+
+  @override
+  String get permCatalogPriceListsManage => 'គ្រប់គ្រងបញ្ជីតម្លៃ';
+
+  @override
+  String get permRoleCashiers => 'Cashiers';
+
+  @override
+  String get permRoleManagers => 'Managers';
+
+  @override
+  String get permRoleAccountants => 'Accountants';
+
+  @override
+  String get permRoleOwners => 'Owners';
+
+  @override
+  String permOpens(String items) {
+    return 'Opens: $items';
+  }
+
+  @override
+  String get permGroupOther => 'Other permissions';
+
+  @override
+  String get permPaymentProcess => 'Take payments';
+
+  @override
+  String get permDiscountApply => 'Give discounts at the till';
+
+  @override
+  String get permDiscountOverLimit => 'Give discounts above the limit';
+
+  @override
+  String get permPriceOverride => 'Change a price at the till';
+
+  @override
+  String get permVoidSale => 'Void a sale';
+
+  @override
+  String get permRefund => 'Refund a sale';
+
+  @override
+  String get permHeldTicketRelease => 'Release a held ticket';
+
+  @override
+  String get permKitchen => 'Kitchen and waiter orders';
+
+  @override
+  String get permDiningView => 'See dining sessions';
+
+  @override
+  String get permDiningManage => 'Manage dining sessions';
+
+  @override
+  String get permExpenseManage => 'Add and edit expenses and other income';
+
+  @override
+  String get permExpenseApprove => 'Approve expenses and other income';
+
+  @override
+  String get permEmployeeManage => 'Add and edit employees';
+
+  @override
+  String get permPayrollView => 'See payroll';
+
+  @override
+  String get permPayrollManage => 'Create, approve and pay payroll runs';
+
+  @override
+  String get permCustomerCredit => 'Customer credit';
+
+  @override
+  String get permReservationManage => 'Create and change reservations';
+
+  @override
+  String get permShiftOpen => 'Open a shift';
+
+  @override
+  String get permShiftClose => 'Close your own shift';
+
+  @override
+  String get permCashEvent => 'Cash in and cash out';
+
+  @override
+  String get permGroupPosSales => 'ការលក់ និងកន្លែងគិតលុយ';
+
+  @override
+  String get permPosRegisterSell => 'លក់';
+
+  @override
+  String get permPosRegisterPay => 'បង់ប្រាក់';
+
+  @override
+  String get permPosRegisterPayLater => 'បង់ក្រោយ';
+
+  @override
+  String get permPosRegisterDiscount => 'បញ្ចុះតម្លៃ';
+
+  @override
+  String get permPosRegisterDiscountOverLimit => 'បញ្ចុះតម្លៃលើសកម្រិត';
+
+  @override
+  String get permPosRegisterPriceOverride => 'ប្ដូរតម្លៃ';
+
+  @override
+  String get permPosReceiptsViewAll => 'មើលគ្រប់ហាង';
+
+  @override
+  String get permPosReceiptsReprintAny => 'បោះពុម្ពឡើងវិញគ្រប់កាលបរិច្ឆេទ';
+
+  @override
+  String get permPosReceiptsRefund => 'សងប្រាក់ត្រឡប់';
+
+  @override
+  String get permPosReceiptsRefundApprove => 'អ្នកអនុម័តការសងប្រាក់ត្រឡប់';
+
+  @override
+  String get permPosReceiptsVoid => 'លុបចោល';
+
+  @override
+  String get permPosReceiptsRestore => 'ស្តារឡើងវិញ';
+
+  @override
+  String get navDiningTickets => 'ភោជនីយដ្ឋាន និងសំបុត្រ';
+
+  @override
+  String get permDiningKitchen => 'ផ្ទះបាយ';
+
+  @override
+  String get permDiningTablesEdit => 'កែសម្រួល / ស្ថានភាព';
+
+  @override
+  String get permDiningTablesDelete => 'លុប';
+
+  @override
+  String get permDiningTablesQr => 'បង្កើតកូដ QR';
+
+  @override
+  String get permDiningTablesQrRegenerate => 'បង្កើតកូដ QR ថ្មី';
+
+  @override
+  String get permDiningTablesAssignStore => 'កំណត់ហាង';
+
+  @override
+  String get permDiningReservationsCreate => 'បង្កើត';
+
+  @override
+  String get permDiningReservationsArrive => 'មកដល់ / អង្គុយ';
+
+  @override
+  String get permDiningReservationsCancel => 'បោះបង់ / មិនមក';
+
+  @override
+  String get permDiningTicketsRelease => 'ដោះសំបុត្រដែលជាប់';
+
+  @override
+  String get permDiningTicketsVoid => 'លុបចោល';
+
+  @override
+  String get permDiningTicketsMove => 'ផ្លាស់ប្តូរតុ';
+
+  @override
+  String get permDiningTicketsSplitMerge => 'បំបែក / បញ្ចូល';
+
+  @override
+  String get permDiningTicketsCloseSession => 'បិទវគ្គតុ';
+
+  @override
+  String get permDiningKitchenSend => 'ផ្ញើទៅផ្ទះបាយ';
+
+  @override
+  String get permDiningKitchenOperate => 'ដំណើរការ / បញ្ចប់';
+
+  @override
+  String get permDiningKitchenCancel => 'បោះបង់';
+
+  @override
+  String get permDiningKitchenDeliver => 'សម្គាល់ថាបានដឹកជូន';
+
+  @override
+  String get navShiftsCash => 'វេន និងសាច់ប្រាក់';
+
+  @override
+  String get permShiftsCurrent => 'វេនបច្ចុប្បន្ន';
+
+  @override
+  String get permShiftsCurrentOpen => 'បើកវេន';
+
+  @override
+  String get permShiftsCurrentClose => 'បិទវេនរបស់ខ្លួន';
+
+  @override
+  String get permShiftsCurrentForceClose => 'បង្ខំបិទវេនអ្នកដទៃ';
+
+  @override
+  String get permShiftsVarianceApprove => 'អនុម័តភាពខុសគ្នា';
+
+  @override
+  String get permShiftsCash => 'ចលនាសាច់ប្រាក់';
+
+  @override
+  String get permShiftsCashIn => 'ដាក់ប្រាក់ចូល';
+
+  @override
+  String get permShiftsCashOut => 'ដកប្រាក់ចេញ';
+
+  @override
+  String get permShiftsCashOutOverLimit => 'ដកប្រាក់លើសកម្រិត';
+
+  @override
+  String get permShiftsCashOpenDrawer => 'បើកថតប្រាក់';
+
+  @override
+  String get permShiftsReportsViewAll => 'មើលអ្នកគិតលុយទាំងអស់';
+
+  @override
+  String get permShiftsZreportDailyClose => 'បិទបញ្ជីប្រចាំថ្ងៃរបស់ហាង';
+
+  @override
+  String get permShiftsRegisters => 'ម៉ាស៊ីនគិតលុយ និងឧបករណ៍';
+
+  @override
+  String get permShiftsRegistersManage => 'គ្រប់គ្រងម៉ាស៊ីនគិតលុយ';
+
+  @override
+  String get permShiftsRegistersBindDevice => 'ភ្ជាប់ឧបករណ៍';
+
+  @override
+  String get permSettingsStoreValues => 'តម្លៃហាង និងកម្រិតកំណត់';
+
+  @override
+  String get permSettingsGeneralManage => 'ផ្លាស់ប្តូរការកំណត់ទូទៅ';
+
+  @override
+  String get permSettingsCompanyManage => 'កែប្រែព័ត៌មានក្រុមហ៊ុន';
+
+  @override
+  String get permSettingsTaxManage => 'ផ្លាស់ប្តូរការកំណត់ពន្ធ';
+
+  @override
+  String get permSettingsPaymentMethodsManage => 'គ្រប់គ្រងវិធីបង់ប្រាក់';
+
+  @override
+  String get permSettingsCurrenciesManage => 'គ្រប់គ្រងរូបិយប័ណ្ណ';
+
+  @override
+  String get permSettingsCurrenciesRateManage => 'ផ្លាស់ប្តូរអត្រាប្តូរប្រាក់';
+
+  @override
+  String get permSettingsPrintersManage => 'ផ្លាស់ប្តូរការកំណត់ម៉ាស៊ីនបោះពុម្ព';
+
+  @override
+  String get permSettingsPosManage => 'ផ្លាស់ប្តូរការកំណត់ POS';
+
+  @override
+  String get permSettingsPosSecurityManage =>
+      'កូដ PIN ហេតុផលបញ្ចុះតម្លៃ និងតម្លៃកំណត់ជាមុន';
+
+  @override
+  String get permSettingsStoreManage => 'កែប្រែតម្លៃរបស់ហាង';
+
+  @override
+  String get permSettingsCompanyDefaultsManage =>
+      'កែប្រែតម្លៃលំនាំដើមរបស់ក្រុមហ៊ុន';
+
+  @override
+  String get permSettingsLimitsManage => 'ផ្លាស់ប្តូរកម្រិតអនុម័ត';
+
+  @override
+  String get settingsNoPermissionToChange =>
+      'អ្នកមិនមានសិទ្ធិផ្លាស់ប្តូរចំណុចនេះទេ។';
+
+  @override
+  String get permGroupCustomersLoyalty => 'អតិថិជន និងភាពស្មោះត្រង់';
+
+  @override
+  String get permCustomersCreditAccounts => 'គណនីឥណទាន';
+
+  @override
+  String get permCustomersLoyaltyPoints => 'ពិន្ទុភាពស្មោះត្រង់';
+
+  @override
+  String get permCustomersListEdit => 'កែប្រែអតិថិជន';
+
+  @override
+  String get permCustomersListDelete => 'លុបអតិថិជន';
+
+  @override
+  String get permCustomersCreditLimit => 'កម្រិតឥណទាន';
+
+  @override
+  String get permCustomersCreditHold => 'ផ្អាកឥណទាន';
+
+  @override
+  String get permCustomersCreditCollect => 'ប្រមូលការទូទាត់';
+
+  @override
+  String get permCustomersCreditOpeningBalance => 'សមតុល្យដើមគ្រា';
+
+  @override
+  String get permCustomersCreditAdjust => 'កំណត់ត្រាឥណទាន/ឥណពន្ធ';
+
+  @override
+  String get permCustomersLoyaltyAdjustPoints => 'កែសម្រួលពិន្ទុ';
+
+  @override
+  String get permCustomersRewardsManage => 'គ្រប់គ្រងរង្វាន់';
+
+  @override
+  String get customerManagementCreditHoldLabel => 'ផ្អាកឥណទាន';
+
+  @override
+  String get customerManagementCreditHoldHint =>
+      'រារាំងការលក់ជំពាក់ថ្មីសម្រាប់អតិថិជននេះ';
+
+  @override
+  String get navReportsHub => 'មជ្ឈមណ្ឌលរបាយការណ៍';
+
+  @override
+  String get permReportsDaily => 'របាយការណ៍ប្រចាំថ្ងៃ';
+
+  @override
+  String get permReportsSales => 'របាយការណ៍លក់';
+
+  @override
+  String get permReportsStaff => 'របាយការណ៍បុគ្គលិក';
+
+  @override
+  String get permReportsTaxes => 'ពន្ធ';
+
+  @override
+  String get permReportsInventory => 'របាយការណ៍ស្តុក';
+
+  @override
+  String get permReportsFinance => 'របាយការណ៍ហិរញ្ញវត្ថុ';
+
+  @override
+  String get permReportsProfit => 'ប្រាក់ចំណេញ និងថ្លៃដើម';
+
+  @override
+  String get permReportsAudit => 'សវនកម្ម';
+
+  @override
+  String get permReportsExport => 'នាំចេញ';
+
+  @override
+  String get navFinance => 'ហិរញ្ញវត្ថុ';
+
+  @override
+  String get permFinanceExpensesCreate => 'បន្ថែមចំណាយ';
+
+  @override
+  String get permFinanceExpensesEdit => 'កែសម្រួលចំណាយ';
+
+  @override
+  String get permFinanceExpensesDelete => 'លុបចំណាយ';
+
+  @override
+  String get permFinanceExpensesApprove => 'អនុម័តចំណាយ';
+
+  @override
+  String get permFinanceIncomeCreate => 'បន្ថែមចំណូល';
+
+  @override
+  String get permFinanceIncomeEdit => 'កែសម្រួលចំណូល';
+
+  @override
+  String get permFinanceIncomeDelete => 'លុបចំណូល';
+
+  @override
+  String get permFinanceIncomeApprove => 'អនុម័តចំណូល';
+
+  @override
+  String get permFinanceCategoriesManage => 'គ្រប់គ្រងប្រភេទ';
+
+  @override
+  String get permGroupEmployeesIdentity => 'បុគ្គលិក និងអត្តសញ្ញាណ';
+
+  @override
+  String get permHrEmployeesSalaryView => 'មើលប្រាក់ខែ';
+
+  @override
+  String get permHrEmployeesCreate => 'បន្ថែមបុគ្គលិក';
+
+  @override
+  String get permHrEmployeesEdit => 'កែសម្រួលបុគ្គលិក';
+
+  @override
+  String get permHrEmployeesDelete => 'លុបបុគ្គលិក';
+
+  @override
+  String get permHrPositionsManage => 'គ្រប់គ្រងមុខតំណែង';
+
+  @override
+  String get permHrDepartmentsManage => 'គ្រប់គ្រងនាយកដ្ឋាន';
+
+  @override
+  String get permUsersCreate => 'បន្ថែមអ្នកប្រើប្រាស់';
+
+  @override
+  String get permUsersStatusManage => 'បើក / បិទអ្នកប្រើប្រាស់';
+
+  @override
+  String get permUsersRoleAssign => 'កំណត់តួនាទី';
+
+  @override
+  String get permUsersPermissionsManage => 'កែសម្រួលសិទ្ធិអ្នកប្រើប្រាស់';
+
+  @override
+  String get permUsersStoresManage => 'កំណត់ហាង';
+
+  @override
+  String get permRolesPermissionsEdit => 'កែសម្រួលសិទ្ធិតួនាទី';
+
+  @override
+  String get permRolesGrantAll => 'ផ្តល់សិទ្ធិទាំងអស់';
+
+  @override
+  String get permRolesAuditView => 'កំណត់ត្រាសវនកម្ម';
+
+  @override
+  String get roleEditNeedsPermission =>
+      'អ្នកគ្មានសិទ្ធិកែសម្រួលសិទ្ធិតួនាទីទេ។';
+
+  @override
+  String get deviceGateUnboundTitle => 'ឧបករណ៍មិនទាន់ត្រូវបានភ្ជាប់';
+
+  @override
+  String get deviceGateUnboundBody =>
+      'ឧបករណ៍ POS នេះមិនទាន់ត្រូវបានកំណត់ទៅម៉ាស៊ីនគិតលុយណាមួយទេ។ សូមកំណត់វាមុននឹងលក់ ឬបើកវេន។';
+
+  @override
+  String get deviceGateOpenSetup => 'បើកការកំណត់ម៉ាស៊ីនគិតលុយ និងឧបករណ៍ POS';
+
+  @override
+  String get deviceGateNotRegisteredTitle => 'ឧបករណ៍មិនទាន់បានចុះឈ្មោះ';
+
+  @override
+  String get deviceGateNotRegisteredBody =>
+      'ឧបករណ៍នេះមិនទាន់បានចុះឈ្មោះជាស្ថានីយ POS ទេ។ សូមសួរអ្នកគ្រប់គ្រង។';
+
+  @override
+  String get deviceGateRefresh => 'ពិនិត្យម្ដងទៀត';
+
+  @override
+  String get deviceGateLoadFailedBody =>
+      'មិនអាចពិនិត្យម៉ាស៊ីនគិតលុយរបស់ឧបករណ៍នេះបានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។';
 }

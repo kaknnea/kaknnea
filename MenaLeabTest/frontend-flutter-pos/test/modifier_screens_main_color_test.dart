@@ -5,6 +5,10 @@
 // all stayed green.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/l10n/generated/app_localizations_en.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -84,13 +88,14 @@ const _group = ModifierGroupResponse(
 );
 
 Future<void> _pump(WidgetTester tester, Widget screen,
-    {List<ModifierGroupResponse> groups = const []}) async {
+    {List<ModifierGroupResponse> groups = const [], User? user}) async {
   tester.view.physicalSize = const Size(1400, 1200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      currentUserProvider.overrideWith((ref) => user ?? kManagerUser),
       modifierServiceProvider.overrideWithValue(_FakeModifierService(groups)),
     ],
     child: MaterialApp(
@@ -183,6 +188,44 @@ void main() {
               .foregroundColor!
               .resolve({}),
           PosTheme.primaryGreenDark);
+    });
+  });
+
+  group('level 3 permissions: the modifier editor', () {
+    User who(List<String> p) => User(id: 3, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+    final l10n = AppLocalizationsEn();
+    const twoOptions = ModifierGroupResponse(
+      id: 1, nameEn: 'Sugar level', nameKm: 'Sugar level', isRequired: false, multiSelect: false, active: true, displayOrder: 0,
+      options: [
+        ModifierOptionResponse(id: 11, nameEn: 'Less', nameKm: 'Less', priceDelta: 0, active: true, displayOrder: 0),
+        ModifierOptionResponse(id: 12, nameEn: 'More', nameKm: 'More', priceDelta: 0, active: true, displayOrder: 1),
+      ],
+    );
+
+    testWidgets('editing with EDIT only: saved options cannot be removed and the group cannot be deleted', (tester) async {
+      await _pump(tester, const CreateModifier(initialModifier: twoOptions), user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_MODIFIERS_EDIT']));
+      expect(find.byTooltip(l10n.createModifierDeleteOptionTooltip), findsNothing);
+      expect(find.text(l10n.commonDelete.toUpperCase()), findsNothing);
+      expect(find.text(l10n.createModifierAddOptionButton), findsOneWidget, reason: 'adding an option is part of editing');
+    });
+
+    testWidgets('editing with DELETE as well: saved options can be removed and the group deleted', (tester) async {
+      await _pump(tester, const CreateModifier(initialModifier: twoOptions),
+          user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_MODIFIERS_EDIT', 'CATALOG_MODIFIERS_DELETE']));
+      expect(find.byTooltip(l10n.createModifierDeleteOptionTooltip), findsNWidgets(2));
+      expect(find.text(l10n.commonDelete.toUpperCase()), findsOneWidget);
+    });
+
+    testWidgets('creating with CREATE only: a NEW option can always be taken back out, there is no group to delete yet', (tester) async {
+      await _pump(tester, const CreateModifier(), user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_MODIFIERS_CREATE']));
+      expect(find.byTooltip(l10n.createModifierDeleteOptionTooltip), findsWidgets);
+      expect(find.text(l10n.commonDelete.toUpperCase()), findsNothing);
+    });
+
+    testWidgets('the legacy MODIFIER_MANAGE keeps delete', (tester) async {
+      await _pump(tester, const CreateModifier(initialModifier: twoOptions), user: who(['MODIFIER_MANAGE']));
+      expect(find.byTooltip(l10n.createModifierDeleteOptionTooltip), findsNWidgets(2));
+      expect(find.text(l10n.commonDelete.toUpperCase()), findsOneWidget);
     });
   });
 }

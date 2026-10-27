@@ -13,6 +13,8 @@ import '../../../core/utils/receipt_date_format.dart';
 import '../models/customer_models.dart';
 import '../models/loyalty_models.dart';
 import '../providers/customer_provider.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/customers_access.dart';
 import '../services/customer_service.dart';
 import '../services/loyalty_service.dart';
 import '../services/sale_service.dart';
@@ -281,6 +283,11 @@ class _CustomerManagementScreenState
     final allPageItemsSelected =
         pageIds.isNotEmpty && pageIds.every(_selectedCustomerIds.contains);
     final somePageItemsSelected = pageIds.any(_selectedCustomerIds.contains);
+    // Add and Delete are separate rights (CUSTOMERS_LIST_CREATE / CUSTOMERS_LIST_DELETE): without them the button
+    // and the selection checkboxes (which exist only to delete) are not offered.
+    final user = ref.watch(currentUserProvider);
+    final canCreate = CustomersAccess.canCreate(user);
+    final canDelete = CustomersAccess.canDelete(user);
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -297,7 +304,9 @@ class _CustomerManagementScreenState
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
+                      if (canCreate)
                       ElevatedButton.icon(
+                        key: const ValueKey('customers-add'),
                         onPressed: _openCreateCustomer,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -314,7 +323,9 @@ class _CustomerManagementScreenState
                         ),
                       ),
                       const SizedBox(width: 12),
+                      if (canDelete)
                       IconButton(
+                        key: const ValueKey('customers-delete-selected'),
                         tooltip: context
                             .l10n.customerManagementDeleteSelectedTooltip,
                         onPressed: _selectedCustomerIds.isEmpty
@@ -404,7 +415,10 @@ class _CustomerManagementScreenState
                     children: [
                       SizedBox(
                         width: 42,
-                        child: Checkbox(
+                        child: !canDelete
+                            ? null
+                            : Checkbox(
+                          key: const ValueKey('customers-select-page'),
                           tristate: true,
                           value: allPageItemsSelected
                               ? true
@@ -504,10 +518,13 @@ class _CustomerManagementScreenState
             children: [
               SizedBox(
                 width: 42,
-                child: Checkbox(
-                  value: selected,
-                  onChanged: (value) => _toggleCustomer(c.id, value ?? false),
-                ),
+                child: !CustomersAccess.canDelete(ref.watch(currentUserProvider))
+                    ? null
+                    : Checkbox(
+                        key: ValueKey('customer-select-${c.id}'),
+                        value: selected,
+                        onChanged: (value) => _toggleCustomer(c.id, value ?? false),
+                      ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -744,7 +761,9 @@ class _CustomerManagementScreenState
                           const TextStyle(fontSize: 18, color: Colors.black54),
                     ),
                     const SizedBox(height: 28),
+                    if (CustomersAccess.canCreate(ref.watch(currentUserProvider)))
                     ElevatedButton.icon(
+                      key: const ValueKey('customers-add-empty'),
                       onPressed: _openCreateCustomer,
                       style: ElevatedButton.styleFrom(
                         foregroundColor: Colors.white,
@@ -828,11 +847,13 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
   late final TextEditingController _creditCtl;
   late final TextEditingController _notesCtl;
   bool _saving = false;
+  bool _creditHold = false;
 
   @override
   void initState() {
     super.initState();
     final c = widget.customer;
+    _creditHold = c?.creditHold ?? false;
     _nameCtl = TextEditingController(
         text: c?.displayName.isNotEmpty == true
             ? c!.displayName
@@ -859,6 +880,11 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
+    // The credit limit and the credit hold are NOT part of "add / edit customer": they are sent only by a user who holds their own right
+    // (the server refuses a changed one otherwise), so everybody else's form leaves them alone.
+    final user = ref.read(currentUserProvider);
+    final canLimit = CustomersAccess.canChangeCreditLimit(user);
+    final canHold = CustomersAccess.canChangeCreditHold(user);
     try {
       final payload = CreateCustomerRequest(
         nameEn: _nameCtl.text.trim(),
@@ -870,7 +896,8 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
         notes: _notesCtl.text.trim().isEmpty ? null : _notesCtl.text.trim(),
         type: 'WALK_IN',
         status: 'ACTIVE',
-        creditLimit: double.tryParse(_creditCtl.text.trim()) ?? 0,
+        creditLimit: canLimit ? (double.tryParse(_creditCtl.text.trim()) ?? 0) : null,
+        creditHold: canHold ? _creditHold : null,
       );
       if (widget.customer == null) {
         await ref.read(customerProvider.notifier).create(payload);
@@ -908,6 +935,9 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.customer != null;
+    final user = ref.watch(currentUserProvider);
+    final canLimit = CustomersAccess.canChangeCreditLimit(user);
+    final canHold = CustomersAccess.canChangeCreditHold(user);
     return Scaffold(
       appBar: AppBar(
         title: Text(isEdit
@@ -983,13 +1013,29 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              key: const ValueKey('customer-credit-limit'),
               controller: _creditCtl,
+              // read-only without CUSTOMERS_CREDIT_LIMIT_MANAGE (0 means unlimited credit, so this is the field that lifts a limit)
+              enabled: canLimit,
               decoration: InputDecoration(
                 labelText: context.l10n.customerManagementCreditLimitLabel,
+                helperText: canLimit ? null : context.l10n.settingsNoPermissionToChange,
                 border: const OutlineInputBorder(),
               ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
+            ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              key: const ValueKey('customer-credit-hold'),
+              value: _creditHold,
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.customerManagementCreditHoldLabel),
+              subtitle: Text(canHold
+                  ? context.l10n.customerManagementCreditHoldHint
+                  : context.l10n.settingsNoPermissionToChange),
+              // read-only without CUSTOMERS_CREDIT_HOLD_MANAGE
+              onChanged: canHold ? (v) => setState(() => _creditHold = v) : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -1194,8 +1240,10 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
             ? _customer!.localizedName(lang)
             : context.l10n.customerManagementDetailFallbackTitle),
         actions: [
-          if (_customer != null)
+          // Edit is its own right (CUSTOMERS_LIST_EDIT)
+          if (_customer != null && CustomersAccess.canEdit(ref.watch(currentUserProvider)))
             IconButton(
+              key: const ValueKey('customer-edit'),
               icon: const Icon(Icons.edit),
               onPressed: () async {
                 final result = await Navigator.of(context).push<bool>(
@@ -1394,7 +1442,8 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
                 ),
               ),
             ],
-            if (balance > 0) ...[
+            // Collecting is its own right (CUSTOMERS_CREDIT_COLLECT)
+            if (balance > 0 && CustomersAccess.canCollect(ref.watch(currentUserProvider))) ...[
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
@@ -1662,8 +1711,9 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
             onPressed: () => Navigator.of(dialogCtx).pop(),
             child: Text(dialogCtx.l10n.commonClose),
           ),
-          if (sale.remainingBalance > 0)
+          if (sale.remainingBalance > 0 && CustomersAccess.canCollect(ref.read(currentUserProvider)))
             ElevatedButton(
+              key: const ValueKey('credit-sale-repay'),
               onPressed: () async {
                 Navigator.of(dialogCtx).pop();
                 final updated =

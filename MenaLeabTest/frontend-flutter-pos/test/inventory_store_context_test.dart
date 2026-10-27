@@ -5,7 +5,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/models/permitted_store.dart';
 import 'package:frontend_flutter_pos/core/providers/device_register_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/my_stores_provider.dart';
 import 'package:frontend_flutter_pos/features/inventory/models/inventory_models.dart';
 import 'package:frontend_flutter_pos/features/inventory/providers/inventory_provider.dart';
 import 'package:frontend_flutter_pos/features/inventory/providers/inventory_store_provider.dart';
@@ -86,13 +88,15 @@ ProviderContainer _container(_Inventory inventory, FakeDeviceService device) {
   final c = ProviderContainer(overrides: [
     inventoryServiceProvider.overrideWithValue(inventory),
     ...deviceOverrides(device),
+    // a user with no store of their own: a device with no register of its own then has no store at all
+    myStoresProvider.overrideWith((ref) async => const <PermittedStore>[]),
   ]);
   addTearDown(c.dispose);
   return c;
 }
 
 Future<void> _settle() async {
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < 15; i++) {
     await Future<void>.delayed(Duration.zero);
   }
 }
@@ -178,6 +182,7 @@ void main() {
       final c =
           _container(inventory, FakeDeviceService((_) => unboundDeviceJson));
       c.read(deviceRegisterProvider);
+      c.listen(inventoryStoreProvider, (_, __) {}); // the user's own stores are read while it is watched
       await _settle();
       expect(c.read(inventoryStoreProvider), isA<InventoryStoreUnbound>());
       expect(c.read(inventoryStoreIdProvider), isNull);
@@ -198,6 +203,7 @@ void main() {
       final c = _container(_Inventory(),
           FakeDeviceService((_) => boundDeviceJson(storeId: 2, active: false)));
       c.read(deviceRegisterProvider);
+      c.listen(inventoryStoreProvider, (_, __) {}); // the user's own stores are read while it is watched
       await _settle();
       expect(c.read(inventoryStoreProvider), isA<InventoryStoreUnbound>());
     });

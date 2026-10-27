@@ -27,6 +27,7 @@ class ZReport {
     this.approval,
     this.forceClose,
     this.openItemsAtClose,
+    this.storeHeader,
   });
 
   /// The server's number, e.g. `Z-2026-000283`. Never generated here.
@@ -40,6 +41,9 @@ class ZReport {
   /// Raw server value: CASHIER_COUNT, CLOSE or APPROVAL_FALLBACK (an unknown value is kept, not hidden).
   final String figuresBasis;
   final ZReportShift shift;
+
+  /// The header of the shift's store as it was when the report was finalized; null in a report made before stores had their own header.
+  final ZReportStoreHeader? storeHeader;
   final ZReportApproval? approval;
 
   /// Present only when a manager force-closed another cashier's shift.
@@ -61,6 +65,7 @@ class ZReport {
         currency: json['currency'] as String?,
         figuresBasis: _str(json, 'figuresBasis'),
         shift: ZReportShift.fromJson(_section(json, 'shift')),
+        storeHeader: _optSection(json, 'storeHeader', ZReportStoreHeader.fromJson),
         approval: _optSection(json, 'approval', ZReportApproval.fromJson),
         forceClose: _optSection(json, 'forceClose', ZReportForceClose.fromJson),
         openItemsAtClose: _optSection(json, 'openItemsAtClose', ZReportOpenItems.fromJson),
@@ -119,6 +124,25 @@ class ZReportShift {
         closedAt: parseBackendTimestamp(json['closedAt'] as String?),
         closingCash: (json['closingCash'] as num?)?.toDouble(),
         variance: (json['variance'] as num?)?.toDouble(),
+      );
+}
+
+/// The header a store's receipts and reports carry (its own settings over the company's), frozen into the Z Report.
+class ZReportStoreHeader {
+  const ZReportStoreHeader({this.businessName, this.address, this.phone, this.taxIdLine, this.footer});
+
+  final String? businessName;
+  final String? address;
+  final String? phone;
+  final String? taxIdLine;
+  final String? footer;
+
+  factory ZReportStoreHeader.fromJson(Map<String, dynamic> json) => ZReportStoreHeader(
+        businessName: json['businessName'] as String?,
+        address: json['address'] as String?,
+        phone: json['phone'] as String?,
+        taxIdLine: json['taxIdLine'] as String?,
+        footer: json['footer'] as String?,
       );
 }
 

@@ -14,6 +14,8 @@ import '../widgets/report_filter_bar.dart';
 import '../widgets/report_skeleton.dart';
 import '../widgets/report_pagination_bar.dart';
 import '../widgets/report_charts.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/reports_access.dart';
 
 /// Sales by Cashier — sales totals & transaction counts per cashier.
 class CashierPerformanceScreen extends ConsumerStatefulWidget {
@@ -167,7 +169,10 @@ class _CashierPerformanceScreenState
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          // the Print button is an export: REPORTS_SALES_EXPORT
+          if (ReportsAccess.canExportSales(ref.watch(currentUserProvider)))
           IconButton(
+              key: const ValueKey('report-print'),
               icon: const Icon(Icons.print_outlined),
               onPressed: _rows.isEmpty ? null : _printReport,
               tooltip: context.l10n.commonPrint),

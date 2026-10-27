@@ -10,7 +10,9 @@ import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
+import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/pos_access.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/hover_button_styles.dart';
 import '../../../core/widgets/hover_card.dart';
@@ -120,6 +122,12 @@ class DiningSessionTicketCard extends ConsumerWidget {
     // switch (device-local, defaults off — see
     // [showTableSessionNewOrderProvider]'s doc comment).
     final showNewOrderButton = ref.watch(showTableSessionNewOrderProvider);
+    // What this user may do with the bill (buttons without a manager-approval path are hidden without their permission; the server checks too):
+    // Pay Later (POS_REGISTER_PAY_LATER), Move Table (DINING_TICKETS_MOVE), Send to Kitchen (DINING_KITCHEN_SEND).
+    final user = ref.watch(currentUserProvider);
+    final canPayLater = PosAccess.canPayLater(user);
+    final canMoveTable = DiningAccess.canMoveTicket(user);
+    final canSendToKitchen = DiningAccess.canSendToKitchen(user);
 
     return HoverCard(
       margin: const EdgeInsets.only(bottom: 10),
@@ -249,7 +257,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
             // Hidden entirely when Settings → General's "send orders to
             // kitchen" switch is off: there is no kitchen display to send to,
             // and a button that silently does nothing is worse than none. ──
-            if (kitchenSendEnabled && unsentCount > 0) ...[
+            if (kitchenSendEnabled && canSendToKitchen && unsentCount > 0) ...[
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -301,9 +309,11 @@ class DiningSessionTicketCard extends ConsumerWidget {
                         style: const TextStyle(fontSize: 13)),
                   ),
                 ),
+                if (canPayLater) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
+                    key: const ValueKey('session-credit-button'),
                     onPressed: () => _openSessionCredit(context, ref),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: PosTheme.textPrimaryOf(context),
@@ -315,6 +325,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
                         style: const TextStyle(fontSize: 13)),
                   ),
                 ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -334,10 +345,12 @@ class DiningSessionTicketCard extends ConsumerWidget {
             ),
 
             // ── Move the whole tab to another (free) table ──
+            if (canMoveTable) ...[
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
+                key: const ValueKey('session-move-table-button'),
                 onPressed: () => _moveTable(context, ref),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: PosTheme.textPrimaryOf(context),
@@ -349,6 +362,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
                     style: const TextStyle(fontSize: 13)),
               ),
             ),
+            ],
 
             // ── Print one bill PER TICKET ──
             // Only meaningful when the session actually holds more than one
@@ -598,6 +612,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
       businessName: ctx.company?['businessName'] as String?,
       businessAddress: ctx.company?['address'] as String?,
+      businessTaxIdLine: ctx.company?['taxIdLine'] as String?,
       businessPhone: ctx.company?['phone'] as String?,
       website: ctx.company?['website'] as String?,
       currency: bill.currency ?? readCurrency(ref),
@@ -697,6 +712,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
       businessName: ctx.company?['businessName'] as String?,
       businessAddress: ctx.company?['address'] as String?,
+      businessTaxIdLine: ctx.company?['taxIdLine'] as String?,
       businessPhone: ctx.company?['phone'] as String?,
       website: ctx.company?['website'] as String?,
       currency: bill.currency ?? readCurrency(ref),

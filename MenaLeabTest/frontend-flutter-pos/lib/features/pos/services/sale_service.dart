@@ -205,9 +205,15 @@ class SaleService {
 
   Future<List<PaymentMethodDto>> getPaymentMethods() async {
     try {
-      final data =
-          await _api.get<List<dynamic>>('/api/settings/payment-methods');
-      return data
+      // The endpoint is paged (`{content: [...], ...}`), not a bare list - reading it as a List threw on every call, so the cashier only
+      // ever saw the fallback methods. `active=true` leaves out the methods an owner switched off; `size` is far above any real count.
+      final data = await _api.get<Object?>(
+        '/api/settings/payment-methods',
+        queryParameters: {'active': true, 'size': 100},
+      );
+      final content = data is Map ? data['content'] : data;
+      if (content is! List) throw FormatException('Unexpected payment methods response: ${data.runtimeType}');
+      return content
           .map((e) => PaymentMethodDto.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (e) {

@@ -6,7 +6,12 @@
 // This is a diagnostic, not an assertion: its output is the point. It reports
 // where each column starts/ends and how much width the item name really gets,
 // which is what the repeated "still cut on the right" reports needed.
+@Tags(['slow'])
+library;
+
 import 'package:flutter/material.dart';
+import 'dart:io' show Platform;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/config/currency_utils.dart';
 import 'package:frontend_flutter_pos/core/providers/language_provider.dart';
@@ -15,7 +20,7 @@ import 'package:frontend_flutter_pos/features/pos/services/printing/receipt_layo
 import 'package:frontend_flutter_pos/features/pos/services/printing/receipt_view_model.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/receipt_paper_view.dart';
 
-void main() {
+void _tests() {
   testWidgets('dump receipt geometry', (tester) async {
     final lines = <ReceiptLineViewModel>[
       const ReceiptLineViewModel(
@@ -95,4 +100,15 @@ void main() {
     // ignore: avoid_print
     print('=== END ===');
   });
+}
+
+/// A debugging tool, not a unit test: it can run for minutes, so a plain `flutter test` skips it.
+/// Run it on purpose with `RUN_SLOW_TESTS=1 flutter test test/tools/dump_receipt_geometry_test.dart`.
+void main() {
+  if (Platform.environment['RUN_SLOW_TESTS'] != '1') {
+    test('slow tool (set RUN_SLOW_TESTS=1 to run)', () {},
+        skip: 'slow debugging tool - set RUN_SLOW_TESTS=1');
+    return;
+  }
+  _tests();
 }

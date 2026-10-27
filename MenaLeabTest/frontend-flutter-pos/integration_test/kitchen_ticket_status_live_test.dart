@@ -11,6 +11,8 @@ import 'package:frontend_flutter_pos/features/pos/providers/kitchen_ticket_statu
 import 'package:frontend_flutter_pos/features/pos/providers/qr_order_events_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/qr_order_events_client.dart';
 
+/// INTEGRATION TEST (lives in integration_test/, so a plain `flutter test` does not run it; it needs the backend running).
+///
 /// End-to-end test against a REAL running backend (backend-spring-boot,
 /// see API_BASE_URL below) — no mocks, no widget tree/device needed. Uses
 /// Riverpod's `ProviderContainer` to drive the actual production provider
@@ -27,7 +29,7 @@ import 'package:frontend_flutter_pos/features/pos/services/qr_order_events_clien
 /// for a real customer order the app really accepted.
 ///
 /// Run with the backend's actual address, e.g.:
-///   flutter test test/kitchen_ticket_status_live_test.dart \
+///   flutter test integration_test/kitchen_ticket_status_live_test.dart \
 ///     --dart-define=API_BASE_URL=http://localhost:8081
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

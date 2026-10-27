@@ -3,6 +3,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/l10n/generated/app_localizations_en.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,6 +99,7 @@ Future<void> _open(
   WidgetTester tester,
   List<ModifierGroupResponse> groups, {
   Size size = const Size(1400, 1200),
+  User? user,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -102,6 +107,7 @@ Future<void> _open(
 
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      currentUserProvider.overrideWith((ref) => user ?? kManagerUser),
       modifierServiceProvider.overrideWithValue(_FakeModifierService(groups)),
     ],
     child: const MaterialApp(
@@ -339,6 +345,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(drawnBorder(tester), isNot(orange));
+    });
+  });
+
+  group('level 3 permissions: the modifier buttons', () {
+    User who(List<String> p) => User(id: 3, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+    final l10n = AppLocalizationsEn();
+
+    testWidgets('_VIEW alone: groups are listed - no add, no delete, no assign', (tester) async {
+      await _open(tester, _five, user: who(['CATALOG_MODIFIERS_VIEW']));
+      expect(find.text('Size'), findsWidgets);
+      expect(find.text(l10n.modifierManagementAddModifier), findsNothing);
+      expect(find.byTooltip(l10n.modifierManagementDeleteSelectedTooltip), findsNothing);
+      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNothing);
+    });
+
+    testWidgets('CREATE alone offers ADD MODIFIER only', (tester) async {
+      await _open(tester, _five, user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_MODIFIERS_CREATE']));
+      expect(find.text(l10n.modifierManagementAddModifier), findsOneWidget);
+      expect(find.byTooltip(l10n.modifierManagementDeleteSelectedTooltip), findsNothing);
+      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNothing);
+    });
+
+    testWidgets('DELETE alone offers the delete button only', (tester) async {
+      await _open(tester, _five, user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_MODIFIERS_DELETE']));
+      expect(find.byTooltip(l10n.modifierManagementDeleteSelectedTooltip), findsOneWidget);
+      expect(find.text(l10n.modifierManagementAddModifier), findsNothing);
+      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNothing);
+    });
+
+    testWidgets('ASSIGN offers the apply-to-products button on every group', (tester) async {
+      await _open(tester, _five, user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_MODIFIERS_ASSIGN']));
+      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNWidgets(5));
+      expect(find.text(l10n.modifierManagementAddModifier), findsNothing);
+    });
+
+    testWidgets('whoever may edit items may assign modifier groups too (the item form does it on save)', (tester) async {
+      await _open(tester, _five, user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_ITEMS_EDIT']));
+      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNWidgets(5));
+    });
+
+    testWidgets('the legacy MODIFIER_MANAGE keeps every button', (tester) async {
+      await _open(tester, _five, user: who(['MODIFIER_MANAGE']));
+      expect(find.text(l10n.modifierManagementAddModifier), findsOneWidget);
+      expect(find.byTooltip(l10n.modifierManagementDeleteSelectedTooltip), findsOneWidget);
+      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNWidgets(5));
     });
   });
 }

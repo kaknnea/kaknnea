@@ -15,8 +15,11 @@ import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/inventory_models.dart';
+import '../providers/inventory_all_stores_reads.dart';
 import '../providers/inventory_provider.dart';
+import '../providers/inventory_store_filter_provider.dart';
 import '../widgets/inventory_store_gate.dart';
+import '../widgets/store_filter_bar.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
@@ -65,14 +68,32 @@ class _InventoryHistoryScreenState
       _productFilterId = productId;
       _currentPage = 0;
     });
-    ref.read(movementsProvider.notifier).load(productId: productId);
+    // "All stores": the list is the read-only all-stores one, filtered here (the server filters by store only).
+    if (!_allStores) ref.read(movementsProvider.notifier).load(productId: productId);
+  }
+
+  bool get _allStores => ref.read(inventoryAllStoresActiveProvider);
+
+  /// The movements on screen: every store together in "All stores" mode (read only, filtered by product here), else this store's.
+  List<StockMovementEntry>? _currentMovements() {
+    if (!_allStores) return ref.read(movementsProvider).value;
+    final all = ref.read(allStoresMovementsProvider).valueOrNull;
+    return all?.where((m) => _productFilterId == null || m.productId == _productFilterId).toList();
+  }
+
+  void _refresh() {
+    if (_allStores) {
+      ref.invalidate(allStoresMovementsProvider);
+    } else {
+      ref.read(movementsProvider.notifier).load(productId: _productFilterId);
+    }
   }
 
   /// Builds the report over the FULL filtered movement list (already fully
   /// loaded in `movementsProvider` — this endpoint has no server pagination,
   /// see inventory_service.dart), not just the current on-screen page.
   Future<Uint8List?> _buildPdfBytes() async {
-    final movements = ref.read(movementsProvider).value;
+    final movements = _currentMovements();
     if (movements == null) return null;
     final l10n = context.l10n;
     final sorted = [...movements]
@@ -165,7 +186,20 @@ class _InventoryHistoryScreenState
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(movementsProvider);
+    final all = ref.watch(inventoryAllStoresActiveProvider);
+    final AsyncValue<List<StockMovementEntry>> state = all
+        ? ref.watch(allStoresMovementsProvider).whenData(
+            (list) => list.where((m) => _productFilterId == null || m.productId == _productFilterId).toList())
+        : ref.watch(movementsProvider);
+    // Switching "All stores" on or off starts the list over (a product filter or page of the other scope does not carry over).
+    ref.listen<bool>(inventoryAllStoresActiveProvider, (_, __) {
+      if (mounted) {
+        setState(() {
+          _productFilterId = null;
+          _currentPage = 0;
+        });
+      }
+    });
     final products = ref.watch(productsProvider).products;
     final lang = ref.watch(appLanguageProvider);
 
@@ -198,25 +232,32 @@ class _InventoryHistoryScreenState
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: context.l10n.commonRefresh,
-            onPressed: () =>
-                ref.read(movementsProvider.notifier).load(productId: _productFilterId),
+            onPressed: _refresh,
           ),
         ],
       ),
-      body: InventoryStoreGate(
-        onStoreReady: _reload,
-        builder: (context, store) => SafeArea(
-        child: state.when(
-          data: (movements) => _buildList(movements, products, lang, loading: false),
-          loading: () {
-            if (!_hasLoadedOnce) {
-              return const AdminListSkeletonBody();
-            }
-            return _buildList(const [], products, lang, loading: true);
-          },
-          error: (e, _) => _buildErrorState('$e'),
-        ),
-        ),
+      body: Column(
+        children: [
+          const StoreFilterBar(),
+          Expanded(
+            child: InventoryStoreGate(
+              readsAllStores: true,
+              onStoreReady: _reload,
+              builder: (context, store) => SafeArea(
+                child: state.when(
+                  data: (movements) => _buildList(movements, products, lang, loading: false),
+                  loading: () {
+                    if (!_hasLoadedOnce && !all) {
+                      return const AdminListSkeletonBody();
+                    }
+                    return all ? const AdminListSkeletonBody() : _buildList(const [], products, lang, loading: true);
+                  },
+                  error: (e, _) => _buildErrorState('$e'),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -236,8 +277,7 @@ class _InventoryHistoryScreenState
     final pageMovements = sorted.sublist(startIndex, endIndex);
 
     return RefreshIndicator(
-      onRefresh: () =>
-          ref.read(movementsProvider.notifier).load(productId: _productFilterId),
+      onRefresh: () async => _refresh(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(28),
@@ -359,6 +399,7 @@ class _InventoryHistoryScreenState
           subtitle: Text(
             [
               _fmtDate(movement.createdAt),
+              if (ref.watch(inventoryAllStoresActiveProvider) && (movement.storeName ?? '').isNotEmpty) movement.storeName!,
               if (movement.reason != null && movement.reason!.isNotEmpty) movement.reason!,
               if (movement.createdBy != null) movement.createdBy!,
             ].join(' • '),

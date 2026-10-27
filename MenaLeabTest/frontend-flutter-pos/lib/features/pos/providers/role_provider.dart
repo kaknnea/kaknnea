@@ -49,7 +49,13 @@ class RoleNotifier extends StateNotifier<RoleState> {
     state = state.copyWith(loading: true, clearError: true);
     try {
       final roles = await _service.listRoles();
-      final permissions = await _service.listPermissions();
+      // The catalogue is a separate right (ROLES_CATALOG_VIEW, or ROLES_PERMISSIONS_EDIT which needs it): a user who may only VIEW roles still sees them.
+      List<PermissionModel> permissions;
+      try {
+        permissions = await _service.listPermissions();
+      } catch (_) {
+        permissions = const [];
+      }
       RoleAccess access;
       try {
         access = await _service.getAccess();

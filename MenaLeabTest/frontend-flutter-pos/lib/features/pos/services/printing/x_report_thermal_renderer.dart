@@ -5,7 +5,7 @@ import 'package:image/image.dart' as img;
 import '../../../../core/models/x_report_model.dart';
 import '../../../../core/utils/khmer_text.dart';
 import '../../../../core/utils/print_khmer_boost.dart';
-import 'escpos_receipt_builder.dart' show thermalCutBytes;
+import 'escpos_receipt_builder.dart' show thermalCutBytes, bandedImageRaster;
 import 'printer_profile.dart';
 import 'receipt_bitmap_renderer.dart';
 import 'x_report_print_document.dart';
@@ -60,7 +60,7 @@ class XReportThermalRenderer {
     if (needsBitmap(doc)) {
       if (!context.mounted) throw StateError('The screen closed before the X Report could be printed');
       final image = await (rasterize ?? bitmapRenderer.renderWidget)(context, XReportThermalContent(doc), paperSize);
-      bytes += generator.imageRaster(image, align: PosAlign.left);
+      bytes += bandedImageRaster(generator, image, align: PosAlign.left);
     } else {
       for (final line in textLines(doc, charsPerLine(paperSize))) {
         bytes += generator.text(

@@ -23,6 +23,8 @@ import 'package:frontend_flutter_pos/l10n/generated/app_localizations_km.dart';
 
 import 'daily_report_fixture.dart';
 import 'test_l10n_helper.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 
 /// Phase 2G-7: exporting the Daily Report as CSV and PDF from the ONE report the Daily screen holds.
 
@@ -523,6 +525,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           dailyReportServiceProvider.overrideWithValue(_FakeDailyService()),
+          currentUserProvider.overrideWithValue(kManagerUser), // exports need REPORTS_DAILY_EXPORT (or the legacy REPORTS_VIEW)
           dailyReportExportServiceProvider.overrideWithValue(ex),
           settingsServiceProvider.overrideWithValue(_FakeSettings()),
           currencyCodeProvider.overrideWith((ref) async => 'KHR'),

@@ -21,6 +21,7 @@ class _FakeAdmin extends StoreAdminService {
   ];
   final List<String> calls = [];
   Object? failNextWith;
+  int unbindCount = 2;
   int _next = 10;
 
   void _maybeFail() {
@@ -65,6 +66,13 @@ class _FakeAdmin extends StoreAdminService {
   }
 
   @override
+  Future<int> unbindAllDevices(int storeId) async {
+    calls.add('unbindAll $storeId');
+    _maybeFail();
+    return unbindCount;
+  }
+
+  @override
   Future<RegisterOption> updateRegister(int id, {String? name, bool? active}) async {
     calls.add('updateRegister $id name=$name active=$active');
     _maybeFail();
@@ -75,7 +83,7 @@ class _FakeAdmin extends StoreAdminService {
   }
 }
 
-User _user(List<String> roles) => User(id: 1, email: 'u@k', fullName: 'U', roles: roles, permissions: roles.contains('ADMIN') ? const ['STORE_MANAGE', 'SHIFT_MANAGE'] : permissionsForRoles(roles));
+User _user(List<String> roles) => User(id: 1, email: 'u@k', fullName: 'U', roles: roles, permissions: roles.contains('ADMIN') ? const ['STORE_MANAGE', 'SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE'] : permissionsForRoles(roles));
 
 Finder _k(String key) => find.byKey(ValueKey(key));
 
@@ -102,6 +110,73 @@ Future<void> _fill(WidgetTester tester, String key, String text) async {
 }
 
 void main() {
+  group('unbind all devices', () {
+    User withPerms(List<String> p) => User(id: 1, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+
+    testWidgets('DEVICE_TERMINATE_ALL holders see it on each store; confirming calls the store endpoint and reports the count', (tester) async {
+      final fake = _FakeAdmin();
+      await _pump(tester, fake, _user(['OWNER']));
+      expect(_k('store-unbind-all-1'), findsOneWidget);
+      await tester.tap(_k('store-unbind-all-1'));
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+      expect(find.text(l10n.storesRegistersUnbindAllTitle('Main Store')), findsOneWidget);
+      expect(fake.calls, isEmpty); // nothing before the confirmation
+      await tester.tap(_k('stores-unbind-all-confirm'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['unbindAll 1']);
+      expect(find.text(l10n.storesRegistersUnbindAllDone(2)), findsOneWidget);
+    });
+
+    testWidgets('cancelling the dialog calls nothing', (tester) async {
+      final fake = _FakeAdmin();
+      await _pump(tester, fake, _user(['OWNER']));
+      await tester.tap(_k('store-unbind-all-1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppLocalizations.of(tester.element(find.byType(Scaffold).first)).commonCancel));
+      await tester.pumpAndSettle();
+      expect(fake.calls, isEmpty);
+      expect(_k('stores-unbind-all-dialog'), findsNothing);
+    });
+
+    testWidgets('a manager (DEVICE_TERMINATE only) and an admin without the _ALL permission are not offered it', (tester) async {
+      await _pump(tester, _FakeAdmin(), _user(['MANAGER']));
+      expect(_k('store-unbind-all-1'), findsNothing);
+      await _pump(tester, _FakeAdmin(), withPerms(const ['SHIFTS_REGISTERS_MANAGE', 'STORE_MANAGE', 'DEVICE_TERMINATE']));
+      expect(_k('store-unbind-all-1'), findsNothing);
+    });
+
+    testWidgets('the PERM_ prefix is accepted, and SYSTEM_ADMIN (no register-manage right) can open the screen to use it', (tester) async {
+      await _pump(tester, _FakeAdmin(), withPerms(const ['PERM_DEVICE_TERMINATE_ALL']));
+      expect(_k('stores-not-allowed'), findsNothing);
+      expect(_k('store-unbind-all-1'), findsOneWidget);
+      await _pump(tester, _FakeAdmin(), _user(['SYSTEM_ADMIN']));
+      expect(_k('store-unbind-all-1'), findsOneWidget);
+    });
+
+    testWidgets('a refusal (active shift) shows the server reason and the list is unchanged', (tester) async {
+      final fake = _FakeAdmin()
+        ..failNextWith = ApiException('This device cannot be unbound while register REG1 has an active shift (open, or waiting for manager approval)', statusCode: 400);
+      await _pump(tester, fake, _user(['OWNER']));
+      await tester.tap(_k('store-unbind-all-1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('stores-unbind-all-confirm'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('active shift'), findsOneWidget);
+      expect(_k('store-unbind-all-1'), findsOneWidget);
+    });
+
+    testWidgets('a 403 shows the permission message', (tester) async {
+      final fake = _FakeAdmin()..failNextWith = ApiException('Access forbidden', statusCode: 403);
+      await _pump(tester, fake, _user(['OWNER']));
+      await tester.tap(_k('store-unbind-all-1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('stores-unbind-all-confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text(AppLocalizations.of(tester.element(find.byType(Scaffold).first)).storesRegistersForbidden), findsOneWidget);
+    });
+  });
+
   testWidgets('an owner sees each store with its registers', (tester) async {
     await _pump(tester, _FakeAdmin(), _user(['OWNER']));
     expect(find.text('Main Store'), findsOneWidget);
@@ -211,5 +286,53 @@ void main() {
     await tester.tap(_k('stores-form-save'));
     await tester.pumpAndSettle();
     expect(find.textContaining("already exists in this store"), findsOneWidget);
+  });
+
+  // Registers: Add / Edit / the active switch need SHIFTS_REGISTERS_MANAGE; the list needs the
+  // registers view (or any right that works on registers). The purged SETTINGS_MANAGE / SHIFT_MANAGE do nothing here.
+  group('registers permissions', () {
+    User holding(List<String> p) => User(id: 1, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+
+    testWidgets('SHIFTS_REGISTERS_VIEW alone lists the registers read-only: status text, no switch, no Edit, no Add register', (tester) async {
+      await _pump(tester, _FakeAdmin(), holding(['SHIFTS_REGISTERS_VIEW']));
+      expect(find.textContaining('REG1'), findsOneWidget);
+      expect(_k('register-status-1'), findsOneWidget);
+      expect(_k('register-active-1'), findsNothing);
+      expect(_k('register-edit-1'), findsNothing);
+      expect(_k('store-add-register-1'), findsNothing);
+      expect(_k('stores-add-store'), findsNothing);
+    });
+
+    testWidgets('SHIFTS_REGISTERS_MANAGE adds the switch, Edit and Add register', (tester) async {
+      await _pump(tester, _FakeAdmin(), holding(['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE']));
+      expect(_k('register-active-1'), findsOneWidget);
+      expect(_k('register-edit-1'), findsOneWidget);
+      expect(_k('store-add-register-1'), findsOneWidget);
+      expect(_k('register-status-1'), findsNothing);
+    });
+
+    testWidgets('the purged SETTINGS_MANAGE and SHIFT_MANAGE no longer manage registers: the user is told they are not allowed', (tester) async {
+      for (final p in ['SETTINGS_MANAGE', 'SHIFT_MANAGE', 'PERM_SHIFT_MANAGE']) {
+        await _pump(tester, _FakeAdmin(), holding([p]));
+        expect(_k('stores-not-allowed'), findsOneWidget, reason: p);
+        expect(_k('register-edit-1'), findsNothing, reason: p);
+        expect(_k('store-add-register-1'), findsNothing, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('binding devices does not manage registers, but it opens the list', (tester) async {
+      await _pump(tester, _FakeAdmin(), holding(['SHIFTS_REGISTERS_BIND_DEVICE']));
+      expect(find.textContaining('REG1'), findsOneWidget);
+      expect(_k('register-edit-1'), findsNothing);
+      expect(_k('store-add-register-1'), findsNothing);
+    });
+
+    testWidgets('a user with none of these is told they are not allowed and nothing is requested', (tester) async {
+      final fake = _FakeAdmin();
+      await _pump(tester, fake, holding(['POS_REGISTER_SELL', 'SHIFTS_CURRENT_VIEW', 'SHIFTS_CASH_IN']));
+      expect(_k('stores-not-allowed'), findsOneWidget);
+      expect(fake.calls, isEmpty);
+    });
   });
 }

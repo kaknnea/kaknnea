@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'inventory_store_support.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/core/widgets/dialog_header.dart';
@@ -68,7 +70,7 @@ String _today() {
 
 Widget _app(Widget home, {List<Override> overrides = const []}) =>
     ProviderScope(
-      overrides: overrides,
+      overrides: [currentUserProvider.overrideWith((ref) => testInventoryManager), ...overrides],
       child: MaterialApp(
         localizationsDelegates: testLocalizationsDelegates,
         supportedLocales: testSupportedLocales,

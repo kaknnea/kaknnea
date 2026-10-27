@@ -4,6 +4,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/l10n/generated/app_localizations_en.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:frontend_flutter_pos/features/pos/models/discount_models.dart';
@@ -61,10 +65,13 @@ class _FakeDiscountService extends DiscountService {
   }
 }
 
-Future<void> _pump(WidgetTester tester, _FakeDiscountService service) async {
+Future<void> _pump(WidgetTester tester, _FakeDiscountService service, {User? user}) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [discountServiceProvider.overrideWithValue(service)],
+      overrides: [
+        currentUserProvider.overrideWith((ref) => user ?? kManagerUser),
+        discountServiceProvider.overrideWithValue(service),
+      ],
       child: const MaterialApp(
         locale: Locale('en'),
         localizationsDelegates: testLocalizationsDelegates,
@@ -239,5 +246,57 @@ void main() {
 
     expect(service.discounts.single.active, isFalse);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  group('level 3 permissions: the discount buttons', () {
+    User who(List<String> p) => User(id: 3, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+    final addTooltip = AppLocalizationsEn().discountManagementAddTooltip;
+    _FakeDiscountService one() => _FakeDiscountService([
+          const Discount(id: 1, nameEn: '10% off', discountType: 'PERCENT', discountValue: 10),
+        ]);
+    bool? switchEnabled(WidgetTester t) => t.widget<Switch>(find.byType(Switch)).onChanged != null;
+
+    testWidgets('_VIEW alone: the discount is listed - no add, no delete, the switch cannot move', (tester) async {
+      await _pump(tester, one(), user: who(['CATALOG_DISCOUNTS_VIEW']));
+      expect(find.text('10% off'), findsOneWidget);
+      expect(find.byTooltip(addTooltip), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+      expect(switchEnabled(tester), isFalse);
+    });
+
+    testWidgets('CREATE alone offers add (the app bar one and the floating one) but not edit or delete', (tester) async {
+      await _pump(tester, one(), user: who(['CATALOG_DISCOUNTS_VIEW', 'CATALOG_DISCOUNTS_CREATE']));
+      expect(find.byTooltip(addTooltip), findsNWidgets(2));
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+      expect(switchEnabled(tester), isFalse);
+    });
+
+    testWidgets('EDIT alone lets the switch move, nothing else', (tester) async {
+      await _pump(tester, one(), user: who(['CATALOG_DISCOUNTS_VIEW', 'CATALOG_DISCOUNTS_EDIT']));
+      expect(switchEnabled(tester), isTrue);
+      expect(find.byTooltip(addTooltip), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+    });
+
+    testWidgets('DELETE alone offers the delete button, nothing else', (tester) async {
+      await _pump(tester, one(), user: who(['CATALOG_DISCOUNTS_VIEW', 'CATALOG_DISCOUNTS_DELETE']));
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.byTooltip(addTooltip), findsNothing);
+      expect(switchEnabled(tester), isFalse);
+    });
+
+    testWidgets('the legacy DISCOUNT_MANAGE keeps every button', (tester) async {
+      await _pump(tester, one(), user: who(['DISCOUNT_MANAGE']));
+      expect(find.byTooltip(addTooltip), findsNWidgets(2));
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(switchEnabled(tester), isTrue);
+    });
+
+    testWidgets('a row tap only opens the editor for someone who may edit', (tester) async {
+      await _pump(tester, one(), user: who(['CATALOG_DISCOUNTS_VIEW']));
+      await tester.tap(find.text('10% off'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
   });
 }

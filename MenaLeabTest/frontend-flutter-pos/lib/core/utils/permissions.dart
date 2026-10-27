@@ -11,7 +11,7 @@ import '../providers/auth_provider.dart';
 class Permissions {
   const Permissions._();
 
-  /// `PERM_POS_SALE` and `POS_SALE` are the same permission (old rows carry the prefix).
+  /// `PERM_POS_REGISTER_VIEW` and `POS_REGISTER_VIEW` are the same permission (old rows carry the prefix).
   static String normalize(final String permission) =>
       permission.startsWith('PERM_') ? permission.substring(5) : permission;
 

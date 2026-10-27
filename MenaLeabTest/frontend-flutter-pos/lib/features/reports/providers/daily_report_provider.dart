@@ -146,6 +146,19 @@ class DailyReportNotifier extends StateNotifier<DailyReportState> {
     return load();
   }
 
+  /// The store the app is working in changed (the shell store bar): another store's registers and shifts are not this store's, so the
+  /// register / shift / store filters and their choices start over, and the report is read for the new store. The store itself is not
+  /// a filter here - it reaches the server the way it does for every report (the selected store, or none under "All stores").
+  Future<void> storeChanged() {
+    final f = state.filters;
+    state = state.copyWith(
+        filters: DailyReportFilters(date: f.date, paymentMethod: f.paymentMethod),
+        stores: const [],
+        registers: const [],
+        shifts: const []);
+    return load();
+  }
+
   Future<void> setStore(int? storeId) {
     final f = state.filters;
     state = state.copyWith(filters: DailyReportFilters(date: f.date, storeId: storeId, paymentMethod: f.paymentMethod));

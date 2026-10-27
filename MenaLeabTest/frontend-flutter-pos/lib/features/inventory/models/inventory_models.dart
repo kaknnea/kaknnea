@@ -604,6 +604,11 @@ class InventoryValuationItem {
   final double cost;
   final double totalValue;
 
+  /// The store this row is for, and its low-stock line. Set by the server on every row; only the "all stores" views show the name.
+  final int? storeId;
+  final String? storeName;
+  final double? lowStockThreshold;
+
   InventoryValuationItem({
     required this.productId,
     required this.productName,
@@ -611,6 +616,9 @@ class InventoryValuationItem {
     required this.stock,
     required this.cost,
     required this.totalValue,
+    this.storeId,
+    this.storeName,
+    this.lowStockThreshold,
   });
 
   factory InventoryValuationItem.fromJson(Map<String, dynamic> json) =>
@@ -621,6 +629,9 @@ class InventoryValuationItem {
         stock: (json['quantity'] as num?)?.toDouble() ?? 0,
         cost: (json['unitCost'] as num?)?.toDouble() ?? 0,
         totalValue: (json['totalValue'] as num?)?.toDouble() ?? 0,
+        storeId: (json['storeId'] as num?)?.toInt(),
+        storeName: json['storeName'] as String?,
+        lowStockThreshold: (json['lowStockThreshold'] as num?)?.toDouble(),
       );
 }
 

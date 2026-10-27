@@ -43,7 +43,9 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
     final l10n = context.l10n;
     final device = ref.watch(deviceRegisterProvider);
     final mgmt = ref.watch(registerManagementProvider);
-    final canManage = RegisterAccess.canManageDeviceRegister(ref.watch(currentUserProvider));
+    final user = ref.watch(currentUserProvider);
+    final canManage = RegisterAccess.canManageDeviceRegister(user);
+    final canForceUnbind = RegisterAccess.canForceUnbindDevice(user);
 
     return Scaffold(
       appBar: AppBar(
@@ -84,6 +86,20 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
               key: const ValueKey('register-device-failure'),
               text: _failureText(l10n, mgmt),
               error: true,
+            ),
+          if (mgmt.failure == RegisterBindingFailure.alreadyAssigned &&
+              mgmt.conflictRegisterId != null &&
+              canForceUnbind)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton(
+                key: const ValueKey('register-force-unbind'),
+                style: FilledButton.styleFrom(backgroundColor: PosTheme.errorRed),
+                onPressed: mgmt.busy ? null : _forceUnbind,
+                child: Text(mgmt.operation == RegisterOperation.forceUnbinding
+                    ? l10n.registerDeviceForceUnbinding
+                    : l10n.registerDeviceForceUnbind),
+              ),
             ),
         ],
       ),
@@ -152,6 +168,40 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
     if (ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(rebind ? context.l10n.registerDeviceChanged : context.l10n.registerDeviceAssigned),
+        backgroundColor: PosTheme.successGreen,
+      ));
+    }
+  }
+
+  Future<void> _forceUnbind() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final l10n = ctx.l10n;
+        return AlertDialog(
+          key: const ValueKey('register-confirm-dialog'),
+          title: Text(l10n.registerDeviceForceUnbindTitle),
+          content: Text(l10n.registerDeviceForceUnbindBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              key: const ValueKey('register-confirm-action'),
+              style: FilledButton.styleFrom(backgroundColor: PosTheme.errorRed),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n.registerDeviceForceUnbindAction),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    final ok = await ref.read(registerManagementProvider.notifier).forceUnbindAndRetry();
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.l10n.registerDeviceAssigned),
         backgroundColor: PosTheme.successGreen,
       ));
     }

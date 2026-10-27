@@ -7,6 +7,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/company_provider.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/table_models.dart';
 import '../services/printing/table_qr_pdf.dart';
@@ -295,10 +297,13 @@ class _TableQrScreenState extends ConsumerState<TableQrScreen> {
                   ),
                 ],
               ),
+              // regenerating invalidates the printed code: its own permission (DINING_TABLES_QR_REGENERATE, or the legacy table permissions)
+              if (DiningAccess.canRegenerateTableQr(ref.watch(currentUserProvider))) ...[
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
+                  key: const ValueKey('table-qr-regenerate'),
                   onPressed: _regenerating ? null : _regenerate,
                   icon: _regenerating
                       ? const SizedBox(
@@ -316,6 +321,7 @@ class _TableQrScreenState extends ConsumerState<TableQrScreen> {
                   ),
                 ),
               ),
+              ],
             ],
           ),
         ),

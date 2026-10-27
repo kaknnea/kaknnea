@@ -526,23 +526,25 @@ void main() {
       expect(bytes.length, greaterThan(4096 * 2)); // a realistic multi-chunk report image
       final transport = _RecordingTransport();
       await tester.runAsync(() => transport.write(bytes));
+      // The image is sent as several GS v 0 bands (see bandedImageRaster): find every band's pixel range.
       const marker = [0x1D, 0x76, 0x30];
-      var header = -1;
-      for (var i = 0; i <= bytes.length - 3; i++) {
+      const rowWidth = 576 ~/ 8;
+      final ranges = <(int start, int end)>[];
+      for (var i = 0; i <= bytes.length - 8; i++) {
         if (bytes[i] == marker[0] && bytes[i + 1] == marker[1] && bytes[i + 2] == marker[2]) {
-          header = i;
-          break;
+          final heightPx = bytes[i + 6] + (bytes[i + 7] << 8);
+          ranges.add((i + 8, i + 8 + rowWidth * heightPx));
         }
       }
-      final imgStart = header + 8;
-      const rowWidth = 576 ~/ 8;
+      expect(ranges, isNotEmpty);
       var pos = 0;
       for (final chunk in transport.chunks) {
         pos += chunk.length;
         if (pos == bytes.length) continue;
-        final into = pos - imgStart;
-        if (into <= 0) continue;
-        expect(into % rowWidth, 0, reason: 'chunk boundary at $pos splits a raster row');
+        for (final (start, end) in ranges) {
+          if (pos <= start || pos >= end) continue;
+          expect((pos - start) % rowWidth, 0, reason: 'chunk boundary at $pos splits a raster row');
+        }
       }
       expect(transport.chunks.expand((c) => c).toList(), bytes); // nothing lost or reordered
     });
@@ -867,7 +869,7 @@ void main() {
       expect(find.byKey(const ValueKey('x-report-print-a4')), findsOneWidget);
     });
 
-    test('Z printing is wired in only where intended: not the X Report, Daily Report or Shift screens', () {
+    test('Z printing is wired in only where intended: the Z Report screen and the Shift screen\'s close-shift action, not the X or Daily Report', () {
       final hits = <String>[];
       for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
         final src = f.readAsStringSync();
@@ -875,6 +877,7 @@ void main() {
       }
       expect(hits.toSet(), {
         'lib/features/pos/screens/z_report_screen.dart',
+        'lib/features/pos/screens/shift_screen.dart', // the "Print Z Report" action after a successful close
         'lib/features/pos/services/print_service.dart',
       });
     });

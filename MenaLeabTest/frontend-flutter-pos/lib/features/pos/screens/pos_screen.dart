@@ -18,6 +18,13 @@ import '../models/cart_models.dart';
 import '../widgets/product_grid.dart';
 import '../widgets/product_modifier_sheet.dart';
 import '../widgets/cart_panel.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../../../core/widgets/store_context_badge.dart';
+import '../../../core/widgets/terminal_store_banner.dart';
+import '../providers/held_ticket_provider.dart';
+import '../providers/dining_session_provider.dart';
+import '../providers/table_provider.dart';
+import '../providers/table_selection_provider.dart';
 import './_pos_drawer.dart';
 import '../widgets/phone_scanner_receiver_button.dart';
 import '../widgets/customer_display_status_button.dart';
@@ -55,6 +62,28 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final l10n = context.l10n;
 
     final String storeCurrency = watchCurrency(ref);
+    // Switching store reloads the catalog (stock is per store).
+    ref.listen<int>(storeContextProvider.select((c) => c.epoch), (_, __) {
+      ref.read(productsProvider.notifier).loadProducts(paged: true);
+    });
+    // The active store changed: nothing of the previous store may stay on the register. The cart is emptied (so its items can't
+    // be checked out in the new store), and held tickets, dining sessions and tables are reloaded for the new store.
+    ref.listen<int?>(activeStoreIdProvider, (previous, next) {
+      if (previous == null || next == null || previous == next) return;
+      ref.read(cartProvider.notifier).clear();
+      ref.read(tableSelectionProvider.notifier).select(null);
+      ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+      ref.read(tableProvider.notifier).search();
+    });
+    // Selling is bound to one store: if "All stores" was left on in the reports, drop back to the selected store. Only while the register
+    // is the page on screen: every drawer entry opens its page ON TOP of the register, which stays mounted underneath, and it must not
+    // undo an "All stores" chosen on that page (ModalRoute.of also rebuilds this when the register becomes the current page again).
+    final onScreen = ModalRoute.of(context)?.isCurrent ?? true;
+    if (onScreen && ref.watch(storeContextProvider.select((c) => c.allStores))) {
+      Future.microtask(
+          () => ref.read(storeContextProvider.notifier).leaveAllStores());
+    }
     ref.listen<CartState>(cartProvider, (previous, next) {
       ref.read(customerDisplayProvider.notifier).broadcastCartState(
             next,
@@ -203,27 +232,36 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         resizeToAvoidBottomInset: false,
         appBar: _PosAppBar(),
         drawer: PosDrawer(),
-        body: Row(
+        body: Column(
           children: [
-            // ── Product area (left / main) ──
+            // Terminal bound to another store than the one selected: checkout is blocked (see CartTotals / PaymentScreen).
+            const TerminalStoreBanner(),
             Expanded(
-              child: Column(
+              child: Row(
                 children: [
-                  const _CategoryFilterBar(),
-                  Expanded(child: productArea),
+                  // ── Product area (left / main) ──
+                  Expanded(
+                    child: Column(
+                      children: [
+                        const _CategoryFilterBar(),
+                        Expanded(child: productArea),
+                      ],
+                    ),
+                  ),
+                  // ── Cart sidebar (fixed 380px, right side — Loyverse standard) ──
+                  Container(
+                    width: 380,
+                    decoration: BoxDecoration(
+                      color: PosTheme.backgroundCardOf(context),
+                      border: Border(
+                        left:
+                            BorderSide(color: PosTheme.dividerColorOf(context)),
+                      ),
+                    ),
+                    child: const CartPanel(),
+                  ),
                 ],
               ),
-            ),
-            // ── Cart sidebar (fixed 380px, right side — Loyverse standard) ──
-            Container(
-              width: 380,
-              decoration: BoxDecoration(
-                color: PosTheme.backgroundCardOf(context),
-                border: Border(
-                  left: BorderSide(color: PosTheme.dividerColorOf(context)),
-                ),
-              ),
-              child: const CartPanel(),
             ),
           ],
         ),

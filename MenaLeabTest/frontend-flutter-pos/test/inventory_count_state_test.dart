@@ -3,6 +3,8 @@
 // counted and not yet posted - whatever else in the count is already posted.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/inventory/models/inventory_models.dart';
 import 'package:frontend_flutter_pos/features/inventory/screens/inventory_counts_screen.dart';
@@ -106,7 +108,7 @@ class _FakeCountService implements InventoryService {
       throw UnimplementedError('${invocation.memberName} is not used here');
 }
 
-Future<void> _pump(WidgetTester tester, _FakeCountService service) async {
+Future<void> _pump(WidgetTester tester, _FakeCountService service, {User? user}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(1200, 1600);
   tester.view.devicePixelRatio = 1;
@@ -116,6 +118,7 @@ Future<void> _pump(WidgetTester tester, _FakeCountService service) async {
       overrides: [
         inventoryServiceProvider.overrideWithValue(service),
         ...trustedStore(storeId: 2, storeName: 'Store Two'), // the device's store - never 1
+        currentUserProvider.overrideWith((ref) => user ?? testInventoryManager),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -841,6 +844,49 @@ void main() {
       await _pump(tester, _FakeCountService([line(1, null), line(2, null)]));
       expect(find.text('2 products • 0 counted'), findsOneWidget);
       expect(find.text('Net variance: 0 • Gross variance: 0'), findsOneWidget);
+    });
+  });
+
+  group('level 3 permissions: the count buttons', () {
+    User who(List<String> p) => User(id: 3, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+    final lines = () => [
+          _item(_line(2, 'Counted', status: 'COUNTED', expectedAtCount: 10, counted: 9, variance: -1)),
+          _item(_line(3, 'Fresh')),
+        ];
+
+    testWidgets('_VIEW alone: the count is listed, nothing can be started, entered or posted', (tester) async {
+      await _pump(tester, _FakeCountService(lines()), user: who(['INV_COUNTS_VIEW']));
+      expect(find.text('Counted'), findsOneWidget);
+      expect(find.text('POST COUNT'), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    });
+
+    testWidgets('INV_COUNTS_POST alone offers Post but no per-line edit', (tester) async {
+      await _pump(tester, _FakeCountService(lines()), user: who(['INV_COUNTS_VIEW', 'INV_COUNTS_POST']));
+      expect(find.text('POST COUNT'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    });
+
+    testWidgets('INV_COUNTS_ENTER alone offers the per-line edit but not Post', (tester) async {
+      await _pump(tester, _FakeCountService(lines()), user: who(['INV_COUNTS_VIEW', 'INV_COUNTS_ENTER']));
+      expect(find.byIcon(Icons.edit_outlined), findsWidgets);
+      expect(find.text('POST COUNT'), findsNothing);
+    });
+
+    testWidgets('an empty count: Start only for INV_COUNTS_START', (tester) async {
+      await _pump(tester, _FakeCountService(const []), user: who(['INV_COUNTS_VIEW']));
+      expect(find.widgetWithText(ElevatedButton, 'START COUNT'), findsNothing);
+    });
+
+    testWidgets('an empty count: INV_COUNTS_START offers Start', (tester) async {
+      await _pump(tester, _FakeCountService(const []), user: who(['INV_COUNTS_VIEW', 'INV_COUNTS_START']));
+      expect(find.widgetWithText(ElevatedButton, 'START COUNT'), findsOneWidget);
+    });
+
+    testWidgets('the purged INVENTORY_MANAGE no longer gives Post or the edit', (tester) async {
+      await _pump(tester, _FakeCountService(lines()), user: who(['INV_COUNTS_VIEW', 'INVENTORY_MANAGE']));
+      expect(find.text('POST COUNT'), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
     });
   });
 }

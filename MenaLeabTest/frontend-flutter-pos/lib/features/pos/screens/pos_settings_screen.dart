@@ -10,12 +10,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
-import '../providers/pos_ui_prefs_provider.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/settings_access.dart';
+import '../providers/pos_ui_prefs_provider.dart';
 import '../services/settings_service.dart';
+import 'store_settings_screen.dart';
 import '../../../core/utils/l10n_extensions.dart';
-import '../../../core/providers/me_provider.dart';
-import '../../../core/utils/permissions.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
 
 class PosSettingsScreen extends ConsumerStatefulWidget {
@@ -43,7 +43,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   bool _autoPrintReceipt = false;
   bool _receiptShowCustomer = true;
   bool _receiptShowBarcode = false;
-  int _receiptPaperWidth = 58;
 
   // Discount
   bool _requireDiscountReason = false;
@@ -56,7 +55,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   bool _enableKitchenDisplay = false;
   // Lives on /api/settings/general, not /pos — see [kitchenSendEnabledProvider].
   bool _kitchenSendEnabled = false;
-  late final TextEditingController _kitchenPrinterNameCtl;
 
   // Stock Alert
   bool _lowStockAlert = true;
@@ -68,34 +66,21 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   late final TextEditingController _loyaltyMinRedeemPointsCtl;
   bool _loyaltyCombinedRedeemEnabled = true;
 
-  // Approval limits (store settings, in the store currency)
-  late final TextEditingController _discountLimitCtl;
-  late final TextEditingController _cashOutLimitCtl;
-  late final TextEditingController _refundLimitCtl;
-  String _currency = '';
 
   @override
   void initState() {
     super.initState();
-    _kitchenPrinterNameCtl = TextEditingController();
     _lowStockAlertEmailCtl = TextEditingController();
     _loyaltyEarnRateCtl = TextEditingController();
     _loyaltyMinRedeemPointsCtl = TextEditingController();
-    _discountLimitCtl = TextEditingController();
-    _cashOutLimitCtl = TextEditingController();
-    _refundLimitCtl = TextEditingController();
     Future.microtask(_load);
   }
 
   @override
   void dispose() {
-    _kitchenPrinterNameCtl.dispose();
     _lowStockAlertEmailCtl.dispose();
     _loyaltyEarnRateCtl.dispose();
     _loyaltyMinRedeemPointsCtl.dispose();
-    _discountLimitCtl.dispose();
-    _cashOutLimitCtl.dispose();
-    _refundLimitCtl.dispose();
     super.dispose();
   }
 
@@ -119,11 +104,9 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
       _autoPrintReceipt = pos['autoPrintReceipt'] as bool? ?? false;
       _receiptShowCustomer = pos['receiptShowCustomer'] as bool? ?? true;
       _receiptShowBarcode = pos['receiptShowBarcode'] as bool? ?? false;
-      _receiptPaperWidth = pos['receiptPaperWidth'] as int? ?? 58;
       _requireDiscountReason = pos['requireDiscountReason'] as bool? ?? false;
       _requirePinForPos = pos['requirePinForPos'] as bool? ?? false;
       _enableKitchenDisplay = pos['enableKitchenDisplay'] as bool? ?? false;
-      _kitchenPrinterNameCtl.text = pos['kitchenPrinterName'] as String? ?? '';
       _lowStockAlert = pos['lowStockAlert'] as bool? ?? true;
       _lowStockAlertEmailCtl.text = pos['lowStockAlertEmail'] as String? ?? '';
       _loyaltyEnabled = pos['loyaltyEnabled'] as bool? ?? true;
@@ -133,10 +116,6 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
           ((pos['loyaltyMinRedeemPoints'] as num?)?.toInt() ?? 0).toString();
       _loyaltyCombinedRedeemEnabled =
           pos['loyaltyCombinedRedeemEnabled'] as bool? ?? true;
-      _discountLimitCtl.text = _plain(pos['discountLimitPercent']);
-      _cashOutLimitCtl.text = _plain(pos['cashOutLimit']);
-      _refundLimitCtl.text = _plain(pos['refundApprovalLimit']);
-      _currency = pos['currency']?.toString() ?? '';
 
       if (discount['presets'] is List) {
         _discountPresets =
@@ -153,40 +132,15 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   }
 
   /// 10.00 -> "10", 400000.00 -> "400000", 2.5 -> "2.5".
-  static String _plain(Object? v) {
-    final n = (v as num?)?.toDouble();
-    if (n == null) return '';
-    return n == n.roundToDouble() ? n.round().toString() : n.toString();
-  }
-
   Future<void> _save() async {
-    // Limits are validated here (the server validates again): the discount limit is a percentage, the cash-out limit a plain amount.
-    final canEditLimits = ref.read(currentUserProvider) != null && Permissions.has(ref.read(currentUserProvider), 'SETTINGS_MANAGE');
-    double? discountLimit;
-    double? cashOutLimit;
-    double? refundLimit;
-    if (canEditLimits) {
-      discountLimit = double.tryParse(_discountLimitCtl.text.trim());
-      cashOutLimit = double.tryParse(_cashOutLimitCtl.text.trim());
-      refundLimit = double.tryParse(_refundLimitCtl.text.trim());
-      String? problem;
-      if (discountLimit == null || discountLimit < 0 || discountLimit > 100) {
-        problem = context.l10n.approvalLimitDiscountInvalid;
-      } else if (cashOutLimit == null || cashOutLimit < 0) {
-        problem = context.l10n.approvalLimitCashOutInvalid;
-      } else if (refundLimit == null || refundLimit < 0) {
-        problem = context.l10n.approvalLimitRefundInvalid;
-      }
-      if (problem != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(problem), backgroundColor: PosTheme.errorRed),
-        );
-        return;
-      }
-    }
     setState(() => _saving = true);
     try {
       final service = ref.read(settingsServiceProvider);
+      final user = ref.read(currentUserProvider);
+      final canSecurity = SettingsAccess.canChangePosSecurity(user);
+      final canLoyalty = SettingsAccess.canChangeLoyalty(user);
+      final canGeneral = SettingsAccess.canManageGeneral(user);
+      // The fields behind their own permission are left out of the payload without it (the server refuses a changed one with 403).
       await service.updatePosSettings({
         'saleScreenLayout': _saleScreenLayout,
         'productGridColumns': _productGridColumns,
@@ -196,27 +150,20 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
         'autoPrintReceipt': _autoPrintReceipt,
         'receiptShowCustomer': _receiptShowCustomer,
         'receiptShowBarcode': _receiptShowBarcode,
-        'receiptPaperWidth': _receiptPaperWidth,
-        'requireDiscountReason': _requireDiscountReason,
-        'requirePinForPos': _requirePinForPos,
+        if (canSecurity) 'requireDiscountReason': _requireDiscountReason,
+        if (canSecurity) 'requirePinForPos': _requirePinForPos,
         'enableKitchenDisplay': _enableKitchenDisplay,
-        'kitchenPrinterName': _kitchenPrinterNameCtl.text.trim(),
         'lowStockAlert': _lowStockAlert,
         'lowStockAlertEmail': _lowStockAlertEmailCtl.text.trim(),
-        'loyaltyEnabled': _loyaltyEnabled,
-        'loyaltyEarnRate': int.tryParse(_loyaltyEarnRateCtl.text.trim()) ?? 1000,
-        'loyaltyMinRedeemPoints':
-            int.tryParse(_loyaltyMinRedeemPointsCtl.text.trim()) ?? 0,
-        'loyaltyCombinedRedeemEnabled': _loyaltyCombinedRedeemEnabled,
-        if (canEditLimits) 'discountLimitPercent': discountLimit,
-        if (canEditLimits) 'cashOutLimit': cashOutLimit,
-        if (canEditLimits) 'refundApprovalLimit': refundLimit,
+        if (canLoyalty) 'loyaltyEnabled': _loyaltyEnabled,
+        if (canLoyalty) 'loyaltyEarnRate': int.tryParse(_loyaltyEarnRateCtl.text.trim()) ?? 1000,
+        if (canLoyalty)
+          'loyaltyMinRedeemPoints':
+              int.tryParse(_loyaltyMinRedeemPointsCtl.text.trim()) ?? 0,
+        if (canLoyalty) 'loyaltyCombinedRedeemEnabled': _loyaltyCombinedRedeemEnabled,
       });
-      if (canEditLimits) {
-        // the till reads the limits from the server: refresh them now instead of at the next scheduled sync
-        unawaited(ref.read(permissionSyncProvider).refreshNow(force: true));
-      }
-      await service.updateGeneral({'kitchenSendEnabled': _kitchenSendEnabled});
+      // the kitchen send switch is a GENERAL setting (PUT /api/settings/general): only for who may change those
+      if (canGeneral) await service.updateGeneral({'kitchenSendEnabled': _kitchenSendEnabled});
       ref.invalidate(posSettingsProvider);
       ref.invalidate(kitchenSendEnabledProvider);
       if (mounted) {
@@ -240,12 +187,38 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
     }
   }
 
+  /// A card whose fields the user may not change: visible, but not focusable or editable.
+  Widget _lock(bool locked, Widget card) => locked
+      ? ExcludeFocus(child: IgnorePointer(child: Opacity(opacity: 0.6, child: card)))
+      : card;
+
+  Widget _noPermissionHint() => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(context.l10n.settingsNoPermissionToChange,
+            key: const ValueKey('pos-settings-no-permission'),
+            style: TextStyle(fontSize: 12, color: PosTheme.textSecondaryOf(context))),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider);
+    final canManage = SettingsAccess.canManagePos(user);
+    // security and loyalty fields need their own permission on top of the POS one (the Save button is the POS one)
+    final lockSecurity = !canManage || !SettingsAccess.canChangePosSecurity(user);
+    final lockLoyalty = !canManage || !SettingsAccess.canChangeLoyalty(user);
+    final lockKitchenSend = !SettingsAccess.canManageGeneral(user);
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.settingsPosSettings),
         actions: [
+          IconButton(
+            key: const ValueKey('open-store-settings'),
+            icon: const Icon(Icons.storefront_outlined),
+            tooltip: context.l10n.storeSettingsTitle,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const StoreSettingsScreen()),
+            ),
+          ),
           if (_saving)
             const Padding(
               padding: EdgeInsets.all(12),
@@ -256,8 +229,9 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
             )
           else
             IconButton(
+              key: const ValueKey('pos-settings-save-icon'),
               icon: const Icon(Icons.save),
-              onPressed: _save,
+              onPressed: canManage ? _save : null,
               tooltip: context.l10n.posSettingsScreenSaveAllTooltip,
             ),
         ],
@@ -286,7 +260,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     // ── Sale Screen Layout ──
-                    _SectionCard(
+                    _lock(!canManage, _SectionCard(
                       title: context.l10n.posSettingsScreenSaleScreen,
                       icon: Icons.grid_view,
                       children: [
@@ -314,9 +288,9 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                               setState(() => _enableFavorites = v),
                         ),
                       ],
-                    ),
+                    )),
                     // ── Cash Rounding ──
-                    _SectionCard(
+                    _lock(!canManage, _SectionCard(
                       title: context.l10n.posSettingsScreenCashRounding,
                       icon: Icons.monetization_on_outlined,
                       children: [
@@ -335,19 +309,12 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                                 () => _cashRoundingInterval = int.parse(v!)),
                           ),
                       ],
-                    ),
+                    )),
                     // ── Receipt ──
-                    _SectionCard(
+                    _lock(!canManage, _SectionCard(
                       title: context.l10n.receiptTitle,
                       icon: Icons.receipt_long,
                       children: [
-                        _dropdownField(
-                          context.l10n.posSettingsScreenPaperWidth,
-                          _receiptPaperWidth.toString(),
-                          ['58', '80'],
-                          (v) => setState(
-                              () => _receiptPaperWidth = int.parse(v!)),
-                        ),
                         SwitchListTile(
                           value: _autoPrintReceipt,
                           contentPadding: EdgeInsets.zero,
@@ -372,12 +339,14 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                               setState(() => _receiptShowBarcode = v),
                         ),
                       ],
-                    ),
+                    )),
                     // ── Discount ──
-                    _SectionCard(
+                    _lock(lockSecurity, _SectionCard(
+                      key: const ValueKey('pos-settings-discount-card'),
                       title: context.l10n.posSettingsScreenDiscount,
                       icon: Icons.sell_outlined,
                       children: [
+                        if (lockSecurity && canManage) _noPermissionHint(),
                         SwitchListTile(
                           value: _requireDiscountReason,
                           contentPadding: EdgeInsets.zero,
@@ -401,12 +370,14 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                             ),
                           ),
                       ],
-                    ),
+                    )),
                     // ── Security ──
-                    _SectionCard(
+                    _lock(lockSecurity, _SectionCard(
+                      key: const ValueKey('pos-settings-security-card'),
                       title: context.l10n.posSettingsScreenSecurity,
                       icon: Icons.lock_outline,
                       children: [
+                        if (lockSecurity && canManage) _noPermissionHint(),
                         SwitchListTile(
                           value: _requirePinForPos,
                           contentPadding: EdgeInsets.zero,
@@ -418,7 +389,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                               setState(() => _requirePinForPos = v),
                         ),
                       ],
-                    ),
+                    )),
                     // ── Table Sessions ──
                     // The one section here that is *not* backend-backed: it is
                     // a per-terminal display preference, saved the moment it is
@@ -459,42 +430,39 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                         ),
                       ],
                     ),
-                    // ── Approval limits ──
+                    // ── Limits live in "Company & store settings" ──
                     _SectionCard(
-                      title: context.l10n.approvalLimitsTitle,
+                      title: context.l10n.storeSettingsTitle,
                       icon: Icons.admin_panel_settings_outlined,
                       children: [
-                        Text(context.l10n.approvalLimitsHint,
-                            style: const TextStyle(fontSize: 12)),
-                        if (!ref.can('SETTINGS_MANAGE'))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(context.l10n.approvalLimitsReadOnly,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(context.l10n.settingsLimitsMoved, style: const TextStyle(fontSize: 12)),
+                        ListTile(
+                          key: const ValueKey('settings-limits-link'),
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.storefront_outlined),
+                          title: Text(context.l10n.storeSettingsTitle),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const StoreSettingsScreen()),
                           ),
-                        _textField(_discountLimitCtl, context.l10n.approvalLimitDiscountLabel,
-                            enabled: ref.can('SETTINGS_MANAGE'),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-                        _textField(_cashOutLimitCtl, context.l10n.approvalLimitCashOutLabel(_currency),
-                            enabled: ref.can('SETTINGS_MANAGE'),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-                        _textField(_refundLimitCtl, context.l10n.approvalLimitRefundLabel(_currency),
-                            enabled: ref.can('SETTINGS_MANAGE'),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                        ),
                       ],
                     ),
                     // ── Kitchen Display ──
-                    _SectionCard(
+                    _lock(!canManage, _SectionCard(
                       title: context.l10n.posSettingsScreenKitchenDisplay,
                       icon: Icons.dining_outlined,
                       children: [
                         SwitchListTile(
+                          key: const ValueKey('pos-settings-kitchen-send'),
                           value: _kitchenSendEnabled,
                           contentPadding: EdgeInsets.zero,
                           title: Text(context.l10n.settingsKitchenSendTitle),
                           subtitle: Text(context.l10n.settingsKitchenSendHint),
-                          onChanged: (v) =>
-                              setState(() => _kitchenSendEnabled = v),
+                          // a general setting: only for who may change those (PUT /api/settings/general)
+                          onChanged: lockKitchenSend
+                              ? null
+                              : (v) => setState(() => _kitchenSendEnabled = v),
                         ),
                         SwitchListTile(
                           value: _enableKitchenDisplay,
@@ -506,13 +474,10 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                           onChanged: (v) =>
                               setState(() => _enableKitchenDisplay = v),
                         ),
-                        if (_enableKitchenDisplay)
-                          _textField(_kitchenPrinterNameCtl,
-                              context.l10n.posSettingsScreenKitchenPrinterLabel),
                       ],
-                    ),
+                    )),
                     // ── Stock Alerts ──
-                    _SectionCard(
+                    _lock(!canManage, _SectionCard(
                       title: context.l10n.posSettingsScreenStockAlerts,
                       icon: Icons.inventory_2_outlined,
                       children: [
@@ -528,12 +493,14 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                               context.l10n.posSettingsScreenAlertEmailLabel,
                               keyboardType: TextInputType.emailAddress),
                       ],
-                    ),
+                    )),
                     // ── Loyalty ──
-                    _SectionCard(
+                    _lock(lockLoyalty, _SectionCard(
+                      key: const ValueKey('pos-settings-loyalty-card'),
                       title: context.l10n.posSettingsScreenLoyalty,
                       icon: Icons.card_giftcard_outlined,
                       children: [
+                        if (lockLoyalty && canManage) _noPermissionHint(),
                         SwitchListTile(
                           value: _loyaltyEnabled,
                           contentPadding: EdgeInsets.zero,
@@ -564,13 +531,14 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                           ),
                         ],
                       ],
-                    ),
+                    )),
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton.icon(
-                        onPressed: _saving ? null : _save,
+                        key: const ValueKey('pos-settings-save'),
+                        onPressed: _saving || !canManage ? null : _save,
                         icon: _saving
                             ? const SizedBox(
                                 width: 18,
@@ -641,6 +609,7 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
 
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
+    super.key,
     required this.title,
     required this.icon,
     required this.children,

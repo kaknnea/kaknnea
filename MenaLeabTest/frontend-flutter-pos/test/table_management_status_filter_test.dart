@@ -7,11 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/table_models.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/table_management_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/services/table_service.dart';
 
+import 'fixtures/role_permissions.dart';
 import 'test_l10n_helper.dart';
 
 RestaurantTable _table(int id, String name, String status, {String? section}) =>
@@ -101,6 +103,7 @@ Future<void> _open(
   await tester.pumpWidget(ProviderScope(
     overrides: [
       tableServiceProvider.overrideWithValue(_FakeTableService(tables)),
+      currentUserProvider.overrideWithValue(kManagerUser), // ADD TABLE needs DINING_TABLES_EDIT
     ],
     child: const MaterialApp(
       localizationsDelegates: testLocalizationsDelegates,

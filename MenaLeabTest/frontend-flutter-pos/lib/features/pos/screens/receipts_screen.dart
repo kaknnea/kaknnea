@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../widgets/void_reason_dialog.dart';
 import '../../../core/services/approval_coordinator.dart';
 import '../../../core/utils/api_error_text.dart';
+import '../../../core/utils/customers_access.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import '../../../core/config/pos_theme.dart';
@@ -30,6 +32,7 @@ import '../services/printing/receipt_view_model.dart';
 import '../services/printing/thermal_printer_service.dart';
 import '../services/sale_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/pos_access.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -190,7 +193,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             tooltip: context.l10n.receiptsScreenPrintAllTooltip,
             onPressed: displaySales.isEmpty || _printAllRunning
                 ? null
-                : () => _printAllReceipts(displaySales),
+                : () => _printAllReceipts(displaySales.where((s) => _mayReprint(s.createdAt)).toList()),
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -198,7 +201,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: Column(
         children: [
           _buildSearchAndToggle(state),
           _buildViewModeToggle(state),
@@ -206,7 +209,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           _buildErrorAndCount(state, displaySales),
           Expanded(child: _buildReceiptListOrDetail(state, displaySales)),
         ],
-      ),
+      ))]),
     );
   }
 
@@ -221,6 +224,12 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
     }
   }
+
+  /// May the user print / save / e-mail a receipt created at [createdAt]? A user without the reprint-any right (POS_RECEIPTS_REPRINT_ANY)
+  /// is limited to the current shift and today - the server refuses an older one, so the button is not offered (it has no
+  /// approval path). The "Shift" list is the open shift's own sales; the "All" list and a date filter can reach older receipts.
+  bool _mayReprint(String? createdAt) => PosAccess.canReprint(ref.read(currentUserProvider), createdAt,
+      inActiveShift: !_showAllSales && _filterDate == null);
 
   // ─────────────────────────────────────────────
   // PRINT ONE — reuses PrintService.printReceipt(context, saleId)
@@ -402,6 +411,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       invoiceNumber: bill.billNumber,
       businessName: company?['businessName'] as String?,
       businessAddress: company?['address'] as String?,
+      businessTaxIdLine: company?['taxIdLine'] as String?,
       businessPhone: company?['phone'] as String?,
       website: company?['website'] as String?,
       tableNumber: bill.tableNumber,
@@ -419,7 +429,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   ///
   /// Best-effort: a bill must still print without it. The provider itself falls
   /// back to the authenticated `/settings/business` endpoint, so this works for
-  /// a cashier who lacks `SETTINGS_MANAGE`.
+  /// a cashier who lacks the Settings company view.
   Future<Map<String, dynamic>?> _companyProfile() async {
     try {
       return await ref.read(companyProfileProvider.future);
@@ -1284,6 +1294,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ],
               ),
               const SizedBox(width: 4),
+              if (_mayReprint(sale.createdAt))
               _printingIds.contains(sale.id)
                   ? const Padding(
                       padding: EdgeInsets.all(8),
@@ -1425,6 +1436,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ],
               ),
               const SizedBox(width: 4),
+              if (_mayReprint(bill.latestCreatedAt))
               _printingBillNumbers.contains(bill.billNumber)
                   ? const Padding(
                       padding: EdgeInsets.all(8),
@@ -1567,6 +1579,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ],
               ),
               const SizedBox(width: 4),
+              if (_mayReprint(bill.latestCreatedAt))
               _printingCombinedBillNumbers.contains(bill.combinedBillNumber)
                   ? const Padding(
                       padding: EdgeInsets.all(8),
@@ -1723,9 +1736,12 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       style: TextButton.styleFrom(
                           foregroundColor: Colors.redAccent),
                     ),
+                  // collecting is its own right (CUSTOMERS_CREDIT_COLLECT)
                   if (receipt.status == 'CREDIT' &&
-                      (receipt.remainingBalance ?? 0) > 0)
+                      (receipt.remainingBalance ?? 0) > 0 &&
+                      CustomersAccess.canCollect(ref.watch(currentUserProvider)))
                     TextButton.icon(
+                      key: const ValueKey('receipt-record-payment'),
                       onPressed: () => _recordCreditPayment(receipt),
                       icon: const Icon(Icons.payments_outlined, size: 16),
                       label: Text(
@@ -1748,6 +1764,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       style: TextButton.styleFrom(
                           foregroundColor: PosTheme.primaryGreen),
                     ),
+                  // print / save PDF / e-mail are all reprints: the server limits them to the current shift or today without the reprint-any right
+                  if (_mayReprint(receipt.createdAt))
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_horiz, color: Colors.grey),
                     onSelected: (value) async {
@@ -1875,6 +1893,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   ),
                 ),
               ],
+              if (_mayReprint(bill.paidAt ?? bill.creditedAt)) ...[
               const SizedBox(height: 14),
               Center(
                 child: OutlinedButton.icon(
@@ -1898,6 +1917,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   label: Text(l10n.receiptsScreenPrintReceipt),
                 ),
               ),
+              ],
             ],
           ),
         ),

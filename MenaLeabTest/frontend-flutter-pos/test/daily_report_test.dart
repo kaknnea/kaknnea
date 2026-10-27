@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/providers/me_provider.dart';
 import 'package:frontend_flutter_pos/core/config/currency_utils.dart';
 import 'package:frontend_flutter_pos/core/models/daily_report_model.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/store_context_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/reports/providers/daily_report_provider.dart';
 import 'package:frontend_flutter_pos/features/reports/screens/daily_report_screen.dart';
@@ -27,13 +31,17 @@ class _FakeDaily implements DailyReportService {
   }
 }
 
-Future<ProviderContainer> _pumpScreen(WidgetTester tester, _FakeDaily fake) async {
+Future<ProviderContainer> _pumpScreen(WidgetTester tester, _FakeDaily fake, {User? user}) async {
   tester.view.physicalSize = const Size(1366, 2600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final container = ProviderContainer(overrides: [
     dailyReportServiceProvider.overrideWithValue(fake),
+    // the screen opens on TODAY's business day; pin the day so the test does not depend on the date it runs on
+    dailyReportProvider.overrideWith((ref) => DailyReportNotifier(fake, '2026-10-07')),
     currencyCodeProvider.overrideWith((ref) async => 'KHR'),
+    if (user != null && user.roles.contains('OWNER')) storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
+    if (user != null) currentUserProvider.overrideWithValue(user),
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
@@ -296,6 +304,40 @@ void main() {
       expect(find.text('All sales - not filtered by payment method'), findsOneWidget);
       expect(find.text('All credit returns - not filtered by payment method'), findsOneWidget);
       expect(find.text('Cash payment events only'), findsOneWidget);
+    });
+
+    testWidgets('top management: no on-screen store filter (the shell store bar picks the store); the others stay', (tester) async {
+      const king = User(id: 7, email: 'king@k', fullName: 'King', roles: ['OWNER']);
+      await _pumpScreen(tester, _FakeDaily(), user: king);
+      expect(_k('daily-filter-store'), findsNothing);
+      expect(_k('daily-filter-register'), findsOneWidget);
+      expect(_k('daily-filter-shift'), findsOneWidget);
+      expect(_k('daily-filter-method'), findsOneWidget);
+    });
+
+    testWidgets('a store (or "All stores") picked in the shell store bar starts the report over for that scope', (tester) async {
+      const king = User(id: 7, email: 'king@k', fullName: 'King', roles: ['OWNER']);
+      final fake = _FakeDaily();
+      final container = await _pumpScreen(tester, fake, user: king);
+      // narrow to a register of the first store, as a user would
+      await tester.tap(_k('daily-filter-register'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Front').last);
+      await tester.pumpAndSettle();
+      expect(fake.calls.last.registerId, 11);
+      final before = fake.calls.length;
+
+      container.read(storeContextProvider.notifier).select(2);
+      await tester.pumpAndSettle();
+      expect(fake.calls.length, greaterThan(before), reason: 'the report is read again for the new store');
+      expect(fake.calls.last.registerId, isNull, reason: "another store's register must not stay selected");
+      expect(fake.calls.last.storeId, isNull, reason: 'the store reaches the server like for every report, not as a filter here');
+      expect(fake.calls.last.date, '2026-10-07', reason: 'the day is kept');
+
+      final afterStore = fake.calls.length;
+      container.read(storeContextProvider.notifier).selectAllStores();
+      await tester.pumpAndSettle();
+      expect(fake.calls.length, greaterThan(afterStore), reason: '"All stores" reads the combined report');
     });
 
     testWidgets('store, register and shift filters are offered from the report and sent to the server', (tester) async {

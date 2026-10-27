@@ -5,7 +5,7 @@ import '../services/device_register_service.dart';
 import '../services/register_binding_errors.dart';
 import 'device_register_provider.dart';
 
-enum RegisterOperation { none, loadingOptions, assigning, changing, removing }
+enum RegisterOperation { none, loadingOptions, assigning, changing, removing, forceUnbinding }
 
 class RegisterManagementState {
   const RegisterManagementState({
@@ -14,6 +14,7 @@ class RegisterManagementState {
     this.failure,
     this.failureDetail,
     this.optionsLoaded = false,
+    this.conflictRegisterId,
   });
 
   final List<RegisterOption> options;
@@ -23,6 +24,9 @@ class RegisterManagementState {
   /// The backend's own message, shown only for failures nobody classified.
   final String? failureDetail;
   final bool optionsLoaded;
+
+  /// The register that was refused as "already assigned to another device" - what a Force Unbind would free.
+  final int? conflictRegisterId;
 
   /// One operation at a time: while true every action is disabled.
   bool get busy => operation != RegisterOperation.none;
@@ -34,6 +38,7 @@ class RegisterManagementState {
     String? failureDetail,
     bool clearFailure = false,
     bool? optionsLoaded,
+    int? conflictRegisterId,
   }) =>
       RegisterManagementState(
         options: options ?? this.options,
@@ -41,6 +46,7 @@ class RegisterManagementState {
         failure: clearFailure ? null : (failure ?? this.failure),
         failureDetail: clearFailure ? null : (failureDetail ?? this.failureDetail),
         optionsLoaded: optionsLoaded ?? this.optionsLoaded,
+        conflictRegisterId: clearFailure ? null : (conflictRegisterId ?? this.conflictRegisterId),
       );
 }
 
@@ -56,6 +62,9 @@ class RegisterManagementNotifier extends StateNotifier<RegisterManagementState> 
 
   final DeviceRegisterService _service;
   final DeviceRegisterNotifier _deviceNotifier;
+
+  /// The last assign / change the user confirmed, kept so a Force Unbind can retry exactly that.
+  ({int deviceId, int registerId, bool rebind})? _lastAssign;
 
   void clearFailure() {
     if (state.failure != null) state = state.copyWith(clearFailure: true);
@@ -79,11 +88,31 @@ class RegisterManagementNotifier extends StateNotifier<RegisterManagementState> 
   }
 
   /// First assignment (`rebind: false`) or a change (`rebind: true`). Returns true on success.
-  Future<bool> assign(final int deviceId, final int registerId, {required final bool rebind}) =>
-      _run(
-        rebind ? RegisterOperation.changing : RegisterOperation.assigning,
-        () => _service.bind(deviceId, registerId),
-      );
+  Future<bool> assign(final int deviceId, final int registerId, {required final bool rebind}) {
+    _lastAssign = (deviceId: deviceId, registerId: registerId, rebind: rebind);
+    return _run(
+      rebind ? RegisterOperation.changing : RegisterOperation.assigning,
+      () => _service.bind(deviceId, registerId),
+    );
+  }
+
+  /// After "already assigned to another device": free that register (backend checks DEVICE_TERMINATE and the store) and then
+  /// retry the same assignment once. A refused unbind (permission, active shift, ...) is shown and nothing is retried.
+  Future<bool> forceUnbindAndRetry() async {
+    final attempt = _lastAssign;
+    if (attempt == null || state.busy) return false;
+    state = state.copyWith(operation: RegisterOperation.forceUnbinding, clearFailure: true);
+    try {
+      await _service.forceUnbindRegister(attempt.registerId);
+    } catch (e) {
+      if (!mounted) return false;
+      _fail(e, RegisterOperation.none);
+      return false;
+    }
+    if (!mounted) return false;
+    state = state.copyWith(operation: RegisterOperation.none);
+    return assign(attempt.deviceId, attempt.registerId, rebind: attempt.rebind);
+  }
 
   Future<bool> remove(final int deviceId) =>
       _run(RegisterOperation.removing, () => _service.unbind(deviceId));
@@ -110,10 +139,13 @@ class RegisterManagementNotifier extends StateNotifier<RegisterManagementState> 
   }
 
   void _fail(final Object error, final RegisterOperation next) {
+    final failure = classifyRegisterBindingError(error);
     state = state.copyWith(
       operation: next,
-      failure: classifyRegisterBindingError(error),
+      failure: failure,
       failureDetail: error.toString(),
+      conflictRegisterId:
+          failure == RegisterBindingFailure.alreadyAssigned ? _lastAssign?.registerId : null,
     );
   }
 }

@@ -1,5 +1,6 @@
 import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import 'void_reason_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,7 +11,9 @@ import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/pos_access.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../core/widgets/hover_card.dart';
@@ -223,6 +226,7 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         cashierName: cashierName,
         businessName: company?['businessName'] as String?,
         businessAddress: company?['address'] as String?,
+        businessTaxIdLine: company?['taxIdLine'] as String?,
         businessPhone: company?['phone'] as String?,
         website: company?['website'] as String?,
         currency: readCurrency(ref),
@@ -445,6 +449,11 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
     // control rather than hiding one the store relies on.
     final kitchenSendEnabled =
         ref.watch(kitchenSendEnabledProvider).valueOrNull ?? false;
+    // Buttons without a manager-approval path are hidden without their permission (the server checks too): Send to Kitchen
+    // (DINING_KITCHEN_SEND) and the combined Credit = Pay Later (POS_REGISTER_PAY_LATER).
+    final user = ref.watch(currentUserProvider);
+    final canSendToKitchen = DiningAccess.canSendToKitchen(user);
+    final canPayLater = PosAccess.canPayLater(user);
     final currency = readCurrency(ref);
     // Table-associated tickets group into one card per open dining session
     // ("Table 1: #101/#102/#103" -> one card) — walk-in tickets (and any
@@ -477,7 +486,8 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
       titlePadding: EdgeInsets.zero,
       contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      title: DialogHeader(
+      title: Column(mainAxisSize: MainAxisSize.min, children: [
+        DialogHeader(
         icon: Icons.history,
         title: context.l10n.heldTicketsTitle,
         actions: [
@@ -490,6 +500,8 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
             ),
         ],
       ),
+        const CurrentStoreLine(),
+      ]),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -815,6 +827,7 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                               // orders to kitchen" switch is off — no kitchen
                               // display means no use for the button.
                               if (kitchenSendEnabled &&
+                                  canSendToKitchen &&
                                   kitchenStatus == null &&
                                   !ticket.isRejected &&
                                   ticket.acceptanceStatus != 'SUBMITTED') ...[
@@ -910,7 +923,9 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
                 ),
                 child: Text(context.l10n.commonCancel),
               ),
+              if (canPayLater)
               OutlinedButton.icon(
+                key: const ValueKey('combined-credit-button'),
                 onPressed: _selectedSessionIds.length >= 2
                     ? () => _startCombinedCredit(sessions)
                     : null,

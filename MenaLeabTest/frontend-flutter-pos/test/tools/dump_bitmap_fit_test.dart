@@ -19,6 +19,11 @@
 // generous length and `buildReceiptPdf` grows it further when the rendered
 // bitmap needs more. These tests pin both halves of that invariant — the page is
 // always tall enough, and the content is never scaled down.
+@Tags(['slow'])
+library;
+
+import 'dart:io' show Platform;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/services/printing/windows_receipt_fit.dart';
 import 'package:frontend_flutter_pos/features/pos/services/printing/printer_profile.dart';
@@ -39,7 +44,7 @@ double _pageHeightFor(
   return contentHeight > format.height ? contentHeight : format.height;
 }
 
-void main() {
+void _tests() {
   final mm = PdfPageFormat.mm;
 
   /// Receipt lengths in *logical* pixels at the 300px content width, which is
@@ -156,4 +161,15 @@ void main() {
               'form — a receipt is a continuous roll and simply feeds further');
     });
   });
+}
+
+/// A debugging tool, not a unit test: it can run for minutes, so a plain `flutter test` skips it.
+/// Run it on purpose with `RUN_SLOW_TESTS=1 flutter test test/tools/dump_bitmap_fit_test.dart`.
+void main() {
+  if (Platform.environment['RUN_SLOW_TESTS'] != '1') {
+    test('slow tool (set RUN_SLOW_TESTS=1 to run)', () {},
+        skip: 'slow debugging tool - set RUN_SLOW_TESTS=1');
+    return;
+  }
+  _tests();
 }

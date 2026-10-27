@@ -12,7 +12,13 @@ import '../../../core/widgets/print_font_scale_control.dart';
 import '../../../core/widgets/pos_filter_chip.dart';
 import '../../pos/services/settings_service.dart';
 import '../../reports/models/report_models.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../models/daily_purchase_models.dart';
+import '../providers/inventory_store_filter_provider.dart';
+import '../providers/inventory_store_provider.dart';
+import '../services/inventory_all_stores_service.dart';
+import '../widgets/current_store_line.dart';
+import '../widgets/store_filter_bar.dart';
 import '../models/purchase_totals.dart';
 import '../services/daily_purchase_service.dart';
 import '../services/inventory_report_pdfs.dart';
@@ -68,14 +74,21 @@ class _InventorySummaryScreenState
     });
     try {
       final svc = ref.read(reportServiceProvider);
+      final allSvc = ref.read(inventoryAllStoresServiceProvider);
+      final all = ref.read(inventoryAllStoresActiveProvider); // top management's "All stores": every store together
+      final storeId = ref.read(canSwitchStoreProvider) ? ref.read(inventoryStoreIdProvider) : null; // else the server's own store
+      final from = _filter.fromStr;
+      final to = _filter.toStr;
       final results = await Future.wait<Object>([
-        svc.purchaseSummary(from: _filter.fromStr, to: _filter.toStr),
-        svc.stockMovements(from: _filter.fromStr, to: _filter.toStr),
+        all ? allSvc.allPurchaseSummary(from: from, to: to) : svc.purchaseSummary(from: from, to: to),
+        all ? allSvc.allStockMovementRows(from: from, to: to) : svc.stockMovements(from: from, to: to),
         // Day-to-day purchases only matter in the "Supplier + Daily" view.
         if (_withDaily)
-          ref
-              .read(dailyPurchaseServiceProvider)
-              .list(from: _filter.fromStr, to: _filter.toStr),
+          all
+              ? allSvc.allDailyPurchases(from: from, to: to)
+              : storeId != null
+                  ? allSvc.dailyPurchasesOfStore(from: from, to: to, storeId: storeId)
+                  : ref.read(dailyPurchaseServiceProvider).list(from: from, to: to),
       ]);
       if (!mounted || requestId != _requestId) return;
       setState(() {
@@ -187,6 +200,11 @@ class _InventorySummaryScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // The scope changed (all stores on / off, or another store): read the summary again.
+    ref.listen<bool>(inventoryAllStoresActiveProvider, (_, __) => _load());
+    ref.listen<int?>(inventoryStoreIdProvider, (prev, next) {
+      if (prev != next) _load();
+    });
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.posDrawerInventorySummary),
@@ -227,6 +245,8 @@ class _InventorySummaryScreenState
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const StoreFilterBar(),
+            const CurrentStoreLine(readsAllStores: true),
             ReportFilterBar(
               value: _filter,
               onChanged: _applyFilter,

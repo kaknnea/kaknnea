@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/services/approval_coordinator.dart';
-import '../../../core/utils/permissions.dart';
+import '../../../core/utils/dining_access.dart';
+import '../../../core/utils/pos_access.dart';
 import '../../../core/providers/company_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -232,6 +234,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
         cashierName: cashierName,
         businessName: company?['businessName'] as String?,
         businessAddress: company?['address'] as String?,
+        businessTaxIdLine: company?['taxIdLine'] as String?,
         businessPhone: company?['phone'] as String?,
         website: company?['website'] as String?,
         currency: readCurrency(ref),
@@ -358,10 +361,10 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
     }
   }
 
-  /// Only holders of `HELD_TICKET_RELEASE` may force-release a stuck ticket - mirrors the backend's guard on
+  /// Only holders of `DINING_TICKETS_RELEASE` (or the legacy `HELD_TICKET_RELEASE`) may force-release a stuck ticket - mirrors the backend's guard on
   /// `POST /api/pos/open-tickets/{id}/release`. An ordinary cashier simply never sees the stuck-tickets section at all.
   bool _canReleaseStuckTickets(WidgetRef ref) =>
-      ref.can('HELD_TICKET_RELEASE');
+      DiningAccess.canReleaseStuckTickets(ref.watch(currentUserProvider));
 
   @override
   Widget build(BuildContext context) {
@@ -434,7 +437,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
               onCredit: () => _startCombinedCredit(grouped.sessions),
             )
           : null,
-      body: Column(
+      body: Column(children: [const CurrentStoreLine(), Expanded(child: Column(
         children: [
           if (_combineMode)
             Container(
@@ -599,7 +602,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                       ),
           ),
         ],
-      ),
+      ))]),
     );
   }
 }
@@ -625,6 +628,8 @@ class _CombinePaymentBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = watchCurrency(ref);
+    // Credit = Pay Later: hidden without POS_REGISTER_PAY_LATER, the server refuses it too
+    final canPayLater = PosAccess.canPayLater(ref.watch(currentUserProvider));
     return Container(
       padding: EdgeInsets.fromLTRB(
           16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
@@ -640,7 +645,9 @@ class _CombinePaymentBar extends ConsumerWidget {
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
           ),
+          if (canPayLater) ...[
           OutlinedButton.icon(
+            key: const ValueKey('combined-credit-button'),
             onPressed: selectedCount >= 2 ? onCredit : null,
             style: OutlinedButton.styleFrom(
               foregroundColor: PosTheme.accentBlue,
@@ -652,6 +659,7 @@ class _CombinePaymentBar extends ConsumerWidget {
                 context.l10n.openTicketPageCreditCombinedButton(selectedCount)),
           ),
           const SizedBox(width: 8),
+          ],
           FilledButton.icon(
             onPressed: selectedCount >= 2 ? onPay : null,
             style: FilledButton.styleFrom(

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/catalog_access.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
@@ -115,8 +118,14 @@ class _DiscountManagementScreenState
     );
   }
 
+  User? _user;
+
+  /// May the signed-in user press this action's button? (see CatalogAccess)
+  bool _can(String action) => CatalogAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final l10n = context.l10n;
     final discountsAsync = ref.watch(discountsProvider);
 
@@ -124,11 +133,11 @@ class _DiscountManagementScreenState
       appBar: AppBar(
         title: Text(l10n.discountManagementTitle),
         actions: [
-          IconButton(
+          Visibility(visible: _can(CatalogAccess.discountsCreate), child: IconButton(
             onPressed: _openCreateDiscount,
             icon: const Icon(Icons.add),
             tooltip: l10n.discountManagementAddTooltip,
-          ),
+          )),
         ],
       ),
       body: RefreshIndicator(
@@ -170,20 +179,20 @@ class _DiscountManagementScreenState
                 final discount = discounts[index];
                 return _DiscountTile(
                   discount: discount,
-                  onTap: () => _openEditDiscount(discount),
-                  onToggleActive: (value) => _toggleActive(discount, value),
-                  onDelete: () => _confirmAndDelete(discount),
+                  onTap: _can(CatalogAccess.discountsEdit) ? () => _openEditDiscount(discount) : null,
+                  onToggleActive: _can(CatalogAccess.discountsEdit) ? (value) => _toggleActive(discount, value) : null,
+                  onDelete: _can(CatalogAccess.discountsDelete) ? () => _confirmAndDelete(discount) : null,
                 );
               },
             );
           },
         ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: Visibility(visible: _can(CatalogAccess.discountsCreate), child: FloatingActionButton(
         onPressed: _openCreateDiscount,
         tooltip: l10n.discountManagementAddTooltip,
         child: const Icon(Icons.add),
-      ),
+      )),
     );
   }
 }
@@ -197,9 +206,10 @@ class _DiscountTile extends StatelessWidget {
   });
 
   final Discount discount;
-  final VoidCallback onTap;
-  final ValueChanged<bool> onToggleActive;
-  final VoidCallback onDelete;
+  /// A null callback is an action the user may not run: no tap-to-edit, a switch that cannot be moved, no delete button.
+  final VoidCallback? onTap;
+  final ValueChanged<bool>? onToggleActive;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -236,11 +246,12 @@ class _DiscountTile extends StatelessWidget {
               activeColor: PosTheme.primaryGreen,
               onChanged: onToggleActive,
             ),
-            IconButton(
-              onPressed: onDelete,
-              icon: Icon(Icons.delete_outline, color: PosTheme.errorRed),
-              tooltip: l10n.commonDelete,
-            ),
+            if (onDelete != null)
+              IconButton(
+                onPressed: onDelete,
+                icon: Icon(Icons.delete_outline, color: PosTheme.errorRed),
+                tooltip: l10n.commonDelete,
+              ),
           ],
         ),
       ),

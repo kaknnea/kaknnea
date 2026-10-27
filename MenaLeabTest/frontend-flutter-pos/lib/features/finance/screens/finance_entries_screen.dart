@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/financial_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../reports/models/report_models.dart';
@@ -43,14 +45,18 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
 
   bool get _isExpense => widget.kind == FinanceKind.expense;
 
-  /// Seeing the list is the report permission; changing it is separate, so an
-  /// accountant can read expenses without being offered add / edit / delete.
-  bool get _canManage {
+  /// Seeing the list is the section's _VIEW; add, edit and delete are three separate rights (V197), so an
+  /// accountant can read expenses without being offered any of them, and a clerk may add without being able to edit or delete.
+  /// "All stores" (top management's store bar) is a read-only consolidated list: a new entry, or a change, needs one store.
+  bool _may(bool Function(User? user) expense, bool Function(User? user) income) {
+    if (ref.watch(storeContextProvider.select((c) => c.allStores))) return false;
     final user = ref.watch(currentUserProvider);
-    return _isExpense
-        ? FinancialAccess.canManageExpenses(user)
-        : FinancialAccess.canManageOtherIncome(user);
+    return _isExpense ? expense(user) : income(user);
   }
+
+  bool get _canAdd => _may(FinancialAccess.canAddExpense, FinancialAccess.canAddOtherIncome);
+  bool get _canEdit => _may(FinancialAccess.canEditExpense, FinancialAccess.canEditOtherIncome);
+  bool get _canDelete => _may(FinancialAccess.canDeleteExpense, FinancialAccess.canDeleteOtherIncome);
 
   @override
   void initState() {
@@ -180,7 +186,7 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
           ),
         ],
       ),
-      floatingActionButton: !_canManage
+      floatingActionButton: !_canAdd
           ? null
           : FloatingActionButton.extended(
               key: const ValueKey('finance-add'),
@@ -305,7 +311,7 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
       ),
       child: ListTile(
         isThreeLine: true,
-        onTap: _canManage ? () => _edit(r) : null,
+        onTap: _canEdit ? () => _edit(r) : null,
         title: Text(
           r.description,
           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -315,6 +321,7 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
             r.categoryName(khmer: khmer),
             r.date,
             r.paymentMethod.replaceAll('_', ' '),
+            if (r.companyWide) l10n.financeCompanyWideOption else if (r.storeName.isNotEmpty) r.storeName,
             if (r.payerName.isNotEmpty) r.payerName,
             if (r.reference.isNotEmpty) r.reference,
             if (!r.isApproved) l10n.financeStatusDraft,
@@ -329,18 +336,21 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
               formatAmount(r.amount, cur),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
-            if (_canManage)
+            if (_canEdit || _canDelete)
               PopupMenuButton<String>(
+                key: ValueKey('finance-row-menu-${r.id}'),
                 onSelected: (a) => a == 'edit' ? _edit(r) : _delete(r),
                 itemBuilder: (_) => [
-                  PopupMenuItem(value: 'edit', child: Text(l10n.commonEdit)),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text(
-                      l10n.commonDelete,
-                      style: const TextStyle(color: PosTheme.errorRed),
+                  if (_canEdit)
+                    PopupMenuItem(value: 'edit', child: Text(l10n.commonEdit)),
+                  if (_canDelete)
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(
+                        l10n.commonDelete,
+                        style: const TextStyle(color: PosTheme.errorRed),
+                      ),
                     ),
-                  ),
                 ],
               ),
           ],

@@ -11,6 +11,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
@@ -96,6 +99,7 @@ void main() {
     AsyncValue<List<Category>>? watchedState;
 
     final container = ProviderContainer(overrides: <Override>[
+      currentUserProvider.overrideWith((ref) => kManagerUser),
       productServiceProvider.overrideWithValue(productService),
       categoryServiceProvider.overrideWithValue(categoryService),
     ]);
@@ -151,5 +155,61 @@ void main() {
           'categoriesProvider immediately, so the sale screen filter tabs '
           'update without a manual refresh',
     );
+  });
+
+  group('level 3 permissions: the category buttons', () {
+    User who(List<String> p) => User(id: 3, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+
+    Future<void> open(WidgetTester tester, User user) async {
+      final categories = <Category>[Category(id: 1, nameEn: 'Food', nameKm: 'អាហារ', active: true)];
+      final container = ProviderContainer(overrides: <Override>[
+        currentUserProvider.overrideWith((ref) => user),
+        productServiceProvider.overrideWithValue(_FakeProductService(categories)),
+        categoryServiceProvider.overrideWithValue(_FakeCategoryService(categories)),
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: const CategoryManagementScreen(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    bool switchEnabled(WidgetTester t) => t.widget<Switch>(find.byType(Switch)).onChanged != null;
+
+    testWidgets('_VIEW alone: the category is listed - no add button, the switch cannot move, a tap opens nothing', (tester) async {
+      await open(tester, who(['CATALOG_CATEGORIES_VIEW']));
+      expect(find.text('Food'), findsOneWidget);
+      expect(find.text('Add Category'), findsNothing);
+      expect(switchEnabled(tester), isFalse);
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing, reason: 'the editor did not open');
+    });
+
+    testWidgets('CREATE alone offers Add Category, but not the switch or the editor', (tester) async {
+      await open(tester, who(['CATALOG_CATEGORIES_VIEW', 'CATALOG_CATEGORIES_CREATE']));
+      expect(find.text('Add Category'), findsOneWidget);
+      expect(switchEnabled(tester), isFalse);
+    });
+
+    testWidgets('EDIT alone lets the switch move and the row open, but has no Add Category', (tester) async {
+      await open(tester, who(['CATALOG_CATEGORIES_VIEW', 'CATALOG_CATEGORIES_EDIT']));
+      expect(find.text('Add Category'), findsNothing);
+      expect(switchEnabled(tester), isTrue);
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsWidgets, reason: 'the editor opened');
+    });
+
+    testWidgets('the legacy PERM_CATEGORY_MANAGE keeps add and edit', (tester) async {
+      await open(tester, who(['PERM_CATEGORY_MANAGE']));
+      expect(find.text('Add Category'), findsOneWidget);
+      expect(switchEnabled(tester), isTrue);
+    });
   });
 }

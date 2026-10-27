@@ -9,7 +9,7 @@ import '../models/role_model.dart';
 import '../providers/role_provider.dart';
 
 /// Who changed which role's permissions or which user's role, when and why (`GET /api/roles/audit`, newest first).
-/// Read-only: it needs ROLE_MANAGE, like the role screen it opens from.
+/// Read-only: it needs ROLES_AUDIT_VIEW, like the role screen it opens from.
 class RoleAuditScreen extends ConsumerStatefulWidget {
   const RoleAuditScreen({super.key});
 

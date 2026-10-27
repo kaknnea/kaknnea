@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
+import 'package:frontend_flutter_pos/features/inventory/providers/inventory_store_provider.dart';
 import 'package:frontend_flutter_pos/features/inventory/screens/create_purchase_order.dart';
 import 'package:frontend_flutter_pos/features/pos/models/modifier_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
@@ -215,6 +216,9 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           productServiceProvider.overrideWithValue(fakeProductService),
+          // the form is delivered to this device's store, known once its register is
+          inventoryStoreProvider.overrideWithValue(
+              const InventoryStoreReady(storeId: 1, storeName: 'Main')),
         ],
         child: const MaterialApp(
           localizationsDelegates: testLocalizationsDelegates,

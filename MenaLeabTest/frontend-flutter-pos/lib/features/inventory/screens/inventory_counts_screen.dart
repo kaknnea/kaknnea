@@ -6,6 +6,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/inventory_access.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/quantity_input.dart';
@@ -351,8 +354,14 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
             Printing.sharePdf(bytes: bytes, filename: 'count_report.pdf'),
       );
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final state = ref.watch(inventoryCountProvider);
     final notifier = ref.read(inventoryCountProvider.notifier);
 
@@ -476,7 +485,7 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                       ),
                       const Spacer(),
                       if (items.isEmpty)
-                        ElevatedButton.icon(
+                        Visibility(visible: _can(InventoryAccess.countsStart), child: ElevatedButton.icon(
                           onPressed: _starting ? null : _startCount,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: PosTheme.primaryGreen,
@@ -498,9 +507,9 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                                   .toUpperCase(),
                               style:
                                   const TextStyle(fontWeight: FontWeight.bold)),
-                        )
+                        ))
                       else if (count?.hasUnpostedCountedLines ?? false)
-                        ElevatedButton.icon(
+                        Visibility(visible: _can(InventoryAccess.countsPost), child: ElevatedButton.icon(
                           onPressed: _posting ? null : _postCount,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: PosTheme.warningAmber,
@@ -522,7 +531,7 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                                   .toUpperCase(),
                               style:
                                   const TextStyle(fontWeight: FontWeight.bold)),
-                        ),
+                        )),
                     ],
                   ),
                 ),
@@ -694,14 +703,14 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton(
+              Visibility(visible: _can(InventoryAccess.countsEnter), child: IconButton(
                 // A posted line is final: shown, never editable.
                 icon: Icon(
                     item.isPosted ? Icons.lock_outline : Icons.edit_outlined,
                     size: 20),
                 tooltip: context.l10n.inventoryCountsEnterCountTooltip,
                 onPressed: item.canEdit ? () => _editCount(item) : null,
-              ),
+              )),
             ],
           ),
         ),

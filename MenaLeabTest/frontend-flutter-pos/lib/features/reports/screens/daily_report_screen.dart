@@ -10,9 +10,12 @@ import '../../pos/services/print_service.dart';
 import '../../pos/services/printing/daily_report_print_document.dart';
 import '../../pos/services/settings_service.dart';
 import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../providers/daily_report_provider.dart';
 import '../services/daily_report_export_service.dart';
 import '../widgets/report_skeleton.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/reports_access.dart';
 
 /// The Daily Report: ONE business day (not the X Report - the current shift - and not a Z Report - one finalized shift).
 ///
@@ -122,6 +125,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(dailyReportProvider);
     final l10n = context.l10n;
+    // The store comes from the shell store bar (top management): another store, or "All stores", starts the report over for that scope.
+    void storeChanged(Object? prev, Object? next) {
+      if (prev != next && ref.read(canSwitchStoreProvider)) ref.read(dailyReportProvider.notifier).storeChanged();
+    }
+
+    ref.listen<int?>(activeStoreIdProvider, storeChanged);
+    ref.listen<bool>(storeContextProvider.select((c) => c.allStores), storeChanged);
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.reportsHubDailyReportTitle),
@@ -204,14 +214,17 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           icon: const Icon(Icons.event, size: 18),
           label: Text('${l10n.dailyReportFilterDate}: ${f.date}'),
         ),
-        _dropdown<int?>(
-          key: 'daily-filter-store',
-          label: l10n.dailyReportFilterStore,
-          value: f.storeId,
-          allLabel: l10n.dailyReportFilterAll,
-          options: [for (final s in state.stores) MapEntry<int?, String>(s.id, s.label)],
-          onChanged: n.setStore,
-        ),
+        // Top management picks the store with the shell store bar, so the on-screen filter is gone for them. Everyone else has no such bar
+        // and keeps this filter exactly as it was.
+        if (!ref.watch(canSwitchStoreProvider))
+          _dropdown<int?>(
+            key: 'daily-filter-store',
+            label: l10n.dailyReportFilterStore,
+            value: f.storeId,
+            allLabel: l10n.dailyReportFilterAll,
+            options: [for (final s in state.stores) MapEntry<int?, String>(s.id, s.label)],
+            onChanged: n.setStore,
+          ),
         _dropdown<int?>(
           key: 'daily-filter-register',
           label: l10n.dailyReportFilterRegister,
@@ -245,6 +258,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   /// Print 80mm / Print A4 - the loaded report to the two renderers. Off while a job runs or a reload is in flight.
   Widget _printBar(BuildContext context, DailyReportState state) {
     final l10n = context.l10n;
+    // Print 80 mm / A4 and the CSV / PDF files are exports: REPORTS_DAILY_EXPORT. Without it the bar is not offered.
+    if (!ReportsAccess.canExportDaily(ref.watch(currentUserProvider))) return const SizedBox.shrink(key: ValueKey('daily-report-no-export'));
     final busy = _printing || _exporting || state.loading;
     return Padding(
       padding: const EdgeInsets.only(top: 12),

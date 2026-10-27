@@ -27,6 +27,8 @@ import 'package:image/image.dart' as img;
 
 import 'daily_report_fixture.dart';
 import 'test_l10n_helper.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 
 /// Phase 2G-6: printing the Daily Report - 80mm thermal and A4 - from the ONE report the Daily screen holds.
 /// Physical printers are not available here: these tests verify the document, the ESC/POS bytes, the PDF and the
@@ -562,6 +564,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           dailyReportServiceProvider.overrideWithValue(svc),
+          currentUserProvider.overrideWithValue(kManagerUser), // printing needs REPORTS_DAILY_EXPORT (or the legacy REPORTS_VIEW)
           printServiceProvider.overrideWithValue(print),
           currencyCodeProvider.overrideWith((ref) async => 'KHR'),
         ],

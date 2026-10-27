@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/catalog_access.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/unit_models.dart';
@@ -84,8 +87,14 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
     }
   }
 
+  User? _user;
+
+  /// May the signed-in user press this action's button? (see CatalogAccess)
+  bool _can(String action) => CatalogAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.posDrawerUnits),
@@ -122,13 +131,13 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
           Expanded(child: _body(context)),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: Visibility(visible: _can(CatalogAccess.unitsCreate), child: FloatingActionButton.extended(
         onPressed: () => _showForm(),
         icon: const Icon(Icons.add),
         label: Text(context.l10n.unitManagementAddButton),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
-      ),
+      )),
     );
   }
 
@@ -193,7 +202,7 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
               ),
             ),
             child: ListTile(
-              onTap: () => _showForm(unit: unit),
+              onTap: _can(CatalogAccess.unitsEdit) ? () => _showForm(unit: unit) : null,
               leading: Container(
                 width: 44,
                 height: 44,
@@ -248,7 +257,7 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
                   Switch(
                     value: unit.active,
                     activeColor: PosTheme.primaryGreen,
-                    onChanged: (_) => _toggleActive(unit),
+                    onChanged: _can(CatalogAccess.unitsEdit) ? (_) => _toggleActive(unit) : null,
                   ),
                 ],
               ),

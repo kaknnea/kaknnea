@@ -61,6 +61,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   final List<TableBillSection>? sessionTableSections;
   final String? businessName;
   final String? businessAddress;
+  final String? businessTaxIdLine;
   final String? businessPhone;
   final String? website;
   final String? currency;
@@ -120,6 +121,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     this.sessionTableSections,
     this.businessName,
     this.businessAddress,
+    this.businessTaxIdLine,
     this.businessPhone,
     this.website,
     this.currency,
@@ -166,6 +168,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         cashierName: cashierName,
         businessName: businessName,
         businessAddress: businessAddress,
+        businessTaxIdLine: businessTaxIdLine,
         businessPhone: businessPhone,
         website: website,
         currency: currency,
@@ -200,6 +203,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       cashierName: cashierName,
       businessName: businessName,
       businessAddress: businessAddress,
+      businessTaxIdLine: businessTaxIdLine,
       businessPhone: businessPhone,
       website: website,
       currency: currency,
@@ -290,6 +294,7 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       ..writeln();
     if (r.address != null) buf.writeln('  ${r.address}');
     if (r.phone != null) buf.writeln('  ${labels.telFormat(r.phone!)}');
+    if (r.taxIdLine != null) buf.writeln('  ${r.taxIdLine}');
     buf.writeln();
     buf.writeln('  ${r.invoiceNumber}');
     buf.writeln('  ${r.date} ${r.time}');

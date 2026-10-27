@@ -58,6 +58,12 @@ class ProfitLossScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
+        if (r.storeName != null && r.storeName!.isNotEmpty)
+          Text(
+            l10n.reportStoreLine(r.storeName!),
+            key: const ValueKey('profit-store-name'),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
         Text(
           r.dailyPurchasesIncluded
               ? l10n.profitDailyPurchasesIncluded
@@ -216,6 +222,34 @@ class ProfitLossScreen extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
+        if (r.byStore.isNotEmpty) ...[
+          CostSectionTitle(l10n.reportByStoreTitle),
+          CostPanel(
+            key: const ValueKey('profit-by-store'),
+            children: [
+              for (final s in r.byStore) ...[
+                Padding(
+                  key: ValueKey('profit-store-${s.storeId}'),
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(s.storeName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                CostLine(l10n.profitSalesRevenue, money(s.salesRevenue)),
+                CostLine(l10n.profitExpenses, money(s.operatingExpenses)),
+                CostLine(l10n.profitNetProfit, money(s.netProfit), color: profitColor(s.netProfit), bold: true),
+              ],
+            ],
+          ),
+        ],
+        if (r.companyWide != null) ...[
+          CostSectionTitle(l10n.reportCompanyWideTitle),
+          CostPanel(
+            key: const ValueKey('profit-company-wide'),
+            children: [
+              if (r.companyWide!.otherIncome != 0) CostLine(l10n.profitOtherIncome, money(r.companyWide!.otherIncome)),
+              CostLine(l10n.profitExpenses, money(r.companyWide!.operatingExpenses)),
+            ],
+          ),
+        ],
         CostSectionTitle(l10n.profitByDay),
         if (days.isEmpty)
           Padding(

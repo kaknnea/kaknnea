@@ -273,6 +273,9 @@ class _ZReportScreenState extends ConsumerState<ZReportScreen> {
       title: l10n.xReportShiftNumber(s.shiftId.toString()),
       children: [
         if ((s.storeName ?? '').isNotEmpty) _row(l10n.xReportStore, s.storeName!),
+        // the store's address and phone as frozen into the report (the same lines the print carries); older reports have none
+        if ((r.storeHeader?.address ?? '').isNotEmpty) _row(l10n.dailyCloseAddress, r.storeHeader!.address!, key: 'zr-store-address'),
+        if ((r.storeHeader?.phone ?? '').isNotEmpty) _row(l10n.dailyClosePhone, r.storeHeader!.phone!, key: 'zr-store-phone'),
         if (register.isNotEmpty) _row(l10n.xReportRegister, register, key: 'zr-register'),
         if ((s.openedBy ?? '').isNotEmpty) _row(l10n.xReportCashier, s.openedBy!, key: 'zr-cashier'),
         if (s.openedAt != null) _row(l10n.xReportOpenedAt, _dateTime(s.openedAt!)),

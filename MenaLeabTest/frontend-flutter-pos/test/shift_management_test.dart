@@ -242,9 +242,10 @@ void main() {
     test('who is offered the approval list', () {
       expect(ShiftAccess.canDecideShifts(_user(['MANAGER'])), isTrue);
       expect(ShiftAccess.canDecideShifts(_user(['OWNER'])), isTrue);
-      expect(ShiftAccess.canDecideShifts(_user(['CUSTOM'], permissions: ['SHIFT_MANAGE'])), isTrue); // any role that holds the permission
-      expect(ShiftAccess.canDecideShifts(_user(['CASHIER'], permissions: ['SHIFT_MANAGE'])), isTrue);
-      expect(ShiftAccess.canDecideShifts(_user(['CASHIER'], permissions: ['POS_SALE'])), isFalse);
+      expect(ShiftAccess.canDecideShifts(_user(['CUSTOM'], permissions: ['SHIFTS_VARIANCE_APPROVE'])), isTrue); // any role that holds the permission
+      expect(ShiftAccess.canDecideShifts(_user(['CASHIER'], permissions: ['SHIFTS_VARIANCE_APPROVE'])), isTrue);
+      expect(ShiftAccess.canDecideShifts(_user(['CASHIER'], permissions: ['SHIFT_MANAGE'])), isFalse, reason: 'purged');
+      expect(ShiftAccess.canDecideShifts(_user(['CASHIER'], permissions: ['POS_REGISTER_SELL'])), isFalse);
       expect(ShiftAccess.canDecideShifts(null), isFalse);
     });
 
@@ -313,6 +314,147 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(fake.calls, isEmpty);
+    });
+  });
+
+  // Shifts & Cash: every button of the shift screen follows its own permission (new one OR the legacy one the server also accepts).
+  group('permission gating of the shift screen buttons', () {
+    User holding(List<String> p) => _user(['X'], permissions: p);
+    Shift othersShift() => Shift(
+          id: 8,
+          status: 'OPEN',
+          startTime: DateTime(2026, 10, 6, 9),
+          openingFloat: 100,
+          expectedCash: 150,
+          openedById: 99,
+          openedByName: 'Other',
+          registerCode: 'POS-01',
+        );
+
+    testWidgets('Cash In and Cash Out are separate buttons, each with its own permission', (tester) async {
+      final cashIn = _k('shift-cash-in');
+      final cashOut = _k('shift-cash-out');
+      final cases = <String, (bool, bool)>{
+        'SHIFTS_CASH_IN': (true, false),
+        'SHIFTS_CASH_OUT': (false, true),
+        'CASH_EVENT': (true, true), // the legacy permission opens both
+        'SHIFT_MANAGE': (false, false), // purged
+        'SHIFTS_CASH_OPEN_DRAWER': (false, false), // opening the drawer records neither
+        'SHIFTS_CASH_VIEW': (false, false),
+        'SHIFTS_CASH_OUT_OVER_LIMIT': (false, false), // lifts the approval, records nothing
+        'POS_REGISTER_SELL': (false, false),
+      };
+      for (final e in cases.entries) {
+        await _pump(tester, _FakeShifts(active: _shift()), holding([e.key]));
+        expect([cashIn.evaluate().length == 1, cashOut.evaluate().length == 1], [e.value.$1, e.value.$2], reason: e.key);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('both cash buttons for a user holding both new permissions, and the PERM_ prefix is the same permission', (tester) async {
+      await _pump(tester, _FakeShifts(active: _shift()), holding(['PERM_SHIFTS_CASH_IN', 'PERM_SHIFTS_CASH_OUT']));
+      expect(_k('shift-cash-in'), findsOneWidget);
+      expect(_k('shift-cash-out'), findsOneWidget);
+    });
+
+    testWidgets('Close Shift needs SHIFTS_CURRENT_CLOSE or the SHIFT_CLOSE the server still lists', (tester) async {
+      for (final p in ['SHIFTS_CURRENT_CLOSE', 'SHIFT_CLOSE']) {
+        await _pump(tester, _FakeShifts(active: _shift()), holding([p]));
+        expect(_k('close-shift'), findsOneWidget, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+      for (final p in ['SHIFTS_CURRENT_OPEN', 'SHIFTS_CURRENT_VIEW', 'POS_REGISTER_SELL', 'SHIFT_MANAGE']) {
+        await _pump(tester, _FakeShifts(active: _shift()), holding([p]));
+        expect(_k('close-shift'), findsNothing, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets("Force Close appears on ANOTHER cashier's shift only with SHIFTS_CURRENT_FORCE_CLOSE (the purged SHIFT_MANAGE no longer)", (tester) async {
+      for (final p in ['SHIFTS_CURRENT_FORCE_CLOSE']) {
+        await _pump(tester, _FakeShifts(active: othersShift()), holding([p]));
+        expect(_k('force-close-shift'), findsOneWidget, reason: p);
+        expect(_k('close-shift'), findsNothing, reason: '$p: it is a force close, not the plain one');
+        await tester.pumpWidget(const SizedBox());
+      }
+      await _pump(tester, _FakeShifts(active: othersShift()), holding(['SHIFTS_CURRENT_CLOSE']));
+      expect(_k('force-close-shift'), findsNothing, reason: 'closing one\'s own shift is not closing another\'s');
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _FakeShifts(active: othersShift()), holding(['SHIFT_MANAGE']));
+      expect(_k('force-close-shift'), findsNothing, reason: 'SHIFT_MANAGE was purged');
+      await tester.pumpWidget(const SizedBox());
+      // on one's OWN shift the force-close right adds nothing
+      await _pump(tester, _FakeShifts(active: _shift()), holding(['SHIFTS_CURRENT_FORCE_CLOSE']));
+      expect(_k('force-close-shift'), findsNothing);
+      expect(_k('close-shift'), findsNothing);
+    });
+
+    testWidgets('Open Shift is offered (enabled) with SHIFTS_CURRENT_OPEN or the SHIFT_OPEN the server still lists, disabled without', (tester) async {
+      Finder openButton() => find.widgetWithText(ElevatedButton, 'Open Shift');
+      for (final p in ['SHIFTS_CURRENT_OPEN', 'SHIFT_OPEN']) {
+        await _pump(tester, _FakeShifts(), holding([p]));
+        expect(tester.widget<ElevatedButton>(openButton()).onPressed, isNotNull, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+      for (final p in ['SHIFTS_CURRENT_VIEW', 'SHIFTS_CURRENT_CLOSE', 'POS_REGISTER_SELL', 'SHIFT_MANAGE']) {
+        await _pump(tester, _FakeShifts(), holding([p]));
+        expect(tester.widget<ElevatedButton>(openButton()).onPressed, isNull, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('the Variance Approvals section is hidden without SHIFTS_VARIANCE_APPROVE (the purged SHIFT_MANAGE no longer)', (tester) async {
+      List<Shift> pending() => [_shift(id: 41, status: 'PENDING_APPROVAL', closing: 170, variance: 20, opener: 'Mary', register: 'POS-02')];
+      for (final p in ['SHIFTS_VARIANCE_APPROVE']) {
+        await _pump(tester, _FakeShifts(pending: pending()), holding([p]));
+        expect(_k('pending-approvals'), findsOneWidget, reason: p);
+        expect(_k('approve-41'), findsOneWidget, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+      for (final p in ['SHIFTS_CURRENT_FORCE_CLOSE', 'SHIFTS_HISTORY_VIEW', 'SHIFTS_CASH_OUT_OVER_LIMIT', 'POS_REGISTER_SELL', 'SHIFT_MANAGE']) {
+        await _pump(tester, _FakeShifts(pending: pending()), holding([p]));
+        expect(_k('pending-approvals'), findsNothing, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    test('ShiftAccess: an action is allowed by its own permission or the per-event name the server still lists, never by a view, a neighbour or a purged permission', () {
+      const legacy = {
+        'SHIFTS_CURRENT_OPEN': ['SHIFT_OPEN'],
+        'SHIFTS_CURRENT_CLOSE': ['SHIFT_CLOSE'],
+        'SHIFTS_CURRENT_FORCE_CLOSE': <String>[],
+        'SHIFTS_VARIANCE_APPROVE': <String>[],
+        'SHIFTS_CASH_IN': ['CASH_EVENT'],
+        'SHIFTS_CASH_OUT': ['CASH_EVENT'],
+        'SHIFTS_CASH_OUT_OVER_LIMIT': <String>[],
+        'SHIFTS_CASH_OPEN_DRAWER': ['CASH_EVENT'],
+        'SHIFTS_REPORTS_VIEW_ALL': <String>[],
+        'SHIFTS_ZREPORT_DAILY_CLOSE': <String>[],
+        'SHIFTS_REGISTERS_MANAGE': <String>[],
+        'SHIFTS_REGISTERS_BIND_DEVICE': <String>[],
+      };
+      const views = ['SHIFTS_CURRENT_VIEW', 'SHIFTS_CASH_VIEW', 'SHIFTS_HISTORY_VIEW', 'SHIFTS_XREPORT_VIEW', 'SHIFTS_ZREPORT_VIEW', 'SHIFTS_REGISTERS_VIEW'];
+      for (final e in legacy.entries) {
+        expect(ShiftAccess.can(holding([e.key]), e.key), isTrue, reason: e.key);
+        for (final l in e.value) {
+          expect(ShiftAccess.can(holding([l]), e.key), isTrue, reason: '$l keeps ${e.key}');
+        }
+        expect(ShiftAccess.can(holding(views), e.key), isFalse, reason: 'a view never does ${e.key}');
+        for (final purged in ['SHIFT_MANAGE', 'SETTINGS_MANAGE', 'REPORTS_VIEW', 'POS_SALE']) {
+          expect(ShiftAccess.can(holding([purged]), e.key), isFalse, reason: '$purged was purged: it must not allow ${e.key}');
+        }
+        expect(ShiftAccess.can(null, e.key), isFalse);
+      }
+      // neighbours are not substitutes
+      expect(ShiftAccess.can(holding(['SHIFTS_CASH_IN']), ShiftAccess.cashOut), isFalse);
+      expect(ShiftAccess.can(holding(['SHIFTS_CASH_OUT']), ShiftAccess.cashOpenDrawer), isFalse);
+      expect(ShiftAccess.can(holding(['SHIFTS_CASH_OUT']), ShiftAccess.cashOutOverLimit), isFalse);
+      expect(ShiftAccess.can(holding(['SHIFTS_CURRENT_FORCE_CLOSE']), ShiftAccess.varianceApprove), isFalse);
+      expect(ShiftAccess.can(holding(['SHIFTS_VARIANCE_APPROVE']), ShiftAccess.currentForceClose), isFalse);
+      expect(ShiftAccess.can(holding(['REPORTS_VIEW']), ShiftAccess.currentForceClose), isFalse, reason: 'reading reports is not closing shifts');
+      expect(ShiftAccess.can(holding(['CASH_EVENT']), ShiftAccess.cashOutOverLimit), isFalse, reason: 'CASH_EVENT is not a manager right');
+      // every extra-permission entry belongs to an action above
+      expect(legacy.keys.toSet().containsAll(ShiftAccess.alsoAccepted.keys), isTrue);
     });
   });
 }

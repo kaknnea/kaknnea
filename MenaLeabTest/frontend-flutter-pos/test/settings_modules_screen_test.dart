@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/company_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/me_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/drawer_shell.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/settings_modules_screen.dart';
 import 'package:frontend_flutter_pos/features/pos/services/settings_service.dart';
 
+import 'fixtures/role_permissions.dart';
 import 'test_l10n_helper.dart';
 
 class FakeApiService extends ApiService {
@@ -90,10 +96,15 @@ void main() {
     };
   });
 
+  // The company-wide settings are the owner's ("king"); a branch manager gets the store view (see store_only_settings_test.dart).
   Widget buildScreen() {
     return ProviderScope(
       overrides: [
         settingsServiceProvider.overrideWithValue(SettingsService(fakeApi)),
+        currentUserProvider.overrideWithValue(const User(
+            id: 1, email: 'owner@k', fullName: 'Owner', roles: ['OWNER'], permissions: kOwnerPermissions)),
+        // /api/auth/me flags the owner as an all-stores caller; with a permission that writes company data that is "top management"
+        storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
       ],
       child: const MaterialApp(
         localizationsDelegates: testLocalizationsDelegates,
@@ -101,6 +112,11 @@ void main() {
         home: SettingsModulesScreen(),
       ),
     );
+  }
+
+  Future<void> openCategory(WidgetTester tester, String category) async {
+    await tester.tap(find.byKey(ValueKey('settings-category-$category')));
+    await tester.pumpAndSettle();
   }
 
   // The settings ListView is taller than every section combined; the default
@@ -111,42 +127,40 @@ void main() {
   // still only builds elements within the viewport + cache extent, not
   // every child unconditionally, so anything below that line is genuinely
   // absent from the tree, not just scrolled out of sight.
-  Future<void> pumpScreen(WidgetTester tester, [Widget? widget]) async {
-    tester.view.physicalSize = const Size(800, 5000);
+  //
+  // The settings screen is now a category hub: at this width (>= 900) it lays
+  // out as list + detail, so [category] (a `_SettingsCategory` name) is tapped
+  // to show the sections under test.
+  Future<void> pumpScreen(WidgetTester tester,
+      [Widget? widget, String? category]) async {
+    tester.view.physicalSize = const Size(1400, 5000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(widget ?? buildScreen());
     await tester.pumpAndSettle();
+    if (category != null) await openCategory(tester, category);
   }
 
   testWidgets(
-      'Send order to kitchen defaults on, and turning it off sends kitchenSendEnabled false',
+      'Settings -> General no longer has the "Send order to kitchen" switch (it moved to POS Settings, default off)',
       (tester) async {
-    await pumpScreen(tester);
+    await pumpScreen(tester, null, 'general');
 
-    final tile = tester.widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Send order to kitchen'));
-    expect(tile.value, isTrue);
-
-    await tester.tap(find.widgetWithText(SwitchListTile, 'Send order to kitchen'));
+    expect(find.widgetWithText(SwitchListTile, 'Send order to kitchen'), findsNothing);
+    // Saving General never carries the kitchen setting any more; pos_settings_kitchen_toggle_test.dart covers the new place.
     await tester.tap(find.text('Save General'));
     await tester.pumpAndSettle();
-
-    expect(
-      fakeApi.calls,
-      contains(
-        'PUT /api/settings/general {defaultLanguage: en, currency: USD, receiptFooter: General footer, showKhqr: false, requireShiftForSales: false, kitchenSendEnabled: false}',
-      ),
-    );
+    expect(fakeApi.calls.any((c) => c.startsWith('PUT /api/settings/general') && c.contains('kitchenSendEnabled')), isFalse);
   });
 
   testWidgets(
       'printer invoice footer loads its own value, distinct from the general receipt footer',
       (tester) async {
-    await pumpScreen(tester);
-
+    await pumpScreen(tester, null, 'general');
     expect(find.text('General footer'), findsOneWidget);
+
+    await openCategory(tester, 'hardware');
     expect(find.text('Printer-only footer'), findsOneWidget);
   });
 
@@ -163,7 +177,7 @@ void main() {
       'itemTaxModeEnabled': false,
       'globalTaxModeEnabled': true,
     };
-    await pumpScreen(tester);
+    await pumpScreen(tester, null, 'business');
 
     await tester.tap(find.widgetWithText(SwitchListTile, 'Item Tax'));
     await tester.tap(find.text('Save Tax'));
@@ -180,7 +194,7 @@ void main() {
   testWidgets(
       'turning Global Tax on turns Item Tax off and sends the entered rate',
       (tester) async {
-    await pumpScreen(tester);
+    await pumpScreen(tester, null, 'business');
 
     await tester.tap(find.widgetWithText(SwitchListTile, 'Global Tax'));
     await tester.pumpAndSettle();
@@ -201,7 +215,7 @@ void main() {
 
   testWidgets('turning both switches off shows the "no tax charged" hint',
       (tester) async {
-    await pumpScreen(tester);
+    await pumpScreen(tester, null, 'business');
 
     await tester.tap(find.widgetWithText(SwitchListTile, 'Item Tax'));
     await tester.pumpAndSettle();
@@ -214,7 +228,7 @@ void main() {
       (tester) async {
     fakeApi.getResponses['/api/settings/tax'] = {'taxRate': 0.1, 'showTax': false};
 
-    await pumpScreen(tester);
+    await pumpScreen(tester, null, 'business');
 
     final itemTile = tester
         .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Item Tax'));
@@ -227,7 +241,7 @@ void main() {
   testWidgets('shows the backend error message when a save fails',
       (tester) async {
     fakeApi.failNextPut = true;
-    await pumpScreen(tester);
+    await pumpScreen(tester, null, 'business');
 
     await tester.tap(find.text('Save Company'));
     await tester.pumpAndSettle();
@@ -238,7 +252,7 @@ void main() {
   group('Company Profile — Website field', () {
     testWidgets('the existing saved website loads into the field',
         (tester) async {
-      await pumpScreen(tester);
+      await pumpScreen(tester, null, 'business');
 
       expect(find.text('www.kaknnea.com'), findsOneWidget);
     });
@@ -247,7 +261,7 @@ void main() {
         'editing and saving sends the new (trimmed) value via PUT, and '
         'reopening (reloading) the screen shows the saved value — not the '
         'old one, not blank', (tester) async {
-      await pumpScreen(tester);
+      await pumpScreen(tester, null, 'business');
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Website'),
@@ -280,7 +294,7 @@ void main() {
         'website': 'pos.example.com',
       };
       await tester.pumpWidget(const SizedBox.shrink());
-      await pumpScreen(tester, buildScreen());
+      await pumpScreen(tester, buildScreen(), 'business');
 
       expect(find.text('pos.example.com'), findsOneWidget);
       expect(find.text('www.kaknnea.com'), findsNothing);
@@ -288,7 +302,7 @@ void main() {
 
     testWidgets('an emptied website still saves successfully (no forced '
         'default/placeholder)', (tester) async {
-      await pumpScreen(tester);
+      await pumpScreen(tester, null, 'business');
 
       await tester.enterText(find.widgetWithText(TextField, 'Website'), '');
       await tester.tap(find.text('Save Company'));
@@ -305,7 +319,7 @@ void main() {
 
   testWidgets('toggling a payment method calls the status PATCH endpoint',
       (tester) async {
-    await pumpScreen(tester);
+    await pumpScreen(tester, null, 'payments');
 
     // The payment-methods list renders each row as a plain ListTile with a
     // trailing Switch (_PaymentMethodTile), not a SwitchListTile.
@@ -323,6 +337,82 @@ void main() {
     );
   });
 
+  testWidgets(
+      'narrow screens show the category list; a category opens in place and '
+      'back returns to the list', (tester) async {
+    tester.view.physicalSize = const Size(600, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('settings-category-hardware')),
+        findsOneWidget);
+    expect(find.text('Save Tax'), findsNothing);
+
+    await openCategory(tester, 'business');
+    expect(find.text('Save Tax'), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-category-hardware')),
+        findsNothing);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-category-business')),
+        findsOneWidget);
+  });
+
+  testWidgets(
+      'inside the drawer shell: a category and a drill-down page each get a '
+      'back arrow in place of the menu icon', (tester) async {
+    tester.view.physicalSize = const Size(600, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        settingsServiceProvider.overrideWithValue(SettingsService(fakeApi)),
+        companyProfileProvider.overrideWith((ref) async => {}),
+        currentUserProvider.overrideWithValue(const User(
+            id: 1, email: 'owner@k', fullName: 'Owner', roles: ['OWNER'], permissions: kOwnerPermissions)),
+        // /api/auth/me flags the owner as an all-stores caller; with a permission that writes company data that is "top management"
+        storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: DrawerShell(initialRoute: '/settings', routes: {
+          '/settings': (c) => const SettingsModulesScreen(),
+          '/pos-settings': (c) =>
+              const Scaffold(body: Center(child: Text('POS SETTINGS PAGE'))),
+        }),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+
+    // Category open -> arrow returns to the list.
+    await openCategory(tester, 'pos');
+    expect(find.byIcon(Icons.arrow_back), findsWidgets);
+    expect(find.byIcon(Icons.menu), findsNothing);
+
+    // Drill-down page -> arrow returns to the category, not the list.
+    await tester.tap(find.byIcon(Icons.grid_view));
+    await tester.pumpAndSettle();
+    expect(find.text('POS SETTINGS PAGE'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsWidgets);
+    // The shell's arrow is drawn last (on top of this screen's own).
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.grid_view), findsOneWidget);
+
+    // The shell's arrow is drawn last (on top of this screen's own).
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-category-pos')), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+  });
+
   testWidgets('shows a retry button when the initial load fails',
       (tester) async {
     final erroringApi = _ThrowingApiService();
@@ -332,6 +422,9 @@ void main() {
         overrides: [
           settingsServiceProvider
               .overrideWithValue(SettingsService(erroringApi)),
+          currentUserProvider.overrideWithValue(const User(
+            id: 1, email: 'owner@k', fullName: 'Owner', roles: ['OWNER'], permissions: kOwnerPermissions)),
+          storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
         ],
         child: const MaterialApp(
         localizationsDelegates: testLocalizationsDelegates,

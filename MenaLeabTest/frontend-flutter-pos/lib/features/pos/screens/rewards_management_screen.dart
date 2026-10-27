@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/utils/customers_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/loyalty_models.dart';
@@ -86,12 +88,17 @@ class _RewardsManagementScreenState
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final rewardsAsync = ref.watch(rewardsProvider);
+    // Creating, editing and switching rewards active / inactive is one right (CUSTOMERS_REWARDS_MANAGE): without it
+    // the list is read-only (no add button, no edit on tap, the switch is locked).
+    final canManage = CustomersAccess.canManageRewards(ref.watch(currentUserProvider));
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.rewardsManagementTitle),
         actions: [
+          if (canManage)
           IconButton(
+            key: const ValueKey('rewards-add'),
             onPressed: _openCreateReward,
             icon: const Icon(Icons.add),
             tooltip: l10n.rewardsManagementAddTooltip,
@@ -137,19 +144,22 @@ class _RewardsManagementScreenState
                 return _RewardTile(
                   reward: reward,
                   currency: watchCurrency(ref),
-                  onTap: () => _openEditReward(reward),
-                  onToggleActive: (value) => _toggleActive(reward, value),
+                  onTap: canManage ? () => _openEditReward(reward) : null,
+                  onToggleActive: canManage ? (value) => _toggleActive(reward, value) : null,
                 );
               },
             );
           },
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _openCreateReward,
-        tooltip: l10n.rewardsManagementAddTooltip,
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: canManage
+          ? FloatingActionButton(
+              key: const ValueKey('rewards-add-fab'),
+              onPressed: _openCreateReward,
+              tooltip: l10n.rewardsManagementAddTooltip,
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }
@@ -164,8 +174,8 @@ class _RewardTile extends StatelessWidget {
 
   final Reward reward;
   final String currency;
-  final VoidCallback onTap;
-  final ValueChanged<bool> onToggleActive;
+  final VoidCallback? onTap;
+  final ValueChanged<bool>? onToggleActive;
 
   @override
   Widget build(BuildContext context) {

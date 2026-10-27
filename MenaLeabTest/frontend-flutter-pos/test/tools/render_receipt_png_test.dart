@@ -9,6 +9,9 @@
 // This exists because repeated fixes to the receipt layout were made by
 // reasoning about widgets and none of them visibly reached the paper. Measuring
 // the rendered artifact is the only reliable way to see what the printer gets.
+@Tags(['slow'])
+library;
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -45,7 +48,7 @@ ReceiptViewModel _receipt() {
   );
 }
 
-void main() {
+void _tests() {
   testWidgets('render the receipt to a PNG for inspection', (tester) async {
     // A real BuildContext with an Overlay, which ReceiptBitmapRenderer needs.
     late BuildContext ctx;
@@ -74,4 +77,15 @@ void main() {
         '(${image.width}x${image.height}px, '
         '${(image.width * 25.4 / 576).toStringAsFixed(1)}mm wide at 576 dots)');
   });
+}
+
+/// A debugging tool, not a unit test: it can run for minutes, so a plain `flutter test` skips it.
+/// Run it on purpose with `RUN_SLOW_TESTS=1 flutter test test/tools/render_receipt_png_test.dart`.
+void main() {
+  if (Platform.environment['RUN_SLOW_TESTS'] != '1') {
+    test('slow tool (set RUN_SLOW_TESTS=1 to run)', () {},
+        skip: 'slow debugging tool - set RUN_SLOW_TESTS=1');
+    return;
+  }
+  _tests();
 }

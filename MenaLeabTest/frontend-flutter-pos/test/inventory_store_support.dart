@@ -13,8 +13,15 @@ import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/core/services/device_register_service.dart';
 import 'package:frontend_flutter_pos/features/inventory/providers/inventory_store_provider.dart';
 
+import 'fixtures/role_permissions.dart';
+
 const testCashier =
     User(id: 1, email: 'c@k', fullName: 'C', roles: ['CASHIER']);
+
+/// A signed-in manager: holds every Inventory screen (_VIEW) and action permission, so the gated buttons are offered. Append
+/// `currentUserProvider.overrideWith((ref) => testInventoryManager)` AFTER `...trustedStore(...)` in a test that presses them.
+const testInventoryManager =
+    User(id: 2, email: 'm@k', fullName: 'M', roles: ['MANAGER'], permissions: kManagerPermissions);
 
 /// The backend's `/api/devices/current` answer for a device bound to a register of [storeId].
 Map<String, dynamic> boundDeviceJson(

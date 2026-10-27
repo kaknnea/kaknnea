@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -24,7 +25,11 @@ import 'sales_by_modifier_screen.dart';
 import 'discounts_screen.dart';
 import 'taxes_screen.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../pos/screens/drawer_shell.dart';
 import '../../../core/utils/financial_access.dart';
+import '../../../core/utils/permissions.dart';
+import '../../../core/utils/reports_access.dart';
+import '../../../core/utils/shift_access.dart';
 
 /// Reports hub — Loyverse-inspired main reports menu with categorized cards.
 class ReportsHubScreen extends ConsumerWidget {
@@ -32,12 +37,21 @@ class ReportsHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Income and expenses follow REPORTS_VIEW / EXPENSE_VIEW; profit, COGS and purchase cost need COST_VIEW.
     final user = ref.watch(currentUserProvider);
-    final canViewIncome = FinancialAccess.canViewFinancialReports(user);
-    final canViewCost = FinancialAccess.canViewCost(user);
+    final canSales = ReportsAccess.canViewSales(user);
+    final canStaff = ReportsAccess.canViewStaff(user);
+    final canDaily = ReportsAccess.canViewDaily(user);
+    final canTaxes = ReportsAccess.canViewTaxes(user);
+    final canInventory = ReportsAccess.canViewInventory(user);
+    final canFinance = ReportsAccess.canViewFinance(user);
+    // profit & loss, COGS, purchase cost: REPORTS_PROFIT_VIEW
+    final canProfit = ReportsAccess.canViewProfit(user);
+    // expenses and other income are not reports of a category: each keeps its own Finance view (FINANCE_*_VIEW, or the legacy permissions)
     final canViewExpenses = FinancialAccess.canViewExpenses(user);
-    final canViewFinancial = canViewIncome || canViewCost || canViewExpenses;
+    final canViewOtherIncome = FinancialAccess.canViewOtherIncome(user);
+    // the X and Z reports belong to Shifts & Cash (step 5)
+    final canXReport = Permissions.hasAny(user, ShiftAccess.xReport);
+    final canZReport = Permissions.hasAny(user, ShiftAccess.zReport);
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.reportsTitle),
@@ -48,219 +62,249 @@ class ReportsHubScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ── Sales Reports section ──
-          _sectionHeader(context, context.l10n.reportsHubSalesReportsSection,
-              Icons.trending_up),
-          const SizedBox(height: 8),
-          _reportCard(
-            context,
-            icon: Icons.date_range_rounded,
-            title: context.l10n.reportsSalesSummary,
-            subtitle: context.l10n.reportsHubSalesSummarySubtitle,
-            color: const Color(0xFF2E7D32),
-            onTap: () => _push(context, const SalesSummaryReportScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.inventory_rounded,
-            title: context.l10n.reportsSalesByItem,
-            subtitle: context.l10n.reportsHubSalesByItemSubtitle,
-            color: const Color(0xFF388E3C),
-            onTap: () => _push(context, const SalesByItemScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.category_rounded,
-            title: context.l10n.reportsSalesByCategory,
-            subtitle: context.l10n.reportsHubSalesByCategorySubtitle,
-            color: const Color(0xFF43A047),
-            onTap: () => _push(context, const CategoryPerformanceScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.person_rounded,
-            title: context.l10n.cashierPerformanceTitle,
-            subtitle: context.l10n.reportsHubSalesByCashierSubtitle,
-            color: const Color(0xFF558B2F),
-            onTap: () => _push(context, const CashierPerformanceScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.payment_rounded,
-            title: context.l10n.reportsSalesByPaymentType,
-            subtitle: context.l10n.reportsHubPaymentMixSubtitle,
-            color: const Color(0xFF81C784),
-            onTap: () => _push(context, const PaymentMixScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.receipt_long_rounded,
-            title: context.l10n.navReceipts,
-            subtitle: context.l10n.reportsHubReceiptsSubtitle,
-            color: const Color(0xFF00695C),
-            onTap: () => _push(context, const SalesReportScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.tune_rounded,
-            title: context.l10n.reportsHubSalesByModifierTitle,
-            subtitle: context.l10n.reportsHubSalesByModifierSubtitle,
-            color: const Color(0xFF00897B),
-            onTap: () => _push(context, const SalesByModifierScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.discount_rounded,
-            title: context.l10n.reportsDiscounts,
-            subtitle: context.l10n.reportsHubDiscountsSubtitle,
-            color: const Color(0xFFEF6C00),
-            onTap: () => _push(context, const DiscountsScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.request_quote_rounded,
-            title: context.l10n.reportsTaxes,
-            subtitle: context.l10n.reportsHubTaxesSubtitle,
-            color: const Color(0xFF6D4C41),
-            onTap: () => _push(context, const TaxesScreen()),
-          ),
-          const SizedBox(height: 20),
-
-          // ── Other Reports section ──
-          _sectionHeader(context, context.l10n.reportsHubOtherReportsSection,
-              Icons.insights_rounded),
-          const SizedBox(height: 8),
-          // X Report = the CURRENT shift on this register (read-only). Daily Report = a business day.
-          _reportCard(
-            context,
-            icon: Icons.receipt_long_rounded,
-            title: context.l10n.xReportTitle,
-            subtitle: context.l10n.xReportHubSubtitle,
-            color: const Color(0xFF00796B),
-            onTap: () => _push(context, const XReportScreen()),
-          ),
-          // Z Report = the FINAL, stored report of a closed shift (pick the shift first).
-          _reportCard(
-            context,
-            icon: Icons.lock_clock_rounded,
-            title: context.l10n.zReportTitle,
-            subtitle: context.l10n.zReportHubSubtitle,
-            color: const Color(0xFF004D40),
-            onTap: () => _push(context, const ZReportSelectScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.summarize_rounded,
-            title: context.l10n.reportsHubDailyReportTitle,
-            subtitle: context.l10n.reportsHubDailyReportSubtitle,
-            color: const Color(0xFF1B5E20),
-            onTap: () => _push(context, const DailyReportScreen()),
-          ),
-          _reportCard(
-            context,
-            icon: Icons.star_rounded,
-            title: context.l10n.reportsHubTopProductsTitle,
-            subtitle: context.l10n.reportsHubTopProductsSubtitle,
-            color: const Color(0xFF66BB6A),
-            onTap: () => _push(context, const TopProductsScreen()),
-          ),
-          const SizedBox(height: 20),
-
-          // ── Performance section ──
-          // Note: Cashier Performance was upgraded in place and renamed
-          // "Sales by Employee" — it now lives in the Sales Reports section
-          // above (same CashierPerformanceScreen, not a duplicate screen).
-          _sectionHeader(context, context.l10n.reportsHubPerformanceSection,
-              Icons.people_outline),
-          const SizedBox(height: 8),
-          _reportCard(
-            context,
-            icon: Icons.calendar_month_rounded,
-            title: context.l10n.reportsHubMonthlySalesTitle,
-            subtitle: context.l10n.reportsHubMonthlySalesSubtitle,
-            color: const Color(0xFF1976D2),
-            onTap: () => _push(context, const MonthlySalesScreen()),
-          ),
-          const SizedBox(height: 20),
-
-          // ── Inventory section ──
-          _sectionHeader(
-              context, context.l10n.navInventory, Icons.inventory_2_rounded),
-          const SizedBox(height: 8),
-          _reportCard(
-            context,
-            icon: Icons.swap_vert_rounded,
-            title: context.l10n.reportsHubStockMovementsTitle,
-            subtitle: context.l10n.reportsHubStockMovementsSubtitle,
-            color: const Color(0xFF6A1B9A),
-            onTap: () => _push(context, const StockMovementScreen()),
-          ),
-          const SizedBox(height: 20),
-
-          // ── Profit & Costs section (REPORTS_VIEW) ──
-          if (canViewFinancial) ...[
+          const CurrentStoreLine(),
+          // Every tile shows only for the user who may open it: its category's _VIEW, see ReportsAccess. A section with
+          // no tile left is not drawn at all.
+          if (canSales || canStaff || canTaxes) ...[
+            _sectionHeader(context, context.l10n.reportsHubSalesReportsSection,
+                Icons.trending_up),
+            const SizedBox(height: 8),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.date_range_rounded,
+                title: context.l10n.reportsSalesSummary,
+                subtitle: context.l10n.reportsHubSalesSummarySubtitle,
+                color: const Color(0xFF2E7D32),
+                onTap: () => _pushInShell(context, '/report-sales-summary',
+                    const SalesSummaryReportScreen()),
+              ),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.inventory_rounded,
+                title: context.l10n.reportsSalesByItem,
+                subtitle: context.l10n.reportsHubSalesByItemSubtitle,
+                color: const Color(0xFF388E3C),
+                onTap: () => _pushInShell(context, '/report-sales-by-item',
+                    const SalesByItemScreen()),
+              ),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.category_rounded,
+                title: context.l10n.reportsSalesByCategory,
+                subtitle: context.l10n.reportsHubSalesByCategorySubtitle,
+                color: const Color(0xFF43A047),
+                onTap: () => _pushInShell(context, '/report-sales-by-category',
+                    const CategoryPerformanceScreen()),
+              ),
+            if (canStaff)
+              _reportCard(
+                context,
+                icon: Icons.person_rounded,
+                title: context.l10n.cashierPerformanceTitle,
+                subtitle: context.l10n.reportsHubSalesByCashierSubtitle,
+                color: const Color(0xFF558B2F),
+                onTap: () => _pushInShell(context, '/report-sales-by-employee',
+                    const CashierPerformanceScreen()),
+              ),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.payment_rounded,
+                title: context.l10n.reportsSalesByPaymentType,
+                subtitle: context.l10n.reportsHubPaymentMixSubtitle,
+                color: const Color(0xFF81C784),
+                onTap: () => _pushInShell(context,
+                    '/report-sales-by-payment-type', const PaymentMixScreen()),
+              ),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.receipt_long_rounded,
+                title: context.l10n.navReceipts,
+                subtitle: context.l10n.reportsHubReceiptsSubtitle,
+                color: const Color(0xFF00695C),
+                onTap: () => _pushInShell(
+                    context, '/report-receipts', const SalesReportScreen()),
+              ),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.tune_rounded,
+                title: context.l10n.reportsHubSalesByModifierTitle,
+                subtitle: context.l10n.reportsHubSalesByModifierSubtitle,
+                color: const Color(0xFF00897B),
+                onTap: () => _pushInShell(context, '/report-sales-by-modifier',
+                    const SalesByModifierScreen()),
+              ),
+            if (canStaff)
+              _reportCard(
+                context,
+                icon: Icons.discount_rounded,
+                title: context.l10n.reportsDiscounts,
+                subtitle: context.l10n.reportsHubDiscountsSubtitle,
+                color: const Color(0xFFEF6C00),
+                onTap: () => _pushInShell(
+                    context, '/report-discounts', const DiscountsScreen()),
+              ),
+            if (canTaxes)
+              _reportCard(
+                context,
+                icon: Icons.request_quote_rounded,
+                title: context.l10n.reportsTaxes,
+                subtitle: context.l10n.reportsHubTaxesSubtitle,
+                color: const Color(0xFF6D4C41),
+                onTap: () =>
+                    _pushInShell(context, '/report-taxes', const TaxesScreen()),
+              ),
+            const SizedBox(height: 20),
+          ],
+          if (canXReport || canZReport || canDaily || canSales) ...[
+            _sectionHeader(context, context.l10n.reportsHubOtherReportsSection,
+                Icons.insights_rounded),
+            const SizedBox(height: 8),
+            if (canXReport)
+              _reportCard(
+                context,
+                icon: Icons.receipt_long_rounded,
+                title: context.l10n.xReportTitle,
+                subtitle: context.l10n.xReportHubSubtitle,
+                color: const Color(0xFF00796B),
+                onTap: () =>
+                    _pushInShell(context, '/report-x', const XReportScreen()),
+              ),
+            if (canZReport)
+              _reportCard(
+                context,
+                icon: Icons.lock_clock_rounded,
+                title: context.l10n.zReportTitle,
+                subtitle: context.l10n.zReportHubSubtitle,
+                color: const Color(0xFF004D40),
+                onTap: () => _pushInShell(
+                    context, '/report-z', const ZReportSelectScreen()),
+              ),
+            if (canDaily)
+              _reportCard(
+                context,
+                icon: Icons.summarize_rounded,
+                title: context.l10n.reportsHubDailyReportTitle,
+                subtitle: context.l10n.reportsHubDailyReportSubtitle,
+                color: const Color(0xFF1B5E20),
+                onTap: () => _pushInShell(
+                    context, '/report-daily', const DailyReportScreen()),
+              ),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.star_rounded,
+                title: context.l10n.reportsHubTopProductsTitle,
+                subtitle: context.l10n.reportsHubTopProductsSubtitle,
+                color: const Color(0xFF66BB6A),
+                onTap: () => _pushInShell(
+                    context, '/report-top-products', const TopProductsScreen()),
+              ),
+            const SizedBox(height: 20),
+          ],
+          if (canSales) ...[
+            _sectionHeader(context, context.l10n.reportsHubPerformanceSection,
+                Icons.people_outline),
+            const SizedBox(height: 8),
+            if (canSales)
+              _reportCard(
+                context,
+                icon: Icons.calendar_month_rounded,
+                title: context.l10n.reportsHubMonthlySalesTitle,
+                subtitle: context.l10n.reportsHubMonthlySalesSubtitle,
+                color: const Color(0xFF1976D2),
+                onTap: () => _pushInShell(
+                    context, '/report-monthly', const MonthlySalesScreen()),
+              ),
+            const SizedBox(height: 20),
+          ],
+          if (canInventory) ...[
+            _sectionHeader(
+                context, context.l10n.navInventory, Icons.inventory_2_rounded),
+            const SizedBox(height: 8),
+            if (canInventory)
+              _reportCard(
+                context,
+                icon: Icons.swap_vert_rounded,
+                title: context.l10n.reportsHubStockMovementsTitle,
+                subtitle: context.l10n.reportsHubStockMovementsSubtitle,
+                color: const Color(0xFF6A1B9A),
+                onTap: () => _pushInShell(context, '/report-stock-movements',
+                    const StockMovementScreen()),
+              ),
+            const SizedBox(height: 20),
+          ],
+          if (canProfit || canFinance || canViewExpenses || canViewOtherIncome) ...[
             _sectionHeader(context, context.l10n.reportsHubProfitCostSection,
                 Icons.account_balance_wallet_outlined),
             const SizedBox(height: 8),
-            if (canViewCost)
-            _reportCard(
-              context,
-              icon: Icons.trending_up_rounded,
-              title: context.l10n.reportsProfitLossTitle,
-              subtitle: context.l10n.reportsProfitLossSubtitle,
-              color: const Color(0xFF00695C),
-              onTap: () => _push(context, const ProfitLossScreen()),
-            ),
-            if (canViewIncome)
-            _reportCard(
-              context,
-              icon: Icons.point_of_sale_rounded,
-              title: context.l10n.reportsIncomeTitle,
-              subtitle: context.l10n.reportsIncomeSubtitle,
-              color: const Color(0xFF2E7D32),
-              onTap: () => _push(context, const IncomeReportScreen()),
-            ),
-            if (canViewCost)
-            _reportCard(
-              context,
-              icon: Icons.inventory_2_outlined,
-              title: context.l10n.reportsCogsTitle,
-              subtitle: context.l10n.reportsCogsSubtitle,
-              color: const Color(0xFFEF6C00),
-              onTap: () => _push(context, const CogsReportScreen()),
-            ),
+            if (canProfit)
+              _reportCard(
+                context,
+                icon: Icons.trending_up_rounded,
+                title: context.l10n.reportsProfitLossTitle,
+                subtitle: context.l10n.reportsProfitLossSubtitle,
+                color: const Color(0xFF00695C),
+                onTap: () => _pushInShell(
+                    context, '/report-profit-loss', const ProfitLossScreen()),
+              ),
+            if (canFinance)
+              _reportCard(
+                context,
+                icon: Icons.point_of_sale_rounded,
+                title: context.l10n.reportsIncomeTitle,
+                subtitle: context.l10n.reportsIncomeSubtitle,
+                color: const Color(0xFF2E7D32),
+                onTap: () => _pushInShell(
+                    context, '/report-income', const IncomeReportScreen()),
+              ),
+            if (canProfit)
+              _reportCard(
+                context,
+                icon: Icons.inventory_2_outlined,
+                title: context.l10n.reportsCogsTitle,
+                subtitle: context.l10n.reportsCogsSubtitle,
+                color: const Color(0xFFEF6C00),
+                onTap: () => _pushInShell(
+                    context, '/report-cogs', const CogsReportScreen()),
+              ),
             if (canViewExpenses)
-            _reportCard(
-              context,
-              icon: Icons.receipt_long_outlined,
-              title: context.l10n.financeExpensesTitle,
-              subtitle: context.l10n.financeExpensesSubtitle,
-              color: const Color(0xFFC62828),
-              onTap: () => _push(context,
-                  const FinanceEntriesScreen(kind: FinanceKind.expense)),
-            ),
-            if (canViewExpenses)
-            _reportCard(
-              context,
-              icon: Icons.savings_outlined,
-              title: context.l10n.financeOtherIncomeTitle,
-              subtitle: context.l10n.financeOtherIncomeSubtitle,
-              color: const Color(0xFF558B2F),
-              onTap: () => _push(context,
-                  const FinanceEntriesScreen(kind: FinanceKind.income)),
-            ),
-            if (canViewCost)
-            _reportCard(
-              context,
-              icon: Icons.local_shipping_outlined,
-              title: context.l10n.reportsPurchaseCostTitle,
-              subtitle: context.l10n.reportsPurchaseCostSubtitle,
-              color: const Color(0xFF0277BD),
-              onTap: () => _push(context, const PurchaseCostScreen()),
-            ),
-            const SizedBox(height: 24),
+              _reportCard(
+                context,
+                icon: Icons.receipt_long_outlined,
+                title: context.l10n.financeExpensesTitle,
+                subtitle: context.l10n.financeExpensesSubtitle,
+                color: const Color(0xFFC62828),
+                onTap: () => _pushInShell(context, '/expenses',
+                    const FinanceEntriesScreen(kind: FinanceKind.expense)),
+              ),
+            if (canViewOtherIncome)
+              _reportCard(
+                context,
+                icon: Icons.savings_outlined,
+                title: context.l10n.financeOtherIncomeTitle,
+                subtitle: context.l10n.financeOtherIncomeSubtitle,
+                color: const Color(0xFF558B2F),
+                onTap: () => _pushInShell(context, '/other-income',
+                    const FinanceEntriesScreen(kind: FinanceKind.income)),
+              ),
+            if (canProfit)
+              _reportCard(
+                context,
+                icon: Icons.local_shipping_outlined,
+                title: context.l10n.reportsPurchaseCostTitle,
+                subtitle: context.l10n.reportsPurchaseCostSubtitle,
+                color: const Color(0xFF0277BD),
+                onTap: () => _pushInShell(context, '/report-purchase-cost',
+                    const PurchaseCostScreen()),
+              ),
+            const SizedBox(height: 20),
           ],
-          const SizedBox(height: 24),
         ],
       ),
     );
@@ -351,6 +395,17 @@ class ReportsHubScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Opens a report that has a drawer-shell route as a sub-page of the shell, so the shell's store bar (top management) is on it; outside the
+  /// shell it is a plain push.
+  void _pushInShell(BuildContext context, String route, Widget screen) {
+    final shell = DrawerShellScope.maybeOf(context);
+    if (shell != null) {
+      shell.open(route);
+    } else {
+      _push(context, screen);
+    }
   }
 
   void _push(BuildContext context, Widget screen) {

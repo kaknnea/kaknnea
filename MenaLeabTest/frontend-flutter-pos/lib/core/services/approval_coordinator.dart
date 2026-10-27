@@ -3,6 +3,8 @@ import 'dart:async';
 import '../models/auth_models.dart';
 import '../providers/me_provider.dart';
 import '../utils/permissions.dart';
+import '../utils/pos_access.dart';
+import '../utils/shift_access.dart';
 import 'api_service.dart';
 
 /// What a manager is asked to approve. [targetId] and [amount] are what the one-time token is bound to (the server refuses
@@ -135,38 +137,38 @@ class ApprovalRules {
   static double round2(final double v) => (v * 100).roundToDouble() / 100;
 
   /// A discount of [discount] on a bill of [gross]: allowed without a manager only with DISCOUNT_APPLY and within the store's
-  /// limit, or with DISCOUNT_OVER_LIMIT. An unknown limit (not loaded yet) counts as 0.
+  /// limit, or with DISCOUNT_OVER_LIMIT (each: the POS_REGISTER_* permission or its legacy one, see PosAccess). An unknown limit (not loaded yet) counts as 0.
   static bool discountNeedsApproval(
     final User? user,
     final StorePolicy policy,
     final double discount,
     final double gross,
   ) {
-    if (discount <= 0 || Permissions.has(user, 'DISCOUNT_OVER_LIMIT')) return false;
+    if (discount <= 0 || Permissions.hasAny(user, PosAccess.discountOverLimit)) return false;
     final double limit = policy.discountLimitPercent ?? 0;
-    final bool within = Permissions.has(user, 'DISCOUNT_APPLY') &&
+    final bool within = Permissions.hasAny(user, PosAccess.discount) &&
         gross > 0 &&
         discount * 100 <= gross * limit + 1e-9;
     return !within;
   }
 
-  /// Cash going out above the store's limit needs a manager unless the user can review shifts.
+  /// Cash going out above the store's limit needs a manager unless the user holds SHIFTS_CASH_OUT_OVER_LIMIT.
   static bool cashOutNeedsApproval(
     final User? user,
     final StorePolicy policy,
     final double amount,
   ) {
-    if (Permissions.has(user, 'SHIFT_MANAGE')) return false;
+    if (ShiftAccess.canCashOutOverLimit(user)) return false;
     final double? limit = policy.cashEventLimit;
     return limit == null ? true : amount.abs() > limit;
   }
 
-  static bool voidNeedsApproval(final User? user) => !Permissions.has(user, 'VOID_SALE');
+  static bool voidNeedsApproval(final User? user) => !Permissions.hasAny(user, PosAccess.voidSale);
 
   /// A refund of [amount]: a user without POS_REFUND always needs a manager; a holder refunds alone up to the store's refund limit
   /// (the OWNER always); above it another user who may refund must approve. An unknown limit (not loaded yet) asks.
   static bool refundNeedsApproval(final User? user, [final StorePolicy? policy, final double? amount]) {
-    if (!Permissions.has(user, 'POS_REFUND')) return true;
+    if (!Permissions.hasAny(user, PosAccess.refund)) return true;
     if (policy == null || amount == null) return false;
     if (policy.refundApprovalExempt) return false;
     final double? limit = policy.refundApprovalLimit;
@@ -174,5 +176,5 @@ class ApprovalRules {
   }
 
   /// A holder of POS_REFUND (the refund dialog then explains whether this refund is within their limit).
-  static bool holdsRefundRight(final User? user) => Permissions.has(user, 'POS_REFUND');
+  static bool holdsRefundRight(final User? user) => Permissions.hasAny(user, PosAccess.refund);
 }

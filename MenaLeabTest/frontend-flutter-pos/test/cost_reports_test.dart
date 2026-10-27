@@ -290,7 +290,8 @@ Future<AppLocalizations> _pump(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [reportServiceProvider.overrideWithValue(fake)],
+      // Print and PDF need REPORTS_PROFIT_EXPORT (or the legacy REPORTS_VIEW and COST_VIEW together)
+      overrides: [reportServiceProvider.overrideWithValue(fake), currentUserProvider.overrideWithValue(kManagerUser)],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -662,7 +663,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [reportServiceProvider.overrideWithValue(_FakeReports())],
+          overrides: [reportServiceProvider.overrideWithValue(_FakeReports()), currentUserProvider.overrideWithValue(kManagerUser)],
           child: MaterialApp(
             locale: const Locale('km'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,

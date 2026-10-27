@@ -6,6 +6,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -89,6 +91,7 @@ Future<void> _open(
 
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      currentUserProvider.overrideWith((ref) => kManagerUser),
       productServiceProvider.overrideWithValue(_FakeProductService(products)),
       currencyCodeProvider.overrideWith((ref) async => 'USD'),
     ],

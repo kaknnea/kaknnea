@@ -1,3 +1,4 @@
+import '../../../core/services/store_scoped_reads.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
@@ -78,6 +79,8 @@ class ApiReservationService extends ReservationService {
         'reservationTime': reservationTime,
         'guestCount': guestCount,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
+        // the table's store wins on the server; this names the store the app is working in for a table that has none
+        if (StoreScopedReads.currentStoreId != null) 'storeId': StoreScopedReads.currentStoreId,
       },
     );
     return Reservation.fromJson(response);

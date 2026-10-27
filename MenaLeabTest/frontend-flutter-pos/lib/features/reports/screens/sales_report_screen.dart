@@ -18,6 +18,8 @@ import '../widgets/report_filter_bar.dart';
 import '../widgets/report_skeleton.dart';
 import '../widgets/report_pagination_bar.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/reports_access.dart';
 
 /// Receipts — individual sales with items, customers, payments.
 class SalesReportScreen extends ConsumerStatefulWidget {
@@ -208,7 +210,10 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
         elevation: 0,
         actions: [
           const PrintFontScaleControl(),
+          // the Print button is an export: REPORTS_SALES_EXPORT
+          if (ReportsAccess.canExportSales(ref.watch(currentUserProvider)))
           IconButton(
+              key: const ValueKey('report-print'),
               icon: const Icon(Icons.print_outlined),
               onPressed: _data == null ? null : _printReport,
               tooltip: context.l10n.commonPrint),

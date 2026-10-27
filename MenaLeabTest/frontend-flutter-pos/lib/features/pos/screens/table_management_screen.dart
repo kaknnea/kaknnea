@@ -1,11 +1,17 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/store_scoped_reads.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pos_filter_dropdown.dart';
+import '../../../core/models/auth_models.dart';
 import '../models/reservation_models.dart';
 import '../models/table_models.dart';
 import '../providers/reservation_provider.dart';
@@ -109,6 +115,21 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     );
   }
 
+  /// Places a table that has no store in the store the app is working in (table management; owners and managers).
+  Future<void> _assignStore(RestaurantTable table) async {
+    final storeId = StoreScopedReads.currentStoreId;
+    if (storeId == null) return;
+    try {
+      await ref.read(apiServiceProvider).put<dynamic>('/api/tables/${table.id}/store', data: {'storeId': storeId});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.needsStoreAssigned)));
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: PosTheme.errorRed));
+    }
+  }
+
   Future<void> _openTableQr(RestaurantTable table) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => TableQrScreen(table: table)),
@@ -197,9 +218,18 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     }
   }
 
+  // What this user may do with a table (the buttons without their permission are hidden; the server checks every request too).
+  // Watched in build() so a change of permissions redraws the screen.
+  User? _user;
+  bool get _canEdit => DiningAccess.canEditTables(_user);
+  bool get _canDelete => DiningAccess.canDeleteTables(_user);
+  bool get _canQr => DiningAccess.canShowTableQr(_user);
+  bool get _canAssignStore => DiningAccess.canAssignTableStore(_user);
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(tableProvider);
+    _user = ref.watch(currentUserProvider);
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -216,7 +246,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
             ),
           ],
         ),
-        body: SafeArea(
+        body: Column(children: [const CurrentStoreLine(), Expanded(child: SafeArea(
           child: state.when(
             data: (page) {
               final tables = page.content;
@@ -236,7 +266,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
             },
             error: (error, _) => _buildErrorState('$error'),
           ),
-        ),
+        ))]),
       ),
     );
   }
@@ -281,7 +311,9 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
+                      if (_canEdit) ...[
                       ElevatedButton.icon(
+                        key: const ValueKey('add-table-button'),
                         onPressed: _openCreateTable,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -298,7 +330,10 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
+                      ],
+                      if (_canDelete) ...[
                       IconButton(
+                        key: const ValueKey('delete-tables-button'),
                         tooltip:
                             context.l10n.tableManagementDeleteSelectedTooltip,
                         onPressed: _selectedTableIds.isEmpty
@@ -331,6 +366,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                         ),
                       ],
                       const SizedBox(width: 12),
+                      ],
                       Expanded(
                         child: Wrap(
                           alignment: WrapAlignment.end,
@@ -387,6 +423,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                   ),
                   child: Row(
                     children: [
+                      if (_canDelete)
                       SizedBox(
                         width: 42,
                         child: Checkbox(
@@ -399,7 +436,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                           onChanged: (_) => _toggleCurrentPage(pageTables),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      if (_canDelete) const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           context.l10n.navTables,
@@ -505,6 +542,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
           child: Row(
             children: [
+              if (_canDelete) ...[
               SizedBox(
                 width: 42,
                 child: Checkbox(
@@ -513,10 +551,11 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                 ),
               ),
               const SizedBox(width: 12),
+              ],
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(4),
-                  onTap: () => _openEditTable(table),
+                  onTap: _canEdit ? () => _openEditTable(table) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -601,7 +640,15 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                 ),
               ],
               const SizedBox(width: 4),
+              if (_canAssignStore && table.storeId == null && StoreScopedReads.currentStoreId != null)
+                TextButton(
+                  key: ValueKey('assign-store-${table.id}'),
+                  onPressed: () => _assignStore(table),
+                  child: Text(context.l10n.needsStoreAssignHere),
+                ),
+              if (_canQr)
               IconButton(
+                key: ValueKey('table-qr-${table.id}'),
                 tooltip: context.l10n.tableManagementGenerateQrTooltip,
                 onPressed: () => _openTableQr(table),
                 icon: const Icon(Icons.qr_code_2),
@@ -721,8 +768,10 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                       style:
                           const TextStyle(fontSize: 18, color: Colors.black54),
                     ),
+                    if (_canEdit) ...[
                     const SizedBox(height: 28),
                     ElevatedButton.icon(
+                      key: const ValueKey('add-table-empty-button'),
                       onPressed: _openCreateTable,
                       style: ElevatedButton.styleFrom(
                         foregroundColor: Colors.white,
@@ -734,6 +783,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
+                    ],
                   ],
                 ),
               ),

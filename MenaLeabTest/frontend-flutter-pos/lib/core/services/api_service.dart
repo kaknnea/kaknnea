@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../config/app_version.dart';
 import 'device_headers.dart';
+import 'store_scoped_reads.dart';
 import 'terminal_id_service.dart';
 
 /// ONLINE: thin wrapper around Dio that every Api***Service in the app calls
@@ -108,6 +109,8 @@ class ApiService {
               registerId: boundRegisterId,
             ));
           }
+          // Store-scoped reads (reports, receipts, shift and purchasing lists) say which store they are for.
+          StoreScopedReads.addTo(options);
           handler.next(options);
         },
         onError: (
@@ -324,7 +327,8 @@ class ApiService {
       switch (statusCode) {
         case 400:
           message = DeviceHeaders.friendlyMessage(extracted ?? 'Bad request');
-          if (extracted != null && DeviceHeaders.isRegisterMismatch(extracted)) {
+          if ((extracted != null && DeviceHeaders.isRegisterMismatch(extracted)) || _bodyCode(data) == 'DEVICE_NOT_REGISTERED') {
+            // the register context is stale (rebound, or never bound): reload it so the Register / Shift screens close or reopen
             onRegisterMismatch?.call();
           }
         case 401:

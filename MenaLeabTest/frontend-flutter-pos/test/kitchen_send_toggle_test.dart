@@ -63,13 +63,12 @@ void main() {
               'never hidden');
     });
 
-    test('defaults to true when the field is missing', () async {
-      // An older backend that doesn't send the field yet must not hide the
-      // button — the setting's own default (both here and in BusinessSettings)
-      // is "send enabled".
+    test('defaults to false when the field is missing', () async {
+      // The switch now defaults to OFF (it moved to POS Settings; BusinessSettings.kitchenSendEnabled and this provider both default to
+      // false): a backend that doesn't send the field leaves "send to kitchen" off.
       final api = _FakeApiService()..general = <String, dynamic>{};
       expect(await _container(api).read(kitchenSendEnabledProvider.future),
-          isTrue);
+          isFalse);
     });
 
     test('falls back to true rather than hiding the button on a fetch error',

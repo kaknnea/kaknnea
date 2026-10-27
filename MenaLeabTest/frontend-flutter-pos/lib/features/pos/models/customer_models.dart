@@ -207,7 +207,12 @@ class Customer {
 }
 
 class CreateCustomerRequest {
+  /// Null = not sent: a new customer starts at 0 (unlimited), an existing one keeps its limit. Sent only by a user who may change it
+  /// (`CUSTOMERS_CREDIT_LIMIT_MANAGE`): the server refuses a changed limit without that right.
   final double? creditLimit;
+
+  /// Null = not sent: nothing changes. Sent only by a user who may change it (`CUSTOMERS_CREDIT_HOLD_MANAGE`).
+  final bool? creditHold;
   final String? type;
   final String? status;
   final String? nameEn;
@@ -222,6 +227,7 @@ class CreateCustomerRequest {
 
   CreateCustomerRequest({
     this.creditLimit,
+    this.creditHold,
     this.type,
     this.status,
     this.nameEn,
@@ -254,7 +260,8 @@ class CreateCustomerRequest {
 
   Map<String, dynamic> toJson() {
     return {
-      'creditLimit': creditLimit ?? 0,
+      if (creditLimit != null) 'creditLimit': creditLimit,
+      if (creditHold != null) 'creditHold': creditHold,
       'type': type ?? 'WALK_IN',
       'status': status ?? 'ACTIVE',
       'nameEn': nameEn ?? '',

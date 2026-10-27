@@ -11,6 +11,9 @@ class EmployeeRequest {
   final String payType;
   final String status;
   final int? linkedUserId;
+
+  /// The store the employee belongs to; null leaves the stored store as it is (the server keeps it).
+  final int? storeId;
   final String? notes;
 
   EmployeeRequest({
@@ -25,6 +28,7 @@ class EmployeeRequest {
     required this.payType,
     required this.status,
     this.linkedUserId,
+    this.storeId,
     this.notes,
   });
 
@@ -41,6 +45,7 @@ class EmployeeRequest {
       'payType': payType,
       'status': status,
       if (linkedUserId != null) 'linkedUserId': linkedUserId,
+      if (storeId != null) 'storeId': storeId,
       if (notes != null) 'notes': notes,
     };
   }
@@ -60,6 +65,8 @@ class EmployeeResponse {
   final String status;
   final int? linkedUserId;
   final String? linkedUserName;
+  final int? storeId;
+  final String? storeName;
   final String? notes;
   final double? openAdvanceBalance;
   final double? unpaidExpenseTotal;
@@ -78,6 +85,8 @@ class EmployeeResponse {
     required this.status,
     this.linkedUserId,
     this.linkedUserName,
+    this.storeId,
+    this.storeName,
     this.notes,
     this.openAdvanceBalance,
     this.unpaidExpenseTotal,
@@ -98,6 +107,8 @@ class EmployeeResponse {
       status: json['status'] as String? ?? '',
       linkedUserId: (json['linkedUserId'] as num?)?.toInt(),
       linkedUserName: json['linkedUserName'] as String?,
+      storeId: (json['storeId'] as num?)?.toInt(),
+      storeName: json['storeName'] as String?,
       notes: json['notes'] as String?,
       openAdvanceBalance: (json['openAdvanceBalance'] as num?)?.toDouble(),
       unpaidExpenseTotal: (json['unpaidExpenseTotal'] as num?)?.toDouble(),

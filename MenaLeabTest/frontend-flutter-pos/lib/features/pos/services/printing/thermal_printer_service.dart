@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/services/store_scoped_reads.dart';
 import '../../../../core/utils/print_perf.dart';
 import 'bluetooth_printer_transport.dart';
 import 'escpos_receipt_builder.dart';
@@ -43,9 +44,16 @@ class ThermalPrinterService {
     return run;
   }
 
+  /// The saved printer setup is kept PER STORE (`thermal_printer_config_<storeId>`), so a tablet that works in Store 1 and Store 2 keeps a
+  /// separate setup for each. With no store known it uses the original single key, which is also what a store's first load falls back
+  /// to (so a setup saved before this existed is not lost).
+  static String _keyFor(int? storeId) =>
+      storeId == null ? _printerConfigPrefKey : '${_printerConfigPrefKey}_$storeId';
+
   Future<PrinterConfig> loadConfig() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_printerConfigPrefKey);
+    final storeId = StoreScopedReads.currentStoreId;
+    final raw = prefs.getString(_keyFor(storeId)) ?? (storeId == null ? null : prefs.getString(_printerConfigPrefKey));
     if (raw == null) return PrinterConfig.defaultConfig;
     try {
       return PrinterConfig.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -56,7 +64,7 @@ class ThermalPrinterService {
 
   Future<void> saveConfig(PrinterConfig config) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_printerConfigPrefKey, jsonEncode(config.toJson()));
+    await prefs.setString(_keyFor(StoreScopedReads.currentStoreId), jsonEncode(config.toJson()));
   }
 
   PrinterTransport _transportFor(PrinterConfig config) {

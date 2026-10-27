@@ -1,6 +1,7 @@
 // The stock adjustment dialog applies the chosen product's stock-unit rule (signed: stock may go down).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/inventory/models/inventory_models.dart';
 import 'package:frontend_flutter_pos/features/inventory/screens/stock_adjustments_screen.dart';
@@ -55,6 +56,7 @@ void main() {
         inventoryServiceProvider.overrideWithValue(service),
         productServiceProvider.overrideWithValue(_FakeProducts()),
         ...trustedStore(storeId: 2, storeName: 'Store Two'),
+        currentUserProvider.overrideWith((ref) => testInventoryManager),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

@@ -1,3 +1,4 @@
+import '../../../core/providers/terminal_store_guard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/cart_provider.dart';
@@ -394,7 +395,8 @@ class CartTotals extends ConsumerWidget {
             SizedBox(
               height: 50,
               child: ElevatedButton(
-                onPressed: finalTotal > 0
+                // Blocked while this terminal's store differs from the selected one (TerminalStoreBanner explains why).
+                onPressed: finalTotal > 0 && ref.watch(terminalStoreMismatchProvider) == null
                     ? () async {
                         final int waitingNumber =
                             await notifier.ensureWaitingNumber();

@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frontend_flutter_pos/features/pos/widgets/bill_preview_screen.dart';
+import 'package:frontend_flutter_pos/features/pos/widgets/receipt_paper_view.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/company_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
@@ -24,6 +28,7 @@ import 'package:frontend_flutter_pos/features/pos/services/table_service.dart';
 import 'package:frontend_flutter_pos/features/pos/services/waiting_number_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/dining_session_ticket_card.dart';
 
+import 'fixtures/role_permissions.dart';
 import 'test_l10n_helper.dart';
 
 /// Simple in-memory cart backend — same pattern cart_panel_test.dart uses,
@@ -384,6 +389,9 @@ Future<ProviderContainer> _pumpCard(
     // "$11.50" assertion flaky/wrong for reasons unrelated to this widget.
     overrides: [
       currencyCodeProvider.overrideWith((ref) async => 'USD'),
+      // A manager: the buttons without a manager-approval path (Credit = Pay Later, Move Table, Send to Kitchen) need their permission.
+      // dining_session_ticket_card_permissions_test.dart covers who does NOT see them.
+      currentUserProvider.overrideWithValue(kManagerUser),
       // The kitchen switch now defaults to OFF; these tests are about the
       // switched-on behaviour. A test can still override it via extraOverrides.
       kitchenSendEnabledProvider.overrideWith((ref) async => true),
@@ -904,10 +912,11 @@ void main() {
     });
   });
 
-  group('Print Bill exchange rate', () {
+  group('Print Bill exchange rate (no longer printed)', () {
     testWidgets(
-        'a USD table bill preview shows the live KHR exchange rate and '
-        'riel total', (tester) async {
+        'a USD table bill preview no longer prints the exchange rate or the '
+        'riel total (receipt_paper_view.dart: "EXCHANGE RATE - REMOVED")',
+        (tester) async {
       await _pumpCard(
         tester,
         session: _sessionWithThreeOrders(), // $11.50 combined total
@@ -932,10 +941,17 @@ void main() {
       await tester.tap(find.text('Print Bill'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Exchange rate'), findsOneWidget);
-      expect(find.text('1 USD = 4,100 KHR'), findsOneWidget);
-      // $11.50 * 4,100 = 47,150 riel.
-      expect(find.textContaining('47,150'), findsOneWidget);
+      // The preview opened with the bill ...
+      expect(find.text('Bill Preview'), findsOneWidget);
+      expect(find.byType(ReceiptPaperView), findsOneWidget);
+      // ... and the live rate still reaches its view model ($11.50 * 4,100 = 47,150 riel) - the values stay available - but the paper no
+      // longer prints the rate block (a bare rate answers nothing; see "EXCHANGE RATE - REMOVED" in receipt_paper_view.dart).
+      final receipt = tester.widget<BillPreviewScreen>(find.byType(BillPreviewScreen)).receipt;
+      expect(receipt.isBill, isTrue);
+      expect(receipt.showExchangeRate, isTrue);
+      expect(receipt.exchangeRateKhr, 4100);
+      expect(receipt.khrTotal, closeTo(47150, 0.01));
+      expect(find.text('Exchange rate', findRichText: true), findsNothing);
     });
   });
 
@@ -1089,6 +1105,82 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No free tables available'), findsOneWidget);
+    });
+  });
+
+  // The buttons of a table bill that have NO manager-approval path are hidden without their permission (the server refuses them too):
+  // Credit = Pay Later (POS_REGISTER_PAY_LATER), Move Table (DINING_TICKETS_MOVE) and Send to Kitchen (DINING_KITCHEN_SEND).
+  group('permission gating of the bill buttons', () {
+    User holding(List<String> p) => User(id: 9, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+
+    Future<void> pump(WidgetTester tester, User? user) => _pumpCard(
+          tester,
+          session: _sessionWithMixedSentStatus(),
+          tickets: const [],
+          onOrderTap: (_) {},
+          extraOverrides: [currentUserProvider.overrideWithValue(user)],
+        );
+
+    final credit = find.byKey(const ValueKey('session-credit-button'));
+    final move = find.byKey(const ValueKey('session-move-table-button'));
+    final send = find.textContaining('Send to Kitchen');
+    final pay = find.text('Pay Bill');
+
+    testWidgets('Pay Later: a user who may pay but not pay later gets no Credit button, and Pay Bill takes the whole row', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1600, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pump(tester, holding(['POS_REGISTER_VIEW', 'POS_REGISTER_SELL', 'POS_REGISTER_PAY', 'DINING_TICKETS_VIEW']));
+      expect(credit, findsNothing);
+      expect(find.text('Credit'), findsNothing);
+      expect(pay, findsOneWidget);
+      final payWidth = tester.getSize(find.ancestor(of: pay, matching: find.byType(FilledButton)).first).width;
+      final cardWidth = tester.getSize(find.byType(Card).first).width;
+      expect(payWidth, greaterThan(cardWidth * 0.6), reason: 'no empty hole where Credit was');
+    });
+
+    testWidgets('Pay Later: POS_REGISTER_PAY_LATER shows it; the purged POS_SALE does not', (tester) async {
+      await pump(tester, holding(['POS_REGISTER_PAY_LATER']));
+      expect(credit, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, holding(['PERM_POS_SALE']));
+      expect(credit, findsNothing);
+    });
+
+    testWidgets('Pay Later: nobody signed in -> hidden', (tester) async {
+      await pump(tester, null);
+      expect(credit, findsNothing);
+    });
+
+    testWidgets('Move Table needs DINING_TICKETS_MOVE (the purged DINING_SESSION_MANAGE no longer)', (tester) async {
+      await pump(tester, holding(['DINING_TICKETS_VIEW', 'POS_REGISTER_PAY_LATER']));
+      expect(move, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, holding(['DINING_TICKETS_MOVE']));
+      expect(move, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, holding(['DINING_SESSION_MANAGE']));
+      expect(move, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Send to Kitchen needs DINING_KITCHEN_SEND (KITCHEN_OPERATE and POS_SALE no longer; the kitchen switch is on)', (tester) async {
+      await pump(tester, holding(['DINING_TICKETS_VIEW', 'DINING_TICKETS_MOVE', 'POS_REGISTER_PAY_LATER']));
+      expect(send, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, holding(['DINING_KITCHEN_SEND']));
+      expect(send, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      for (final p in ['KITCHEN_OPERATE', 'POS_SALE']) {
+        await pump(tester, holding([p]));
+        expect(send, findsNothing, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('Pay Bill and Print Bill stay for a user with none of those (they are not what this gates)', (tester) async {
+      await pump(tester, holding(['DINING_TICKETS_VIEW']));
+      expect(pay, findsOneWidget);
+      expect(find.byIcon(Icons.print_outlined), findsWidgets);
     });
   });
 }

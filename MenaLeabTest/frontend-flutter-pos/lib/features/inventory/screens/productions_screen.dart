@@ -6,6 +6,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/inventory_access.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/quantity_input.dart';
@@ -14,7 +17,12 @@ import '../../pos/providers/product_provider.dart';
 import '../models/production_models.dart';
 import '../providers/production_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../providers/inventory_all_stores_reads.dart';
+import '../providers/inventory_store_filter_provider.dart';
 import '../providers/inventory_store_provider.dart';
+import '../widgets/current_store_line.dart';
+import '../widgets/store_filter_bar.dart';
 import 'create_recipe.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 
@@ -48,7 +56,8 @@ class _ProductionsScreenState extends ConsumerState<ProductionsScreen>
     _tabController = TabController(length: 2, vsync: this);
     Future.microtask(() async {
       await ref.read(recipesProvider.notifier).load();
-      await ref.read(productionOrdersProvider.notifier).load();
+      // A user who can switch stores reads the filter bar's list (barProductionOrdersProvider), not this one.
+      if (!ref.read(canSwitchStoreProvider)) await ref.read(productionOrdersProvider.notifier).load();
     });
   }
 
@@ -101,6 +110,20 @@ class _OrdersTab extends ConsumerStatefulWidget {
 
 class _OrdersTabState extends ConsumerState<_OrdersTab> {
   bool _generatingPdf = false;
+
+  /// "All stores" (top management's filter bar): a read-only consolidated list - creating or changing an order needs one store.
+  bool get _all => ref.watch(inventoryAllStoresActiveProvider);
+
+  /// A user who can switch stores reads the list the filter bar describes; everyone else keeps their own list.
+  bool get _byBar => ref.watch(canSwitchStoreProvider);
+
+  void _reloadOrders() {
+    if (ref.read(canSwitchStoreProvider)) {
+      ref.invalidate(barProductionOrdersProvider);
+    } else {
+      ref.read(productionOrdersProvider.notifier).load();
+    }
+  }
 
   /// Whether the recipe's output product takes fractional quantities (its stock unit's rule, like the server's). A
   /// recipe or product that is not loaded imposes no client-side rule; the server still validates.
@@ -187,6 +210,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                         notes: notesCtl.text.trim().isEmpty ? null : notesCtl.text.trim(),
                       ),
                     );
+                ref.invalidate(barProductionOrdersProvider);
                 if (context.mounted) Navigator.of(dialogContext).pop();
               } catch (e) {
                 setDialogState(() {
@@ -346,6 +370,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                       wasteQuantity: waste,
                       notes: notesCtl.text.trim().isEmpty ? null : notesCtl.text.trim(),
                     );
+                ref.invalidate(barProductionOrdersProvider);
                 if (context.mounted) Navigator.of(dialogContext).pop();
               } catch (e) {
                 setDialogState(() {
@@ -510,6 +535,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
     if (action == 'start') {
       try {
         await ref.read(productionOrdersProvider.notifier).start(order.id!);
+        ref.invalidate(barProductionOrdersProvider);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -545,6 +571,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
       if (confirmed != true) return;
       try {
         await ref.read(productionOrdersProvider.notifier).cancel(order.id!);
+        ref.invalidate(barProductionOrdersProvider);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -555,19 +582,42 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
     }
   }
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
+  /// start / complete / cancel each have their own permission; an action the user may not run is not offered in the order's menu.
+  bool _canRunOrderAction(String action) => switch (action) {
+        'start' => _can(InventoryAccess.productionStart),
+        'complete' => _can(InventoryAccess.productionComplete),
+        'cancel' => _can(InventoryAccess.productionCancel),
+        _ => false,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(productionOrdersProvider);
-    return state.when(
-      data: (orders) => _buildList(orders),
-      loading: () => const AdminListSkeletonBody(),
-      error: (e, _) => Center(child: Text('$e')),
+    _user = ref.watch(currentUserProvider);
+    final AsyncValue<List<ProductionOrder>> state =
+        _byBar ? ref.watch(barProductionOrdersProvider) : ref.watch(productionOrdersProvider);
+    return Column(
+      children: [
+        const StoreFilterBar(),
+        const CurrentStoreLine(readsAllStores: true),
+        Expanded(
+          child: state.when(
+            data: (orders) => _buildList(orders),
+            loading: () => const AdminListSkeletonBody(),
+            error: (e, _) => Center(child: Text('$e')),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildList(List<ProductionOrder> orders) {
     return RefreshIndicator(
-      onRefresh: () => ref.read(productionOrdersProvider.notifier).load(),
+      onRefresh: () async => _reloadOrders(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(28),
@@ -581,8 +631,8 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
-                        onPressed: _openCreateOrderDialog,
+                      Visibility(visible: _can(InventoryAccess.productionCreate), child: ElevatedButton.icon(
+                        onPressed: _all ? null : _openCreateOrderDialog,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
                           foregroundColor: Colors.white,
@@ -592,7 +642,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
                         icon: const Icon(Icons.add),
                         label: Text(context.l10n.productionsNewOrderButton,
                             style: const TextStyle(fontWeight: FontWeight.bold)),
-                      ),
+                      )),
                       const Spacer(),
                       Text(context.l10n.inventoryOrderCount('${orders.length}'),
                           style: const TextStyle(color: Colors.black54)),
@@ -627,7 +677,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
 
   Widget _buildRow(ProductionOrder order) {
     final status = order.status.toUpperCase();
-    final actions = order.id == null ? const <String>[] : _orderActionsFor(status);
+    final actions = order.id == null ? const <String>[] : _orderActionsFor(status).where(_canRunOrderAction).toList();
     return Column(
       children: [
         Padding(
@@ -683,6 +733,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
               if (actions.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 PopupMenuButton<String>(
+                  enabled: !_all, // start / complete / cancel move stock: one store at a time
                   onSelected: (action) => _runAction(order, action),
                   itemBuilder: (context) => actions
                       .map((a) => PopupMenuItem(
@@ -775,8 +826,14 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
     }
   }
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final state = ref.watch(recipesProvider);
     return state.when(
       data: (recipes) => _buildList(recipes),
@@ -801,7 +858,7 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
+                      Visibility(visible: _can(InventoryAccess.productionRecipeManage), child: ElevatedButton.icon(
                         onPressed: _openCreate,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -812,7 +869,7 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
                         icon: const Icon(Icons.add),
                         label: Text(context.l10n.productionsNewRecipeButton,
                             style: const TextStyle(fontWeight: FontWeight.bold)),
-                      ),
+                      )),
                       const Spacer(),
                       Text(context.l10n.productionsRecipeCount('${recipes.length}'),
                           style: const TextStyle(color: Colors.black54)),
@@ -862,7 +919,7 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
             '${context.l10n.productionsComponentCount('${recipe.lines.length}')}',
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
-          onTap: () => _openEdit(recipe),
+          onTap: _can(InventoryAccess.productionRecipeManage) ? () => _openEdit(recipe) : null,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -882,7 +939,7 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
                       color: recipe.active ? PosTheme.successGreen : PosTheme.errorRed),
                 ),
               ),
-              if (recipe.active)
+              if (recipe.active && _can(InventoryAccess.productionRecipeManage))
                 IconButton(
                   icon: const Icon(Icons.block, size: 20, color: PosTheme.errorRed),
                   tooltip: context.l10n.productionsDeactivateTooltip,

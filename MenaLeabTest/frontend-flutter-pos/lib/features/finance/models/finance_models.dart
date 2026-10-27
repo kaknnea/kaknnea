@@ -64,6 +64,12 @@ class FinanceEntry {
   final String note;
   final String payerName;
 
+  /// The store the entry belongs to; null with [companyWide] = a company-wide entry (never allocated). null and not company-wide = not chosen
+  /// (a new entry: the server uses the caller's own store).
+  final int? storeId;
+  final String storeName;
+  final bool companyWide;
+
   /// `APPROVED` (counts in the reports) or `DRAFT`. The backend creates every
   /// entry approved; drafts only exist from before that rule.
   final String status;
@@ -82,6 +88,9 @@ class FinanceEntry {
     this.note = '',
     this.payerName = '',
     this.status = 'APPROVED',
+    this.storeId,
+    this.storeName = '',
+    this.companyWide = false,
   });
 
   bool get isApproved => status.toUpperCase() == 'APPROVED';
@@ -114,6 +123,9 @@ class FinanceEntry {
         note: json['note'] as String? ?? '',
         payerName: json['payerName'] as String? ?? '',
         status: json['status'] as String? ?? 'APPROVED',
+        storeId: (json['storeId'] as num?)?.toInt(),
+        storeName: json['storeName'] as String? ?? '',
+        companyWide: json['companyWide'] == true,
       );
 
   /// The request body the backend expects.
@@ -127,5 +139,9 @@ class FinanceEntry {
         if (note.trim().isNotEmpty) 'note': note.trim(),
         if (kind.hasPayer && payerName.trim().isNotEmpty)
           'payerName': payerName.trim(),
+        if (companyWide)
+          'companyWide': true
+        else if (storeId != null)
+          'storeId': storeId,
       };
 }

@@ -4,6 +4,9 @@
 // update/status), and UnitManagementScreen's empty/list/toggle behavior.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/unit_models.dart';
@@ -219,9 +222,10 @@ void main() {
   });
 
   group('UnitManagementScreen', () {
-    Widget buildScreen(_FakeApiService fakeApi) {
+    Widget buildScreen(_FakeApiService fakeApi, {User? user}) {
       return ProviderScope(
         overrides: [
+          currentUserProvider.overrideWith((ref) => user ?? kManagerUser),
           unitServiceProvider.overrideWithValue(UnitService(fakeApi)),
         ],
         child: const MaterialApp(
@@ -284,6 +288,59 @@ void main() {
       // The initial list load (GET) happened, but validation must have
       // blocked the save before any write call reached the API.
       expect(fakeApi.calls.any((c) => c.startsWith('POST')), isFalse);
+    });
+
+    group('level 3 permissions', () {
+      User who(List<String> p) => User(id: 3, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: p);
+      bool switchEnabled(WidgetTester t) => t.widget<Switch>(find.byType(Switch)).onChanged != null;
+
+      testWidgets('_VIEW alone: the unit is listed - no add button, the switch cannot move', (tester) async {
+        final fakeApi = _FakeApiService()..units = [_unitJson()];
+        await tester.pumpWidget(buildScreen(fakeApi, user: who(['CATALOG_UNITS_VIEW'])));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Kilogram (kg)'), findsOneWidget);
+        expect(find.byIcon(Icons.add), findsNothing);
+        expect(switchEnabled(tester), isFalse);
+        await tester.tap(find.textContaining('Kilogram (kg)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Unit'), findsNothing, reason: 'a view-only user cannot open the editor');
+      });
+
+      testWidgets('CREATE alone offers the add button but does not let the switch move', (tester) async {
+        final fakeApi = _FakeApiService()..units = [_unitJson()];
+        await tester.pumpWidget(buildScreen(fakeApi, user: who(['CATALOG_UNITS_VIEW', 'CATALOG_UNITS_CREATE'])));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.add), findsOneWidget);
+        expect(switchEnabled(tester), isFalse);
+      });
+
+      testWidgets('EDIT alone lets the switch move (and calls the status endpoint) but has no add button', (tester) async {
+        final fakeApi = _FakeApiService()..units = [_unitJson(active: true)];
+        await tester.pumpWidget(buildScreen(fakeApi, user: who(['CATALOG_UNITS_VIEW', 'CATALOG_UNITS_EDIT'])));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.add), findsNothing);
+        expect(switchEnabled(tester), isTrue);
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        expect(fakeApi.calls, contains('PATCH /api/units/1/status {active: false}'));
+      });
+
+      testWidgets('the purged SETTINGS_MANAGE no longer adds or edits units (with a units view, the list is read-only)', (tester) async {
+        final fakeApi = _FakeApiService()..units = [_unitJson()];
+        await tester.pumpWidget(buildScreen(fakeApi, user: who(['CATALOG_UNITS_VIEW', 'SETTINGS_MANAGE'])));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.add), findsNothing);
+        expect(switchEnabled(tester), isFalse);
+      });
+
+      testWidgets('PRODUCT_MANAGE alone sees the list but cannot add or edit', (tester) async {
+        final fakeApi = _FakeApiService()..units = [_unitJson()];
+        await tester.pumpWidget(buildScreen(fakeApi, user: who(['PRODUCT_MANAGE'])));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Kilogram (kg)'), findsOneWidget);
+        expect(find.byIcon(Icons.add), findsNothing);
+        expect(switchEnabled(tester), isFalse);
+      });
     });
   });
 }

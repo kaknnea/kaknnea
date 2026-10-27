@@ -10,6 +10,8 @@ import '../services/report_service.dart';
 import '../models/report_models.dart';
 import '../widgets/report_skeleton.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/reports_access.dart';
 
 /// Stock Movements — in/out movements within a date range.
 class StockMovementScreen extends ConsumerStatefulWidget {
@@ -137,7 +139,10 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
               icon: const Icon(Icons.date_range),
               onPressed: _pickRange,
               tooltip: context.l10n.reportsDateRange),
+          // the Print button is an export: REPORTS_INVENTORY_EXPORT
+          if (ReportsAccess.canExportInventory(ref.watch(currentUserProvider)))
           IconButton(
+              key: const ValueKey('report-print'),
               icon: const Icon(Icons.print_outlined),
               onPressed: _data.isEmpty ? null : _printReport,
               tooltip: context.l10n.commonPrint),

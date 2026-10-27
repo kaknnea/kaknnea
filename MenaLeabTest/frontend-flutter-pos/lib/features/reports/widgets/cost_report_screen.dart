@@ -16,6 +16,8 @@ import '../models/report_models.dart';
 import '../services/report_service.dart';
 import 'report_filter_bar.dart';
 import 'report_skeleton.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/reports_access.dart';
 
 /// The frame the cost reports share: a period bar with Show all, a Billed /
 /// Received switch for which supplier figure counts as cost, Print / Save PDF,
@@ -231,7 +233,8 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             )
-          else if (widget.pdfBuilder != null) ...[
+          // Print and PDF are exports: REPORTS_PROFIT_EXPORT
+          else if (widget.pdfBuilder != null && ReportsAccess.canExportProfit(ref.watch(currentUserProvider))) ...[
             IconButton(
               key: const ValueKey('export-print'),
               icon: const Icon(Icons.print_outlined),

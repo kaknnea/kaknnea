@@ -11,6 +11,8 @@ import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
+import '../providers/inventory_store_provider.dart';
+import '../widgets/inventory_store_gate.dart';
 
 class _DraftLine {
   Product? product;
@@ -30,7 +32,6 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
   final _notesCtl = TextEditingController();
   final _taxRateCtl = TextEditingController(text: '0');
   int? _supplierId;
-  int? _storeId;
   DateTime? _orderDeadline;
   DateTime? _expectedArrival;
   final List<_DraftLine> _lines = [_DraftLine()];
@@ -41,7 +42,6 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
     super.initState();
     Future.microtask(() async {
       await ref.read(suppliersProvider.notifier).loadSuppliers();
-      await ref.read(locationsProvider.notifier).loadLocations();
       await ref.read(productsProvider.notifier).loadProducts();
     });
   }
@@ -121,12 +121,23 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
       return;
     }
 
+    // The order is delivered to this device's store (device -> register -> store): never chosen here, never guessed.
+    final storeId = ref.read(inventoryStoreIdProvider);
+    if (storeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(context.l10n.inventoryStoreUnboundMessage),
+            backgroundColor: PosTheme.errorRed),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       await ref.read(purchaseOrdersProvider.notifier).createOrder(
             PurchaseOrder(
               supplierId: _supplierId!,
-              storeId: _storeId,
+              storeId: storeId,
               orderDeadline: _orderDeadline,
               expectedArrival: _expectedArrival,
               taxRate: double.tryParse(_taxRateCtl.text.trim()) ?? 0,
@@ -161,8 +172,6 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
   Widget build(BuildContext context) {
     final suppliers =
         ref.watch(suppliersProvider).valueOrNull ?? const <Supplier>[];
-    final locations =
-        ref.watch(locationsProvider).valueOrNull ?? const <StoreLocation>[];
     // Only products the backend will actually accept on a PO line
     // (PurchasingWorkflowService requires purchasable AND trackInventory)
     // — otherwise a product could be selected here and only rejected on
@@ -193,7 +202,8 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
           ),
         ],
       ),
-      body: ListView(
+      body: InventoryStoreGate(
+        builder: (context, store) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           DropdownButtonFormField<int>(
@@ -209,16 +219,13 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
             onChanged: (v) => setState(() => _supplierId = v),
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            initialValue: _storeId,
+          // Where the stock will land: this device's store, shown so staff can see it (it is not editable).
+          InputDecorator(
+            key: const ValueKey('po-store'),
             decoration: InputDecoration(
                 labelText: context.l10n.createPurchaseOrderDeliverToStore,
                 border: const OutlineInputBorder()),
-            items: locations
-                .where((l) => l.id != null)
-                .map((l) => DropdownMenuItem(value: l.id, child: Text(l.name)))
-                .toList(),
-            onChanged: (v) => setState(() => _storeId = v),
+            child: Text(store.storeName ?? '#${store.storeId}'),
           ),
           const SizedBox(height: 12),
           Row(
@@ -311,6 +318,7 @@ class _CreatePurchaseOrderState extends ConsumerState<CreatePurchaseOrder> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

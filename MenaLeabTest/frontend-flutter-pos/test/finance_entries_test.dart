@@ -2,8 +2,10 @@ import 'fixtures/role_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/providers/me_provider.dart';
 import 'package:frontend_flutter_pos/core/models/auth_models.dart';
 import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/store_context_provider.dart';
 import 'package:frontend_flutter_pos/features/finance/models/finance_models.dart';
 import 'package:frontend_flutter_pos/features/finance/screens/finance_entries_screen.dart';
 import 'package:frontend_flutter_pos/features/finance/services/finance_service.dart';
@@ -70,13 +72,21 @@ const _manager = User(
   permissions: kManagerPermissions,
 );
 
-/// Reads the reports (REPORTS_VIEW) but has no expense-management permission.
+const _owner = User(
+  id: 2,
+  email: 'owner@kaknnea.local',
+  fullName: 'Owner',
+  roles: ['OWNER'],
+  permissions: kManagerPermissions,
+);
+
+/// Reads the finance lists (the two _VIEW rights) but has no expense-management permission.
 const _accountantViewer = User(
   id: 3,
   email: 'accountant@kaknnea.local',
   fullName: 'Accountant',
   roles: ['ACCOUNTANT'],
-  permissions: ['REPORTS_VIEW'],
+  permissions: ['FINANCE_EXPENSES_VIEW', 'FINANCE_INCOME_VIEW'],
 );
 
 Future<AppLocalizations> _pump(
@@ -92,6 +102,7 @@ Future<AppLocalizations> _pump(
     ProviderScope(
       overrides: [
         financeServiceProvider.overrideWithValue(fake),
+        if (user.roles.contains('OWNER')) storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
         currentUserProvider.overrideWithValue(user),
       ],
       child: MaterialApp(
@@ -290,10 +301,138 @@ void main() {
       expect(fake.calls.length, 1); // only the list request
     });
 
+    for (final kind in FinanceKind.values) {
+      testWidgets('$kind: an owner on "All stores" gets a read-only list; back on one store the add, edit and delete return', (tester) async {
+        await _pump(tester, kind, _FakeFinance(), user: _owner);
+        final container = ProviderScope.containerOf(tester.element(find.byType(FinanceEntriesScreen)));
+        expect(find.byKey(const ValueKey('finance-add')), findsOneWidget, reason: 'one store: manageable');
+
+        container.read(storeContextProvider.notifier).selectAllStores();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('finance-add')), findsNothing, reason: 'a new entry needs one store');
+        expect(find.byType(PopupMenuButton<String>), findsNothing, reason: 'no edit or delete across stores');
+
+        container.read(storeContextProvider.notifier).select(1);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('finance-add')), findsOneWidget);
+      });
+    }
+
     testWidgets('a manager still gets add, edit and delete', (tester) async {
       await _pump(tester, FinanceKind.expense, _FakeFinance());
       expect(find.byKey(const ValueKey('finance-add')), findsOneWidget);
       expect(find.byType(PopupMenuButton<String>), findsWidgets);
     });
+  });
+
+  // Finance (V197): add, edit, delete and the inline "New category" button are four separate rights per section.
+  group('granular finance actions (FINANCE_*; the purged EXPENSE_MANAGE does nothing)', () {
+    User holding(List<String> permissions) =>
+        User(id: 9, email: 'f@kaknnea.local', fullName: 'F', roles: const ['X'], permissions: permissions);
+
+    final addFab = find.byKey(const ValueKey('finance-add'));
+    final rowMenu = find.byKey(const ValueKey('finance-row-menu-1'));
+    final newCategory = find.byKey(const ValueKey('finance-new-category'));
+
+    // section prefix per kind
+    String perm(FinanceKind kind, String action) => '${kind == FinanceKind.expense ? 'FINANCE_EXPENSES' : 'FINANCE_INCOME'}_$action';
+
+    for (final kind in FinanceKind.values) {
+      testWidgets('$kind: the view alone offers no add button and no row actions, and a tap on a row opens nothing', (tester) async {
+        final l10n = await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'VIEW')]));
+        expect(find.text('October rent'), findsOneWidget);
+        expect(addFab, findsNothing);
+        expect(rowMenu, findsNothing);
+        await tester.tap(find.text('October rent'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.financeAddExpense), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+      });
+
+      testWidgets('$kind: CREATE alone shows the add button - no edit or delete', (tester) async {
+        await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'CREATE')]));
+        expect(addFab, findsOneWidget);
+        expect(rowMenu, findsNothing, reason: 'neither edit nor delete');
+      });
+
+      testWidgets('$kind: EDIT alone shows Edit in the row menu - no add button, no Delete', (tester) async {
+        final l10n = await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'EDIT')]));
+        expect(addFab, findsNothing);
+        expect(rowMenu, findsOneWidget);
+        await tester.tap(rowMenu);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.commonEdit), findsOneWidget);
+        expect(find.text(l10n.commonDelete), findsNothing);
+      });
+
+      testWidgets('$kind: DELETE alone shows Delete in the row menu - no add button, no Edit, and a tap on the row does not edit', (tester) async {
+        final l10n = await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'DELETE')]));
+        expect(addFab, findsNothing);
+        expect(rowMenu, findsOneWidget);
+        await tester.tap(rowMenu);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.commonDelete), findsOneWidget);
+        expect(find.text(l10n.commonEdit), findsNothing);
+      });
+
+      testWidgets('$kind: the purged EXPENSE_MANAGE gives no add, edit or delete; APPROVE and CATEGORIES_MANAGE alone give none of them', (tester) async {
+        await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'VIEW'), 'EXPENSE_MANAGE']));
+        expect(addFab, findsNothing);
+        expect(rowMenu, findsNothing);
+
+        await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'APPROVE'), perm(kind, 'CATEGORIES_MANAGE'), 'EXPENSE_APPROVE']));
+        expect(addFab, findsNothing);
+        expect(rowMenu, findsNothing);
+      });
+    }
+
+    testWidgets('the other section\'s rights open nothing here (FINANCE_INCOME_* on the expense list, and the reverse)', (tester) async {
+      await _pump(tester, FinanceKind.expense, _FakeFinance(), user: holding(const ['FINANCE_INCOME_CREATE', 'FINANCE_INCOME_EDIT', 'FINANCE_INCOME_DELETE']));
+      expect(addFab, findsNothing);
+      expect(rowMenu, findsNothing);
+      await _pump(tester, FinanceKind.income, _FakeFinance(), user: holding(const ['FINANCE_EXPENSES_CREATE', 'FINANCE_EXPENSES_EDIT', 'FINANCE_EXPENSES_DELETE']));
+      expect(addFab, findsNothing);
+      expect(rowMenu, findsNothing);
+    });
+
+    for (final kind in FinanceKind.values) {
+      testWidgets('$kind: the inline "New category" button needs CATEGORIES_MANAGE - adding an entry does not include it', (tester) async {
+        // CREATE only: the form opens, the category list is there, the button is not
+        await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'VIEW'), perm(kind, 'CREATE')]));
+        await tester.tap(addFab);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('finance-category')), findsOneWidget, reason: 'the category dropdown stays');
+        expect(newCategory, findsNothing);
+      });
+
+      testWidgets('$kind: with CATEGORIES_MANAGE the "New category" button is there (EXPENSE_MANAGE no longer)', (tester) async {
+        for (final permissions in [
+          [perm(kind, 'VIEW'), perm(kind, 'CREATE'), perm(kind, 'CATEGORIES_MANAGE')],
+        ]) {
+          await _pump(tester, kind, _FakeFinance(), user: holding(permissions));
+          await tester.tap(addFab);
+          await tester.pumpAndSettle();
+          expect(newCategory, findsOneWidget, reason: '$permissions');
+          await tester.tap(find.byType(TextButton).first);
+          await tester.pumpAndSettle();
+        }
+      });
+
+      testWidgets('$kind: editing an entry without CATEGORIES_MANAGE shows no "New category" button either', (tester) async {
+        await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'VIEW'), perm(kind, 'EDIT')]));
+        await tester.tap(find.text('October rent'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('finance-category')), findsOneWidget);
+        expect(newCategory, findsNothing);
+      });
+
+      testWidgets('$kind: CATEGORIES_MANAGE of the OTHER section does not unlock the button', (tester) async {
+        final other = kind == FinanceKind.expense ? FinanceKind.income : FinanceKind.expense;
+        await _pump(tester, kind, _FakeFinance(), user: holding([perm(kind, 'CREATE'), perm(other, 'CATEGORIES_MANAGE')]));
+        await tester.tap(addFab);
+        await tester.pumpAndSettle();
+        expect(newCategory, findsNothing);
+      });
+    }
   });
 }

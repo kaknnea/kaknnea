@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/features/inventory/models/inventory_models.dart';
+import 'package:frontend_flutter_pos/features/inventory/providers/inventory_store_provider.dart';
 import 'package:frontend_flutter_pos/features/inventory/screens/create_purchase_order.dart';
 import 'package:frontend_flutter_pos/features/inventory/services/inventory_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
@@ -47,7 +48,7 @@ String _text(WidgetTester tester, Finder f) =>
     tester.widget<EditableText>(find.descendant(of: f, matching: find.byType(EditableText))).controller.text;
 
 void main() {
-  Future<_FakeInventory> open(WidgetTester tester) async {
+  Future<_FakeInventory> open(WidgetTester tester, {InventoryStoreContext? store}) async {
     SharedPreferences.setMockInitialValues({'app_language': 'en'});
     tester.view.physicalSize = const Size(1000, 1400);
     tester.view.devicePixelRatio = 1;
@@ -57,6 +58,8 @@ void main() {
       overrides: [
         inventoryServiceProvider.overrideWithValue(service),
         productServiceProvider.overrideWithValue(_FakeProducts()),
+        // this POS's store comes from its register; the order is delivered there
+        inventoryStoreProvider.overrideWithValue(store ?? const InventoryStoreReady(storeId: 7, storeName: 'Store Seven')),
       ],
       child: MaterialApp(
         localizationsDelegates: testLocalizationsDelegates,
@@ -65,6 +68,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    if (store is InventoryStoreUnbound) return service; // the store gate shows its message instead of the form
     await tester.tap(find.widgetWithText(DropdownButtonFormField<int>, 'Supplier *'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Acme Supplies').last);
@@ -90,6 +94,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(service.created.single.lines.single.quantity, 1.125);
+    expect(service.created.single.storeId, 7, reason: "the order is sent for this device's store");
   });
 
   testWidgets('a whole-only product takes no decimal point', (tester) async {
@@ -112,5 +117,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.created, isEmpty);
     expect(find.textContaining('whole numbers only'), findsWidgets);
+  });
+
+  testWidgets('the form shows the store the order is delivered to, and offers no store picker', (tester) async {
+    await open(tester);
+    expect(find.byKey(const ValueKey('po-store')), findsOneWidget);
+    expect(find.text('Store Seven'), findsWidgets);
+    expect(find.byType(DropdownButtonFormField<int>), findsOneWidget, reason: 'only the supplier dropdown');
+  });
+
+  testWidgets('a device with no store sends nothing', (tester) async {
+    final service = await open(tester, store: const InventoryStoreUnbound());
+    expect(find.byKey(const ValueKey('po-store')), findsNothing);
+    expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+    expect(service.created, isEmpty);
   });
 }

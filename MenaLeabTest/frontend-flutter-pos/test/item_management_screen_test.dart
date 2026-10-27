@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/item_management_screen.dart';
+import 'package:frontend_flutter_pos/features/inventory/widgets/store_picker_field.dart';
+import 'package:frontend_flutter_pos/l10n/generated/app_localizations_en.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/product_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/services/demo_product_service.dart';
@@ -477,5 +479,156 @@ void main() {
 
     expect(service._store, isEmpty);
     expect(find.text('ToDelete'), findsNothing);
+  });
+
+  group('level 3 permissions: the item buttons', () {
+    final drinks = [Category(id: 4, nameEn: 'Drinks', nameKm: 'Drinks', active: true)];
+    final deleteTooltip = AppLocalizationsEn().itemManagementDeleteSelectedItemsTooltip;
+
+    Future<_MutableFakeProductService> openList(WidgetTester tester, List<String> permissions, {bool tracked = false}) async {
+      await _tall(tester);
+      final service = _MutableFakeProductService();
+      await service.createProduct(Product.sample()
+          .copyWith(id: 1, nameEn: 'Flour', nameKm: 'Flour', price: 5, cost: 2.86, categoryId: 4, trackInventory: tracked));
+      await tester.pumpWidget(_app(service, categories: drinks, permissions: permissions));
+      await tester.pumpAndSettle();
+      return service;
+    }
+
+    testWidgets('_VIEW alone: the item is listed - no Add Item, no delete, and a tap does not open the editor', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW']);
+      expect(find.text('Flour'), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.byTooltip(deleteTooltip), findsNothing);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Item'), findsNothing);
+    });
+
+    testWidgets('CREATE alone offers Add Item, not delete or edit', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_CREATE']);
+      expect(find.byIcon(Icons.add), findsWidgets);
+      expect(find.byTooltip(deleteTooltip), findsNothing);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Item'), findsNothing);
+    });
+
+    testWidgets('EDIT alone opens the editor, with no Add Item and no delete', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_EDIT']);
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.byTooltip(deleteTooltip), findsNothing);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Item'), findsOneWidget);
+    });
+
+    testWidgets('DELETE alone offers the delete button only', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_DELETE']);
+      expect(find.byTooltip(deleteTooltip), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsNothing);
+    });
+
+    testWidgets('the legacy PRODUCT_MANAGE keeps Add, Edit and Delete', (tester) async {
+      await openList(tester, ['PRODUCT_MANAGE']);
+      expect(find.byIcon(Icons.add), findsWidgets);
+      expect(find.byTooltip(deleteTooltip), findsOneWidget);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Item'), findsOneWidget);
+    });
+
+    testWidgets('Adjust cost needs CATALOG_ITEMS_COST_ADJUST (or PRODUCT_MANAGE) on top of COST_VIEW', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_EDIT', 'COST_VIEW']);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Cost'), findsOneWidget, reason: 'COST_VIEW still shows the cost');
+      expect(find.text('Adjust cost'), findsNothing);
+    });
+
+    testWidgets('COST_ADJUST offers it', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_EDIT', 'COST_VIEW', 'CATALOG_ITEMS_COST_ADJUST']);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Adjust cost'), findsOneWidget);
+    });
+
+    testWidgets('COST_ADJUST without COST_VIEW still shows nothing: the cost stays hidden', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_EDIT', 'CATALOG_ITEMS_COST_ADJUST']);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Cost'), findsNothing);
+      expect(find.text('Adjust cost'), findsNothing);
+    });
+
+    Future<void> openCreateForm(WidgetTester tester, List<String> permissions) async {
+      await openList(tester, permissions);
+      await tester.tap(find.byIcon(Icons.add).first);
+      await tester.pumpAndSettle();
+      expect(find.text('New Item'), findsOneWidget);
+      await tester.tap(find.text('Track inventory'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('creating without a stock permission: no Initial Stock field and no store picker', (tester) async {
+      await openCreateForm(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_CREATE']);
+      expect(find.widgetWithText(TextFormField, AppLocalizationsEn().itemManagementLowStockAlertLabel), findsOneWidget, reason: 'the rest of the stock section is still there');
+      expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsNothing);
+      expect(find.byType(StorePickerField), findsNothing);
+    });
+
+    testWidgets('creating with INV_ADJUSTMENTS_STOCK_IN: Initial Stock and the store picker are offered', (tester) async {
+      await openCreateForm(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_CREATE', 'INV_ADJUSTMENTS_STOCK_IN']);
+      expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsOneWidget);
+      expect(find.byType(StorePickerField), findsOneWidget);
+    });
+
+    testWidgets('creating with INVENTORY_ADJUST: the opening stock is offered too', (tester) async {
+      await openCreateForm(tester, ['PRODUCT_MANAGE', 'INVENTORY_ADJUST']);
+      expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsOneWidget);
+    });
+
+    testWidgets('creating with the purged INVENTORY_MANAGE: no opening stock is offered', (tester) async {
+      await openCreateForm(tester, ['PRODUCT_MANAGE', 'INVENTORY_MANAGE']);
+      expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsNothing);
+    });
+
+    testWidgets('a stock permission does not give the right to create (only the field)', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'INV_ADJUSTMENTS_STOCK_IN']);
+      expect(find.byIcon(Icons.add), findsNothing);
+    });
+
+    testWidgets('editing shows the item\'s current stock whatever the stock permissions', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_EDIT'], tracked: true);
+      await tester.tap(find.text('Flour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Item'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsOneWidget);
+    });
+
+    testWidgets('a new tracked item saved without a stock permission is sent with no opening stock', (tester) async {
+      await _tall(tester);
+      final service = _MutableFakeProductService();
+      await tester.pumpWidget(_app(service, categories: drinks, permissions: ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_CREATE']));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.add).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Track inventory'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextFormField, 'Name (English) *'), 'NoStock');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Name (Khmer) *'), 'NoStock');
+      await tester.enterText(find.widgetWithText(TextFormField, 'SKU *'), 'SKU-NS');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Barcode *'), 'BC-NS');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Sell Price *'), '3.50');
+      await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Drinks').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Item'));
+      await tester.pumpAndSettle();
+      expect(service.createdProducts, hasLength(1));
+      expect(service.createdProducts.single.trackInventory, isTrue);
+      expect(service.createdProducts.single.stock, 0);
+    });
   });
 }

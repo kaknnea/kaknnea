@@ -1,3 +1,4 @@
+import '../../../core/services/store_scoped_reads.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -113,9 +114,14 @@ class ApiTableService extends TableService {
 
   @override
   Future<RestaurantTable> createTable(TableCreateRequest request) async {
+    // the table belongs to the store the app is working in (the device's, or the one chosen) unless the request names one
+    final Map<String, dynamic> body = request.toJson();
+    if (!body.containsKey('storeId') && StoreScopedReads.currentStoreId != null) {
+      body['storeId'] = StoreScopedReads.currentStoreId;
+    }
     final dynamic response = await api.post(
       '/api/tables',
-      data: request.toJson(),
+      data: body,
     );
     return RestaurantTable.fromJson(response as Map<String, dynamic>);
   }

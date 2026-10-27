@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/inventory_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
@@ -112,8 +115,14 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
     }
   }
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final state = ref.watch(suppliersProvider);
 
     return Scaffold(
@@ -179,7 +188,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
+                      Visibility(visible: _can(InventoryAccess.suppliersManage), child: ElevatedButton.icon(
                         onPressed: _openCreate,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -194,9 +203,9 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                           context.l10n.suppliersAddButton,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                      ),
+                      )),
                       const SizedBox(width: 12),
-                      IconButton(
+                      Visibility(visible: _can(InventoryAccess.suppliersDelete), child: IconButton(
                         tooltip: context.l10n.suppliersDeleteSelectedTooltip,
                         onPressed: _selectedIds.isEmpty ? null : _deleteSelected,
                         style: IconButton.styleFrom(
@@ -213,7 +222,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.delete_outline),
-                      ),
+                      )),
                       if (_selectedIds.isNotEmpty) ...[
                         const SizedBox(width: 12),
                         Text(
@@ -384,7 +393,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(4),
-                  onTap: () => _openEdit(supplier),
+                  onTap: _can(InventoryAccess.suppliersManage) ? () => _openEdit(supplier) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -549,7 +558,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                       style: const TextStyle(fontSize: 18, color: Colors.black54),
                     ),
                     const SizedBox(height: 28),
-                    ElevatedButton.icon(
+                    Visibility(visible: _can(InventoryAccess.suppliersManage), child: ElevatedButton.icon(
                       onPressed: _openCreate,
                       style: ElevatedButton.styleFrom(
                         foregroundColor: Colors.white,
@@ -558,7 +567,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                       icon: const Icon(Icons.add),
                       label: Text(context.l10n.suppliersAddButton,
                           style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ),
+                    )),
                   ],
                 ),
               ),

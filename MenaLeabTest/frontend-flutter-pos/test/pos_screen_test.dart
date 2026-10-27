@@ -134,6 +134,15 @@ class LocalHeldService implements HeldTicketService {
     return true;
   }
 
+  // a local ticket is simply released (the server keeps a voided record; this in-memory store has no server)
+  @override
+  Future<bool> voidTicket({
+    required final String ticketId,
+    final String? reason,
+    final String? approvalToken,
+  }) =>
+      releaseTicket(ticketId: ticketId);
+
   @override
   Future<Map<String, dynamic>?> releaseInProgressTicket(
       {required final String ticketId, final String? reason}) async {
@@ -439,7 +448,8 @@ void main() {
 
     // Long press opens the modifier sheet (was: an "Edit Product" dialog,
     // which no longer exists — POS long-press now adds via modifiers).
-    await tester.longPress(find.text('Coffee'));
+    // (not the centre: the quick-add button sits there and takes the press)
+    await tester.longPressAt(tester.getTopLeft(find.byType(ProductCard)) + const Offset(12, 12));
     await tester.pumpAndSettle();
 
     expect(find.byType(ProductModifierSheet), findsOneWidget);

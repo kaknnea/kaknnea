@@ -6,7 +6,23 @@ import 'package:frontend_flutter_pos/features/pos/models/user_account_model.dart
 import 'package:frontend_flutter_pos/features/pos/providers/employee_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/role_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/user_account_provider.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/my_stores_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../utils/role_limits.dart';
+import '../../../core/utils/api_error_text.dart';
+import '../../../core/utils/hr_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../models/department_model.dart';
+import '../models/position_model.dart';
+import '../providers/department_provider.dart';
+import '../providers/position_provider.dart';
+import '../services/department_service.dart';
+import '../services/position_service.dart';
+import '../services/user_account_service.dart';
+import '../services/user_store_service.dart';
+import '../widgets/store_assignment_field.dart';
+import '../../../core/services/store_admin_service.dart';
 
 const List<String> _payTypes = ['MONTHLY', 'HOURLY', 'DAILY'];
 const List<String> _statuses = ['ACTIVE', 'INACTIVE'];
@@ -31,8 +47,17 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
   final _employeeCodeCtl = TextEditingController();
   final _phoneCtl = TextEditingController();
   final _emailCtl = TextEditingController();
-  final _positionCtl = TextEditingController();
-  final _departmentCtl = TextEditingController();
+  // Position and department are picked from the managed lists (see positionsProvider / departmentsProvider); the employee
+  // stores the chosen title / name as text. A value that is not in the list (an older free-text entry) stays selectable.
+  String? _position;
+  String? _department;
+
+  // Store assignment of the employee's user account (memberships in user_stores): one store, or every store (Top Management only).
+  List<StoreRecord> _stores = const [];
+  bool _storesLoading = true;
+  int? _storeSelection;
+  bool _storeTouched = false;
+  String? _storeError;
   final _baseSalaryCtl = TextEditingController(text: '0');
   final _notesCtl = TextEditingController();
 
@@ -48,6 +73,7 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
   bool _hasUserAccount = false;
   String _accountMode = _accountModes.first;
   String? _selectedRoleName;
+  List<String> _roleNames = const [];
   int? _selectedExistingUserId;
 
   bool get _isEditing => widget.initialEmployee != null;
@@ -67,8 +93,8 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
       _employeeCodeCtl.text = employee.employeeCode ?? '';
       _phoneCtl.text = employee.phone ?? '';
       _emailCtl.text = employee.email ?? '';
-      _positionCtl.text = employee.position ?? '';
-      _departmentCtl.text = employee.department ?? '';
+      _position = (employee.position ?? '').trim().isEmpty ? null : employee.position!.trim();
+      _department = (employee.department ?? '').trim().isEmpty ? null : employee.department!.trim();
       _baseSalaryCtl.text = employee.baseSalary.toString();
       _notesCtl.text = employee.notes ?? '';
       _hireDate = employee.hireDate == null || employee.hireDate!.isEmpty
@@ -80,10 +106,18 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
       _hasUserAccount = employee.linkedUserId != null;
     }
 
+    Future.microtask(_loadStores);
+
     Future.microtask(() async {
       await ref.read(roleProvider.notifier).load();
       await ref.read(userAccountProvider.notifier).load();
-      if (mounted) setState(() {});
+      // the roles to offer a new login: from the role catalogue, or - for a branch manager who cannot read it - the user-management list
+      final names = await assignableRoleNames(
+        roleState: ref.read(roleProvider),
+        caller: ref.read(currentUserProvider),
+        service: ref.read(userAccountServiceProvider),
+      );
+      if (mounted) setState(() => _roleNames = names);
     });
   }
 
@@ -93,8 +127,6 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
     _employeeCodeCtl.dispose();
     _phoneCtl.dispose();
     _emailCtl.dispose();
-    _positionCtl.dispose();
-    _departmentCtl.dispose();
     _baseSalaryCtl.dispose();
     _notesCtl.dispose();
     _accountEmailCtl.dispose();
@@ -121,6 +153,216 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
         '${date.day.toString().padLeft(2, '0')}';
   }
 
+  /// Loads the stores for the picker and, for an employee that already has a login, the store that login belongs to.
+  Future<void> _loadStores() async {
+    final service = ref.read(userStoreServiceProvider);
+    try {
+      final stores = await service.listStores();
+      // the employee's own store first (employees.store_id), else the store(s) of their login
+      int? current = widget.initialEmployee?.storeId;
+      final userId = widget.initialEmployee?.linkedUserId;
+      if (current == null && userId != null) {
+        try {
+          current = UserStoreService.selectionFrom(await service.activeStoreIds(userId), stores);
+        } catch (_) {
+          // the caller may not read memberships (needs USERS_STORES_MANAGE): leave it empty; nothing is overwritten unless changed
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _stores = stores;
+        _storeSelection = current;
+        _storesLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _storesLoading = false);
+    }
+  }
+
+  /// Picking an existing, unlinked user account: show the store it already has.
+  Future<void> _prefillStoreFor(int userId) async {
+    try {
+      final ids = await ref.read(userStoreServiceProvider).activeStoreIds(userId);
+      if (mounted && !_storeTouched) setState(() => _storeSelection = UserStoreService.selectionFrom(ids, _stores));
+    } catch (_) {
+      // not readable: leave the field as it is
+    }
+  }
+
+  /// A general's store is fixed: their active store (the one the app is working in), or their only store.
+  int? get _lockedStoreId {
+    final mine = ref.read(myStoresProvider).valueOrNull;
+    return ref.read(activeStoreIdProvider) ?? (mine != null && mine.length == 1 ? mine.single.id : null);
+  }
+
+  /// The store that will be saved: a king's choice, a general's fixed store.
+  /// True when the login made by this save already got its store from the create call, so the separate (king-only) assign is skipped.
+  bool _newLoginBoundOnCreate = false;
+
+  int? get _effectiveStore => ref.read(canAssignUserStoresProvider) ? _storeSelection : _lockedStoreId;
+
+  Widget _buildStoreField() {
+    if (!ref.watch(canAssignUserStoresProvider)) {
+      // A general cannot choose: show their store as plain text.
+      final id = _lockedStoreId;
+      final name = _stores.where((s) => s.id == id).map((s) => s.name).firstOrNull ??
+          ref.watch(myStoresProvider).valueOrNull?.where((s) => s.id == id).map((s) => s.name).firstOrNull ??
+          widget.initialEmployee?.storeName ??
+          '—';
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: InputDecorator(
+          key: const ValueKey('store-assignment-locked'),
+          decoration: InputDecoration(
+            labelText: context.l10n.storeAssignmentLabel,
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.lock_outline, size: 18),
+          ),
+          child: Text(context.l10n.employeeAssignedStore(name)),
+        ),
+      );
+    }
+    if (!_storesLoading && _stores.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: StoreAssignmentField(
+        stores: _stores,
+        value: _storeSelection,
+        loading: _storesLoading,
+        allowAll: true,
+        errorText: _storeError,
+        onChanged: (v) => setState(() {
+          _storeSelection = v;
+          _storeTouched = true;
+          _storeError = null;
+        }),
+      ),
+    );
+  }
+
+  static const String _addNewToken = '\u0000add-new';
+  static const String _noneToken = '\u0000none';
+
+  /// The dropdown items for [names] (the managed list), keeping [current] selectable when it is not in the list.
+  /// The "add new..." item only exists with [canAdd] (HR_POSITIONS_MANAGE / HR_DEPARTMENTS_MANAGE, or the legacy settings / user management).
+  List<DropdownMenuItem<String>> _orgItems(List<String> names, String? current, String addLabel, {required bool canAdd}) {
+    final all = [...names, if (current != null && !names.contains(current)) current];
+    return [
+      DropdownMenuItem(value: _noneToken, child: Text(context.l10n.createEmployeeNotSetLabel)),
+      for (final name in all) DropdownMenuItem(value: name, child: Text(name, overflow: TextOverflow.ellipsis)),
+      if (canAdd)
+        DropdownMenuItem(
+          value: _addNewToken,
+          child: Row(children: [const Icon(Icons.add, size: 18), const SizedBox(width: 6), Text(addLabel)]),
+        ),
+    ];
+  }
+
+  Widget _buildPositionField() {
+    final positions = ref.watch(positionsProvider).valueOrNull ?? const <Position>[];
+    final names = positions.map((p) => p.title).toList();
+    return DropdownButtonFormField<String>(
+      key: ValueKey('position-$_position-${names.length}'),
+      initialValue: _position ?? _noneToken,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: context.l10n.createEmployeePositionLabel,
+        hintText: context.l10n.createEmployeePositionHint,
+        border: const OutlineInputBorder(),
+      ),
+      items: _orgItems(names, _position, context.l10n.createEmployeeAddNewPosition,
+          canAdd: HrAccess.canManagePositions(ref.watch(currentUserProvider))),
+      onChanged: (value) async {
+        if (value == _addNewToken) {
+          await _addPosition();
+        } else {
+          final chosen = value == _noneToken ? null : value;
+          setState(() {
+            _position = chosen;
+            // a position that belongs to a department fills the department in when none is chosen yet
+            final dept = positions.where((p) => p.title == chosen).map((p) => p.departmentName).firstOrNull;
+            if (_department == null && dept != null) _department = dept;
+          });
+        }
+      },
+    );
+  }
+
+  Widget _buildDepartmentField() {
+    final departments = ref.watch(departmentsProvider).valueOrNull ?? const <Department>[];
+    final names = departments.map((d) => d.name).toList();
+    return DropdownButtonFormField<String>(
+      key: ValueKey('department-$_department-${names.length}'),
+      initialValue: _department ?? _noneToken,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: context.l10n.createEmployeeDepartmentLabel,
+        border: const OutlineInputBorder(),
+      ),
+      items: _orgItems(names, _department, context.l10n.createEmployeeAddNewDepartment,
+          canAdd: HrAccess.canManageDepartments(ref.watch(currentUserProvider))),
+      onChanged: (value) async {
+        if (value == _addNewToken) {
+          await _addDepartment();
+        } else {
+          setState(() => _department = value == _noneToken ? null : value);
+        }
+      },
+    );
+  }
+
+  /// "Add new department…": asks for a name, creates it on the server and selects it.
+  Future<void> _addDepartment() async {
+    final item = await _askName(title: context.l10n.createEmployeeNewDepartmentTitle);
+    if (item == null || !mounted) return;
+    await _create(() async {
+      final created = await ref.read(departmentServiceProvider).createDepartment(DepartmentRequest(name: item.name));
+      ref.invalidate(departmentsProvider);
+      await ref.read(departmentsProvider.future);
+      if (mounted) setState(() => _department = created.name);
+    });
+  }
+
+  /// "Add new position…": asks for a title (and, optionally, its department), creates it on the server and selects it.
+  Future<void> _addPosition() async {
+    final departments = ref.read(departmentsProvider).valueOrNull ?? const <Department>[];
+    final item = await _askName(title: context.l10n.createEmployeeNewPositionTitle, departments: departments);
+    if (item == null || !mounted) return;
+    await _create(() async {
+      final created = await ref.read(positionServiceProvider).createPosition(
+            PositionRequest(title: item.name, departmentId: item.departmentId),
+          );
+      ref.invalidate(positionsProvider);
+      await ref.read(positionsProvider.future);
+      if (!mounted) return;
+      setState(() {
+        _position = created.title;
+        if (_department == null && created.departmentName != null) _department = created.departmentName;
+      });
+    });
+  }
+
+  /// Runs a create call, reporting a refusal (duplicate name, no permission) as a snackbar instead of selecting anything.
+  Future<void> _create(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(apiErrorText(context, e)), backgroundColor: PosTheme.errorRed),
+      );
+    }
+  }
+
+  /// A small dialog for a new name; with [departments] it also offers an optional department. Returns null when cancelled or
+  /// left empty.
+  Future<_NewOrgItem?> _askName({required String title, List<Department>? departments}) {
+    return showDialog<_NewOrgItem>(
+      context: context,
+      builder: (_) => _NewOrgItemDialog(title: title, departments: departments),
+    );
+  }
+
   /// Resolves the linkedUserId to send with the employee, creating or
   /// linking a user account first if the "Has User Account" section
   /// requires it. Returns null when no account should be linked.
@@ -141,6 +383,12 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
       return _selectedExistingUserId;
     }
 
+    // A new login belongs to a store from the start.
+    if (_stores.isNotEmpty && _effectiveStore == null) {
+      setState(() => _storeError = context.l10n.storeAssignmentChoose);
+      throw Exception(context.l10n.storeAssignmentChoose);
+    }
+
     // Create a brand-new login for this employee.
     if (_accountEmailCtl.text.trim().isEmpty ||
         _accountPasswordCtl.text.trim().isEmpty ||
@@ -154,8 +402,10 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
             fullName: _fullNameCtl.text.trim(),
             password: _accountPasswordCtl.text.trim(),
             roles: [_selectedRoleName!],
+            storeId: _effectiveStore == null || _effectiveStore == kAllStores ? null : _effectiveStore,
           ),
         );
+    _newLoginBoundOnCreate = _effectiveStore != null && _effectiveStore != kAllStores;
     return created.id;
   }
 
@@ -176,16 +426,15 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
         fullName: _fullNameCtl.text.trim(),
         phone: _phoneCtl.text.trim().isEmpty ? null : _phoneCtl.text.trim(),
         email: _emailCtl.text.trim().isEmpty ? null : _emailCtl.text.trim(),
-        position:
-            _positionCtl.text.trim().isEmpty ? null : _positionCtl.text.trim(),
-        department: _departmentCtl.text.trim().isEmpty
-            ? null
-            : _departmentCtl.text.trim(),
+        position: _position,
+        department: _department,
         hireDate: _hireDate == null ? null : _formatDate(_hireDate!),
         baseSalary: double.tryParse(_baseSalaryCtl.text.trim()) ?? 0,
         payType: _payType,
         status: _status,
         linkedUserId: linkedUserId,
+        // "All stores" (Top Management's choice) is no single store: the employee is then not tied to one
+        storeId: _effectiveStore == null || _effectiveStore == kAllStores ? null : _effectiveStore,
         notes: _notesCtl.text.trim().isEmpty ? null : _notesCtl.text.trim(),
       );
 
@@ -209,6 +458,20 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
           backgroundColor: PosTheme.successGreen,
         ),
       );
+
+      // The store belongs to the linked login. The employee is already saved, so a failure here is reported, not rolled back.
+      final selection = _effectiveStore;
+      if (linkedUserId != null && selection != null && !_newLoginBoundOnCreate && (_storeTouched || !_alreadyLinked)) {
+        try {
+          await ref.read(userStoreServiceProvider).assign(linkedUserId, selection, _stores);
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.storeAssignmentSaveFailed('$e')), backgroundColor: PosTheme.errorRed),
+          );
+          return;
+        }
+      }
 
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -281,7 +544,6 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
   }
 
   Widget _buildAccountCreationFields() {
-    final roles = ref.watch(roleProvider).roles;
     final allUsers = ref.watch(userAccountProvider).users;
     final linkedUserIds = ref
         .watch(employeeProvider)
@@ -336,11 +598,10 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
               border: const OutlineInputBorder(),
             ),
             hint: Text(context.l10n.createEmployeeSelectRoleHint),
-            items: roles
-                .map(
-                    (r) => DropdownMenuItem(value: r.name, child: Text(r.name)))
-                .toList(),
-            onChanged: (value) => setState(() => _selectedRoleName = value),
+            items: _roleNames.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
+            onChanged: (value) => setState(() {
+              _selectedRoleName = value;
+            }),
           ),
         ] else ...[
           DropdownButtonFormField<int>(
@@ -356,8 +617,10 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
                       child: Text('${u.fullName} (${u.email})'),
                     ))
                 .toList(),
-            onChanged: (value) =>
-                setState(() => _selectedExistingUserId = value),
+            onChanged: (value) {
+              setState(() => _selectedExistingUserId = value);
+              if (value != null) _prefillStoreFor(value);
+            },
           ),
           if (availableUsers.isEmpty)
             Padding(
@@ -440,22 +703,11 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
               keyboardType: TextInputType.emailAddress,
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _positionCtl,
-              decoration: InputDecoration(
-                labelText: context.l10n.createEmployeePositionLabel,
-                hintText: context.l10n.createEmployeePositionHint,
-                border: const OutlineInputBorder(),
-              ),
-            ),
+            _buildPositionField(),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _departmentCtl,
-              decoration: InputDecoration(
-                labelText: context.l10n.createEmployeeDepartmentLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
+            _buildDepartmentField(),
+            const SizedBox(height: 12),
+            _buildStoreField(),
             const SizedBox(height: 12),
             InkWell(
               onTap: _pickHireDate,
@@ -476,7 +728,11 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
               ),
             ),
             const SizedBox(height: 12),
+            // the salary is part of the form only for HR_EMPLOYEES_SALARY_VIEW ; the server scrubs it from the
+            // response of anyone else and keeps the stored figure on an edit, so a hidden field cannot overwrite it
+            if (HrAccess.canSeeSalary(ref.watch(currentUserProvider)))
             TextFormField(
+              key: const ValueKey('employee-base-salary'),
               controller: _baseSalaryCtl,
               decoration: InputDecoration(
                 labelText: context.l10n.createEmployeeBaseSalaryLabel,
@@ -498,7 +754,7 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
                 return null;
               },
             ),
-            const SizedBox(height: 12),
+            if (HrAccess.canSeeSalary(ref.watch(currentUserProvider))) const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -553,6 +809,7 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
               ],
             ),
             const SizedBox(height: 20),
+            const SizedBox(height: 20),
             _buildUserAccountSection(),
             const SizedBox(height: 12),
             TextFormField(
@@ -590,6 +847,81 @@ class _CreateEmployeeState extends ConsumerState<CreateEmployee> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// What the "new position / department" dialog returns.
+class _NewOrgItem {
+  const _NewOrgItem(this.name, this.departmentId);
+  final String name;
+  final int? departmentId;
+}
+
+/// Asks for a name (and, for a position, an optional department). Owns its text controller so it is disposed with the dialog.
+class _NewOrgItemDialog extends StatefulWidget {
+  const _NewOrgItemDialog({required this.title, this.departments});
+
+  final String title;
+  final List<Department>? departments;
+
+  @override
+  State<_NewOrgItemDialog> createState() => _NewOrgItemDialogState();
+}
+
+class _NewOrgItemDialogState extends State<_NewOrgItemDialog> {
+  final _controller = TextEditingController();
+  int? _departmentId;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    Navigator.pop(context, name.isEmpty ? null : _NewOrgItem(name, _departmentId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final departments = widget.departments;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const ValueKey('org-name-field'),
+              controller: _controller,
+              autofocus: true,
+              decoration: InputDecoration(labelText: context.l10n.formName, border: const OutlineInputBorder()),
+              onSubmitted: (_) => _submit(),
+            ),
+            if (departments != null) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                key: const ValueKey('org-department-field'),
+                initialValue: _departmentId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: context.l10n.createEmployeePositionDepartmentLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                items: [for (final d in departments) DropdownMenuItem(value: d.id, child: Text(d.name))],
+                onChanged: (id) => setState(() => _departmentId = id),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
+        FilledButton(key: const ValueKey('org-save'), onPressed: _submit, child: Text(context.l10n.commonSave)),
+      ],
     );
   }
 }

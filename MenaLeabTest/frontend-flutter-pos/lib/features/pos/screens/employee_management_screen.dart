@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'package:frontend_flutter_pos/core/utils/hr_access.dart';
 import 'package:frontend_flutter_pos/features/pos/models/employee_model.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/employee_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/create_employee.dart';
@@ -12,6 +14,7 @@ import 'package:frontend_flutter_pos/core/utils/l10n_extensions.dart';
 import 'package:frontend_flutter_pos/core/widgets/admin_list_skeleton.dart';
 import 'package:frontend_flutter_pos/core/widgets/pos_filter_chip.dart';
 import 'package:frontend_flutter_pos/core/widgets/pos_filter_dropdown.dart';
+import 'package:frontend_flutter_pos/features/pos/widgets/store_assignment_field.dart';
 
 class EmployeeManagementScreen extends ConsumerStatefulWidget {
   const EmployeeManagementScreen({super.key});
@@ -63,6 +66,14 @@ class _EmployeeManagementScreenState
   void dispose() {
     _searchCtl.dispose();
     super.dispose();
+  }
+
+  /// The badge for an employee: the store they work in (`employees.store_id`, as the server names it), else "No store". It needs no
+  /// extra permission, so a branch manager sees it too.
+  (String label, bool muted) _storeBadge(EmployeeResponse employee) {
+    final name = employee.storeName;
+    if (name != null && name.trim().isNotEmpty) return (name, false);
+    return (context.l10n.storeAssignmentNone, true);
   }
 
   Future<void> _refresh() async {
@@ -162,6 +173,12 @@ class _EmployeeManagementScreenState
       ],
     );
   }
+
+  // Level 3: each button and the salary sort need their own right (V198); the server enforces them too.
+  bool get _canAdd => HrAccess.canAddEmployee(ref.watch(currentUserProvider));
+  bool get _canEdit => HrAccess.canEditEmployee(ref.watch(currentUserProvider));
+  bool get _canDelete => HrAccess.canDeleteEmployee(ref.watch(currentUserProvider));
+  bool get _canSeeSalary => HrAccess.canSeeSalary(ref.watch(currentUserProvider));
 
   Future<void> _openCreateEmployee() async {
     final result = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -402,7 +419,9 @@ class _EmployeeManagementScreenState
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
+                      if (_canAdd)
                       ElevatedButton.icon(
+                        key: const ValueKey('employee-add'),
                         onPressed: _openCreateEmployee,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -419,10 +438,12 @@ class _EmployeeManagementScreenState
                         ),
                       ),
 
-                      const SizedBox(width: 12),
+                      if (_canAdd) const SizedBox(width: 12),
 
                       // Delete icon near ADD EMPLOYEE.
+                      if (_canDelete)
                       IconButton(
+                        key: const ValueKey('employee-delete-selected'),
                         tooltip: context
                             .l10n.employeeManagementDeleteSelectedTooltip,
                         onPressed: _selectedEmployeeIds.isEmpty
@@ -444,7 +465,7 @@ class _EmployeeManagementScreenState
                         icon: const Icon(Icons.delete_outline),
                       ),
 
-                      if (_selectedEmployeeIds.isNotEmpty) ...[
+                      if (_canDelete && _selectedEmployeeIds.isNotEmpty) ...[
                         const SizedBox(width: 12),
                         Text(
                           context.l10n.employeeManagementSelectedCount(
@@ -472,7 +493,7 @@ class _EmployeeManagementScreenState
                           runSpacing: 12,
                           children: [
                             _buildStatusFilter(),
-                            _buildSalarySortChip(),
+                            if (_canSeeSalary) _buildSalarySortChip(),
                             SizedBox(
                               width: 260,
                               height: 42,
@@ -525,6 +546,7 @@ class _EmployeeManagementScreenState
                   ),
                   child: Row(
                     children: [
+                      if (_canDelete)
                       SizedBox(
                         width: 42,
                         child: Checkbox(
@@ -537,7 +559,7 @@ class _EmployeeManagementScreenState
                           onChanged: (_) => _toggleCurrentPage(pageEmployees),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      if (_canDelete) const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           context.l10n.employeeManagementEmployeesHeader,
@@ -628,6 +650,7 @@ class _EmployeeManagementScreenState
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
           child: Row(
             children: [
+              if (_canDelete)
               SizedBox(
                 width: 42,
                 child: Checkbox(
@@ -636,11 +659,11 @@ class _EmployeeManagementScreenState
                       _toggleEmployee(employee.id, value ?? false),
                 ),
               ),
-              const SizedBox(width: 12),
+              if (_canDelete) const SizedBox(width: 12),
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(4),
-                  onTap: () => _openEditEmployee(employee),
+                  onTap: _canEdit ? () => _openEditEmployee(employee) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -672,6 +695,12 @@ class _EmployeeManagementScreenState
                                   color: Colors.black54,
                                 ),
                               ),
+                              const SizedBox(height: 6),
+                              Builder(builder: (context) {
+                                final (label, muted) = _storeBadge(employee);
+                                return StoreBadge(
+                                    key: ValueKey('employee-store-badge-${employee.id}'), label: label, muted: muted);
+                              }),
                             ],
                           ),
                         ),
@@ -825,7 +854,8 @@ class _EmployeeManagementScreenState
                         color: Colors.black54,
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    if (_canAdd) const SizedBox(height: 28),
+                    if (_canAdd)
                     ElevatedButton.icon(
                       onPressed: _openCreateEmployee,
                       style: ElevatedButton.styleFrom(

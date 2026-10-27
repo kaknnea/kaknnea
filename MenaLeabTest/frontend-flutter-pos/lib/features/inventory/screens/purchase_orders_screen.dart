@@ -2,18 +2,25 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/current_store_line.dart';
+import '../widgets/store_filter_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/inventory_access.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/services/settings_service.dart';
 import '../../pos/providers/product_provider.dart';
 import '../models/inventory_models.dart';
+import '../providers/inventory_all_stores_reads.dart';
 import '../providers/inventory_provider.dart';
+import '../providers/inventory_store_filter_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_purchase_order.dart';
 import 'receive_goods_dialog.dart';
@@ -84,6 +91,17 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
       await ref.read(purchaseOrdersProvider.notifier).loadOrders();
       if (mounted) setState(() => _hasLoadedOnce = true);
     });
+  }
+
+  /// "All stores" (top management's filter bar): a read-only consolidated list - creating or changing an order needs one store.
+  bool get _all => ref.watch(inventoryAllStoresActiveProvider);
+
+  void _reloadOrders() {
+    if (ref.read(inventoryAllStoresActiveProvider)) {
+      ref.invalidate(allStoresPurchaseOrdersProvider);
+    } else {
+      ref.read(purchaseOrdersProvider.notifier).loadOrders();
+    }
   }
 
   Future<void> _openCreate() async {
@@ -273,9 +291,26 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
     }
   }
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
+  /// Each workflow step has its own permission (approve and cancel are not part of "create"); a step the user may not run is not offered.
+  bool _canRunAction(String action) => switch (action) {
+        'submit' || 'send' || 'close' => _can(InventoryAccess.purchasesCreate),
+        'approve' => _can(InventoryAccess.purchasesApprove),
+        'receive' => _can(InventoryAccess.purchasesReceive),
+        'cancel' => _can(InventoryAccess.purchasesCancel),
+        _ => false,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(purchaseOrdersProvider);
+    _user = ref.watch(currentUserProvider);
+    final all = ref.watch(inventoryAllStoresActiveProvider);
+    final AsyncValue<List<PurchaseOrder>> state =
+        all ? ref.watch(allStoresPurchaseOrdersProvider) : ref.watch(purchaseOrdersProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -285,11 +320,11 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: context.l10n.commonRefresh,
-            onPressed: () => ref.read(purchaseOrdersProvider.notifier).loadOrders(),
+            onPressed: _reloadOrders,
           ),
         ],
       ),
-      body: SafeArea(
+      body: Column(children: [const StoreFilterBar(), const CurrentStoreLine(readsAllStores: true), Expanded(child: SafeArea(
         child: state.when(
           data: (orders) {
             if (orders.isEmpty && _hasLoadedOnce) return _buildEmptyState();
@@ -301,7 +336,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
           },
           error: (e, _) => _buildErrorState('$e'),
         ),
-      ),
+      ))]),
     );
   }
 
@@ -314,7 +349,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
     final pageOrders = allOrders.sublist(startIndex, endIndex);
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(purchaseOrdersProvider.notifier).loadOrders(),
+      onRefresh: () async => _reloadOrders(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(28),
@@ -328,8 +363,8 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
-                        onPressed: _openCreate,
+                      Visibility(visible: _can(InventoryAccess.purchasesCreate), child: ElevatedButton.icon(
+                        onPressed: _all ? null : _openCreate,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
                           foregroundColor: Colors.white,
@@ -339,7 +374,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
                         icon: const Icon(Icons.add),
                         label: Text(context.l10n.purchaseOrdersNewButton,
                             style: const TextStyle(fontWeight: FontWeight.bold)),
-                      ),
+                      )),
                       const Spacer(),
                       Text(context.l10n.inventoryOrderCount('${allOrders.length}'),
                           style: const TextStyle(color: Colors.black54)),
@@ -384,7 +419,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
   Widget _buildRow(PurchaseOrder order) {
     final currencyCode = watchCurrency(ref);
     final status = order.status.toUpperCase();
-    final actions = order.id == null ? const <String>[] : _actionsFor(status);
+    final actions = order.id == null ? const <String>[] : _actionsFor(status).where(_canRunAction).toList();
     return Column(
       children: [
         Padding(
@@ -444,6 +479,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
               if (actions.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 PopupMenuButton<String>(
+                  enabled: !_all, // approving / receiving / cancelling changes stock or money: one store at a time
                   onSelected: (action) => _runAction(order, action),
                   itemBuilder: (context) => actions
                       .map((a) => PopupMenuItem(value: a, child: Text(_actionLabel(context, a))))
@@ -543,13 +579,13 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 18, color: Colors.black54)),
                   const SizedBox(height: 28),
-                  ElevatedButton.icon(
-                    onPressed: _openCreate,
+                  Visibility(visible: _can(InventoryAccess.purchasesCreate), child: ElevatedButton.icon(
+                    onPressed: _all ? null : _openCreate,
                     style: ElevatedButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(210, 54)),
                     icon: const Icon(Icons.add),
                     label: Text(context.l10n.purchaseOrdersNewButton,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -571,7 +607,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
             Text(error, textAlign: TextAlign.center),
             const SizedBox(height: 20),
             ElevatedButton(
-              onPressed: () => ref.read(purchaseOrdersProvider.notifier).loadOrders(),
+              onPressed: _reloadOrders,
               child: Text(context.l10n.commonRetry.toUpperCase()),
             ),
           ],

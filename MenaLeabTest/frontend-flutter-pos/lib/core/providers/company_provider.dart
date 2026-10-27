@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/pos/services/settings_service.dart';
 import '../services/api_service.dart';
+import '../services/store_scoped_reads.dart';
 
 /// The store's company profile (business name, address, phone, receipt
 /// footer) — fetched once per app session and cached, mirroring
@@ -12,7 +13,7 @@ import '../services/api_service.dart';
 /// ## Why this tries two endpoints
 ///
 /// The obvious source, `/api/settings/company-profile`, requires
-/// `PERM_SETTINGS_MANAGE` — a permission a **cashier does not have**. Reading
+/// `PERM_SETTINGS_COMPANY_VIEW` — a permission a **cashier does not have**. Reading
 /// only that endpoint meant a cashier's bill/receipt fell back to the
 /// hardcoded app name with no address or phone, and so never reflected a later
 /// business-name change: the request 403'd, the failure was swallowed, and the
@@ -31,11 +32,33 @@ import '../services/api_service.dart';
 /// immediately, with no full page/browser reload. If the save fails, invalidate
 /// is never reached, so this provider (and therefore every screen watching it)
 /// keeps showing the last-known-good profile.
+/// The company profile with the header of the STORE this app works in laid over it (its own name, address, phone, tax-id line and
+/// footer where it has them): every receipt, bill and report header then shows the store's, not the company's. Skipped when the store is
+/// not known (the company values stay) and on any failure. The company profile EDIT form does not use this provider, so a store value
+/// can never be saved back as the company's.
+Future<Map<String, dynamic>> _withStoreHeader(SettingsService service, Map<String, dynamic> profile) async {
+  final int? storeId = StoreScopedReads.currentStoreId;
+  if (storeId == null) return profile;
+  try {
+    final header = await service.getStoreBusinessHeader(storeId);
+    final merged = Map<String, dynamic>.from(profile);
+    for (final key in const <String>['businessName', 'address', 'phone', 'receiptFooter']) {
+      final v = header[key];
+      if (v is String && v.trim().isNotEmpty) merged[key] = v;
+    }
+    final taxId = header['taxIdLine'];
+    merged['taxIdLine'] = taxId is String && taxId.trim().isNotEmpty ? taxId : null;
+    return merged;
+  } catch (_) {
+    return profile;
+  }
+}
+
 final companyProfileProvider =
     FutureProvider<Map<String, dynamic>>((ref) async {
   final service = ref.read(settingsServiceProvider);
   try {
-    return await service.getCompanyProfile();
+    return await _withStoreHeader(service, await service.getCompanyProfile());
   } on ApiException catch (e) {
     // ONLY a permission denial falls back. A cashier genuinely cannot read the
     // manage-only endpoint (403, or 401 for an expired token), and without the
@@ -48,7 +71,7 @@ final companyProfileProvider =
     // screen instead of blanking it. Swallowing those here would replace a
     // good name with a fallback one on a transient blip.
     if (e.statusCode != 401 && e.statusCode != 403) rethrow;
-    return service.getBusinessSettings();
+    return _withStoreHeader(service, await service.getBusinessSettings());
   }
 });
 

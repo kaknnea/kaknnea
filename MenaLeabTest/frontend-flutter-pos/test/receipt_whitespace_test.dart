@@ -211,14 +211,16 @@ void main() {
       expect(reverseFeedBytes(999), [0x1B, 0x6A, 255]);
     });
 
-    test('is 64 dots (~8mm), the value known to print correctly', () {
-      expect(kReverseFeedDots, 64);
+    test('is off by default — generic USB printers garble the job with it', () {
+      expect(kReverseFeedDots, 0);
     });
 
-    testWidgets('is sent after the reset and before the raster image',
+    testWidgets('when enabled, is sent after the reset and before the raster',
         (tester) async {
       final bytes = await build(
-          tester, EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer()));
+          tester,
+          EscPosReceiptBuilder(
+              bitmapRenderer: _FakeBitmapRenderer(), reverseFeedDots: 64));
 
       final reset = indexOfSequence(bytes, [0x1B, 0x40]);
       final reverse = indexOfSequence(bytes, [0x1B, 0x6A, 64]);
@@ -227,11 +229,9 @@ void main() {
       expect(reverse, lessThan(raster));
     });
 
-    testWidgets('reverseFeedDots: 0 removes it completely', (tester) async {
+    testWidgets('the default builder sends no ESC j at all', (tester) async {
       final bytes = await build(
-          tester,
-          EscPosReceiptBuilder(
-              bitmapRenderer: _FakeBitmapRenderer(), reverseFeedDots: 0));
+          tester, EscPosReceiptBuilder(bitmapRenderer: _FakeBitmapRenderer()));
 
       expect(indexOfSequence(bytes, [0x1B, 0x6A]), -1);
     });

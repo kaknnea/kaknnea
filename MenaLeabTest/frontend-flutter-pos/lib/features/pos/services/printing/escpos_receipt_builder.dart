@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/widgets.dart';
+import 'package:image/image.dart' as img;
 
 import '../../../../core/services/printing/print_typography.dart';
 import '../../../../core/utils/print_perf.dart';
@@ -35,7 +36,35 @@ const int kThermalCutFeedLines = 4;
 /// little. If a receipt gets MORE blank paper at the top, set this to 0.
 /// Only the raw ESC/POS transports (Bluetooth/USB/network/Windows raw) send it;
 /// the PDF-driver path has no such command.
-const int kReverseFeedDots = 64;
+///
+/// OFF (0) by default: generic 80mm printers over USB-OTG printed the whole
+/// receipt as random glyphs while `ESC j` was in the stream (see also the
+/// ZKP8008 note above). Re-enable only for a printer known to support it.
+const int kReverseFeedDots = 0;
+
+/// Raster rows per `GS v 0` command. One command carrying a whole long
+/// receipt (thousands of rows, 100 KB+) overflows the row/height limit of many
+/// generic printers, which then dump the remaining raster bytes as text.
+/// Consecutive bands print seamlessly (no line spacing between `GS v 0`s).
+const int kRasterBandRows = 128;
+
+/// `GS v 0` for [image], emitted as [kRasterBandRows]-row bands. The width
+/// must already be a multiple of 8 (the renderer guarantees 384/576 dots).
+List<int> bandedImageRaster(Generator generator, img.Image image,
+    {PosAlign align = PosAlign.center}) {
+  final bytes = <int>[];
+  for (var y = 0; y < image.height; y += kRasterBandRows) {
+    final h = (image.height - y) < kRasterBandRows
+        ? image.height - y
+        : kRasterBandRows;
+    final band = (y == 0 && h == image.height)
+        ? image
+        : img.copyCrop(image, x: 0, y: y, width: image.width, height: h);
+    bytes.addAll(generator.imageRaster(band,
+        align: align, imageFn: PosImageFn.bitImageRaster));
+  }
+  return bytes;
+}
 
 /// `ESC j n` — print and reverse feed [dots] dots, or nothing when [dots] is
 /// 0 or less. [dots] is clamped to the command's 0-255 range.
@@ -117,7 +146,7 @@ class EscPosReceiptBuilder {
             () => bitmapRenderer.render(context, receipt, paperSize,
                 scaleOffset: scaleOffset));
         bytes += timePrintStageSync('escposImageRasterEncode',
-            () => generator.imageRaster(image, align: PosAlign.center));
+            () => bandedImageRaster(generator, image));
       } else {
         bytes += timePrintStageSync('escposLatinText',
             () => _buildLatinText(generator, receipt, paperSize, scaleOffset));
@@ -366,6 +395,12 @@ class EscPosReceiptBuilder {
     }
     if (receipt.phone != null && receipt.phone!.isNotEmpty) {
       line(labels.telFormat(receipt.phone!),
+          align: PosAlign.center,
+          role: PrintTextRole.address,
+          roleSize: base.subHeader);
+    }
+    if (receipt.taxIdLine != null) {
+      line(receipt.taxIdLine!,
           align: PosAlign.center,
           role: PrintTextRole.address,
           roleSize: base.subHeader);

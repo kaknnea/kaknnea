@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../inventory/widgets/store_picker_field.dart';
 import '../../../core/utils/permissions.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,12 +11,16 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/catalog_access.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pos_filter_chip.dart';
 import '../../../core/widgets/pos_filter_dropdown.dart';
+import '../../inventory/providers/inventory_store_provider.dart';
 import '../providers/product_provider.dart';
 import '../models/modifier_models.dart';
 import '../models/product_models.dart';
@@ -313,8 +318,14 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     );
   }
 
+  User? _user;
+
+  /// May the signed-in user press this action's button? (see CatalogAccess)
+  bool _can(String action) => CatalogAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final state = ref.watch(productsProvider);
 
     return GestureDetector(
@@ -390,7 +401,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                 padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                 child: Row(
                   children: [
-                    ElevatedButton.icon(
+                    Visibility(visible: _can(CatalogAccess.itemsCreate), child: ElevatedButton.icon(
                       onPressed: _openCreateItem,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: PosTheme.primaryGreen,
@@ -405,7 +416,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                         context.l10n.itemManagementAddItem.toUpperCase(),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    ),
+                    )),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Wrap(
@@ -495,7 +506,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
+                      Visibility(visible: _can(CatalogAccess.itemsCreate), child: ElevatedButton.icon(
                         onPressed: _openCreateItem,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -510,9 +521,9 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                           context.l10n.itemManagementAddItem.toUpperCase(),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                      ),
+                      )),
                       const SizedBox(width: 12),
-                      IconButton(
+                      Visibility(visible: _can(CatalogAccess.itemsDelete), child: IconButton(
                         tooltip: context
                             .l10n.itemManagementDeleteSelectedItemsTooltip,
                         onPressed: _selectedProductIds.isEmpty
@@ -532,7 +543,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.delete_outline),
-                      ),
+                      )),
                       if (_selectedProductIds.isNotEmpty) ...[
                         const SizedBox(width: 12),
                         Text(
@@ -718,7 +729,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(4),
-                  onTap: () => _openEditItem(p),
+                  onTap: _can(CatalogAccess.itemsEdit) ? () => _openEditItem(p) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -924,7 +935,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                           const TextStyle(fontSize: 18, color: Colors.black54),
                     ),
                     const SizedBox(height: 28),
-                    ElevatedButton.icon(
+                    Visibility(visible: _can(CatalogAccess.itemsCreate), child: ElevatedButton.icon(
                       onPressed: _openCreateItem,
                       style: ElevatedButton.styleFrom(
                         foregroundColor: Colors.white,
@@ -935,7 +946,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
                         context.l10n.itemManagementAddItem.toUpperCase(),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -1513,7 +1524,21 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       final cost = double.tryParse(_costCtl.text) ?? 0;
       // Blank is fine while Taxable is off (a rate can stay on file unused).
       final taxRatePercent = double.tryParse(_taxRateCtl.text.trim()) ?? 0;
-      final stock = int.tryParse(_initialStockCtl.text) ?? 0;
+      // a new item the user may not stock opens with no stock at all (the field is hidden, and the server would ignore it anyway)
+      final stock = (!widget.isEdit && !_showsOpeningStock) ? 0 : (int.tryParse(_initialStockCtl.text) ?? 0);
+      // Opening stock of a NEW product goes to this device's store (device -> register -> store); never a guessed store.
+      final openingStoreId = (widget.isEdit || !_showsOpeningStock) ? null : ref.read(inventoryStoreIdProvider);
+      if (!widget.isEdit && _trackInventory && stock > 0 && openingStoreId == null) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(ref.read(inventoryStoreProvider) is InventoryStorePick
+                  ? context.l10n.storePickerMessage
+                  : context.l10n.inventoryStoreUnboundMessage),
+              backgroundColor: PosTheme.errorRed),
+        );
+        return;
+      }
 
       final product = Product(
         id: widget.product?.id ?? 0,
@@ -1539,6 +1564,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         lowStockThreshold: (int.tryParse(_lowStockCtl.text) ?? 5).toDouble(),
         categoryId: _categoryId,
         stock: stock.toDouble(),
+        openingStockStoreId: openingStoreId,
         // This form has no UI for parent/variant — carry the existing
         // product's values through unchanged rather than dropping them,
         // which previously reset them to null (clearing the parent link)
@@ -1621,8 +1647,26 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
+  /// "Store: <name>" under Initial Stock of a new product: where the opening stock will go (this device's store).
+  String? _openingStoreHelper() {
+    if (widget.isEdit) return null;
+    final store = ref.watch(inventoryStoreProvider);
+    if (store is! InventoryStoreReady) return null;
+    final name = store.storeName?.trim();
+    return name == null || name.isEmpty ? null : context.l10n.inventoryStoreBanner(name);
+  }
+
+  User? _user;
+
+  /// May the signed-in user press this action's button? (see CatalogAccess)
+  bool _can(String action) => CatalogAccess.can(_user, action);
+
+  /// Opening stock (and its store) is offered on a NEW item only to someone who may write stock.
+  bool get _showsOpeningStock => widget.isEdit || CatalogAccess.canWriteOpeningStock(_user);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final isEdit = widget.isEdit;
     return Scaffold(
       appBar: AppBar(
@@ -1847,7 +1891,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 ),
               ],
             ),
-            if (widget.isEdit && ref.can('COST_VIEW'))
+            if (widget.isEdit && ref.can('COST_VIEW') && _can(CatalogAccess.itemsCostAdjust))
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -1989,17 +2033,23 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _initialStockCtl,
-                      decoration: InputDecoration(
-                        labelText: context.l10n.itemManagementInitialStockLabel,
-                        border: const OutlineInputBorder(),
+                  // A NEW item's opening stock is a stock movement: without a stock permission the server ignores it (and the store), so
+                  // the form does not offer either. Editing an item shows its current stock as before.
+                  if (_showsOpeningStock) ...[
+                    Expanded(
+                      child: TextFormField(
+                        controller: _initialStockCtl,
+                        decoration: InputDecoration(
+                          labelText: context.l10n.itemManagementInitialStockLabel,
+                          // where a new product's opening stock will go: this device's store
+                          helperText: _openingStoreHelper(),
+                          border: const OutlineInputBorder(),
+                        ),
+                        keyboardType: TextInputType.number,
                       ),
-                      keyboardType: TextInputType.number,
                     ),
-                  ),
-                  const SizedBox(width: 12),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: TextFormField(
                       controller: _lowStockCtl,
@@ -2013,6 +2063,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   ),
                 ],
               ),
+              if (!widget.isEdit && _showsOpeningStock) const StorePickerField(),
               const SizedBox(height: 8),
               SwitchListTile(
                 value: _purchasable,

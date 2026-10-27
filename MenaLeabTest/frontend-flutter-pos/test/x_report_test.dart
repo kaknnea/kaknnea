@@ -18,6 +18,8 @@ import 'package:frontend_flutter_pos/features/reports/providers/daily_report_pro
 import 'daily_report_stub.dart';
 import 'test_l10n_helper.dart';
 import 'x_report_fixture.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'fixtures/role_permissions.dart';
 
 /// Phase 2E-2: the POS X Report screen - a read-only display of the server's snapshot.
 
@@ -62,6 +64,7 @@ Future<void> _pump(WidgetTester tester, _FakeShifts shifts, {Widget home = const
     overrides: [
       shiftServiceProvider.overrideWithValue(shifts),
       reportServiceProvider.overrideWithValue(_FakeReports()),
+      currentUserProvider.overrideWithValue(kManagerUser),
       dailyReportServiceProvider.overrideWithValue(StubDailyReportService()),
       currencyCodeProvider.overrideWith((ref) async => 'KHR'),
     ],

@@ -1,3 +1,5 @@
+import '../../../core/providers/terminal_store_guard_provider.dart';
+import '../../../core/widgets/terminal_store_banner.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/sale_approvals.dart';
@@ -16,6 +18,7 @@ import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/pos_access.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/hover_builder.dart';
 import '../../../core/widgets/hover_button_styles.dart';
@@ -1806,7 +1809,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// Best-effort on purpose: a missing profile must not stop a receipt from
   /// printing. `companyProfileProvider` already falls back to the
   /// authenticated `/settings/business` endpoint, so a cashier without
-  /// `SETTINGS_MANAGE` still gets the real name/address/phone rather than the
+  /// the Settings company view still gets the real name/address/phone rather than the
   /// app name.
   Future<Map<String, dynamic>?> _companyProfile() async {
     try {
@@ -1844,6 +1847,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
       businessName: company?['businessName'] as String?,
       businessAddress: company?['address'] as String?,
+      businessTaxIdLine: company?['taxIdLine'] as String?,
       businessPhone: company?['phone'] as String?,
       website: company?['website'] as String?,
       currency: sale.currency ?? _currency,
@@ -1897,6 +1901,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       cashierName: ref.read(currentUserProvider)?.fullName ?? '',
       businessName: company?['businessName'] as String?,
       businessAddress: company?['address'] as String?,
+      businessTaxIdLine: company?['taxIdLine'] as String?,
       businessPhone: company?['phone'] as String?,
       website: company?['website'] as String?,
       currency: _currency,
@@ -1983,7 +1988,18 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       child: Scaffold(
         backgroundColor: PosTheme.backgroundPageOf(context),
         appBar: _buildAppBar(),
-        body: _buildBody(),
+        // Every payment action is blocked while this terminal's store differs from the selected one.
+        body: Column(
+          children: [
+            const TerminalStoreBanner(),
+            Expanded(
+              child: AbsorbPointer(
+                absorbing: ref.watch(terminalStoreMismatchProvider) != null,
+                child: _buildBody(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2775,22 +2791,25 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.schedule, size: 22),
-                  label: Text(context.l10n.paymentScreenPayLater,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w700)),
-                  onPressed: _startCreditSale,
-                  style: _outlinedActionStyle(context),
+            // Pay Later (sell on credit) has no manager-approval path: hidden without POS_REGISTER_PAY_LATER.
+            if (PosAccess.canPayLater(ref.watch(currentUserProvider))) ...[
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.schedule, size: 22),
+                    label: Text(context.l10n.paymentScreenPayLater,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700)),
+                    onPressed: _startCreditSale,
+                    style: _outlinedActionStyle(context),
+                  ),
                 ),
               ),
-            ),
+            ],
             if (!_isSessionMode) ...[
               const SizedBox(height: 14),
               Padding(
@@ -3277,6 +3296,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             builder: (_) => ReceiptPreviewScreen(
                               businessName: company?['businessName'] as String?,
                               businessAddress: company?['address'] as String?,
+                              businessTaxIdLine: company?['taxIdLine'] as String?,
                               businessPhone: company?['phone'] as String?,
                               website: company?['website'] as String?,
                               total: sale?.grandTotal ?? _displayTotal,
@@ -3367,6 +3387,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             saleItems: _savedSaleItems,
                             businessName: r?.businessName,
                             businessAddress: r?.address,
+                            businessTaxIdLine: r?.taxIdLine,
                             businessPhone: r?.phone,
                             website: r?.website,
                             currency: r?.currency,

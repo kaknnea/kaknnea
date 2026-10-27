@@ -71,7 +71,7 @@ abstract class ShiftService {
   Future<List<ZReportListItem>> getZReportList() => throw UnimplementedError();
 
   /// All shifts (any status, any cashier/store) — requires
-  /// PERM_SHIFT_MANAGE on the backend, unlike the other methods above.
+  /// PERM_SHIFTS_HISTORY_VIEW on the backend, unlike the other methods above.
   Future<List<Shift>> getShiftHistory();
 }
 

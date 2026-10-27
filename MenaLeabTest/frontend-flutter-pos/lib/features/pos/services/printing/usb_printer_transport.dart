@@ -1,26 +1,21 @@
 import 'package:flutter_pos_printer_platform_image_3/flutter_pos_printer_platform_image_3.dart';
 
 import 'printer_transport.dart';
+import 'usb_printer_channel.dart';
 
-/// Sends raw ESC/POS bytes over USB — used for desk-mounted / larger
-/// receipt printers wired directly to the till (Android and Windows).
+/// Sends raw ESC/POS bytes over USB — used for printers wired directly to the
+/// till (Android USB-OTG and Windows).
 ///
-/// CONFIRMED BROKEN on Android 13+ (API 33+) with the pinned plugin version
-/// (`flutter_pos_printer_platform_image_3: ^1.2.4`, resolves to the newest
-/// available `1.2.4` — no fix released) — found via real on-device testing.
-/// The plugin's own `USBPrinterService.kt` (`init()`, called from
-/// `FlutterPosPrinterPlatformPlugin.onAttachedToActivity`) calls
-/// `Context.registerReceiver()` without the `RECEIVER_EXPORTED`/
-/// `RECEIVER_NOT_EXPORTED` flag Android 13+ requires, throwing a
-/// `SecurityException` INSIDE THE PLUGIN'S OWN registration — Flutter's
-/// `GeneratedPluginRegistrant` catches it per-plugin and logs "Error
-/// registering plugin flutter_pos_printer_platform_image_3" rather than
-/// crashing the app, but the practical effect is the same: this plugin's
-/// platform channel never registers, so every method call this class makes
-/// (`connect`/`send`/`disconnect`/`discovery`) will fail at runtime on any
-/// Android 13+ device. Not fixable from this repo — the bug is in the
-/// plugin's native Kotlin. A real fix needs either an upstream plugin
-/// release or forking/patching the plugin's Android source.
+/// On Android this uses the app's own USB-Host layer (`UsbPrinterHandler.kt`,
+/// via [UsbPrinterChannel]) because `flutter_pos_printer_platform_image_3`
+/// cannot register on Android 13+ (its native `registerReceiver()` call omits
+/// the required export flag, so its channel never comes up). On other
+/// platforms (Windows) the plugin is still used.
+///
+/// Each print job is connect → write → disconnect, so a printer that was
+/// replugged between jobs is simply found again on the next connect; the
+/// Android permission grant survives replugs when the user ticks "use by
+/// default" (see the USB_DEVICE_ATTACHED filter in AndroidManifest.xml).
 class UsbPrinterTransport extends PrinterTransport {
   UsbPrinterTransport({this.vendorId, this.productId, this.name});
 
@@ -35,6 +30,14 @@ class UsbPrinterTransport extends PrinterTransport {
 
   @override
   Future<void> connect() async {
+    if (UsbPrinterChannel.isSupported) {
+      await UsbPrinterChannel.connect(
+        vendorId: int.tryParse(vendorId ?? ''),
+        productId: int.tryParse(productId ?? ''),
+      );
+      _connected = true;
+      return;
+    }
     _connected = await PrinterManager.instance.connect(
       type: PrinterType.usb,
       model: UsbPrinterInput(
@@ -53,6 +56,10 @@ class UsbPrinterTransport extends PrinterTransport {
     if (!_connected) {
       throw StateError('USB printer is not connected');
     }
+    if (UsbPrinterChannel.isSupported) {
+      await writePaced(bytes, UsbPrinterChannel.write);
+      return;
+    }
     await writePaced(bytes, (chunk) async {
       final ok = await PrinterManager.instance
           .send(type: PrinterType.usb, bytes: chunk);
@@ -66,11 +73,16 @@ class UsbPrinterTransport extends PrinterTransport {
   Future<void> disconnect() async {
     if (!_connected) return;
     await drain();
-    await PrinterManager.instance.disconnect(type: PrinterType.usb);
     _connected = false;
+    if (UsbPrinterChannel.isSupported) {
+      await UsbPrinterChannel.disconnect();
+    } else {
+      await PrinterManager.instance.disconnect(type: PrinterType.usb);
+    }
   }
 
-  /// Discovers connected USB printers (Android / Windows only).
+  /// Discovers connected USB printers via the plugin (Windows only — Android
+  /// uses [UsbPrinterChannel.list]).
   static Stream<PrinterDevice> discover() =>
       PrinterManager.instance.discovery(type: PrinterType.usb);
 }

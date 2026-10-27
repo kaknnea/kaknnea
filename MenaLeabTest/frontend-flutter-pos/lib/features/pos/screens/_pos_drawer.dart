@@ -81,15 +81,13 @@ class _Group {
 
 /// POS navigation drawer. It is opened from the POS app bar or, on every other
 /// page, from [DrawerShell]'s menu icon or an edge swipe. Picking an entry
-/// shows that page and leaves the drawer open.
+/// shows that page and closes the drawer; group headers only expand.
 class PosDrawer extends ConsumerWidget {
   const PosDrawer({super.key});
 
-  /// Show [route] without closing the drawer, so the user can keep browsing.
-  /// Inside [DrawerShell] the shell swaps its page. On the POS screen the shell
-  /// is pushed on top while the POS drawer stays open underneath it (that
-  /// drawer is part of the POS route, not a route of its own), and the shell's
-  /// own drawer starts open to match.
+  /// Show [route] and close the drawer. Inside [DrawerShell] the shell swaps
+  /// its page and closes its own drawer. On the POS screen its drawer is closed
+  /// and the shell is pushed on top.
   static void _go(BuildContext context, String route) {
     final navigator = Navigator.of(context);
     final shell = DrawerShellScope.maybeOf(context);
@@ -97,10 +95,11 @@ class PosDrawer extends ConsumerWidget {
       if (route == 'pos') {
         Scaffold.of(context).closeDrawer();
       } else {
+        Scaffold.of(context).closeDrawer();
         navigator.pushNamed('/$route');
       }
     } else if (route == 'pos') {
-      // Back to POS, then close its drawer, which was left open underneath.
+      // Back to the POS screen (its drawer is already closed).
       Route<dynamic>? first;
       navigator.popUntil((r) {
         if (r.isFirst) first = r;
@@ -163,6 +162,8 @@ class PosDrawer extends ConsumerWidget {
     ]);
     final reports =
         _Group('reports', Icons.trending_up_rounded, l10n.navReports, [
+      // the hub lists every report the user may open (by category); the entries below are shortcuts to the main ones
+      _Entry(Icons.dashboard_customize_rounded, l10n.navReportsHub, 'reports'),
       _Entry(Icons.date_range_rounded, l10n.reportsSalesSummary,
           'report-sales-summary'),
       _Entry(Icons.inventory_rounded, l10n.reportsSalesByItem,
@@ -178,7 +179,7 @@ class PosDrawer extends ConsumerWidget {
           'report-sales-by-modifier'),
       _Entry(Icons.discount_rounded, l10n.reportsDiscounts, 'report-discounts'),
       _Entry(Icons.request_quote_rounded, l10n.reportsTaxes, 'report-taxes'),
-      // Income needs REPORTS_VIEW; anything that shows cost (profit, COGS, purchase cost) needs COST_VIEW.
+      // Income needs the finance view; profit, COGS and purchase cost need the profit view .
       _Entry(Icons.trending_up_rounded, l10n.reportsProfitLossTitle,
           'report-profit-loss'),
       _Entry(Icons.point_of_sale_rounded, l10n.reportsIncomeTitle,
@@ -186,6 +187,11 @@ class PosDrawer extends ConsumerWidget {
       _Entry(Icons.inventory_2_outlined, l10n.reportsCogsTitle, 'report-cogs'),
       _Entry(Icons.local_shipping_outlined, l10n.reportsPurchaseCostTitle,
           'report-purchase-cost'),
+      _Entry(Icons.event_available_outlined, l10n.ownerEodTitle, 'owner-eod'),
+    ]);
+    // Expenses and Other Income are their own menu (they used to sit under Reports)
+    final finance =
+        _Group('finance', Icons.account_balance_wallet_outlined, l10n.navFinance, [
       _Entry(
           Icons.receipt_long_outlined, l10n.financeExpensesTitle, 'expenses'),
       _Entry(
@@ -212,15 +218,22 @@ class PosDrawer extends ConsumerWidget {
       _Entry(Icons.person_add_alt_1_rounded, l10n.posDrawerAddCustomer,
           'add-customer'),
     ]);
-    final tables =
-        _Group('tables', Icons.table_restaurant_rounded, l10n.navTables, [
+    // Held Tickets, Tables and Reservations are one menu: "Dining & Tickets"
+    final dining = _Group('dining', Icons.table_restaurant_rounded, l10n.navDiningTickets, [
+      _Entry(Icons.history_rounded, l10n.posDrawerHeldTickets, 'open-tickets'),
       _Entry(Icons.list_alt_rounded, l10n.posDrawerTableList, 'tables'),
       _Entry(Icons.add_box_outlined, l10n.posDrawerAddTable, 'add-table'),
+      _Entry(Icons.place_outlined, l10n.needsStoreTitle, 'needs-store'),
+      _Entry(Icons.event_seat_rounded, l10n.navReservations, 'reservations'),
     ]);
-    final shifts = _Group('shifts', Icons.schedule_rounded, l10n.navShifts, [
+    final shifts = _Group('shifts', Icons.schedule_rounded, l10n.navShiftsCash, [
       _Entry(Icons.lock_open_rounded, l10n.posDrawerManageShift, 'shifts'),
       _Entry(
           Icons.history_rounded, l10n.posDrawerShiftHistory, 'shift-history'),
+      _Entry(Icons.receipt_long_rounded, l10n.xReportTitle, 'report-x'),
+      _Entry(Icons.lock_clock_rounded, l10n.zReportTitle, 'report-z'),
+      _Entry(Icons.point_of_sale_outlined, l10n.registerDeviceTitle, 'register-device'),
+      _Entry(Icons.store_outlined, l10n.storesRegistersTitle, 'stores-registers'),
     ]);
 
     const gap = SizedBox(height: 8);
@@ -245,24 +258,15 @@ class PosDrawer extends ConsumerWidget {
                       _Entry(Icons.dashboard_rounded, l10n.posDrawerRegister,
                           'pos'),
                     ),
-                  if (shows('open-tickets'))
-                    _NavTile(
-                      _Entry(Icons.history_rounded, l10n.posDrawerHeldTickets,
-                          'open-tickets'),
-                    ),
+                  ..._groupIfAny(dining, shows),
                   ..._groupIfAny(inventory, shows),
                   ..._groupIfAny(receipts, shows),
                   ..._groupIfAny(reports, shows),
+                  ..._groupIfAny(finance, shows),
                   ..._groupIfAny(items, shows),
                   ..._groupIfAny(employees, shows),
                   divider,
                   ..._groupIfAny(customers, shows),
-                  ..._groupIfAny(tables, shows),
-                  if (shows('reservations'))
-                    _NavTile(
-                      _Entry(Icons.event_seat_rounded, l10n.navReservations,
-                          'reservations'),
-                    ),
                   ..._groupIfAny(shifts, shows),
                   divider,
                   if (shows('my-account'))
@@ -274,6 +278,11 @@ class PosDrawer extends ConsumerWidget {
                     _NavTile(
                       _Entry(Icons.settings_outlined, l10n.navSettings,
                           'settings'),
+                    ),
+                  if (shows('store-settings'))
+                    _NavTile(
+                      _Entry(Icons.storefront_outlined, l10n.storeSettingsTitle,
+                          'store-settings'),
                     ),
                   const _LogoutTile(),
                 ],

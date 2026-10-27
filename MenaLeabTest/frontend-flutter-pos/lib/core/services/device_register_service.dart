@@ -33,6 +33,12 @@ class DeviceRegisterService {
     );
   }
 
+  /// `POST /api/registers/{id}/unbind` - frees a register from whichever device holds it
+  /// (needs DEVICE_TERMINATE or DEVICE_TERMINATE_ALL).
+  Future<void> forceUnbindRegister(final int registerId) async {
+    await _api.post<Map<String, dynamic>>('/api/registers/$registerId/unbind');
+  }
+
   /// `DELETE /api/devices/{id}/register`.
   Future<void> unbind(final int deviceId) async {
     await _api.delete<Map<String, dynamic>>('/api/devices/$deviceId/register');

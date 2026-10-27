@@ -20,6 +20,7 @@ import 'core/providers/main_color_provider.dart';
 import 'core/providers/me_provider.dart';
 import 'core/services/approval_coordinator.dart';
 import 'core/widgets/approval_dialog.dart';
+import 'core/providers/store_theme_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
 import 'core/utils/khmer_text_scaler.dart';
@@ -36,9 +37,11 @@ import 'features/pos/screens/customer_management_screen.dart';
 import 'features/pos/screens/open_ticket_page.dart';
 import 'features/pos/screens/order_audit_log_screen.dart';
 import 'features/pos/screens/receipts_screen.dart';
+import 'features/pos/screens/store_settings_screen.dart';
 import 'features/pos/screens/shift_history_screen.dart';
 import 'features/pos/screens/shift_screen.dart';
 import 'features/pos/screens/register_device_screen.dart';
+import 'features/pos/widgets/device_binding_gate.dart';
 import 'features/pos/screens/stores_registers_screen.dart';
 import 'features/pos/screens/table_management_screen.dart';
 import 'features/pos/screens/create_table.dart';
@@ -49,6 +52,7 @@ import 'features/pos/screens/unit_management_screen.dart';
 import 'features/pos/screens/discount_management_screen.dart';
 import 'features/inventory/screens/inventory_hub_screen.dart';
 import 'features/inventory/screens/purchase_orders_screen.dart';
+import 'features/pos/screens/needs_store_screen.dart';
 import 'features/inventory/screens/transfer_orders_screen.dart';
 import 'features/inventory/screens/stock_adjustments_screen.dart';
 import 'features/inventory/screens/inventory_counts_screen.dart';
@@ -58,6 +62,12 @@ import 'features/inventory/screens/inventory_history_screen.dart';
 import 'features/inventory/screens/inventory_valuation_screen.dart';
 import 'features/inventory/screens/inventory_summary_screen.dart';
 import 'features/inventory/screens/daily_purchases_screen.dart';
+import 'features/reports/screens/daily_report_screen.dart';
+import 'features/pos/screens/x_report_screen.dart';
+import 'features/pos/screens/z_report_select_screen.dart';
+import 'features/reports/screens/top_products_screen.dart';
+import 'features/reports/screens/monthly_sales_screen.dart';
+import 'features/reports/screens/stock_movement_screen.dart';
 import 'features/reports/screens/reports_hub_screen.dart';
 import 'features/reports/screens/sales_summary_report_screen.dart';
 import 'features/reports/screens/sales_by_item_screen.dart';
@@ -77,27 +87,47 @@ import 'features/reports/screens/taxes_screen.dart';
 import 'features/pos/services/printing/khmer_pdf_font.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
+import 'core/startup/startup_bootstrap.dart';
+import 'features/finance/screens/owner_eod_screen.dart';
 import 'features/pos/screens/drawer_shell.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await AppConfig.initialize();
-  // OFFLINE: pre-warm the SharedPreferences singleton (it's just a cached
-  // plugin instance under the hood) so every OFFLINE read that happens
-  // during startup — auth_service.dart's session check, cart_provider.dart's
-  // restoreCart(), table_selection_provider.dart's load, etc. — is instant
-  // instead of paying the first-call initialization cost.
-  await SharedPreferences.getInstance();
-  // Printing: both of these cache themselves after the first call anyway
-  // (KhmerPdfFont.loadTheme's static Font fields; esc_pos_utils_plus's own
-  // internal capabilities map) — firing them here, unawaited, moves that
-  // one-time cost to app launch instead of the cashier's first Khmer
-  // print/receipt of the day. Never awaited and never allowed to throw:
-  // printing must still work even if this prewarm fails or is still in
-  // flight when the first real print happens (loadTheme/load() just run
-  // again on demand in that case).
-  unawaited(_prewarmPrinting());
-  runApp(const ProviderScope(child: PosApp()));
+  final log = StartupLog.openNextToExe();
+  log.info('=== KAKNNEA POS startup session ===');
+  log.info('executable: ${Platform.resolvedExecutable}');
+  log.info('os: ${Platform.operatingSystemVersion}');
+  // Every error, even one nobody caught, goes to startup_log.txt (and the app keeps running).
+  await runZonedGuarded<Future<void>>(() async {
+    try {
+      log.step('initializing Flutter engine binding');
+      WidgetsFlutterBinding.ensureInitialized();
+      FlutterError.onError = (final FlutterErrorDetails d) {
+        log.error('Flutter error', d.exception, d.stack);
+        FlutterError.presentError(d);
+      };
+      PlatformDispatcher.instance.onError = (final Object e, final StackTrace s) {
+        log.error('uncaught error', e, s);
+        return true;
+      };
+      log.step('engine binding ready');
+      await StartupBootstrap.step<void>(log, 'AppConfig', AppConfig.initialize);
+      // A settings file damaged by a power cut is moved aside first, so reading it cannot stop the app.
+      await StartupBootstrap.step<void>(log, 'checking the settings file', () => StartupBootstrap.repairPreferences(log));
+      // OFFLINE: pre-warm the SharedPreferences singleton so the reads at startup (session check, cart, table) are instant. If it fails
+      // the app still opens; the screens then read it again on demand.
+      await StartupBootstrap.step<void>(log, 'loading SharedPreferences', SharedPreferences.getInstance);
+      unawaited(_prewarmPrinting());
+      log.step('all pre-frame steps completed');
+      runApp(const ProviderScope(child: PosApp()));
+      log.step('runApp() called, waiting for first frame');
+      WidgetsBinding.instance.addPostFrameCallback((_) => log.step('first frame rendered'));
+    } catch (e, s) {
+      log.error('startup failed', e, s);
+      runApp(StartupBootstrap.errorApp(e, log));
+    }
+  }, (final Object e, final StackTrace s) => log.error('uncaught async error', e, s));
 }
 
 Future<void> _prewarmPrinting() async {
@@ -178,7 +208,8 @@ class PosApp extends ConsumerWidget {
     // build (this widget already rebuilds on provider change via the
     // ref.watch below) keeps PosTheme's mutable field and the provider's
     // persisted state in sync with a single, one-directional write.
-    PosTheme.applyMainColor(ref.watch(mainColorProvider));
+    // The store's own colour (store_theme_provider.dart) wins over the device's choice when the store has set one.
+    PosTheme.applyMainColor(ref.watch(effectiveMainColorProvider));
     final isKhmer = ref.watch(appLanguageProvider).isKhmer;
 
     return MaterialApp(
@@ -213,7 +244,8 @@ class PosApp extends ConsumerWidget {
       ],
       routes: <String, WidgetBuilder>{
         '/login': (context) => const LoginScreen(),
-        '/pos': (final BuildContext context) => const PosScreen(),
+        // The cart and the shift controls stay closed to a device that is not bound to a register (see DeviceBindingGate).
+        '/pos': (final BuildContext context) => const DeviceBindingGate(child: PosScreen()),
       },
       // Every other page opens inside DrawerShell, which gives it the drawer.
       onGenerateRoute: (settings) {
@@ -221,7 +253,7 @@ class PosApp extends ConsumerWidget {
         if (builder == null) return null;
         return PageRouteBuilder<void>(
           settings: settings,
-          // No transition: the shell's drawer starts open over the POS drawer.
+          // No transition: the shell replaces the POS view instantly.
           transitionDuration: Duration.zero,
           reverseTransitionDuration: Duration.zero,
           pageBuilder: (context, _, __) => DrawerShell(
@@ -233,7 +265,7 @@ class PosApp extends ConsumerWidget {
       // home: const PhoneScannerScreen(),
       home: authState.maybeWhen(
         data: (final User? user) =>
-            user != null ? const PosScreen() : const LoginScreen(),
+            user != null ? const DeviceBindingGate(child: PosScreen()) : const LoginScreen(),
         orElse: () => const LoginScreen(),
       ),
     );
@@ -245,6 +277,7 @@ final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
   '/my-account': (final BuildContext context) =>
       const SettingsModulesScreen(deviceOnly: true),
   '/pos-settings': (final BuildContext context) => const PosSettingsScreen(),
+  '/store-settings': (final BuildContext context) => const StoreSettingsScreen(),
   '/register-device': (final BuildContext context) =>
       const RegisterDeviceScreen(),
   '/stores-registers': (final BuildContext context) =>
@@ -257,10 +290,11 @@ final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
   '/receipts': (final BuildContext context) => const ReceiptsScreen(),
   '/order-audit-log': (final BuildContext context) =>
       const OrderAuditLogScreen(),
-  '/shifts': (final BuildContext context) => const ShiftScreen(),
+  '/shifts': (final BuildContext context) => const DeviceBindingGate(child: ShiftScreen()),
   '/shift-history': (final BuildContext context) => const ShiftHistoryScreen(),
   '/tables': (final BuildContext context) => const TableManagementScreen(),
   '/add-table': (final BuildContext context) => const CreateTable(),
+  '/needs-store': (final BuildContext context) => const NeedsStoreScreen(),
   '/reservations': (final BuildContext context) =>
       const ReservationListScreen(),
   // ── Item management (full CRUD) ──
@@ -308,6 +342,13 @@ final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
   '/report-sales-by-payment-type': (final BuildContext context) =>
       const PaymentMixScreen(),
   '/report-receipts': (final BuildContext context) => const SalesReportScreen(),
+  '/report-daily': (final BuildContext context) => const DailyReportScreen(),
+  // the reports that are only reachable through the Reports hub: shell routes too, so the shell store bar is on them
+  '/report-x': (final BuildContext context) => const XReportScreen(),
+  '/report-z': (final BuildContext context) => const ZReportSelectScreen(),
+  '/report-top-products': (final BuildContext context) => const TopProductsScreen(),
+  '/report-monthly': (final BuildContext context) => const MonthlySalesScreen(),
+  '/report-stock-movements': (final BuildContext context) => const StockMovementScreen(),
   '/report-sales-by-modifier': (final BuildContext context) =>
       const SalesByModifierScreen(),
   '/report-discounts': (final BuildContext context) => const DiscountsScreen(),
@@ -316,6 +357,7 @@ final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
   '/report-profit-loss': (final BuildContext context) =>
       const ProfitLossScreen(),
   '/report-income': (final BuildContext context) => const IncomeReportScreen(),
+  '/owner-eod': (final BuildContext context) => const OwnerEodScreen(),
   '/report-cogs': (final BuildContext context) => const CogsReportScreen(),
   '/report-purchase-cost': (final BuildContext context) =>
       const PurchaseCostScreen(),

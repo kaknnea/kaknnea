@@ -7,6 +7,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/inventory_access.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/utils/bilingual.dart';
@@ -331,8 +334,14 @@ class _StockAdjustmentsScreenState
     );
   }
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final state = ref.watch(movementsProvider);
 
     return Scaffold(
@@ -417,7 +426,7 @@ class _StockAdjustmentsScreenState
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
+                      Visibility(visible: _can(InventoryAccess.adjustmentsCreate), child: ElevatedButton.icon(
                         onPressed: _openNewAdjustmentDialog,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -432,7 +441,7 @@ class _StockAdjustmentsScreenState
                           context.l10n.stockAdjustmentsNewButton,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                      ),
+                      )),
                       const Spacer(),
                       SizedBox(
                         width: 260,
@@ -647,7 +656,7 @@ class _StockAdjustmentsScreenState
                     style: const TextStyle(fontSize: 18, color: Colors.black54),
                   ),
                   const SizedBox(height: 28),
-                  ElevatedButton.icon(
+                  Visibility(visible: _can(InventoryAccess.adjustmentsCreate), child: ElevatedButton.icon(
                     onPressed: _openNewAdjustmentDialog,
                     style: ElevatedButton.styleFrom(
                       foregroundColor: Colors.white,
@@ -656,7 +665,7 @@ class _StockAdjustmentsScreenState
                     icon: const Icon(Icons.add),
                     label: Text(context.l10n.stockAdjustmentsNewButton,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
+                  )),
                 ],
               ),
             ),

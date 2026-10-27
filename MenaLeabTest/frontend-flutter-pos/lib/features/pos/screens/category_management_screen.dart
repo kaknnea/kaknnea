@@ -9,6 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/catalog_access.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/product_models.dart';
 import '../providers/category_provider.dart';
@@ -70,8 +73,14 @@ class _CategoryManagementScreenState
     }
   }
 
+  User? _user;
+
+  /// May the signed-in user press this action's button? (see CatalogAccess)
+  bool _can(String action) => CatalogAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     // The shared, cached category list — the same state the sale screen's
     // filter tabs watch, so a create/update here is reflected there too.
     final state = ref.watch(categoriesProvider);
@@ -148,7 +157,7 @@ class _CategoryManagementScreenState
                               ),
                             ),
                             child: ListTile(
-                              onTap: () => _showForm(category: cat),
+                              onTap: _can(CatalogAccess.categoriesEdit) ? () => _showForm(category: cat) : null,
                               leading: Container(
                                 width: 44,
                                 height: 44,
@@ -208,7 +217,7 @@ class _CategoryManagementScreenState
                                   Switch(
                                     value: cat.active,
                                     activeColor: PosTheme.primaryGreen,
-                                    onChanged: (_) => _toggleActive(cat),
+                                    onChanged: _can(CatalogAccess.categoriesEdit) ? (_) => _toggleActive(cat) : null,
                                   ),
                                 ],
                               ),
@@ -217,13 +226,13 @@ class _CategoryManagementScreenState
                         },
                       ),
                     ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: Visibility(visible: _can(CatalogAccess.categoriesCreate), child: FloatingActionButton.extended(
         onPressed: () => _showForm(),
         icon: const Icon(Icons.add),
         label: Text(context.l10n.categoryManagementAddButton),
         backgroundColor: PosTheme.primaryGreen,
         foregroundColor: Colors.white,
-      ),
+      )),
     );
   }
 

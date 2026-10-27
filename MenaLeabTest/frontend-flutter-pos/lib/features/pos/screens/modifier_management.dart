@@ -9,6 +9,9 @@ import '../providers/product_provider.dart';
 import 'create_modifier.dart';
 import 'modifier_product_assignment_screen.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/catalog_access.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/widgets/hover_button_styles.dart';
 import '../../../core/widgets/pos_filter_dropdown.dart';
 import '../../../core/providers/language_provider.dart';
@@ -288,8 +291,14 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
     });
   }
 
+  User? _user;
+
+  /// May the signed-in user press this action's button? (see CatalogAccess)
+  bool _can(String action) => CatalogAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final modifierState = ref.watch(modifiersProvider);
 
     return Scaffold(
@@ -405,7 +414,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  ElevatedButton.icon(
+                  Visibility(visible: _can(CatalogAccess.modifiersCreate), child: ElevatedButton.icon(
                     onPressed: _openCreateModifier,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: PosTheme.primaryGreen,
@@ -419,7 +428,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -488,7 +497,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                   ),
                   child: Row(
                     children: [
-                      ElevatedButton.icon(
+                      Visibility(visible: _can(CatalogAccess.modifiersCreate), child: ElevatedButton.icon(
                         onPressed: _openCreateModifier,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -505,12 +514,12 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
+                      )),
 
                       const SizedBox(width: 12),
 
                       // Delete icon near ADD MODIFIER.
-                      IconButton(
+                      Visibility(visible: _can(CatalogAccess.modifiersDelete), child: IconButton(
                         tooltip: context
                             .l10n.modifierManagementDeleteSelectedTooltip,
                         onPressed: _selectedModifierIds.isEmpty
@@ -541,7 +550,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                         icon: const Icon(
                           Icons.delete_outline,
                         ),
-                      ),
+                      )),
 
                       if (_selectedModifierIds.isNotEmpty) ...[
                         const SizedBox(width: 12),
@@ -737,9 +746,11 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(4),
-                  onTap: () {
-                    _openEditModifier(group);
-                  },
+                  onTap: _can(CatalogAccess.modifiersEdit)
+                      ? () {
+                          _openEditModifier(group);
+                        }
+                      : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: 4,
@@ -784,11 +795,11 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
                   ),
                 ),
               ),
-              IconButton(
+              Visibility(visible: _can(CatalogAccess.modifiersAssign), child: IconButton(
                 tooltip: context.l10n.modifierManagementApplyToProductsTooltip,
                 onPressed: () => _openAssignProducts(group),
                 icon: const Icon(Icons.inventory_2_outlined),
-              ),
+              )),
             ],
           ),
         ),

@@ -6,6 +6,9 @@ import 'package:printing/printing.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/inventory_access.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
@@ -14,8 +17,14 @@ import '../../pos/services/settings_service.dart';
 import '../../reports/models/report_models.dart';
 import '../../reports/widgets/report_filter_bar.dart';
 import '../../reports/widgets/report_skeleton.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../models/daily_purchase_models.dart';
+import '../providers/inventory_store_filter_provider.dart';
+import '../providers/inventory_store_provider.dart';
 import '../services/daily_purchase_service.dart';
+import '../services/inventory_all_stores_service.dart';
+import '../widgets/current_store_line.dart';
+import '../widgets/store_filter_bar.dart';
 import '../services/inventory_report_pdfs.dart';
 import 'daily_purchase_dialog.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
@@ -56,9 +65,21 @@ class _DailyPurchasesScreenState extends ConsumerState<DailyPurchasesScreen> {
       _error = null;
     });
     try {
-      final rows = await ref
-          .read(dailyPurchaseServiceProvider)
-          .list(from: _filter.fromStr, to: _filter.toStr);
+      final List<DailyPurchase> rows;
+      if (ref.read(inventoryAllStoresActiveProvider)) {
+        // "All stores": every store together, read only
+        rows = await ref.read(inventoryAllStoresServiceProvider).allDailyPurchases(from: _filter.fromStr, to: _filter.toStr);
+      } else if (ref.read(canSwitchStoreProvider)) {
+        // a user who can switch stores follows the filter bar's store
+        final storeId = ref.read(inventoryStoreIdProvider);
+        rows = storeId == null
+            ? const <DailyPurchase>[]
+            : await ref
+                .read(inventoryAllStoresServiceProvider)
+                .dailyPurchasesOfStore(from: _filter.fromStr, to: _filter.toStr, storeId: storeId);
+      } else {
+        rows = await ref.read(dailyPurchaseServiceProvider).list(from: _filter.fromStr, to: _filter.toStr);
+      }
       if (!mounted || requestId != _requestId) return;
       setState(() {
         _rows = rows;
@@ -219,9 +240,22 @@ class _DailyPurchasesScreenState extends ConsumerState<DailyPurchasesScreen> {
     }
   }
 
+  User? _user;
+
+  /// Level 3 of the inventory permissions: may the signed-in user press this action's button? (see InventoryAccess)
+  bool _can(String action) => InventoryAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final l10n = context.l10n;
+    // "All stores" (top management's filter bar) is a read-only consolidated list: adding, editing or deleting needs one store.
+    final all = ref.watch(inventoryAllStoresActiveProvider);
+    // The scope changed (all stores on / off, or another store): read the list again.
+    ref.listen<bool>(inventoryAllStoresActiveProvider, (_, __) => _load());
+    ref.listen<int?>(inventoryStoreIdProvider, (prev, next) {
+      if (prev != next) _load();
+    });
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.posDrawerDailyPurchases),
@@ -257,16 +291,18 @@ class _DailyPurchasesScreenState extends ConsumerState<DailyPurchasesScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
+      floatingActionButton: Visibility(visible: _can(InventoryAccess.dailyPurchaseManage), child: FloatingActionButton.extended(
+        onPressed: all ? null : _add,
         icon: const Icon(Icons.add),
         label: Text(l10n.dailyPurchasesAdd),
-      ),
+      )),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
+            const StoreFilterBar(),
+            const CurrentStoreLine(readsAllStores: true),
             ReportFilterBar(
               value: _filter,
               onChanged: _applyFilter,
@@ -384,7 +420,7 @@ class _DailyPurchasesScreenState extends ConsumerState<DailyPurchasesScreen> {
         side: BorderSide(color: PosTheme.borderColorOf(context)),
       ),
       child: ListTile(
-        onTap: () => _edit(r),
+        onTap: ref.watch(inventoryAllStoresActiveProvider) || !_can(InventoryAccess.dailyPurchaseManage) ? null : () => _edit(r),
         title: Text(
           r.itemName,
           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -403,22 +439,26 @@ class _DailyPurchasesScreenState extends ConsumerState<DailyPurchasesScreen> {
               formatAmount(r.totalPrice, cur),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
-            PopupMenuButton<String>(
-              onSelected: (a) => a == 'edit' ? _edit(r) : _delete(r),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text(context.l10n.commonEdit),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text(
-                    context.l10n.commonDelete,
-                    style: const TextStyle(color: PosTheme.errorRed),
-                  ),
-                ),
-              ],
-            ),
+            if (_can(InventoryAccess.dailyPurchaseManage) || _can(InventoryAccess.dailyPurchaseDelete))
+              PopupMenuButton<String>(
+                enabled: !ref.watch(inventoryAllStoresActiveProvider),
+                onSelected: (a) => a == 'edit' ? _edit(r) : _delete(r),
+                itemBuilder: (_) => [
+                  if (_can(InventoryAccess.dailyPurchaseManage))
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text(context.l10n.commonEdit),
+                    ),
+                  if (_can(InventoryAccess.dailyPurchaseDelete))
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(
+                        context.l10n.commonDelete,
+                        style: const TextStyle(color: PosTheme.errorRed),
+                      ),
+                    ),
+                ],
+              ),
           ],
         ),
       ),

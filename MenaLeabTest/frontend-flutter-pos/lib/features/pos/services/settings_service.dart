@@ -7,6 +7,17 @@ class SettingsService {
 
   final ApiService _api;
 
+  /// One store's own settings (`GET /api/settings/stores/{id}`): `{storeId, storeName, fields: {key: {value, inherited, company, effective}}}`.
+  /// This is what a store-level user (a branch manager) works with instead of the company-wide endpoints below.
+  Future<Map<String, dynamic>> getStoreSettings(int storeId) async {
+    return _api.get<Map<String, dynamic>>('/api/settings/stores/$storeId');
+  }
+
+  /// Saves [values] for the store (`PUT /api/settings/stores/{id}`); a blank text puts a value back to "inherit".
+  Future<Map<String, dynamic>> updateStoreSettings(int storeId, Map<String, dynamic> values) async {
+    return _api.put<Map<String, dynamic>>('/api/settings/stores/$storeId', data: {'values': values});
+  }
+
   Future<Map<String, dynamic>> getGeneral() async {
     return _api.get<Map<String, dynamic>>('/api/settings/general');
   }
@@ -25,7 +36,7 @@ class SettingsService {
 
   /// The business identity — name, address, phone — readable by ANY signed-in
   /// user (`isAuthenticated()` on the backend), unlike [getCompanyProfile]
-  /// which requires `PERM_SETTINGS_MANAGE`.
+  /// which requires `PERM_SETTINGS_COMPANY_VIEW`.
   ///
   /// This exists because a cashier printing a bill does not hold that
   /// permission: `/settings/company-profile` came back 403, the failure was
@@ -38,6 +49,13 @@ class SettingsService {
   /// receipt header needs.
   Future<Map<String, dynamic>> getBusinessSettings() async {
     return _api.get<Map<String, dynamic>>('/api/settings/business');
+  }
+
+  /// The receipt header of one STORE (name, address, phone, tax-id line, footer): the store's own values where it has them, the company's
+  /// otherwise - the same `/api/settings/business` answer, asked for a store.
+  Future<Map<String, dynamic>> getStoreBusinessHeader(int storeId) async {
+    return _api.get<Map<String, dynamic>>('/api/settings/business',
+        queryParameters: <String, dynamic>{'storeId': storeId});
   }
 
   Future<Map<String, dynamic>> updateCompanyProfile(

@@ -6,7 +6,10 @@
 // no default store 1, no first store from a list, nothing typed in by the user.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/models/permitted_store.dart';
 import '../../../core/providers/device_register_provider.dart';
+import '../../../core/providers/my_stores_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 
 /// Where the device's store stands. Inventory screens render and request ONLY in [InventoryStoreReady].
 sealed class InventoryStoreContext {
@@ -21,6 +24,12 @@ class InventoryStoreLoading extends InventoryStoreContext {
 /// The backend answered, but this device has no active register and therefore no store.
 class InventoryStoreUnbound extends InventoryStoreContext {
   const InventoryStoreUnbound();
+}
+
+/// This device has no store of its own and the user may use several: they pick one (see [pickedStoreIdProvider]).
+class InventoryStorePick extends InventoryStoreContext {
+  const InventoryStorePick(this.stores);
+  final List<PermittedStore> stores;
 }
 
 /// The device context could not be loaded.
@@ -46,6 +55,13 @@ class InventoryStoreUnavailableException implements Exception {
 
 final Provider<InventoryStoreContext> inventoryStoreProvider =
     Provider<InventoryStoreContext>((ref) {
+  // Top management works in the store chosen in the top-bar switcher, whatever register this device is bound to.
+  final switched = ref.watch(storeContextProvider.select((c) => c.selectedId));
+  if (switched != null && ref.watch(canSwitchStoreProvider)) {
+    final stores = ref.watch(myStoresProvider).valueOrNull;
+    final match = stores?.where((s) => s.id == switched).firstOrNull;
+    if (match != null) return InventoryStoreReady(storeId: match.id, storeName: match.name);
+  }
   final device = ref.watch(deviceRegisterProvider);
   return device.when(
     loading: () => const InventoryStoreLoading(),
@@ -54,7 +70,23 @@ final Provider<InventoryStoreContext> inventoryStoreProvider =
       if (context == null) return const InventoryStoreLoading();
       final storeId = context.storeId;
       if (!context.deviceBound || !context.registerActive || storeId == null) {
-        return const InventoryStoreUnbound();
+        // No device store: the user's own store - their only one (or, in a one-store shop, the only store), else the one they pick.
+        final mine = ref.watch(myStoresProvider);
+        return mine.when(
+          loading: () => const InventoryStoreLoading(),
+          error: (_, __) => const InventoryStoreUnbound(),
+          data: (stores) {
+            if (stores.isEmpty) return const InventoryStoreUnbound();
+            if (stores.length == 1) {
+              return InventoryStoreReady(storeId: stores.single.id, storeName: stores.single.name);
+            }
+            final picked = ref.watch(pickedStoreIdProvider);
+            for (final s in stores) {
+              if (s.id == picked) return InventoryStoreReady(storeId: s.id, storeName: s.name);
+            }
+            return InventoryStorePick(stores);
+          },
+        );
       }
       return InventoryStoreReady(storeId: storeId, storeName: context.storeName);
     },

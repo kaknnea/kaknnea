@@ -16,6 +16,7 @@ class StorePolicy {
     this.enforcementMode,
     this.refundApprovalLimit,
     this.refundApprovalExempt = false,
+    this.allStoresAccess = false,
   });
 
   /// A till user may discount up to this % of the bill without approval.
@@ -33,12 +34,16 @@ class StorePolicy {
   /// True for the OWNER: a refund never needs a second person.
   final bool refundApprovalExempt;
 
+  /// True when the user may use every store: they may edit the company settings (the store settings are always theirs to edit).
+  final bool allStoresAccess;
+
   static StorePolicy fromMe(final Map<String, dynamic> json) => StorePolicy(
         discountLimitPercent: (json['discountLimitPercent'] as num?)?.toDouble(),
         cashEventLimit: (json['cashEventLimit'] as num?)?.toDouble(),
         enforcementMode: json['enforcementMode']?.toString(),
         refundApprovalLimit: (json['refundApprovalLimit'] as num?)?.toDouble(),
         refundApprovalExempt: json['refundApprovalExempt'] == true,
+        allStoresAccess: json['allStoresAccess'] == true,
       );
 }
 

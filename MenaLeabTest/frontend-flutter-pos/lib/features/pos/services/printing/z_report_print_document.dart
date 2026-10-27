@@ -94,7 +94,10 @@ class ZReportPrintDocument {
     final o = report.openItemsAtClose;
 
     return XReportPrintDocument.assembled(
-      businessName: (businessName == null || businessName.trim().isEmpty) ? 'KAKNNEA' : businessName.trim(),
+      // the store's own name (frozen into the report) first; an older report falls back to the name the caller passes
+      businessName: has(report.storeHeader?.businessName)
+          ? report.storeHeader!.businessName!.trim()
+          : (businessName == null || businessName.trim().isEmpty) ? 'KAKNNEA' : businessName.trim(),
       title: l.zReportTitle,
       readOnly: l.zReportFinalTitle,
       footer: '${l.zReportPrintFooter} ${report.reportNumber}',
@@ -102,6 +105,9 @@ class ZReportPrintDocument {
       generatedLabel: l.reportPdfGeneratedLabel,
       pageLabel: l.reportPdfPageLabel,
       header: [
+        if (has(report.storeHeader?.address)) XReportPrintRow(report.storeHeader!.address!, '', false, true),
+        if (has(report.storeHeader?.phone)) XReportPrintRow(report.storeHeader!.phone!, '', false, true),
+        if (has(report.storeHeader?.taxIdLine)) XReportPrintRow(report.storeHeader!.taxIdLine!, '', false, true),
         // The server's number, printed as is.
         XReportPrintRow(l.zReportNumber, report.reportNumber, true),
         XReportPrintRow(l.xReportShiftNumber(s.shiftId.toString())),

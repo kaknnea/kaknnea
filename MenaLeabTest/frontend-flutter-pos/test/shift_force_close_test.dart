@@ -154,7 +154,8 @@ void main() {
     test('access rules reuse the shift-management group and only apply to another cashier\'s shift', () {
       expect(ShiftAccess.canForceClose(_user(['MANAGER'])), isTrue);
       expect(ShiftAccess.canForceClose(_user(['OWNER'])), isTrue);
-      expect(ShiftAccess.canForceClose(_user(['CASHIER'], permissions: ['SHIFT_MANAGE'])), isTrue);
+      expect(ShiftAccess.canForceClose(_user(['CASHIER'], permissions: ['SHIFTS_CURRENT_FORCE_CLOSE'])), isTrue);
+      expect(ShiftAccess.canForceClose(_user(['CASHIER'], permissions: ['SHIFT_MANAGE'])), isFalse, reason: 'purged');
       expect(ShiftAccess.canForceClose(_user(['CASHIER'])), isFalse);
       expect(ShiftAccess.canForceClose(null), isFalse);
       expect(ShiftAccess.isOthersShift(_user(['MANAGER']), _cashierId), isTrue);

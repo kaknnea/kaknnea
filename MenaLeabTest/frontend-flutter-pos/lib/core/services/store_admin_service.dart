@@ -22,7 +22,7 @@ class StoreRecord {
 
 /// Stores and registers: the setup an owner or manager does once (Settings -> Stores & Registers).
 /// The backend is the authority on who may do what (`/api/stores`: PERM_STORE_MANAGE; `/api/registers`:
-/// OWNER, MANAGER, ADMIN, PERM_SHIFT_MANAGE or PERM_SETTINGS_MANAGE); a refused call comes back as an [ApiException].
+/// PERM_SHIFTS_REGISTERS_VIEW / _MANAGE / _BIND_DEVICE); a refused call comes back as an [ApiException].
 class StoreAdminService {
   StoreAdminService(this._api);
   final ApiService _api;
@@ -62,6 +62,13 @@ class StoreAdminService {
       data: <String, dynamic>{if (name != null) 'name': name, if (active != null) 'active': active},
     );
     return RegisterOption.fromJson(json);
+  }
+
+  /// `POST /api/stores/{id}/unbind-all-devices` - frees every device of the store (all or nothing: the server refuses while
+  /// a register of the store has an open or pending shift). Returns how many devices were unbound.
+  Future<int> unbindAllDevices(int storeId) async {
+    final json = await _api.post<Map<String, dynamic>>('/api/stores/$storeId/unbind-all-devices');
+    return (json['unboundCount'] as num?)?.toInt() ?? 0;
   }
 
   static Map<String, dynamic> _storeBody(String name, String? address, String? phone) => <String, dynamic>{

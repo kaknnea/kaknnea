@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/device_register_provider.dart';
+import '../../../core/providers/my_stores_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../providers/inventory_store_filter_provider.dart';
 import '../providers/inventory_store_provider.dart';
 
 /// Shows an inventory screen's content only once this device's store is known.
@@ -12,7 +14,11 @@ import '../providers/inventory_store_provider.dart';
 /// previous store stays visible. When the store becomes ready (or changes) [onStoreReady] runs once, after the frame,
 /// so the screen can load its data for exactly that store.
 class InventoryStoreGate extends ConsumerStatefulWidget {
-  const InventoryStoreGate({super.key, required this.builder, this.onStoreReady});
+  const InventoryStoreGate({super.key, required this.builder, this.onStoreReady, this.readsAllStores = false});
+
+  /// A read-only screen that can show every store (top management's "All stores"): the banner then says so instead of naming one store.
+  /// Never set it on a screen that writes.
+  final bool readsAllStores;
 
   final Widget Function(BuildContext context, InventoryStoreReady store) builder;
   final VoidCallback? onStoreReady;
@@ -36,7 +42,18 @@ class _InventoryStoreGateState extends ConsumerState<InventoryStoreGate> {
       }
       return Column(
         children: [
-          if (store.storeName != null && store.storeName!.trim().isNotEmpty)
+          if (widget.readsAllStores && ref.watch(inventoryAllStoresActiveProvider))
+            Container(
+              width: double.infinity,
+              color: Colors.black.withValues(alpha: 0.04),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Text(
+                context.l10n.inventoryAllStoresReadOnly,
+                key: const ValueKey('inventory-all-stores-banner'),
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            )
+          else if (store.storeName != null && store.storeName!.trim().isNotEmpty)
             Container(
               width: double.infinity,
               color: Colors.black.withValues(alpha: 0.04),
@@ -51,6 +68,33 @@ class _InventoryStoreGateState extends ConsumerState<InventoryStoreGate> {
       );
     }
     _notifiedFor = null; // when the store is back, load again
+    if (store is InventoryStorePick) {
+      // A user with several stores on a device with no store of its own: choose one (never guessed).
+      return Center(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text(context.l10n.storePickerTitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text(context.l10n.storePickerMessage,
+                textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 16),
+            for (final s in store.stores)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton(
+                  key: ValueKey('pick-store-${s.id}'),
+                  onPressed: () => ref.read(pickedStoreIdProvider.notifier).pick(s.id),
+                  child: Text(s.name),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     if (store is InventoryStoreLoading) {
       return const Center(child: CircularProgressIndicator());
     }

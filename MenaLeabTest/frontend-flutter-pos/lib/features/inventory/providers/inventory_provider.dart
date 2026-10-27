@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/inventory_models.dart';
+import '../services/inventory_all_stores_service.dart';
 import '../services/inventory_service.dart';
+import 'inventory_store_filter_provider.dart';
 import 'inventory_store_provider.dart';
 
 // ─────────────────────────────────────────────────────────────
@@ -281,7 +283,9 @@ final inventoryValuationProvider = StateNotifierProvider<
   (ref) {
     final service = ref.watch(inventoryServiceProvider);
     final storeId = ref.watch(inventoryStoreIdProvider); // rebuilt (empty) when the store changes
-    return InventoryValuationNotifier(service, storeId);
+    // "All stores" (top management, chosen in the filter bar): rebuilt (empty) when it is switched on or off. Valuation only reads.
+    final all = ref.watch(inventoryAllStoresActiveProvider);
+    return InventoryValuationNotifier(service, storeId, allStores: all, allStoresService: ref.watch(inventoryAllStoresServiceProvider));
   },
 );
 
@@ -289,17 +293,26 @@ class InventoryValuationNotifier
     extends StateNotifier<AsyncValue<InventoryValuationReport?>> {
   final InventoryService _service;
   final int? _storeId;
+  final bool _allStores;
+  final InventoryAllStoresService? _allStoresService;
 
-  InventoryValuationNotifier(this._service, this._storeId) : super(const AsyncValue.data(null));
+  InventoryValuationNotifier(this._service, this._storeId, {bool allStores = false, InventoryAllStoresService? allStoresService})
+      : _allStores = allStores,
+        _allStoresService = allStoresService,
+        super(const AsyncValue.data(null));
 
   Future<void> loadReport() async {
     final storeId = _storeId;
-    if (storeId == null) return; // no trusted store: nothing is requested
+    final allService = _allStoresService;
+    final all = _allStores && allService != null;
+    if (storeId == null && !all) return; // no trusted store: nothing is requested
     try {
       state = const AsyncValue.loading();
-      final report = await _service.getValuationReport(storeId: storeId);
+      final report = all ? await allService.valuation(allStores: true) : await _service.getValuationReport(storeId: storeId!);
+      if (!mounted) return; // the scope changed while this was loading: a newer notifier owns the screen now
       state = AsyncValue.data(report);
     } catch (e, st) {
+      if (!mounted) return;
       state = AsyncValue.error(e, st);
     }
   }

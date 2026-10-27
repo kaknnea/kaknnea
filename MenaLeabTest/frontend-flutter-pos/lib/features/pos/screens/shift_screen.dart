@@ -16,6 +16,8 @@ import '../models/shift_model.dart';
 import '../models/cash_event_model.dart';
 import '../providers/cash_event_provider.dart';
 import '../providers/shift_provider.dart';
+import '../services/print_service.dart';
+import '../services/shift_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
@@ -215,9 +217,11 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      // Cash in / cash out need CASH_EVENT; closing needs SHIFT_CLOSE (one's own shift) or SHIFT_MANAGE (anyone's).
-                      if (ShiftAccess.canRecordCashEvents(me))
+                      // Cash in needs SHIFTS_CASH_IN, cash out SHIFTS_CASH_OUT (the legacy CASH_EVENT opens both); closing needs
+                      // SHIFTS_CURRENT_CLOSE (one's own shift) or SHIFTS_CURRENT_FORCE_CLOSE (anyone's).
+                      if (ShiftAccess.canCashIn(me))
                       OutlinedButton.icon(
+                        key: const ValueKey('shift-cash-in'),
                         style: _outlinedHoverStyle,
                         onPressed: () => _showCashEventDialog(
                           context,
@@ -227,8 +231,9 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         icon: const Icon(Icons.add_circle_outline),
                         label: Text(context.l10n.shiftScreenCashIn),
                       ),
-                      if (ShiftAccess.canRecordCashEvents(me))
+                      if (ShiftAccess.canCashOut(me))
                       OutlinedButton.icon(
+                        key: const ValueKey('shift-cash-out'),
                         style: _outlinedHoverStyle,
                         onPressed: () => _showCashEventDialog(
                           context,
@@ -561,6 +566,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                                     : force
                                         ? this.context.l10n.shiftForceCloseDone
                                         : this.context.l10n.shiftScreenClosedOk),
+                                // A shift waiting for approval has no Z Report yet; a closed one prints it from here.
+                                duration: closed.isPendingApproval ? const Duration(seconds: 4) : const Duration(seconds: 12),
+                                action: closed.isPendingApproval
+                                    ? null
+                                    : SnackBarAction(
+                                        key: const ValueKey('close-shift-print-z'),
+                                        label: this.context.l10n.shiftScreenPrintZReport,
+                                        onPressed: () => _printClosedShiftZReport(closed.id),
+                                      ),
                               ),
                             );
                           }
@@ -613,6 +627,22 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     );
     debounce?.cancel();
     passCtl.clear(); // the manager's password does not outlive the dialog
+  }
+
+  /// Prints the stored Z Report of the shift that was just closed on the 80mm thermal printer, without leaving this screen.
+  /// One press is one job (no automatic retry); a failure is shown and the report is never changed.
+  Future<void> _printClosedShiftZReport(int shiftId) async {
+    if (!mounted) return;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final report = await ref.read(shiftServiceProvider).getZReport(shiftId);
+      if (!mounted) return;
+      await ref.read(printServiceProvider).printZReportThermal(context, report);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.printerPrintSuccess)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.xReportPrintFailed(e.toString()))));
+    }
   }
 
   /// The server refused the manager's credentials or the missing reason - nothing about the shift itself.

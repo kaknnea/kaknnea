@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/providers/me_provider.dart';
 import 'package:frontend_flutter_pos/core/models/auth_models.dart';
 import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
@@ -23,11 +24,11 @@ final _l10n = AppLocalizationsEn();
 PermissionModel _p(int id, String name) => PermissionModel(id: id, name: name, description: '$name description');
 
 final _permissions = [
-  _p(1, 'POS_SALE'),
+  _p(1, 'VOID_SALE'),
   _p(2, 'CASH_EVENT'),
-  _p(3, 'SHIFT_MANAGE'),
-  _p(4, 'SETTINGS_MANAGE'),
-  _p(5, 'ROLE_MANAGE'),
+  _p(3, 'HELD_TICKET_RELEASE'),
+  _p(4, 'SETTINGS_TAX_MANAGE'),
+  _p(5, 'ROLES_VIEW'),
 ];
 
 RoleModel _role(int id, String name, List<PermissionModel> p) => RoleModel(id: id, name: name, permissions: p);
@@ -89,7 +90,13 @@ Future<void> _pumpScreen(WidgetTester tester, Widget screen, List<Override> over
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
-    overrides: [apiServiceProvider.overrideWithValue(_deadApi()), ...overrides],
+    key: UniqueKey(), // a fresh container each pump (one test pumps several callers)
+    // the signed-in user: an owner, who holds every permission, unless a test sends its own (a later override wins)
+    overrides: [
+      apiServiceProvider.overrideWithValue(_deadApi()),
+      currentUserProvider.overrideWithValue(const User(id: 9, email: 'owner@kaknnea.local', fullName: 'Owner', roles: ['OWNER'], permissions: kOwnerPermissions)),
+      ...overrides,
+    ],
     child: MaterialApp(
       locale: const Locale('en'),
       localizationsDelegates: testLocalizationsDelegates,
@@ -109,6 +116,38 @@ bool _switchEnabled(WidgetTester tester, String permission) =>
     tester.widget<SwitchListTile>(find.byKey(ValueKey('permission-switch-$permission'))).onChanged != null;
 
 void main() {
+  group('role screen: its buttons follow the V198 rights', () {
+    testWidgets('ROLES_VIEW alone: the roles are listed, the editor is read only with its own reason, and there is no History button', (tester) async {
+      final roles = _FakeRoles(access: _ownerAccess);
+      await _pumpScreen(tester, const RoleManagementScreen(), [
+        roleServiceProvider.overrideWithValue(roles),
+        currentUserProvider.overrideWithValue(const User(id: 8, email: 'v@k', fullName: 'V', roles: ['X'], permissions: ['ROLES_VIEW'])),
+      ]);
+      expect(find.byKey(const ValueKey('role-audit-button')), findsNothing);
+      await _openRole(tester, 'MANAGER');
+      expect(find.text(_l10n.roleEditNeedsPermission), findsOneWidget);
+      expect(_switchEnabled(tester, 'VOID_SALE'), isFalse);
+      expect(find.byKey(const ValueKey('role-editor-save')), findsNothing);
+    });
+
+    testWidgets('ROLES_PERMISSIONS_EDIT edits; ROLES_AUDIT_VIEW alone brings the History button', (tester) async {
+      for (final permissions in [const ['ROLES_VIEW', 'ROLES_PERMISSIONS_EDIT'], const ['ROLES_PERMISSIONS_EDIT']]) {
+        await _pumpScreen(tester, const RoleManagementScreen(), [
+          roleServiceProvider.overrideWithValue(_FakeRoles(access: _ownerAccess)),
+          currentUserProvider.overrideWithValue(User(id: 8, email: 'e@k', fullName: 'E', roles: const ['X'], permissions: permissions)),
+        ]);
+        await _openRole(tester, 'MANAGER');
+        expect(_switchEnabled(tester, 'VOID_SALE'), isTrue, reason: '$permissions');
+        expect(find.text(_l10n.roleEditNeedsPermission), findsNothing);
+      }
+      await _pumpScreen(tester, const RoleManagementScreen(), [
+        roleServiceProvider.overrideWithValue(_FakeRoles(access: _ownerAccess)),
+        currentUserProvider.overrideWithValue(const User(id: 8, email: 'a@k', fullName: 'A', roles: ['X'], permissions: ['ROLES_VIEW', 'ROLES_AUDIT_VIEW'])),
+      ]);
+      expect(find.byKey(const ValueKey('role-audit-button')), findsOneWidget);
+    });
+  });
+
   group('role screen: OWNER is locked', () {
     testWidgets('the OWNER row says read only; its editor shows every switch but none can move, and there is no Save', (tester) async {
       final roles = _FakeRoles(access: _ownerAccess);
@@ -137,7 +176,18 @@ void main() {
       await _openRole(tester, 'SYSTEM_ADMIN');
       expect(find.text(_l10n.roleOwnerOnlyEdit), findsOneWidget);
       expect(find.byKey(const ValueKey('role-editor-save')), findsNothing);
-      expect(_switchEnabled(tester, 'SETTINGS_MANAGE'), isFalse);
+      expect(_switchEnabled(tester, 'SETTINGS_TAX_MANAGE'), isFalse);
+    });
+
+    testWidgets('a branch manager (nothing editable) sees every role read only, with the Top Management explanation and no Save', (tester) async {
+      final roles = _FakeRoles(access: const RoleAccess(editable: {}, assignable: {'CASHIER'}, known: true));
+      await _pumpScreen(tester, const RoleManagementScreen(), [roleServiceProvider.overrideWithValue(roles)]);
+      expect(find.byKey(const ValueKey('role-locked-MANAGER')), findsOneWidget);
+      expect(find.byKey(const ValueKey('role-locked-CASHIER')), findsOneWidget);
+      await _openRole(tester, 'CASHIER');
+      expect(find.text(_l10n.roleTopManagementOnlyEdit), findsOneWidget);
+      expect(find.byKey(const ValueKey('role-editor-save')), findsNothing);
+      expect(_switchEnabled(tester, 'VOID_SALE'), isFalse);
     });
 
     testWidgets('an owner CAN edit SYSTEM_ADMIN', (tester) async {
@@ -163,12 +213,12 @@ void main() {
       final mgmtY = tester.getTopLeft(find.byKey(const ValueKey('permission-group-management'))).dy;
       final bothY = tester.getTopLeft(find.byKey(const ValueKey('permission-group-both'))).dy;
       expect(saleY < mgmtY && mgmtY < bothY, isTrue);
-      // CASH_EVENT is a sale permission, SETTINGS_MANAGE management, SHIFT_MANAGE both
+      // CASH_EVENT is a sale permission, SETTINGS_TAX_MANAGE management, HELD_TICKET_RELEASE both
       expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-CASH_EVENT'))).dy, lessThan(mgmtY));
-      expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-SETTINGS_MANAGE'))).dy, greaterThan(mgmtY));
-      expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-SHIFT_MANAGE'))).dy, greaterThan(bothY));
+      expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-SETTINGS_TAX_MANAGE'))).dy, greaterThan(mgmtY));
+      expect(tester.getTopLeft(find.byKey(const ValueKey('permission-switch-HELD_TICKET_RELEASE'))).dy, greaterThan(bothY));
 
-      expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('permission-switch-POS_SALE'))).value, isTrue);
+      expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('permission-switch-VOID_SALE'))).value, isTrue);
       expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('permission-switch-CASH_EVENT'))).value, isFalse);
       await tester.tap(find.byKey(const ValueKey('permission-switch-CASH_EVENT')));
       await tester.enterText(find.byKey(const ValueKey('role-editor-reason')), 'cashier needs cash events');
@@ -178,7 +228,7 @@ void main() {
 
       expect(roles.saved, hasLength(1));
       expect(roles.saved.single.$1, 4);
-      expect(roles.saved.single.$2.toSet(), {'POS_SALE', 'CASH_EVENT'});
+      expect(roles.saved.single.$2.toSet(), {'VOID_SALE', 'CASH_EVENT'});
       expect(roles.saved.single.$3, 'cashier needs cash events');
       expect(find.byKey(const ValueKey('role-editor-save')), findsNothing, reason: 'the editor closed');
       expect(find.text(_l10n.roleSaved), findsOneWidget);
@@ -191,7 +241,7 @@ void main() {
       );
       await _pumpScreen(tester, const RoleManagementScreen(), [roleServiceProvider.overrideWithValue(roles)]);
       await _openRole(tester, 'MANAGER');
-      await tester.tap(find.byKey(const ValueKey('permission-switch-SHIFT_MANAGE')));
+      await tester.tap(find.byKey(const ValueKey('permission-switch-HELD_TICKET_RELEASE')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('role-editor-save')));
       await tester.pumpAndSettle();
@@ -218,12 +268,12 @@ void main() {
       final roles = _FakeRoles(access: _ownerAccess, audit: [
         RoleAuditEntry(id: 3, action: 'GRANT', createdAt: DateTime(2026, 10, 18, 9, 30), roleName: 'CASHIER', permission: 'CASH_EVENT', changedBy: 'owner@kaknnea.local', reason: 'needs it'),
         RoleAuditEntry(id: 2, action: 'ASSIGN_ROLE', createdAt: DateTime(2026, 10, 17, 9, 0), roleName: 'MANAGER', userEmail: 'cara@kaknnea.local', changedBy: 'owner@kaknnea.local'),
-        RoleAuditEntry(id: 1, action: 'REVOKE', createdAt: DateTime(2026, 10, 16, 9, 0), roleName: 'MANAGER', permission: 'SHIFT_MANAGE', changedBy: 'owner@kaknnea.local'),
+        RoleAuditEntry(id: 1, action: 'REVOKE', createdAt: DateTime(2026, 10, 16, 9, 0), roleName: 'MANAGER', permission: 'HELD_TICKET_RELEASE', changedBy: 'owner@kaknnea.local'),
       ]);
       await _pumpScreen(tester, const RoleAuditScreen(), [roleServiceProvider.overrideWithValue(roles)]);
       expect(find.text(_l10n.roleAuditGrant('CASH_EVENT', 'CASHIER')), findsOneWidget);
       expect(find.text(_l10n.roleAuditAssign('cara@kaknnea.local', 'MANAGER')), findsOneWidget);
-      expect(find.text(_l10n.roleAuditRevoke('SHIFT_MANAGE', 'MANAGER')), findsOneWidget);
+      expect(find.text(_l10n.roleAuditRevoke('HELD_TICKET_RELEASE', 'MANAGER')), findsOneWidget);
       expect(find.textContaining('owner@kaknnea.local'), findsNWidgets(3));
       expect(find.textContaining('needs it'), findsOneWidget);
     });
@@ -249,6 +299,8 @@ void main() {
           roleServiceProvider.overrideWithValue(_FakeRoles(access: access)),
           userAccountServiceProvider.overrideWithValue(users),
           currentUserProvider.overrideWithValue(caller),
+          // the store half of the dialog is Top Management's: the all-stores flag plus USERS_STORES_MANAGE
+          storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
         ]);
 
     final sysAdmin = User(id: 50, email: 'sysadmin@kaknnea.local', fullName: 'Sys Admin', roles: const ['SYSTEM_ADMIN'], permissions: kSystemAdminPermissions);
@@ -313,9 +365,57 @@ void main() {
       expect(tester.widget<IconButton>(find.byKey(const ValueKey('change-role-3'))).onPressed, isNull);
     });
 
-    testWidgets('without ROLE_MANAGE the change-role buttons are not there at all', (tester) async {
-      await pumpUsers(tester, User(id: 60, email: 'x@k', fullName: 'X', roles: const ['MANAGER'], permissions: const ['USERS_MANAGE']), _sysAdminAccess);
-      expect(find.byKey(const ValueKey('change-role-3')), findsNothing);
+    testWidgets('without a role or store right the change-role buttons are not there at all (V198: USERS_ROLE_ASSIGN / USERS_STORES_MANAGE)', (tester) async {
+      await pumpUsers(tester, User(id: 60, email: 'x@k', fullName: 'X', roles: const ['MANAGER'], permissions: const ['USERS_VIEW', 'USERS_CREATE', 'ROLE_MANAGE', 'USERS_MANAGE']), _sysAdminAccess);
+      expect(find.byKey(const ValueKey('change-role-3')), findsNothing, reason: 'the purged ROLE_MANAGE / USERS_MANAGE change no role'); 
+    });
+
+    testWidgets('USERS_ROLE_ASSIGN alone opens the dialog with the role picker', (tester) async {
+      await pumpUsers(tester, User(id: 60, email: 'x@k', fullName: 'X', roles: const ['MANAGER'], permissions: const ['USERS_VIEW', 'USERS_ROLE_ASSIGN']), _sysAdminAccess);
+      expect(tester.widget<IconButton>(find.byKey(const ValueKey('change-role-3'))).onPressed, isNotNull);
+      await tester.tap(find.byKey(const ValueKey('change-role-3')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('change-role-dropdown')), findsOneWidget);
+    });
+
+    testWidgets('USERS_STORES_MANAGE alone may not change a role: the dialog is for the stores only, with no role picker', (tester) async {
+      await pumpUsers(tester, User(id: 60, email: 'x@k', fullName: 'X', roles: const ['MANAGER'], permissions: const ['USERS_VIEW', 'USERS_STORES_MANAGE']), _sysAdminAccess);
+      expect(tester.widget<IconButton>(find.byKey(const ValueKey('change-role-3'))).onPressed, isNotNull);
+      await tester.tap(find.byKey(const ValueKey('change-role-3')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('change-role-dialog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('change-role-dropdown')), findsNothing);
+    });
+
+    testWidgets('the per-user permissions icon, the Add User button and the status switch each follow their own right', (tester) async {
+      Future<void> pumpAs(List<String> permissions) => pumpUsers(
+          tester, User(id: 60, email: 'x@k', fullName: 'X', roles: const ['MANAGER'], permissions: permissions), _sysAdminAccess);
+      Switch firstSwitch() => tester.widget<Switch>(find.byType(Switch).first);
+
+      await pumpAs(const ['USERS_VIEW']);
+      expect(find.byKey(const ValueKey('user-add')), findsNothing);
+      expect(find.byKey(const ValueKey('user-permissions-3')), findsNothing);
+      expect(firstSwitch().onChanged, isNull, reason: 'the status switch is read only without USERS_STATUS_MANAGE');
+
+      await pumpAs(const ['USERS_VIEW', 'USERS_CREATE']);
+      expect(find.byKey(const ValueKey('user-add')), findsOneWidget);
+      expect(find.byKey(const ValueKey('user-permissions-3')), findsNothing);
+      expect(firstSwitch().onChanged, isNull);
+
+      await pumpAs(const ['USERS_VIEW', 'USERS_PERMISSIONS_MANAGE', 'USERS_STATUS_MANAGE']);
+      expect(find.byKey(const ValueKey('user-add')), findsNothing);
+      expect(find.byKey(const ValueKey('user-permissions-3')), findsOneWidget);
+      expect(firstSwitch().onChanged, isNotNull);
+
+      await pumpAs(const ['USERS_VIEW', 'USERS_CREATE', 'USERS_PERMISSIONS_MANAGE', 'USERS_STATUS_MANAGE']);
+      expect(find.byKey(const ValueKey('user-add')), findsOneWidget);
+      expect(find.byKey(const ValueKey('user-permissions-3')), findsOneWidget);
+      expect(firstSwitch().onChanged, isNotNull);
+
+      await pumpAs(const ['USERS_VIEW', 'USERS_MANAGE']);
+      expect(find.byKey(const ValueKey('user-add')), findsNothing, reason: 'USERS_MANAGE was purged');
+      expect(find.byKey(const ValueKey('user-permissions-3')), findsNothing);
+      expect(firstSwitch().onChanged, isNull);
     });
   });
 }

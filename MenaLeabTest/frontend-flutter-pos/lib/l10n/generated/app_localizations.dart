@@ -7416,6 +7416,36 @@ abstract class AppLocalizations {
   /// **'Could not load the register information.'**
   String get registerDeviceLoadFailed;
 
+  /// No description provided for @registerDeviceForceUnbind.
+  ///
+  /// In en, this message translates to:
+  /// **'Force Unbind'**
+  String get registerDeviceForceUnbind;
+
+  /// No description provided for @registerDeviceForceUnbinding.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbinding...'**
+  String get registerDeviceForceUnbinding;
+
+  /// No description provided for @registerDeviceForceUnbindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Force unbind the other device?'**
+  String get registerDeviceForceUnbindTitle;
+
+  /// No description provided for @registerDeviceForceUnbindBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The POS device that currently holds this Register will lose it and must be assigned a Register again. This POS will then be assigned to the Register.'**
+  String get registerDeviceForceUnbindBody;
+
+  /// No description provided for @registerDeviceForceUnbindAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Force Unbind'**
+  String get registerDeviceForceUnbindAction;
+
   /// No description provided for @shiftScreenCashier.
   ///
   /// In en, this message translates to:
@@ -7493,6 +7523,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent for manager approval. The register stays locked until a manager decides.'**
   String get shiftScreenCloseSentForApproval;
+
+  /// No description provided for @shiftScreenPrintZReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Print Z Report'**
+  String get shiftScreenPrintZReport;
 
   /// No description provided for @shiftScreenClosedOk.
   ///
@@ -13003,6 +13039,42 @@ abstract class AppLocalizations {
   /// **'Could not save: {detail}'**
   String storesRegistersSaveFailed(String detail);
 
+  /// No description provided for @storesRegistersUnbindAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind all devices'**
+  String get storesRegistersUnbindAll;
+
+  /// No description provided for @storesRegistersUnbindAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind all devices in {store}?'**
+  String storesRegistersUnbindAllTitle(String store);
+
+  /// No description provided for @storesRegistersUnbindAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every POS device in this store will lose its register and must be assigned one again before it can sell. This cannot be undone.\n\nIt is refused, and nothing is unbound, while any register in this store has an open shift or one waiting for manager approval. Close or approve those shifts first.'**
+  String get storesRegistersUnbindAllBody;
+
+  /// No description provided for @storesRegistersUnbindAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind all'**
+  String get storesRegistersUnbindAllAction;
+
+  /// No description provided for @storesRegistersUnbindAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices unbound: {count}'**
+  String storesRegistersUnbindAllDone(int count);
+
+  /// No description provided for @storesRegistersUnbindAllFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not unbind devices: {detail}'**
+  String storesRegistersUnbindAllFailed(String detail);
+
   /// No description provided for @approvalDialogTitle.
   ///
   /// In en, this message translates to:
@@ -13428,6 +13500,1926 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'By {user}, approved by {approver}'**
   String receiptVoidedBy(String user, String approver);
+
+  /// No description provided for @storePickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a store'**
+  String get storePickerTitle;
+
+  /// No description provided for @storePickerMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the store you are working in. Stock and reports are for this store.'**
+  String get storePickerMessage;
+
+  /// No description provided for @needsStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a store'**
+  String get needsStoreTitle;
+
+  /// No description provided for @needsStoreIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These were created before their store was known. Choose a store for each one; nothing here is ever voided automatically.'**
+  String get needsStoreIntro;
+
+  /// No description provided for @needsStoreTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Open tickets'**
+  String get needsStoreTickets;
+
+  /// No description provided for @needsStoreTables.
+  ///
+  /// In en, this message translates to:
+  /// **'Tables'**
+  String get needsStoreTables;
+
+  /// No description provided for @needsStoreReservations.
+  ///
+  /// In en, this message translates to:
+  /// **'Reservations'**
+  String get needsStoreReservations;
+
+  /// No description provided for @needsStoreEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needs a store.'**
+  String get needsStoreEmpty;
+
+  /// No description provided for @needsStoreAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign store'**
+  String get needsStoreAssign;
+
+  /// No description provided for @needsStoreChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a store'**
+  String get needsStoreChoose;
+
+  /// No description provided for @needsStoreAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Store assigned'**
+  String get needsStoreAssigned;
+
+  /// No description provided for @needsStoreOverdueHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h without a store'**
+  String needsStoreOverdueHours(int hours);
+
+  /// No description provided for @needsStoreAssignHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign to this store'**
+  String get needsStoreAssignHere;
+
+  /// No description provided for @needsStoreLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the list.'**
+  String get needsStoreLoadFailed;
+
+  /// No description provided for @storeSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company & store settings'**
+  String get storeSettingsTitle;
+
+  /// No description provided for @storeSettingsCompanySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get storeSettingsCompanySection;
+
+  /// No description provided for @storeSettingsCompanyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'These values apply to every store that has not set its own.'**
+  String get storeSettingsCompanyHint;
+
+  /// No description provided for @storeSettingsThisStore.
+  ///
+  /// In en, this message translates to:
+  /// **'This store: {name}'**
+  String storeSettingsThisStore(String name);
+
+  /// No description provided for @storeSettingsInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Company value: {value}'**
+  String storeSettingsInherited(String value);
+
+  /// No description provided for @storeSettingsOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'This store\'s own value'**
+  String get storeSettingsOwn;
+
+  /// No description provided for @storeSettingsUseCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Use company value'**
+  String get storeSettingsUseCompany;
+
+  /// No description provided for @storeSettingsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get storeSettingsSave;
+
+  /// No description provided for @storeSettingsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get storeSettingsSaved;
+
+  /// No description provided for @storeSettingsChooseStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the store you are working in first.'**
+  String get storeSettingsChooseStore;
+
+  /// No description provided for @storeSettingsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load or save the settings.'**
+  String get storeSettingsLoadFailed;
+
+  /// No description provided for @storeSettingsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get storeSettingsOn;
+
+  /// No description provided for @storeSettingsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get storeSettingsOff;
+
+  /// No description provided for @storeSettingDiscountLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount without approval (%)'**
+  String get storeSettingDiscountLimit;
+
+  /// No description provided for @storeSettingCashOutLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash-out without approval'**
+  String get storeSettingCashOutLimit;
+
+  /// No description provided for @storeSettingRefundLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash refund without approval'**
+  String get storeSettingRefundLimit;
+
+  /// No description provided for @storeSettingAlertHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours before an unplaced ticket is highlighted'**
+  String get storeSettingAlertHours;
+
+  /// No description provided for @storeSettingStaleTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes before an abandoned held ticket is released'**
+  String get storeSettingStaleTimeout;
+
+  /// No description provided for @storeSettingRequireShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Require an open shift for sales'**
+  String get storeSettingRequireShift;
+
+  /// No description provided for @storeSettingDisplayName.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: shop name'**
+  String get storeSettingDisplayName;
+
+  /// No description provided for @storeSettingAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: address'**
+  String get storeSettingAddress;
+
+  /// No description provided for @storeSettingPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: phone'**
+  String get storeSettingPhone;
+
+  /// No description provided for @storeSettingTaxIdLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: tax id line'**
+  String get storeSettingTaxIdLine;
+
+  /// No description provided for @storeSettingFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: footer text'**
+  String get storeSettingFooter;
+
+  /// No description provided for @settingsLimitsMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval limits are company settings. Change them in Company & store settings.'**
+  String get settingsLimitsMoved;
+
+  /// No description provided for @storeSettingInvoicePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Document number prefix'**
+  String get storeSettingInvoicePrefix;
+
+  /// No description provided for @storeSettingInvoicePrefixHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. A- gives A-00001. Only new documents use it; documents already issued keep their numbers.'**
+  String get storeSettingInvoicePrefixHint;
+
+  /// No description provided for @storeSettingsNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get storeSettingsNotSet;
+
+  /// No description provided for @storeSettingsNotSetPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set (standard number format)'**
+  String get storeSettingsNotSetPrefix;
+
+  /// No description provided for @financeStoreField.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get financeStoreField;
+
+  /// No description provided for @financeCompanyWideOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Company-wide (not allocated)'**
+  String get financeCompanyWideOption;
+
+  /// No description provided for @reportStoreLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Store: {name}'**
+  String reportStoreLine(String name);
+
+  /// No description provided for @reportCompanyWideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company-wide (not allocated)'**
+  String get reportCompanyWideTitle;
+
+  /// No description provided for @reportByStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'By store'**
+  String get reportByStoreTitle;
+
+  /// No description provided for @dailyCloseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Store daily close'**
+  String get dailyCloseTitle;
+
+  /// No description provided for @dailyCloseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dailyCloseDate;
+
+  /// No description provided for @dailyCloseShifts.
+  ///
+  /// In en, this message translates to:
+  /// **'Shifts closed'**
+  String get dailyCloseShifts;
+
+  /// No description provided for @dailyCloseZReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Z Reports'**
+  String get dailyCloseZReports;
+
+  /// No description provided for @dailyCloseVoids.
+  ///
+  /// In en, this message translates to:
+  /// **'Voids'**
+  String get dailyCloseVoids;
+
+  /// No description provided for @dailyCloseNoShifts.
+  ///
+  /// In en, this message translates to:
+  /// **'No shift was closed on this day.'**
+  String get dailyCloseNoShifts;
+
+  /// No description provided for @dailyCloseLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the daily close.'**
+  String get dailyCloseLoadFailed;
+
+  /// No description provided for @dailyCloseNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Added up from the Z Reports of this store\'s shifts'**
+  String get dailyCloseNote;
+
+  /// No description provided for @dailyCloseAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get dailyCloseAddress;
+
+  /// No description provided for @dailyClosePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get dailyClosePhone;
+
+  /// No description provided for @settingsCatAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My account'**
+  String get settingsCatAccountTitle;
+
+  /// No description provided for @settingsCatAccountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile, password and sign-out'**
+  String get settingsCatAccountSubtitle;
+
+  /// No description provided for @settingsCatGeneralTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsCatGeneralTitle;
+
+  /// No description provided for @settingsCatGeneralSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, default currency, shifts and appearance'**
+  String get settingsCatGeneralSubtitle;
+
+  /// No description provided for @settingsCatBusinessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Business & Tax'**
+  String get settingsCatBusinessTitle;
+
+  /// No description provided for @settingsCatBusinessSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company profile, logo, contact details and tax'**
+  String get settingsCatBusinessSubtitle;
+
+  /// No description provided for @settingsCatPaymentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments & Currency'**
+  String get settingsCatPaymentsTitle;
+
+  /// No description provided for @settingsCatPaymentsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment methods, currencies and exchange rates'**
+  String get settingsCatPaymentsSubtitle;
+
+  /// No description provided for @settingsCatHardwareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Printers & Hardware'**
+  String get settingsCatHardwareTitle;
+
+  /// No description provided for @settingsCatHardwareSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt printers (USB, Bluetooth, Wi-Fi), paper size and test print'**
+  String get settingsCatHardwareSubtitle;
+
+  /// No description provided for @settingsCatNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network & Sync'**
+  String get settingsCatNetworkTitle;
+
+  /// No description provided for @settingsCatNetworkSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing server address for customer and kitchen screens'**
+  String get settingsCatNetworkSubtitle;
+
+  /// No description provided for @settingsCatPosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'POS, Stores & Rewards'**
+  String get settingsCatPosTitle;
+
+  /// No description provided for @settingsCatPosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'POS options, register devices, stores and rewards'**
+  String get settingsCatPosSubtitle;
+
+  /// No description provided for @storeContextSelectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a store'**
+  String get storeContextSelectTitle;
+
+  /// No description provided for @storeSwitcherAllStores.
+  ///
+  /// In en, this message translates to:
+  /// **'All stores'**
+  String get storeSwitcherAllStores;
+
+  /// No description provided for @storeBadgeFixedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Store is fixed for your account'**
+  String get storeBadgeFixedTooltip;
+
+  /// No description provided for @ownerEodTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner end of day'**
+  String get ownerEodTitle;
+
+  /// No description provided for @ownerEodRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run end of day'**
+  String get ownerEodRun;
+
+  /// No description provided for @ownerEodRunConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the end of day for {date}? This saves the day\'s figures.'**
+  String ownerEodRunConfirm(String date);
+
+  /// No description provided for @ownerEodRunDone.
+  ///
+  /// In en, this message translates to:
+  /// **'End of day saved'**
+  String get ownerEodRunDone;
+
+  /// No description provided for @ownerEodDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get ownerEodDate;
+
+  /// No description provided for @ownerEodNetSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Net sales'**
+  String get ownerEodNetSales;
+
+  /// No description provided for @ownerEodCashCollected.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash collected'**
+  String get ownerEodCashCollected;
+
+  /// No description provided for @ownerEodNewCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'New credit'**
+  String get ownerEodNewCredit;
+
+  /// No description provided for @ownerEodArBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Receivables balance'**
+  String get ownerEodArBalance;
+
+  /// No description provided for @ownerEodOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue over 30 days'**
+  String get ownerEodOverdue;
+
+  /// No description provided for @ownerEodSalesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales'**
+  String get ownerEodSalesCount;
+
+  /// No description provided for @ownerEodPaymentsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments'**
+  String get ownerEodPaymentsCount;
+
+  /// No description provided for @ownerEodCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected by payment method'**
+  String get ownerEodCollections;
+
+  /// No description provided for @ownerEodAging.
+  ///
+  /// In en, this message translates to:
+  /// **'Receivables aging'**
+  String get ownerEodAging;
+
+  /// No description provided for @ownerEodCustomerCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer credit'**
+  String get ownerEodCustomerCredit;
+
+  /// No description provided for @ownerEodInvoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Open invoices'**
+  String get ownerEodInvoices;
+
+  /// No description provided for @ownerEodSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved end of day'**
+  String get ownerEodSnapshot;
+
+  /// No description provided for @ownerEodLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live figures (not yet run)'**
+  String get ownerEodLive;
+
+  /// No description provided for @ownerEodNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing for this day'**
+  String get ownerEodNoData;
+
+  /// No description provided for @ownerEodInvoiceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} invoices'**
+  String ownerEodInvoiceCount(String count);
+
+  /// No description provided for @ownerEodDaysOutstanding.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days'**
+  String ownerEodDaysOutstanding(String days);
+
+  /// No description provided for @terminalStoreMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal is bound to {terminalStore}. Cannot process checkout for {activeStore}.'**
+  String terminalStoreMismatch(String terminalStore, String activeStore);
+
+  /// No description provided for @storeSwitchDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Cart?'**
+  String get storeSwitchDiscardTitle;
+
+  /// No description provided for @storeSwitchDiscardMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching stores will clear the current cart items. Do you want to proceed?'**
+  String get storeSwitchDiscardMessage;
+
+  /// No description provided for @storeSwitchDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard & Switch'**
+  String get storeSwitchDiscardConfirm;
+
+  /// No description provided for @createEmployeeAddNewPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new position…'**
+  String get createEmployeeAddNewPosition;
+
+  /// No description provided for @createEmployeeAddNewDepartment.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new department…'**
+  String get createEmployeeAddNewDepartment;
+
+  /// No description provided for @createEmployeeNewPositionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New position'**
+  String get createEmployeeNewPositionTitle;
+
+  /// No description provided for @createEmployeeNewDepartmentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New department'**
+  String get createEmployeeNewDepartmentTitle;
+
+  /// No description provided for @createEmployeePositionDepartmentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Department (optional)'**
+  String get createEmployeePositionDepartmentLabel;
+
+  /// No description provided for @storeAssignmentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Store Assignment'**
+  String get storeAssignmentLabel;
+
+  /// No description provided for @storeAssignmentChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a store'**
+  String get storeAssignmentChoose;
+
+  /// No description provided for @storeAssignmentNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No store'**
+  String get storeAssignmentNone;
+
+  /// No description provided for @storeAssignmentSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but the store assignment failed: {error}'**
+  String storeAssignmentSaveFailed(String error);
+
+  /// No description provided for @employeeAssignedStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned Store: {name}'**
+  String employeeAssignedStore(String name);
+
+  /// No description provided for @storeSettingThemeColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Color'**
+  String get storeSettingThemeColor;
+
+  /// No description provided for @storeSettingColorCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get storeSettingColorCustom;
+
+  /// No description provided for @storeSettingColorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hex colour, e.g. #00897B'**
+  String get storeSettingColorHint;
+
+  /// No description provided for @storeSettingColorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a colour like #00897B (six hex digits).'**
+  String get storeSettingColorInvalid;
+
+  /// No description provided for @storeSettingColorTeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get storeSettingColorTeal;
+
+  /// No description provided for @storeSettingColorBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get storeSettingColorBlue;
+
+  /// No description provided for @storeSettingColorRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get storeSettingColorRed;
+
+  /// No description provided for @storeSettingColorOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get storeSettingColorOrange;
+
+  /// No description provided for @storeSettingColorPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get storeSettingColorPurple;
+
+  /// No description provided for @storeSettingColorDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get storeSettingColorDark;
+
+  /// No description provided for @settingsCatStoreProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Store profile'**
+  String get settingsCatStoreProfileTitle;
+
+  /// No description provided for @settingsCatStoreProfileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, address, phone and tax line printed for your store'**
+  String get settingsCatStoreProfileSubtitle;
+
+  /// No description provided for @settingsStoreProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Store profile'**
+  String get settingsStoreProfile;
+
+  /// No description provided for @settingsStoreOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings apply to your store only: {name}'**
+  String settingsStoreOnlyHint(String name);
+
+  /// No description provided for @settingsNoStoreForSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'No store is assigned to this account or device, so there is nothing to configure.'**
+  String get settingsNoStoreForSettings;
+
+  /// No description provided for @userPermissionsButtonTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get userPermissionsButtonTooltip;
+
+  /// No description provided for @userPermissionsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions - {name}'**
+  String userPermissionsDialogTitle(String name);
+
+  /// No description provided for @userPermissionsRoleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Role: {roles}. You can only give permissions you have yourself.'**
+  String userPermissionsRoleHint(String roles);
+
+  /// No description provided for @userPermissionsNoneToGive.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no permissions to give.'**
+  String get userPermissionsNoneToGive;
+
+  /// No description provided for @userPermissionsGroupSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Till & service'**
+  String get userPermissionsGroupSale;
+
+  /// No description provided for @userPermissionsGroupManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Management'**
+  String get userPermissionsGroupManagement;
+
+  /// No description provided for @userPermissionsFromRole.
+  ///
+  /// In en, this message translates to:
+  /// **'From role'**
+  String get userPermissionsFromRole;
+
+  /// No description provided for @roleTopManagementOnlyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Only Top Management can modify global role templates. Please assign individual user permissions instead.'**
+  String get roleTopManagementOnlyEdit;
+
+  /// No description provided for @inventoryAllStoresReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'All stores - read only. Pick one store to create or change anything.'**
+  String get inventoryAllStoresReadOnly;
+
+  /// No description provided for @permRecommendedFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended for {roles}'**
+  String permRecommendedFor(String roles);
+
+  /// No description provided for @permInvPurchasesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and edit purchase orders (submit, send, close)'**
+  String get permInvPurchasesCreate;
+
+  /// No description provided for @permInvPurchasesApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve purchase orders'**
+  String get permInvPurchasesApprove;
+
+  /// No description provided for @permInvPurchasesCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel purchase orders'**
+  String get permInvPurchasesCancel;
+
+  /// No description provided for @permInvPurchasesReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive goods'**
+  String get permInvPurchasesReceive;
+
+  /// No description provided for @permInvPurchasesReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Return goods to a supplier'**
+  String get permInvPurchasesReturn;
+
+  /// No description provided for @permInvTransfersCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create transfers'**
+  String get permInvTransfersCreate;
+
+  /// No description provided for @permInvTransfersComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete transfers'**
+  String get permInvTransfersComplete;
+
+  /// No description provided for @permInvTransfersCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel transfers'**
+  String get permInvTransfersCancel;
+
+  /// No description provided for @permInvAdjustmentsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create adjustments'**
+  String get permInvAdjustmentsCreate;
+
+  /// No description provided for @permInvAdjustmentsStockIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add stock directly (stock-in)'**
+  String get permInvAdjustmentsStockIn;
+
+  /// No description provided for @permInvAdjustmentsConvert.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert products'**
+  String get permInvAdjustmentsConvert;
+
+  /// No description provided for @permInvCountsStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a count'**
+  String get permInvCountsStart;
+
+  /// No description provided for @permInvCountsEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter counted quantities'**
+  String get permInvCountsEnter;
+
+  /// No description provided for @permInvCountsPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a count'**
+  String get permInvCountsPost;
+
+  /// No description provided for @permInvProductionRecipeManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage recipes'**
+  String get permInvProductionRecipeManage;
+
+  /// No description provided for @permInvProductionCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create production orders'**
+  String get permInvProductionCreate;
+
+  /// No description provided for @permInvProductionStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start production orders'**
+  String get permInvProductionStart;
+
+  /// No description provided for @permInvProductionComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete production orders'**
+  String get permInvProductionComplete;
+
+  /// No description provided for @permInvProductionCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel production orders'**
+  String get permInvProductionCancel;
+
+  /// No description provided for @permInvSuppliersManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and edit suppliers'**
+  String get permInvSuppliersManage;
+
+  /// No description provided for @permInvSuppliersDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete suppliers'**
+  String get permInvSuppliersDelete;
+
+  /// No description provided for @permInvDailyPurchaseManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and edit daily purchases'**
+  String get permInvDailyPurchaseManage;
+
+  /// No description provided for @permInvDailyPurchaseDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete daily purchases'**
+  String get permInvDailyPurchaseDelete;
+
+  /// No description provided for @permCatalogItemsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Item'**
+  String get permCatalogItemsCreate;
+
+  /// No description provided for @permCatalogItemsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Item'**
+  String get permCatalogItemsEdit;
+
+  /// No description provided for @permCatalogItemsCostAdjust.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust Cost'**
+  String get permCatalogItemsCostAdjust;
+
+  /// No description provided for @permCatalogItemsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Item'**
+  String get permCatalogItemsDelete;
+
+  /// No description provided for @permCatalogCategoriesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Category'**
+  String get permCatalogCategoriesCreate;
+
+  /// No description provided for @permCatalogCategoriesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Category'**
+  String get permCatalogCategoriesEdit;
+
+  /// No description provided for @permCatalogModifiersCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Modifier'**
+  String get permCatalogModifiersCreate;
+
+  /// No description provided for @permCatalogModifiersEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Modifier'**
+  String get permCatalogModifiersEdit;
+
+  /// No description provided for @permCatalogModifiersDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Modifier'**
+  String get permCatalogModifiersDelete;
+
+  /// No description provided for @permCatalogModifiersAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Modifiers to Items'**
+  String get permCatalogModifiersAssign;
+
+  /// No description provided for @permCatalogUnitsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Unit'**
+  String get permCatalogUnitsCreate;
+
+  /// No description provided for @permCatalogUnitsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Unit (and switch on / off)'**
+  String get permCatalogUnitsEdit;
+
+  /// No description provided for @permCatalogDiscountsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Discount'**
+  String get permCatalogDiscountsCreate;
+
+  /// No description provided for @permCatalogDiscountsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Discount'**
+  String get permCatalogDiscountsEdit;
+
+  /// No description provided for @permCatalogDiscountsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Discount'**
+  String get permCatalogDiscountsDelete;
+
+  /// No description provided for @permCatalogPriceLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Price Lists'**
+  String get permCatalogPriceLists;
+
+  /// No description provided for @permCatalogPriceListsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Price Lists'**
+  String get permCatalogPriceListsManage;
+
+  /// No description provided for @permRoleCashiers.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashiers'**
+  String get permRoleCashiers;
+
+  /// No description provided for @permRoleManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Managers'**
+  String get permRoleManagers;
+
+  /// No description provided for @permRoleAccountants.
+  ///
+  /// In en, this message translates to:
+  /// **'Accountants'**
+  String get permRoleAccountants;
+
+  /// No description provided for @permRoleOwners.
+  ///
+  /// In en, this message translates to:
+  /// **'Owners'**
+  String get permRoleOwners;
+
+  /// No description provided for @permOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens: {items}'**
+  String permOpens(String items);
+
+  /// No description provided for @permGroupOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other permissions'**
+  String get permGroupOther;
+
+  /// No description provided for @permPaymentProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Take payments'**
+  String get permPaymentProcess;
+
+  /// No description provided for @permDiscountApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Give discounts at the till'**
+  String get permDiscountApply;
+
+  /// No description provided for @permDiscountOverLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Give discounts above the limit'**
+  String get permDiscountOverLimit;
+
+  /// No description provided for @permPriceOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Change a price at the till'**
+  String get permPriceOverride;
+
+  /// No description provided for @permVoidSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Void a sale'**
+  String get permVoidSale;
+
+  /// No description provided for @permRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund a sale'**
+  String get permRefund;
+
+  /// No description provided for @permHeldTicketRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Release a held ticket'**
+  String get permHeldTicketRelease;
+
+  /// No description provided for @permKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen and waiter orders'**
+  String get permKitchen;
+
+  /// No description provided for @permDiningView.
+  ///
+  /// In en, this message translates to:
+  /// **'See dining sessions'**
+  String get permDiningView;
+
+  /// No description provided for @permDiningManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage dining sessions'**
+  String get permDiningManage;
+
+  /// No description provided for @permExpenseManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and edit expenses and other income'**
+  String get permExpenseManage;
+
+  /// No description provided for @permExpenseApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve expenses and other income'**
+  String get permExpenseApprove;
+
+  /// No description provided for @permEmployeeManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and edit employees'**
+  String get permEmployeeManage;
+
+  /// No description provided for @permPayrollView.
+  ///
+  /// In en, this message translates to:
+  /// **'See payroll'**
+  String get permPayrollView;
+
+  /// No description provided for @permPayrollManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Create, approve and pay payroll runs'**
+  String get permPayrollManage;
+
+  /// No description provided for @permCustomerCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer credit'**
+  String get permCustomerCredit;
+
+  /// No description provided for @permReservationManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and change reservations'**
+  String get permReservationManage;
+
+  /// No description provided for @permShiftOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a shift'**
+  String get permShiftOpen;
+
+  /// No description provided for @permShiftClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close your own shift'**
+  String get permShiftClose;
+
+  /// No description provided for @permCashEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash in and cash out'**
+  String get permCashEvent;
+
+  /// No description provided for @permGroupPosSales.
+  ///
+  /// In en, this message translates to:
+  /// **'POS & Sales'**
+  String get permGroupPosSales;
+
+  /// No description provided for @permPosRegisterSell.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell'**
+  String get permPosRegisterSell;
+
+  /// No description provided for @permPosRegisterPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay'**
+  String get permPosRegisterPay;
+
+  /// No description provided for @permPosRegisterPayLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Later'**
+  String get permPosRegisterPayLater;
+
+  /// No description provided for @permPosRegisterDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount'**
+  String get permPosRegisterDiscount;
+
+  /// No description provided for @permPosRegisterDiscountOverLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount Over Limit'**
+  String get permPosRegisterDiscountOverLimit;
+
+  /// No description provided for @permPosRegisterPriceOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Price Override'**
+  String get permPosRegisterPriceOverride;
+
+  /// No description provided for @permPosReceiptsViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View All Stores'**
+  String get permPosReceiptsViewAll;
+
+  /// No description provided for @permPosReceiptsReprintAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Reprint Any Date'**
+  String get permPosReceiptsReprintAny;
+
+  /// No description provided for @permPosReceiptsRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get permPosReceiptsRefund;
+
+  /// No description provided for @permPosReceiptsRefundApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund Approver'**
+  String get permPosReceiptsRefundApprove;
+
+  /// No description provided for @permPosReceiptsVoid.
+  ///
+  /// In en, this message translates to:
+  /// **'Void'**
+  String get permPosReceiptsVoid;
+
+  /// No description provided for @permPosReceiptsRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get permPosReceiptsRestore;
+
+  /// No description provided for @navDiningTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Dining & Tickets'**
+  String get navDiningTickets;
+
+  /// No description provided for @permDiningKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen'**
+  String get permDiningKitchen;
+
+  /// No description provided for @permDiningTablesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit / Status'**
+  String get permDiningTablesEdit;
+
+  /// No description provided for @permDiningTablesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get permDiningTablesDelete;
+
+  /// No description provided for @permDiningTablesQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate QR'**
+  String get permDiningTablesQr;
+
+  /// No description provided for @permDiningTablesQrRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate QR'**
+  String get permDiningTablesQrRegenerate;
+
+  /// No description provided for @permDiningTablesAssignStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Store'**
+  String get permDiningTablesAssignStore;
+
+  /// No description provided for @permDiningReservationsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get permDiningReservationsCreate;
+
+  /// No description provided for @permDiningReservationsArrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrive / Seat'**
+  String get permDiningReservationsArrive;
+
+  /// No description provided for @permDiningReservationsCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel / No-show'**
+  String get permDiningReservationsCancel;
+
+  /// No description provided for @permDiningTicketsRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Release Stuck Ticket'**
+  String get permDiningTicketsRelease;
+
+  /// No description provided for @permDiningTicketsVoid.
+  ///
+  /// In en, this message translates to:
+  /// **'Void'**
+  String get permDiningTicketsVoid;
+
+  /// No description provided for @permDiningTicketsMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Table'**
+  String get permDiningTicketsMove;
+
+  /// No description provided for @permDiningTicketsSplitMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Split / Merge'**
+  String get permDiningTicketsSplitMerge;
+
+  /// No description provided for @permDiningTicketsCloseSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Session'**
+  String get permDiningTicketsCloseSession;
+
+  /// No description provided for @permDiningKitchenSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Kitchen'**
+  String get permDiningKitchenSend;
+
+  /// No description provided for @permDiningKitchenOperate.
+  ///
+  /// In en, this message translates to:
+  /// **'Operate / Bump'**
+  String get permDiningKitchenOperate;
+
+  /// No description provided for @permDiningKitchenCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get permDiningKitchenCancel;
+
+  /// No description provided for @permDiningKitchenDeliver.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Delivered'**
+  String get permDiningKitchenDeliver;
+
+  /// No description provided for @navShiftsCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Shifts & Cash'**
+  String get navShiftsCash;
+
+  /// No description provided for @permShiftsCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Shift'**
+  String get permShiftsCurrent;
+
+  /// No description provided for @permShiftsCurrentOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Shift'**
+  String get permShiftsCurrentOpen;
+
+  /// No description provided for @permShiftsCurrentClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Own Shift'**
+  String get permShiftsCurrentClose;
+
+  /// No description provided for @permShiftsCurrentForceClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Force Close Others'**
+  String get permShiftsCurrentForceClose;
+
+  /// No description provided for @permShiftsVarianceApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve Variances'**
+  String get permShiftsVarianceApprove;
+
+  /// No description provided for @permShiftsCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Events'**
+  String get permShiftsCash;
+
+  /// No description provided for @permShiftsCashIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash In / Paid In'**
+  String get permShiftsCashIn;
+
+  /// No description provided for @permShiftsCashOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Out / Paid Out'**
+  String get permShiftsCashOut;
+
+  /// No description provided for @permShiftsCashOutOverLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Out Over Limit'**
+  String get permShiftsCashOutOverLimit;
+
+  /// No description provided for @permShiftsCashOpenDrawer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Drawer'**
+  String get permShiftsCashOpenDrawer;
+
+  /// No description provided for @permShiftsReportsViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View All Cashiers'**
+  String get permShiftsReportsViewAll;
+
+  /// No description provided for @permShiftsZreportDailyClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Store Daily Close'**
+  String get permShiftsZreportDailyClose;
+
+  /// No description provided for @permShiftsRegisters.
+  ///
+  /// In en, this message translates to:
+  /// **'Registers & Devices'**
+  String get permShiftsRegisters;
+
+  /// No description provided for @permShiftsRegistersManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Registers'**
+  String get permShiftsRegistersManage;
+
+  /// No description provided for @permShiftsRegistersBindDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Bind Devices'**
+  String get permShiftsRegistersBindDevice;
+
+  /// No description provided for @permSettingsStoreValues.
+  ///
+  /// In en, this message translates to:
+  /// **'Store Values & Limits'**
+  String get permSettingsStoreValues;
+
+  /// No description provided for @permSettingsGeneralManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change General Settings'**
+  String get permSettingsGeneralManage;
+
+  /// No description provided for @permSettingsCompanyManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Company Profile'**
+  String get permSettingsCompanyManage;
+
+  /// No description provided for @permSettingsTaxManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Tax Settings'**
+  String get permSettingsTaxManage;
+
+  /// No description provided for @permSettingsPaymentMethodsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Payment Methods'**
+  String get permSettingsPaymentMethodsManage;
+
+  /// No description provided for @permSettingsCurrenciesManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Currencies'**
+  String get permSettingsCurrenciesManage;
+
+  /// No description provided for @permSettingsCurrenciesRateManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Exchange Rates'**
+  String get permSettingsCurrenciesRateManage;
+
+  /// No description provided for @permSettingsPrintersManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Printer Settings'**
+  String get permSettingsPrintersManage;
+
+  /// No description provided for @permSettingsPosManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change POS Settings'**
+  String get permSettingsPosManage;
+
+  /// No description provided for @permSettingsPosSecurityManage.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN, Discount Reason & Presets'**
+  String get permSettingsPosSecurityManage;
+
+  /// No description provided for @permSettingsStoreManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Store Values'**
+  String get permSettingsStoreManage;
+
+  /// No description provided for @permSettingsCompanyDefaultsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Company Defaults'**
+  String get permSettingsCompanyDefaultsManage;
+
+  /// No description provided for @permSettingsLimitsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Approval Limits'**
+  String get permSettingsLimitsManage;
+
+  /// No description provided for @settingsNoPermissionToChange.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to change this.'**
+  String get settingsNoPermissionToChange;
+
+  /// No description provided for @permGroupCustomersLoyalty.
+  ///
+  /// In en, this message translates to:
+  /// **'Customers & Loyalty'**
+  String get permGroupCustomersLoyalty;
+
+  /// No description provided for @permCustomersCreditAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Accounts'**
+  String get permCustomersCreditAccounts;
+
+  /// No description provided for @permCustomersLoyaltyPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyalty Points'**
+  String get permCustomersLoyaltyPoints;
+
+  /// No description provided for @permCustomersListEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Customer'**
+  String get permCustomersListEdit;
+
+  /// No description provided for @permCustomersListDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Customer'**
+  String get permCustomersListDelete;
+
+  /// No description provided for @permCustomersCreditLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Limit'**
+  String get permCustomersCreditLimit;
+
+  /// No description provided for @permCustomersCreditHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Hold'**
+  String get permCustomersCreditHold;
+
+  /// No description provided for @permCustomersCreditCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect Payment'**
+  String get permCustomersCreditCollect;
+
+  /// No description provided for @permCustomersCreditOpeningBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Balance'**
+  String get permCustomersCreditOpeningBalance;
+
+  /// No description provided for @permCustomersCreditAdjust.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit/Debit Notes'**
+  String get permCustomersCreditAdjust;
+
+  /// No description provided for @permCustomersLoyaltyAdjustPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust Points'**
+  String get permCustomersLoyaltyAdjustPoints;
+
+  /// No description provided for @permCustomersRewardsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Rewards'**
+  String get permCustomersRewardsManage;
+
+  /// No description provided for @customerManagementCreditHoldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit hold'**
+  String get customerManagementCreditHoldLabel;
+
+  /// No description provided for @customerManagementCreditHoldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks new credit sales for this customer'**
+  String get customerManagementCreditHoldHint;
+
+  /// No description provided for @navReportsHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports Hub'**
+  String get navReportsHub;
+
+  /// No description provided for @permReportsDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Reports'**
+  String get permReportsDaily;
+
+  /// No description provided for @permReportsSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales Reports'**
+  String get permReportsSales;
+
+  /// No description provided for @permReportsStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff Reports'**
+  String get permReportsStaff;
+
+  /// No description provided for @permReportsTaxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Taxes'**
+  String get permReportsTaxes;
+
+  /// No description provided for @permReportsInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'Inventory Reports'**
+  String get permReportsInventory;
+
+  /// No description provided for @permReportsFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance Reports'**
+  String get permReportsFinance;
+
+  /// No description provided for @permReportsProfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Profit & Cost'**
+  String get permReportsProfit;
+
+  /// No description provided for @permReportsAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit'**
+  String get permReportsAudit;
+
+  /// No description provided for @permReportsExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get permReportsExport;
+
+  /// No description provided for @navFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get navFinance;
+
+  /// No description provided for @permFinanceExpensesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Expense'**
+  String get permFinanceExpensesCreate;
+
+  /// No description provided for @permFinanceExpensesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Expense'**
+  String get permFinanceExpensesEdit;
+
+  /// No description provided for @permFinanceExpensesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Expense'**
+  String get permFinanceExpensesDelete;
+
+  /// No description provided for @permFinanceExpensesApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve Expense'**
+  String get permFinanceExpensesApprove;
+
+  /// No description provided for @permFinanceIncomeCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Income'**
+  String get permFinanceIncomeCreate;
+
+  /// No description provided for @permFinanceIncomeEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Income'**
+  String get permFinanceIncomeEdit;
+
+  /// No description provided for @permFinanceIncomeDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Income'**
+  String get permFinanceIncomeDelete;
+
+  /// No description provided for @permFinanceIncomeApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve Income'**
+  String get permFinanceIncomeApprove;
+
+  /// No description provided for @permFinanceCategoriesManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Categories'**
+  String get permFinanceCategoriesManage;
+
+  /// No description provided for @permGroupEmployeesIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Employees & Identity'**
+  String get permGroupEmployeesIdentity;
+
+  /// No description provided for @permHrEmployeesSalaryView.
+  ///
+  /// In en, this message translates to:
+  /// **'See Salary'**
+  String get permHrEmployeesSalaryView;
+
+  /// No description provided for @permHrEmployeesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Employee'**
+  String get permHrEmployeesCreate;
+
+  /// No description provided for @permHrEmployeesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Employee'**
+  String get permHrEmployeesEdit;
+
+  /// No description provided for @permHrEmployeesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Employee'**
+  String get permHrEmployeesDelete;
+
+  /// No description provided for @permHrPositionsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Positions'**
+  String get permHrPositionsManage;
+
+  /// No description provided for @permHrDepartmentsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Departments'**
+  String get permHrDepartmentsManage;
+
+  /// No description provided for @permUsersCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add User'**
+  String get permUsersCreate;
+
+  /// No description provided for @permUsersStatusManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable / Disable User'**
+  String get permUsersStatusManage;
+
+  /// No description provided for @permUsersRoleAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Roles'**
+  String get permUsersRoleAssign;
+
+  /// No description provided for @permUsersPermissionsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit User Permissions'**
+  String get permUsersPermissionsManage;
+
+  /// No description provided for @permUsersStoresManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Stores'**
+  String get permUsersStoresManage;
+
+  /// No description provided for @permRolesPermissionsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Role Permissions'**
+  String get permRolesPermissionsEdit;
+
+  /// No description provided for @permRolesGrantAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant All Permissions'**
+  String get permRolesGrantAll;
+
+  /// No description provided for @permRolesAuditView.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit Log'**
+  String get permRolesAuditView;
+
+  /// No description provided for @roleEditNeedsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to edit role permissions.'**
+  String get roleEditNeedsPermission;
+
+  /// No description provided for @deviceGateUnboundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Not Bound'**
+  String get deviceGateUnboundTitle;
+
+  /// No description provided for @deviceGateUnboundBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This POS device is not assigned to a register yet. Assign it to a register before selling or opening a shift.'**
+  String get deviceGateUnboundBody;
+
+  /// No description provided for @deviceGateOpenSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Register & POS Device'**
+  String get deviceGateOpenSetup;
+
+  /// No description provided for @deviceGateNotRegisteredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device not registered'**
+  String get deviceGateNotRegisteredTitle;
+
+  /// No description provided for @deviceGateNotRegisteredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is not registered to a POS terminal. Please ask a manager.'**
+  String get deviceGateNotRegisteredBody;
+
+  /// No description provided for @deviceGateRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get deviceGateRefresh;
+
+  /// No description provided for @deviceGateLoadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check this device\'s register. Check the connection and try again.'**
+  String get deviceGateLoadFailedBody;
 }
 
 class _AppLocalizationsDelegate

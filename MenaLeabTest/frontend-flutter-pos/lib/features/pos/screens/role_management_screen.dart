@@ -7,9 +7,11 @@ import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/features/pos/models/role_model.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/role_provider.dart';
 
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/user_access.dart';
 import '../models/permission_groups.dart';
 import 'role_audit_screen.dart';
 
@@ -57,7 +59,13 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
   /// always locked because it holds every permission by design.
   String? _lockReason(RoleModel role) {
     if (role.name == 'OWNER') return context.l10n.roleLockedOwner;
-    if (!ref.read(roleProvider).access.canEdit(role.name)) return context.l10n.roleOwnerOnlyEdit;
+    // editing a role's permissions is its own right (ROLES_PERMISSIONS_EDIT); without it the editor opens read-only
+    if (!UserAccess.canEditRolePermissions(ref.read(currentUserProvider))) return context.l10n.roleEditNeedsPermission;
+    final access = ref.read(roleProvider).access;
+    if (!access.canEdit(role.name)) {
+      // nothing at all is editable: a branch manager, who gives staff individual permissions instead of editing shared templates
+      return access.known && access.editable.isEmpty ? context.l10n.roleTopManagementOnlyEdit : context.l10n.roleOwnerOnlyEdit;
+    }
     return null;
   }
 
@@ -246,6 +254,7 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
         title: Text(context.l10n.roleManagementScreenTitle),
         elevation: 0.5,
         actions: [
+          if (UserAccess.canViewRoleAudit(ref.watch(currentUserProvider)))
           IconButton(
             key: const ValueKey('role-audit-button'),
             icon: const Icon(Icons.history),

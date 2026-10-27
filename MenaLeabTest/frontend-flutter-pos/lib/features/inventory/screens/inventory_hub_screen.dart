@@ -11,11 +11,14 @@ import '../../../core/services/printing/a4_report_pdf.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/widgets/print_font_scale_control.dart';
 import '../../pos/models/product_models.dart';
 import '../../pos/providers/product_provider.dart';
 import '../../pos/services/demo_product_service.dart';
 import '../../pos/services/settings_service.dart';
+import '../widgets/stock_levels_by_store.dart';
+import '../widgets/store_filter_bar.dart';
 
 class InventoryHubScreen extends ConsumerStatefulWidget {
   const InventoryHubScreen({super.key});
@@ -133,13 +136,18 @@ class _InventoryHubScreenState extends ConsumerState<InventoryHubScreen> {
     final lowStockCount =
         products.where((p) => p.isLowOnStock).length;
     final outOfStockCount = products.where((p) => p.isOutOfStockNow).length;
+    // Top management reads stock by store (every store, or the one picked in the filter bar); everyone else keeps the catalog view.
+    final byStore = ref.watch(canSwitchStoreProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.inventoryHubTitle),
         actions: [
-          const PrintFontScaleControl(),
-          if (_generatingPdf)
+          // The print / PDF report is the catalog of the caller's own store, which would not match the store rows on screen.
+          if (!byStore) const PrintFontScaleControl(),
+          if (byStore)
+            const SizedBox.shrink()
+          else if (_generatingPdf)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: SizedBox(
@@ -162,7 +170,14 @@ class _InventoryHubScreenState extends ConsumerState<InventoryHubScreen> {
           ],
         ],
       ),
-      body: Column(
+      body: byStore
+          ? const Column(
+              children: [
+                StoreFilterBar(),
+                Expanded(child: StockLevelsByStore()),
+              ],
+            )
+          : Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),

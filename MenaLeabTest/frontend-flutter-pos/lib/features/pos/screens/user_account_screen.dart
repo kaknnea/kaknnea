@@ -9,10 +9,18 @@ import 'package:frontend_flutter_pos/features/pos/providers/role_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/user_account_provider.dart';
 
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/my_stores_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/l10n_extensions.dart';
-import '../../../core/utils/permissions.dart';
+import '../../../core/services/store_admin_service.dart';
+import '../../../core/utils/user_access.dart';
+import '../services/user_account_service.dart';
+import '../services/user_store_service.dart';
+import '../utils/role_limits.dart';
+import '../widgets/store_assignment_field.dart';
+import '../widgets/user_permissions_dialog.dart';
 
 class UserAccountScreen extends ConsumerStatefulWidget {
   const UserAccountScreen({super.key});
@@ -28,6 +36,12 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   int _currentPage = 0;
   bool _hasLoadedOnce = false;
 
+  // Each user's store(s) (memberships). Not available when the caller may not read them (needs USERS_STORES_MANAGE): then no badge and
+  // no store section are shown.
+  List<StoreRecord> _stores = const [];
+  Map<int, Set<int>> _memberships = const {};
+  bool _storesAvailable = false;
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +50,42 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
       await ref.read(roleProvider.notifier).load();
       if (mounted) setState(() => _hasLoadedOnce = true);
     });
+  }
+
+  /// Loads the stores and every listed user's active store ids (a few requests at a time).
+  Future<void> _loadStores(List<UserAccountResponse> users) async {
+    final service = ref.read(userStoreServiceProvider);
+    try {
+      final stores = await service.listStores();
+      final memberships = await service.activeStoreIdsFor(users.map((u) => u.id));
+      if (!mounted) return;
+      setState(() {
+        _stores = stores;
+        _memberships = memberships;
+        _storesAvailable = users.isEmpty || memberships.isNotEmpty;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _storesAvailable = false);
+    }
+  }
+
+  /// A general's store: the store the app is working in, else their only store (null when neither is known).
+  int? _lockedStoreId() {
+    final mine = ref.read(myStoresProvider).valueOrNull;
+    return ref.read(activeStoreIdProvider) ?? (mine != null && mine.length == 1 ? mine.single.id : null);
+  }
+
+  String _lockedStoreName(int? id) =>
+      _stores.where((s) => s.id == id).map((s) => s.name).firstOrNull ??
+      ref.read(myStoresProvider).valueOrNull?.where((s) => s.id == id).map((s) => s.name).firstOrNull ??
+      '—';
+
+  /// The store text for a user's badge: "All stores" only when the server flags THIS account `allStoresAccess`, otherwise their memberships.
+  (String label, bool muted) _storeBadge(UserAccountResponse user) {
+    final l10n = context.l10n;
+    if (user.allStoresAccess) return (l10n.storeSwitcherAllStores, false);
+    final label = UserStoreService.label(_memberships[user.id] ?? const {}, _stores, l10n.storeSwitcherAllStores);
+    return (label ?? l10n.storeAssignmentNone, label == null);
   }
 
   @override
@@ -59,15 +109,38 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
         .toList();
   }
 
+  // Level 3: each control needs its own right (V198; a role change needs USERS_ROLE_ASSIGN); the server enforces them too.
+  bool get _canAdd => UserAccess.canAddUser(ref.watch(currentUserProvider));
+  bool get _canSetStatus => UserAccess.canSetUserStatus(ref.watch(currentUserProvider));
+
   Future<void> _openCreateUserDialog() async {
-    final roleState = ref.read(roleProvider);
-    final roles = roleState.roles.where((r) => roleState.access.canAssign(r.name)).toList();
+    // Every role the caller may give, without OWNER / SYSTEM_ADMIN unless they are one themselves. A branch manager cannot read the role
+    // catalogue, so the names then come from the user-management endpoint (see assignableRoleNames).
+    final roleNames = await assignableRoleNames(
+      roleState: ref.read(roleProvider),
+      caller: ref.read(currentUserProvider),
+      service: ref.read(userAccountServiceProvider),
+    );
+    if (!mounted) return;
     final fullNameCtl = TextEditingController();
     final emailCtl = TextEditingController();
     final passwordCtl = TextEditingController();
-    String? selectedRole = roles.isNotEmpty ? roles.first.name : null;
+    String? selectedRole = roleNames.isNotEmpty ? roleNames.first : null;
     bool saving = false;
     String? error;
+    // A king picks the store; a general (branch manager) is locked to their own: no dropdown, the store is forced.
+    final king = ref.read(canAssignUserStoresProvider);
+    final lockedStoreId = king ? null : _lockedStoreId();
+    int? storeSelection = lockedStoreId;
+    if (_stores.isEmpty) {
+      try {
+        _stores = await ref.read(userStoreServiceProvider).listStores();
+      } catch (_) {
+        // no store picker then (and no store is required)
+      }
+    }
+    if (!mounted) return;
+    final askStore = _stores.isNotEmpty;
 
     await showDialog<void>(
       context: context,
@@ -83,6 +156,10 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                     () => error = context.l10n.userAccountAllFieldsRequired);
                 return;
               }
+              if (askStore && storeSelection == null) {
+                setDialogState(() => error = context.l10n.storeAssignmentChoose);
+                return;
+              }
 
               setDialogState(() {
                 saving = true;
@@ -90,14 +167,34 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
               });
 
               try {
-                await ref.read(userAccountProvider.notifier).create(
+                // One store is sent with the create call itself (a branch manager may not call the membership endpoints); "All stores"
+                // is a king-only choice with no single id, so it is still granted store by store afterwards.
+                final boundOnCreate = askStore && storeSelection != null && storeSelection != kAllStores;
+                final created = await ref.read(userAccountProvider.notifier).create(
                       UserAccountCreateRequest(
                         email: emailCtl.text.trim(),
                         fullName: fullNameCtl.text.trim(),
                         password: passwordCtl.text.trim(),
                         roles: [selectedRole!],
+                        storeId: boundOnCreate ? storeSelection : null,
                       ),
                     );
+                if (boundOnCreate) {
+                  if (mounted) _loadStores(ref.read(userAccountProvider).users);
+                } else if (askStore && storeSelection != null) {
+                  // The login exists now; the extra stores are separate calls, so a failure here is reported, not hidden.
+                  try {
+                    await ref.read(userStoreServiceProvider).assign(created.id, storeSelection!, _stores);
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(
+                        content: Text(this.context.l10n.storeAssignmentSaveFailed('$e')),
+                        backgroundColor: PosTheme.errorRed,
+                      ));
+                    }
+                  }
+                  if (mounted) _loadStores(ref.read(userAccountProvider).users);
+                }
                 if (context.mounted) Navigator.of(dialogContext).pop();
               } catch (e) {
                 setDialogState(() {
@@ -147,16 +244,36 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                           labelText: context.l10n.userAccountRoleLabel,
                           border: const OutlineInputBorder(),
                         ),
-                        items: roles
-                            .map((r) => DropdownMenuItem(
-                                  value: r.name,
-                                  child: Text(r.name),
-                                ))
-                            .toList(),
+                        items: roleNames.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
                         onChanged: (value) {
-                          setDialogState(() => selectedRole = value);
+                          setDialogState(() {
+                            selectedRole = value;
+                          });
                         },
                       ),
+                      if (askStore) ...[
+                        const SizedBox(height: 12),
+                        if (king)
+                          StoreAssignmentField(
+                            stores: _stores,
+                            value: storeSelection,
+                            allowAll: true,
+                            onChanged: (v) => setDialogState(() {
+                              storeSelection = v;
+                              error = null;
+                            }),
+                          )
+                        else
+                          InputDecorator(
+                            key: const ValueKey('store-assignment-locked'),
+                            decoration: InputDecoration(
+                              labelText: context.l10n.storeAssignmentLabel,
+                              border: const OutlineInputBorder(),
+                              prefixIcon: const Icon(Icons.lock_outline, size: 18),
+                            ),
+                            child: Text(context.l10n.employeeAssignedStore(_lockedStoreName(lockedStoreId))),
+                          ),
+                      ],
                       if (error != null) ...[
                         const SizedBox(height: 12),
                         Text(error!,
@@ -199,35 +316,55 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   /// (an OWNER or SYSTEM_ADMIN account, for a system administrator) cannot be changed from here.
   bool _mayChange(UserAccountResponse user) {
     final access = ref.read(roleProvider).access;
-    return ref.read(currentUserProvider) != null &&
-        Permissions.has(ref.read(currentUserProvider), 'ROLE_MANAGE') &&
-        Permissions.has(ref.read(currentUserProvider), 'USERS_MANAGE') &&
+    final me = ref.read(currentUserProvider);
+    return me != null &&
+        (UserAccess.canAssignRoles(me) || ref.read(canAssignUserStoresProvider)) &&
         user.roles.every(access.canAssign) &&
         user.email.toLowerCase() != (ref.read(currentUserProvider)?.email ?? '').toLowerCase();
   }
 
   Future<void> _openChangeRoleDialog(UserAccountResponse user) async {
     final roleState = ref.read(roleProvider);
-    final choices = roleState.roles.where((r) => roleState.access.canAssign(r.name)).map((r) => r.name).toList();
+    final me = ref.read(currentUserProvider);
+    // The dialog changes the role (USERS_ROLE_ASSIGN) and the stores (USERS_STORES_MANAGE); each half is offered only to who holds its right (the store half also needs the all-stores scope).
+    final mayRole = UserAccess.canAssignRoles(me);
+    final mayStores = ref.read(canAssignUserStoresProvider); // allStoresAccess AND USERS_STORES_MANAGE: Top Management
+    final choices = mayRole
+        ? await assignableRoleNames(roleState: roleState, caller: me, service: ref.read(userAccountServiceProvider))
+        : <String>[];
+    if (!mounted) return;
     String? selected = user.roles.isNotEmpty && choices.contains(user.roles.first) ? user.roles.first : (choices.isNotEmpty ? choices.first : null);
     final reasonCtl = TextEditingController();
     bool confirming = false;
     bool saving = false;
     String? error;
+    // The store section only exists when the stores and this user's memberships could be read.
+    final initialStore = _storesAvailable && mayStores ? UserStoreService.selectionFrom(_memberships[user.id] ?? const {}, _stores) : null;
+    int? storeSelection = initialStore;
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           final current = user.roles.isEmpty ? '-' : user.roles.join(', ');
+          final roleChanged = mayRole && !(selected != null && user.roles.length == 1 && user.roles.first == selected);
+          final storeChanged = mayStores && _storesAvailable && storeSelection != null && storeSelection != initialStore;
           Future<void> apply() async {
             setDialogState(() {
               saving = true;
               error = null;
             });
             try {
-              await ref.read(userAccountProvider.notifier).assignRole(user.id, selected!, reason: reasonCtl.text);
-              unawaited(ref.read(permissionSyncProvider).refreshNow(force: true));
+              if (roleChanged) {
+                await ref.read(userAccountProvider.notifier).assignRole(user.id, selected!, reason: reasonCtl.text);
+                unawaited(ref.read(permissionSyncProvider).refreshNow(force: true));
+              }
+              if (storeChanged) {
+                final service = ref.read(userStoreServiceProvider);
+                await service.assign(user.id, storeSelection!, _stores);
+                final ids = await service.activeStoreIds(user.id);
+                if (mounted) setState(() => _memberships = {..._memberships, user.id: ids});
+              }
               if (context.mounted) Navigator.of(dialogContext).pop();
               if (mounted) {
                 ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(this.context.l10n.roleChangeDone)));
@@ -252,6 +389,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (!confirming) ...[
+                    if (mayRole)
                     DropdownButtonFormField<String>(
                       key: const ValueKey('change-role-dropdown'),
                       initialValue: selected,
@@ -260,8 +398,19 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                         border: const OutlineInputBorder(),
                       ),
                       items: choices.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                      onChanged: (v) => setDialogState(() => selected = v),
+                      onChanged: (v) => setDialogState(() {
+                        selected = v;
+                      }),
                     ),
+                    if (_storesAvailable && mayStores) ...[
+                      if (mayRole) const SizedBox(height: 12),
+                      StoreAssignmentField(
+                        stores: _stores,
+                        value: storeSelection,
+                        allowAll: true,
+                        onChanged: (v) => setDialogState(() => storeSelection = v),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: reasonCtl,
@@ -284,17 +433,18 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
               ),
               ElevatedButton(
                 key: const ValueKey('change-role-submit'),
-                onPressed: saving || selected == null || (selected != null && user.roles.length == 1 && user.roles.first == selected)
+                onPressed: saving || (roleChanged && selected == null) || (!roleChanged && !storeChanged)
                     ? null
                     : () {
-                        if (!confirming) {
+                        // a role change asks for confirmation first; a store-only change saves straight away
+                        if (roleChanged && !confirming) {
                           setDialogState(() => confirming = true);
                         } else {
                           apply();
                         }
                       },
                 style: ElevatedButton.styleFrom(backgroundColor: PosTheme.primaryGreen, foregroundColor: Colors.white),
-                child: Text(confirming ? context.l10n.roleChangeConfirmButton : context.l10n.roleChangeAction),
+                child: Text(confirming ? context.l10n.roleChangeConfirmButton : (roleChanged ? context.l10n.roleChangeAction : context.l10n.commonSave)),
               ),
             ],
           );
@@ -320,6 +470,8 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(userAccountProvider);
+    // (Re)load each user's store whenever the list of users changes.
+    ref.listen<List<UserAccountResponse>>(userAccountProvider.select((s) => s.users), (_, users) => _loadStores(users));
 
     return Scaffold(
       appBar: AppBar(
@@ -378,7 +530,9 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 22),
                   child: Row(
                     children: [
+                      if (_canAdd)
                       ElevatedButton.icon(
+                        key: const ValueKey('user-add'),
                         onPressed: _openCreateUserDialog,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PosTheme.primaryGreen,
@@ -550,7 +704,15 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
-                      children: user.roles
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (_storesAvailable)
+                          Builder(builder: (context) {
+                            final (label, muted) = _storeBadge(user);
+                            return StoreBadge(key: ValueKey('store-badge-${user.id}'), label: label, muted: muted);
+                          }),
+                        ...user.roles
                           .map((r) => Chip(
                                 label: Text(
                                   r,
@@ -561,23 +723,32 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                                     MaterialTapTargetSize.shrinkWrap,
                                 backgroundColor: PosTheme.primaryGreen
                                     .withValues(alpha: 0.12),
-                              ))
-                          .toList(),
+                              )),
+                      ],
                     ),
                   ],
                 ),
               ),
-              if (Permissions.has(ref.watch(currentUserProvider), 'ROLE_MANAGE'))
+              // role change and store assignment share one dialog: the icon is there for whoever holds either right
+              if (UserAccess.canAssignRoles(ref.watch(currentUserProvider)) || ref.watch(canAssignUserStoresProvider))
                 IconButton(
                   key: ValueKey('change-role-${user.id}'),
                   icon: const Icon(Icons.manage_accounts_outlined),
                   tooltip: _mayChange(user) ? context.l10n.roleChangeAction : context.l10n.roleChangeNotAllowed,
                   onPressed: _mayChange(user) ? () => _openChangeRoleDialog(user) : null,
                 ),
+              if (UserAccess.canManageUserPermissions(ref.watch(currentUserProvider)) &&
+                  user.email.toLowerCase() != (ref.watch(currentUserProvider)?.email ?? '').toLowerCase())
+                IconButton(
+                  key: ValueKey('user-permissions-${user.id}'),
+                  icon: const Icon(Icons.tune),
+                  tooltip: context.l10n.userPermissionsButtonTooltip,
+                  onPressed: () => showUserPermissionsDialog(context, ref, user),
+                ),
               Switch(
                 value: user.active,
                 activeThumbColor: PosTheme.primaryGreen,
-                onChanged: (value) => _toggleActive(user, value),
+                onChanged: _canSetStatus ? (value) => _toggleActive(user, value) : null,
               ),
             ],
           ),

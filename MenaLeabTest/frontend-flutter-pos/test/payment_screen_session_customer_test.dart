@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/features/pos/models/customer_models.dart';
@@ -163,6 +165,9 @@ Future<_RecordingDiningSessionService> _pumpPaymentScreen(
     ProviderScope(
       overrides: [
         currencyCodeProvider.overrideWith((ref) async => 'USD'),
+        // "Pay Later" is only offered to a user who may sell on credit
+        currentUserProvider.overrideWithValue(const User(
+            id: 1, email: 'c@k', fullName: 'C', roles: ['CASHIER'], permissions: ['POS_REGISTER_PAY_LATER'])),
         customerServiceProvider.overrideWithValue(_FakeCustomerService()),
         diningSessionServiceProvider.overrideWithValue(sessions),
       ],

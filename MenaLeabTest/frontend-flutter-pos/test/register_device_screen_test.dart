@@ -49,6 +49,10 @@ class _FakeDevices extends DeviceRegisterService {
   ];
   int currentCalls = 0;
   final List<String> writes = [];
+
+  /// Registers another POS device holds: binding one is refused like the real backend does, until it is force-unbound.
+  final Set<int> heldByOther = {};
+  Object? failForceUnbindWith;
   Object? failNextWith;
   Completer<void>? hold;
 
@@ -88,7 +92,18 @@ class _FakeDevices extends DeviceRegisterService {
   Future<void> bind(int deviceId, int registerId) async {
     writes.add('bind $deviceId $registerId');
     await _maybeFail();
+    if (heldByOther.contains(registerId)) {
+      throw ApiException('Register POS-0$registerId is already bound to device POS-other', statusCode: 400);
+    }
     _bound = registerId;
+  }
+
+  @override
+  Future<void> forceUnbindRegister(int registerId) async {
+    writes.add('force-unbind $registerId');
+    final f = failForceUnbindWith;
+    if (f != null) throw f;
+    heldByOther.remove(registerId);
   }
 
   @override
@@ -171,22 +186,23 @@ void main() {
   });
 
   group('who may manage', () {
-    test('OWNER, MANAGER and any role holding SHIFT_MANAGE yes; CASHIER no', () {
+    test('OWNER, MANAGER and any role holding SHIFTS_REGISTERS_BIND_DEVICE yes; CASHIER no; the purged SHIFT_MANAGE nothing', () {
       expect(RegisterAccess.canManageDeviceRegister(_user(['OWNER'])), isTrue);
       expect(RegisterAccess.canManageDeviceRegister(_user(['MANAGER'])), isTrue);
-      expect(RegisterAccess.canManageDeviceRegister(_user(['ADMIN'], ['SHIFT_MANAGE'])), isTrue);
-      expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['SHIFT_MANAGE'])), isTrue);
-      expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['PERM_SHIFT_MANAGE'])), isTrue);
-      expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['POS_SALE'])), isFalse);
-      expect(RegisterAccess.canManageDeviceRegister(_user(['ACCOUNTANT'], ['REPORTS_VIEW'])), isFalse);
+      expect(RegisterAccess.canManageDeviceRegister(_user(['ADMIN'], ['SHIFTS_REGISTERS_BIND_DEVICE'])), isTrue);
+      expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['PERM_SHIFTS_REGISTERS_BIND_DEVICE'])), isTrue);
+      expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['SHIFT_MANAGE'])), isFalse);
+      expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['PERM_SHIFT_MANAGE'])), isFalse);
+      expect(RegisterAccess.canManageDeviceRegister(_user(['CASHIER'], ['POS_REGISTER_SELL'])), isFalse);
+      expect(RegisterAccess.canManageDeviceRegister(_user(['ACCOUNTANT'], ['REPORTS_SALES_VIEW'])), isFalse);
       expect(RegisterAccess.canManageDeviceRegister(null), isFalse);
     });
 
     for (final u in <String, User>{
       'OWNER': _user(['OWNER']),
       'MANAGER': _user(['MANAGER']),
-      'ADMIN': _user(['ADMIN'], ['SHIFT_MANAGE']),
-      'PERM_SHIFT_MANAGE': _user(['CASHIER'], ['SHIFT_MANAGE']),
+      'ADMIN': _user(['ADMIN'], ['SHIFTS_REGISTERS_BIND_DEVICE']),
+      'PERM_SHIFTS_REGISTERS_BIND_DEVICE': _user(['CASHIER'], ['PERM_SHIFTS_REGISTERS_BIND_DEVICE']),
     }.entries) {
       testWidgets('${u.key} is offered Assign Register on an unbound device', (tester) async {
         await _pump(tester, _FakeDevices(), u.value);
@@ -196,7 +212,7 @@ void main() {
     }
 
     testWidgets('a cashier is not offered Assign, a manager is - same device', (tester) async {
-      await _pump(tester, _FakeDevices(), _user(['CASHIER'], ['POS_SALE']));
+      await _pump(tester, _FakeDevices(), _user(['CASHIER'], ['POS_REGISTER_SELL']));
       expect(_k('register-assign'), findsNothing);
     });
   });
@@ -279,7 +295,7 @@ void main() {
 
     testWidgets('remove: confirmation with its own wording, then Not assigned', (tester) async {
       final fake = _FakeDevices(boundRegisterId: 2);
-      await _pump(tester, fake, _user(['ADMIN'], ['SHIFT_MANAGE']));
+      await _pump(tester, fake, _user(['ADMIN'], ['SHIFTS_REGISTERS_BIND_DEVICE']));
       await tester.tap(_k('register-remove'));
       await tester.pumpAndSettle();
       final l10n = _l10n(tester);
@@ -395,6 +411,107 @@ void main() {
     });
   });
 
+  group('force unbind', () {
+    Future<_FakeDevices> conflict(WidgetTester tester, User user, {int? bound}) async {
+      final fake = _FakeDevices(boundRegisterId: bound)..heldByOther.add(2);
+      await _pump(tester, fake, user);
+      await _assignFlow(tester, bound == null ? 'register-assign' : 'register-change', 2);
+      await tester.tap(_k('register-confirm-action'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n(tester).registerDeviceErrAlreadyAssigned), findsOneWidget);
+      return fake;
+    }
+
+    test('DEVICE_TERMINATE or DEVICE_TERMINATE_ALL, nothing else, decides who is offered it', () {
+      expect(RegisterAccess.canForceUnbindDevice(_user(['MANAGER'])), isTrue);
+      expect(RegisterAccess.canForceUnbindDevice(_user(['OWNER'])), isTrue);
+      expect(RegisterAccess.canForceUnbindDevice(_user(['SYSTEM_ADMIN'])), isTrue);
+      expect(RegisterAccess.canForceUnbindDevice(_user(['CASHIER'], ['PERM_DEVICE_TERMINATE_ALL'])), isTrue);
+      expect(RegisterAccess.canForceUnbindDevice(_user(['CASHIER'])), isFalse);
+      expect(RegisterAccess.canForceUnbindDevice(_user(['MANAGER'], ['SHIFTS_REGISTERS_BIND_DEVICE'])), isFalse);
+      expect(RegisterAccess.canForceUnbindDevice(null), isFalse);
+    });
+
+    testWidgets('the button shows under the "already assigned" error, and unbinds then retries the same assignment', (tester) async {
+      final fake = await conflict(tester, _user(['MANAGER']));
+      expect(find.text('Force Unbind'), findsOneWidget);
+      expect(fake.writes, ['bind 10 2']); // the refused attempt only: nothing unbound yet
+
+      await tester.tap(_k('register-force-unbind'));
+      await tester.pumpAndSettle();
+      expect(fake.writes, ['bind 10 2']); // asks first
+      await tester.tap(_k('register-confirm-action'));
+      await tester.pumpAndSettle();
+
+      expect(fake.writes, ['bind 10 2', 'force-unbind 2', 'bind 10 2']);
+      expect(find.text('POS-02'), findsOneWidget); // now assigned to this device
+      expect(_k('register-force-unbind'), findsNothing);
+      expect(_k('register-device-failure'), findsNothing);
+    });
+
+    testWidgets('cancelling the confirmation unbinds nothing', (tester) async {
+      final fake = await conflict(tester, _user(['OWNER']));
+      await tester.tap(_k('register-force-unbind'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l10n(tester).commonCancel));
+      await tester.pumpAndSettle();
+      expect(fake.writes, ['bind 10 2']);
+      expect(_k('register-force-unbind'), findsOneWidget);
+    });
+
+    testWidgets('works for a change of register too (the device keeps its store)', (tester) async {
+      final fake = await conflict(tester, _user(['MANAGER']), bound: 1);
+      await tester.tap(_k('register-force-unbind'));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('register-confirm-action'));
+      await tester.pumpAndSettle();
+      expect(fake.writes, ['bind 10 2', 'force-unbind 2', 'bind 10 2']);
+      expect(find.text('POS-02'), findsOneWidget);
+    });
+
+    testWidgets('a user without a terminate permission sees the error but no button', (tester) async {
+      final fake = await conflict(tester, _user(['CASHIER'], ['SHIFTS_REGISTERS_BIND_DEVICE']));
+      expect(_k('register-force-unbind'), findsNothing);
+      expect(fake.writes, ['bind 10 2']);
+    });
+
+    testWidgets('other errors (inactive, active shift) do not offer it', (tester) async {
+      final fake = _FakeDevices()..failNextWith = ApiException('This register is inactive and cannot be bound', statusCode: 400);
+      await _pump(tester, fake, _user(['OWNER']));
+      await _assignFlow(tester, 'register-assign', 2);
+      await tester.tap(_k('register-confirm-action'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n(tester).registerDeviceErrInactive), findsOneWidget);
+      expect(_k('register-force-unbind'), findsNothing);
+    });
+
+    testWidgets('a refused force unbind (active shift) is explained and the assignment is not retried', (tester) async {
+      final fake = await conflict(tester, _user(['MANAGER']));
+      fake.failForceUnbindWith = ApiException(
+          'This device cannot be unbound while register POS-02 has an active shift (open, or waiting for manager approval)',
+          statusCode: 400);
+      await tester.tap(_k('register-force-unbind'));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('register-confirm-action'));
+      await tester.pumpAndSettle();
+      expect(fake.writes, ['bind 10 2', 'force-unbind 2']); // no second bind
+      expect(find.text(_l10n(tester).registerDeviceErrActiveShift), findsOneWidget);
+      expect(_k('register-force-unbind'), findsNothing);
+      expect(find.text('POS-02'), findsNothing);
+    });
+
+    testWidgets('a 403 on the force unbind is shown as a permission error', (tester) async {
+      final fake = await conflict(tester, _user(['MANAGER']));
+      fake.failForceUnbindWith = ApiException('Access forbidden', statusCode: 403);
+      await tester.tap(_k('register-force-unbind'));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('register-confirm-action'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n(tester).registerDeviceErrForbidden), findsOneWidget);
+      expect(fake.writes, ['bind 10 2', 'force-unbind 2']);
+    });
+  });
+
   group('the Shift screen follows the binding', () {
     testWidgets('its Register line changes when the device is rebound, with no restart', (tester) async {
       final fake = _FakeDevices(boundRegisterId: 1);
@@ -469,6 +586,76 @@ void main() {
       expect(payPosts, hasLength(1)); // never automatically retried
       expect(requests.where((r) => r.method == 'POST'), hasLength(1)); // the refresh posted nothing
       expect(requests.where((r) => r.path == '/api/devices/current'), hasLength(1));
+    });
+  });
+  group('DEVICE_NOT_REGISTERED', () {
+    test('opening a shift from an unbound device: the 400 code makes the app reload the device context (the gate closes)', () async {
+      final adapter = _ScriptedAdapter((o) => ResponseBody.fromString(
+          '{"message":"This device is not registered to a POS register. Ask a manager to assign it to a register first.","code":"DEVICE_NOT_REGISTERED"}',
+          400,
+          headers: {Headers.contentTypeHeader: ['application/json']}));
+      final api = ApiService.forTesting(Dio(BaseOptions(baseUrl: 'http://pos.test'))..httpClientAdapter = adapter);
+      var refreshed = 0;
+      ApiService.onRegisterMismatch = () => refreshed++;
+      addTearDown(() => ApiService.onRegisterMismatch = null);
+      Object? error;
+      try {
+        await api.post<Map<String, dynamic>>('/api/shifts/open', data: {'openingCash': 0});
+      } catch (e) {
+        error = e;
+      }
+      expect(error, isA<ApiException>());
+      expect((error! as ApiException).code, 'DEVICE_NOT_REGISTERED');
+      expect(refreshed, 1);
+    });
+  });
+
+  // Bind / change / unbind this device's register: SHIFTS_REGISTERS_BIND_DEVICE (the purged SETTINGS_MANAGE / SHIFT_MANAGE bind nothing).
+  group('bind device permissions', () {
+    User holding(List<String> p) => _user(['X'], p);
+
+    testWidgets('SHIFTS_REGISTERS_BIND_DEVICE is offered Assign on an unbound device; the purged SETTINGS_MANAGE / SHIFT_MANAGE are not', (tester) async {
+      for (final p in ['SHIFTS_REGISTERS_BIND_DEVICE', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE']) {
+        await _pump(tester, _FakeDevices(), holding([p]));
+        expect(_k('register-assign'), findsOneWidget, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+      for (final p in ['SETTINGS_MANAGE', 'SHIFT_MANAGE']) {
+        await _pump(tester, _FakeDevices(), holding([p]));
+        expect(_k('register-assign'), findsNothing, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a registers view or manage right does not bind a device: no Assign, a manager is to be contacted', (tester) async {
+      for (final p in ['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE', 'SHIFTS_CURRENT_VIEW', 'POS_REGISTER_SELL']) {
+        await _pump(tester, _FakeDevices(), holding([p]));
+        expect(_k('register-assign'), findsNothing, reason: p);
+        expect(_k('register-device-contact-manager'), findsOneWidget, reason: p);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('on a bound device Change and Remove need the bind permission too', (tester) async {
+      await _pump(tester, _FakeDevices(boundRegisterId: 1), holding(['SHIFTS_REGISTERS_BIND_DEVICE']));
+      expect(_k('register-change'), findsOneWidget);
+      expect(_k('register-remove'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _FakeDevices(boundRegisterId: 1), holding(['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE']));
+      expect(_k('register-change'), findsNothing);
+      expect(_k('register-remove'), findsNothing);
+    });
+
+    test('RegisterAccess: manage registers, bind device and view are three different rights', () {
+      expect(RegisterAccess.canManageRegisters(holding(['SHIFTS_REGISTERS_MANAGE'])), isTrue);
+      expect(RegisterAccess.canManageRegisters(holding(['SHIFTS_REGISTERS_BIND_DEVICE'])), isFalse);
+      expect(RegisterAccess.canManageDeviceRegister(holding(['SHIFTS_REGISTERS_MANAGE'])), isFalse);
+      expect(RegisterAccess.canViewRegisters(holding(['SHIFTS_REGISTERS_VIEW'])), isTrue);
+      expect(RegisterAccess.canViewRegisters(holding(['SHIFTS_REGISTERS_MANAGE'])), isTrue, reason: 'managing needs the list');
+      expect(RegisterAccess.canViewRegisters(holding(['SHIFTS_REGISTERS_BIND_DEVICE'])), isTrue);
+      expect(RegisterAccess.canViewRegisters(holding(['SETTINGS_MANAGE'])), isFalse);
+      expect(RegisterAccess.canViewRegisters(holding(['POS_REGISTER_SELL'])), isFalse);
+      expect(RegisterAccess.canViewRegisters(null), isFalse);
     });
   });
 }

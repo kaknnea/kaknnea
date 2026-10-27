@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/auth_models.dart';
 import '../models/device_register_context.dart';
 import '../services/api_service.dart';
+import '../services/store_scoped_reads.dart';
 import '../services/device_register_service.dart';
 import 'auth_provider.dart';
 
@@ -23,11 +24,13 @@ class DeviceRegisterNotifier
       final context = await _service.fetchCurrent();
       if (!mounted) return;
       ApiService.boundRegisterId = context.deviceBound ? context.registerId : null;
+      StoreScopedReads.deviceStoreId = context.deviceBound && context.registerActive ? context.storeId : null;
       state = AsyncValue.data(context);
     } catch (error, stackTrace) {
       if (!mounted) return;
       // Unknown is not "bound": send no register until the backend confirms one.
       ApiService.boundRegisterId = null;
+      StoreScopedReads.deviceStoreId = null;
       state = AsyncValue.error(error, stackTrace);
     }
   }
@@ -37,6 +40,7 @@ class DeviceRegisterNotifier
   /// Logout: forget the register context. The terminal id is NOT touched.
   void clear() {
     ApiService.boundRegisterId = null;
+    StoreScopedReads.deviceStoreId = null;
     if (mounted) state = const AsyncValue.data(null);
   }
 }

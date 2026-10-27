@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/modifier_models.dart';
 import '../providers/modifier_provider.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/utils/catalog_access.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -413,8 +416,14 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
     }
   }
 
+  User? _user;
+
+  /// May the signed-in user press this action's button? (see CatalogAccess)
+  bool _can(String action) => CatalogAccess.can(_user, action);
+
   @override
   Widget build(BuildContext context) {
+    _user = ref.watch(currentUserProvider);
     final state = ref.watch(modifiersProvider);
 
     return PopScope<bool>(
@@ -560,7 +569,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            if (widget.isEditing)
+                            if (widget.isEditing && _can(CatalogAccess.modifiersDelete))
                               ElevatedButton(
                                 onPressed: state.isDeleting || state.isSaving
                                     ? null
@@ -690,7 +699,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 7),
-                    child: IconButton(
+                    child: Visibility(visible: (option.id == null || _can(CatalogAccess.modifiersDelete)), child: IconButton(
                       onPressed: () {
                         _removeOption(index);
                       },
@@ -698,7 +707,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                         Icons.delete,
                         color: Colors.grey,
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
@@ -737,7 +746,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
             const SizedBox(width: 10),
             Padding(
               padding: const EdgeInsets.only(top: 7),
-              child: IconButton(
+              child: Visibility(visible: (option.id == null || _can(CatalogAccess.modifiersDelete)), child: IconButton(
                 tooltip: context.l10n.createModifierDeleteOptionTooltip,
                 onPressed: () {
                   _removeOption(index);
@@ -746,7 +755,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
                   Icons.delete,
                   color: Colors.grey,
                 ),
-              ),
+              )),
             ),
           ],
         );

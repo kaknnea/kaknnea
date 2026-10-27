@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../models/auth_models.dart';
 import 'api_service.dart';
+import 'terminal_id_service.dart';
 
 /// Ported from `frontend-flutter-pos/lib/core/services/auth_service.dart` —
 /// same login/logout/session-caching contract, since this app authenticates
@@ -22,8 +23,14 @@ class AuthService {
     final String password, {
     final String? terminalId,
   }) async {
-    final request =
-        LoginRequest(email: email, password: password, terminalId: terminalId);
+    // This installation's own stable id - never typed by the user and never
+    // regenerated per login. The backend signs it into the token (`tid`), which
+    // is how it knows which device (and so which store) the session is on.
+    final request = LoginRequest(
+      email: email,
+      password: password,
+      terminalId: terminalId ?? await TerminalIdService.getOrCreate(),
+    );
     final response = await _apiService.post<Map<String, dynamic>>(
       '/api/auth/login',
       data: request.toJson(),

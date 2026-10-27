@@ -6,15 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import 'services_providers.dart';
+import 'table_session_provider.dart';
 
-/// Categories are global to the restaurant (no table token needed) and
-/// loaded once per app session — a handful of chips, so no paging.
-/// Refetched on a live `CATALOG_UPDATED` event (see
-/// `catalog_events_provider.dart`). Products are paged separately: see
-/// [menuProductsProvider].
-final categoriesProvider = FutureProvider<List<Category>>(
-  (ref) => ref.watch(qrMenuApiProvider).getCategories(),
-);
+/// Categories of the table being ordered for: the table's token is sent so
+/// the server knows which branch the menu is for, and they reload if the
+/// token changes. A handful of chips, so no paging. Refetched on a live
+/// `CATALOG_UPDATED` event (see `catalog_events_provider.dart`). Products are
+/// paged separately: see [menuProductsProvider].
+final categoriesProvider = FutureProvider<List<Category>>((ref) {
+  final tableToken = ref.watch(tableSessionProvider.select((s) => s.token));
+  return ref
+      .watch(qrMenuApiProvider)
+      .getCategories(tableToken: tableToken);
+});
 
 /// Free-text search query typed into the menu search field. Applied on the
 /// server once typing pauses — see [MenuProductsNotifier.onSearchChanged].
@@ -120,6 +124,7 @@ class MenuProductsNotifier extends StateNotifier<MenuProductsState> {
         size: size,
         query: _query.isEmpty ? null : _query,
         categoryId: _categoryId,
+        tableToken: _ref.read(tableSessionProvider).token,
       );
 
   /// Whether another page may follow a fetch that asked for [requested]

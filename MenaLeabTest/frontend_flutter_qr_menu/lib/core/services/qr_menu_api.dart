@@ -22,8 +22,15 @@ class QrMenuApi {
     fromJson: (data) => TableInfo.fromJson(data as Map<String, dynamic>),
   );
 
-  Future<List<Category>> getCategories() => _api.get<List<Category>>(
+  /// With [tableToken] the request names the table (and so the branch) the
+  /// menu is for, the same way [getProducts] does; without it the server
+  /// answers for no particular table.
+  Future<List<Category>> getCategories({String? tableToken}) =>
+      _api.get<List<Category>>(
     '$_base/categories',
+    queryParameters: <String, dynamic>{
+      if (tableToken != null && tableToken.isNotEmpty) 'tableToken': tableToken,
+    },
     fromJson: (data) => (data as List<dynamic>)
         .map((dynamic e) => Category.fromJson(e as Map<String, dynamic>))
         .toList(),
@@ -39,6 +46,7 @@ class QrMenuApi {
     int? size,
     String? query,
     int? categoryId,
+    String? tableToken,
   }) => _api.get<List<Product>>(
     '$_base/products',
     queryParameters: <String, dynamic>{
@@ -46,6 +54,8 @@ class QrMenuApi {
       'size': ?size,
       if (query != null && query.isNotEmpty) 'q': query,
       'categoryId': ?categoryId,
+      // With the table's token the server answers with the availability of the TABLE'S store, not of every store together.
+      if (tableToken != null && tableToken.isNotEmpty) 'tableToken': tableToken,
     },
     fromJson: (data) => (data as List<dynamic>)
         .map((dynamic e) => Product.fromJson(e as Map<String, dynamic>))

@@ -33,5 +33,9 @@ class AppConfig {
   static const String authTokenKey = 'auth_token';
   static const String userKey = 'user_data';
 
+  /// This installation's stable terminal id (see `TerminalIdService`). Not
+  /// cleared on logout.
+  static const String terminalIdKey = 'terminal_id';
+
   static const String appName = 'KAKNNEA Kitchen Display';
 }

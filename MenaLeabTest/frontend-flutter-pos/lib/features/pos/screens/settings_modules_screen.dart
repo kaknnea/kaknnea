@@ -34,6 +34,7 @@ import '../providers/product_provider.dart';
 import '../services/print_service.dart';
 import '../services/printing/bluetooth_printer_transport.dart';
 import '../services/printing/printer_permission.dart';
+import '../services/printing/printer_platform_support.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/receipt_bitmap_renderer.dart';
 import '../services/printing/receipt_view_model.dart';
@@ -358,6 +359,16 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   Future<void> _testPrint() async {
     final l10n = context.l10n;
     final language = ref.read(appLanguageProvider);
+    if (!isPrinterTransportSupported(_transportType)) {
+      try {
+        ensurePrinterTransportSupported(_transportType);
+      } on PrinterUnsupportedException catch (e) {
+        _toast(
+            e.transport == PrinterTransportType.bluetooth ? l10n.printerBluetoothUnsupportedWindows : e.message,
+            isError: true);
+      }
+      return;
+    }
     if (_transportType == PrinterTransportType.bluetooth) {
       final granted = await ensurePrinterPermission(_transportType);
       if (!mounted) return;
@@ -423,7 +434,9 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       if (mounted) {
         final message = e is ApiException
             ? e.message
-            : e is ReceiptRenderException
+            : e is PrinterUnsupportedException
+                ? e.message
+                : e is ReceiptRenderException
                 ? e.message
                 : l10n.printerPrintFailed;
         _toast(message, isError: true);
@@ -1780,10 +1793,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               value: PrinterTransportType.pdfDriver,
               child: Text(l10n.printerPdfDriver),
             ),
-            DropdownMenuItem(
-              value: PrinterTransportType.bluetooth,
-              child: Text(l10n.printerBluetooth),
-            ),
+            // Not offered where the platform cannot do it (Windows); kept visible when already chosen so a saved
+            // setting is never silently hidden - it then shows the explanation below instead of a device picker.
+            if (isPrinterTransportSupported(PrinterTransportType.bluetooth) ||
+                _transportType == PrinterTransportType.bluetooth)
+              DropdownMenuItem(
+                value: PrinterTransportType.bluetooth,
+                child: Text(l10n.printerBluetooth),
+              ),
             DropdownMenuItem(
               value: PrinterTransportType.usb,
               child: Text(l10n.printerUsb),
@@ -1847,7 +1864,17 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
           ],
         ),
         const SizedBox(height: PosTheme.spacingMd),
-        if (_transportType == PrinterTransportType.bluetooth)
+        if (_transportType == PrinterTransportType.bluetooth &&
+            !isPrinterTransportSupported(PrinterTransportType.bluetooth))
+          Padding(
+            padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
+            child: Text(
+              l10n.printerBluetoothUnsupportedWindows,
+              key: const ValueKey('printer-bluetooth-unsupported'),
+              style: const TextStyle(color: PosTheme.errorRed),
+            ),
+          )
+        else if (_transportType == PrinterTransportType.bluetooth)
           FutureBuilder<List<BluetoothInfo>>(
             key: ValueKey(_btRefreshTick),
             future: _loadBluetoothDevices(),

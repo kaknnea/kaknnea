@@ -10,6 +10,7 @@ import 'bluetooth_printer_transport.dart';
 import 'escpos_receipt_builder.dart';
 import 'network_printer_transport.dart';
 import 'printer_permission.dart';
+import 'printer_platform_support.dart';
 import 'printer_profile.dart';
 import 'printer_transport.dart';
 import 'receipt_view_model.dart';
@@ -122,6 +123,7 @@ class ThermalPrinterService {
     PrinterConfig config,
     double scaleOffset,
   ) async {
+    ensurePrinterTransportSupported(config.transportType);
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',
@@ -175,6 +177,7 @@ class ThermalPrinterService {
     void Function(int done, int total)? onProgress,
     double scaleOffset = 0,
   }) async {
+    ensurePrinterTransportSupported(config.transportType);
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',
@@ -209,6 +212,7 @@ class ThermalPrinterService {
   }
 
   Future<void> _printRaw(List<int> bytes, PrinterConfig config) async {
+    ensurePrinterTransportSupported(config.transportType);
     if (!await ensurePrinterPermission(config.transportType)) {
       throw StateError(
         'Printer permission denied for ${config.transportType.name}',

@@ -259,12 +259,13 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         return;
       }
       if (!mounted) return;
-      final ok = await ref.read(printServiceProvider).printReceipt(
+      final result = await ref.read(printServiceProvider).printReceipt(
           context, sale.id,
           scaleOffset: ref.read(printFontScaleOffsetProvider));
-      if (!ok && mounted) {
-        messenger.showSnackBar(
-            SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)));
+      if (!result.success && mounted) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(result.failureText(
+                l10n, l10n.receiptsScreenPrintReceiptFailed))));
       }
     } finally {
       if (mounted) setState(() => _printingIds.remove(sale.id));
@@ -304,15 +305,16 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         khrRate: ref.read(khrUsdExchangeRateProvider),
         company: await _companyProfile(),
       );
-      final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+      final result = await ref.read(printServiceProvider).printReceiptViewModel(
             context,
             vm,
             jobName: detail.billNumber,
             scaleOffset: ref.read(printFontScaleOffsetProvider),
           );
-      if (!ok && mounted) {
-        messenger.showSnackBar(
-            SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)));
+      if (!result.success && mounted) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(result.failureText(
+                l10n, l10n.receiptsScreenPrintReceiptFailed))));
       }
     } finally {
       if (mounted) setState(() => _printingBillNumbers.remove(bill.billNumber));
@@ -352,15 +354,16 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         khrRate: ref.read(khrUsdExchangeRateProvider),
         company: await _companyProfile(),
       );
-      final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+      final result = await ref.read(printServiceProvider).printReceiptViewModel(
             context,
             vm,
             jobName: detail.billNumber,
             scaleOffset: ref.read(printFontScaleOffsetProvider),
           );
-      if (!ok && mounted) {
-        messenger.showSnackBar(
-            SnackBar(content: Text(l10n.receiptsScreenPrintReceiptFailed)));
+      if (!result.success && mounted) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(result.failureText(
+                l10n, l10n.receiptsScreenPrintReceiptFailed))));
       }
     } finally {
       if (mounted) {
@@ -1771,13 +1774,13 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     onSelected: (value) async {
                       if (value == 'print') {
                         final messenger = ScaffoldMessenger.of(context);
-                        final ok = await ref
+                        final result = await ref
                             .read(printServiceProvider)
                             .printReceipt(context, receipt.saleId);
-                        if (!ok && mounted) {
+                        if (!result.success && mounted) {
                           messenger.showSnackBar(SnackBar(
-                              content: Text(context
-                                  .l10n.receiptsScreenPrintReceiptFailed)));
+                              content: Text(result.failureText(context.l10n,
+                                  context.l10n.receiptsScreenPrintReceiptFailed))));
                         }
                       } else if (value == 'savePdf') {
                         await _savePdf(receipt);
@@ -1899,7 +1902,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
-                    final ok = await ref
+                    final result = await ref
                         .read(printServiceProvider)
                         .printReceiptViewModel(
                           context,
@@ -1907,10 +1910,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                           jobName: bill.billNumber,
                           scaleOffset: scaleOffset,
                         );
-                    if (!ok && mounted) {
+                    if (!result.success && mounted) {
                       messenger.showSnackBar(SnackBar(
-                          content:
-                              Text(l10n.receiptsScreenPrintReceiptFailed)));
+                          content: Text(result.failureText(
+                              l10n, l10n.receiptsScreenPrintReceiptFailed))));
                     }
                   },
                   icon: const Icon(Icons.print_outlined, size: 16),

@@ -363,6 +363,10 @@ class AppLocalizationsKm extends AppLocalizations {
   String get printerPdfDriver => 'ម៉ាស៊ីនបោះពុម្ព PDF / កម្មវិធីបញ្ជា';
 
   @override
+  String get printerBluetoothUnsupportedWindows =>
+      'ការបោះពុម្ពតាម Bluetooth មិនត្រូវបានគាំទ្រលើ Windows ទេ។ សូមប្រើម៉ាស៊ីនបោះពុម្ព Windows, Network ឬ USB។';
+
+  @override
   String get printerBluetooth => 'ប៊្លូធូស';
 
   @override

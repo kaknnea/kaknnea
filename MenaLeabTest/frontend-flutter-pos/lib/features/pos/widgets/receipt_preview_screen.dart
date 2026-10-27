@@ -14,6 +14,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
 import '../services/print_service.dart';
+import '../services/printing/printer_platform_support.dart';
 import '../services/printing/printer_profile.dart';
 import '../services/printing/receipt_bitmap_renderer.dart';
 import '../services/printing/receipt_layout_spec.dart';
@@ -397,7 +398,12 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       if (context.mounted) {
         final message = e is ReceiptRenderException
             ? e.message
-            : context.l10n.printerPrintFailed;
+            : e is PrinterUnsupportedException
+                // Bluetooth on Windows: say so, instead of sending the cashier to look at a printer that is not the problem.
+                ? context.l10n.xReportPrintFailed(e.transport == PrinterTransportType.bluetooth
+                    ? context.l10n.printerBluetoothUnsupportedWindows
+                    : e.message)
+                : context.l10n.printerPrintFailed;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message)),
         );

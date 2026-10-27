@@ -121,6 +121,7 @@
   "settingsShowKhqrOnReceipts": "Show KHQR on receipts",
   "printerTransportType": "Connection type",
   "printerPdfDriver": "PDF / Driver printer",
+  "printerBluetoothUnsupportedWindows": "Bluetooth printing is not supported on Windows. Please use Windows printer, Network or USB.",
   "printerBluetooth": "Bluetooth",
   "printerUsb": "USB",
   "printerNetwork": "Network",

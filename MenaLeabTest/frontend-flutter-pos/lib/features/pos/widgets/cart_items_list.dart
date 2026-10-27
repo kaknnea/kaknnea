@@ -51,19 +51,20 @@ Future<void> _printItem(
     isTicketSlip: true,
   );
 
-  final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+  final result = await ref.read(printServiceProvider).printReceiptViewModel(
         context,
         receipt,
         jobName: 'item_${item.id}',
         scaleOffset: ref.read(printFontScaleOffsetProvider),
       );
   if (!context.mounted) return;
+  final ok = result.success;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(ok
           ? context.l10n.cartItemsListPrintItemSuccess(
               item.product.localizedName(language))
-          : context.l10n.printerPrintFailed),
+          : result.failureText(context.l10n, context.l10n.printerPrintFailed)),
       backgroundColor: ok ? null : PosTheme.errorRed,
     ),
   );

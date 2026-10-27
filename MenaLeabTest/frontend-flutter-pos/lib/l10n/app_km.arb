@@ -114,6 +114,7 @@
   "settingsShowKhqrOnReceipts": "បង្ហាញ KHQR លើវិក្កយបត្រ",
   "printerTransportType": "ប្រភេទការតភ្ជាប់",
   "printerPdfDriver": "ម៉ាស៊ីនបោះពុម្ព PDF / កម្មវិធីបញ្ជា",
+  "printerBluetoothUnsupportedWindows": "ការបោះពុម្ពតាម Bluetooth មិនត្រូវបានគាំទ្រលើ Windows ទេ។ សូមប្រើម៉ាស៊ីនបោះពុម្ព Windows, Network ឬ USB។",
   "printerBluetooth": "ប៊្លូធូស",
   "printerUsb": "យូអេសប៊ី",
   "printerNetwork": "បណ្តាញ",

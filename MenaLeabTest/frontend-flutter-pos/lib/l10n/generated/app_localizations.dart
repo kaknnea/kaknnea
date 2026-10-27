@@ -782,6 +782,12 @@ abstract class AppLocalizations {
   /// **'PDF / Driver printer'**
   String get printerPdfDriver;
 
+  /// No description provided for @printerBluetoothUnsupportedWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth printing is not supported on Windows. Please use Windows printer, Network or USB.'**
+  String get printerBluetoothUnsupportedWindows;
+
   /// No description provided for @printerBluetooth.
   ///
   /// In en, this message translates to:

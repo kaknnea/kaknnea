@@ -753,20 +753,21 @@ class DiningSessionTicketCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
 
     final receipt = _ticketBillReceipt(ref, l10n, ctx, ticket, DateTime.now());
-    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+    final result = await ref.read(printServiceProvider).printReceiptViewModel(
           context,
           receipt,
           jobName: 'bill_session${session.id}_$displayLabel',
           scaleOffset: ref.read(printFontScaleOffsetProvider),
         );
     if (!context.mounted) return;
+    final ok = result.success;
 
     ScaffoldMessenger.of(context).showSnackBar(
       ok
           ? SnackBar(
               content: Text(l10n.heldTicketsPrintOneSuccess(displayLabel)))
           : SnackBar(
-              content: Text(l10n.printerPrintFailed),
+              content: Text(result.failureText(l10n, l10n.printerPrintFailed)),
               backgroundColor: PosTheme.errorRed,
             ),
     );
@@ -823,17 +824,19 @@ class DiningSessionTicketCard extends ConsumerWidget {
       // The job name carries the ticket number, so a spooler holding several
       // queued bills stays readable and the failing ticket is identifiable
       // from the print queue alone.
-      final ok = await printer.printReceiptViewModel(
+      final result = await printer.printReceiptViewModel(
         context,
         receipt,
         jobName: 'bill_session${session.id}_$label',
         scaleOffset: scaleOffset,
       );
-      if (!ok || !context.mounted) {
+      if (!result.success || !context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.heldTicketsPrintEachFailed(
-                printed, tickets.length, label)),
+            content: Text(result.failureText(
+                l10n,
+                l10n.heldTicketsPrintEachFailed(
+                    printed, tickets.length, label))),
             backgroundColor: PosTheme.errorRed,
             duration: const Duration(seconds: 6),
           ),

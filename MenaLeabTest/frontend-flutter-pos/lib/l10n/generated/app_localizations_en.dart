@@ -362,6 +362,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get printerPdfDriver => 'PDF / Driver printer';
 
   @override
+  String get printerBluetoothUnsupportedWindows =>
+      'Bluetooth printing is not supported on Windows. Please use Windows printer, Network or USB.';
+
+  @override
   String get printerBluetooth => 'Bluetooth';
 
   @override

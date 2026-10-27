@@ -72,14 +72,14 @@ class BillPreviewScreen extends ConsumerWidget {
   Future<void> _print(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     final scaleOffset = ref.read(printFontScaleOffsetProvider);
-    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+    final result = await ref.read(printServiceProvider).printReceiptViewModel(
           context,
           receipt,
           jobName: 'bill_$ticketId',
           scaleOffset: scaleOffset,
         );
     if (!context.mounted) return;
-    if (ok) {
+    if (result.success) {
       await ref.read(billPrintStatusProvider.notifier).markPrinted(ticketId);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -88,7 +88,7 @@ class BillPreviewScreen extends ConsumerWidget {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(l10n.printerPrintFailed),
+          content: Text(result.failureText(l10n, l10n.printerPrintFailed)),
           backgroundColor: PosTheme.errorRed,
         ),
       );

@@ -1,5 +1,7 @@
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
+import 'printer_platform_support.dart';
+import 'printer_profile.dart';
 import 'printer_transport.dart';
 
 /// Sends raw ESC/POS bytes over a paired Bluetooth (classic) connection —
@@ -15,6 +17,7 @@ class BluetoothPrinterTransport extends PrinterTransport {
 
   @override
   Future<void> connect() async {
+    ensurePrinterTransportSupported(PrinterTransportType.bluetooth);
     _connected =
         await PrintBluetoothThermal.connect(macPrinterAddress: macAddress);
     if (!_connected) {
@@ -59,6 +62,9 @@ class BluetoothPrinterTransport extends PrinterTransport {
   }
 
   /// Paired devices the user can pick from in Settings.
-  static Future<List<BluetoothInfo>> pairedDevices() =>
-      PrintBluetoothThermal.pairedBluetooths;
+  /// Empty where Bluetooth printing is not supported (Windows): the plugin has no implementation there.
+  static Future<List<BluetoothInfo>> pairedDevices() async {
+    if (!isPrinterTransportSupported(PrinterTransportType.bluetooth)) return const [];
+    return PrintBluetoothThermal.pairedBluetooths;
+  }
 }

@@ -1755,10 +1755,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// even if the screen is gone by then. Nothing is shown when the setting is
   /// off.
   Future<void> _runAutoPrint(
-      BuildContext context, Future<bool> Function() attemptPrint) async {
+      BuildContext context, Future<PrintOutcome> Function() attemptPrint) async {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    final failedText = context.l10n.paymentScreenAutoPrintFailed;
+    final l10n = context.l10n;
+    // Set when the print fails because the chosen connection cannot work here (Bluetooth on Windows): shown instead of the
+    // generic "check the printer" text, which would send the cashier looking at a printer that is not the problem.
+    PrintOutcome? lastResult;
     setState(() => _autoPrintPhase = _AutoPrintPhase.checking);
 
     var outcome = AutoPrintOutcome.failed;
@@ -1767,7 +1770,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         isEnabled: _readAutoPrintSetting,
         attemptPrint: () async {
           if (!mounted) return false;
-          return attemptPrint();
+          lastResult = await attemptPrint();
+          return lastResult!.success;
         },
         onPrintStarted: () {
           if (mounted) {
@@ -1780,6 +1784,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
 
     if (outcome == AutoPrintOutcome.failed) {
+      final failedText = lastResult?.failureText(l10n, l10n.paymentScreenAutoPrintFailed) ??
+          l10n.paymentScreenAutoPrintFailed;
       messenger.showSnackBar(SnackBar(
         content: Text(failedText),
         backgroundColor: PosTheme.errorRed,
@@ -1819,11 +1825,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
-  Future<bool> _printSessionReceipt(BuildContext context) async {
+  Future<PrintOutcome> _printSessionReceipt(BuildContext context) async {
     final items = _completedSessionItems;
     final sale = _completedSale;
     // Nothing settled to print — not a printer failure, so don't report one.
-    if (items == null || sale == null) return true;
+    if (items == null || sale == null) return (success: true, errorMessage: null);
     final language = ref.read(appLanguageProvider);
     final l10n = AppLocalizations.of(context);
     // The business identity for the printed header. A session settlement has
@@ -1832,7 +1838,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // from the company profile — without it this receipt printed the
     // hardcoded app name with no address or phone under it.
     final company = await _companyProfile();
-    if (!mounted) return false;
+    if (!mounted) return (success: false, errorMessage: null);
     final viewModel = ReceiptViewModel.fromSessionBill(
       language: language,
       l10n: l10n,
@@ -1917,18 +1923,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           _rates['KHR']?.ratePerUsd,
       isDineIn: cart.orderMode == OrderMode.dineIn,
     );
-    final ok = await ref.read(printServiceProvider).printReceiptViewModel(
+    final result = await ref.read(printServiceProvider).printReceiptViewModel(
           context,
           receipt,
           jobName: 'checkout_bill',
           scaleOffset: ref.read(printFontScaleOffsetProvider),
         );
     if (!mounted) return;
+    final ok = result.success;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(ok
             ? context.l10n.heldTicketsPrintBill
-            : context.l10n.printerPrintFailed),
+            : result.failureText(context.l10n, context.l10n.printerPrintFailed)),
         backgroundColor: ok ? null : PosTheme.errorRed,
       ),
     );

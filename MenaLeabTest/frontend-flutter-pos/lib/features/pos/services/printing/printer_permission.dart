@@ -1,5 +1,6 @@
 import 'package:permission_handler/permission_handler.dart';
 
+import 'printer_platform_support.dart';
 import 'printer_profile.dart';
 
 /// Requests the runtime permission a printer transport needs before it's
@@ -20,7 +21,10 @@ import 'printer_profile.dart';
 /// device, driven by the platform plugin itself, not by
 /// `permission_handler`. There is nothing for this function to request
 /// ahead of time for USB, so it's a pass-through returning `true`.
+///
+/// A transport this platform cannot use (Bluetooth on Windows) is never granted: there is nothing to ask for.
 Future<bool> ensurePrinterPermission(PrinterTransportType type) async {
+  if (!isPrinterTransportSupported(type)) return false;
   if (type == PrinterTransportType.bluetooth) {
     final status = await Permission.bluetoothConnect.request();
     return status.isGranted;

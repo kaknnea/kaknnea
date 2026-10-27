@@ -50,6 +50,7 @@ import 'printing/escpos_receipt_builder.dart' show thermalCutBytes, bandedImageR
 import 'settings_service.dart';
 import 'printing/khmer_pdf_font.dart';
 import 'printing/printer_pdf_format.dart';
+import 'printing/printer_platform_support.dart';
 import 'printing/printer_profile.dart';
 import 'printing/receipt_bitmap_renderer.dart';
 import 'printing/receipt_labels.dart';
@@ -84,6 +85,31 @@ const _greyDark = PdfColors.black;
 /// receipt PDF text call in this file resolves its `fontWeight` from.
 pw.FontWeight _weightFor(PrintTextRole role) =>
     role.isBold ? pw.FontWeight.bold : pw.FontWeight.normal;
+
+/// The result of a receipt print: whether the job was submitted, and, when it was not because the chosen connection cannot work
+/// on this platform (Bluetooth on Windows), the message to show the cashier. [errorMessage] is null for every other failure -
+/// the caller then shows its own generic "print failed" text.
+typedef PrintOutcome = ({bool success, String? errorMessage});
+
+extension PrintOutcomeText on PrintOutcome {
+  /// What to tell the cashier after a failed print: "Print failed: <reason>" when the outcome carries a reason,
+  /// otherwise the caller's own generic [fallback].
+  String failureText(AppLocalizations l10n, String fallback) =>
+      errorMessage == null ? fallback : l10n.xReportPrintFailed(errorMessage!);
+}
+
+const PrintOutcome _printed = (success: true, errorMessage: null);
+const PrintOutcome _printFailed = (success: false, errorMessage: null);
+
+/// The failure outcome for [e]: its readable message when it is a [PrinterUnsupportedException] (localized where [context] is
+/// still mounted), otherwise no message.
+PrintOutcome _failureOutcome(BuildContext context, Object e) {
+  if (e is! PrinterUnsupportedException) return _printFailed;
+  final message = e.transport == PrinterTransportType.bluetooth && context.mounted
+      ? AppLocalizations.of(context).printerBluetoothUnsupportedWindows
+      : e.message;
+  return (success: false, errorMessage: message);
+}
 
 class PrintService {
   PrintService(this._api, this._ref,
@@ -162,13 +188,15 @@ class PrintService {
   /// callers invoking this after an `await` must check `mounted` first,
   /// since it may need to rasterize a Khmer bitmap (see
   /// [ThermalPrinterService.printReceipt]).
-  /// Returns true if the print job was submitted successfully.
-  Future<bool> printReceipt(BuildContext context, int saleId,
+  /// Returns whether the print job was submitted; when it was not because the
+  /// chosen connection cannot work on this platform (Bluetooth on Windows), the
+  /// outcome carries the message to show the cashier (see [PrintOutcome]).
+  Future<PrintOutcome> printReceipt(BuildContext context, int saleId,
       {double scaleOffset = 0}) async {
     try {
       final receiptJson = await _api
           .get<Map<String, dynamic>>('/api/pos/sales/$saleId/receipt');
-      if (!context.mounted) return false;
+      if (!context.mounted) return _printFailed;
       final receipt = ReceiptResponse.fromJson(receiptJson);
       final language = _ref.read(appLanguageProvider);
       final l10n = AppLocalizations.of(context);
@@ -186,7 +214,7 @@ class PrintService {
         // No live rate available either — stays null, exchange rate line
         // is simply omitted, same as today.
       }
-      if (!context.mounted) return false;
+      if (!context.mounted) return _printFailed;
       final viewModel = ReceiptViewModel.fromReceiptResponse(
           receipt, language, l10n,
           exchangeRateKhrFallback: liveKhrRate,
@@ -195,7 +223,7 @@ class PrintService {
           jobName: 'receipt_$saleId', scaleOffset: scaleOffset);
     } catch (e) {
       debugPrint('Print failed: $e');
-      return false;
+      return _failureOutcome(context, e);
     }
   }
 
@@ -205,8 +233,11 @@ class PrintService {
   /// (see [ReceiptViewModel.fromCart]), where no sale exists yet. Shares the
   /// exact PDF/thermal transport branching [printReceipt] already used, so a
   /// pre-payment bill and the final paid receipt always come out of the same
-  /// pipeline. Returns true if the print job was submitted successfully.
-  Future<bool> printReceiptViewModel(
+  /// pipeline. Returns whether the print job was submitted; a failure caused by
+  /// hardware this platform cannot use (Bluetooth on Windows) comes back with
+  /// the message to show the cashier, any other failure with none (the caller
+  /// shows its own generic text).
+  Future<PrintOutcome> printReceiptViewModel(
     BuildContext context,
     ReceiptViewModel receipt, {
     required String jobName,
@@ -215,7 +246,7 @@ class PrintService {
     try {
       final config =
           await _ref.read(thermalPrinterServiceProvider).loadConfig();
-      if (!context.mounted) return false;
+      if (!context.mounted) return _printFailed;
       if (config.transportType == PrinterTransportType.pdfDriver) {
         // Windows: render for the page the driver will actually print on
         // (see windows_receipt_fit.dart) so an 80mm receipt fills the roll
@@ -237,7 +268,9 @@ class PrintService {
             forWindowsDriver: true,
           ),
         );
-        if (windowsResult != null) return windowsResult;
+        if (windowsResult != null) {
+          return windowsResult ? _printed : _printFailed;
+        }
 
         final pdfBytes = await buildReceiptPdf(
           receipt,
@@ -249,19 +282,19 @@ class PrintService {
         );
         await showNativePrintDialog(pdfBytes, name: jobName);
       } else {
-        if (!context.mounted) return false;
+        if (!context.mounted) return _printFailed;
         await _ref
             .read(thermalPrinterServiceProvider)
             .printReceipt(context, receipt, config, scaleOffset: scaleOffset);
       }
-      return true;
+      return _printed;
     } catch (e) {
       if (e is ReceiptRenderException) {
         debugPrint('Khmer receipt render failed: ${e.message}');
       } else {
         debugPrint('Print failed: $e');
       }
-      return false;
+      return _failureOutcome(context, e);
     }
   }
 
